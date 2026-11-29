@@ -313,6 +313,7 @@ export async function emails(input: ScopeInput) {
 }
 
 const RUNTIME_GAUGES = ["process.cpu.utilization", "process.memory.usage", "v8.heap.used", "v8js.memory.heap.used", "v8js.memory.heap.limit", "nodejs.eventloop.delay.p99", "nodejs.eventloop.utilization", "db.client.connection.count"];
+const RUNTIME_GAUGE_VALUE = "if(MetricName = 'process.cpu.utilization' AND MetricUnit = '1', Value * 100, Value)";
 /** OTel semantic conventions report bytes and seconds. Older instrumentation already reports MB and ms. */
 const runtimeValue = (name: string, value: number) => (name.startsWith("v8js.memory") ? value / 1_048_576 : name === "nodejs.eventloop.delay.p99" && value < 5 ? value * 1000 : name === "nodejs.eventloop.utilization" ? value * 100 : value);
 
@@ -328,7 +329,7 @@ export async function runtime(input: ScopeInput & { instance?: string }) {
   const instance = input.instance || instances[0]?.instance || "";
   // Several spaces or states report at once: add them per instant, then average per bucket. Bytes and seconds become MB and ms here.
   const [gauges, sums, version] = await Promise.all([
-    query<{ name: string; state: string; t: number; v: number }>(`SELECT name, state, t, avg(v) AS v FROM (SELECT MetricName AS name, Attributes['state'] AS state, TimeUnix AS at, ${bucketOf("TimeUnix")} AS t, sum(Value) AS v FROM metrics_gauge WHERE TimeUnix >= toDateTime64({from:String}, 3) AND TimeUnix <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND MetricName IN {names:Array(String)} AND Attributes['service.instance.id'] = {inst:String} GROUP BY name, state, at, t) GROUP BY name, state, t ORDER BY t`, { params: { ...params, names: RUNTIME_GAUGES, inst: instance } as never }),
+    query<{ name: string; state: string; t: number; v: number }>(`SELECT name, state, t, avg(v) AS v FROM (SELECT MetricName AS name, Attributes['state'] AS state, TimeUnix AS at, ${bucketOf("TimeUnix")} AS t, sum(${RUNTIME_GAUGE_VALUE}) AS v FROM metrics_gauge WHERE TimeUnix >= toDateTime64({from:String}, 3) AND TimeUnix <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND MetricName IN {names:Array(String)} AND Attributes['service.instance.id'] = {inst:String} GROUP BY name, state, at, t) GROUP BY name, state, t ORDER BY t`, { params: { ...params, names: RUNTIME_GAUGES, inst: instance } as never }),
     query<{ name: string; state: string; t: number; v: number }>(`SELECT name, state, t, avg(v) AS v FROM (SELECT MetricName AS name, if(Attributes['state'] != '', Attributes['state'], Attributes['db.client.connection.state']) AS state, TimeUnix AS at, ${bucketOf("TimeUnix")} AS t, sum(Value) AS v FROM metrics_sum WHERE TimeUnix >= toDateTime64({from:String}, 3) AND TimeUnix <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND MetricName IN {names:Array(String)} AND Attributes['service.instance.id'] = {inst:String} GROUP BY name, state, at, t) GROUP BY name, state, t ORDER BY t`, { params: { ...params, names: ["db.client.connection.count"], inst: instance } as never }),
     query<{ version: string; first: number }>(`SELECT any(ServiceVersion) AS version, toUnixTimestamp(min(Timestamp)) * 1000 AS first FROM logs WHERE InstanceId = {inst:String} AND Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3)`, { params: { ...params, inst: instance } }),
   ]);
@@ -369,7 +370,7 @@ export async function whatRanHere(input: { env: string; at: number; instance?: s
 export async function hostPressure(input: { env: string; at: number; service: string }) {
   const params = { near0: dt(input.at - 60_000), near1: dt(input.at + 60_000), base0: dt(input.at - 3_600_000), env: input.env, service: input.service };
   const rows = await query<{ name: string; near: number; base: number }>(
-    `SELECT MetricName AS name, avgIf(Value, TimeUnix >= toDateTime64({near0:String}, 3)) AS near, avgIf(Value, TimeUnix < toDateTime64({near0:String}, 3)) AS base FROM metrics_gauge WHERE TimeUnix >= toDateTime64({base0:String}, 3) AND TimeUnix <= toDateTime64({near1:String}, 3) AND Environment = {env:String} AND ServiceName = {service:String} AND MetricName IN ('process.cpu.utilization', 'v8.heap.used', 'nodejs.eventloop.delay.p99') GROUP BY name`,
+    `SELECT MetricName AS name, avgIf(${RUNTIME_GAUGE_VALUE}, TimeUnix >= toDateTime64({near0:String}, 3)) AS near, avgIf(${RUNTIME_GAUGE_VALUE}, TimeUnix < toDateTime64({near0:String}, 3)) AS base FROM metrics_gauge WHERE TimeUnix >= toDateTime64({base0:String}, 3) AND TimeUnix <= toDateTime64({near1:String}, 3) AND Environment = {env:String} AND ServiceName = {service:String} AND MetricName IN ('process.cpu.utilization', 'v8.heap.used', 'nodejs.eventloop.delay.p99') GROUP BY name`,
     { params },
   );
   const LABEL: Record<string, string> = { "process.cpu.utilization": "CPU", "v8.heap.used": "Heap", "v8js.memory.heap.used": "Heap", "nodejs.eventloop.delay.p99": "Event loop delay" };
