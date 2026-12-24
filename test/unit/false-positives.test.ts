@@ -48,6 +48,15 @@ test("a step that retries past its time is stuck; one that chose to wait is not"
   expect(classify(flow, step({ waiting: false, failed: true }), 5 * HOUR).state).toBe("failed");
 });
 
+test("a step from before the period on screen is not missing, and one that never came still is", () => {
+  const steps: Process = { ...flow, steps: [{ kind: "pay", label: "Pay", expectWithin: "1h" }, { kind: "", label: "", parallel: [{ kind: "ship", label: "Ship", expectWithin: "1h" }, { kind: "bill", label: "Bill", expectWithin: "1h" }] }] };
+  const done = { waiting: false, done: true };
+  const both = new Map([...step(done), ["bill", { ...step(done).get("ship")!, kind: "bill" }]]);
+  expect(classify(steps, both, 5 * HOUR).state).toBe("done");
+  expect(classify(steps, step(done), 5 * HOUR)).toMatchObject({ state: "stuck", stuck: { step: { kind: "bill" } } });
+  expect(classify(steps, new Map([["pay", { ...step(done).get("ship")!, kind: "pay" }]]), 5 * HOUR)).toMatchObject({ state: "stuck", stuck: { step: { kind: "ship" } } });
+});
+
 test("an alert reads its whole window as one value, and a rate waits for enough failures", () => {
   const rate = { source: "task-failure-rate", minFailures: 5 } as const;
   expect(compile(rate, "window").sql).not.toContain("GROUP BY");
