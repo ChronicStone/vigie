@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_app/releases")({ component: ReleasesPage
 type Release = Awaited<ReturnType<typeof releasesFn>>["rows"][number];
 
 const HOUR = 3_600_000;
-const VERDICT = { clean: ["No change", "t3"], changed: ["Slightly worse", "warn"], regression: ["Worse", "err"], unknown: ["Too little traffic", "t3"] } as const;
+const VERDICT = { clean: ["No change", "t3"], changed: ["Changed", "warn"], regression: ["Worse", "err"], unknown: ["Too little traffic", "t3"] } as const;
 
 /** Before and after on one scale: the grey mark is the hour before, the coloured one the hour after. */
 function Shift({ before, after, top, text, tone, label }: { before: number; after: number; top: number; text: (v: number) => string; tone: string; label: string }) {
@@ -33,6 +33,7 @@ function Shift({ before, after, top, text, tone, label }: { before: number; afte
 function ReleaseRow({ release, tops }: { release: Release; tops: { errors: number; p95: number } }) {
   const [label, tone] = VERDICT[release.verdict];
   const before = release.before.requests;
+  const thin = Math.min(before, release.after.requests);
   return (
     <div className={`releases-row ${release.verdict}`}>
       <Link data-row className="releases-link" to="/" search={{ from: release.first - HOUR, to: release.first + HOUR, range: undefined }} aria-label={`Open the two hours around ${release.version}`} />
@@ -41,9 +42,10 @@ function ReleaseRow({ release, tops }: { release: Release; tops: { errors: numbe
       <span className={`releases-verdict ${tone}`}>
         {label}
         {release.regressedIssues > 0 && <Link className="releases-back" to="/issues" search={{ f: "regressed" }}>{release.regressedIssues} {release.regressedIssues === 1 ? "issue" : "issues"} came back</Link>}
+        {release.slower.length > 0 && <small title={release.slower.map((r) => `${r.route}: ${fms(r.before)} to ${fms(r.after)}`).join("\n")}>Slower: {release.slower[0]!.route}{release.slower.length > 1 && ` and ${release.slower.length - 1} more`}</small>}
       </span>
       {release.verdict === "unknown"
-        ? <span className="releases-thin">{before ? `Only ${compact(before)} ${before === 1 ? "request" : "requests"}` : "No request"} in the hour before, so there is nothing to compare with. In the hour after: {pct(release.after.errors)} errors, p95 {fms(release.after.p95)}.</span>
+        ? <span className="releases-thin">{thin ? `Only ${compact(thin)} ${thin === 1 ? "request" : "requests"}` : "No request"} in the hour {before <= release.after.requests ? "before" : "after"}, too few to compare. In the hour after: {pct(release.after.errors)} errors, p95 {fms(release.after.p95)}.</span>
         : <>
             <Shift label="Errors" before={release.before.errors} after={release.after.errors} top={tops.errors} text={pct} tone={tone} />
             <Shift label="p95" before={release.before.p95} after={release.after.p95} top={tops.p95} text={fms} tone={tone} />
@@ -81,7 +83,7 @@ function ReleasesPage() {
               {latest && (
                 <div className="releases-lede">
                   <p className={latest.verdict === "regression" ? "err" : latest.verdict === "changed" ? "warn" : ""}>
-                    {latest.verdict === "regression" ? "The latest release made things worse" : latest.verdict === "changed" ? "The latest release looks slightly worse" : latest.verdict === "clean" ? "The latest release changed nothing" : "Too little traffic to judge the latest release"}
+                    {latest.verdict === "regression" ? "The latest release made things worse" : latest.verdict === "changed" ? "An issue came back with the latest release" : latest.verdict === "clean" ? "The latest release changed nothing" : "Too little traffic to judge the latest release"}
                   </p>
                   <span>{worse.length ? `${worse.length} of the last ${compared.length} compared made things worse. ` : compared.length > 1 ? `No clear regression in the last ${compared.length} compared. ` : ""}Each compares the hour after it with the hour before.</span>
                 </div>

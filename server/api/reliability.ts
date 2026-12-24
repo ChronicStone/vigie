@@ -314,6 +314,33 @@ export async function rules(input: ScopeInput) {
   );
 }
 
+type RouteLatency = { route: string; requests: number; p95: number };
+type ReleaseSide = { requests: number; failed: number; routes: RouteLatency[] };
+
+/** A new process answers its first calls slowly while it warms up. That is every release, not this one. */
+const WARM_UP_MS = 5 * 60_000;
+const MIN_REQUESTS = 20;
+const MIN_FAILURES = 3;
+const MIN_SLOWDOWN_MS = 200;
+
+/**
+ * Each route is compared with itself: the overall p95 moves with which pages people happen to open.
+ * A route needs enough calls on both sides, and a slowdown a person would notice.
+ */
+export function releaseVerdict(before: ReleaseSide, after: ReleaseSide, cameBack: number) {
+  const known = new Map(before.routes.map((route) => [route.route, route]));
+  const slower = after.routes.flatMap((route) => {
+    const was = known.get(route.route);
+    if (!was || was.requests < MIN_REQUESTS || route.requests < MIN_REQUESTS) return [];
+    return route.p95 >= was.p95 * 1.5 && route.p95 - was.p95 >= MIN_SLOWDOWN_MS ? [{ route: route.route, before: was.p95, after: route.p95 }] : [];
+  });
+  const rate = (side: ReleaseSide) => (side.requests ? (side.failed / side.requests) * 100 : 0);
+  const failing = after.failed >= MIN_FAILURES && rate(after) > rate(before) * 1.5 + 0.5;
+  const verdict: "unknown" | "regression" | "changed" | "clean" =
+    before.requests < MIN_REQUESTS || after.requests < MIN_REQUESTS ? "unknown" : failing || slower.length ? "regression" : cameBack ? "changed" : "clean";
+  return { verdict, slower };
+}
+
 export async function releases(input: { env: string }) {
   const { env } = input;
   const params = { env };
@@ -324,17 +351,16 @@ export async function releases(input: { env: string }) {
   const declared = new Map(db.query<{ version: string; declared_by: string }, [string]>("SELECT version, declared_by FROM deployments WHERE environment = ?").all(env).map((d) => [d.version, d.declared_by]));
   const measure = async (from: number, to: number) => {
     const [row] = await query<{ n: number; e: number; p95: number }>(`SELECT sum(Requests) AS n, sumIf(Requests, StatusClass >= 500) AS e, quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2] AS p95 FROM req_1m WHERE Minute >= toDateTime({from:UInt32}) AND Minute < toDateTime({to:UInt32}) AND Environment = {env:String}`, { params: { env, from: Math.floor(from / 1000), to: Math.floor(to / 1000) } });
-    return { errors: row?.n ? (row.e / row.n) * 100 : 0, p95: row?.p95 ?? 0, requests: row?.n ?? 0 };
+    return { errors: row?.n ? (row.e / row.n) * 100 : 0, p95: row?.p95 ?? 0, requests: row?.n ?? 0, failed: row?.e ?? 0 };
   };
+  const byRoute = (from: number, to: number) => query<RouteLatency>(`SELECT concat(Method, ' ', Route) AS route, sum(Requests) AS requests, quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2] AS p95 FROM req_1m WHERE Minute >= toDateTime({from:UInt32}) AND Minute < toDateTime({to:UInt32}) AND Environment = {env:String} AND Route != '' GROUP BY route HAVING requests >= {min:UInt32}`, { params: { env, min: MIN_REQUESTS, from: Math.floor(from / 1000), to: Math.floor(to / 1000) } });
   const rows = await Promise.all(
     versions.map(async (v) => {
       const hour = 3_600_000;
-      const [before, after] = await Promise.all([measure(v.first - hour, v.first), measure(v.first, v.first + hour)]);
-      const regression = before.requests >= 20 && (after.errors > before.errors * 1.5 + 0.5 || after.p95 > before.p95 * 1.4);
-      const changed = before.requests > 0 && (after.errors > before.errors * 1.1 || after.p95 > before.p95 * 1.15);
+      const [before, after, routesBefore, routesAfter] = await Promise.all([measure(v.first - hour, v.first), measure(v.first, v.first + hour), byRoute(v.first - hour, v.first), byRoute(v.first + WARM_UP_MS, v.first + hour)]);
       const regressedIssues = db.query<{ n: number }, [string]>("SELECT count(*) AS n FROM issues WHERE regressed_in = ?").get(v.version)?.n ?? 0;
-      const verdict: "unknown" | "regression" | "changed" | "clean" = before.requests < 20 ? "unknown" : regression ? "regression" : changed || regressedIssues ? "changed" : "clean";
-      return { ...v, before, after, verdict, declaredBy: declared.get(v.version) ?? "Detected", regressedIssues };
+      const { verdict, slower } = releaseVerdict({ ...before, routes: routesBefore }, { ...after, routes: routesAfter }, regressedIssues);
+      return { ...v, before, after, verdict, slower, declaredBy: declared.get(v.version) ?? "Detected", regressedIssues };
     }),
   );
   return { running, rows };

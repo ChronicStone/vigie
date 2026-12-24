@@ -173,10 +173,11 @@ export type Process = {
 };
 export const defineProcess = (d: Omit<Process, "kind">): Process => ({ kind: "process", ...d });
 
+/** `minFailures` keeps a rate at 0 until that many failed: one failure in a quiet window is a high rate and not a problem. */
 export type AlertWhen =
-  | { source: "task-failure-rate"; kind?: string }
+  | { source: "task-failure-rate"; kind?: string; minFailures?: number }
   | { source: "oldest-due" }
-  | { source: "request-error-rate" }
+  | { source: "request-error-rate"; minFailures?: number }
   | { source: "route-p95"; method?: string; route?: string; minRequests?: number }
   | { source: "log-count"; where: Record<string, string> }
   | { source: "absence"; taskKind: string }

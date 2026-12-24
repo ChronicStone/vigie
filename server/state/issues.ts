@@ -34,8 +34,20 @@ const upsert = db.query(`
                   ELSE status END
 `);
 
+const isEntry = (row: any) => !row.ParentSpanId || row.SpanKind === "Server" || row.SpanKind === "Consumer";
+const isClientError = (row: any) => /^4\d\d$/.test(String(row.SpanAttributes["http.response.status_code"] ?? row.SpanAttributes["http.status_code"] ?? ""));
+
+/**
+ * The traces whose request or task failed, in one batch. An exception inside a span is not a problem by itself:
+ * clients record every refused call, and the app may expect it, retry it or fall back.
+ */
+function failedTraces(rows: any[]) {
+  return new Set(rows.filter((row) => isEntry(row) && row.StatusCode === "Error" && !isClientError(row)).map((row) => row.TraceId));
+}
+
 /** Groups errors at ingest. A resolved issue that fires again reopens as a regression. */
 export function noteIssues(rows: any[], kind: "log" | "span") {
+  const failed = kind === "span" ? failedTraces(rows) : new Set<string>();
   for (const row of rows) {
     if (kind === "log") {
       const a = row.LogAttributes;
@@ -54,7 +66,7 @@ export function noteIssues(rows: any[], kind: "log" | "span") {
       save(fp, name ?? "Error", String(message), row, a, stack, a["route.pattern"] ? `${a.method} ${a["route.pattern"]}` : a["task.kind"] ? `task ${a["task.kind"]}` : (a.operation ?? ""));
     } else {
       const index = (row.EventsName as string[]).indexOf("exception");
-      if (index < 0) continue;
+      if (index < 0 || (isEntry(row) ? isClientError(row) : !failed.has(row.TraceId))) continue;
       const e = row.EventsAttributes[index];
       const name = e["exception.type"] ?? "Error";
       const message = e["exception.message"] ?? row.StatusMessage ?? "";
