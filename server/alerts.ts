@@ -35,7 +35,7 @@ export function compile(when: AlertWhen, as: "buckets" | "window") {
     case "route-p95": {
       const extra = [when.method ? "Method = {method:String}" : "", when.route ? "Route = {route:String}" : ""].filter(Boolean).map((c) => ` AND ${c}`).join("");
       Object.assign(params, { method: when.method, route: when.route, min: when.minRequests ?? 0 });
-      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, if(sum(Requests) >= {min:UInt32}, quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2], 0) AS v FROM req_1m WHERE ${time("Minute")}${extra}${grouped}` };
+      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, if(sum(Requests) >= {min:UInt32}, ifNotFinite(quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2], 0), 0) AS v FROM req_1m WHERE ${time("Minute")}${extra}${grouped}` };
     }
     case "log-count": {
       const parts = Object.entries(when.where).map(([key, value], index) => {
@@ -55,7 +55,7 @@ export function compile(when: AlertWhen, as: "buckets" | "window") {
         params[`v${index}`] = value;
         return ` AND Attributes[{k${index}:String}] = {v${index}:String}`;
       });
-      const agg = when.agg === "max" ? "max(Value)" : when.agg === "latest" ? "argMax(Value, TimeUnix)" : "avg(Value)";
+      const agg = when.agg === "max" ? "max(Value)" : when.agg === "latest" ? "argMax(Value, TimeUnix)" : "ifNotFinite(avg(Value), 0)";
       return { params, sql: `SELECT ${t.replace("TS", "TimeUnix")} AS t, ${agg} AS v FROM metrics_gauge WHERE MetricName = {name:String} AND ${time("TimeUnix")}${parts.join("")}${grouped}` };
     }
     case "new-error":

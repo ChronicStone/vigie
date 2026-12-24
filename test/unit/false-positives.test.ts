@@ -30,6 +30,14 @@ test("a failed request raises its own exception and the one behind it", () => {
   expect(raised([span({}), entry, span({ TraceId: "other", EventsAttributes: [{ "exception.type": "Elsewhere", "exception.message": "x" }] })])).toEqual(["CheckoutFailed", "NotFoundException"]);
 });
 
+test("a call that ends before its request, in an earlier batch, still counts once the request fails", () => {
+  const entry = (code: string) => span({ TraceId: "late", ParentSpanId: "", SpanKind: "Server", StatusCode: code, EventsName: [], EventsAttributes: [] });
+  expect(raised([span({ TraceId: "late" })])).toEqual([]);
+  expect(raised([entry("Unset")])).toEqual([]);
+  expect(raised([entry("Error")])).toEqual(["NotFoundException"]);
+  expect(raised([entry("Error")])).toEqual([]);
+});
+
 const HOUR = 3_600_000;
 const flow: Process = { kind: "process", id: "p", title: "P", subject: "order", steps: [{ kind: "ship", label: "Ship", expectWithin: "1h" }] };
 const step = (over: Record<string, unknown>) => new Map([["ship", { kind: "ship", attempts: 3, done: false, skipped: false, failed: false, waiting: true, deliberate: false, first: 0, last: 0, taskId: "", code: "", why: "", fix: "", worker: "", duration: 0, ...over }]]);
