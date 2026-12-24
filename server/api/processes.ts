@@ -12,9 +12,12 @@ const ms = (text?: string) => {
   return m ? Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] as "s"] : Infinity;
 };
 
-type StepState = { kind: string; attempts: number; done: boolean; skipped: boolean; failed: boolean; waiting: boolean; first: number; last: number; taskId: string; code: string; why: string; fix: string; worker: string; duration: number };
+/** The step chose to wait for something outside, such as a person or a provider, and said until when. Not stuck, however long it takes. */
+const DELIBERATE_WAIT = "WAIT";
 
-function classify(process: Process, states: Map<string, StepState>, now: number) {
+type StepState = { kind: string; attempts: number; done: boolean; skipped: boolean; failed: boolean; waiting: boolean; deliberate: boolean; first: number; last: number; taskId: string; code: string; why: string; fix: string; worker: string; duration: number };
+
+export function classify(process: Process, states: Map<string, StepState>, now: number) {
   const steps = flat(process.steps);
   const required = steps.filter((s) => !s.optional);
   const seen = steps.filter((s) => states.has(s.kind));
@@ -29,7 +32,7 @@ function classify(process: Process, states: Map<string, StepState>, now: number)
   for (const s of waiting) {
     const state = states.get(s.kind)!;
     const waited = now - state.first;
-    if (waited > ms(s.expectWithin)) stuck = { step: s, waited };
+    if (!state.deliberate && waited > ms(s.expectWithin)) stuck = { step: s, waited };
   }
   // Without the app database, ids that mean the same object stay apart, so a "missing" step proves nothing.
   const canJoin = !process.aliases?.length || Boolean(appDb());
@@ -115,6 +118,7 @@ async function instancesOf(process: Process, scope: Scope, limit = 5000, key?: s
       skipped: !row.done && (row.type === "SKIP" || row.type === "SKIPPED"),
       failed: !row.done && row.outcome === "failed" && !PENDING_TYPES.has(row.type),
       waiting: !row.done && PENDING_TYPES.has(row.type),
+      deliberate: !row.done && row.type === DELIBERATE_WAIT,
       first: row.first,
       last: row.last,
       taskId: row.taskId,

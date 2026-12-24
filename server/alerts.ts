@@ -11,23 +11,31 @@ const seconds = (text: string) => {
   return m ? Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[m[2] as "s"] : 600;
 };
 
-/** Every rule compiles to one query that yields a value per time bucket. The evaluator reads the last one, the chart reads them all. */
-function compile(when: AlertWhen, windowSeconds: number) {
-  const t = "toUnixTimestamp(toStartOfInterval(TS, toIntervalSecond({step:UInt32}))) * 1000";
+const failureRate = (count: string, failed: string) => `if(sumIf(${count}, ${failed}) >= {minFailures:UInt32}, sumIf(${count}, ${failed}) / greatest(sum(${count}), 1) * 100, 0)`;
+
+/**
+ * Every rule compiles to one query. The chart reads a value per time bucket. The evaluator reads one value for the
+ * whole window: buckets sit on the clock, so the last one may hold a single minute, where one failure is a high rate.
+ */
+export function compile(when: AlertWhen, as: "buckets" | "window") {
+  const t = as === "window" ? "toUnixTimestamp(max(TS)) * 1000" : "toUnixTimestamp(toStartOfInterval(TS, toIntervalSecond({step:UInt32}))) * 1000";
+  const grouped = as === "window" ? "" : " GROUP BY t ORDER BY t";
   const time = (column: string) => `${column} >= toDateTime64({from:String}, 3) AND ${column} <= toDateTime64({to:String}, 3) AND Environment = {env:String}`;
   const params: Record<string, any> = {};
   switch (when.source) {
     case "task-failure-rate":
       if (when.kind) params.kind = when.kind;
-      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, sumIf(Attempts, Outcome = 'failed') / greatest(sum(Attempts), 1) * 100 AS v FROM task_1m WHERE ${time("Minute")} ${when.kind ? "AND TaskKind = {kind:String}" : ""} GROUP BY t ORDER BY t` };
+      params.minFailures = when.minFailures ?? 1;
+      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, ${failureRate("Attempts", "Outcome = 'failed'")} AS v FROM task_1m WHERE ${time("Minute")} ${when.kind ? "AND TaskKind = {kind:String}" : ""}${grouped}` };
     case "oldest-due":
-      return { params, sql: `SELECT ${t.replace("TS", "TimeUnix")} AS t, max(Value) AS v FROM metrics_gauge WHERE MetricName = '${config.taskMetrics}.oldest_due_age' AND ${time("TimeUnix")} GROUP BY t ORDER BY t` };
+      return { params, sql: `SELECT ${t.replace("TS", "TimeUnix")} AS t, max(Value) AS v FROM metrics_gauge WHERE MetricName = '${config.taskMetrics}.oldest_due_age' AND ${time("TimeUnix")}${grouped}` };
     case "request-error-rate":
-      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, sumIf(Requests, StatusClass >= 500) / greatest(sum(Requests), 1) * 100 AS v FROM req_1m WHERE ${time("Minute")} GROUP BY t ORDER BY t` };
+      params.minFailures = when.minFailures ?? 1;
+      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, ${failureRate("Requests", "StatusClass >= 500")} AS v FROM req_1m WHERE ${time("Minute")}${grouped}` };
     case "route-p95": {
       const extra = [when.method ? "Method = {method:String}" : "", when.route ? "Route = {route:String}" : ""].filter(Boolean).map((c) => ` AND ${c}`).join("");
       Object.assign(params, { method: when.method, route: when.route, min: when.minRequests ?? 0 });
-      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, if(sum(Requests) >= {min:UInt32}, quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2], 0) AS v FROM req_1m WHERE ${time("Minute")}${extra} GROUP BY t ORDER BY t` };
+      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, if(sum(Requests) >= {min:UInt32}, ifNotFinite(quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2], 0), 0) AS v FROM req_1m WHERE ${time("Minute")}${extra}${grouped}` };
     }
     case "log-count": {
       const parts = Object.entries(when.where).map(([key, value], index) => {
@@ -35,11 +43,11 @@ function compile(when: AlertWhen, windowSeconds: number) {
         params[`v${index}`] = value;
         return `LogAttributes[{k${index}:String}] = {v${index}:String}`;
       });
-      return { params, sql: `SELECT ${t.replace("TS", "Timestamp")} AS t, count() AS v FROM logs WHERE ${time("Timestamp")} AND ${parts.join(" AND ") || "1"} GROUP BY t ORDER BY t` };
+      return { params, sql: `SELECT ${t.replace("TS", "Timestamp")} AS t, count() AS v FROM logs WHERE ${time("Timestamp")} AND ${parts.join(" AND ") || "1"}${grouped}` };
     }
     case "absence":
       params.kind = when.taskKind;
-      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, sum(Attempts) AS v FROM task_1m WHERE ${time("Minute")} AND TaskKind = {kind:String} GROUP BY t ORDER BY t` };
+      return { params, sql: `SELECT ${t.replace("TS", "Minute")} AS t, sum(Attempts) AS v FROM task_1m WHERE ${time("Minute")} AND TaskKind = {kind:String}${grouped}` };
     case "metric": {
       params.name = when.name;
       const parts = Object.entries(when.attributes ?? {}).map(([key, value], index) => {
@@ -47,11 +55,11 @@ function compile(when: AlertWhen, windowSeconds: number) {
         params[`v${index}`] = value;
         return ` AND Attributes[{k${index}:String}] = {v${index}:String}`;
       });
-      const agg = when.agg === "max" ? "max(Value)" : when.agg === "latest" ? "argMax(Value, TimeUnix)" : "avg(Value)";
-      return { params, sql: `SELECT ${t.replace("TS", "TimeUnix")} AS t, ${agg} AS v FROM metrics_gauge WHERE MetricName = {name:String} AND ${time("TimeUnix")}${parts.join("")} GROUP BY t ORDER BY t` };
+      const agg = when.agg === "max" ? "max(Value)" : when.agg === "latest" ? "argMax(Value, TimeUnix)" : "ifNotFinite(avg(Value), 0)";
+      return { params, sql: `SELECT ${t.replace("TS", "TimeUnix")} AS t, ${agg} AS v FROM metrics_gauge WHERE MetricName = {name:String} AND ${time("TimeUnix")}${parts.join("")}${grouped}` };
     }
     case "new-error":
-      return { params, sql: `SELECT ${t.replace("TS", "Timestamp")} AS t, count() AS v FROM logs WHERE ${time("Timestamp")} AND Fingerprint != '' GROUP BY t ORDER BY t` };
+      return { params, sql: `SELECT ${t.replace("TS", "Timestamp")} AS t, count() AS v FROM logs WHERE ${time("Timestamp")} AND Fingerprint != ''${grouped}` };
     case "sql":
       return { params, sql: when.sql };
     default:
@@ -75,9 +83,8 @@ export async function evaluateRule(rule: AlertRule, env: string) {
   if (live !== null) return live;
   const window = seconds(rule.window);
   const now = Date.now();
-  const { sql, params } = compile(rule.when, window);
+  const { sql, params } = compile(rule.when, "window");
   const rows = await query<any>(sql, { params: { ...params, from: dt(now - window * 1000), to: dt(now), env, step: window }, timeout: 8 });
-  if (rule.when.source === "absence" || rule.when.source === "log-count" || rule.when.source === "new-error") return rows.reduce((sum, r) => sum + Number(r.v), 0);
   return rows.length ? Number(rows[rows.length - 1].v) : 0;
 }
 
@@ -111,7 +118,7 @@ export async function anomalyBaseline(rule: AlertRule, env: string, now = Date.n
   const cached = baselines.get(key);
   if (cached && now - cached.at < 600_000) return cached.value;
   const step = seconds(rule.window);
-  const { sql, params } = compile(rule.when, step);
+  const { sql, params } = compile(rule.when, "buckets");
   const rows = await query<any>(sql, { params: { ...params, from: dt(now - 7 * 86_400_000), to: dt(now - step * 1000), env, step }, timeout: 10 });
   const value = sigmaLine(rows.map((r) => Number(r.v)), rule.sigma ?? 3);
   baselines.set(key, { at: now, value });
@@ -122,7 +129,7 @@ export async function alertHistory(rule: AlertRule, scope: Scope) {
   if (rule.when.source === "slo-burn" || rule.when.source === "rule-violation") return [];
   const span = scope.to - scope.from;
   const step = Math.max(60, Math.floor(span / 1000 / 120));
-  const { sql, params } = compile(rule.when, step);
+  const { sql, params } = compile(rule.when, "buckets");
   return query<any>(sql, { params: { ...params, from: dt(scope.from), to: dt(scope.to), env: scope.env, step }, timeout: 10 });
 }
 

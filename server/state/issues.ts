@@ -34,9 +34,43 @@ const upsert = db.query(`
                   ELSE status END
 `);
 
+const isEntry = (row: any) => !row.ParentSpanId || row.SpanKind === "Server" || row.SpanKind === "Consumer";
+const isClientError = (row: any) => /^4\d\d$/.test(String(row.SpanAttributes["http.response.status_code"] ?? row.SpanAttributes["http.status_code"] ?? ""));
+
+const HOLD_MS = 10 * 60_000;
+const MAX_HELD = 5_000;
+const MAX_PER_TRACE = 50;
+/** Exceptions inside a call, by trace, until the request or task around it ends. Spans arrive as they end, so the call comes first. */
+const held = new Map<string, { at: number; rows: any[] }>();
+
+function hold(row: any, now: number) {
+  const trace = held.get(row.TraceId);
+  if (trace && trace.rows.length < MAX_PER_TRACE) trace.rows.push(row);
+  if (!trace) held.set(row.TraceId, { at: now, rows: [row] });
+  for (const [id, { at }] of held) {
+    if (held.size <= MAX_HELD && now - at < HOLD_MS) break;
+    held.delete(id);
+  }
+}
+
+/**
+ * The exceptions that broke something. One inside a call is not a problem by itself: clients record every refused
+ * call, and the app may expect it, retry it or fall back. It counts once the request or task around it failed.
+ */
+function brokenBy(rows: any[], now = Date.now()) {
+  const threw = (row: any) => row.EventsName.includes("exception");
+  for (const row of rows) if (!isEntry(row) && threw(row)) hold(row, now);
+  return rows.filter(isEntry).flatMap((entry) => {
+    if (isClientError(entry)) return [];
+    const inside = entry.StatusCode === "Error" ? (held.get(entry.TraceId)?.rows ?? []) : [];
+    if (inside.length) held.delete(entry.TraceId);
+    return threw(entry) ? [...inside, entry] : inside;
+  });
+}
+
 /** Groups errors at ingest. A resolved issue that fires again reopens as a regression. */
 export function noteIssues(rows: any[], kind: "log" | "span") {
-  for (const row of rows) {
+  for (const row of kind === "span" ? brokenBy(rows) : rows) {
     if (kind === "log") {
       const a = row.LogAttributes;
       const failed = row.SeverityText === "error" || row.SeverityText === "fatal";
@@ -54,7 +88,6 @@ export function noteIssues(rows: any[], kind: "log" | "span") {
       save(fp, name ?? "Error", String(message), row, a, stack, a["route.pattern"] ? `${a.method} ${a["route.pattern"]}` : a["task.kind"] ? `task ${a["task.kind"]}` : (a.operation ?? ""));
     } else {
       const index = (row.EventsName as string[]).indexOf("exception");
-      if (index < 0) continue;
       const e = row.EventsAttributes[index];
       const name = e["exception.type"] ?? "Error";
       const message = e["exception.message"] ?? row.StatusMessage ?? "";
