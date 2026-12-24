@@ -19,8 +19,11 @@ type StepState = { kind: string; attempts: number; done: boolean; skipped: boole
 
 export function classify(process: Process, states: Map<string, StepState>, now: number) {
   const steps = flat(process.steps);
-  const required = steps.filter((s) => !s.optional);
   const seen = steps.filter((s) => states.has(s.kind));
+  const stageOf = (s: Step) => process.steps.findIndex((stage) => stage === s || stage.parallel?.includes(s));
+  const reached = Math.max(...seen.map(stageOf));
+  // A later step ran, so this one did too: before the period on screen, which can start long after the instance did.
+  const required = steps.filter((s) => !s.optional && (states.has(s.kind) || stageOf(s) >= reached));
   const firstAt = Math.min(...seen.map((s) => states.get(s.kind)!.first));
   const lastAt = Math.max(...seen.map((s) => states.get(s.kind)!.last));
   const failed = seen.filter((s) => states.get(s.kind)!.failed);
