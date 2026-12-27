@@ -1,3 +1,5 @@
+import { type Early } from "./early.ts";
+import { HERE } from "./here.ts";
 import { type PageOptions } from "./options.ts";
 import { fitting, KEPT, listed } from "./parts.ts";
 
@@ -7,8 +9,8 @@ export type Fields = Record<string, unknown>;
 const MOST = 200;
 const EVERY = 5_000;
 
-/** As the page loads, before anything puts its own in its place. */
-export const ask = globalThis.fetch;
+/** As the page loads, before anything puts its own in its place. What is in the page from the start kept it. */
+export const ask = (globalThis as { [HERE]?: Partial<Early> })[HERE]?.left?.ask ?? globalThis.fetch;
 
 /** `sent` lets Vigie correct a clock that is wrong. Nothing but text is said, so that the browser asks no permission first. */
 export function openSender({ url, key, service, release, environment }: PageOptions, mayLeave: () => boolean) {

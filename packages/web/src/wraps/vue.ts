@@ -13,6 +13,27 @@ const nameOf = (instance: unknown) => {
   return __name ?? name;
 };
 
+/** In production Vue only says that a page was not the same as the one of the server to the console, and says where because Vigie asked for it. */
+let hears = false;
+function hearHydration() {
+  if (hears || !page()) return;
+  hears = true;
+  const { error, warn } = console;
+  console.error = function (...said) {
+    if (String(said[0]).startsWith("Hydration completed")) page()?.mismatch();
+    return error.apply(this, said);
+  };
+  // It names the element, and quotes both texts, which stay here.
+  console.warn = function (...said) {
+    if (/^\[Vue warn\]: Hydration|hydration_mismatch/.test(String(said[0]))) {
+      page()?.mismatch(said.find((one) => one instanceof Node));
+      // What was only turned on for Vigie is not for the console.
+      if (!DEV) return;
+    }
+    return warn.apply(this, said);
+  };
+}
+
 /** Vue keeps what a component throws to itself, and only writes it to the console. */
 function listen({ config }: App) {
   const own = config.errorHandler;
@@ -32,6 +53,7 @@ export const create =
     const { mount } = app;
     app.mount = (...where) => {
       listen(app);
+      if (fromServer) hearHydration();
       const over = fromServer ? page()?.hydrating() : undefined;
       try {
         return mount(...where);

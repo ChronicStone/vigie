@@ -1,10 +1,10 @@
 import { page } from "../page/here.ts";
 
-type Route = { path: string; params: Record<string, unknown>; matched: { path: string }[]; meta?: { vigie?: unknown } };
+export type Route = { path: string; params: Record<string, unknown>; matched: { path: string }[]; meta?: { vigie?: unknown } };
 type Router = { options?: { history?: { base?: string } }; resolve?(path: string): Route; beforeEach(guard: (to: Route, from: Route) => void): void; afterEach(after: (to: Route, from: Route, failure?: unknown) => void): void };
 
 /** `/orders/:id()` is `/orders/:id`: Nuxt writes the empty rule. */
-const patternOf = ({ matched }: Route) => matched.at(-1)?.path.replaceAll("()", "");
+export const patternOf = ({ matched }: Route) => matched.at(-1)?.path.replaceAll("()", "");
 
 export const create =
   (real: (...args: unknown[]) => Router) =>

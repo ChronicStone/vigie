@@ -1,5 +1,6 @@
+import { begin } from "../page/alone.ts";
 import { page } from "../page/here.ts";
-import { type Named, startNamed } from "../page/named.ts";
+import { type Named } from "../page/named.ts";
 import { asWritten } from "./written.ts";
 import { isNear } from "../server/near.ts";
 import { DIFFERS, whenAlive } from "../wraps/react.ts";
@@ -14,7 +15,8 @@ addEventListener("error", ({ error }: { error: (Error & { digest?: string }) | n
 
 const options = JSON.parse(process.env.VIGIE_PAGE ?? "{}") as Named;
 /** Loaded by Next before it brings its page to life. Its options are written here when the app is built. Without a key they are only for the server. */
-if (options.key || isNear(options.url ?? "")) startNamed(options, process.env.NODE_ENV === "development" ? asWritten : undefined);
+if (options.key || isNear(options.url ?? ""))
+  begin(options, (failed) => import("../page/named.js").then(({ startNamed }) => startNamed(options, process.env.NODE_ENV === "development" ? asWritten : undefined), failed));
 const over = page()?.hydrating();
 if (over) whenAlive(document, over);
 

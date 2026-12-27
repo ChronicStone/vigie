@@ -80,7 +80,7 @@ async function insideOf(...entrypoints: string[]) {
 async function bundled(): Promise<Library[]> {
   if (!existsSync(INSIDE("client")) || !existsSync(INSIDE("ssr"))) throw new Error("Build the web app first: bun run build");
   const web = ["client", "ssr"].flatMap((half) => JSON.parse(readFileSync(INSIDE(half), "utf8")) as string[]);
-  const page = (await insideOf("packages/web/src/page/auto.ts")).flatMap((file) => libraryOf(file) ?? []);
+  const page = (await insideOf("packages/web/src/page/files/page.ts")).flatMap((file) => libraryOf(file) ?? []);
   // Its licence would have to be in @vigiejs/web, and the size of every page would show it too.
   if (page.length) throw new Error(`The script that @vigiejs/web adds to a page holds ${page.join(", ")}.`);
   const server = (await insideOf("cli/vigie.ts", "dist/server/server.js")).flatMap((file) => libraryOf(file) ?? []);

@@ -2,10 +2,8 @@ import { isKnown, pageAt, shapeOf as shape } from "../known.ts";
 
 /** Words for what is on a page. Never a value, a typed text or an address as it is. */
 
-export const now = () => performance.now();
 /** When it was, from the clock of the page to that of the world. */
-export const when = (at: number) => Date.now() - now() + at;
-export const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+export const when = (at: number) => Date.now() - performance.now() + at;
 export const round = (ms: number) => Math.round(ms * 10) / 10;
 
 /** The values in the address of the page one is on, by the name its router gives them. */
@@ -59,15 +57,18 @@ function linkOf(element: Element) {
   }
 }
 
+/** `around`: what it stood in when it was pressed. One that is gone since cannot say it any more, and is taken for data. */
+const isOfData = (element: Element, around?: EventTarget[]) => (around ? around.some((one) => one instanceof Element && one.matches(OF_DATA)) : !element.isConnected || Boolean(element.closest(OF_DATA)));
+
 /** What someone pressed, by the name they know it by: `button "Pay"`. `data-vigie="Open customer"` gives it another, and `data-vigie=""` none: then it is only a place. */
-export function pressed(target: Element): { element: Element; says: string; fills?: boolean; /** It is a control with a name, and not only a place on the page. */ named?: boolean } {
+export function pressed(target: Element, around?: EventTarget[]): { element: Element; says: string; fills?: boolean; /** It is a control with a name, and not only a place on the page. */ named?: boolean } {
   const field = target.closest(FILLED);
   if (field) return { element: field, says: field.localName, fills: true };
   const element = target.closest(PRESSED) ?? target;
   const kind = element.getAttribute("role") ?? element.localName;
   const own = element.getAttribute("data-vigie");
   const isLink = element.localName === "a" && element.hasAttribute("href");
-  const text = own ?? (element.matches(PRESSED) && !element.closest(OF_DATA) ? textOf(element) : "");
+  const text = own ?? (element.matches(PRESSED) && !isOfData(element, around) ? textOf(element) : "");
   return { element, says: text ? `${kind} "${text}"` : isLink ? linkOf(element) : placeOf(element), named: Boolean(text) || isLink };
 }
 

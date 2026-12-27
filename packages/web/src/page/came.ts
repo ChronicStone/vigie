@@ -1,17 +1,14 @@
 import { type Fields } from "./send.ts";
 
 /** Where someone came from, and what they came with. Of an address behind `?`, these three and no other: the app gave them to whoever put the link. */
-const SAID = { utm_source: "page.source", utm_medium: "page.medium", utm_campaign: "page.campaign" };
-const LONGEST = 60;
-
-export function cameFrom(): Fields {
+export function cameFrom(address: string): Fields {
   const facts: Fields = {};
-  if (document.referrer && new URL(document.referrer).origin !== location.origin) facts["page.referrer"] = new URL(document.referrer).host;
-  const said = new URLSearchParams(location.search);
-  for (const [name, field] of Object.entries(SAID)) {
-    const value = said.get(name)?.trim();
+  const { referrer } = document;
+  if (referrer && new URL(referrer).origin !== location.origin) facts["page.referrer"] = new URL(referrer).host;
+  for (const name of ["source", "medium", "campaign"]) {
+    const value = new URL(address).searchParams.get(`utm_${name}`)?.trim();
     // Some put the address of whoever they wrote to in a link.
-    if (value && !value.includes("@")) facts[field] = value.slice(0, LONGEST);
+    if (value && !value.includes("@")) facts[`page.${name}`] = value.slice(0, 60);
   }
   return facts;
 }
