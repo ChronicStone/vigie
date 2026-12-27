@@ -1,6 +1,7 @@
 import { page } from "../page/here.ts";
 import { type Named, startNamed } from "../page/named.ts";
 import { asWritten } from "./written.ts";
+import { isNear } from "../server/near.ts";
 import { DIFFERS, whenAlive } from "../wraps/react.ts";
 
 // Before the page part listens: React says so as an error of the page.
@@ -11,8 +12,9 @@ addEventListener("error", ({ error }: { error: (Error & { digest?: string }) | n
   else if (error.digest) page()?.known(error);
 }, true);
 
-/** Loaded by Next before it brings its page to life. Its options are written here when the app is built. */
-startNamed(JSON.parse(process.env.VIGIE_PAGE ?? "{}") as Named, process.env.NODE_ENV === "development" ? asWritten : undefined);
+const options = JSON.parse(process.env.VIGIE_PAGE ?? "{}") as Named;
+/** Loaded by Next before it brings its page to life. Its options are written here when the app is built. Without a key they are only for the server. */
+if (options.key || isNear(options.url ?? "")) startNamed(options, process.env.NODE_ENV === "development" ? asWritten : undefined);
 const over = page()?.hydrating();
 if (over) whenAlive(document, over);
 

@@ -141,6 +141,14 @@ test("without a token the build says it in one line, and a Vigie that refuses fa
   expect(files.filter((name) => name.endsWith(".map"))).toEqual([]);
 });
 
+test("a server that asks for a key, and none: the pages have nothing, and the build says why", async () => {
+  const plain = await built(null);
+  const { says, html, files } = await built({ url: "https://vigie.example.invalid", maps: false });
+  expect(says).toEqual(["vigie: shop · no VIGIE_BROWSER_KEY, so the pages send nothing"]);
+  expect(html).toBe(plain.html);
+  expect(files).toEqual(plain.files);
+});
+
 test("maps that the app asked for stay where they are", async () => {
   Object.assign(process.env, { VIGIE_URL: URL_HERE, VIGIE_DEPLOY_TOKEN: "vd_1" });
   const outDir = join(root, "dist-own");

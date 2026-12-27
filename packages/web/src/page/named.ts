@@ -18,6 +18,7 @@ export function startNamed({ routes = [], ...options }: Named, written?: Written
   if (!options.url) return;
   start(options, written);
   const patternOf = patternIn(routes);
+  page()?.finds(patternOf);
   let path = location.pathname;
   page()?.arrived(patternOf(path));
   const look = () => {

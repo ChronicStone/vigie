@@ -11,7 +11,7 @@ import { type Built, sendMaps } from "../plugin/maps.ts";
 import { svelteRoutes } from "../plugin/routes.ts";
 import { saidIn, wordsIn } from "../plugin/words.ts";
 import { answers, placeOf } from "../plugin/written.ts";
-import { findLocal, type Options, pageOptions, packageOf, type Settings, settingsOf, takesMaps } from "../plugin/settings.ts";
+import { findLocal, KEYLESS, type Options, pageOptions, pagesSend, packageOf, type Settings, settingsOf, takesMaps } from "../plugin/settings.ts";
 
 export type { Options } from "../plugin/settings.ts";
 
@@ -84,6 +84,7 @@ function pluginOf(options: Options, nuxt?: Own) {
       const inputs = typeof input === "string" ? [input] : Object.values(input ?? {});
       hasHtml = nuxt ? true : inputs.length ? inputs.some((name) => name.endsWith(".html")) : config.appType !== "custom" && existsSync(join(config.root, "index.html"));
       places = [config.build.assetsDir, config.base, ...inputs.filter((name) => name.endsWith(".html")).map((name) => relative(config.root, resolve(config.root, name)).replace(/\.html$/, ""))].flatMap((path) => path.split(/[\\/]/)).filter((part) => /^[\w-]+$/.test(part));
+      if (!isBuild() && !nuxt && settings.url && !pagesSend(settings)) config.logger.warn(`vigie: ${KEYLESS}.`);
       if (!settings.url) config.logger.warn(isBuild() ? "vigie: VIGIE_URL is not set, so this build sends nothing." : "vigie: no Vigie runs on this machine and VIGIE_URL is not set, so nothing is sent.");
     },
 
@@ -114,6 +115,7 @@ function pluginOf(options: Options, nuxt?: Own) {
     transform(code, id) {
       if (!settings.url || id.startsWith(OWN) || !/\.(?:[cm]?[jt]sx?|vue|svelte)(?:$|\?)/.test(id)) return null;
       const side = sideOf(this.environment);
+      if (side === "page" && !pagesSend(settings)) return null;
       const words = saidIn(code, id);
       if (nuxt && side === "server") return words ? { code: code + words, map: null } : null;
       if (side === "server" && svelte?.follows && id.includes("@sveltejs/kit/") && code.includes("import('@opentelemetry/api')")) return { code: code.replace("import('@opentelemetry/api')", `import("${OWN}svelte")`), map: null };
@@ -129,7 +131,7 @@ function pluginOf(options: Options, nuxt?: Own) {
     },
 
     transformIndexHtml(html) {
-      if (!settings.url) return;
+      if (!pagesSend(settings)) return;
       const attrs = { id: "vigie", "data-options": forPage(html) };
       // A file of its own, before the app: it is there to say so when the app does not load.
       const { base } = config;
@@ -137,7 +139,7 @@ function pluginOf(options: Options, nuxt?: Own) {
     },
 
     generateBundle() {
-      if (settings.url && hasHtml && sideOf(this.environment) === "page") this.emitFile({ type: "asset", fileName: file(), source: pageFile });
+      if (pagesSend(settings) && hasHtml && sideOf(this.environment) === "page") this.emitFile({ type: "asset", fileName: file(), source: pageFile });
     },
 
     // When the files are written, and not before: until then others still add lines to them, and to their maps.
@@ -151,7 +153,7 @@ function pluginOf(options: Options, nuxt?: Own) {
         if (ownMaps) await Promise.all(maps.map(({ file }) => rm(resolve(config.root, dir, `${file}.map`), { force: true })));
         const { sent, problem } = maps.length ? await sendMaps(maps, { url: settings.url, token: settings.token, release: settings.release, build, root: config.root }) : { sent: 0, problem: undefined };
         const what = [...new Set([...found].map((name) => NAMES[name]).filter(Boolean))].join(", ");
-        const size = side === "page" ? `${(gzipSync(pageFile).length / 1000).toFixed(1)} kB` : "";
+        const size = side !== "page" ? "" : pagesSend(settings) ? `${(gzipSync(pageFile).length / 1000).toFixed(1)} kB` : KEYLESS;
         const says = [`vigie: ${settings.service}`, what, size, sent && `${sent} source maps sent${ownMaps ? ", none published" : ""}`, settings.maps && !takesMaps(settings) && "no VIGIE_DEPLOY_TOKEN, so stacks stay minified"].filter(Boolean).join(" · ");
         if (nuxt) nuxt.say(says);
         else this.environment.logger.info(says);

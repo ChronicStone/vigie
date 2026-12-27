@@ -291,3 +291,186 @@ test("each part goes off by its name, and a share of the visits still says every
   });
   expect(got.map(({ operation }) => operation)).toEqual(["page.failed"]);
 }, 40_000);
+
+/** What a select of Reka, MUI or Headless UI looks like: a button that shows what was chosen in its list. */
+const LISTS = `
+  <button id="who" role="combobox" aria-expanded="false">Noor Haddad</button>
+  <button id="whom" aria-haspopup="listbox"><span>Noor Haddad</span></button>
+  <div role="listbox"><button id="drop">Remove Noor Haddad</button></div>
+  <button id="named" role="combobox" data-vigie="Customer">Noor Haddad</button>`;
+const shows = (page: Page, html: string) => page.evaluate((html) => void (document.querySelector("main")!.innerHTML = html), html);
+const namesOf = (view: Said | undefined) => ((view?.["page.clicks"] ?? []) as { name: string }[]).map(({ name }) => name);
+
+test("what someone chose in a list does not leave with the button that opens it", async () => {
+  await builtWith({});
+  await visit(async (page) => {
+    await shows(page, LISTS);
+    for (const id of ["who", "whom", "drop", "named"]) await press(page, id);
+    await page.waitForTimeout(1_200);
+  });
+  expect(bodies).not.toMatch(/Noor|Haddad/);
+  expect(namesOf(said("page.viewed")[0])).toEqual(['combobox "Customer"']);
+}, 20_000);
+
+/** Each says someone's name, in one of the ways a button has. */
+const BUTTONS = `
+  <button id="text">Delete CV-Haddad.pdf</button><button id="label" aria-label="Message Noor">M</button><button id="title" title="Noor Haddad"></button>
+  <div role="tablist"><button id="tab" role="tab">Noor Haddad</button></div>
+  <button id="slow">Noor Haddad</button>
+  <button id="known" data-vigie="Account">Noor Haddad</button><button id="place" class="face" data-vigie="">Noor Haddad</button>
+  <a id="link" href="/orders/7781">Noor Haddad</a>`;
+const pressAll = async (page: Page) => {
+  await shows(page, BUTTONS);
+  await page.evaluate(() => {
+    document.querySelector("#link")!.addEventListener("click", (event) => event.preventDefault());
+    // Slow enough for the browser to time the press.
+    for (const id of ["text", "known"]) document.querySelector(`#${id}`)!.addEventListener("click", () => {
+      const from = performance.now();
+      while (performance.now() - from < 120);
+      void fetch("/api/slow");
+    });
+  });
+  for (const id of ["text", "label", "title", "tab", "known", "place", "link"]) {
+    await press(page, id);
+    await page.waitForTimeout(200);
+  }
+  for (let i = 0; i < 4; i++) await press(page, "slow");
+  await page.waitForTimeout(1_200);
+  await page.evaluate(() => console.error(new Error("No total")));
+};
+
+test("texts: false reads no text of a button, for a view, a trace, a problem or how late it answered", async () => {
+  await builtWith({ texts: false });
+  await visit(pressAll);
+  expect(bodies).not.toMatch(/Noor|Haddad|CV-/);
+  expect(namesOf(said("page.viewed")[0])).toEqual(['button "Account"', "link to /orders/:id"]);
+  const clicks = got.flatMap(({ span }) => (span?.startsWith("click ") ? [span] : []));
+  expect([...new Set(clicks)]).toEqual(["click main > button", 'click button "Account"', "click button#slow"]);
+  expect(said("page.click_ignored").length).toBeGreaterThan(0);
+  expect(String(said("page.failed")[0]!.breadcrumbs)).toContain('button \\"Account\\"');
+  if (said("page.viewed")[0]!["vitals.inpElement"]) expect(said("page.viewed")[0]!["vitals.inpElement"]).toMatch(/^(?:main > button|button "Account")$/);
+}, 30_000);
+
+test('data-vigie="" leaves a button without a name, only its place', async () => {
+  await builtWith({});
+  await visit(async (page) => {
+    await shows(page, BUTTONS);
+    await press(page, "place");
+    await page.waitForTimeout(1_200);
+  });
+  expect(bodies).not.toMatch(/Noor|Haddad/);
+  expect(namesOf(said("page.viewed")[0])).toEqual([]);
+  expect(said("page.click_ignored").map((one) => one["click.on"])).toEqual(["main > button.face"]);
+}, 20_000);
+
+/** The part of Vue Router that is used: its routes, its guards and what it finds for an address. */
+const ROUTER = `
+export function createRouter({ history, routes }) {
+  const [before, after] = [[], []];
+  const nowhere = { path: "/", params: {}, matched: [], meta: {} };
+  let here = nowhere;
+  const resolve = (address) => {
+    const path = address.replace(/[?#].*/, "");
+    for (const route of routes) {
+      const found = route.rule.exec(path);
+      if (found) return { path, params: found.groups ?? {}, matched: [route], meta: route.meta ?? {} };
+    }
+    return { ...nowhere, path };
+  };
+  const go = async (address, write) => {
+    const [to, from] = [resolve(address), here];
+    for (const guard of before) guard(to, from);
+    await to.matched[0]?.load?.();
+    if (write) globalThis.history.pushState({}, "", address);
+    here = to;
+    for (const each of after) each(to, from);
+  };
+  return { options: { history, routes }, resolve, beforeEach: (guard) => before.push(guard), afterEach: (each) => after.push(each), push: (address) => go(address, true), start: () => go(location.pathname + location.search, false) };
+}`;
+const PUBLIC_SITE = `
+import { createRouter } from "vue-router";
+const show = (html) => { document.querySelector("main").innerHTML = html; };
+const routes = [
+  { path: "/orders/:id()", rule: /^\\/orders\\/(?<id>[^/]+)$/ },
+  { path: "/exam/:code()", rule: /^\\/exam\\/(?<code>[^/]+)$/, meta: { vigie: false }, load: () => fetch("/api/exam/7781") },
+  { path: "/:slug(.*)*", rule: /^\\/.*$/ },
+];
+const router = createRouter({ history: { base: "" }, routes });
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  if (!link) return;
+  event.preventDefault();
+  router.push(link.getAttribute("href"));
+});
+show('<h1>Site</h1><button id="act">Start</button><a id="guide" href="/guides/first-order?ref=lea#top">Guide</a><a id="order" href="/orders/7781">Order</a><a id="mail" href="/unsubscribe/lea@acme.example">Mail</a><a id="exam" href="/exam/AB-7781">Exam</a><a id="far" href="https://partner.example/lea">Partner</a>');
+document.querySelector("#act").addEventListener("click", () => { fetch("/api/answers/7781"); });
+router.start();`;
+async function site(options: Options) {
+  mkdirSync(join(root, "node_modules/vue-router"), { recursive: true });
+  writeFileSync(join(root, "node_modules/vue-router/package.json"), '{ "name": "vue-router", "version": "4.6.0", "type": "module", "exports": "./index.js" }');
+  writeFileSync(join(root, "node_modules/vue-router/index.js"), ROUTER);
+  writeFileSync(join(root, "src/main.js"), PUBLIC_SITE);
+  try {
+    await builtWith(options);
+  } finally {
+    writeFileSync(join(root, "src/main.js"), APP);
+  }
+}
+const go = async (page: Page, ...ids: string[]) => {
+  for (const id of ids) {
+    await press(page, id);
+    await page.waitForTimeout(150);
+  }
+};
+
+test("addresses: public says the path of a page that one route takes with all others, and no value of any other route", async () => {
+  await site({ addresses: "public" });
+  await visit((page) => go(page, "guide", "order", "mail"));
+  const views = said("page.viewed");
+  expect(views.map((one) => [one["route.pattern"], one["page.from"]])).toEqual([["/basket", undefined], ["/guides/first-order", "/basket"], ["/orders/:id", "/guides/first-order"], ["/unsubscribe/:id", "/orders/:id"]]);
+  expect(views.flatMap(namesOf)).toEqual(["link to /guides/first-order", "link to /orders/:id", "link to /unsubscribe/:id"]);
+  await visit((page) => go(page, "act"));
+  expect(got.map(({ span }) => span)).toContain("GET /api/answers/:id");
+  expect(bodies).not.toMatch(/7781|lea@|ref=/);
+  // As in 2.0.1 without it.
+  await site({});
+  await visit((page) => go(page, "guide"));
+  expect(said("page.viewed").map((one) => one["route.pattern"])).toEqual(["/:slug(.*)*", "/:slug(.*)*"]);
+}, 40_000);
+
+test("a page that stays out: no view, no press, no call and no problem of it, whichever way they came", async () => {
+  await site({});
+  const inside = async (page: Page) => {
+    await go(page, "act");
+    await page.evaluate(() => {
+      console.error(new Error("Wrong answer of Lea"));
+      void Promise.reject(new Error("Exam of Lea"));
+      document.body.append(Object.assign(new Image(), { src: "/uploads/lea.png" }));
+    });
+    await page.waitForTimeout(1_200);
+  };
+  await visit(async (page) => {
+    await go(page, "exam");
+    await inside(page);
+    await go(page, "order");
+    await page.evaluate(() => console.error(new Error("No order")));
+    await page.waitForTimeout(100);
+  });
+  expect(said("page.viewed").map((one) => [one["route.pattern"], one["page.from"]])).toEqual([["/:slug(.*)*", undefined], ["/orders/:id", undefined]]);
+  expect(said("page.failed").map(({ message }) => message)).toEqual(["Error: No order"]);
+  expect(bodies).not.toMatch(/api\/(?:exam|answers)|Lea|\bStart\b/);
+  // Its calls carry no trace either.
+  expect(traces.filter(Boolean)).toEqual([]);
+
+  // Straight to it, by an address that someone was sent.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  [got, bodies, traces] = [[], "", []];
+  await page.goto(`${origin}/exam/AB-7781`);
+  await inside(page);
+  await page.goto("about:blank");
+  await Bun.sleep(300);
+  await context.close();
+  expect(got).toEqual([]);
+  expect(traces).toEqual([null, null]);
+}, 40_000);

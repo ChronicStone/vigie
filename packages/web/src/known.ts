@@ -24,6 +24,18 @@ export const shapeOf = (path: string, nameOf?: (part: string) => string | undefi
     })
     .join("/");
 
+/** `addresses: "public"`: the addresses of the site are nobody's, and an address that a route takes whole is said. */
+const PUBLIC = Symbol.for("vigie.public");
+const shared = globalThis as { [PUBLIC]?: boolean };
+export const makePublic = () => void (shared[PUBLIC] = true);
+/** The end of a route that takes every address below it, as each router writes it: `/:slug(.*)*`, `/*`, `/$`, `/[...slug]`. */
+const TAKES_ALL = /(?:[*+]|\(\.[*+]\)|\/\$|\/\*\w+|\.{3}[^/]+\])$/;
+/** What a page is called: its route, or its own path when one route takes a whole public site. An address of someone in it stays hidden. */
+export const pageAt = (route: string, path: string) =>
+  shared[PUBLIC] && TAKES_ALL.test(route)
+    ? bare(path).split("/").map((part) => (/@|%40/.test(part) ? ":id" : part)).join("/").replace(/\/+$/, "") || "/"
+    : route;
+
 /** A file of code. Its name is one of the app's, and Vigie finds its source map by it. */
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
 const bare = (path: string) => path.replace(/[?#].*$/, "");

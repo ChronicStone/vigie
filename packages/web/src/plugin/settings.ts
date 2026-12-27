@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type PageOptions } from "../page/options.ts";
+import { isNear } from "../server/near.ts";
 
 /** Every one has a default. `url` and the keys are better in the environment: `VIGIE_URL`, `VIGIE_BROWSER_KEY`. */
 export type Options = Partial<Omit<PageOptions, "build">> & {
@@ -63,6 +64,10 @@ export async function findLocal(): Promise<string | undefined> {
 
 /** Vigie takes source maps from who has a token. The one of this machine asks for none, and for no key: with one, it is a server that only looks near. */
 export const takesMaps = ({ url, key, token, maps }: Settings) => maps && Boolean(url && (token || !key && /^https?:\/\/(localhost|127\.0\.0\.1)[:/]?/.test(url)));
+
+/** A Vigie on a server refuses a page without a key, at each load. One that runs near asks for none. */
+export const pagesSend = ({ url, key }: { url?: string; key?: string }) => Boolean(url && (key || isNear(url)));
+export const KEYLESS = "no VIGIE_BROWSER_KEY, so the pages send nothing";
 
 /** What the page may know. The token stays here. */
 export const pageOptions = ({ token: _, maps: __, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });

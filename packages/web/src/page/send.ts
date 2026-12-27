@@ -55,6 +55,7 @@ export function openSender({ url, key, service, release, environment }: PageOpti
 
   return {
     flush,
+    forget: () => void (waiting = []),
     send(fields: Fields) {
       if (closed || refused || waiting.length >= MOST) return;
       waiting.push({ service, release, environment, ...fields });

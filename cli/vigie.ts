@@ -475,6 +475,11 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     ok(`Sent ${sent.length} source map${sent.length === 1 ? "" : "s"}${without ? `. ${without} file${without === 1 ? " has" : "s have"} none` : ""}`);
     process.exit(0);
   },
+  /** One build in two places: what is not said stays as the build wrote it. */
+  async pages() {
+    const { values, positionals } = typed("pages");
+    process.exit((await import("./commands/pages.ts")).pages(positionals[0], values));
+  },
   async token() {
     const { values } = typed("token");
     await (await import("../server/auth.ts")).upgradeAuth();

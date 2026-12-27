@@ -3,7 +3,7 @@ import { shapeOf } from "../known.ts";
 import { type Answering, errorOf, hex, inside, now, round, tellStage, when } from "./request.ts";
 import { giveWay, isOurs } from "./place.ts";
 import { builtin } from "./runtime.ts";
-import { type Fields, sender } from "./send.ts";
+import { type Fields, joins, sender } from "./send.ts";
 
 /**
  * What a framework that traces itself says, for an app that has no OpenTelemetry: as little of its interface as such a
@@ -11,6 +11,8 @@ import { type Fields, sender } from "./send.ts";
  */
 const SPAN = Symbol.for("OpenTelemetry Context Key SPAN");
 const API = Symbol.for("opentelemetry.js.api.1");
+/** The name of this site, as the browser wrote it. */
+const HOST = Symbol.for("vigie.host");
 type Time = number | Date | [number, number];
 type Context = { getValue(key: symbol): unknown; setValue(key: symbol, value: unknown): Context; deleteValue(key: symbol): Context };
 type Options = { kind?: number; attributes?: Fields; startTime?: Time; root?: boolean };
@@ -157,7 +159,8 @@ export function followSpans(reading: Reading) {
       },
       extract(context: Context, carrier: unknown, { get }: Pick<Carrying, "get"> = PLAIN) {
         const [, traceId, spanId] = /^00-([\da-f]{32})-([\da-f]{16})-/.exec(String(get(carrier, "traceparent") ?? "")) ?? [];
-        return traceId ? context.setValue(SPAN, elsewhere(traceId, spanId!)) : context;
+        const asked = context.setValue(HOST, get(carrier, "host"));
+        return traceId ? asked.setValue(SPAN, elsewhere(traceId, spanId!)) : asked;
       },
       fields: () => ["traceparent"],
     },
@@ -173,7 +176,7 @@ export function followSpans(reading: Reading) {
     if (!headerOf(above) || String(request.headers).includes("traceparent") || address.startsWith(sender()?.url ?? "\n")) return;
     const call = reading.calls ? startSpan("fetch", { attributes: { "http.method": request.method, "http.url": address } }, above) : undefined;
     if (call) calls.set(request, call);
-    request.addHeader("traceparent", headerOf(call ? above.setValue(SPAN, call) : above)!);
+    if (joins(String(request.origin), (above.getValue(HOST) as string | undefined) ?? (above.getValue(SPAN) as Span | undefined)?.root?.one?.host)) request.addHeader("traceparent", headerOf(call ? above.setValue(SPAN, call) : above)!);
   });
   on("headers", ({ request, response }) => {
     const status = response?.statusCode ?? 0;

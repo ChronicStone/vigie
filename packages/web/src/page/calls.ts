@@ -8,10 +8,10 @@ const OF_FRAMEWORK = /^\/(?:__(?!data\.json)|_nuxt\/)/;
  * the site itself and to those on the list: to another one, a header it does not expect would break the call. What goes to
  * Vigie is not seen here: it took `fetch` before this did.
  */
-export function watchCalls(acts: Acts, { origins = [], sampled }: { origins?: string[]; sampled: boolean }) {
+export function watchCalls(acts: Acts, { origins = [], sampled, isApart }: { origins?: string[]; sampled: boolean; isApart: () => boolean }) {
   const real = globalThis.fetch;
   const joins = (url: URL) => sampled && (url.origin === location.origin || origins.includes(url.origin));
-  const isOne = (url: URL) => url.protocol.startsWith("http") && !(url.origin === location.origin && OF_FRAMEWORK.test(url.pathname));
+  const isOne = (url: URL) => !isApart() && url.protocol.startsWith("http") && !(url.origin === location.origin && OF_FRAMEWORK.test(url.pathname));
   /** Someone gave it a trace of their own: they follow it already. */
   const TRACE = "traceparent";
 

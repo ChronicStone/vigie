@@ -1,6 +1,7 @@
 import { type Act, type Acts } from "./acts.ts";
 import { cameFrom, cameWith } from "./came.ts";
 import { fileOf, hex, knowParams, now, round, shapeOf, when } from "./look.ts";
+import { pageAt } from "../known.ts";
 import { type Fields } from "./send.ts";
 import { type watchVitals } from "./vitals.ts";
 
@@ -8,7 +9,7 @@ import { type watchVitals } from "./vitals.ts";
 const NO_FILE = /fetch|xmlhttp|beacon|eventsource|other/;
 
 /** One event for each page someone saw, with all that is known of it, said when they leave it. */
-type View = { id: string; how: string; act: Act; /** As the router says it. None: what is known of the address. */ route?: string; path: string; from?: string; ready?: number; facts: Fields; clicks: Pressed[] };
+type View = { id: string; how: string; act: Act; /** As the router says it. None: what is known of the address. */ route?: string; path: string; from?: string; ready?: number; facts: Fields; clicks: Pressed[]; /** It stays out: `definePageMeta({ vigie: false })`. */ apart: boolean };
 /** One thing they pressed, by its name. `at`: ms since the view began. */
 type Pressed = { name: string; at: number; testId?: string; press: Press };
 /** Its act is there once it called something. */
@@ -28,7 +29,7 @@ function served(): string[] {
   return transferSize === 0 ? [] : said.split("-");
 }
 
-export function openViews({ acts, send, note, vitals, sample }: { acts: Acts; /** The share of the loads that say this. None: all of them. */ sample?: number; send: (fields: Fields) => void; note: (crumb: Fields) => void; vitals?: ReturnType<typeof watchVitals> }) {
+export function openViews({ acts, send, note, vitals, sample, forget }: { acts: Acts; /** Everything of this load that has not left yet. */ forget: () => void; /** The share of the loads that say this. None: all of them. */ sample?: number; send: (fields: Fields) => void; note: (crumb: Fields) => void; vitals?: ReturnType<typeof watchVitals> }) {
   const device: Fields = { ...cameWith(), "page.sample": sample };
   const [, trace, parent] = served();
   let view: View;
@@ -38,17 +39,21 @@ export function openViews({ acts, send, note, vitals, sample }: { acts: Acts; /*
   let next: Act | undefined;
   /** The person is away. What comes after is a second part of the same view. */
   let away = false;
+  /** The page that they are on or go to stays out. */
+  let apart = false;
 
   function open(how: string, act: Act, route?: string, from?: string) {
-    const one: View = { id: hex(8), how, act, route, path: location.pathname, from, facts: { "page.rendered": "browser" }, clicks: [] };
+    const one: View = { id: hex(8), how, act, route, path: location.pathname, from, facts: { "page.rendered": "browser" }, clicks: [], apart };
+    act.apart = apart;
     // It is ready when what it asked for is there.
     act.over = () => {
       act.name = `${how} ${routeOf(one)}`;
       if (how === "load") act.last = Math.max(act.last, loaded().loadEventEnd ?? 0);
       one.ready ??= act.last;
     };
+    view = one;
     note({ category: "navigation", url: { toJSON: () => routeOf(one) } });
-    return (view = one);
+    return one;
   }
 
   function assets(): Fields {
@@ -64,6 +69,7 @@ export function openViews({ acts, send, note, vitals, sample }: { acts: Acts; /*
     const left = view.ready === undefined && act.open > 0;
     acts.end(act);
     const seen = vitals?.take();
+    if (view.apart) return void acts.broken();
     if (away) {
       // Only when there is something to say: most of those who come back only look.
       if (seen?.["vitals.inp"] || seen?.["vitals.cls"]) send({ operation: "page.resumed", ...about(), ...device, ...seen });
@@ -104,7 +110,7 @@ export function openViews({ acts, send, note, vitals, sample }: { acts: Acts; /*
 
   /** They are on another page of the app. */
   function arrive(route?: string, params?: Fields) {
-    const from = routeOf(view);
+    const from = view.apart ? undefined : routeOf(view);
     const act = next ?? acts.begun() ?? acts.begin("navigation", acts.asked());
     next = undefined;
     close();
@@ -134,29 +140,42 @@ export function openViews({ acts, send, note, vitals, sample }: { acts: Acts; /*
   let first = true;
   return {
     about,
+    /** Nothing is said now: also while they leave such a page, since what happens then may still be of it. */
+    isApart: () => apart || view.apart,
     /** What is known of this view, for its event. */
     facts: (facts: Fields) => void Object.assign(view.facts, facts),
     pressed(press: Press, testId?: string) {
       if (view.clicks.length < MOST_CLICKS) view.clicks.push({ name: press.says, at: round(now() - view.act.start), testId, press });
     },
-    /** For routers: someone asked for a page. What it calls from now on is for that page. */
-    going(params?: Fields) {
+    /** For routers: someone asked for a page. What it calls from now on is for that page. `staysOut`: nothing is said of that one. */
+    going(params?: Fields, staysOut = false) {
       hasRouter = true;
-      if (first) return;
+      apart = staysOut;
+      if (first) {
+        // They came to it straight away, and what was heard before is of this page too.
+        view.apart = view.act.apart = apart;
+        if (apart) forget();
+        return;
+      }
       if (params) knowParams(params);
       next ??= acts.begin("navigation", acts.asked());
+      next.apart = apart;
     },
-    /** And here it is. `route` is the pattern, as the app wrote it. None when no route is for this address. */
-    arrived(pattern?: string, params?: Fields) {
+    /** And here it is. `route` is the pattern, as the app wrote it. None when no route is for this address. `path`: as the router has it, when the address says something else. */
+    arrived(pattern?: string, params?: Fields, path = location.pathname) {
       hasRouter = true;
-      const route = pattern && (pattern.replace(/\/$/, "") || "/");
+      const route = pattern && pageAt(pattern.replace(/\/$/, "") || "/", path);
       if (!first) return arrive(route, params);
       first = false;
       knowParams(params);
       view.route = route;
     },
     /** It went nowhere. */
-    stayed: () => void (next = undefined),
+    stayed() {
+      apart = view.apart;
+      if (next?.apart) acts.end(next);
+      next = undefined;
+    },
     close,
   };
 }

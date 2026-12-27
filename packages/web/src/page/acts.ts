@@ -5,7 +5,7 @@ import { type Fields } from "./send.ts";
  * What someone waits for: a load, a navigation, or what a click asked for. The calls made meanwhile are its own, so that
  * a trace goes from the button to the query of the server behind it.
  */
-export type Act = { name: string; trace: string; span: string; parent?: string; start: number; /** When something of it last happened. */ last: number; open: number; calls: number; failed: number; slowest: number; slow: string; over?: () => void };
+export type Act = { name: string; trace: string; span: string; parent?: string; start: number; /** When something of it last happened. */ last: number; open: number; calls: number; failed: number; slowest: number; slow: string; /** Of a page that stays out: nothing of it is said. */ apart?: boolean; over?: () => void };
 export type Call = { done(status: number, why?: string): void; header: string };
 
 /** Nobody answered. */
@@ -36,6 +36,7 @@ export function openActs(send: (fields: Fields) => void, note: (crumb: Fields) =
   }
   function say(one: Act) {
     left.delete(one);
+    if (one.apart) return;
     send({ span: one.name, trace_id: one.trace, span_id: one.span, parent_id: one.parent, time: when(one.start), durationMs: round(one.last - one.start), calls: one.calls || undefined });
   }
   function touch(one: Act) {
@@ -97,6 +98,7 @@ export function openActs(send: (fields: Fields) => void, note: (crumb: Fields) =
         header: `00-${trace}-${span}-01`,
         done(status, why) {
           const took = round(now() - start);
+          if (one?.apart) return release!();
           // Now, since the words of the app are known once its files have run.
           const path = shapeOf(url.pathname);
           const failed = why === LOST || status > 499;

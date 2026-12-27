@@ -1,5 +1,6 @@
-import { words } from "../known.ts";
+import { makePublic, words } from "../known.ts";
 import { type PageOptions } from "../page/options.ts";
+import { isNear } from "./near.ts";
 
 export type Fields = Record<string, unknown>;
 
@@ -13,19 +14,20 @@ const LARGEST = 5_000_000;
 
 /** One for the process, whatever number of files the build put this in. */
 const OPEN = Symbol.for("vigie.server");
-type Sender = { url: string; send: (fields: Fields) => void; flush: () => Promise<void> };
+type Sender = { url: string; /** Other sites whose calls carry the trace. */ origins?: string[]; send: (fields: Fields) => void; flush: () => Promise<void> };
 const all = globalThis as { [OPEN]?: Sender };
 
 /** The address and the key are read when the server runs: one build may be in many places, and a key is in no file. */
-export function open({ url: built, service, release, environment, build, words: said }: PageOptions) {
+export function open({ url: built, service, release, environment, build, origins, addresses, words: said }: PageOptions) {
   said?.forEach((word) => words.add(word));
+  if (addresses === "public") makePublic();
   if (all[OPEN]) return;
   const { env } = process;
   const url = (env.VIGIE_URL ?? built)?.replace(/\/$/, "");
   if (!url) return;
   // The ten calls that a stack keeps by itself may all be of a database client, and none of the app.
   if (Error.stackTraceLimit === 10) Error.stackTraceLimit = 30;
-  const about = { service: env.VIGIE_SERVICE ?? service, release: env.APP_VERSION ?? release, environment: env.VIGIE_ENVIRONMENT ?? environment, build };
+  const about = { service: env.VIGIE_SERVICE ?? service, release: env.VIGIE_RELEASE ?? env.APP_VERSION ?? release, environment: env.VIGIE_ENVIRONMENT ?? environment, build };
   // Before anything of the app puts its own in its place.
   const ask = globalThis.fetch;
   let waiting: string[] = [];
@@ -68,6 +70,7 @@ export function open({ url: built, service, release, environment, build, words: 
   }
   all[OPEN] = {
     url,
+    origins,
     flush,
     send(fields) {
       if (closed || waiting.length >= MOST) return;
@@ -84,3 +87,11 @@ export function open({ url: built, service, release, environment, build, words: 
 }
 
 export const sender = () => all[OPEN];
+/**
+ * Whether a call may say which trace it is of: to this site, to a machine beside it, and to those on the list, as in the
+ * page. To anyone else it is the number of someone's visit, and none of their business.
+ */
+export function joins(origin: string | URL, host?: string) {
+  const url = URL.parse(String(origin));
+  return Boolean(url && (url.host === String(host).toLowerCase() || isNear(url.origin) || sender()?.origins?.includes(url.origin)));
+}

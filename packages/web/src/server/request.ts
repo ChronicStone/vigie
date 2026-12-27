@@ -1,5 +1,5 @@
 import { type AsyncLocalStorage } from "node:async_hooks";
-import { cleaned, cleanedStack, shapeOf, words } from "../known.ts";
+import { cleaned, cleanedStack, pageAt, shapeOf, words } from "../known.ts";
 import { builtin } from "./runtime.ts";
 import { type Fields, sender } from "./send.ts";
 
@@ -11,6 +11,8 @@ export type Answering = {
   start: number;
   method: string;
   path: string;
+  /** Where it was asked: the name of this site, as the browser wrote it. */
+  host?: string;
   route?: string;
   /** Asked when it is over, for one that nobody named. */
   find?: () => string | undefined;
@@ -76,7 +78,7 @@ export function join(one: Answering) {
 export function begin(method: string, address: string, traceparent?: string | null, start = now()): Answering {
   const [, trace, parent] = /^00-([\da-f]{32})-([\da-f]{16})-/.exec(traceparent ?? "") ?? [];
   const span = hex(8);
-  const one: Answering = { trace: trace ?? hex(16), parent, span, within: span, start, method, path: address.replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "") || "/", facts: {}, loaders: [], calls: 0, extra: {} };
+  const one: Answering = { trace: trace ?? hex(16), parent, span, within: span, start, method, host: /^[a-z]+:\/\/([^/]+)/i.exec(address)?.[1], path: address.replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "") || "/", facts: {}, loaders: [], calls: 0, extra: {} };
   join(one);
   return one;
 }
@@ -151,13 +153,16 @@ export function tell(one: Answering, status: number) {
   } catch {}
   // What a route is called is written in the app, also when it is the name of a file.
   for (const part of route?.split("/") ?? []) if (/^[\w-]+$/.test(part)) words.add(part);
+  const page = route && pageAt(route, one.path);
+  const path = page === route ? shapeOf(one.path) : page;
+  route = page;
   const slowest = loaders.toSorted((a, b) => b.ms - a.ms)[0];
   const isBroken = Boolean(error) || status > 499;
-  const name = `${method} ${route ?? shapeOf(one.path)}`;
+  const name = `${method} ${route ?? path}`;
   tellStage(one, { name: one.followed ? `render ${route ?? ""}`.trim() : name, kind: one.followed ? "internal" : "server", span, parent: parent ?? "", from: one.start, to, failed: isBroken, more: one.followed ? undefined : { "http.request.method": method, "http.route": route, "http.response.status_code": status } });
   sender()?.send({
     ...(one.followed ? { operation: "page.rendered" } : { method, status, outcome: isBroken ? "failed" : "succeeded" }),
-    message: `${name} ${status}`, level: isBroken ? "error" : undefined, time: when(one.start), durationMs: round(to - one.start), trace_id: trace, span_id: span, "route.pattern": route, path: shapeOf(one.path),
+    message: `${name} ${status}`, level: isBroken ? "error" : undefined, time: when(one.start), durationMs: round(to - one.start), trace_id: trace, span_id: span, "route.pattern": route, path,
     ...facts, "ssr.loaders": loaders.length || undefined, "ssr.slowestLoader": slowest?.name, "ssr.slowestLoaderMs": slowest?.ms, "ssr.calls": calls || undefined,
     ...extra, error,
   });

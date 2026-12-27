@@ -5,6 +5,14 @@
 - **What was in a query stays in your app.** An error of Drizzle or Postgres says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
 - **The secret of an address stays in your app, in traces too.** `secretPaths` masked it in logs and not in the steps of a trace. The value of `?token=`, `?password=` or `?signature=` is always masked, and `secretQuery` adds names of yours. In Adonis it takes `followQueries()` in `config/otel.ts`.
 - **The name you give is kept.** An `operation` that your code says on a request or a job is no longer replaced by the name of the route or of the job.
+- **What someone chose in a list stays in the page.** The button that opens a list shows the choice as its text, and a press sent it. It now says its place only.
+- **Your server no longer gives `traceparent` to everyone it calls** while it renders a page: only to its own host, private addresses and your `origins`, as the page does.
+- **A build with an address and no browser key sends nothing**, and says why. Each page made a call that was refused.
+- **Nuxt with `ssr: false` or `nuxt generate` has no server part of Vigie**, and nothing is sent while pages are drawn. `server: false` leaves it out elsewhere.
+- `texts: false` in `@vigiejs/web`: no text of a button is read, only `data-vigie` names one.
+- `addresses: 'public'`: a site that is one route, `[...slug]`, has its pages said by their path. `definePageMeta({ vigie: false })`: one page that stays out.
+- One build in several places: `vigie pages dist --env production --key vb_…` for files, `VIGIE_PAGE_URL`, `VIGIE_BROWSER_KEY`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` where a Nuxt server runs, and `changeTag` of `@vigiejs/web/tag` for a program that writes pages.
+- The title of a job can say `subject` and `key`. `vigie.test()` shows only the fields that would leave.
 - `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.
 - `getActiveLogger()` of `@vigiejs/adonis`: the event going on, or nothing, for code that a script runs too.
 

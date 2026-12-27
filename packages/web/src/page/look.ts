@@ -1,4 +1,4 @@
-import { isKnown, shapeOf as shape } from "../known.ts";
+import { isKnown, pageAt, shapeOf as shape } from "../known.ts";
 
 /** Words for what is on a page. Never a value, a typed text or an address as it is. */
 
@@ -26,24 +26,40 @@ export function fileOf(url: string) {
   return shapeOf(path.slice(0, at)) + (isKnown(name) ? name : name.replace(/^.*?(\.\w{2,5})?$/, "*$1"));
 }
 
+let readsTexts = true;
+/** From here on, only `data-vigie` gives a name. */
+export const hideTexts = () => void (readsTexts = false);
 /** What a person reads on a control, which the app wrote. Without numbers and e-mails. */
-const textOf = (element: Element) => (element.getAttribute("aria-label") || (element as HTMLElement).innerText || element.getAttribute("title") || "").trim().replace(/\s+/g, " ").replace(/\S+@\S+|\d+/g, "#").slice(0, 60);
+const textOf = (element: Element) => (!readsTexts ? "" : element.getAttribute("aria-label") || (element as HTMLElement).innerText || element.getAttribute("title") || "").trim().replace(/\s+/g, " ").replace(/\S+@\S+|\d+/g, "#").slice(0, 60);
 const PRESSED = "button,a,summary,[data-vigie],[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox]";
-/** What it shows is what the app holds, a person or an order, or what someone chooses. Its text is never read. */
-const OF_DATA = "a,td,[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[role=link],[role=option],[role=row],[role=cell],[role=gridcell],[role=treeitem]";
+/** What it shows is what the app holds, a person or an order, or what someone chooses. Its text is never read. The button of a list shows what was chosen in it. */
+const OF_DATA = "a,td,[role=combobox],[aria-haspopup=listbox],[role=listbox],[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[role=link],[role=option],[role=row],[role=cell],[role=gridcell],[role=treeitem]";
 const FILLED = "input,select,textarea,label,[contenteditable]";
+
+let find: ((path: string) => string | undefined) | undefined;
+/** From a router that can be asked which route an address leads to. */
+export const findPages = (by: typeof find) => void (find = by);
+/** Of a public site, the page that a link leads to is said as that page says itself. */
+function pageOf(path: string) {
+  try {
+    const route = find?.(path);
+    return route && pageAt(route, path);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Where a link goes: a route here, the name of another site, or `mailto`. In a drawing its address is no text. */
 function linkOf(element: Element) {
   try {
     const { origin, pathname, host, protocol } = new URL(element.getAttribute("href")!, document.baseURI);
-    return `link to ${origin === location.origin ? shapeOf(pathname) : host || protocol.slice(0, -1)}`;
+    return `link to ${origin === location.origin ? (pageOf(pathname) ?? shapeOf(pathname)) : host || protocol.slice(0, -1)}`;
   } catch {
     return "link";
   }
 }
 
-/** What someone pressed, by the name they know it by: `button "Pay"`. `data-vigie="Open customer"` gives it another. */
+/** What someone pressed, by the name they know it by: `button "Pay"`. `data-vigie="Open customer"` gives it another, and `data-vigie=""` none: then it is only a place. */
 export function pressed(target: Element): { element: Element; says: string; fills?: boolean; /** It is a control with a name, and not only a place on the page. */ named?: boolean } {
   const field = target.closest(FILLED);
   if (field) return { element: field, says: field.localName, fills: true };

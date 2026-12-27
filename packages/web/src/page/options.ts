@@ -20,6 +20,16 @@ export type PageOptions = {
   origins?: string[];
   consent?: Consent;
   off?: Part[];
+  /**
+   * False: the text of a button, its `aria-label` and its `title` are never read. Only `data-vigie` names it, and without
+   * one it is said by its place on the page. For an app whose buttons show people.
+   */
+  texts?: boolean;
+  /**
+   * `words`: of an address, only what the code of the app writes. `public`: a page under a route that takes every address,
+   * such as `/:slug(.*)*`, is said by its path. For a site that anyone may read.
+   */
+  addresses?: "words" | "public";
   /** The share of visits that send their views and calls, from 0 to 1. Problems are always sent. */
   sample?: number;
   /** Words that may be said of an address, beside those that the code of the app writes in one: of an API whose client is a package. */
