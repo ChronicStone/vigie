@@ -11,6 +11,7 @@ import { type Options, vigie } from "../../packages/web/build/vite/index.js";
 type Said = Record<string, unknown> & { operation?: string; span?: string };
 const root = mkdtempSync(join(import.meta.dir, ".page-"));
 let got: Said[] = [];
+/** All that was sent, as text. The order in it is 7781: alone, as any four digits are now and then in the middle of a random id. */
 let bodies = "";
 let traces: (string | null)[] = [];
 let dist = "";
@@ -232,7 +233,7 @@ test("someone who leaves before the file is there is counted once, with where th
   expect(places(stack)).toEqual(places((broke!.error as { stack: string }).stack));
   expect(bodies).not.toMatch(/No total/);
   expect(said("page.failed")[0]!["page.view"]).toBe(view!["page.view"]!);
-  expect(bodies).not.toMatch(/lea@|\bLea\b|7781|acme/);
+  expect(bodies).not.toMatch(/lea@|\bLea\b|(?<![\da-f.])7781(?![\da-f])|acme/);
 }, 20_000);
 
 test("who comes back finds the file there: the same view, and nothing twice", async () => {
@@ -271,7 +272,7 @@ test("who leaves early has the same rights: consent, a refusal, the share of the
     await site({});
     expect((await visit((page) => go(page, "act"))).map((one) => one["route.pattern"])).toEqual(["/:slug(.*)*"]);
     await visit((page) => go(page, "guide", "exam", "act"));
-    expect(bodies).not.toMatch(/exam|7781/);
+    expect(bodies).not.toMatch(/exam|(?<![\da-f.])7781(?![\da-f])/);
     // Of the pages after the first, nobody knows before the file is there.
     expect(said("page.viewed").map((one) => one["route.pattern"])).toEqual(["/:slug(.*)*"]);
     await site({ addresses: "public" });
@@ -752,7 +753,7 @@ test("how long they stayed, where they came from, and what they came with", asyn
   // The medium held an address. And only the first page says where they came from.
   for (const name of ["page.medium", "page.sample"]) expect(basket).not.toHaveProperty([name]);
   for (const name of ["page.referrer", "page.source"]) expect(order).not.toHaveProperty([name]);
-  expect(bodies).not.toMatch(/lea@|SECRET|lamps|7781/);
+  expect(bodies).not.toMatch(/lea@|SECRET|lamps|(?<![\da-f.])7781(?![\da-f])/);
 }, 20_000);
 
 test("nothing typed, no value of an address, no body and no name in a link ever leaves", async () => {
@@ -764,7 +765,7 @@ test("nothing typed, no value of an address, no body and no name in a link ever 
   expect(said("page.failed").map(({ message }) => message)).toEqual(["TypeError: No total in https://shop.example/orders", "Error: Object was thrown"]);
   // With the place of each call, or no source map can read it.
   expect((said("page.failed")[0]!.error as { stack: string }).stack).toMatch(/\/assets\/index-[\w-]+\.js:\d+:\d+/);
-  expect(bodies).not.toMatch(/lea@|Lea|LEA|4242424|7781|SECRET/);
+  expect(bodies).not.toMatch(/lea@|Lea|LEA|4242424|(?<![\da-f.])7781(?![\da-f])|SECRET/);
 }, 20_000);
 
 /** The same mistake, in the words of each. */
@@ -1050,7 +1051,7 @@ test("addresses: public says the path of a page that one route takes with all ot
   expect(views.flatMap(namesOf)).toEqual(["link to /guides/first-order", "link to /orders/:id", "link to /unsubscribe/:id"]);
   await visit((page) => go(page, "act"));
   expect(got.map(({ span }) => span)).toContain("GET /api/answers/:id");
-  expect(bodies).not.toMatch(/7781|lea@|ref=/);
+  expect(bodies).not.toMatch(/(?<![\da-f.])7781(?![\da-f])|lea@|ref=/);
   // As in 2.0.1 without it.
   await site({});
   await visit((page) => go(page, "guide"));
