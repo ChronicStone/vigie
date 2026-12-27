@@ -8,6 +8,8 @@
 - **Next.js and SvelteKit are seen with `@opentelemetry/api` 1.10.** That version takes no part in one that says it is older. With it in the app, `@vigiejs/web` saw no request of the server.
 - **The API routes of SolidStart have a name.**
 - **In Hono, an error in an app inside another is said once.** It was on the request twice.
+- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, on its jobs and on its events, and on nothing else.
+- **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
 
 ## 2.1.0
 

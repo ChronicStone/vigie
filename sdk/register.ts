@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { BESIDE, followImports, type Instrumentation, lettingThrough, stopFollowing } from "./beside.ts";
+import { eachSays, saidIn } from "./contexts.ts";
 import { readEnv } from "./env.ts";
 import { deepStacks, stacksInOwnFiles } from "./files.ts";
 import { elysia } from "./elysia.ts";
@@ -20,6 +21,7 @@ import { giveWay, isFollowed, isOurs } from "./place.ts";
 import { briefly } from "./quietly.ts";
 import { batchOptions, followErrors } from "./refusals.ts";
 import { followLines } from "./refused-lines.ts";
+import { type Around } from "./requests.ts";
 import { refused, say, surround } from "./runtime.ts";
 import { type Api, followBun, followFastify } from "./servers.ts";
 import { start } from "./start.ts";
@@ -43,9 +45,10 @@ if (url && !URL.canParse(url)) say(`VIGIE_URL is not an address (${url}), so not
 else if (url) {
   deepStacks();
   const { name, version } = about();
-  const service = env.OTEL_SERVICE_NAME ?? env.APP_NAME ?? name?.replace(/^@[^/]+\//, "") ?? "app";
-  const environment = env.APP_ENV ?? env.NODE_ENV ?? "development";
-  const release = env.APP_VERSION ?? version;
+  // The first of each is what `@vigiejs/web` reads: a full-stack app has both, and is one service.
+  const service = env.VIGIE_SERVICE ?? env.OTEL_SERVICE_NAME ?? env.APP_NAME ?? name?.replace(/^@[^/]+\//, "") ?? "app";
+  const environment = env.VIGIE_ENVIRONMENT ?? env.APP_ENV ?? env.NODE_ENV ?? "development";
+  const release = env.VIGIE_RELEASE ?? env.APP_VERSION ?? version;
   const telemetry = start({ service, url, key: env.VIGIE_KEY || undefined, release, environment });
   const traces = env.VIGIE_TRACES_OFF ? undefined : follow(url, { "service.name": service, "deployment.environment.name": environment, ...(release && { "service.version": release }) });
 
@@ -161,7 +164,7 @@ function follow(url: string, resource: object): Provider | undefined {
   lettingThrough(instrumentations, () => !isOurs());
   surround(() => {
     const span = api.trace.getActiveSpan()?.spanContext();
-    return span && { trace: span.traceId, span: span.spanId };
+    return span && { trace: span.traceId, span: span.spanId, context: saidIn(api.context.active() as Around) };
   });
   if (followed) {
     if (chosen === undefined) delete env.OTEL_NODE_ENABLED_INSTRUMENTATIONS;
@@ -178,7 +181,7 @@ function follow(url: string, resource: object): Provider | undefined {
   }
   // An answer from 400 to 499 is between the app and its caller, also where Express, Fastify or a library writes the error down.
   const errors = followErrors({ statusOf });
-  const sdk = new node.NodeSDK({ resource: about, spanProcessors: [errors, new spans.BatchSpanProcessor({ exporter: traces, ...batchOptions() })], metricReaders, logRecordProcessors, instrumentations });
+  const sdk = new node.NodeSDK({ resource: about, spanProcessors: [errors, eachSays, new spans.BatchSpanProcessor({ exporter: traces, ...batchOptions() })], metricReaders, logRecordProcessors, instrumentations });
   sdk.start();
   const ours = given(api);
   followLines(statusOf, ours.logs as never);
