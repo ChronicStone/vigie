@@ -155,6 +155,8 @@ const ENDED_AT = "(Place, Outcome = 'succeeded')";
 const DUE = "toUnixTimestamp64Milli(parseDateTime64BestEffortOrZero(RunAt, 3))";
 /** The last thing said of it is that it was too early. When it comes back at an hour that it said, it is planned until then, as one that was written down for later: it is not late, and holds up nobody. */
 const NOT_YET = "argMax(Said = 'ended' AND Outcome = 'skipped', Place)";
+/** A try of it ended. What a person did to it by hand ends with one of these two, and is no try. */
+const TRIED = "Said = 'ended' AND Reason NOT IN ('REQUEUED', 'RUN_NOW')";
 /** What the rule below asks of a run: the last thing said about it, and the last thing that ended it. */
 const OF_RUN = `argMax(TaskKind, Place) AS kind, argMax(Said, Place) AS did, intDiv(max(Place), 4000) AS last, argMax(${DUE}, Place) AS due, max(Place) AS top, maxIf(Place, Settled) AS over, ${NOT_YET} AS early`;
 /**
@@ -243,7 +245,7 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const [over, rows, signs] = groups.length ? await Promise.all([
     overBefore(scope, [...passed]),
     query<Row & { run: string }>(
-      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, countIf(Said = 'ended') AS tries, toUInt32(countIf(Said = 'ended' AND Outcome = 'skipped')) AS putOff,
+      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, toUInt32(countIf(${TRIED})) AS tries, toUInt32(countIf(${TRIED} AND Outcome = 'skipped')) AS putOff,
         argMax(Said, Place) AS did, ${NOT_YET} AS early, argMax(${DUE}, Place) AS due, intDiv(max(Place), 4000) AS started, argMax(Worker, Place) AS worker, argMaxIf(Reason, Place, Said = 'ended') AS code, argMax(TraceId, Place) AS traceId
       FROM ${from("*", " AND Run IN (SELECT toUInt64(arrayJoin({runs:Array(String)})))")} GROUP BY Run ORDER BY since, id`,
       { params: { ...paramsAt(scope), ...more, runs: groups.flatMap(({ first }) => first) } },

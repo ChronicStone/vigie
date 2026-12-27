@@ -27,4 +27,6 @@ services:
       # Whoever holds this socket can do anything with Docker, and so with this server: "ro" protects the file, not Docker.
       # To do without the containers, remove this line, and "docker_stats" in the last lines of collector.yml.
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The files of the server hold that same socket, and those of other programs, in /run. They are hidden: only the line above gives one.
+    tmpfs: ["/hostfs/run:ro,size=4k"]
     logging: { driver: json-file, options: { max-size: 10m, max-file: "2" } }
