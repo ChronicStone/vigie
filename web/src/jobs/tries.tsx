@@ -100,9 +100,9 @@ const STATE: Partial<Record<Round["state"], string>> = { FAILED: "Failed", HELD:
 const lastedOf = ({ start, ended }: Round, now: number) => (ended || now) - start;
 const round = columnsOf<Round>();
 /** The runs of a job that keeps its id, the last one first. The one that is open is the row that is lit: a press opens another. */
-export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (trace: string) => void }) {
+export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (id: string) => void }) {
   const { rounds, now = 0, pace = 0 } = run ?? {};
-  const at = rounds?.findIndex(({ trace }) => trace === picked) ?? 0;
+  const at = rounds?.findIndex(({ id }) => id === picked) ?? 0;
   const [all, setAll] = useState(false);
   const whole = all || at >= FEW;
   const shown = whole ? rounds : rounds?.slice(0, FEW);
@@ -114,7 +114,7 @@ export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: st
   ];
   return (
     <Block kind="clock" title="Runs" meta={run && !pace && say.count(rounds!.length)} actions={rounds && rounds.length > FEW && at < FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
-      <Table label="Runs of this job" fit bare columns={columns} rows={shown} rowId={({ trace }) => trace} selected={picked} onSelect={onPick} isBad={({ state }) => state === "FAILED" || state === "HELD"} empty="No run" />
+      <Table label="Runs of this job" fit bare columns={columns} rows={shown} rowId={({ id }) => id} selected={picked} onSelect={onPick} isBad={({ state }) => state === "FAILED" || state === "HELD"} empty="No run" />
     </Block>
   );
 }

@@ -95,7 +95,7 @@ function File({ id, run }: { id: string; run?: RunFile }) {
             </Block>
           ),
           error: run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />,
-          rounds: plan.rounds && <RoundsBlock run={run} picked={run?.tries.at(-1)?.trace ?? ""} onPick={(trace) => step({ run: trace, try: undefined })} />,
+          rounds: plan.rounds && <RoundsBlock run={run} picked={run?.round ?? ""} onPick={(one) => step({ run: one, try: undefined })} />,
           asked: run
             ? <Asked run={run} meta={recorded && by && <>{"by "}{recorded.trace ? <Name bare of={{ is: "trace", id: recorded.trace, name: by.name }} /> : <Ident>{by.name}</Ident>}</>} />
             : <Asked waiting={plan} meta={plan.by && <Hole w={156} />} />,

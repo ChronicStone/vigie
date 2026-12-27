@@ -35,21 +35,25 @@ const SAID = `EventId AS event, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3
 const MOST = 200;
 
 /** One time that a job which keeps its id was run, for the list of them. */
-export type Round = { /** The last of its tries. */ trace: string; start: number; ended: number; state: RunState; tries: number };
+export type Round = { /** What opens it: the trace of its last try, or when it began for a job that has no traces. */ id: string; start: number; ended: number; state: RunState; tries: number };
 type RunState = Uppercase<Exclude<Stand["state"], "scheduled">>;
 const MOST_ROUNDS = 60;
+/** How much is read on each side of a try of long ago: its run whole, and a few others. */
+const AROUND = 100;
 
-/** Everything about one run: where it stands, its tries on one clock, what each did, and what it was asked. `at`: the trace of one of its tries, for a job whose runs all have the same id. Without it, the last run. */
+/** Everything about one run: where it stands, its tries on one clock, what each did, and what it was asked. `at`: the trace of one of its tries, or when it began, for a job whose runs all have the same id. Without it, the last run. */
 export async function runFile({ id, env, to, at }: { id: string; env: string; to: number; at?: string }, by: Doer) {
   await loadPeople();
-  const lines = (of: string, params: Record<string, string>) => query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started')${of} ORDER BY Timestamp DESC, Kind = 'task' DESC, Outcome = 'succeeded' DESC LIMIT ${MOST}`, { params: { id, env, ...params } }).then((rows) => rows.toReversed());
-  const [latest, first] = await Promise.all([lines("", {}), producer(id, env, to)]);
-  // One of long ago, that somebody kept a link to.
-  const older = at && !latest.some(({ trace }) => trace === at) ? await lines(" AND TraceId = {at:String}", { at }) : [];
-  const all = [...older, ...latest];
-  const everyTry = triesIn(all.filter((one) => !isAct(one)));
-  const rounds = roundsOf(everyTry, actsIn(all));
-  const found = at ? rounds.findIndex((round) => round.some(({ trace }) => trace === at)) : -1;
+  const lines = linesOf(id, env);
+  const [latest, first] = await Promise.all([lines(), producer(id, env, to)]);
+  const older = at && !latest.some((one) => isOf(one, at)) ? await around(lines, at) : [];
+  // What is between the two was not read: a run does not go on over it.
+  const known = new Set(latest.map(keyOf));
+  const isWhole = !older.length || older.some((one) => known.has(keyOf(one)));
+  const before = older.filter((one) => !known.has(keyOf(one)));
+  const all = [...before, ...latest];
+  const rounds = (isWhole ? [all] : [before, latest]).flatMap((some) => roundsOf(triesIn(some.filter((one) => !isAct(one))), actsIn(some)));
+  const found = at ? rounds.findIndex((round) => round.some(({ trace, start }) => (trace ? trace === at : String(start) === at))) : -1;
   const nth = found < 0 ? rounds.length - 1 : found;
   const isLast = nth === rounds.length - 1;
   const mine = new Set(rounds[nth]?.map(({ trace }) => trace).filter(Boolean));
@@ -71,7 +75,7 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
   if (isLast && newer && !newer.ended) await longGone(scope, life, [newer]);
   const stands = isLast ? (await standing({ env, to }, [id], life)).get(id) : undefined;
   const state = isLast ? stateOf(stands) : endedAs(tries);
-  const listed = rounds.map((round, i): Round => ({ trace: round.at(-1)!.trace, start: round[0]!.start, ended: round.at(-1)!.ended, state: i === nth ? state : i === rounds.length - 1 && !round.at(-1)!.ended ? "RUNNING" : endedAs(round), tries: round.length })).filter((_, i) => i === nth || i >= rounds.length - MOST_ROUNDS);
+  const listed = rounds.map((round, i): Round => ({ id: idOf(round), start: round[0]!.start, ended: round.at(-1)!.ended, state: i === nth ? state : i === rounds.length - 1 && !round.at(-1)!.ended ? "RUNNING" : endedAs(round), tries: round.length })).filter((_, i) => i === nth || i >= rounds.length - MOST_ROUNDS);
   const over = state !== "WAITING" && state !== "RUNNING" && state !== "HELD";
   // A run that is over is told by the try that ended it, even when it was put back since, or a worker took it again and died.
   const settled = over ? tried.findLast(({ task, attrs }) => task && !(GOES_ON as readonly string[]).includes(attrs["taskOutcome.type"] ?? "")) : undefined;
@@ -110,6 +114,8 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     tries: tries.map(({ span: _, ...one }) => one),
     /** The runs that have this same id, the last one first. Empty when it is the only one. */
     rounds: rounds.length > 1 ? listed.toReversed() : [],
+    /** Which of them this is. */
+    round: rounds[nth] ? idOf(rounds[nth]) : "",
     /** How often they come, in ms. 0 when they have no pace. */
     pace: paceOf(rounds.map(([one]) => one!.start)),
     /** Why the last thing it sent did not go through, as the provider said it. */
@@ -139,6 +145,25 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
 }
 export type RunFile = Awaited<ReturnType<typeof runFile>>;
 
+type Lines = (of?: string, params?: Record<string, string>, first?: boolean) => Promise<Said[]>;
+/** What was said of its tries, in the order of time: the last lines of it, or the first ones. */
+const linesOf = (id: string, env: string): Lines => async (of = "", params = {}, first = false) => {
+  const way = first ? "ASC" : "DESC";
+  const rows = await query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started')${of} ORDER BY Timestamp ${way}, Kind = 'task' ${way}, Outcome = 'succeeded' ${way} LIMIT ${of ? AROUND : MOST}`, { params: { id, env, ...params } });
+  return first ? rows : rows.toReversed();
+};
+const keyOf = ({ at, trace, task }: Said) => `${at} ${trace} ${task}`;
+const isOf = ({ trace, at }: Said, of: string) => (trace ? trace === of : String(at) === of);
+/** One of long ago, that somebody kept a link to: with what came just before and after it. */
+async function around(lines: Lines, at: string): Promise<Said[]> {
+  const when = /^\d{13}$/.test(at) ? Number(at) : (await lines(" AND TraceId = {at:String}", { at })).at(-1)?.at;
+  if (when === undefined) return [];
+  const params = { when: String(when) };
+  const [before, after] = await Promise.all([lines(" AND toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) <= {when:Int64}", params), lines(" AND toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) > {when:Int64}", params, true)]);
+  return [...before, ...after];
+}
+const idOf = (round: readonly Try[]) => round.at(-1)!.trace || String(round[0]!.start);
+
 const stateOf = (stands: Stand | undefined): RunState => {
   const state = stands?.state ?? "waiting";
   return state === "scheduled" ? "WAITING" : (state.toUpperCase() as RunState);
@@ -161,7 +186,9 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
     const n = Number(attrs["task.attempt"] ?? 1);
     const nth = `${attrs["task.run"] ?? 1} ${n} `;
     // Whoever says that a worker was lost was not in the trace of its try.
-    const at = (one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0]) ?? `${nth}${one.trace}`;
+    const open = one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0];
+    // Without a trace, one that comes after an end is another try.
+    const at = open ?? (one.trace || !tries.has(nth) ? `${nth}${one.trace}` : `${nth}${one.at}`);
     const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
     if (!one.task) tries.set(at, { ...base, start: one.at, span: one.span });
     else
