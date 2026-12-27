@@ -20,7 +20,7 @@ export type Watching = {
   /** The lines are there already. */
   isIn?: boolean;
 };
-export const BESIDE = `${homepage}/docs/install/beside`;
+export const BESIDE = `${homepage}/docs/start/beside`;
 
 const STARTS = /new\s+NodeSDK\s*\(|new\s+(?:Node|Basic)?TracerProvider\s*\(|registerOTel\s*\(|Sentry\.init\s*\(|from\s*["'](?:dd-trace|newrelic|elastic-apm-node)|require\(\s*["'](?:dd-trace|newrelic|elastic-apm-node)/;
 const NAMES = ["instrumentation", "instrument", "sentry.server.config", "tracing", "telemetry", "opentelemetry", "otel", "tracer", "apm", "main", "index", "server", "app"];

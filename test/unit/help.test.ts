@@ -28,7 +28,7 @@ test("a command that does not exist is answered with the one that was meant", ()
 
 test("every command is in the list, explains itself, and is in the docs", () => {
   const list = overview({ version: "2.0.0", homepage: "https://vigie.example" });
-  const docs = readFileSync("site/content/docs/09.reference/01.cli.md", "utf8");
+  const docs = readFileSync("site/content/docs/05.reference/01.cli.md", "utf8");
   // For whoever works on Vigie, or leaves another tool: its own page tells of it.
   const elsewhere = new Set(["dev", "parity"]);
   for (const name of names) {

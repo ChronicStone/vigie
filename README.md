@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40vigiejs%2Fcli?label=npm&color=0a72ef)](https://www.npmjs.com/package/@vigiejs/cli) [![MIT](https://img.shields.io/badge/licence-MIT-0a72ef)](LICENSE)
 
-[Documentation](https://vigie.chronicstone.dev/docs) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/upgrade/preflight) · [Changes](CHANGELOG.md)
+[Documentation](https://vigie.chronicstone.dev/docs/start/quickstart) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/self-host/upgrade) · [Changes](CHANGELOG.md)
 
 ## Try it
 
@@ -52,7 +52,7 @@ export const shipping = vigie.flow("shipping", {
 });
 ```
 
-`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/name/start).
+`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/guides/code).
 
 Around it:
 
@@ -61,7 +61,7 @@ Around it:
 - **Issues** grouped by cause, with the release that brought them
 - **Web analytics** without a cookie, down to the click that failed
 - **Alerts** to Slack, Discord, e-mail or a webhook, and a status page
-- **Your agents** over [MCP](https://vigie.chronicstone.dev/docs/react/connect): they read, and ask before they change
+- **Your agents** over [MCP](https://vigie.chronicstone.dev/docs/agents/mcp): they read, and ask before they change
 
 ## How it fits together
 
@@ -73,7 +73,7 @@ Around it:
   <img src=".github/readme/architecture.png" alt="React, Vue, Svelte, Next.js, AdonisJS, NestJS, Python and OpenTelemetry send over OTLP to Vigie. It checks the key, masks secrets and writes in batches to ClickHouse. Dashboards, alerts, agents and a status page read from it." width="100%">
 </picture></p>
 
-Secrets are [masked before they are stored](https://vigie.chronicstone.dev/docs/security/data). Nothing leaves your server until you say so. [More on the parts](https://vigie.chronicstone.dev/docs/run/architecture).
+Secrets are [masked before they are stored](https://vigie.chronicstone.dev/docs/self-host/privacy). Nothing leaves your server until you say so. [More on the parts](https://vigie.chronicstone.dev/docs/start/how-it-works).
 
 ## Connect your app
 
@@ -81,11 +81,12 @@ Secrets are [masked before they are stored](https://vigie.chronicstone.dev/docs/
 npx @vigiejs/cli init
 ```
 
-- **Servers**: [AdonisJS](https://vigie.chronicstone.dev/docs/install/adonis), [NestJS](https://vigie.chronicstone.dev/docs/install/nestjs), or [anything on Node.js and Bun](https://vigie.chronicstone.dev/docs/install/node)
-- **Web**: [any Vite app](https://vigie.chronicstone.dev/docs/install/frontend), whatever its framework, and [Next.js](https://vigie.chronicstone.dev/docs/install/nextjs)
-- **The rest**: [Python](https://vigie.chronicstone.dev/docs/install/python), [Go and others](https://vigie.chronicstone.dev/docs/install/languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/install/sentry) with another address
+- **Full stack**: [Nuxt](https://vigie.chronicstone.dev/docs/start/nuxt), [Next.js](https://vigie.chronicstone.dev/docs/start/nextjs), [SvelteKit, TanStack Start and SolidStart](https://vigie.chronicstone.dev/docs/start/full-stack)
+- **Backend**: [AdonisJS](https://vigie.chronicstone.dev/docs/start/adonis), [NestJS](https://vigie.chronicstone.dev/docs/start/nestjs), [Hono](https://vigie.chronicstone.dev/docs/start/hono), [Elysia](https://vigie.chronicstone.dev/docs/start/elysia), or [anything on Node.js and Bun](https://vigie.chronicstone.dev/docs/start/node)
+- **Frontend**: [any Vite app](https://vigie.chronicstone.dev/docs/start/frontend), whatever its framework
+- **The rest**: [Python](https://vigie.chronicstone.dev/docs/start/opentelemetry#python), [Go and others](https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/start/beside#keep-a-sentry-sdk) with another address
 
-OpenTelemetry, Sentry or Datadog in your app already? [They keep what they get](https://vigie.chronicstone.dev/docs/install/beside).
+OpenTelemetry, Sentry or Datadog in your app already? [They keep what they get](https://vigie.chronicstone.dev/docs/start/beside).
 
 ## Put it on a server
 
@@ -94,7 +95,7 @@ git clone https://github.com/ChronicStone/vigie.git && cd vigie
 deploy/install.sh --domain vigie.example.com
 ```
 
-Linux and Docker. The smallest machine, 1 GB of memory and one processor, [holds 10 million events a month](https://vigie.chronicstone.dev/docs/run/small). [Backups, updates, limits](https://vigie.chronicstone.dev/docs/run/deploy).
+Linux and Docker. The smallest machine, 1 GB of memory and one processor, [holds 10 million events a month](https://vigie.chronicstone.dev/docs/self-host/storage#small-servers). [Backups, updates, limits](https://vigie.chronicstone.dev/docs/self-host/deploy).
 
 ## Not for you if
 

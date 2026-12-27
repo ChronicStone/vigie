@@ -78,4 +78,4 @@ export function stopFollowing(instrumentations: readonly Instrumentation[], to: 
   }
 }
 
-export const BESIDE = "Something else follows the requests of this app already, and Vigie leaves them to it. Its own logs, jobs and metrics still arrive. To see the requests in both: https://vigie.chronicstone.dev/docs/install/beside";
+export const BESIDE = "Something else follows the requests of this app already, and Vigie leaves them to it. Its own logs, jobs and metrics still arrive. To see the requests in both: https://vigie.chronicstone.dev/docs/start/beside";

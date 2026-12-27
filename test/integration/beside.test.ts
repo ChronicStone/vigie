@@ -33,7 +33,7 @@ describe("with an OpenTelemetry of its own, nothing of theirs changes, and one l
       expect(before.said).not.toContain(SAYS);
       for (const { said, vigie } of [first, last]) {
         expect(said.split(SAYS)).toHaveLength(2);
-        expect(said).toContain("/docs/install/beside");
+        expect(said).toContain("/docs/start/beside");
         // Not a part of them, which would look like all.
         expect(vigie.filter(({ name }) => name.startsWith("GET /"))).toEqual([]);
       }

@@ -157,7 +157,7 @@ const start = (names: string, alert: string) => `import { ${names} } from "@vigi
 
 ${alert}
 // Give a route, a job or an order the name your team uses, and say what should happen to it:
-// ${homepage}/docs/name/start
+// ${homepage}/docs/guides/code
 `;
 const OF_REQUESTS = start("vigie", `/** One request in twenty is answered with an error of ours. */
 vigie.alert("requests-fail", {
@@ -260,7 +260,7 @@ export async function init(root: string, { url, key: given, only, ...asked }: As
   const found = appsIn(root);
   const wanted = only?.split(",").map((each) => each.trim());
   const apps = wanted ? found.filter(({ name, at }) => wanted.includes(name) || wanted.includes(at)) : found;
-  if (!found.length) throw new Error(`I find no app here that I know: AdonisJS, NestJS, Nuxt, Next.js, one built with Vite, or a Node server. Run this next to its package.json.\nAnything else sends OpenTelemetry: ${homepage}/docs/install/otlp`);
+  if (!found.length) throw new Error(`I find no app here that I know: AdonisJS, NestJS, Nuxt, Next.js, one built with Vite, or a Node server. Run this next to its package.json.\nAnything else sends OpenTelemetry: ${homepage}/docs/start/opentelemetry`);
   if (!apps.length) throw new Error(`--only names none of these: ${found.map(({ name }) => name).join(", ")}.`);
   const [wide, made] = [Math.max(...apps.map(({ name }) => name.length)), Math.max(...apps.map((app) => app.made.length))];
   for (const app of apps) say(`  ${bold(app.name.padEnd(wide))}  ${app.made.padEnd(made)}  ${dim(app.at || "here")}`);

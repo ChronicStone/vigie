@@ -166,7 +166,7 @@ async function main() {
   // Another tool that watches the app stays the one that starts it.
   const watcher = main && readFileSync(main, 'utf8').includes('@vigiejs/nestjs/register') ? undefined : watcherIn(pkg.dependencies)
   if (watcher) {
-    if (!process.env.VIGIE_INIT) warn(`${watcher} watches this app already, so src/main.ts stays as it is. To have the requests in both: https://vigie.chronicstone.dev/docs/install/beside`)
+    if (!process.env.VIGIE_INIT) warn(`${watcher} watches this app already, so src/main.ts stays as it is. To have the requests in both: https://vigie.chronicstone.dev/docs/start/beside`)
   } else if (main && edit(main, addRegister)) ok('Traces start first in src/main.ts')
   else if (!main) warn("No src/main.ts: add import '@vigiejs/nestjs/register' at the top of your entry file.")
   if (!root) warn('No src/app.module.ts: add VigieModule.forRoot() to your root module imports.')
