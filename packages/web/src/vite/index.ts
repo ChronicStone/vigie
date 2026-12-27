@@ -158,13 +158,13 @@ function pluginOf(options: Options, nuxt?: Own) {
         if (!settings.url || (nuxt && side === "server")) return;
         const maps = takesMaps(settings) ? mapsOf(bundle, resolve(config.root, dir)) : [];
         if (ownMaps) await Promise.all(maps.map(({ file }) => rm(resolve(config.root, dir, `${file}.map`), { force: true })));
-        const { sent, problem } = maps.length ? await sendMaps(maps, { url: settings.url, token: settings.token, release: settings.release, build, root: config.root }) : { sent: 0, problem: undefined };
+        const { sent, left, problem } = maps.length ? await sendMaps(maps, { url: settings.url, token: settings.token, release: settings.release, build, root: config.root }) : { sent: 0 };
         const what = [...new Set([...found].map((name) => NAMES[name]).filter(Boolean))].join(", ");
         const size = side !== "page" ? "" : pagesSend(settings) ? `${sizeOf(CODE.late)} once the page is there` : KEYLESS;
         const says = [`vigie: ${settings.service}`, what, size, sent && `${sent} source maps sent${ownMaps ? ", none published" : ""}`, settings.maps && !takesMaps(settings) && "no VIGIE_DEPLOY_TOKEN, so stacks stay minified"].filter(Boolean).join(" · ");
         if (nuxt) nuxt.say(says);
         else this.environment.logger.info(says);
-        if (problem) this.environment.logger.warn(`vigie: the source maps were not sent, so stacks stay minified. ${problem}`);
+        if (problem) this.environment.logger.warn(`vigie: ${left} were not sent, so stacks stay minified. ${problem}`);
       },
     },
   };

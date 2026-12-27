@@ -14,6 +14,7 @@
 - **What someone chose in a list stays in the page.** The button that opens a list shows the choice as its text, and a press sent it. It now says its place only.
 - **Your server no longer gives `traceparent` to everyone it calls** while it renders a page: only to its own host, private addresses and your `origins`, as the page does.
 - **A build with an address and no browser key sends nothing**, and says why. Each page made a call that was refused.
+- **All the source maps of a build arrive.** The build stopped at the first 503, so where few are taken at once, two builds at the same time lost most of theirs. It now waits and sends them again, for a minute in all, and says how many it left behind.
 - **Nuxt with `ssr: false` or `nuxt generate` has no server part of Vigie**, and nothing is sent while pages are drawn. `server: false` leaves it out elsewhere.
 - `texts: false` in `@vigiejs/web`: no text of a button is read, only `data-vigie` names one.
 - `addresses: 'public'`: a site that is one route, `[...slug]`, has its pages said by their path. `definePageMeta({ vigie: false })`: one page that stays out.

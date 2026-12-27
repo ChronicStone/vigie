@@ -95,9 +95,9 @@ export default async function vigieModule(inline: Options, nuxt: Nuxt) {
       nuxt.hook("nitro:init", (nitro: Nitro) => {
         nitro.hooks.hook("compiled", async () => {
           const maps = mapsIn(nitro.options.output.serverDir);
-          const { sent, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build, root: rootDir });
+          const { sent, left, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build, root: rootDir });
           if (sent) console.info(`vigie: ${settings.service} · server · ${sent} source maps sent`);
-          if (problem) console.warn(`vigie: the source maps of the server were not sent, so its stacks stay as they are. ${problem}`);
+          if (problem) console.warn(`vigie: ${left} of the server were not sent, so its stacks stay as they are. ${problem}`);
         });
       });
   }

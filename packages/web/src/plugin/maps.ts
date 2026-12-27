@@ -51,12 +51,41 @@ function named(map: SourceMap, built: Built, repository: string, root: string): 
   return { version, names, mappings, sources: map.sources?.map(place) };
 }
 
-/** Without the code itself, which Vigie would throw away. Never fails a build: the app is worth more than its stacks. */
-export async function sendMaps(maps: Built[], { url, token, release, build, root }: { url: string; token?: string; /** What the pages of this build say as their version. Who sends maps has a key of the server, so Vigie believes them from then on. */ release?: string; build: string; root: string }) {
+/** What a Vigie, or a proxy before it, answers when it has no room now. */
+const BUSY = new Set([429, 503]);
+/** Milliseconds. What a build waits in all for room, whatever it is told. */
+const PATIENCE = 60_000;
+const [SHORTEST, LONGEST] = [200, 5_000];
+/** Seconds, or a date. */
+function askedPause(answer: Response) {
+  const said = answer.headers.get("retry-after")?.trim();
+  if (!said) return 0;
+  const ms = /^\d+$/.test(said) ? Number(said) * 1000 : Date.parse(said) - Date.now();
+  return ms > 0 ? ms : 0;
+}
+
+type Sending = { url: string; token?: string; /** What the pages of this build say as their version. Who sends maps has a key of the server, so Vigie believes them from then on. */ release?: string; build: string; root: string; patience?: number };
+/**
+ * Without the code itself, which Vigie would throw away. Never fails a build: the app is worth more than its stacks. `left`
+ * says which were not sent, for the line that a build prints.
+ */
+export async function sendMaps(maps: Built[], { url, token, release, build, root, patience = PATIENCE }: Sending): Promise<{ sent: number; left?: string; problem?: string }> {
   const repository = repositoryOf(root);
   const waiting = [...maps];
   let sent = 0;
   let problem: string | undefined;
+  let next = SHORTEST;
+  let pause: Promise<void> | undefined;
+  /** One pause for all that are being sent: where there is no room for one, there is none for the others. */
+  function wait(answer: Response) {
+    if (pause) return true;
+    const ms = Math.max(askedPause(answer), next);
+    if (ms > patience) return false;
+    patience -= ms;
+    next = Math.min(next * 2, LONGEST);
+    pause = new Promise((resolve) => setTimeout(() => ((pause = undefined), resolve()), ms));
+    return true;
+  }
   async function work() {
     for (let one = waiting.pop(); one && !problem; one = waiting.pop()) {
       try {
@@ -66,13 +95,18 @@ export async function sendMaps(maps: Built[], { url, token, release, build, root
           body: gzipSync(JSON.stringify(named(JSON.parse(one.map) as SourceMap, one, repository, root))),
           signal: AbortSignal.timeout(30_000),
         });
-        if (answer.ok) sent++;
-        else problem = `${answer.status} ${(await answer.text()).slice(0, 200)}`;
+        const says = answer.ok ? "" : (await answer.text()).slice(0, 200);
+        if (answer.ok) {
+          sent++;
+          next = SHORTEST;
+        } else if (BUSY.has(answer.status) && wait(answer)) waiting.push(one);
+        else problem ??= `${answer.status} ${says}`.trim();
       } catch (error) {
-        problem = error instanceof Error ? error.message : String(error);
+        problem ??= error instanceof Error ? error.message : String(error);
       }
+      await pause;
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  return { sent, problem };
+  return problem ? { sent, left: sent ? `${maps.length - sent} of ${maps.length} source maps` : "the source maps", problem } : { sent };
 }

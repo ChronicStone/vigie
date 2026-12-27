@@ -64,10 +64,10 @@ async function withOurs(config: Config, options: Options, phase: string): Promis
         const all = ["static", "server"].flatMap((folder) => mapsIn(join(where.distDir, folder), where.distDir));
         // Those of the styles hold their code too, and lead to no error.
         const maps = all.filter(({ file }) => file.endsWith(".js"));
-        const { sent, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build: build!, root: where.projectDir });
+        const { sent, left, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build: build!, root: where.projectDir });
         if (ownMaps) await Promise.all(all.filter(({ file }) => file.startsWith("static/")).map(({ file }) => rm(join(where.distDir, `${file}.map`), { force: true })));
         console.info(`vigie: ${settings.service} · Next.js · ${sent} source maps sent${ownMaps ? ", none published" : ""}`);
-        if (problem) console.warn(`vigie: some source maps were not sent, so those stacks stay minified. ${problem}`);
+        if (problem) console.warn(`vigie: ${left} were not sent, so stacks stay minified. ${problem}`);
       },
     },
   };
