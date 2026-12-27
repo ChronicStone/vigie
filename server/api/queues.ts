@@ -2,6 +2,7 @@ import { abandoned, heldSlots, refusing, stopped, type Blocker, type LastRun, ty
 import type { KindNow } from "../../sdk/outbox.ts";
 import { GOES_ON, NOT_FAILED } from "../answers/tries.ts";
 import { registry } from "../extensions/index.ts";
+import { ACTS } from "./acts.ts";
 import { query } from "../lib/clickhouse.ts";
 import { clockOf, FIGURES, GAUGE, line, paramsOf, SLOT } from "./clock.ts";
 import { dt, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
@@ -17,11 +18,18 @@ export const WENT_THROUGH = `Outcome != 'failed' AND LogAttributes['taskOutcome.
 export const CAUSE = "concat(toString(TaskKind), ' ', if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['error.name']))";
 /** A try that ended its run. */
 export const SETTLES = `LogAttributes['taskOutcome.type'] NOT IN (${GOES_ON.map((type) => `'${type}'`).join(", ")})`;
+const TYPE = "LogAttributes['taskOutcome.type']";
+const NTH = "greatest(1, toUInt32OrZero(LogAttributes['task.attempt']))";
+const BY_HAND = `LogAttributes['action'] IN (${ACTS.map((act) => `'${act}'`).join(", ")})`;
+/** What a line says of its run once it is over: the number of its last try, 0 when it goes on, and more than any try when somebody closed it. A failure without a word may be tried again. */
+const CLOSED = `multiIf(NOT (${SETTLES}) OR (Outcome = 'failed' AND ${TYPE} = ''), 0, ${BY_HAND}, 1000000, ${NTH})`;
 /**
- * Which run of its job a try is of, for an app that gives them all one id: how many had ended before it. The same rule as
- * `roundsOf`, for the store. A failure without a word may be tried again.
+ * Where a run begins among the lines of its job, for an app that gives all of them one id: the last one had ended, and the
+ * numbers start again. The same rule as `roundsOf`, for the store. What a person did to it is a line of the run before.
  */
-export const ROUND = `sum(toUInt8(${SETTLES} AND NOT (Outcome = 'failed' AND LogAttributes['taskOutcome.type'] = ''))) OVER (PARTITION BY TaskId ORDER BY Timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)`;
+export const BEGINS = `(lagInFrame(${CLOSED}, 1, 1000001) OVER of_id AS before) = 1000001 OR (before >= ${NTH} AND NOT (${BY_HAND}) AND ${TYPE} != 'REQUEUED')`;
+/** For a `SELECT` that has `BEGINS`. */
+export const OF_ID = "WINDOW of_id AS (PARTITION BY TaskKind, TaskId ORDER BY Timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)";
 /** It failed for good, and that is still where it stands. One that failed twice counts once. */
 export async function stillFailed(scope: Scope) {
   const { sql, params } = await stillThere(scope, true);

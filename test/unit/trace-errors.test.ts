@@ -49,7 +49,7 @@ async function said(id: string) {
 }
 const ask = (path: string) => fetch(`http://127.0.0.1:${port}/log/${path}`);
 
-test.each([["own", "own", "info", "Error 409"], ["own", "older", "info", "Error 409"], ["by-the-database", "database", "error", "Error"], ["words", "words", "warn", "Error"]])("what the app logs of a refusal has none of its words: %s, %s", async (path, id, level, body) => {
+test.each([["own", "own", "info", "Error 409"], ["own", "older", "info", "Error 409"], ["by-the-database", "database", "error", "Error"], ["words", "words", "warn", "Error"], ["spread", "spread", "error", "23505"]])("what the app logs of a refusal has none of its words: %s, %s", async (path, id, level, body) => {
   await ask(path);
   const line = await said(id);
   expect(line).toMatchObject({ body, level, hasTrace: true, isTimed: true });
