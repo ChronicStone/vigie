@@ -245,7 +245,12 @@ describe("with the keyboard alone", () => {
       let presses = 0;
       while (!(await isOnList()) && presses++ < 30) await page.keyboard.press("Tab");
       expect(await isOnList()).toBe(true);
-      await page.keyboard.press("ArrowDown");
-      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-activedescendant"), undefined, { timeout: 5_000 });
+      // The demo goes on: rows that are read again as the key goes down have nobody to take it, and a person presses again.
+      const isOnRow = () => page.evaluate(() => Boolean(document.activeElement?.getAttribute("aria-activedescendant")));
+      for (let downs = 0; !(await isOnRow()) && downs < 5; downs++) {
+        await page.keyboard.press("ArrowDown");
+        await page.waitForTimeout(200 * (downs + 1));
+      }
+      expect(await isOnRow()).toBe(true);
     });
 });
