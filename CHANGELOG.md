@@ -5,6 +5,7 @@
 - **A stop on a slow disk no longer stores the same lines twice.** After ClickHouse was away, a stop within the seconds it takes to write what had waited could store those lines a second time. Nothing was lost.
 - **An agent that asks for the slowest traces gets them.** With live screens open, which last as long as the page, the answer could be empty.
 - **Less is masked by mistake.** A UUID with many digits is no longer read as a card number, and `password:required`, as a form says it, is no longer read as a password.
+- The page of an order whose step wrote no log no longer waits with a block of logs that goes away.
 - An agent is told the version of Vigie it talks to. `vigie doctor` counts "3 alerts on addresses".
 
 ## 2.0.0, 27 December 2026

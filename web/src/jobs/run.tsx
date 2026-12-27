@@ -79,7 +79,7 @@ const FEW = 5;
 /** How many lines it takes where so many letters stand on one. */
 export const linesOf = (text: string, wide = Infinity) => (text ? text.replace(/\n+$/, "").split("\n").reduce((all, line) => all + Math.max(1, Math.ceil(line.length / wide)), 0) : 0);
 /** What it says goes on under itself. Its frames are cut to one line each. */
-export const linesOfError = (run: RunFile) => { const [says = "", ...frames] = (errorOf(run)?.text ?? "").replace(/\n+$/, "").split("\n"); return says ? linesOf(says, 48) + frames.length : 0; };
+export const linesOfError = (run: RunFile, narrow = false) => { const [says = "", ...frames] = (errorOf(run)?.text ?? "").replace(/\n+$/, "").split("\n"); return says ? linesOf(says, narrow ? 43 : 48) + frames.length : 0; };
 const planOf = (run: RunFile): Plan => {
   const last = lastTry(run);
   const line = run.tries.length > 1 || Boolean(last?.ended && last.retryAt && !isOver(run) && !run.held);

@@ -11,6 +11,7 @@ import { LogsBlock, OthersBlock, StepsBlock, TriesBlock, WaitsBlock } from "../j
 import css from "../jobs/run.module.css";
 import { isOver } from "../jobs/words.ts";
 import { Answer, Block, ButtonLink, Code, copyText, Figures, type Figure, type FigureToCome, Hole, Ident, MenuItem, Name, ObjectHeader, ThingMenu, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { Screen } from "../kit/slot.tsx";
 import { PageName } from "../shell/bar.tsx";
 import { Team } from "../shell/team.tsx";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_app/jobs/runs/$id")({ validateSearch: z.
 /** Which blocks stand on the page of a run, and how long its texts are. */
 type Plan = { figures: FigureToCome[]; job: string; tag: boolean; /** It is about a thing of the app, which has a page. */ thing: boolean; waits: "" | "alone" | "holds"; others: "" | "behind" | "before"; tries: boolean; steps: boolean; logs: boolean; source: number; error: number; asked: number; /** Who asked is said. */ by: boolean; result: number };
 const FIRST: Plan = { figures: ["Took", "Try", "Waited before", "Ended"].map((label) => ({ id: label, label })), job: "", tag: false, thing: false, waits: "", others: "", tries: true, steps: true, logs: true, source: 0, error: 0, asked: 3, by: false, result: 0 };
-const planOf = (run: RunFile, trace: string, within: number): Plan => {
+const planOf = (run: RunFile, trace: string, within: number, narrow: boolean): Plan => {
   const { asked, result } = textsOf(run);
   return {
     figures: figuresOf(run, within).map(({ id, label }) => ({ id, label })),
@@ -33,7 +34,7 @@ const planOf = (run: RunFile, trace: string, within: number): Plan => {
     steps: run.steps[trace] !== undefined,
     logs: run.logs.length > 0,
     source: run.source?.lines.length ?? 0,
-    error: linesOfError(run),
+    error: linesOfError(run, narrow),
     asked: linesOf(asked),
     by: Boolean(run.recorded?.by),
     result: linesOf(result),
@@ -53,7 +54,8 @@ function File({ id, run }: { id: string; run?: RunFile }) {
   const open = useOpen();
   const within = useWithin({ job: run?.kind });
   const picked = (run?.tries.find(({ trace }) => trace === at.try) ?? run?.tries.at(-1))?.trace ?? "";
-  const plan = usePlan("run", run && planOf(run, picked, within), FIRST);
+  const narrow = useNarrow();
+  const plan = usePlan("run", run && planOf(run, picked, within, narrow), FIRST);
   const by = run?.recorded?.by;
   const bad = run && isWrong(run) ? "bad" as const : undefined;
   const { source, recorded } = run ?? {};
