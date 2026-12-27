@@ -20,17 +20,18 @@ import { statusInfo, statusModel } from "./status.ts";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const KEPT = 90;
+/** As many days as an alert says of itself. */
+const KEPT = 30;
 const MOST = 2000;
 
 type Named = Pick<AlertDb, "id" | "name" | "rule">;
 const aboutAlert = ({ id, name, rule: text }: Named) => {
   const rule = JSON.parse(text) as AlertRule;
-  const { kind, watches, measure } = subjectOf(rule.when);
-  return { alert: id, name, kind, watches, measure, unit: rule.unit ?? "" };
+  const { kind, watches, measure, mono } = subjectOf(rule.when);
+  return { alert: id, name, kind, watches, mono, measure, unit: rule.unit ?? "" };
 };
 
-/** Every time something fired in the last three months, the newest first, with what was done. */
+/** Every time something fired in the last thirty days, the newest first, with what was done. */
 export function incidentList(now = Date.now()) {
   const alerts = new Map(readable().query<Named, []>("SELECT id, name, rule FROM alerts").all().map((one) => [one.id, aboutAlert(one)]));
   return [...caughtSince(now - KEPT * DAY)]
@@ -85,7 +86,7 @@ export async function incidentPage({ id }: { id: number }, now = Date.now()) {
     ...(to ? [{ at: to, what: "ended", says: "" } satisfies Happened] : []),
   ];
   return {
-    ...aboutAlert(alert), mono: subjectOf(rule.when).mono, id, from, to, now, top: incident.peak, value: to ? null : alert.value, line: rule.below ?? rule.above ?? null, under: rule.below !== undefined, owner: incident.owner, team: teamOf(rule.when),
+    ...aboutAlert(alert), id, from, to, now, top: incident.peak, value: to ? null : alert.value, line: rule.below ?? rule.above ?? null, under: rule.below !== undefined, owner: incident.owner, team: teamOf(rule.when),
     /** A verdict is about the last time it fired. */
     last: all.at(-1)?.id === id, right: self.right, quietUntil: (alert.quiet_until ?? 0) > now ? alert.quiet_until : null,
     chart, behind, errors, affected, past: past && { ...past, rows: past.rows.slice(0, ROWS).map((row) => named(row, past.of)) }, page,

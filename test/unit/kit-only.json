@@ -165,7 +165,6 @@
  "style": {
   "customers/day.tsx": 1,
   "definitions/frame.tsx": 1,
-  "routes/_app.alerts.incidents.index.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 1,
   "routes/_app.alerts.triggers.index.tsx": 1,
   "routes/_app.settings.storage.tsx": 1,

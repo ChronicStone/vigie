@@ -151,6 +151,8 @@ On light: the same hue, dark enough for 4.5 to 1.
 | A list from the most to the least stands on its shares: a pale ground behind each name, the figures at its end | The order and the distance are read at once, and the name keeps the whole line | `Ranks` | By eye, on `/kit#visits` |
 | What somebody did is drawn on one scale of time for the whole list. What has no room folds into "+12", never what broke | One looks for the visit that broke: folded away, it would look like any other | `Trail` | `web-screens` |
 | The bar beside a limit always means the same thing: how close | Full must not mean good on one page and bad on the next | `LimitMark` | By eye |
+| What fired 142 times is one line: how many times, on which days, how long in all. Each time is in the rail | A hundred identical lines hide the one that differs, and nobody counts them | `firedOf`, `MiniBars` | `alert-fired` |
+| What comes back is drawn by day and hour | "Each hour from 6 to 19, never on Sunday" is the cause, and no list says it | `Hours` | `alert-fired` |
 | No drawing where a word or a figure is enough | A chart is there because it answers, not because there was a hole | `Measure`, `Tag` | By eye |
 
 ## 7. Controls

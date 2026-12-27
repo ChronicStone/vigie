@@ -1,0 +1,9 @@
+.hours { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 0 var(--k-edge) 16px; color: var(--k-muted); font-size: var(--k-text-small); }
+/* Each hour stands beside its mark, the first and the last inside the drawing. */
+.scale { display: flex; flex-direction: column; justify-content: space-between; height: 191px; line-height: 1; }
+.scale i { font-style: normal; }
+.days { display: flex; gap: 1px; height: 191px; }
+.days > svg { flex: 1; min-width: 0; height: 100%; }
+.days rect { fill: var(--k-hover); }
+.days rect[data-on] { fill: var(--k-blue); }
+.hours > p { display: flex; grid-column: 2; justify-content: space-between; margin: 0; }
