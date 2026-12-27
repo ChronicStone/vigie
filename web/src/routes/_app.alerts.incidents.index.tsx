@@ -38,14 +38,14 @@ function IncidentsPage() {
   const [open, setOpen] = useState(false);
   const asked = useFn(incidentListFn, undefined, { refetchInterval: CHECKED });
   const rows = useMemo(() => asked.data && firedOf(asked.data, Date.now()).filter((one) => (view !== "nobody" || one.acted === 0) && words(one).includes(wanted)), [asked.data, wanted, view]);
-  const { some } = usePlan("incidents", asked.data && { some: asked.data.length > 0 }, { some: true });
   const here = rows?.find(({ alert }) => alert === at) ?? rows?.[0];
+  const { some, fires } = usePlan("incidents", asked.data && { some: asked.data.length > 0, fires: here?.open != null }, { some: true, fires: false });
   const group = useMemo(() => {
     const ongoing = rows?.filter((one) => one.open).length ?? 0;
     return (one: Fired) => (one.open ? `Ongoing ${count(ongoing)}` : `Over ${count((rows?.length ?? 0) - ongoing)}`);
   }, [rows]);
   return (
-    <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && some) ? <>{here?.open && <Ongoing key={here.open.id} id={here.open.id} />}<When of={here} /><Times key={here?.alert} of={here} /></> : null}>
+    <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && some) ? <>{here ? here.open && <Ongoing key={here.open.id} id={here.open.id} /> : fires && <OngoingWait />}<When of={here} /><Times key={here?.alert} of={here} /></> : null}>
       <Bar end={<><Watches /><Segmented label="Which alerts" value={view ?? "all"} onChange={(next) => step({ view: next === "nobody" ? next : undefined, at: undefined })} options={[{ value: "all", label: "All" }, { value: "nobody", label: "Nobody acted" }]} /></>}>
         <Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
       </Bar>

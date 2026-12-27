@@ -21,7 +21,10 @@ export type RunLine = {
   /** What it is about: "order_7781". */
   about: string;
   customer: string;
+  /** Tries that ended and were not put off. */
   tries: number;
+  /** How many times it was too early, and it came back. */
+  putOff: number;
   worker: string;
   /** waiting: since when, and when it is tried next. running: since when. failed and done: when it ended. */
   at: number;
@@ -70,7 +73,7 @@ async function open({ state, kind, q, ...input }: ScopeInput & Filter, most?: nu
   const [{ runs: open, depths }, usual] = await Promise.all([openWork(scope, { kind, find: q, accounts: q ? accountsLike(q) : [], most }), state === "running" ? usualOf(scope) : new Map<string, number>()]);
   const rows = open
     .filter((run) => wanted.includes(run.state))
-    .map((run: OpenRun): RunLine => ({ id: run.id, kind: run.kind, about: aboutOf(run.key), customer: accountName(run.accountId), tries: run.tries, worker: run.worker, at: (state === "running" && run.started) || run.since, next: run.next, took: 0, usual: usual.get(run.kind) ?? 0, held: run.state === "held", later: run.state === "scheduled" && (!run.heldBy || run.next > scope.to), behind: run.heldBy, cause: "" }))
+    .map((run: OpenRun): RunLine => ({ id: run.id, kind: run.kind, about: aboutOf(run.key), customer: accountName(run.accountId), tries: run.tries - run.putOff, putOff: run.putOff, worker: run.worker, at: (state === "running" && run.started) || run.since, next: run.next, took: 0, usual: usual.get(run.kind) ?? 0, held: run.state === "held", later: run.state === "scheduled" && (!run.heldBy || run.next > scope.to), behind: run.heldBy, cause: "" }))
     .filter((run) => !q || `${run.id} ${run.kind} ${run.about} ${run.customer}`.toLowerCase().includes(q.toLowerCase()))
     // What is planned for later is last: it does not wait yet.
     .toSorted((a, b) => Number(a.later) - Number(b.later) || a.at - b.at);
@@ -123,7 +126,7 @@ async function ended({ order = "newest", ...input }: ScopeInput & Filter) {
   ]);
   const same = new Set([...Map.groupBy(rows, ({ id }) => id)].flatMap(([id, { length }]) => (length > 1 ? [id] : [])));
   return {
-    rows: rows.slice(0, PAGE).map((run): RunLine => ({ id: run.id, ...(run.trace && same.has(run.id) && { trace: run.trace }), kind: run.kind, about: aboutOf(run.key), customer: accountName(run.account), tries: run.tries, worker: run.worker, at: run.at, next: 0, took: run.took, usual: 0, held: false, later: false, behind: "", cause: run.cause })),
+    rows: rows.slice(0, PAGE).map((run): RunLine => ({ id: run.id, ...(run.trace && same.has(run.id) && { trace: run.trace }), kind: run.kind, about: aboutOf(run.key), customer: accountName(run.account), tries: run.tries, putOff: 0, worker: run.worker, at: run.at, next: 0, took: run.took, usual: 0, held: false, later: false, behind: "", cause: run.cause })),
     more: rows.length > PAGE,
     all: Math.max(rows.length, failed.reduce((sum, one) => sum + one.runs, 0)),
     causes: await withVerdicts(clock, failed),

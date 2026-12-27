@@ -97,6 +97,10 @@ const STORIES: Record<string, [Word, ...Happened[]]> = {
   "failed, went through, asked for, waits": ["waiting", ended(4 * HOUR, "FAIL"), ended(3 * HOUR, "DONE"), written(5)],
   "cancelled, asked for, waits": ["waiting", ended(5 * HOUR, "CANCELLED"), written(5)],
   "put off, waits": ["waiting", ended(5, "WAIT")],
+  "put off until tomorrow": ["scheduled", written(6 * HOUR), ended(5 * HOUR, "WAIT", { "task.retryAt": iso(-DAY) })],
+  "put off for a month, until tomorrow": ["scheduled", written(28 * DAY), ended(20 * DAY, "WAIT", { "task.retryAt": iso(10 * DAY) }), ended(10 * DAY, "WAIT", { "task.retryAt": iso(-DAY) })],
+  "put off until five minutes ago, waits": ["waiting", written(6 * HOUR), ended(5 * HOUR, "WAIT", { "task.retryAt": iso(5) })],
+  "did not work, tried again tomorrow": ["waiting", written(6 * HOUR), ended(5 * HOUR, "RETRY", { "task.retryAt": iso(-DAY) })],
   "waits": ["waiting", written(5)],
   "runs": ["running", written(5), taken(4, "w1")],
   "never ended, a worker holds it": ["held", written(5 * HOUR + 1), taken(5 * HOUR)],
@@ -287,6 +291,8 @@ test("a run that is put off again and again says how often, since when and why",
     const again = await runFile({ id: "later", env, to: NOW }, actor);
     expect(again.putOff).toMatchObject({ why: "NOT_THERE_YET" });
     expect(new Set(again.logs.map(({ says }) => says))).toEqual(new Set(["Put off: NOT_THERE_YET", "X: Refused"]));
+    // The list says the two apart too: what was too early is not one of the tries that it is allowed.
+    expect((await runList({ env, from: NOW - 100 * DAY * MINUTE, to: NOW, state: "waiting" })).rows).toMatchObject([{ id: "later", tries: 1 }]);
   });
 }, 60_000);
 

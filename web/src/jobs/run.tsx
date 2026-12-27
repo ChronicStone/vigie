@@ -40,8 +40,8 @@ export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean
   if (run.state === "CANCELLED") return <Tag tone="quiet">Cancelled</Tag>;
   if (run.state === "DONE") return slow ? <Tag tone="quiet">Slow</Tag> : null;
   if (refused(run)) return <Tag>{whole ? `Refused by ${refused(run)}` : "Refused"}</Tag>;
-  if (last?.retryAt) return <Tag tone="quiet">{last.retryAt > run.now ? `Next try ${say.clock(last.retryAt)}` : "Next try soon"}</Tag>;
-  return run.recorded && run.recorded.later > run.now ? <Tag tone="quiet">{`Planned ${say.clock(run.recorded.later)}`}</Tag> : <Tag tone="quiet">Waiting</Tag>;
+  if (last?.retryAt) return <Tag tone="quiet">{last.retryAt > run.now ? `${last.type === "WAIT" ? "Planned" : "Next try"} ${say.at(last.retryAt, "full")}` : "Next try soon"}</Tag>;
+  return run.recorded && run.recorded.later > run.now ? <Tag tone="quiet">{`Planned ${say.at(run.recorded.later, "full")}`}</Tag> : <Tag tone="quiet">Waiting</Tag>;
 }
 
 /** What can be asked about a run that stands there. The one that solves it is the last. */

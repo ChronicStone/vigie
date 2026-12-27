@@ -125,7 +125,7 @@ function figuresOf(run: RunFile, within: number): Figure[] {
   const { putOff } = run;
   const list: (Figure | false)[] =
     putOff && run.state === "WAITING" && last?.ended
-      ? [{ id: "later", label: "Put off", ...say.read(say.times(putOff.times, "time")), note: putOff.why || undefined }, { id: "waiting", label: "Waiting", ...long(now - since) }, last.retryAt > now ? { id: "next", label: "Next", ...long(last.retryAt - now), note: `at ${say.clock(last.retryAt)}` } : putOff.pace > 0 && { id: "pace", label: "Looks every", ...took(putOff.pace) }, others]
+      ? [{ id: "later", label: "Put off", ...say.read(say.times(putOff.times, "time")), note: putOff.why || undefined }, { id: "waiting", label: "Waiting", ...long(now - since) }, last.retryAt > now ? { id: "next", label: "Next", ...long(last.retryAt - now), note: say.at(last.retryAt, "full") } : putOff.pace > 0 && { id: "pace", label: "Looks every", ...took(putOff.pace) }, others]
       :
     run.held && !run.held.by
       ? [{ id: "slot", label: "Nobody took it", ...long(now - run.held.since), note: usually(usual.waited) }, tried, before]

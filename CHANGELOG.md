@@ -9,6 +9,7 @@
 - **Machines that a release put away stand behind their number**, "6 stopped", under those that run.
 - **A visit across midnight is counted to its end.** When its second half arrived hours late, a flow of visits said that it stopped at the last page before midnight.
 - **A run that was too early says so.** One that asks for something that is not there yet, and comes back every six hours, was two hundred tries that were all named "Try 1". It now says how many times it was put off, since when, how often it looks and what it waits for, and each time is a line with its hour.
+- **What is planned is not late.** A run that said at which hour it comes back was counted as waiting since the day it was asked for, so its queue was red for a week. It is planned until that hour, on every page, for alerts and for agents.
 
 ## 2.0.2
 
