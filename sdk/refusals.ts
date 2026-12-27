@@ -16,66 +16,18 @@
 import { hideValues } from "./queries.ts";
 import { quietly } from "./quietly.ts";
 import { followLines, sendLines } from "./refused-lines.ts";
+import { type Around, type Held, isRefusal, JOB, kindOf, MOST, newRequest, type Request, within, wordsOf } from "./requests.ts";
 
 type Texts = Record<string, unknown>;
 type Recorded = { kind?: number; attributes: Texts; events: { attributes?: Texts }[]; status: { code?: number; message?: string }; recordException?(error: unknown, time?: unknown): void };
-export type Around = { getValue(key: symbol): unknown };
-type Held = { on: Texts; key: string; text: string; isRefusal?: boolean };
-export type Request = {
-  isOver: boolean;
-  /** Answered from 400 to 499, and from 500 on. */
-  isRefused: boolean;
-  isBroken: boolean;
-  held: Held[];
-  /** What the last error in it says, and what its causes say. */
-  last: string[];
-  /** The refusals recorded in it: what each says, and its kind. */
-  refusals: Map<string, string>;
-  /** What it logged of an error, which waits for its answer. */
-  lines: (() => void)[];
-};
 
 const SPAN = Symbol.for("OpenTelemetry Context Key SPAN");
-const HTTP = Symbol.for("OpenTelemetry SDK Context Key RPC_METADATA");
 const [SERVER, CONSUMER, FAILED] = [1, 4, 2];
 /** Where the libraries write what an error says, on a step or on what happened in it. */
 const SAID = ["exception.message", "exception.stacktrace", "error.message", "error.stack", "http.error_message"];
-/** For one request: a stream that never ends must not keep all that went wrong in it. */
-export const MOST = 200;
 
-/** Work that nobody waits for an answer of. */
-const JOB = Symbol("job");
-/** The request or the job that a step is in. Said once for all that follow spans here. */
-const within = new WeakMap<object, Request | typeof JOB>();
 /** What the refusals recorded on a step said, for its status, which says it again. */
 const refusals = new WeakMap<object, string[]>();
-
-export const isRefusal = (status: unknown) => typeof status === "number" && status >= 400 && status < 500;
-
-export const newRequest = (isOver = false): Request => ({ isOver, isRefused: false, isBroken: false, held: [], last: [], refusals: new Map(), lines: [] });
-
-/** Where this context is. None: outside of a request, or in a job. */
-export function requestOf(around?: Around): Request | undefined {
-  const span = around?.getValue(SPAN) as object | undefined;
-  const found = span && within.get(span);
-  if (found) return found === JOB ? undefined : found;
-  // Another OpenTelemetry follows the requests: that this is one is all that can be known.
-  const { span: http } = (around?.getValue(HTTP) ?? {}) as { span?: object };
-  return http && (within.get(http) === JOB ? undefined : (within.get(http) as Request | undefined) ?? newRequest(true));
-}
-
-/** What an error says, and what those that it comes from say. */
-export function wordsOf(error: unknown) {
-  const words: string[] = [];
-  for (let one = error as { message?: unknown; cause?: unknown } | undefined, i = 0; one && typeof one === "object" && i < 5; one = one.cause as typeof one, i++) if (typeof one.message === "string" && one.message) words.push(one.message);
-  return words;
-}
-
-/** The kind of an error, as OpenTelemetry says it. */
-export function kindOf(error: object) {
-  const { code, name, type } = error as { code?: unknown; name?: unknown; type?: unknown };
-  return String(code || type || name || "Error");
-}
 
 function take(on: Texts, held: Held[]) {
   for (const key of SAID) {

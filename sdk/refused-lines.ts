@@ -7,7 +7,7 @@
  * `LONGEST`. All that logs with OpenTelemetry goes through `emit`, whichever logger the app has: it is the one place.
  */
 import { quietly } from "./quietly.ts";
-import { type Around, isRefusal, kindOf, MOST, type Request, requestOf, wordsOf } from "./refusals.ts";
+import { type Around, isRefusal, kindOf, MOST, type Request, requestOf, wordsOf } from "./requests.ts";
 
 type Texts = Record<string, unknown>;
 type Line = { body?: unknown; attributes?: Texts; exception?: unknown; context?: Around; timestamp?: unknown; observedTimestamp?: unknown };

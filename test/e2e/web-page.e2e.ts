@@ -391,8 +391,8 @@ async function opened(act: (about: { page: Page; wrong: () => Promise<string[]>;
   await page.addInitScript(() => {
     const wrong: string[] = [];
     Object.assign(globalThis, { wrong });
-    addEventListener("error", (event) => event.target === globalThis as never && wrong.push(event.message));
-    addEventListener("unhandledrejection", ({ reason }) => wrong.push(String(reason)));
+    addEventListener("error", (event) => event.target === globalThis as never && wrong.push((event as ErrorEvent).message));
+    addEventListener("unhandledrejection", (event) => wrong.push(String((event as Event & { reason?: unknown }).reason)));
   });
   await before?.(page);
   await page.goto(origin + path, { waitUntil: "domcontentloaded" });
