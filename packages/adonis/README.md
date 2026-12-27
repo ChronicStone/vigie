@@ -74,6 +74,7 @@ customer.set({ customerId: company.id, plan: company.plan }) // on every request
 | `service`, `environment`, `version` | How the app appears in Vigie. Read from `APP_NAME`, `APP_ENV`, `APP_VERSION`. |
 | `ignorePaths` | Requests to skip, such as `/health`. |
 | `secretPaths` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
+| `secretQuery` | Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. |
 | `pretty` | Print each event in the terminal too. On outside production. |
 | `definitions` | `() => import('#vigie')`: what it names is sent, and your Vigie can call its `load` and its buttons. |
 | `answers` | The public key of the Vigie that may call them. `VIGIE_ANSWERS` when left out. Without it, the app answers nothing. |

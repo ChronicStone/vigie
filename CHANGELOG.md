@@ -3,6 +3,7 @@
 ## 2.0.2
 
 - **What was in a query stays in your app.** An error of Drizzle or Postgres says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
+- **The secret of an address stays in your app, in traces too.** `secretPaths` masked it in logs and not in the steps of a trace. The value of `?token=`, `?password=` or `?signature=` is always masked, and `secretQuery` adds names of yours. In Adonis it takes `followQueries()` in `config/otel.ts`.
 - **The name you give is kept.** An `operation` that your code says on a request or a job is no longer replaced by the name of the route or of the job.
 - `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.
 - `getActiveLogger()` of `@vigiejs/adonis`: the event going on, or nothing, for code that a script runs too.

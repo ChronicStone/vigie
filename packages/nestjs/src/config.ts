@@ -14,6 +14,8 @@ export type VigieConfig = {
   version?: string
   /** Paths whose next segment is a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. */
   secretPaths?: string[]
+  /** Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. */
+  secretQuery?: string[]
   /** Requests to skip entirely. Defaults to `/health`. */
   ignorePaths?: string[]
   /**
@@ -67,6 +69,7 @@ export function resolveConfig(options: VigieOptions = {}): VigieConfig {
     environment: options.environment ?? env.APP_ENV ?? env.NODE_ENV ?? 'development',
     version: options.version ?? env.APP_VERSION ?? pkg.version,
     secretPaths: options.secretPaths ?? [],
+    secretQuery: options.secretQuery ?? [],
     ignorePaths: options.ignorePaths ?? ['/health'],
     definitions: options.definitions,
     answers: options.answers ?? env.VIGIE_ANSWERS,

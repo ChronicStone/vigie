@@ -3,7 +3,7 @@ import { initLogger, type DrainContext, type WideEvent } from 'evlog'
 import { createOTLPDrain, type OTLPConfig } from 'evlog/otlp'
 import { createDrainPipeline, type PipelineDrainFn } from 'evlog/pipeline'
 import { formatEventSummary, getRedactConfig, redactEvent } from 'evlog/toolkit'
-import { briefly, hideValues, sendInParts, stacksInOwnFiles, unseen, writeBigints } from '@vigiejs/sdk/app'
+import { briefly, hideValues, secretAddresses, sendInParts, stacksInOwnFiles, unseen, writeBigints } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './config.js'
 
 let pipeline: PipelineDrainFn<DrainContext> | undefined
@@ -36,8 +36,6 @@ function summary(event: WideEvent) {
   return formatEventSummary(event) || (typeof event.operation === 'string' ? event.operation : String(event.service ?? ''))
 }
 
-const escape = (path: string) => path.replace(/^\/|\/\*?$/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 export function initVigie(config: VigieConfig) {
   const production = config.environment === 'production'
   const pretty = config.pretty ?? !production
@@ -56,7 +54,7 @@ export function initVigie(config: VigieConfig) {
         }))),
       ))
     : undefined
-  const secretPaths = config.secretPaths?.length ? [new RegExp(`(?<=\\/(?:${config.secretPaths.map(escape).join('|')})\\/)(?!:)[^/?#\\s]+`, 'g')] : []
+  secretAddresses({ paths: config.secretPaths, names: config.secretQuery })
   where = { service: config.service, environment: config.environment, ...(config.version ? { version: config.version } : {}) }
   initLogger({
     env: where,
@@ -65,7 +63,7 @@ export function initVigie(config: VigieConfig) {
     // In production what goes to Vigie is not printed too: the host would keep every line a second time.
     silent: Boolean(drain) && !pretty,
     // Vigie masks secrets again at ingest. Masking here too means they never leave the app.
-    redact: { paths: [], patterns: secretPaths, transform: (event: WideEvent) => (writeBigints(event), hideValues(event)) } as never,
+    redact: { paths: [], patterns: [], transform: (event: WideEvent) => (writeBigints(event), hideValues(event)) } as never,
     ...(drain ? { drain: (ctx: DrainContext) => drain({ ...ctx, event: { ...ctx.event, message: summary(ctx.event) } }) } : {}),
   })
 }

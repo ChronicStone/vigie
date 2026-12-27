@@ -10,6 +10,8 @@ export type VigieConfig = {
   version?: string
   /** Paths whose next segment is a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. */
   secretPaths?: string[]
+  /** Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. */
+  secretQuery?: string[]
   /** Requests to skip entirely, such as health checks. */
   ignorePaths?: string[]
   /**

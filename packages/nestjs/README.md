@@ -105,6 +105,7 @@ All optional, in `VigieModule.forRoot({ … })`:
 | `version` | `APP_VERSION`, then `package.json` version | Shown on each event, for "since which release". |
 | `ignorePaths` | `['/health']` | Requests to skip. |
 | `secretPaths` | `[]` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
+| `secretQuery` | `[]` | Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. |
 | `pretty` | on outside production | Print each event in the terminal too. |
 | `definitions` | | `() => import('./vigie.js')`: what it names is sent, and your Vigie can call its `load` and its buttons. |
 | `answers` | `VIGIE_ANSWERS` | The public key of the Vigie that may call them. Without it, the app answers nothing. |
