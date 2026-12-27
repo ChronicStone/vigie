@@ -46,6 +46,12 @@ test("what is written down is live, whether it is exported or not, and becomes p
   });
 });
 
+test("the title of a job without a payload says what the job is about", () => {
+  const { app, problems } = defined(() => void vigie.job(SendInvoice, { title: ({ subject, key }) => `Invoice of ${subject} (${key})` }));
+  expect(problems).toEqual([]);
+  expect(app.jobs.SendInvoice!.title).toEqual(["Invoice of ", { ref: "task.subject.id" }, " (", { ref: "task.key" }, ")"]);
+});
+
 test("an alert is worked out: which thing, which measure, and a limit in the units of Vigie", () => {
   const { paid } = defined(() => {}) && vigie.events("alerts-test", { paid: event({ total: cents("EUR"), wait: seconds(), method: text() }) });
   expect(alertOf(() => vigie.alert("a", { on: "requests", p95: "duration", above: "2s", over: "10m", by: "route" }))).toEqual({ on: { key: "all:requests" }, measure: { p95: "duration" }, by: ["route"], when: { above: 2000 }, over: "10m" });

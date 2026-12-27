@@ -43,7 +43,7 @@ const HAPPENED = { user: "user.id", trace: "trace", service: "service.name", rel
 const NAMES: Record<string, Record<string, string>> = {
   event: HAPPENED,
   span: HAPPENED,
-  job: { ...HAPPENED, id: "task.id", attempt: "task.attempt", waited: "task.waitMs", payload: "task.payload" },
+  job: { ...HAPPENED, id: "task.id", attempt: "task.attempt", waited: "task.waitMs", subject: "task.subject.id", key: "task.key", payload: "task.payload" },
   route: { ...HAPPENED, method: "method", path: "path", status: "status", params: "route.params", body: "route.body" },
   error: { user: "user.id", trace: "trace", service: "service.name", release: "service.version", error: "error" },
   call: { path: "path", status: "status" },

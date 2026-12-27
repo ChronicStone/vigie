@@ -127,6 +127,10 @@ test("a test hears what was said, as it was given", () => {
     expect(telemetry.of(checkout.paid)).toEqual([{ order: "o_1", total: 4250 }]);
     telemetry.clear();
     expect(telemetry.of(checkout.paid)).toEqual([]);
+    // What the event does not declare never leaves, so a test does not see it.
+    const order = { order: "o_1", total: 4250, email: "lea@acme.example" };
+    checkout.paid.emit(order);
+    expect(telemetry.of(checkout.paid)).toEqual([{ order: "o_1", total: 4250 }]);
   }
   expect(shared().runtime).toBeUndefined();
 });
