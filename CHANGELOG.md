@@ -6,6 +6,10 @@
 - **The secret of an address stays in your app, in traces too.** `secretPaths` masked it in logs and not in the steps of a trace. The value of `?token=`, `?client_secret=` or `?X-Amz-Signature=` is always masked, and `secretQuery` adds names of yours. In Adonis it takes `followQueries()` in `config/otel.ts`.
 - **What a refusal says stays between your app and its caller.** "This number already belongs to Ada Lovelace" was sent with the request it answered. A request that is refused now says its code, and which fields were wrong. An error of your app, 500 and above, keeps its message.
 - **The name you give is kept.** An `operation` that your code says on a request or a job is no longer replaced by the name of the route or of the job.
+- **Following a page no longer costs it anything.** The file of Vigie was loaded beside your app: on one public site, the first paint came 24 ms later. It now comes once the page is there, and Lighthouse gives the same figures with and without. What happens before is kept, and your first calls still have their trace.
+- **A visit that ends before that is counted.** On a slow phone, 2.0.1 did not know of someone who left in the first moments. One small call now says the page, where they came from, how long they stayed, the first figures and what failed.
+- **A tag that you change or take away stays so.** Nuxt wrote the one of the build again when the page came to life. It is now in the HTML only.
+- `inline: false`: for a page whose Content Security Policy refuses any script in its HTML.
 - **What someone chose in a list stays in the page.** The button that opens a list shows the choice as its text, and a press sent it. It now says its place only.
 - **Your server no longer gives `traceparent` to everyone it calls** while it renders a page: only to its own host, private addresses and your `origins`, as the page does.
 - **A build with an address and no browser key sends nothing**, and says why. Each page made a call that was refused.
