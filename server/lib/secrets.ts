@@ -123,7 +123,7 @@ export function redactSecrets(text: string, found?: () => void) {
 }
 
 /** A statement that writes a secret among other values does not say which one it is, so all of them go. */
-const INSERTS = /(?:^|: |")\s{0,9}(?:insert|replace)\s{1,9}(?:ignore\s{1,9})?into\s[^()]{1,400}\(([^()]{0,8000})\)\s{0,20}values\s{0,20}(?=\()/gi;
+const INSERTS = /(?:^|: |")\s{0,9}(?:insert|replace)\s{1,9}(?:ignore\s{1,9})?into\s[^()]{1,400}\(([^()]{0,8000})\)\s{0,1000}values\s{0,1000}(?=\()/gi;
 const NAMES_SECRET = new RegExp(`${WORDS}|token`, "i");
 /** The client of a database writes the query in its error with the values in it: who signed up, with which address. The query stays. */
 export function redactQueries(text: string, found?: () => void) {

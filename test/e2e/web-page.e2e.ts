@@ -520,6 +520,10 @@ test("quiet: a path of the site that works says nothing, by how it begins or end
       const gone = new AbortController();
       const left = fetch("/data/slow.json", { signal: gone.signal }).catch(() => {});
       gone.abort();
+      const given = new XMLHttpRequest();
+      given.open("GET", "/data/slow.json");
+      given.send();
+      given.abort();
       await Promise.all([left, fetch("/data/a.json"), old("/data/b.json"), fetch("/maps/paris.geo"), fetch("/data/gone.json"), old("/data/broken.json"), fetch(`${far}/data/c.json`), fetch("/api/data/7781")]);
       document.querySelector("#dead")!.addEventListener("click", () => void fetch("/data/a.json"));
       document.querySelector("#p")!.addEventListener("click", () => void fetch("/data/gone.json"));

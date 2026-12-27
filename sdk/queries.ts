@@ -136,13 +136,22 @@ function hideByKnex(text: string) {
 }
 
 export function withoutValues(text: string, found?: () => void): string {
+  let out = text;
+  try {
+    out = hidden(text);
+  } catch {
+    // Node cannot read a query of some 10 MB so. What cannot be read is not sent.
+    out = "[REDACTED]";
+  }
+  if (out !== text) found?.();
+  return out;
+}
+function hidden(text: string) {
   let out = hideByKnex(text);
   if (out.includes(QUERY)) out = hideParams(out);
   if (/key \(/i.test(out)) out = hideKeys(out);
   if (SAYS_ONE.test(out)) for (const [before, after, always] of UNREAD) out = hideBetween(out, before, after, always);
-  if (out.includes("JSON data, line ")) out = out.replace(JSON_DATA, "$1[REDACTED]");
-  if (out !== text) found?.();
-  return out;
+  return out.includes("JSON data, line ") ? out.replace(JSON_DATA, "$1[REDACTED]") : out;
 }
 
 /** The query of a step is no error: Knex keeps its values apart, and a `-` in it is a minus. */

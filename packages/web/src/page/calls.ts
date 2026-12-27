@@ -58,7 +58,9 @@ export function watchCalls(acts: Acts, { origins = [], quiet = [], sampled, isAp
     if (one && !one.own && isOne(one.url)) {
       const call = acts.call(one.method, one.url, isQuiet(one.url));
       if (joins(one.url)) setRequestHeader.call(this, TRACE, call.header);
-      this.addEventListener("loadend", () => call.done(this.status, this.status ? undefined : LOST), { once: true });
+      let why = LOST;
+      this.addEventListener("abort", () => (why = "aborted"), { once: true });
+      this.addEventListener("loadend", () => call.done(this.status, this.status ? undefined : why), { once: true });
     }
     return send.call(this, body);
   };

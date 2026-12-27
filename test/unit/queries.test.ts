@@ -67,6 +67,9 @@ test("MySQL, a value under two functions, a row on two lines, and the rest of an
 
 test("a value with a dash or a blank line does not end the query", () => {
   expect(redactQueries("INSERT INTO users (name, password) VALUES ('Ada - x', 'S3cret')")).toBe("INSERT INTO users (name, password) VALUES (?, ?)");
+  // As it is in code, on lines of its own and far to the right.
+  const gap = `\n${" ".repeat(60)}`;
+  expect(redactQueries(`INSERT INTO users (name, password)${gap}VALUES${gap}('Ada', 'S3cret')`)).toBe(`INSERT INTO users (name, password)${gap}VALUES${gap}(?, ?)`);
   expect(withoutValues("insert into people (name, note) values ('Ada - x', 'S3cret') - duplicate key")).toBe("insert into people (name, note) values (?, ?) - duplicate key");
   expect(withoutValues("insert into people (name, note) values ('See you\n\nat noon', 'S3cret') - duplicate key")).toBe("insert into people (name, note) values (?, ?) - duplicate key");
   expect(withoutValues("insert into people (name, note) values ('Ada - x', 'S3cret')")).toBe("insert into people (name, note) values (?, ?)");
