@@ -86,7 +86,7 @@ export default class VigieMiddleware {
       logger.set({
         status,
         durationMs: Math.round(performance.now() - started),
-        ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, operation: ctx.route.name ?? `${ctx.request.method()} ${ctx.route.pattern}` } : {}),
+        ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, ...(typeof event.operation === 'string' ? {} : { operation: ctx.route.name ?? `${ctx.request.method()} ${ctx.route.pattern}` }) } : {}),
         ...(said ? { error: said } : {}),
         ...(typeof event.outcome === 'string' ? {} : { outcome: gone ? 'aborted' : status === 401 || status === 403 ? 'denied' : status >= 400 ? 'failed' : 'succeeded' }),
         ...(status >= 400 && typeof event.reason !== 'string' ? { reason: gone ? 'CLIENT_ABORTED' : reasonOf(error, status) } : {}),

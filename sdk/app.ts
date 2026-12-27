@@ -11,6 +11,7 @@ export { KIND } from "./things.ts";
 export { acted, delivered, ranOut, received, standsLike, switched, TURN, type Turn, type Turned, type ClockNow, type DeliveryNow, type InboxNow, type KindNow, type SwitchNow } from "./outbox.ts";
 export { actFor, canPress, PRESS, type Press, type PressAct, type Pressed, type Presses } from "./press.ts";
 export { briefly, quietly, unseen, writeBigints } from "./quietly.ts";
+export { hideValues, withoutValues } from "./queries.ts";
 export { carrier, closed, connectApp, type Emit, opened } from "./adapter.ts";
 export { exportInParts, sendInParts } from "./in-parts.ts";
 export { type Started } from "./start.ts";

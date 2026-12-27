@@ -14,7 +14,7 @@ import { resourceFromAttributes } from '@opentelemetry/resources'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
 import { NodeSDK } from '@opentelemetry/sdk-node'
 import { resolveConfig } from './config.js'
-import { BESIDE, deepStacks, exportInParts, giveWay, type Instrumentation, isFollowed, isOurs, lettingThrough, readOwnFiles, stacksInOwnFiles, stopFollowing } from '@vigiejs/sdk/app'
+import { BESIDE, deepStacks, exportInParts, giveWay, hideValues, type Instrumentation, isFollowed, isOurs, lettingThrough, readOwnFiles, stacksInOwnFiles, stopFollowing } from '@vigiejs/sdk/app'
 import { connections, sendBeforeLeaving } from './leaving.js'
 
 const config = resolveConfig()
@@ -25,7 +25,10 @@ deepStacks()
 function saysOwnFiles(exporter: OTLPTraceExporter) {
   const send = exporter.export.bind(exporter)
   exporter.export = (spans, done) => {
-    for (const { events } of spans) for (const { attributes } of events) stacksInOwnFiles(attributes)
+    for (const { events } of spans) for (const { attributes } of events) {
+      stacksInOwnFiles(attributes)
+      hideValues(attributes)
+    }
     send(spans, done)
   }
   return exporter

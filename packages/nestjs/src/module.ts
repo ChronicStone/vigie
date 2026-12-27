@@ -160,7 +160,7 @@ class VigieInterceptor implements NestInterceptor {
     const [params, body] = [paramsOf(names, req.params), bodyOf(names, req.body)]
     logger.set({
       ...(pattern ? { route: { pattern, name: handler, ...(params ? { params } : {}), ...(body ? { body } : {}) } } : {}),
-      operation: handler,
+      ...(typeof logger.getContext().operation === 'string' ? {} : { operation: handler }),
       ...(userIdOf(req) ? { user: { id: userIdOf(req) } } : {}),
     })
     // Run the handler inside the event's context, so useLogger() works on Express and Fastify alike.

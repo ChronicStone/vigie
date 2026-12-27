@@ -3,7 +3,7 @@ import { initLogger, type DrainContext, type WideEvent } from 'evlog'
 import { createOTLPDrain, type OTLPConfig } from 'evlog/otlp'
 import { createDrainPipeline, type PipelineDrainFn } from 'evlog/pipeline'
 import { formatEventSummary, getRedactConfig, redactEvent } from 'evlog/toolkit'
-import { briefly, sendInParts, unseen, writeBigints } from '@vigiejs/sdk/app'
+import { briefly, hideValues, sendInParts, unseen, writeBigints } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './define_config.js'
 import { joined } from './runs.js'
 
@@ -68,7 +68,7 @@ export function initVigie(config: VigieConfig) {
     // In production what goes to Vigie is not printed too: the host would keep every line a second time.
     silent: Boolean(drain) && !pretty,
     // Vigie masks secrets again at ingest. Masking here too means they never leave the app.
-    redact: { paths: [], patterns: secretPaths, transform: (event: WideEvent) => writeBigints(event) } as never,
+    redact: { paths: [], patterns: secretPaths, transform: (event: WideEvent) => (writeBigints(event), hideValues(event)) } as never,
     ...(drain ? { drain: (ctx: DrainContext) => void (joined(ctx.event) || drain({ ...ctx, event: { ...ctx.event, message: summary(ctx.event) } })) } : {}),
   })
 }

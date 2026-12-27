@@ -2,7 +2,7 @@ import { tracingChannel } from 'node:diagnostics_channel'
 import { context, createContextKey, SpanStatusCode, trace, type Context, type Span } from '@opentelemetry/api'
 import type { ApplicationService } from '@adonisjs/core/types'
 import { createLogger, type AuditableLogger } from 'evlog'
-import { acted, closed, delivered, opened, quietly, ranOut, received, standsLike, switched, type DeliveryNow, type Turn, type Turned } from '@vigiejs/sdk/app'
+import { acted, closed, delivered, opened, quietly, ranOut, received, standsLike, switched, type DeliveryNow, type Turn, type Turned, withoutValues } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './define_config.js'
 import { keyOf, payloadOf } from './definitions.js'
 import { executionStorage, getActiveTraceContext } from './execution.js'
@@ -184,12 +184,14 @@ function end(execution: Execution) {
   const said = endOf(task, outcome, next)
   // One that the handler asked to try again is its plan. One that threw, or that has no try left, is a problem.
   const isProblem = said.outcome === 'failed' && (said.taskOutcome.type === 'FAILED' || outcome.code === 'UNEXPECTED_ERROR')
-  const { task: _, ...own } = log.getContext()
+  const { task: about, ...own } = log.getContext()
+  // `runJob()` in the handler gave it its own kind, and the kind of the run is the one of the outbox. A name that the app gave stays.
+  const renamed = own.operation === (about as { kind?: string } | undefined)?.kind
   if (isProblem) log.set({ error: { name: outcome.code, message: outcome.error ?? outcome.code, ...(own.error as object | undefined) } })
   if (said.outcome === 'failed') log.setLevel(isProblem ? 'error' : 'warn')
-  log.set({ operation: task.kind, ...said, task: { kind: task.kind, ...said.task } })
+  log.set({ ...(renamed ? { operation: task.kind } : {}), ...said, task: { kind: task.kind, ...said.task } })
   closed(log)
-  if (said.outcome === 'failed') span?.setStatus({ code: SpanStatusCode.ERROR, message: outcome.error ?? outcome.code })
+  if (said.outcome === 'failed') span?.setStatus({ code: SpanStatusCode.ERROR, message: withoutValues(outcome.error ?? outcome.code ?? '') })
   log.emit()
   span?.end()
 }

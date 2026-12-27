@@ -1,3 +1,5 @@
+import { withoutValues } from "../../sdk/queries.ts";
+
 /**
  * Finds credentials written inside text. Every detector reads a text in time that grows with its length alone.
  * `replaceJwts`, `redactEmails`, the provider key list, the bearer rule and the Luhn check come from Loglane
@@ -134,6 +136,9 @@ function stackIn(text: string) {
 /** A statement that writes a secret among other values does not say which one it is, so all of them go. */
 const WRITES_SECRET = new RegExp(`(?:^|: |")\\s{0,9}(?:insert|replace)\\s{1,9}(?:ignore\\s{1,9})?into\\s[^()]{1,400}\\([^)]{0,4000}(?:${WORDS}|token)[^)]{0,4000}\\)\\s*values\\s*(?=\\()`, "i");
 export function redactQueries(text: string, found?: () => void) {
+  return ownQueries(withoutValues(text, found), found);
+}
+function ownQueries(text: string, found?: () => void) {
   const into = WRITES_SECRET.exec(text);
   if (into) {
     const at = into.index + into[0].length;

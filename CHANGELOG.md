@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.2
+
+- **What was in a query stays in your app.** An error of Drizzle or Postgres says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
+- **The name you give is kept.** An `operation` that your code says on a request or a job is no longer replaced by the name of the route or of the job.
+- `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.
+- `getActiveLogger()` of `@vigiejs/adonis`: the event going on, or nothing, for code that a script runs too.
+
 ## 2.0.1, 27 December 2026
 
 - **A stop on a slow disk no longer stores the same lines twice.** After ClickHouse was away, a stop within the seconds it takes to write what had waited could store those lines a second time. Nothing was lost.

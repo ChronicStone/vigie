@@ -53,7 +53,9 @@ export function joined(event: WideEvent) {
   const log = typeof id === 'string' && kind ? open.get(id) : undefined
   // Another worker may take back a task that this one still thinks it has.
   if (!log || (event.taskOutcome as { reclaimed?: boolean } | undefined)?.reclaimed) return false
-  const { timestamp: _, level: _level, service: _service, environment: _environment, version: _version, traceId: _trace, spanId: _span, operation: _operation, task: _task, taskOutcome: _type, outcome: _outcome, reason: _reason, duration: _duration, durationMs: _ms, workerId: _worker, message: _message, ...more } = event
+  const { timestamp: _, level: _level, service: _service, environment: _environment, version: _version, traceId: _trace, spanId: _span, task: _task, taskOutcome: _type, outcome: _outcome, reason: _reason, duration: _duration, durationMs: _ms, workerId: _worker, message: _message, ...more } = event
+  // What the outbox calls every run says nothing. A name that the handler gave does.
+  if (more.operation === 'tasks.run') delete more.operation
   log.set(more)
   return true
 }
