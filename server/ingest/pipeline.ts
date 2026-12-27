@@ -542,9 +542,13 @@ async function replay(table: Table) {
   let after = stoppedAt[table];
   stoppedAt[table] = undefined;
   for (let batch = spool.next(after); batch && !closing; batch = spool.next(after)) {
+    catchingUp.set(table, batch);
     const left = await store(table, batch.lines);
     const none = left.reduce((sum, { lines }) => sum + lines.length, 0) === batch.lines.length;
     if (!none) await onTheDisk().catch(noted);
+    // The server is stopping and did not wait: these are on disk as they were sent.
+    if (catchingUp.get(table) !== batch) return;
+    catchingUp.delete(table);
     // What it may have is kept as it was sent: one file, known as such.
     if (!none || left.some(({ sent }) => sent && !batch.files[0]!.sent)) spool.done(batch.files, left);
     else after = batch.files.at(-1);
@@ -560,6 +564,8 @@ async function replay(table: Table) {
   if (!spool.rows) away.delete(table);
 }
 const stoppedAt = each<SpoolFile | undefined>(() => undefined);
+/** What is on its way from the disk to the store, until the store says that it has it on its own. */
+const catchingUp = new Map<Table, NonNullable<ReturnType<Spool["next"]>>>();
 
 function writeCounts() {
   try {
@@ -594,6 +600,15 @@ export async function stopPipeline(patience = 7_000) {
   // What the store has just taken leaves the disk before the end: the next start would send it again with what came since, as another batch.
   await Promise.race([Promise.all([flushAll(), replaying]), Bun.sleep(patience)]);
   for (const table of TABLES) {
+    // The store may have these too. Kept in one file, as they were sent, they go again alone, and it knows them.
+    const batch = catchingUp.get(table);
+    catchingUp.delete(table);
+    try {
+      if (batch) spools[table].done(batch.files, [{ lines: batch.lines, sent: true }]);
+    } catch (error) {
+      // A disk that is full: they stay in the files they came from.
+      noted(error);
+    }
     // The store may have taken these without saying so.
     const left = [{ lines: onTheirWay.get(table) ?? [], sent: true }, { lines: queues[table].lines.splice(0), sent: false }];
     onTheirWay.delete(table);

@@ -1,5 +1,10 @@
 # Changes
 
+## 2.0.1, 27 December 2026
+
+- **Vigie stores nothing twice when it stops as it catches up on a slow disk.** After ClickHouse was away, a stop within the seconds it takes to write what had waited could store those lines a second time. Nothing was lost.
+- `vigie doctor` counts "3 alerts on addresses".
+
 ## 2.0.0, 27 December 2026
 
 Every screen is new, and so is the way to write definitions. Your data, accounts, keys and V1 definitions carry over. So do the charts and alerts that name something of them: they keep their figures and their past once you move those definitions to your app, and `vigie apply` lists them.

@@ -62,6 +62,7 @@ function walk(dir: string, out: string[] = []) {
 }
 
 const KIND_LABEL: Record<string, string> = { view: "Saved view", channel: "Channel", enricher: "Enricher", redactor: "Redactor", healthRule: "Health check", identity: "Identity",  renderer: "Log renderer", errorRenderer: "Error renderer", page: "Page", process: "Flow", alert: "Alert", monitor: "Alert on an address", statusPage: "Status page", dashboard: "Dashboard", tool: "MCP tool", catalog: "Catalogue" };
+const MANY: Record<string, string> = { monitor: "alerts on addresses" };
 
 /** Told after each load, with what the files that failed say. The masking rules live there, since a broken file must not end them. */
 export const whenLoaded = new Set<(loaded: typeof registry, failed: { file: string; text: string }[]) => void>();
@@ -132,7 +133,7 @@ export async function loadExtensions() {
           next.catalog.lateAfterSeconds = item.lateAfterSeconds ?? next.catalog.lateAfterSeconds;
         }
       }
-      next.loaded.push({ file, ok: true, kind: items[0].kind, label: [...counts].map(([k, n]) => (n > 1 ? `${n} ${KIND_LABEL[k]?.toLowerCase().replace(/s$/, "se")}s` : KIND_LABEL[k])).join(", ") });
+      next.loaded.push({ file, ok: true, kind: items[0].kind, label: [...counts].map(([k, n]) => (n > 1 ? `${n} ${MANY[k] ?? `${KIND_LABEL[k]?.toLowerCase().replace(/s$/, "se")}s`}` : KIND_LABEL[k])).join(", ") });
     } catch (error) {
       next.loaded.push({ file, ok: false, kind: "error", label: "Failed", error: error instanceof Error ? error.message.split("\n")[0] : String(error) });
     }
