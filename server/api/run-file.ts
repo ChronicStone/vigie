@@ -27,7 +27,7 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 
 /** One try of a run. `ended` is 0 while it runs. */
-export type Try = { n: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; /** The word it ended with: `RETRY`, `DONE`. */ type: string; delivery: Delivered | null; inbox: Received | null };
+export type Try = { n: number; /** The how many-th time that it was taken, when the app counts them. */ nth: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; /** The word it ended with: `RETRY`, `DONE`. */ type: string; delivery: Delivered | null; inbox: Received | null };
 export type RunStep = CallStep & { status: number };
 
 type Said = { event: string; at: number; span: string; trace: string; task: number; outcome: string; took: number; attrs: Record<string, string>; version: string; env: string };
@@ -71,6 +71,9 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
   const tried = said.filter((one) => !isAct(one));
   const tries = rounds[nth] ?? [];
   const acts = actsIn(said);
+  const later = putOff(tries);
+  // More was said of it than is read here: it is older than its first try in this list.
+  const oldest = rounds.length === 1 && latest.length === MOST ? ((await lines("", {}, true))[0]?.at ?? 0) : 0;
   const newer = tries.at(-1);
   if (isLast && newer && !newer.ended) await longGone(scope, life, [newer]);
   const stands = isLast ? (await standing({ env, to }, [id], life)).get(id) : undefined;
@@ -111,6 +114,10 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     thing: key ? thingOf(key) : null,
     recorded: recorded ? { at: recorded.at, later: recorded.runAt, by: recorded.by, trace: recorded.trace } : null,
     of: triesOf(),
+    /** It looked, found that it had to come back, and did: how many times, how often, and what it waits for when it said the same each time. null: it did not, or once. */
+    putOff: later.length > 1 ? { times: Math.max(later.length, later.at(-1)!.nth - (tries.length - later.length)), pace: paceOf(later.map(({ start }) => start)), why: new Set(later.map(({ code }) => code)).size === 1 ? later[0]!.code : "" } : null,
+    /** When it was first heard of. */
+    began: oldest || (tries[0]?.start ?? 0),
     tries: tries.map(({ span: _, ...one }) => one),
     /** The runs that have this same id, the last one first. Empty when it is the only one. */
     rounds: rounds.length > 1 ? listed.toReversed() : [],
@@ -145,6 +152,9 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
 }
 export type RunFile = Awaited<ReturnType<typeof runFile>>;
 
+/** Those that ended because it was too early, and did not fail. */
+const putOff = <T extends Pick<Try, "type">>(tries: readonly T[]) => tries.filter(({ type }) => type === "WAIT");
+
 type Lines = (of?: string, params?: Record<string, string>, first?: boolean) => Promise<Said[]>;
 /** What was said of its tries, in the order of time: the last lines of it, or the first ones. */
 const linesOf = (id: string, env: string): Lines => async (of = "", params = {}, first = false) => {
@@ -178,7 +188,7 @@ const endedAs = (tries: readonly Try[]): RunState => {
   return last.failed ? "FAILED" : "DONE";
 };
 
-const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `Nothing to do: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : "Done");
+const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `${attrs["taskOutcome.type"] === "WAIT" ? "Put off" : "Nothing to do"}: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : "Done");
 
 function triesIn(said: readonly Said[]): (Try & { span: string })[] {
   const tries = new Map<string, Try & { span: string }>();
@@ -189,7 +199,7 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
     const open = one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0];
     // Without a trace, one that comes after an end is another try.
     const at = open ?? (one.trace || !tries.has(nth) ? `${nth}${one.trace}` : `${nth}${one.at}`);
-    const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
+    const base = tries.get(at) ?? { n, nth: Number(attrs["task.run"] ?? 0), start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
     if (!one.task) tries.set(at, { ...base, start: one.at, span: one.span });
     else
       tries.set(at, {

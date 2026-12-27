@@ -7,7 +7,7 @@ import * as say from "@web/lib/say.ts";
 import { z } from "@web/lib/search.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Asked, isWrong, lastTry, linesOf, linesOfError, RunActs, RunError, RunState, textsOf, useRun } from "../jobs/run.tsx";
-import { LogsBlock, OthersBlock, RoundsBlock, StepsBlock, TriesBlock, WaitsBlock } from "../jobs/tries.tsx";
+import { LogsBlock, OthersBlock, PutOffBlock, RoundsBlock, StepsBlock, TriesBlock, WaitsBlock } from "../jobs/tries.tsx";
 import css from "../jobs/run.module.css";
 import { endedAt, isOver } from "../jobs/words.ts";
 import { Answer, Block, ButtonLink, Code, copyText, Figures, type Figure, type FigureToCome, Hole, Ident, MenuItem, Name, ObjectHeader, ThingMenu, usePlan } from "../kit/index.ts";
@@ -19,8 +19,8 @@ import { Team } from "../shell/team.tsx";
 export const Route = createFileRoute("/_app/jobs/runs/$id")({ validateSearch: z.object({ /** The trace of one of its tries, for a job whose runs all have the same id. Without it, the last run. */ run: z.string().optional().catch(undefined), /** The trace of the try whose steps are shown. */ try: z.string().optional().catch(undefined) }), staticData: { tools: ["live"] }, component: RunPage });
 
 /** Which blocks stand on the page of a run, and how long its texts are. */
-type Plan = { figures: FigureToCome[]; job: string; tag: boolean; /** It is about a thing of the app, which has a page. */ thing: boolean; waits: "" | "alone" | "holds"; others: "" | "behind" | "before"; tries: boolean; /** Others have the same id. */ rounds: boolean; steps: boolean; logs: boolean; source: number; error: number; asked: number; /** Who asked is said. */ by: boolean; result: number };
-const FIRST: Plan = { figures: ["Took", "Waited before", "Ended"].map((label) => ({ id: label, label })), job: "", tag: false, thing: false, waits: "", others: "", tries: false, rounds: false, steps: true, logs: true, source: 0, error: 0, asked: 3, by: false, result: 0 };
+type Plan = { figures: FigureToCome[]; job: string; tag: boolean; /** It is about a thing of the app, which has a page. */ thing: boolean; waits: "" | "alone" | "holds"; others: "" | "behind" | "before"; tries: boolean; /** It came back many times, too early each time. */ later: boolean; /** Others have the same id. */ rounds: boolean; steps: boolean; logs: boolean; source: number; error: number; asked: number; /** Who asked is said. */ by: boolean; result: number };
+const FIRST: Plan = { figures: ["Took", "Waited before", "Ended"].map((label) => ({ id: label, label })), job: "", tag: false, thing: false, waits: "", others: "", tries: false, later: false, rounds: false, steps: true, logs: true, source: 0, error: 0, asked: 3, by: false, result: 0 };
 const planOf = (run: RunFile, trace: string, within: number, narrow: boolean): Plan => {
   const { asked, result } = textsOf(run);
   return {
@@ -31,7 +31,8 @@ const planOf = (run: RunFile, trace: string, within: number, narrow: boolean): P
     waits: !run.waitsFor ? "" : run.waitsFor.run ? "holds" : "alone",
     others: !run.others.length ? "" : run.state === "HELD" ? "behind" : "before",
     // One try that is over is the run itself: its figures and its steps say it all.
-    tries: run.clock !== null && (run.tries.length > 1 || !isOver(run) || run.lane !== null),
+    tries: run.clock !== null && (!run.putOff || run.tries.some(({ type }) => type !== "WAIT")) && (run.tries.length > 1 || !isOver(run) || run.lane !== null),
+    later: run.putOff !== null,
     rounds: run.rounds.length > 0,
     steps: run.steps[trace] !== undefined,
     logs: run.logs.length > 0,
@@ -85,6 +86,7 @@ function File({ id, run }: { id: string; run?: RunFile }) {
           waits: plan.waits && <WaitsBlock run={run} holds={plan.waits === "holds"} />,
           ...(plan.others !== "behind" && { others }),
           tries: plan.tries && <TriesBlock run={run} picked={picked} onPick={(trace) => step({ try: trace })} />,
+          later: plan.later && <PutOffBlock run={run} picked={picked} onPick={(trace) => step({ try: trace })} />,
           steps: plan.steps && <StepsBlock run={run} trace={picked} />,
           logs: plan.logs && <LogsBlock run={run} onOpen={(event) => open({ is: "event", id: event })} />,
         }}
@@ -116,11 +118,15 @@ function figuresOf(run: RunFile, within: number): Figure[] {
   const [first, last] = [tries[0], lastTry(run)];
   const usually = (ms: number) => (ms ? `usually ${say.length(ms)}` : undefined);
   const lasts = within ? `${say.length(within)} at most` : usually(usual.took);
-  const since = recorded ? Math.max(recorded.at, recorded.later) : (first?.start ?? now);
+  const since = recorded ? Math.max(recorded.at, recorded.later) : run.began || now;
   const tried: Figure = { id: "tries", label: tries.length === 1 ? "Try" : "Tries", value: say.count(tries.length), note: run.of ? `of ${say.count(Math.max(run.of, tries.length))}` : undefined };
   const before: Figure | false = Boolean(recorded && first) && { id: "before", label: "Waited before", ...took(Math.max(0, first!.start - since)), note: usually(usual.waited) };
   const others: Figure | false = run.waiting > 0 && { id: "others", label: run.state === "HELD" ? "Behind it" : "Also waiting", value: say.count(run.waiting), unit: run.noun || undefined };
+  const { putOff } = run;
   const list: (Figure | false)[] =
+    putOff && run.state === "WAITING" && last?.ended
+      ? [{ id: "later", label: "Put off", ...say.read(say.times(putOff.times, "time")), note: putOff.why || undefined }, { id: "waiting", label: "Waiting", ...long(now - since) }, last.retryAt > now ? { id: "next", label: "Next", ...long(last.retryAt - now), note: `at ${say.clock(last.retryAt)}` } : putOff.pace > 0 && { id: "pace", label: "Looks every", ...took(putOff.pace) }, others]
+      :
     run.held && !run.held.by
       ? [{ id: "slot", label: "Nobody took it", ...long(now - run.held.since), note: usually(usual.waited) }, tried, before]
       : !last || (!isOver(run) && last.ended)

@@ -8,6 +8,7 @@
 - **Explore opens on how much each route is used.** It opened on the slowest requests of each route, which is a few points where there is little traffic. And each line has a figure for the whole period.
 - **Machines that a release put away stand behind their number**, "6 stopped", under those that run.
 - **A visit across midnight is counted to its end.** When its second half arrived hours late, a flow of visits said that it stopped at the last page before midnight.
+- **A run that was too early says so.** One that asks for something that is not there yet, and comes back every six hours, was two hundred tries that were all named "Try 1". It now says how many times it was put off, since when, how often it looks and what it waits for, and each time is a line with its hour.
 
 ## 2.0.2
 

@@ -274,6 +274,22 @@ describe.each<[string, (at: number) => Happened[], bad: number]>([
   }), 60_000);
 });
 
+/** It asks a provider for something that is not there yet, and looks again four times a day, for months. */
+test("a run that is put off again and again says how often, since when and why", async () => {
+  const [env, TIMES] = ["LATER", 230];
+  await put(Array.from({ length: TIMES }, (_, i) => ended((TIMES - i) * 6 * HOUR, "WAIT", { "task.attempt": "1", "task.run": String(i + 11), "taskOutcome.code": "NOT_THERE_YET" })("later", { Environment: env })));
+  await inside(async () => {
+    const file = await runFile({ id: "later", env, to: NOW }, actor);
+    expect([file.state, file.putOff, file.rounds.length]).toEqual(["WAITING", { times: 240, pace: 6 * HOUR * MINUTE, why: "NOT_THERE_YET" }, 0]);
+    expect(Math.round((NOW - file.began) / MINUTE)).toBe(TIMES * 6 * HOUR);
+    // One that failed on the way is a try among them, and what it waits for is still said.
+    await put([ended(30, "RETRY", { "task.attempt": "1", "error.message": "Refused" })("later", { Environment: env })]);
+    const again = await runFile({ id: "later", env, to: NOW }, actor);
+    expect(again.putOff).toMatchObject({ why: "NOT_THERE_YET" });
+    expect(new Set(again.logs.map(({ says }) => says))).toEqual(new Set(["Put off: NOT_THERE_YET", "X: Refused"]));
+  });
+}, 60_000);
+
 /** An app that says nothing when it writes a run down, and lets Vigie read its queue. */
 test("what the app has in its queue is never said of another run", async () => {
   const [before, at] = [config.appDatabaseUrl, { env: APP, from: NOW - DAY * MINUTE, to: NOW }];

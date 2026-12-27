@@ -133,11 +133,13 @@ export function RunError({ run, waiting = 0 }: { run: RunFile; waiting?: undefin
   );
 }
 
+/** What says nothing is not shown. */
+const isNothing = (text: string) => /^\s*(\{\s*\}|\[\s*\]|null)?\s*$/.test(text);
 const pretty = (text: string) => { try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; } };
 const number = (value: string) => (/^-?\d{1,15}(\.\d+)?$/.test(value) ? Number(value) : value);
 const factsOf = (facts: Record<string, string>) => JSON.stringify(Object.fromEntries(Object.entries(facts).map(([name, value]) => [name, number(value)])), null, 2);
 /** What it was given and what it gave back, as they are read. */
-export const textsOf = ({ asked: { payload, facts, result } }: RunFile) => ({ asked: payload ? pretty(payload) : Object.keys(facts).length ? factsOf(facts) : "", result: result && result !== "null" ? pretty(result) : "" });
+export const textsOf = ({ asked: { payload, facts, result } }: RunFile) => ({ asked: !isNothing(payload) ? pretty(payload) : Object.keys(facts).length ? factsOf(facts) : "", result: !isNothing(result) ? pretty(result) : "" });
 export function Asked({ run, waiting, meta }: { run: RunFile; waiting?: undefined; meta?: ReactNode } | { run?: undefined; /** How many lines are to come. */ waiting: { asked: number; result: number }; meta?: ReactNode }) {
   if (!run) return <>{waiting.asked > 0 && <Block kind="message" title="Asked" meta={meta || undefined}><Code lang="json" waiting={waiting.asked} /></Block>}{waiting.result > 0 && <Block kind="run" title="Result"><Code lang="json" waiting={waiting.result} /></Block>}</>;
   const { withheld } = run.asked;

@@ -16,6 +16,10 @@ const answerOf = (run: RunFile, one: Try) => {
   return status ? String(status) : "failed";
 };
 const idOf = ({ trace, n, start }: Try) => `${trace} ${n} ${start}`;
+/** It looked, and it was too early. */
+const isPutOff = ({ type }: Try) => type === "WAIT";
+/** A run that keeps coming back has no tries to number: each time is known by its hour. */
+const nameOf = (run: RunFile, one: Try) => (run.putOff && isPutOff(one) ? endedAt(one.start) : `Try ${one.n}`);
 const nextOf = (run: RunFile) => { const last = run.tries.at(-1); return last && !isOver(run) && last.ended && last.retryAt > run.now ? last.retryAt : 0; };
 
 /** Whoever the run needed, on the hours of its tries: the worker that went silent, the provider that refuses. */
@@ -43,9 +47,9 @@ export function TriesLine({ run, few, picked, onPick }: { run?: RunFile; few?: n
   const steps = shown.map((one): TimelineStep => {
     const held = one === last && !one.ended && run.state !== "RUNNING";
     const took = (one.ended || now) - one.start;
-    return { id: idOf(one), name: `Try ${one.n}`, by: few ? undefined : one.worker, start: one.start - from, took, bad: one.failed || held, note: held ? "silent" : one.failed ? answerOf(run, one) : undefined, figure: one.ended ? say.length(took) : say.since(one.start, now) };
+    return { id: idOf(one), name: nameOf(run, one), by: few ? undefined : one.worker, start: one.start - from, took, bad: one.failed || held, note: held ? "silent" : one.failed ? answerOf(run, one) : undefined, figure: one.ended ? say.length(took) : say.since(one.start, now) };
   });
-  if (next) steps.push({ id: "next", name: `Try ${last.n + 1}`, planned: true, start: next - from, took: 0, figure: next - now < 60 * MINUTE ? say.ahead(next, now) : say.at(next) });
+  if (next) steps.push({ id: "next", name: run.putOff && isPutOff(last) ? "Next" : `Try ${last.n + 1}`, planned: true, start: next - from, took: 0, figure: next - now < 60 * MINUTE ? say.ahead(next, now) : say.at(next) });
   const [first, end] = to - from < 5 * MINUTE ? [say.clock(from, "second"), say.clock(to, "second")] : [say.at(from), say.at(to)];
   return (
     <Timeline
@@ -63,11 +67,13 @@ export function TriesLine({ run, few, picked, onPick }: { run?: RunFile; few?: n
 export function TriesBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (trace: string) => void }) {
   const [all, setAll] = useState(false);
   if (run && !run.clock) return null;
-  const { tries = [], of = 0 } = run ?? {};
+  const { of = 0 } = run ?? {};
+  const tries = run?.putOff ? run.tries.filter((one) => !isPutOff(one)) : (run?.tries ?? []);
+  if (run && !tries.length) return null;
   const many = tries.length > FEW;
   return (
     <Block kind="run" title="Tries" meta={run && (of ? `${say.count(tries.length)} of ${say.count(Math.max(of, tries.length))}` : say.count(tries.length))} actions={many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
-      <TriesLine run={run && many && !all ? { ...run, tries: tries.slice(-FEW) } : run} picked={picked} onPick={onPick} />
+      <TriesLine run={run && { ...run, tries: many && !all ? tries.slice(-FEW) : tries }} picked={picked} onPick={onPick} />
     </Block>
   );
 }
@@ -90,8 +96,29 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   }));
   if (silent) lanes.push({ id: "silent", name: "Silent", kind: "worker", bad: true, start: reached, took: whole - reached, figure: say.since(one.start + reached, run.now) });
   return (
-    <Block kind="steps" title={title ?? "Steps"} meta={title || run.tries.length < 2 ? undefined : `try ${one.n}`} actions={open}>
+    <Block kind="steps" title={title ?? "Steps"} meta={title || run.tries.length < 2 ? undefined : run.putOff && isPutOff(one) ? endedAt(one.start) : `try ${one.n}`} actions={open}>
       <Timeline label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} hours={{ from: say.clock(one.start, "second"), to: ended ? say.length(lasted) : silent ? `usually ${say.length(run.usual.took)}` : "Now" }} />
+    </Block>
+  );
+}
+
+const look = columnsOf<Try>();
+/** Each time that it came back and was too early, the last one first. A press shows what it did that time. */
+export function PutOffBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (trace: string) => void }) {
+  const [all, setAll] = useState(false);
+  if (run && !run.putOff) return null;
+  const looks = run?.tries.filter(isPutOff).toReversed();
+  const at = looks?.findIndex(({ trace }) => trace === picked) ?? 0;
+  const shown = all || at >= FEW ? looks : looks?.slice(0, FEW);
+  const longest = Math.max(1, ...(shown ?? []).map(({ start, ended }) => ended - start));
+  const columns: Columns<Try> = [
+    look.accessor("start", { header: "At", enableSorting: false, cell: (cell) => <Read>{endedAt(cell.getValue())}</Read>, meta: { width: "minmax(92px, max-content)", waits: "word" } }),
+    look.accessor("code", { header: "", enableSorting: false, cell: (cell) => run && !run.putOff!.why && cell.getValue() && <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(0, 1fr)", waits: "nothing" } }),
+    look.accessor((one) => one.ended - one.start, { id: "took", header: "Took", enableSorting: false, cell: (cell) => <Compared share={cell.getValue() / longest}>{say.length(cell.getValue())}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
+  ];
+  return (
+    <Block kind="clock" title="Looks" meta={run && say.count(run.putOff!.times)} actions={looks && looks.length > FEW && at < FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
+      <Table label="Times it was put off" fit bare columns={columns} rows={shown} rowId={idOf} selected={shown?.find(({ trace }) => trace === picked) && idOf(shown.find(({ trace }) => trace === picked)!)} onSelect={(id) => onPick(id.split(" ")[0]!)} empty="Never" />
     </Block>
   );
 }
@@ -121,19 +148,21 @@ export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: st
 
 type Log = RunFile["logs"][number];
 const log = columnsOf<Log>();
-const LINES: Columns<Log> = [
-  log.accessor("at", { header: "At", cell: (cell) => <Read>{say.clock(cell.getValue(), "second")}</Read>, meta: { width: "104px", phone: "88px", waits: "word" } }),
+const linesOf = (dated: boolean): Columns<Log> => [
+  log.accessor("at", { header: "At", cell: (cell) => <Read>{(dated ? endedAt : (at: number) => say.clock(at, "second"))(cell.getValue())}</Read>, meta: { width: dated ? "132px" : "104px", phone: dated ? "112px" : "88px", waits: "word" } }),
   log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "72px", phone: "minmax(0, 1fr)" } }),
   log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "under", waits: "name" } }),
 ];
+const [LINES, DATED] = [linesOf(false), linesOf(true)];
 export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const logs = run?.logs;
   if (logs && !logs.length) return null;
   const many = logs !== undefined && logs.length > FEW;
+  const shown = many && !all ? logs.slice(-FEW) : logs;
   return (
     <Block kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink kind="quiet" render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
-      <Table label="Logs of a run" dense bare fit columns={LINES} rows={many && !all ? logs.slice(-FEW) : logs} rowId={({ id }) => id} onOpen={onOpen} empty="No log" />
+      <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} onOpen={onOpen} empty="No log" />
     </Block>
   );
 }
