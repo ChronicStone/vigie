@@ -62,7 +62,7 @@ test("the other names a secret goes by, in a field and in a text", () => {
   // What is said about a secret is not the secret.
   const about = ["passwordChangedAt", "tokenCount", "token_type", "tokenExpiresIn", "cookieStatus", "signature.status", "contract.signatureDate", "secretary"];
   expect(about.filter((name) => redactValue(name, "12345678") !== "12345678")).toEqual([]);
-  const said = ["passwordChangedAt=20261225", '{"passwordChangedAt":"2026-12-25"}', "secretary: Maya", "passwordless: enabled", "tokenCount: 1200"];
+  const said = ["passwordChangedAt=20261225", '{"passwordChangedAt":"2026-12-25"}', "secretary: Maya", "passwordless: enabled", "tokenCount: 1200", "token:required, password:required, name:required", "password: missing"];
   expect(said.filter((text) => redactValue("body", text) !== text)).toEqual([]);
 });
 

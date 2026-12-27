@@ -16,7 +16,7 @@ import { filled } from "../envelope.ts";
 import { nothing, type Source } from "../heard.ts";
 import { hostOf } from "../hosts.ts";
 import { ref } from "../ids.ts";
-import { isLiveRoute, LEFT_OUT, LIVE_LOG } from "../live.ts";
+import { isLiveRoute, LEFT_OUT, LIVE_LOG, LIVE_ROUTE } from "../live.ts";
 import { visitFlows } from "../../api/visits.ts";
 import { processesNow } from "../processes-now.ts";
 import { DAY, iso } from "../period.ts";
@@ -123,12 +123,17 @@ const FINDERS: Record<What, (asked: Asked, call: Call) => Promise<Result>> = {
 
   async traces(asked, call) {
     const free = asked.query.replace(/\bms\s*>\s*(\d+)/, "duration>$1ms");
-    const { rows, next } = await traceList({ ...scopeIn(call), q: free, sort: asked.sort === "slowest" ? "duration" : undefined, limit: call.limit });
-    const slow = asked.sort === "slowest" ? rows.filter(({ route }) => !isLiveRoute(route)) : rows;
+    const slowest = asked.sort === "slowest";
+    const live = LIVE_ROUTE("RouteName");
+    // They last the longest: taken away after the others were picked, they would leave none.
+    const [{ rows, next }, kept] = await Promise.all([
+      traceList({ ...scopeIn(call), q: free, limit: call.limit, ...(slowest && { sort: "duration", only: `NOT ${live}` }) }),
+      slowest ? traceList({ ...scopeIn(call), q: free, limit: 500, only: live }) : { rows: [] },
+    ]);
     if (!rows.length) return empty("traces", "traces", { ...asked, search: { words: [], filters: [] } }, call);
     return {
-      data: slow.map((row) => filled({ ...ref("trace", row.id), at: iso(row.t), says: row.taskKind || (row.route ? `${row.method} ${row.route}` : row.root), status: row.status || undefined, took: lasting(row.duration), steps: row.spans, errors: row.errors || undefined })),
-      notes: [...(rows.length > slow.length ? [LEFT_OUT(rows.length - slow.length)] : []), ...(next ? ["There are more. Raise limit, or ask for a shorter period."] : [])],
+      data: rows.map((row) => filled({ ...ref("trace", row.id), at: iso(row.t), says: row.taskKind || (row.route ? `${row.method} ${row.route}` : row.root), status: row.status || undefined, took: lasting(row.duration), steps: row.spans, errors: row.errors || undefined })),
+      notes: [...(kept.rows.length ? [LEFT_OUT(kept.rows.length)] : []), ...(next ? ["There are more. Raise limit, or ask for a shorter period."] : [])],
     };
   },
 

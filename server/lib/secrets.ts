@@ -105,7 +105,7 @@ export function redactSecrets(text: string, found?: () => void) {
   if (out.includes(":") || out.includes("=")) {
     out = out.replace(ASSIGNED, (match, name: string, more: string, escape: string | undefined, quote: string, bare: string | undefined) => {
       if (more && (!/^[A-Z0-9_-]/.test(more) || ABOUT_IT.test(inWords(`_${more}`)))) return match;
-      if (match.includes("[REDACTED]") || (bare && /^(?:null|undefined|true|false|\*+)$/.test(bare))) return match;
+      if (match.includes("[REDACTED]") || (bare && /^(?:null|undefined|true|false|required|missing|\*+)$/.test(bare))) return match;
       const around = bare === undefined ? `${escape}${quote}` : /"\s{0,3}:\s{0,3}$/.test(name) ? '"' : "";
       return `${name}${around}[REDACTED]${around}`;
     });
