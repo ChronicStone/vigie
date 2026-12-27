@@ -1,5 +1,5 @@
 /** The line a team gives its runs and its requests, read from a real store. Everything here is invented. */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { collect } from "../../server/builder/collect.ts";
 import { about, entity, field, flow, monitor, named, project, signal, tasks } from "../../server/builder/index.ts";
 import { DEFAULT_PROJECT } from "../../server/access/store.ts";
@@ -52,6 +52,7 @@ afterAll(async () => { db.query("DELETE FROM definitions").run(); if (CH) await 
 
 describe.skipIf(!CH)("in the team's own words", () => {
   const moment = { env: "PRD", from: now - 3_600_000, to: now + 60_000 };
+  afterEach(() => void setSystemTime());
   test("each run has its line and its columns; a job nobody spoke of keeps its key", async () => {
     const { rows } = await runList({ ...moment, state: "done" });
     const [first] = rows.filter(({ kind }) => kind === "receipts.email");
@@ -115,6 +116,8 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(await said(entity("order", { ids: [{ in: "task.key", as: "9*" }] }))).toEqual([never]);
   });
   test("before it is in use, an alert says what it measures now, and how often it would have spoken", async () => {
+    // The hour may end between the start of this file and here, and would be over for one of the two only.
+    setSystemTime(now);
     const quiet = async (job: string, within: "5m" | "1h", env: string) => (await against(collect([monitor("quiet", tasks.of(named.job(job)).count(), { below: 1, within })]).manifest, DEFAULT_PROJECT, env, owner, now)).filter(({ at }) => at === "monitors/quiet");
     expect(await quiet("orders.wrap", "5m", "PRD")).toEqual([{ at: "monitors/quiet", good: false, says: "Now 0, past its limit. In the last hour it would have fired 1 time." }]);
     expect(await quiet("orders.wrap", "1h", "NEW")).toEqual([{ at: "monitors/quiet", good: false, says: "Now 0, past its limit. Vigie knows this app for too short a time to say how often it would have fired." }]);

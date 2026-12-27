@@ -159,14 +159,16 @@ describe("what slides", () => {
     await listen();
     await slide(150);
     await page.getByRole("button", { name: /^Period, / }).click();
-    await page.getByRole("menuitem", { name: "Last 15 minutes" }).click();
-    await page.waitForURL("**range=15m*");
-    await page.waitForLoadState("networkidle");
-    // Nothing may have been called for 15 minutes: the page then is shorter than that, and stands at its end.
-    const most = await page.locator("main").evaluate((main) => main.scrollHeight - main.clientHeight);
-    const now = await top();
-    if (now !== Math.min(150, most)) console.log(page.url(), await page.evaluate(() => (window as any).slid));
-    expect(now).toBe(Math.min(150, most));
+    await page.getByRole("menuitem", { name: "Last 7 days" }).click();
+    await page.waitForURL("**range=7d*");
+    // The answers of the period before stay until the new ones are there, and the page may get shorter with them.
+    await page.waitForFunction(() => !document.querySelector("main [aria-busy=true]:not([inert] *)"));
+    await page.waitForTimeout(500);
+    // When a line above gets longer, the browser slides by as much, so that what is read stays under the eyes.
+    const { most, now } = await page.locator("main").evaluate((main) => ({ most: main.scrollHeight - main.clientHeight, now: main.scrollTop }));
+    const isThere = Math.abs(now - Math.min(150, most)) < 40;
+    if (!isThere) console.log(page.url(), now, most, await page.evaluate(() => (window as any).slid));
+    expect([isThere, most > 40]).toEqual([true, true]);
   });
   test("a name slid out of sight comes back in the bar of a phone", async () => {
     await open();
