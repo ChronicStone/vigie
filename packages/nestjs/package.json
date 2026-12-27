@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/nestjs",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Send a NestJS app's requests, errors, traces and background jobs to Vigie, with one command: npx @vigiejs/nestjs init",
   "license": "MIT",
   "type": "module",
@@ -45,7 +45,7 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-node": "^0.301.2",
     "evlog": "^2.36.0",
-    "@vigiejs/sdk": "2.0.0"
+    "@vigiejs/sdk": "2.0.1"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0 || ^12.0.0",

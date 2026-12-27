@@ -5,7 +5,7 @@ const dayWhere = "Day >= toDate(toDateTime64({from:String}, 3)) AND Day <= toDat
 
 export type TraceRow = { id: string; t: number; duration: number; spans: number; errors: number; services: string[]; root: string; status: number; route: string; method: string; taskKind: string };
 
-export async function traceList(input: ScopeInput & { q?: string; filter?: string; kind?: string; sort?: string; before?: number; offset?: number; limit?: number }) {
+export async function traceList(input: ScopeInput & { q?: string; filter?: string; kind?: string; sort?: string; before?: number; offset?: number; limit?: number; /** A condition on the traces, written by us. */ only?: string }) {
   const scope = scopeOf(input);
   const params: Record<string, any> = { ...scopeParams(scope) };
   const having = ["S >= toDateTime64({from:String}, 3)", "S <= toDateTime64({to:String}, 3)"];
@@ -25,6 +25,7 @@ export async function traceList(input: ScopeInput & { q?: string; filter?: strin
     having.push("(positionCaseInsensitive(RootName, {text:String}) > 0 OR TraceId = {text:String} OR positionCaseInsensitive(RouteName, {text:String}) > 0)");
   }
   if (scope.services.length) having.push("hasAny(Svc, {services:Array(String)})");
+  if (input.only) having.push(input.only);
   if (input.before) {
     params.before = dt(input.before);
     having.push("S < toDateTime64({before:String}, 3)");

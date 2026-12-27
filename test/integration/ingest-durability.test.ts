@@ -409,7 +409,8 @@ describe.skipIf(!CH)("what was accepted is stored", () => {
     expect(await vigie.count("logs")).toBe(2);
   }, 60_000);
 
-  test("stopped as it catches up, with more coming in, Vigie stores nothing twice", async () => {
+  // The second store is so slow to write that Vigie, which has ten seconds, stops before it is done.
+  test.each([500, 8_500])("stopped as it catches up, with more coming in, Vigie stores nothing twice: a disk that takes %i ms", async (slow) => {
     const vigie = await world();
     const server = await vigie.start();
     let isAway = true;
@@ -424,7 +425,7 @@ describe.skipIf(!CH)("what was accepted is stored", () => {
     isAway = true;
     expect(await vigie.send("logs", logs(["caught-3"]))).toBe(200);
     server.kill("SIGTERM");
-    await Bun.sleep(500);
+    await Bun.sleep(slow);
     isOnDisk.resolve();
     await server.exited;
     isAway = false;

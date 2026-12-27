@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { type Actor } from "./api/http.ts";
 import { PROJECT_HEADER } from "./api/caller.ts";
 import { actorOf } from "./auth.ts";
@@ -87,7 +88,7 @@ export async function handleMcp(request: Request) {
   if (id === undefined) return new Response(null, { status: 202 });
   switch (method) {
     case "initialize":
-      return reply(id, { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "vigie", version: "2.0.0" }, instructions: START });
+      return reply(id, { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "vigie", version }, instructions: START });
     case "ping":
       return reply(id, {});
     case "tools/list":

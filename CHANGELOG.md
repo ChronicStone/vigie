@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.1, 27 December 2026
+
+- **A stop on a slow disk no longer stores the same lines twice.** After ClickHouse was away, a stop within the seconds it takes to write what had waited could store those lines a second time. Nothing was lost.
+- **An agent that asks for the slowest traces gets them.** With live screens open, which last as long as the page, the answer could be empty.
+- **Less is masked by mistake.** A UUID with many digits is no longer read as a card number, and `password:required`, as a form says it, is no longer read as a password.
+- An agent is told the version of Vigie it talks to. `vigie doctor` counts "3 alerts on addresses".
+
 ## 2.0.0, 27 December 2026
 
 Every screen is new, and so is the way to write definitions. Your data, accounts, keys and V1 definitions carry over. So do the charts and alerts that name something of them: they keep their figures and their past once you move those definitions to your app, and `vigie apply` lists them.

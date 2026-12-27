@@ -1,10 +1,12 @@
 /** The traces page on a real store: an hour of a small shop, whose checkouts hang on one host. Everything here is invented. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { DEFAULT_PROJECT } from "../../server/access/store.ts";
 import { kindOf, nameOf } from "../../server/answers/trace-steps.ts";
 import { traceApart, traceField, traceLines, traceNear } from "../../server/api/trace-list.ts";
 import { tracePage } from "../../server/api/trace-page.ts";
 import { KIND, STEP } from "../../server/api/trace-search.ts";
 import { exec, query } from "../../server/lib/clickhouse.ts";
+import { findTool } from "../../server/mcp/tools/find.ts";
 import { CACHE_CALL_OF, cacheCallOf, TABLE_OF, tableOf } from "../../server/lib/said-calls.ts";
 import { migrate } from "../../server/schema.ts";
 
@@ -132,5 +134,24 @@ describe.skipIf(!CH)("the traces page", () => {
     const page = await tracePage({ id: "told", env: "PRD" });
     expect(page).toMatchObject({ name: "label.print", job: true, task: "tsk_9", took: 2000, failed: false, steps: [] });
     expect(page.logs.map(({ body }) => body)).toEqual(["Starting label.print, attempt 1", "task label.print ok"]);
+  });
+});
+
+describe.skipIf(!CH)("the slowest traces, as an agent asks for them", () => {
+  const find = findTool.run as unknown as (asked: object, call: object) => Promise<{ data: { says: string }[]; notes?: string[] }>;
+  const at = { environment: "LIVE", project: DEFAULT_PROJECT, from: window.from, to: window.to, now: NOW, limit: 2 };
+  test("screens that stay open last the longest, and do not hide what is slow", async () => {
+    const one = (trace: string, route: string, ms: number) => span({ trace, id: "a", name: `GET ${route}`, kind: "Server", at: NOW - 1_800_000, ms, attrs: call("GET", route, "200", "cus_1") }).replace("'PRD'", "'LIVE'");
+    await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[
+      ...["live-1", "live-2", "live-3"].map((trace) => one(trace, trace === "live-1" ? "/v1/screens/stream" : "/__transmit/events", 600_000)), one("slow", "/v1/reports", 900), one("quick", "/v1/cart", 40), one("other", "/v1/cart", 30),
+    ].join(", ")}`);
+    const { data, notes } = await find({ what: "traces", sort: "slowest", query: "" }, at);
+    expect(data.map(({ says }) => says)).toEqual(["GET /v1/reports", "GET /v1/cart"]);
+    expect(notes).toEqual(["3 connections kept open on purpose, such as live screens, are left out: they are not slow."]);
+
+    const only = await find({ what: "traces", sort: "slowest", query: "/v1/screens" }, at);
+    expect(only).not.toHaveProperty("nothing");
+    expect(only).toMatchObject({ data: [], notes: ["1 connection kept open on purpose, such as a live screen, is left out: it is not slow."] });
+    expect((await find({ what: "traces", query: "/v1/screens" }, at)).data).toHaveLength(1);
   });
 });
