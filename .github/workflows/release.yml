@@ -92,6 +92,9 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           # What is not a full release is not what `npm install` gives.
           case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+          # Nor is a fix of an older version, once a newer one is out.
+          newest=$(printf '%s\n' "$version" "$(npm view vigie dist-tags.latest)" | sort -V | tail -1)
+          [ "$tag" = next ] || [ "$newest" = "$version" ] || tag=previous
           for name in @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli vigie; do
             # Stopped half way, run it again: it goes on with those that are not on npm yet.
             if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
