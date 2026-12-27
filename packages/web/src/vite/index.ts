@@ -9,9 +9,11 @@ import { loadEnv, type Plugin, type ResolvedConfig, type Rolldown } from "vite";
 import { codeOf, mentions, NAMES, type Program, type Side, takeOver } from "../plugin/hooks.ts";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { svelteRoutes } from "../plugin/routes.ts";
+import { PAGE as CODE, tagOf } from "../plugin/tag.ts";
 import { saidIn, wordsIn } from "../plugin/words.ts";
 import { answers, placeOf } from "../plugin/written.ts";
 import { findLocal, KEYLESS, type Options, pageOptions, pagesSend, packageOf, type Settings, settingsOf, takesMaps } from "../plugin/settings.ts";
+import { putIn } from "../server/head.ts";
 
 export type { Options } from "../plugin/settings.ts";
 
@@ -42,14 +44,15 @@ function pluginOf(options: Options, nuxt?: Own) {
   let svelte: { routes: string[]; follows: boolean; hasApi: boolean } | undefined;
   /** One for each build, so that a stack finds the maps of its own files. */
   const build = createHash("sha256").update(`${Date.now()}${Math.random()}`).digest("hex").slice(0, 12);
-  const pageFile = readFileSync(join(HERE, "page.js"), "utf8");
-  const pageName = `vigie-${createHash("sha256").update(pageFile).digest("hex").slice(0, 8)}.js`;
+  const pageName = `vigie-${createHash("sha256").update(CODE.late).digest("hex").slice(0, 8)}.js`;
   /** Where a wrapped package was asked from: that is where it is. */
   const askedBy = new Map<string, string>();
   const found = new Set<string>();
+  /** Some page of the app stays out. Until its router has said which, nothing is said of any. */
+  let hides = false;
   const isBuild = () => config.command === "build";
   const told = () => (isBuild() ? pageOptions(settings, build) : { ...pageOptions(settings), written: placeOf(config.base) });
-  const forPage = (html = "") => JSON.stringify({ ...told(), words: [...new Set([...(settings.words ?? []), ...places, ...wordsIn(html)])] });
+  const forPage = (html = "") => ({ ...told(), words: [...new Set([...(settings.words ?? []), ...places, ...wordsIn(html)])] });
   const sideOf = ({ config: { consumer } }: { config: { consumer: string } }): Side => (consumer === "client" ? "page" : "server");
   const file = () => posix.join(nuxt?.folder ?? config.build.assetsDir, pageName);
 
@@ -102,10 +105,13 @@ function pluginOf(options: Options, nuxt?: Own) {
     load(id) {
       if (!id.startsWith(OWN)) return null;
       const name = id.slice(OWN.length);
-      if (name === "page" && svelte && !hasHtml) return `import { startNamed } from "${OWN}file/page/named.js";\nstartNamed(${JSON.stringify({ ...told(), routes: svelte.routes })});`;
       if (name === "svelte") return `import "${OWN}server";\n${svelte?.hasApi ? `import "${OWN}file/server/svelte.js";\nexport * from "@opentelemetry/api";` : `export * from "${OWN}file/server/svelte.js";`}`;
-      if (name === "page") return hasHtml ? "" : `import { start } from "${OWN}file/page/start.js";\nstart(${forPage()});`;
-      if (name === "server") return `import { open } from "${OWN}file/server/send.js";\nopen(${forPage()});`;
+      if (name === "page" && hasHtml) return isBuild() ? `import "${OWN}file/page/${settings.inline ? "bundled" : "strict"}.js";` : "";
+      if (name === "page") {
+        const [file, start, options] = svelte ? ["named", "startNamed", { ...told(), routes: svelte.routes }] : ["start", "start", forPage()];
+        return `import { begin } from "${OWN}file/page/alone.js";\nconst options = ${JSON.stringify(options)};\nbegin(options, (failed) => import("${OWN}file/page/${file}.js").then(({ ${start} }) => ${start}(${svelte ? "options" : ""}), failed));`;
+      }
+      if (name === "server") return `import { open } from "${OWN}file/server/send.js";\nopen(${JSON.stringify(forPage())});`;
       if (name.startsWith("file/")) return readFileSync(join(HERE, name.slice("file/".length)), "utf8");
       const [, side, from] = /^hook\/(page|server)\/(.+)$/.exec(name) as unknown as [string, Side, string];
       // First, so that it watches before anything of the app runs.
@@ -113,13 +119,16 @@ function pluginOf(options: Options, nuxt?: Own) {
     },
 
     transform(code, id) {
-      if (!settings.url || id.startsWith(OWN) || !/\.(?:[cm]?[jt]sx?|vue|svelte)(?:$|\?)/.test(id)) return null;
+      // What the page of the app loads, as Vite writes it. One that loads nothing stays so.
+      const isPage = isBuild() && id.endsWith(".html") && Boolean(code.trim());
+      if (!settings.url || id.startsWith(OWN) || !(isPage || /\.(?:[cm]?[jt]sx?|vue|svelte)(?:$|\?)/.test(id))) return null;
       const side = sideOf(this.environment);
       if (side === "page" && !pagesSend(settings)) return null;
+      hides ||= /\bvigie:\s*(?:false|!1)\b/.test(code);
       const words = saidIn(code, id);
       if (nuxt && side === "server") return words ? { code: code + words, map: null } : null;
       if (side === "server" && svelte?.follows && id.includes("@sveltejs/kit/") && code.includes("import('@opentelemetry/api')")) return { code: code.replace("import('@opentelemetry/api')", `import("${OWN}svelte")`), map: null };
-      const isEntry = side === "page" && !hasHtml && isBuild() && this.getModuleInfo(id)?.isEntry;
+      const isEntry = side === "page" && !nuxt && isBuild() && this.getModuleInfo(id)?.isEntry;
       const taken = mentions(side).test(code)
         ? takeOver(code, this.parse(code) as Program, side, (from) => {
             found.add(from);
@@ -132,14 +141,12 @@ function pluginOf(options: Options, nuxt?: Own) {
 
     transformIndexHtml(html) {
       if (!pagesSend(settings)) return;
-      const attrs = { id: "vigie", "data-options": forPage(html) };
-      // A file of its own, before the app: it is there to say so when the app does not load.
-      const { base } = config;
-      return [isBuild() ? { tag: "script", injectTo: "head-prepend", attrs: { ...attrs, defer: true, src: `${base || "./"}${file()}` } } : { tag: "script", injectTo: "head-prepend", attrs, children: pageFile }];
+      // Before the app, to say so when it does not load, and what is heavy only once the page is there.
+      return putIn(html, isBuild() ? tagOf(forPage(html), `${config.base || "./"}${file()}`, settings.inline, hides ? " data-apart" : "") : tagOf(forPage(html)));
     },
 
     generateBundle() {
-      if (pagesSend(settings) && hasHtml && sideOf(this.environment) === "page") this.emitFile({ type: "asset", fileName: file(), source: pageFile });
+      if (pagesSend(settings) && hasHtml && sideOf(this.environment) === "page") this.emitFile({ type: "asset", fileName: file(), source: CODE.late });
     },
 
     // When the files are written, and not before: until then others still add lines to them, and to their maps.
@@ -153,7 +160,7 @@ function pluginOf(options: Options, nuxt?: Own) {
         if (ownMaps) await Promise.all(maps.map(({ file }) => rm(resolve(config.root, dir, `${file}.map`), { force: true })));
         const { sent, problem } = maps.length ? await sendMaps(maps, { url: settings.url, token: settings.token, release: settings.release, build, root: config.root }) : { sent: 0, problem: undefined };
         const what = [...new Set([...found].map((name) => NAMES[name]).filter(Boolean))].join(", ");
-        const size = side !== "page" ? "" : pagesSend(settings) ? `${(gzipSync(pageFile).length / 1000).toFixed(1)} kB` : KEYLESS;
+        const size = side !== "page" ? "" : pagesSend(settings) ? `${sizeOf(CODE.late)} once the page is there` : KEYLESS;
         const says = [`vigie: ${settings.service}`, what, size, sent && `${sent} source maps sent${ownMaps ? ", none published" : ""}`, settings.maps && !takesMaps(settings) && "no VIGIE_DEPLOY_TOKEN, so stacks stay minified"].filter(Boolean).join(" · ");
         if (nuxt) nuxt.say(says);
         else this.environment.logger.info(says);
@@ -161,8 +168,10 @@ function pluginOf(options: Options, nuxt?: Own) {
       },
     },
   };
-  return { plugin, build, page: { name: pageName, code: pageFile } };
+  return { plugin, build, page: pageName, hides: () => hides };
 }
+
+const sizeOf = (code: string) => `${(gzipSync(code).length / 1000).toFixed(1)} kB`;
 
 function isThere(name: string, root: string) {
   try {

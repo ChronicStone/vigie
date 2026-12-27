@@ -3,6 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Plugin } from "vite";
 import { type Built, sendMaps } from "../plugin/maps.ts";
+import { tagOf } from "../plugin/tag.ts";
 import { saidIn } from "../plugin/words.ts";
 import { findLocal, KEYLESS, type Options as Every, pageOptions, pagesSend, settingsOf, takesMaps } from "../plugin/settings.ts";
 import { placeOf } from "../plugin/written.ts";
@@ -26,11 +27,11 @@ type Nuxt = {
     vigie?: Options;
     tracingChannel?: unknown;
     sourcemap: { client?: boolean | "hidden"; server?: boolean | "hidden" };
-    app: { baseURL: string; buildAssetsDir: string; cdnURL?: string; head: { script?: Record<string, unknown>[] } };
+    app: { baseURL: string; buildAssetsDir: string; cdnURL?: string };
     vite: { plugins?: unknown[] };
     build: { transpile: unknown[] };
     plugins: unknown[];
-    nitro: { static?: boolean; plugins?: string[]; rollupConfig?: { plugins?: unknown[] }; virtual?: Record<string, string>; tracingChannel?: unknown };
+    nitro: { static?: boolean; plugins?: string[]; rollupConfig?: { plugins?: unknown[] }; virtual?: Record<string, string | (() => string)>; tracingChannel?: unknown };
   };
   hook(name: string, run: (...args: never[]) => unknown): void;
 };
@@ -57,25 +58,30 @@ export default async function vigieModule(inline: Options, nuxt: Nuxt) {
   const ownMaps = !dev && takesMaps(settings) && !options.sourcemap.client;
   if (ownMaps) options.sourcemap.client = "hidden";
   const folder = app.buildAssetsDir.replace(/^\/|\/$/g, "");
-  const { plugin, build, page } = withNuxt({ settings, ownMaps, folder, say: (line) => console.info(line) });
+  const { plugin, build, page, hides } = withNuxt({ settings, ownMaps, folder, say: (line) => console.info(line) });
   (options.vite.plugins ??= []).push(plugin as Plugin);
 
   if (sends) listenInPages();
   if (server) listenOnServer();
 
+  /** A plugin of the server, and what it reads. A server that only draws the pages of a build has them too. */
+  function onNitro(name: "server" | "tag", reads: () => string) {
+    (options.nitro.virtual ??= {})[`#vigie-${name}`] = reads;
+    (options.nitro.plugins ??= []).push(join(HERE, "nuxt", `${name}.js`));
+  }
+
   function listenInPages() {
-    // Before everything else of the page: it is there to say so when the app does not load.
-    const about = { id: "vigie", "data-options": JSON.stringify(dev ? { ...pageOptions(settings), written: placeOf(`${app.baseURL.replace(/\/$/, "")}/${folder}/`) } : pageOptions(settings, build)), tagPriority: "critical" };
-    const src = `${(app.cdnURL || app.baseURL).replace(/\/$/, "")}/${folder}/${page.name}`;
-    (app.head.script ??= []).unshift(dev ? { ...about, innerHTML: page.code } : { ...about, src, defer: true });
+    const src = `${(app.cdnURL || app.baseURL).replace(/\/$/, "")}/${folder}/${page}`;
+    const tag = dev ? tagOf({ ...pageOptions(settings), written: placeOf(`${app.baseURL.replace(/\/$/, "")}/${folder}/`) }) : tagOf(pageOptions(settings, build), src, settings.inline);
+    // Read when the files of the pages are there: they say whether one of them stays out.
+    onNitro("tag", () => `export const tag = ${JSON.stringify(tag)}, isPublic = ${settings.addresses === "public"}, hides = ${hides()};`);
     options.build.transpile.push("@vigiejs/web");
-    options.plugins.unshift({ src: join(HERE, "nuxt", "page.js"), mode: "client" });
+    options.plugins.unshift({ src: join(HERE, "nuxt", "page.js"), mode: "client" }, { src: join(HERE, "nuxt", "route.js"), mode: "server" });
   }
 
   function listenOnServer() {
     options.tracingChannel ||= { nuxt: true };
-    (options.nitro.virtual ??= {})["#vigie"] = `export default ${JSON.stringify(pageOptions(settings, dev ? undefined : build))}`;
-    (options.nitro.plugins ??= []).push(join(HERE, "nuxt", "server.js"));
+    onNitro("server", () => `export default ${JSON.stringify(pageOptions(settings, dev ? undefined : build))};`);
     // The routes of the server do not pass by Vite.
     ((options.nitro.rollupConfig ??= {}).plugins ??= []).push({
       name: "vigie:words",

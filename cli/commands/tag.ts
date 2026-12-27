@@ -1,4 +1,4 @@
-/** The tag of the browser part in a page: `<script id="vigie" src="…" data-options="{…}">`. What it holds is known by the build, and one build may be in two places. */
+/** The tag of the browser part in a page: `<script id="vigie" data-options="{…}" data-src="…">`. What it holds is known by the build, and one build may be in two places. */
 export type PageTag = { url?: string; key?: string; environment?: string; release?: string; origins?: string[] };
 
 const SCRIPT = /<script((?:"[^"]*"|'[^']*'|[^"'>])*)>[\s\S]*?<\/script>/gi;

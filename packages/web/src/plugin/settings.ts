@@ -8,8 +8,10 @@ import { isNear } from "../server/near.ts";
 export type Options = Partial<Omit<PageOptions, "build">> & {
   /** Do not send the source maps of a build, or do not touch how they are made. */
   maps?: boolean;
+  /** False for a page that runs no script of its own HTML. What has to be there before the app is then in the files of the app. */
+  inline?: boolean;
 };
-export type Settings = Omit<PageOptions, "url"> & { url?: string; /** May send source maps. Never in the page. */ token?: string; maps: boolean };
+export type Settings = Omit<PageOptions, "url"> & { url?: string; /** May send source maps. Never in the page. */ token?: string; maps: boolean; inline: boolean };
 type Env = Record<string, string | undefined>;
 
 /** The commit, as the builders say it. A release in Vigie is one text, so the server should say the same. */
@@ -33,12 +35,13 @@ export function packageOf(root: string): { name?: string; version?: string; depe
 
 export function settingsOf(options: Options, env: Env, { root, mode }: { root: string; mode: string }): Settings {
   const { name, version } = packageOf(root);
-  const { url = env.VIGIE_URL, key = env.VIGIE_BROWSER_KEY, maps = true, ...rest } = options;
+  const { url = env.VIGIE_URL, key = env.VIGIE_BROWSER_KEY, maps = true, inline = true, ...rest } = options;
   return {
     ...rest,
     url: url?.replace(/\/$/, "") || undefined,
     key,
     maps,
+    inline,
     token: env.VIGIE_DEPLOY_TOKEN || undefined,
     service: options.service ?? env.VIGIE_SERVICE ?? name?.replace(/^@[^/]+\//, "") ?? "web",
     release: options.release ?? env.VIGIE_RELEASE ?? env.APP_VERSION ?? COMMITS.map((commit) => env[commit]).find(Boolean) ?? commitOf(root) ?? version,
@@ -70,4 +73,4 @@ export const pagesSend = ({ url, key }: { url?: string; key?: string }) => Boole
 export const KEYLESS = "no VIGIE_BROWSER_KEY, so the pages send nothing";
 
 /** What the page may know. The token stays here. */
-export const pageOptions = ({ token: _, maps: __, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });
+export const pageOptions = ({ token: _, maps: __, inline: ___, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });
