@@ -3,8 +3,9 @@ import { type FieldJson } from "../../../sdk/json/index.ts";
 import { dbStructure, dbTables, type DbColumn } from "../../api/database.ts";
 import { logFields } from "../../api/logs.ts";
 import { catalog } from "../../api/catalog.ts";
-import { CONSOLE_TABLES } from "../../api/metrics.ts";
+import { CONSOLE_TABLES, metricAttributes } from "../../api/metrics.ts";
 import { suggest } from "../../contract/suggest.ts";
+import { asNames } from "../../lib/as-name.ts";
 import { forAgent } from "../../definitions/words.ts";
 import { appColumns, needsAppHere } from "../app-data.ts";
 import { filled } from "../envelope.ts";
@@ -72,7 +73,13 @@ async function metrics(words: string, call: Call): Promise<Result> {
 }
 async function metricNamed(key: string, call: Call): Promise<Result | undefined> {
   const [one] = key.includes(":") ? (await catalog(call.environment, { keys: [key] })).things : [];
-  return one && { data: forAgent(one), next: "query, with this as from" };
+  if (!one) return undefined;
+  const data = forAgent(one);
+  // What the app defined says its own fields. Of a metric that something else sends, only what came with it is known.
+  const isSent = one.from !== "yours" && (one.is === "gauge" || one.is === "counter" || one.is === "histogram");
+  const sent = isSent ? (await metricAttributes({ ...scopeIn(call), name: one.id })).map(({ key: name }) => name) : [];
+  if (!sent.length) return { data, next: "query, with this as from" };
+  return { data, notes: [`Sent with: ${asNames(sent.slice(0, 12))}.`], next: "query, with this as from. Split by what it is sent with: run_tool metrics.read, with its name and by" };
 }
 
 async function telemetry(call: Call): Promise<Result> {

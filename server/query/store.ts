@@ -105,12 +105,14 @@ const modelCalls = {
   },
 } satisfies Store;
 
-/** The unit is the sender's choice: bytes or megabytes, seconds or milliseconds, 0.4 or 40%. The last three read all of them. */
+/** The unit is the sender's choice: bytes or megabytes, seconds or milliseconds, 0.4 or 40%. All but the first read any of them. */
 const amount = (column: string) => ({
   "metric.value": raw(column),
   "vigie.metric.mb": raw(`if(MetricUnit = 'By', ${column} / 1048576, ${column})`),
   "vigie.metric.ms": raw(`if(MetricUnit = 's', ${column} * 1000, ${column})`),
   "vigie.metric.percent": raw(`if(MetricUnit = '1', ${column} * 100, ${column})`),
+  // A machine says how long each core was idle, or waited, or worked. One that says no state says how busy it was.
+  "vigie.metric.busy": raw(`multiIf(Attributes['state'] = 'idle', 100 - if(MetricUnit = '1', ${column} * 100, ${column}), Attributes['state'] = '', if(MetricUnit = '1', ${column} * 100, ${column}), NULL)`),
 });
 const AMOUNT = amount("Value");
 const [MEAN, LEAST, MOST, ADDED] = [amount("Mean"), amount("Least"), amount("Most"), amount("Added")];

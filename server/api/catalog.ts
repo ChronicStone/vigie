@@ -1,4 +1,5 @@
 import { type AppJson, type Thing, type ThingKind, type ToldJson } from "../../sdk/json/index.ts";
+import { metricWords } from "../answers/metric-words.ts";
 import { allow } from "../access/door.ts";
 import { nowReading } from "../access/reading.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -96,6 +97,7 @@ function collected(heard: Known, mine: readonly Thing[], { app }: Pick<Kept, "ap
   for (const one of heard.named) taken.add(`route:${one}`);
   const spans = new Set(mine.filter(({ is }) => is === "span").map(({ id }) => id));
   const names = app.project?.names ?? {};
+  const words = metricWords(heard.heard.flatMap(({ is, id }) => (is === "gauge" || is === "counter" || is === "histogram" ? [{ name: id }] : [])));
   return heard.heard.flatMap(({ is, id, unit }) => {
     const key = `${is}:${id}`;
     if (taken.has(key) || (is === "event" && spans.has(id))) return [];
@@ -103,7 +105,7 @@ function collected(heard: Known, mine: readonly Thing[], { app }: Pick<Kept, "ap
     const one = shown(is, id, { screen: told.words[key], ...(is === "call" && Object.hasOwn(names, id) && { label: names[id] }), ...((is === "job" || is === "route" || is === "page" || is === "click") && { around }) });
     if (is !== "gauge" && is !== "counter" && is !== "histogram") return [one];
     const [value, ...rest] = one.fields;
-    return [{ ...one, label: one.said.label === "name" ? id : one.label, fields: [{ ...value!, kind: kind ?? value!.kind, use: kind === "ms" || kind === "percent" ? "spread" as const : value!.use, unit: kind || !unit || unit.startsWith("{") ? null : unit }, ...rest] }];
+    return [{ ...one, label: one.said.label === "name" ? (words(id) ?? id) : one.label, fields: [{ ...value!, kind: kind ?? value!.kind, use: kind === "ms" || kind === "percent" ? "spread" as const : value!.use, unit: kind || !unit || unit.startsWith("{") ? null : unit }, ...rest] }];
   });
 }
 
