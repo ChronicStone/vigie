@@ -9,6 +9,7 @@ import { written } from "@web/lib/write.ts";
 import { linesOf, linesOfError, RunActs, RunError, useRun } from "../jobs/run.tsx";
 import { LogsBlock, StepsBlock } from "../jobs/tries.tsx";
 import { Block, ButtonLink, Code, type Figure, Hole, Ident, Jam, Name, Pairs, Tag, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import css from "./flows.module.css";
 import { kindOf } from "./seen.ts";
 
@@ -59,8 +60,8 @@ export function RoadBlock({ road, title, picked, onPick }: { road?: RoadFile; /*
 }
 
 /** Of what the block of a step was made, for its next wait. */
-type Plan = { jam: boolean; /** How many lines its error has. */ error: number; facts: string[]; run: boolean; acts: boolean; ran: boolean };
-const FIRST: Plan = { jam: false, error: 0, facts: ["Started", "Took", "Allowed"], run: true, acts: false, ran: true };
+type Plan = { jam: boolean; /** How many lines its error has. */ error: number; facts: string[]; run: boolean; acts: boolean; ran: boolean; /** Its run wrote lines. */ logs: boolean };
+const FIRST: Plan = { jam: false, error: 0, facts: ["Started", "Took", "Allowed"], run: true, acts: false, ran: true, logs: true };
 /** One that is stuck waits for a worker or a provider, and has its buttons. */
 const FIRST_STUCK: Plan = { ...FIRST, jam: true, facts: ["Step", "Started", "Allowed", "Job", "Worker"], acts: true };
 const wait = (flow: string, kind: string) => `step ${kind} of ${flow}`;
@@ -83,6 +84,7 @@ function blockerOf(road: RoadFile, step: RoadStep, run: ReturnType<typeof useSte
 /** One step of it: what is in its way and what can be done, with the error it died of, or how it went. */
 export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page than its own: the block has its name, and says the step. */ stuck?: { name: string; link: ReactElement; meta?: string }; calm?: boolean }) {
   const { road, step } = of;
+  const narrow = useNarrow();
   const { run, isKnown, name } = useStepRun(of);
   const blocker = road && step && isKnown ? blockerOf(road, step, run) : null;
   const last = run?.tries.at(-1);
@@ -97,7 +99,7 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
     ...(run ? [["Job", <Name key="job" bare of={{ is: "job", name: run.kind }} />] as const] : []),
     ...(last?.worker ? [["Worker", <Name key="worker" bare of={{ is: "worker", name: last.worker }} />] as const] : []),
   ];
-  const plan = usePlan(name, step && isKnown ? { jam: blocker !== null, error: run && wrong ? linesOfError(run) : 0, facts: facts.map(([label]) => label), run: Boolean(step.run), acts: wrong && Boolean(step.run), ran: Boolean(run && last && run.steps[last.trace]) } : undefined, of.kind === "stuck" ? FIRST_STUCK : FIRST);
+  const plan = usePlan(name, step && isKnown ? { jam: blocker !== null, error: run && wrong ? linesOfError(run, narrow) : 0, facts: facts.map(([label]) => label), run: Boolean(step.run), acts: wrong && Boolean(step.run), ran: Boolean(run && last && run.steps[last.trace]), logs: Boolean(run?.logs.length) } : undefined, of.kind === "stuck" ? FIRST_STUCK : FIRST);
   const runOf: Subject | undefined = step?.run ? { is: "run", id: step.run } : undefined;
   return (
     <>
@@ -135,8 +137,9 @@ export function RanBlock(of: Of) {
 
 /** The lines of the run behind a step, for a thing nobody described: then nothing else tells its story. */
 export function StepLogs({ onOpen, ...of }: Of & { onOpen: (event: string) => void }) {
-  const { run, isKnown } = useStepRun(of);
-  return isKnown && !run ? null : <LogsBlock run={run} onOpen={onOpen} />;
+  const { run, isKnown, name } = useStepRun(of);
+  const plan = usePlan<Plan>(name, undefined, FIRST);
+  return (isKnown ? !run : !plan.logs) ? null : <LogsBlock run={run} onOpen={onOpen} />;
 }
 
 /** How many lines it takes in a rail. */
