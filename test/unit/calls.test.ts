@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, jest, setSystemTime, test } from "bun:test";
+import { afterAll, afterEach, expect, jest, setSystemTime, spyOn, test } from "bun:test";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { answering, answeringNode, CALL_LASTS, SIGNATURE } from "../../sdk/app.ts";
 import { collect } from "../../server/builder/collect.ts";
@@ -52,7 +52,13 @@ test("nothing runs without the signature of this Vigie over this very text", asy
 
 test("without a key the app answers nobody", async () => {
   expect((await send({}, answers({ key: undefined }))).status).toBe(404);
-  expect(() => answers({ key: "vk_an_ingest_key" })).toThrow('starts with "vp_"');
+});
+
+test("a key that is none answers nobody, says so, and the app starts", async () => {
+  const said = spyOn(console, "error").mockImplementation(() => {});
+  expect((await send({}, answers({ key: "vk_an_ingest_key" }))).status).toBe(404);
+  expect(said.mock.calls.flat().join()).toContain('starts with "vp_"');
+  said.mockRestore();
 });
 
 test("a call is good for a minute, and once", async () => {

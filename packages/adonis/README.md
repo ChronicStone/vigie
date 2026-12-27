@@ -74,10 +74,13 @@ customer.set({ customerId: company.id, plan: company.plan }) // on every request
 | `service`, `environment`, `version` | How the app appears in Vigie. Read from `APP_NAME`, `APP_ENV`, `APP_VERSION`. |
 | `ignorePaths` | Requests to skip, such as `/health`. |
 | `secretPaths` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
+| `secretQuery` | Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. |
 | `pretty` | Print each event in the terminal too. On outside production. |
 | `definitions` | `() => import('#vigie')`: what it names is sent, and your Vigie can call its `load` and its buttons. |
 | `answers` | The public key of the Vigie that may call them. `VIGIE_ANSWERS` when left out. Without it, the app answers nothing. |
 | `allow` | What people may do from Vigie to `adonis-outbox`: `switches` to turn its switches, `jobs` to queue one again, cancel it, ignore it or run it now. Needs `answers`. |
+
+For traces too, `config/otel.ts` needs `spanProcessors: [followQueries()]`, from `@vigiejs/adonis`. `node ace configure` writes it. Each request then also says how many queries it made, and the one it repeats. It also keeps out of your traces the values of a query, the secrets of an address, and what a refusal (400 to 499) said to its caller.
 
 ## Requirements
 

@@ -64,7 +64,7 @@ export function honoOnNode(base: Base, api: Api): Instrumentation {
       return { name: "hono", supportedVersions: [">=4"], files: [], patch };
     }
   }
-  return new Follows("@vigiejs/sdk/hono", "2.0.1", {});
+  return new Follows("@vigiejs/sdk/hono", "2.0.2", {});
 }
 
 type Builder = { module(name: string, does: () => Promise<{ exports: object; loader: "object" }>): void };

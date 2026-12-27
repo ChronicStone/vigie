@@ -2,6 +2,7 @@
   exports({ to: app.configPath('otel.ts') })
 }}}
 import { defineConfig, destinations } from '@adonisjs/otel'
+import { followQueries } from '@vigiejs/adonis'
 import env from '#start/env'
 
 // No trailing slash: OTLP paths are added after it.
@@ -21,6 +22,8 @@ export default defineConfig({
     // A worker asks its database for work every second. Only the queries of a request or a run are kept.
     '@opentelemetry/instrumentation-knex': { requireParentSpan: true },
   },
+  // Each request says how many queries it made, and which one it repeats.
+  spanProcessors: [followQueries()],
   destinations: vigie
     ? {
         vigie: destinations.otlp({

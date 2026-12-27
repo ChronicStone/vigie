@@ -14,7 +14,7 @@ import { useTyped } from "../shell/typed.ts";
 import { useCanAct, type Verb } from "../shell/act.tsx";
 import { CauseRail, Causes, codeOf } from "./causes.tsx";
 import css from "./list.module.css";
-import { endedAt, isToday } from "./words.ts";
+import { endedAt, isToday, keyOf, runOf } from "./words.ts";
 import { ManyButtons } from "./many.tsx";
 import { nameOfRun, RunRail } from "./run.tsx";
 import type { RunSearch } from "./search.ts";
@@ -109,10 +109,11 @@ export function Runs({ at, step, set, totals, kind, slots, which, around, isArou
   const [alone, showsAround] = [around === undefined, around !== undefined && !chosen];
   const back = !alone ? () => { set({ at: undefined, cause: undefined }); setOpen(false); } : undefined;
   // Nobody chose: what is around the queue, or the first of the list once it is known. null: there is none.
+  const read = chosen ?? first?.id ?? undefined;
   const rail = showsAround ? around
     : first !== undefined && !(isCause ? first.cause : (chosen ?? first.id)) ? null
     : isCause ? <CauseRail key={first?.cause?.id} cause={first?.cause} kind={kind} q={at.q} onAll={() => step({ by: "newest", cause: first?.cause?.id })} onClose={back} />
-    : <RunRail key={chosen ?? first?.id} id={chosen ?? first?.id ?? undefined} onClose={back} />;
+    : <RunRail key={read} {...(read ? runOf(read) : undefined)} onClose={back} />;
   return (
     <>
       <RunFigures label={kind ?? "Runs"} totals={totals} slots={slots} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />
@@ -122,7 +123,6 @@ export function Runs({ at, step, set, totals, kind, slots, which, around, isArou
     </>
   );
 }
-const idOf = ({ id }: RunLine) => id;
 const byOf = (state: RunState, { by }: RunSearch) => ORDERS[state].find(({ value }) => value === by)?.value ?? ORDERS[state][0].value;
 
 type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; kind?: string; which?: ReactNode; onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; /** Without a choice, the first one is read. */ chooses: boolean; onSelect: (id: string) => void };
@@ -139,7 +139,7 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
   const { data } = asked;
   const rows = data?.rows;
   const here = grouped ? (data?.causes.find(({ id }) => id === cause) ?? (chooses ? data?.causes[0] : undefined)) : undefined;
-  const first = grouped ? (data && null) : data && (rows?.[0]?.id ?? null);
+  const first = grouped ? (data && null) : data && (rows?.[0] ? keyOf(rows[0]) : null);
   useEffect(() => onFirst(first === undefined ? undefined : { id: first, cause: here }), [first, here, onFirst]);
   const told = usePlan(`runs ${state} ${kind ?? ""}`, rows?.length ? toldBy(rows, of, kind) : undefined, TOLD);
   const within = useWithinOf();
@@ -147,7 +147,7 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
   const shown = useMemo(() => columnsFor(state, JSON.parse(columns) as Told, { now, queue: !kind, byNext: by === "next", within }), [state, columns, now, kind, by, within]);
   const acts = useCanAct();
   const asks = acts && !grouped ? ASKS[state] : null;
-  const picks = usePicks({ rows, rowId: idOf, able: asks?.able ?? null, named: nameOfRun });
+  const picks = usePicks({ rows, rowId: keyOf, able: asks?.able ?? null, named: nameOfRun });
   const { clear } = picks;
   // Another list: what was picked in the last one is not in it.
   useEffect(clear, [clear, wanted, kind, by]);
@@ -175,11 +175,11 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
           of={asked}
           columns={shown}
           rows={rows}
-          rowId={idOf}
+          rowId={keyOf}
           picks={picks}
           selected={selected}
           onSelect={onSelect}
-          onOpen={(id) => open({ is: "run", id })}
+          onOpen={(key) => open(runOf(key))}
           isBad={state === "running" ? (one) => one.held || (within(one.kind) > 0 && now - one.at > within(one.kind)) : undefined}
           defaultSort={by === "next" ? { column: "next", desc: false } : state === "running" && by === "newest" ? { column: "ran", desc: false } : undefined}
           empty={empty}

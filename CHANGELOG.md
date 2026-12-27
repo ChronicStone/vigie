@@ -1,5 +1,40 @@
 # Changes
 
+## 2.0.2
+
+- **What was in a query stays in your app.** An error of Drizzle, Knex, Lucid, Postgres or MySQL says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
+- **The secret of an address stays in your app, in traces too.** `secretPaths` masked it in logs and not in the steps of a trace. The value of `?token=`, `?client_secret=` or `?X-Amz-Signature=` is always masked, and `secretQuery` adds names of yours. In Adonis it takes `followQueries()` in `config/otel.ts`.
+- **What a refusal says stays between your app and its caller.** "This number already belongs to Ada Lovelace" was sent with the request it answered. A request that is refused now says its code, and which fields were wrong. An error of your app, 500 and above, keeps its message.
+- **And it stays there in traces too.** OpenTelemetry writes the message and the stack of an error on the request and on each step that it crossed. When the answer is from 400 to 499, Vigie now gets the kind of the error and the status only. A failure and a job keep both, masked as in their event. In Adonis it takes `followQueries()` in `config/otel.ts`: without it, traces still say them.
+- **And in what your app logs.** Fastify and Adonis write a refusal down too, and pino or winston sent its words. Such a line now keeps its level, its time, its trace, the kind of the error and its status. Any other line is left alone. It works for what logs with OpenTelemetry, with nothing to change. Three lines still say all: one that your app writes about another error while it refuses, one about an error without a status, when the answer comes more than five seconds later, and one where your app puts the words of the error in words of its own.
+- **An error of a provider keeps its words** when it made your app fail, or when nobody was asking: a 404 in a job, a script or a start was taken for a refusal of yours.
+- **The name you give is kept.** An `operation` that your code says on a request or a job is no longer replaced by the name of the route or of the job.
+- **Following a page no longer costs it anything.** The file of Vigie was loaded beside your app: on one public site, the first paint came 24 ms later. It now comes once the page is there, and Lighthouse gives the same figures with and without. What happens before is kept.
+- **A call to another address no longer makes the page wait.** `traceparent` turned a simple `GET` to one of your `origins` into two round trips. While the page loads, such a call now leaves without it: you see it, and it is not linked to the server behind it. Calls to your own site, and those that ask for permission anyway, are linked from the start.
+- **A visit that ends before that is counted.** On a slow phone, 2.0.1 did not know of someone who left in the first moments. One small call now says the page, where they came from, how long they stayed, the first figures and what failed.
+- **Vigie is never why something goes wrong in a page.** With Vigie away, or a script in the page that fails, someone who left early gave your app an error of ours. A file that a blocker stops is asked for twice, and no more. With `base: './'` it is found wherever the router is. Headers that can be read only once reach your server.
+- **A tag that you change or take away stays so.** Nuxt wrote the one of the build again when the page came to life. It is now in the HTML only.
+- `inline: false`: for a page whose Content Security Policy refuses any script in its HTML.
+- **An empty page is one clear thing.** It goes dark, and in its middle is what is missing, drawn, with the button that brings it. The block used to sit at the top, off centre, on a page as bright as a full one.
+- **A list of issues says what broke, where and when.** Two lines each: the words of the error with its codes, numbers and values in their colours, then the job or the route, and when it was last seen. One that did not happen in the period no longer shows a 0 and an empty chart. The name of an operation, `tasks.run`, is no longer taken for the error: its code and the reason of your app are.
+- **The page of a run is about one run.** A schedule that keeps one id for ever showed its last 200 runs as 200 tries. The page now has the tries of the run you opened, its own steps and its own lines, and the others stand beside it with how often they come. A trace, a line and an issue open their own run.
+- **A schedule that ran is no longer said to be late.** A schedule that keeps one id counted as one run, the first of the day: Schedules showed every other time as missed, and "Finished" said 1 for a job that ran 1,433 times. Each time is now a run of its own, in Schedules, in the figures of a queue and in the list, where each opens its own page.
+- **Signing in comes first.** Someone who was not signed in saw the empty app for a moment before the sign-in page.
+- **What someone chose in a list stays in the page.** The button that opens a list shows the choice as its text, and a press sent it. It now says its place only.
+- **Your server no longer gives `traceparent` to everyone it calls** while it renders a page: only to its own host, private addresses and your `origins`, as the page does.
+- **A build with an address and no browser key sends nothing**, and says why. Each page made a call that was refused.
+- **All the source maps of a build arrive.** The build stopped at the first 503, so where few are taken at once, two builds at the same time lost most of theirs. It now waits and sends them again, for a minute in all, and says how many it left behind.
+- **Nuxt with `ssr: false` or `nuxt generate` has no server part of Vigie**, and nothing is sent while pages are drawn. `server: false` leaves it out elsewhere.
+- `texts: false` in `@vigiejs/web`: no text of a button is read, only `data-vigie` names one.
+- `addresses: 'public'`: a site that is one route, `[...slug]`, has its pages said by their path. `definePageMeta({ vigie: false })`: one page that stays out.
+- **The data that Nuxt and Next.js load ahead of a click is no longer a call**, unless it fails: each link in sight made one, and they buried yours. It counts among the files of the page. `quiet: ['/data/']` does the same for files of yours.
+- One build in several places: `vigie pages dist --env production --key vb_…` for files, `VIGIE_PAGE_URL`, `VIGIE_BROWSER_KEY`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` where a Nuxt server runs, and `changeTag` of `@vigiejs/web/tag` for a program that writes pages.
+- The title of a job can say `subject` and `key`. `vigie.test()` shows only the fields that would leave.
+- `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.
+- **A wrong `VIGIE_ANSWERS` no longer keeps the app from starting.** It says so in the log, and answers nobody.
+- `vigie.test()` gives the app its connection back when it ends.
+- `getActiveLogger()` of `@vigiejs/adonis`: the event going on, or nothing, for code that a script runs too.
+
 ## 2.0.1, 27 December 2026
 
 - **A stop on a slow disk no longer stores the same lines twice.** After ClickHouse was away, a stop within the seconds it takes to write what had waited could store those lines a second time. Nothing was lost.

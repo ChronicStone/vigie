@@ -17,6 +17,7 @@ export function listenToNode() {
   channels.subscribe("http.server.request.start", (said) => {
     const { request, response } = said as Served;
     const one = begin(request.method ?? "GET", request.url ?? "/", request.headers.traceparent as string | undefined);
+    one.host = request.headers.host;
     enter(one);
     one.find = () => patternOf(request);
     OPEN.set(response, one);

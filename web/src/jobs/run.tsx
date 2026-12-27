@@ -16,9 +16,9 @@ import { isOver } from "./words.ts";
 import css from "./run.module.css";
 
 /** Without an id nothing is asked, and it waits. */
-export const useRun = (id: string | undefined) => {
+export const useRun = (id: string | undefined, /** The trace of one of its tries, for a job whose runs all have this id. */ at?: string) => {
   const { env, to } = useScope();
-  return useFn(runFileFn, { env, id: id ?? "", to }, { enabled: id !== undefined });
+  return useFn(runFileFn, { env, id: id ?? "", to, ...(at && { at }) }, { enabled: id !== undefined, moves: ["at"] });
 };
 
 /** It waits for a provider that still refuses most of what it is asked. */
@@ -34,7 +34,7 @@ export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean
   const within = useWithin({ job: run.kind });
   const slow = within > 0 && last !== undefined && (last.ended || run.now) - last.start > within;
   if (run.held) return <Tag>{`Blocked${whole ? (run.held.by ? ` by ${run.held.by},` : ", nobody took it,") : ""} ${say.since(run.held.since, run.now)}`}</Tag>;
-  if (run.state === "FAILED") return <Tag>{`Gave up ${say.clock(last!.ended)}`}</Tag>;
+  if (run.state === "FAILED") return <Tag>{whole && run.rounds.length ? "Gave up" : `Gave up ${say.clock(last!.ended)}`}</Tag>;
   if (run.state === "RUNNING") return <Tag tone={slow ? "bad" : "quiet"}>{slow ? `Slow, ${say.since(last!.start, run.now)} so far` : `Running ${say.since(last!.start, run.now)}`}</Tag>;
   if (run.state === "SKIPPED") return <Tag tone="quiet">Nothing to do</Tag>;
   if (run.state === "CANCELLED") return <Tag tone="quiet">Cancelled</Tag>;
@@ -88,14 +88,14 @@ const planOf = (run: RunFile): Plan => {
 };
 
 /** One run beside its list: enough to judge it, and the way in. Until its id is known it waits. */
-export function RunRail({ id, onClose, nth }: { id?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
-  const asked = useRun(id);
-  return <Answer of={asked} waiting={<Rail onClose={onClose} nth={nth} />}>{(run) => <Rail run={run} onClose={onClose} nth={nth} />}</Answer>;
+export function RunRail({ id, trace, onClose, nth }: { id?: string; /** Which run of that id, when there are several. */ trace?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
+  const asked = useRun(id, trace);
+  return <Answer of={asked} waiting={<Rail onClose={onClose} nth={nth} />}>{(run) => <Rail run={run} trace={trace} onClose={onClose} nth={nth} />}</Answer>;
 }
 
-function Rail({ run, onClose, nth }: { run?: RunFile; onClose?: () => void; nth?: number }) {
+function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onClose?: () => void; nth?: number }) {
   const plan = usePlan(nth === undefined ? "a run beside its list" : `a run of a customer, ${nth}`, run && planOf(run), FIRST);
-  const page = run && <Go {...toOf({ is: "run", id: run.id })} />;
+  const page = run && <Go {...toOf({ is: "run", id: run.id, trace })} />;
   return (
     <>
       <Block

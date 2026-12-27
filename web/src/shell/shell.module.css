@@ -11,6 +11,9 @@
 /* A page brings its own regions: a sheet scrolls here, a <Split> takes the height and scrolls inside. */
 .sheet { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
 
+/* The page with nothing in it is a picture: it does not scroll, and what is said is in the middle of it. */
+.sheet:has([data-nothing]:not([data-quiet])) { position: relative; overflow: hidden; }
+
 .menu { position: fixed; inset: 0; z-index: 55; outline: 0; background: var(--k-ground); }
 .close { position: absolute; top: 6px; right: 8px; }
 

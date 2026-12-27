@@ -5,7 +5,7 @@ import { join, relative, sep } from "node:path";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { nextRoutes } from "../plugin/routes.ts";
 import { wordsUnder } from "../plugin/words.ts";
-import { findLocal, type Options, pageOptions, settingsOf, takesMaps } from "../plugin/settings.ts";
+import { findLocal, KEYLESS, type Options, pageOptions, pagesSend, settingsOf, takesMaps } from "../plugin/settings.ts";
 import { register } from "./register.ts";
 
 export { register } from "./register.ts";
@@ -42,8 +42,10 @@ async function withOurs(config: Config, options: Options, phase: string): Promis
   const page = { ...pageOptions(settings, build), words, routes: nextRoutes(root) };
   const own = ["", "src"].some((folder) => ["ts", "js", "mjs"].some((ending) => existsSync(join(root, folder, `instrumentation.${ending}`))));
   if (SERVES.includes(phase) && !own) register(page);
-  const canInject = knowsInject(root);
-  if (phase === BUILDS && !canInject) console.warn('vigie: this Next does not load the browser part by itself. Add instrumentation-client.ts with: import "@vigiejs/web/next/page"');
+  const sends = pagesSend(settings);
+  if (!sends && (isDev || phase === BUILDS)) console.warn(`vigie: ${KEYLESS}.`);
+  const canInject = sends && knowsInject(root);
+  if (phase === BUILDS && sends && !canInject) console.warn('vigie: this Next does not load the browser part by itself. Add instrumentation-client.ts with: import "@vigiejs/web/next/page"');
   const ownMaps = phase === BUILDS && takesMaps(settings) && !config.productionBrowserSourceMaps;
   const after = config.compiler?.runAfterProductionCompile;
   return {
@@ -62,10 +64,10 @@ async function withOurs(config: Config, options: Options, phase: string): Promis
         const all = ["static", "server"].flatMap((folder) => mapsIn(join(where.distDir, folder), where.distDir));
         // Those of the styles hold their code too, and lead to no error.
         const maps = all.filter(({ file }) => file.endsWith(".js"));
-        const { sent, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build: build!, root: where.projectDir });
+        const { sent, left, problem } = await sendMaps(maps, { url: settings.url!, token: settings.token, release: settings.release, build: build!, root: where.projectDir });
         if (ownMaps) await Promise.all(all.filter(({ file }) => file.startsWith("static/")).map(({ file }) => rm(join(where.distDir, `${file}.map`), { force: true })));
         console.info(`vigie: ${settings.service} · Next.js · ${sent} source maps sent${ownMaps ? ", none published" : ""}`);
-        if (problem) console.warn(`vigie: some source maps were not sent, so those stacks stay minified. ${problem}`);
+        if (problem) console.warn(`vigie: ${left} were not sent, so stacks stay minified. ${problem}`);
       },
     },
   };

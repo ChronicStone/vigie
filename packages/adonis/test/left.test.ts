@@ -51,3 +51,22 @@ test('a caller who waited is answered as before', async () => {
   expect((await fetch(url())).status).toBeLessThan(300)
   expect(kept[0]).toMatchObject({ outcome: 'succeeded' })
 })
+
+/** What an app answers to someone may name somebody else. */
+const refusal = (message: string, more: object) => Object.assign(new Error(message), more)
+
+test('the sentence of a refusal stays between the app and its caller', async () => {
+  work = () => Promise.reject(refusal('This number already belongs to Ada Lovelace.', { status: 409, code: 'E_NUMBER_TAKEN' }))
+  await fetch(url())
+  await ended.promise
+  expect(kept).toMatchObject([{ status: 409, outcome: 'failed', reason: 'E_NUMBER_TAKEN' }])
+  expect(JSON.stringify(kept)).not.toContain('Lovelace')
+})
+
+test('a form that was refused says which fields, and not what was in them', async () => {
+  work = () => Promise.reject(refusal('Validation failure', { status: 422, code: 'E_VALIDATION_ERROR', messages: [{ field: 'email', rule: 'email', message: 'ada@example.com is not an address', value: 'ada@example.com' }] }))
+  await fetch(url())
+  await ended.promise
+  expect(kept).toMatchObject([{ reason: 'E_VALIDATION_ERROR', error: { messages: ['email (email)'] } }])
+  expect(JSON.stringify(kept)).not.toContain('ada@')
+})

@@ -1,16 +1,18 @@
+import { paceOf, roundsOf } from "../answers/rounds.ts";
 import { heartbeatSchedules } from "./heartbeats.ts";
 import { LATE_SECONDS, slots, type RunState } from "./app-runs.ts";
 import { openRuns } from "./open-runs.ts";
+import { BEGINS, OF_ID } from "./queues.ts";
 import { letIn, outboxCan, press, type PressOut } from "./press.ts";
 import { type Stand, standing, wentThrough } from "./standing.ts";
 import { can } from "../access/can.ts";
 import { fields, identity } from "../access/personal.ts";
 import { type Doer } from "../access/types.ts";
 import { redactValue } from "../lib/redact.ts";
-import { query } from "../lib/clickhouse.ts";
+import { query, type Params } from "../lib/clickhouse.ts";
 import { appDb, loadPeople, readOnly } from "../lib/appdb.ts";
 import { mirrorFresh } from "../mirror.ts";
-import { actsIn, isAct, type Act } from "./acts.ts";
+import { actsIn, isAct, type Act, putBackIn } from "./acts.ts";
 import { nextOf, plans } from "./schedules.ts";
 import { switchesAt } from "./switches.ts";
 import { appAccessToken } from "../auth.ts";
@@ -37,6 +39,12 @@ export async function backlog(scope: Scope) {
   return { due: value("due"), scheduled: value("scheduled"), running: value("running"), held: value("held"), oldestDue: oldest[0]?.v ?? 0 };
 }
 
+/** How many runs each job had: a try again is not one more, and neither is what a person did to it. */
+async function runsIn(these: string, params: Params) {
+  const rows = await query<{ kind: string; runs: number }>(`SELECT kind, countIf(begins) AS runs FROM (SELECT TaskKind AS kind, ${BEGINS} AS begins FROM logs WHERE ${these} ${OF_ID}) GROUP BY kind`, { params });
+  return new Map(rows.map(({ kind, runs }) => [kind, Number(runs)]));
+}
+
 async function lastRuns(scope: Scope, count = 40) {
   const rows = await query<{ kind: string; runs: [string, string, number][] }>(`SELECT TaskKind AS kind, arraySlice(arrayReverse(arraySort(x -> x.1, groupArray(tuple(Timestamp, Outcome, DurationMs)))), 1, ${count}) AS runs FROM logs WHERE ${taskWhere(scope)} GROUP BY kind`, { params: scopeParams(scope) });
   return new Map(rows.map((r) => [r.kind, r.runs.map((x): StripItem => (x[1] === "failed" ? "bad" : x[1] === "skipped" ? "skip" : "ok")).reverse()]));
@@ -54,9 +62,10 @@ const verdictTone = (bad: boolean, warn = false) => (bad ? "bad" : warn ? "warn"
 export async function taskHealth(input: ScopeInput) {
   const scope = scopeOf(input, 60);
   const params = scopeParams(scope);
-  const [lanes, kinds, series, waiting, strips, workers, totals, back] = await Promise.all([
+  const [lanes, kinds, runsOf, series, waiting, strips, workers, totals, back] = await Promise.all([
     query<{ kind: string; t: number; done: number; skipped: number; failed: number }>(`SELECT TaskKind AS kind, ${bucketOf("Timestamp")} AS t, countIf(Outcome = 'succeeded') AS done, countIf(Outcome = 'skipped') AS skipped, countIf(Outcome = 'failed') AS failed FROM logs WHERE ${taskWhere(scope)} GROUP BY kind, t ORDER BY t`, { params }),
-    query<{ kind: string; attempts: number; failed: number; skipped: number; runs: number; p95: number; wait: number; integration: string; last: number; lastOutcome: string; lastType: string; failCode: string; waitCode: string }>(`SELECT TaskKind AS kind, argMaxIf(if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['taskOutcome.reason']), Timestamp, Outcome = 'failed') AS failCode, argMaxIf(if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['taskOutcome.reason']), Timestamp, LogAttributes['taskOutcome.type'] IN ('RETRY', 'WAIT', 'LEASE_LOST')) AS waitCode, count() AS attempts, countIf(Outcome = 'failed') AS failed, countIf(Outcome = 'skipped') AS skipped, uniqExact(TaskId) AS runs, quantileTDigest(0.95)(DurationMs) AS p95, avg(toFloat64OrZero(LogAttributes['task.waitMs'])) AS wait, any(LogAttributes['task.integration']) AS integration, toUnixTimestamp(max(Timestamp)) * 1000 AS last, argMax(Outcome, Timestamp) AS lastOutcome, argMax(LogAttributes['taskOutcome.type'], Timestamp) AS lastType FROM logs WHERE ${taskWhere(scope)} GROUP BY kind`, { params }),
+    query<{ kind: string; attempts: number; failed: number; skipped: number; p95: number; wait: number; integration: string; last: number; lastOutcome: string; lastType: string; failCode: string; waitCode: string }>(`SELECT TaskKind AS kind, argMaxIf(if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['taskOutcome.reason']), Timestamp, Outcome = 'failed') AS failCode, argMaxIf(if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['taskOutcome.reason']), Timestamp, LogAttributes['taskOutcome.type'] IN ('RETRY', 'WAIT', 'LEASE_LOST')) AS waitCode, count() AS attempts, countIf(Outcome = 'failed') AS failed, countIf(Outcome = 'skipped') AS skipped, quantileTDigest(0.95)(DurationMs) AS p95, avg(toFloat64OrZero(LogAttributes['task.waitMs'])) AS wait, any(LogAttributes['task.integration']) AS integration, toUnixTimestamp(max(Timestamp)) * 1000 AS last, argMax(Outcome, Timestamp) AS lastOutcome, argMax(LogAttributes['taskOutcome.type'], Timestamp) AS lastType FROM logs WHERE ${taskWhere(scope)} GROUP BY kind`, { params }),
+    runsIn(taskWhere(scope), params),
     query<{ t: number; ok: number; error: number }>(`SELECT ${bucketOf("Timestamp")} AS t, countIf(Outcome != 'failed') AS ok, countIf(Outcome = 'failed') AS error FROM logs WHERE ${taskWhere(scope)} GROUP BY t ${fillTime}`, { params }),
     query<{ t: number; due: number; scheduled: number }>(`SELECT t, maxIf(v, state = 'due') AS due, maxIf(v, state = 'scheduled') AS scheduled FROM (SELECT ${bucketOf("at")} AS t, instance, state, avg(reading) AS v FROM (SELECT TimeUnix AS at, Attributes['service.instance.id'] AS instance, Attributes['task.state'] AS state, sum(Value) AS reading FROM metrics_gauge WHERE MetricName = '${config.taskMetrics}.backlog' AND Environment = {env:String} AND TimeUnix >= toDateTime64({from:String}, 3) AND TimeUnix <= toDateTime64({to:String}, 3) GROUP BY at, instance, state) GROUP BY t, instance, state) GROUP BY t ORDER BY t`, { params }),
     lastRuns(scope),
@@ -76,7 +85,7 @@ export async function taskHealth(input: ScopeInput) {
       const k = kinds.find((x) => x.kind === kind);
       const share = k ? (k.failed / Math.max(k.attempts, 1)) * 100 : 0;
       const state: KindState = k ? stateOf({ failedShare: share, lastFailed: k.lastOutcome === "failed", retrying: k.lastType === "RETRY", runningNow: Date.now() - k.last < 15000 }) : "idle";
-      return { kind, integration: k?.integration || registry.catalog.tasks[kind]?.integration || "platform", runs: k?.runs ?? 0, attempts: k?.attempts ?? 0, failed: k?.failed ?? 0, skipped: k?.skipped ?? 0, lane: laneOf(kind), failedShare: share, p95: k?.p95 ?? 0, wait: (k?.wait ?? 0) / 1000, last: k?.last ?? 0, strip: strips.get(kind) ?? [], state, failCode: k?.failCode ?? "", waitCode: k?.waitCode ?? "" };
+      return { kind, integration: k?.integration || registry.catalog.tasks[kind]?.integration || "platform", runs: runsOf.get(kind) ?? 0, attempts: k?.attempts ?? 0, failed: k?.failed ?? 0, skipped: k?.skipped ?? 0, lane: laneOf(kind), failedShare: share, p95: k?.p95 ?? 0, wait: (k?.wait ?? 0) / 1000, last: k?.last ?? 0, strip: strips.get(kind) ?? [], state, failCode: k?.failCode ?? "", waitCode: k?.waitCode ?? "" };
     })
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || b.runs - a.runs);
   const seen = workers.filter((w) => Date.now() - w.last < 5 * 60_000);
@@ -123,8 +132,9 @@ export async function taskKind(input: ScopeInput & { kind: string }) {
   const scope = scopeOf(input, 60);
   const params = { ...scopeParams(scope), kind: input.kind };
   const scoped = `${taskWhere(scope)} AND TaskKind = {kind:String}`;
-  const [stats, series, duration, codes, ladder, strips, runs] = await Promise.all([
-    query<{ runs: number; attempts: number; failed: number; skipped: number; p95: number; wait: number; lastOutcome: string; lastType: string; last: number; integration: string }>(`SELECT uniqExact(TaskId) AS runs, count() AS attempts, countIf(Outcome = 'failed') AS failed, countIf(Outcome = 'skipped') AS skipped, quantileTDigest(0.95)(DurationMs) AS p95, avg(toFloat64OrZero(LogAttributes['task.waitMs'])) AS wait, argMax(Outcome, Timestamp) AS lastOutcome, argMax(LogAttributes['taskOutcome.type'], Timestamp) AS lastType, toUnixTimestamp(max(Timestamp)) * 1000 AS last, any(LogAttributes['task.integration']) AS integration FROM logs WHERE ${scoped}`, { params }),
+  const [stats, count, series, duration, codes, ladder, strips, runs] = await Promise.all([
+    query<{ attempts: number; failed: number; skipped: number; p95: number; wait: number; lastOutcome: string; lastType: string; last: number; integration: string }>(`SELECT count() AS attempts, countIf(Outcome = 'failed') AS failed, countIf(Outcome = 'skipped') AS skipped, quantileTDigest(0.95)(DurationMs) AS p95, avg(toFloat64OrZero(LogAttributes['task.waitMs'])) AS wait, argMax(Outcome, Timestamp) AS lastOutcome, argMax(LogAttributes['taskOutcome.type'], Timestamp) AS lastType, toUnixTimestamp(max(Timestamp)) * 1000 AS last, any(LogAttributes['task.integration']) AS integration FROM logs WHERE ${scoped}`, { params }),
+    runsIn(scoped, params),
     query<{ t: number; ok: number; error: number; done: number; skipped: number }>(`SELECT ${bucketOf("Timestamp")} AS t, countIf(Outcome != 'failed') AS ok, countIf(Outcome = 'failed') AS error, countIf(Outcome = 'succeeded') AS done, countIf(Outcome = 'skipped') AS skipped FROM logs WHERE ${scoped} GROUP BY t ${fillTime}`, { params }),
     query<{ t: number; p50: number; p95: number }>(`SELECT ${bucketOf("Timestamp")} AS t, quantile(0.5)(DurationMs) AS p50, quantileTDigest(0.95)(DurationMs) AS p95 FROM logs WHERE ${scoped} GROUP BY t ORDER BY t`, { params }),
     query<{ type: string; code: string; n: number; why: string; taskId: string; last: number }>(`SELECT LogAttributes['taskOutcome.type'] AS type, if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['taskOutcome.reason']) AS code, count() AS n, any(if(LogAttributes['why'] != '', LogAttributes['why'], LogAttributes['reason'])) AS why, argMax(TaskId, Timestamp) AS taskId, toUnixTimestamp(max(Timestamp)) * 1000 AS last FROM logs WHERE ${scoped} AND Outcome != 'succeeded' GROUP BY type, code ORDER BY n DESC LIMIT 30`, { params }),
@@ -137,7 +147,7 @@ export async function taskKind(input: ScopeInput & { kind: string }) {
   if (!head?.attempts && !definition) throw new HttpError(404, "No job of this kind ran in this period.");
   const state: KindState = head?.attempts ? stateOf({ failedShare: (head.failed / head.attempts) * 100, lastFailed: head.lastOutcome === "failed", retrying: head.lastType === "RETRY", runningNow: false }) : "idle";
   return {
-    switch: registry.catalog.tasks[input.kind]?.switch ?? "", kind: input.kind, definition, runs, stats: head ?? { runs: 0, attempts: 0, failed: 0, skipped: 0, p95: 0, wait: 0, lastOutcome: "", lastType: "", last: 0, integration: "" }, state, series, duration, codes, ladder: (registry.catalog.retryLadder ?? []).map((label, index) => ({ label, n: ladder.find((l) => l.attempt === index + 1)?.n ?? 0 })), strip: strips.get(input.kind) ?? [] };
+    switch: registry.catalog.tasks[input.kind]?.switch ?? "", kind: input.kind, definition, runs, stats: { runs: count.get(input.kind) ?? 0, ...(head ?? { attempts: 0, failed: 0, skipped: 0, p95: 0, wait: 0, lastOutcome: "", lastType: "", last: 0, integration: "" }) }, state, series, duration, codes, ladder: (registry.catalog.retryLadder ?? []).map((label, index) => ({ label, n: ladder.find((l) => l.attempt === index + 1)?.n ?? 0 })), strip: strips.get(input.kind) ?? [] };
 }
 
 /** The runs of a job: those that never ended a try, then the last that did. */
@@ -162,7 +172,7 @@ export async function taskRun(id: string, env: string) {
     // Queued and scheduled tasks have no attempt yet: only the app's table knows them.
     const row = appDb() && env === config.mainEnvironment ? (await readOnly<{ kind: string; key: string; state: RunState; accountId: string | null; runAt: string }>(`SELECT id, kind, key, state, "accountId", "runAt" FROM task WHERE id::text = $1 LIMIT 1`, [id], 3000).catch(() => []))[0] : undefined;
     if (!row) throw new HttpError(404, "No try of this job is left in telemetry.");
-    return { id, kind: row.kind, key: row.key, state: row.state.toLowerCase(), passed: false, runAt: new Date(row.runAt).getTime(), attempts: [], acts: [] as Act[], spans: [], logs: [], accountId: identity("account", row.accountId ?? "", config.mainEnvironment), createdBy: "", causedBy: "", producer: null, related: [], definition: registry.catalog.tasks[row.kind] ?? null, actionsEnabled: actionsEnabled() };
+    return { id, kind: row.kind, key: row.key, state: row.state.toLowerCase(), passed: false, runAt: new Date(row.runAt).getTime(), attempts: [], rounds: [], pace: 0, acts: [] as Act[], spans: [], logs: [], accountId: identity("account", row.accountId ?? "", config.mainEnvironment), createdBy: "", causedBy: "", producer: null, related: [], definition: registry.catalog.tasks[row.kind] ?? null, actionsEnabled: actionsEnabled() };
   }
   // A task that repeats forever would ask for hundreds of traces: the latest runs and anything that went wrong tell the story.
   const worth = attempts.filter((a, index) => index >= attempts.length - 30 || a.outcome === "failed");
@@ -172,6 +182,9 @@ export async function taskRun(id: string, env: string) {
   const others = await query<{ id: string; kind: string }>("SELECT TaskId AS id, any(TaskKind) AS kind FROM logs WHERE Kind = 'task' AND Environment = {env:String} AND LogAttributes['task.key'] = {key:String} AND TaskId != {id:String} GROUP BY TaskId ORDER BY max(Timestamp) DESC LIMIT 20", { params: { key, id, env } });
   const stands = await standing({ env, to: Date.now() }, [id, ...others.map((other) => other.id)]);
   const stateOf = (run: string) => stands.get(run)?.state ?? "done";
+  const acts = actsIn(said.map(({ end, attrs }) => ({ at: end, attrs })));
+  // Every wake of a schedule may have this one id: what is told is the last run, and how many there were.
+  const rounds = roundsOf(attempts.map((a) => ({ n: Number(a.attrs["task.attempt"] ?? 1), start: a.end - a.duration, ended: a.end, failed: a.outcome === "failed", type: a.attrs["taskOutcome.type"] ?? "", said: a })), putBackIn(said.map(({ end, attrs }) => ({ at: end, attrs }))));
   return {
     id,
     kind,
@@ -179,9 +192,12 @@ export async function taskRun(id: string, env: string) {
     state: stateOf(id),
     /** Its queue went on without it, and it never ended. */
     passed: stands.get(id)?.passed ?? false,
-    acts: actsIn(said.map(({ end, attrs }) => ({ at: end, attrs }))),
+    acts,
+    /** The runs that have this id, this one with them. */
+    rounds: rounds.map((round) => ({ at: round[0]!.start, trace: round.at(-1)!.said.traceId, event: round.at(-1)!.said.eventId, outcome: round.at(-1)!.said.outcome, took: round.at(-1)!.ended - round[0]!.start, tries: round.length })),
+    pace: paceOf(rounds.map(([one]) => one!.start)),
     runAt: 0,
-    attempts: attempts.map((a) => ({ eventId: a.eventId, traceId: a.traceId, end: a.end, start: a.end - a.duration, duration: a.duration, outcome: a.outcome, number: Number(a.attrs["task.attempt"] ?? 1), run: Number(a.attrs["task.run"] ?? 0), type: a.attrs["taskOutcome.type"] ?? "", code: a.attrs["taskOutcome.code"] ?? "", worker: a.attrs.workerId ?? "", reason: a.attrs["taskOutcome.reason"] ?? a.attrs.reason ?? "", message: a.attrs["error.message"] ?? "", fields: a.attrs, why: a.attrs.why ?? a.attrs["error.why"] ?? "", fix: a.attrs.fix ?? a.attrs["error.fix"] ?? "", waitMs: Number(a.attrs["task.waitMs"] ?? 0), service: a.service })),
+    attempts: rounds.at(-1)!.map(({ said: a }) => ({ eventId: a.eventId, traceId: a.traceId, end: a.end, start: a.end - a.duration, duration: a.duration, outcome: a.outcome, number: Number(a.attrs["task.attempt"] ?? 1), run: Number(a.attrs["task.run"] ?? 0), type: a.attrs["taskOutcome.type"] ?? "", code: a.attrs["taskOutcome.code"] ?? "", worker: a.attrs.workerId ?? "", reason: a.attrs["taskOutcome.reason"] ?? a.attrs.reason ?? "", message: a.attrs["error.message"] ?? "", fields: a.attrs, why: a.attrs.why ?? a.attrs["error.why"] ?? "", fix: a.attrs.fix ?? a.attrs["error.fix"] ?? "", waitMs: Number(a.attrs["task.waitMs"] ?? 0), service: a.service })),
     spans,
     logs,
     accountId: last.attrs["workspace.accountId"] ?? last.attrs["account.id"] ?? "",

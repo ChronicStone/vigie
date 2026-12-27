@@ -1,3 +1,5 @@
+import { IN_A_QUERY, withoutValues } from "../../sdk/queries.ts";
+
 /**
  * Finds credentials written inside text. Every detector reads a text in time that grows with its length alone.
  * `replaceJwts`, `redactEmails`, the provider key list, the bearer rule and the Luhn check come from Loglane
@@ -120,40 +122,17 @@ export function redactSecrets(text: string, found?: () => void) {
   return out;
 }
 
-/** `SqliteError: insert into "users" … - no such column: card`, as Knex and all that is built on it writes it. */
-const BY_KNEX = /^(?:[\w.$ ]{1,80}: )?(?:select\s[\s\S]*?\sfrom\s|insert\s+(?:ignore\s+)?into\s|replace\s+into\s|update\s[\s\S]*?\sset\s|delete\s+from\s|with\s[\s\S]*?\sas\s*\(|call\s+[\w."`]+\()/i;
-/** `Failed query: insert into "users" … values ($1)`, and a line below it all that was in it, as Drizzle writes it. */
-const BY_DRIZZLE = /^(?:[\w.$ ]{1,80}: )?Failed query: /;
-const VALUE = /'(?:[^'\\]|''|\\[\s\S])*(?:'|$)|(?<![\w"`.$?])-?\d+(?:\.\d+)?(?![\w"`.])/g;
-/** Where the stack begins, or -1. Each blank part is read once, however long. */
-function stackIn(text: string) {
-  for (const blank of text.matchAll(/\n\s+/g)) if (text.startsWith("at ", blank.index + blank[0].length)) return blank.index;
-  return -1;
-}
-/** The client of a database writes the query in its error with the values in it: who signed up, with which address. The query stays. */
 /** A statement that writes a secret among other values does not say which one it is, so all of them go. */
-const WRITES_SECRET = new RegExp(`(?:^|: |")\\s{0,9}(?:insert|replace)\\s{1,9}(?:ignore\\s{1,9})?into\\s[^()]{1,400}\\([^)]{0,4000}(?:${WORDS}|token)[^)]{0,4000}\\)\\s*values\\s*(?=\\()`, "i");
+const INSERTS = /(?:^|: |")\s{0,9}(?:insert|replace)\s{1,9}(?:ignore\s{1,9})?into\s[^()]{1,400}\(([^()]{0,8000})\)\s{0,1000}values\s{0,1000}(?=\()/gi;
+const NAMES_SECRET = new RegExp(`${WORDS}|token`, "i");
+/** The client of a database writes the query in its error with the values in it: who signed up, with which address. The query stays. */
 export function redactQueries(text: string, found?: () => void) {
-  const into = WRITES_SECRET.exec(text);
-  if (into) {
-    const at = into.index + into[0].length;
-    const values = text.slice(at);
-    const out = values.replace(VALUE, "?");
-    if (out !== values) found?.();
-    return text.slice(0, at) + out;
-  }
-  const knex = !BY_DRIZZLE.test(text);
-  if (knex && !BY_KNEX.test(text)) return text;
-  const stack = stackIn(text);
-  const end = stack < 0 ? text.length : stack;
-  const said = text.slice(0, end);
-  const reason = knex ? said.lastIndexOf(" - ") : said.indexOf("\nparams: ");
-  if (reason < 0) return text;
-  const query = said.slice(0, reason);
-  const out = knex ? `${query.replace(VALUE, "?")}${said.slice(reason)}` : `${query}\nparams: ${/^\nparams: \s*$/.test(said.slice(reason)) ? "" : "[REDACTED]"}`;
-  if (out === said) return text;
-  found?.();
-  return out + text.slice(end);
+  const into = /into\s/i.test(text) ? [...text.matchAll(INSERTS)].find(([, columns]) => NAMES_SECRET.test(columns!)) : undefined;
+  if (!into) return withoutValues(text, found);
+  const at = into.index + into[0].length;
+  const out = withoutValues(text.slice(0, at) + text.slice(at).replace(IN_A_QUERY, "?"));
+  if (out !== text) found?.();
+  return out;
 }
 
 /** In an address, `=` is written `%3D` and ends a word like any other. `+`, `-`, `.` and `_` belong to it. */

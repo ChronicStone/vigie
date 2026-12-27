@@ -1,4 +1,4 @@
-import { shapeOf } from "../known.ts";
+import { pageAt, shapeOf } from "../known.ts";
 import { listenToNode } from "./node.ts";
 import { readConsole } from "./request.ts";
 import { type Fields } from "./send.ts";
@@ -15,8 +15,10 @@ const SVELTE: Reading = {
   calls: true,
   request({ name, attributes: a, root }) {
     if (name !== "sveltekit.handle.root" || a["sveltekit.is_sub_request"]) return undefined;
-    const route = a["http.route"] === "unknown" ? undefined : a["http.route"];
-    return { method: a["http.method"], status: (root.status ?? Number(a["http.response.status_code"])) || 200, "route.pattern": route, path: shapeOf(URL.parse(String(a["http.url"]))?.pathname ?? "/"), "ssr.navigation": a["sveltekit.is_data_request"] || undefined };
+    const path = URL.parse(String(a["http.url"]))?.pathname ?? "/";
+    const known = a["http.route"] === "unknown" || !a["http.route"] ? undefined : String(a["http.route"]);
+    const route = known && pageAt(known, path);
+    return { method: a["http.method"], status: (root.status ?? Number(a["http.response.status_code"])) || 200, "route.pattern": route, path: route === known ? shapeOf(path) : route, "ssr.navigation": a["sveltekit.is_data_request"] || undefined };
   },
   stage: ({ name, attributes }) => (name === "sveltekit.load" ? `load ${loaderOf(attributes)}` : STAGES[name]),
   over({ name, attributes, root }, ms) {

@@ -1,3 +1,4 @@
+import { now } from "./clock.ts";
 import { fileOf, placeOf, pressed, round } from "./look.ts";
 import { type Fields } from "./send.ts";
 
@@ -12,10 +13,20 @@ type Frame = PerformanceEntry & { scripts?: (PerformanceEntry & { invoker?: stri
 type Navigation = PerformanceNavigationTiming & { activationStart?: number };
 
 function watch<Entry extends PerformanceEntry>(type: string, each: (entry: Entry) => void, more = {}) {
+  /** The browser kept them since the start. What came after the moment that is read now is for later. */
+  let waiting: Entry[] = [];
+  const read = (entries: PerformanceEntryList) => {
+    const all = [...waiting, ...(entries as Entry[])];
+    waiting = [];
+    for (const entry of all) {
+      if (entry.startTime > now()) waiting.push(entry);
+      else each(entry);
+    }
+  };
   try {
-    const observer = new PerformanceObserver((list) => (list.getEntries() as Entry[]).forEach(each));
+    const observer = new PerformanceObserver((list) => read(list.getEntries()));
     observer.observe({ type, buffered: true, ...more });
-    return () => (observer.takeRecords() as Entry[]).forEach(each);
+    return () => read(observer.takeRecords());
   } catch {
     // This browser does not measure it.
     return () => {};
@@ -30,13 +41,12 @@ const MOST_FRAMES = 30;
 /** Safari and Firefox do not say what moved. That is not the same as nothing moved. */
 const SEES_MOVES = PerformanceObserver.supportedEntryTypes?.includes("layout-shift");
 
-export function watchVitals() {
+export function watchVitals(wasHidden: boolean) {
   const navigation = performance.getEntriesByType("navigation")[0] as Navigation | undefined;
   /** A page that was made ready before anyone asked for it is waited for from the moment they did. */
   const from = navigation?.activationStart ?? 0;
   /** What a page paints while nobody looks is no wait. */
-  let hiddenAt = document.visibilityState === "hidden" ? 0 : Infinity;
-  addEventListener("visibilitychange", ({ timeStamp }) => void (document.visibilityState === "hidden" && (hiddenAt = Math.min(hiddenAt, timeStamp))), true);
+  let hiddenAt = wasHidden ? 0 : Infinity;
 
   let largest: { at: number; where: string; url?: string } | undefined;
   let fcp = 0;
@@ -83,6 +93,7 @@ export function watchVitals() {
   }
 
   return {
+    hidden: () => void (hiddenAt = Math.min(hiddenAt, now())),
     /** Of the load alone. */
     load(): Fields & { waited: number } {
       for (const flush of flushes) flush();

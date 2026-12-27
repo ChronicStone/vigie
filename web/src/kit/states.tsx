@@ -4,9 +4,8 @@ import { ARRIVE, Coming, Hole, lastTime, onPage } from "./arrive.tsx";
 import { LOST, phaseOf, SLOW } from "./answer.ts";
 import { Button } from "./button.tsx";
 import { moment } from "./chart/format.ts";
-import type { Kind } from "./pixel.tsx";
+import { type Kind, PixelBoard } from "./pixel.tsx";
 import { Place } from "./place.ts";
-import { Block } from "./sheet.tsx";
 import css from "./states.module.css";
 
 /** What a block waits for: the shape a query of the app has. */
@@ -112,11 +111,11 @@ function Ghost({ shape, height = 200, lines = LINES[shape], still }: { shape: Sh
   );
 }
 
-type Said = { kind?: Kind; /** One line more, only when it helps. */ note?: ReactNode; /** The way to have some: one button, or the line of code with its Copy. */ action?: ReactNode; /** The page to come. */ shape?: Shape; /** The page to come, in its own pieces, each with `waiting`: it stands still behind what is said. */ behind?: ReactNode };
+type Said = { kind?: Kind; /** One line more, only when it helps. */ note?: ReactNode; /** The way to have some: one button, or the line of code with its Copy. */ action?: ReactNode; /** The page to come. */ shape?: Shape; /** The page to come, in its own pieces, each with `waiting`: it stands still behind what is said. */ behind?: ReactNode; /** There are some: what the reader typed or chose hides them. The page stays lit, and nothing is drawn. */ quiet?: boolean };
 
 /**
  * Nothing to show, and that is fine. The words say what is absent: "No run failed". The action is the way to have some, if there is one.
- * In a block it is a line. Where the whole page is empty it is a block of its own, on the shape the page will have. A <Table> that fills its page draws that shape itself.
+ * In a block it is a line. Where the whole page is empty the page darkens and one thing is lit, in its middle: what there is none of, drawn, its sentence, and the way to have some. Behind it, the shape the page will have. A <Table> that fills its page draws that shape itself.
  */
 export function Empty({ children, ...said }: Said & { children: string }) {
   return <Said title={children} {...said} />;
@@ -126,7 +125,7 @@ export const EmptyToCome = () => <div className={css.note} aria-hidden="true"><p
 
 /** There are some, and none is what the reader looks for. One sentence for every list, and one way back. */
 export function Unmatched({ text, shape, onClear }: { /** What was typed. Left out for filters. */ text?: string; shape?: Shape; onClear: () => void }) {
-  return <Empty shape={shape} action={<Button onClick={onClear}>Show all</Button>}>{text ? `Nothing matches "${text}"` : "Nothing matches"}</Empty>;
+  return <Empty quiet shape={shape} action={<Button onClick={onClear}>Show all</Button>}>{text ? `Nothing matches "${text}"` : "Nothing matches"}</Empty>;
 }
 
 /** Which nothing it is. Each has its words and its one way out, the same on every list. */
@@ -140,7 +139,7 @@ export type Why =
   /** Things came, and none is one of these: that is good news. */
   | { is: "calm"; says: string; note?: string }
   /** It never had one. `how`: the button, or the line of code that sends it. */
-  | { is: "never"; from?: string; how?: ReactNode }
+  | { is: "never"; how?: ReactNode }
   /** Not for this person: who can give it. */
   | { is: "closed"; ask?: string };
 
@@ -153,7 +152,7 @@ export function None({ one, why, kind, shape }: { one?: string; why: Why; kind?:
     case "services": return <Empty {...said} action={<Button onClick={why.onClear}>All services</Button>}>{`${none} from ${why.names.length === 1 ? why.names[0]! : `these ${why.names.length} services`}`}</Empty>;
     case "period": return <Empty {...said} note={why.last && `Last one ${why.last}`} action={why.last && why.onGo && <Button onClick={why.onGo}>{`Go to ${why.last}`}</Button>}>{`${none} in this period`}</Empty>;
     case "calm": return <Empty {...said} note={why.note}>{why.says}</Empty>;
-    case "never": return <Empty {...said} action={why.how}>{why.from ? `${none} from ${why.from} yet` : `${none} yet`}</Empty>;
+    case "never": return <Empty {...said} action={why.how}>{`${none} yet`}</Empty>;
     case "closed": return <Empty {...said} kind="lock" note={why.ask && `Ask ${why.ask}`}>{one ? `Your role cannot see this ${one}` : "Your role cannot see this"}</Empty>;
   }
 }
@@ -163,12 +162,15 @@ export function Failed({ title, onRetry, working, shape }: { title: string; onRe
   return <Said bad title={title} shape={shape} action={<Button icon="retry" working={working} onClick={onRetry}>Try again</Button>} />;
 }
 
-function Said({ bad, title, kind = "find", note, action, behind, shape = "rows" }: Said & { bad?: boolean; title: string }) {
+function Said({ bad, title, kind = "find", note, action, behind, shape = "rows", quiet }: Said & { bad?: boolean; title: string }) {
   const place = use(Place);
   if (place === "block") return <div className={css.note} role={bad ? "alert" : undefined}><p className={bad ? css.strong : undefined}>{nameIn(title)}</p>{note && <p>{nameIn(note)}</p>}{action}</div>;
   const panel = (
-    <div className={css.panel} role={bad ? "alert" : undefined} data-away={bad || undefined}>
-      <Block kind={bad ? "alert" : kind} tone={bad ? "bad" : undefined} title={title}>{(note || action) && <div className={css.said}>{note && <p>{nameIn(note)}</p>}{action}</div>}</Block>
+    <div className={css.veil} role={bad ? "alert" : undefined} data-nothing="" data-quiet={quiet || undefined} data-away={bad || undefined}>
+      <section className={css.panel} aria-label={title}>
+        {!quiet && <PixelBoard kind={bad ? "alert" : kind} bad={bad} />}
+        <div className={css.said}><div><h2>{nameIn(title)}</h2>{note && <p>{nameIn(note)}</p>}</div>{action}</div>
+      </section>
     </div>
   );
   // It is a picture of the page: nothing in it can be reached or is read aloud.
@@ -177,7 +179,8 @@ function Said({ bad, title, kind = "find", note, action, behind, shape = "rows" 
   return (
     <div className={css.whole}>
       {shape !== "rows" && shape !== "pairs" && <Ghost shape={shape} still />}
-      <div className={css.rows}><Ghost shape="rows" lines={24} still />{panel}</div>
+      <div className={css.rows}><Ghost shape="rows" lines={24} still /></div>
+      {panel}
     </div>
   );
 }

@@ -154,7 +154,7 @@ function Header({ id, trace, plan }: { id: string } & ({ trace: TracePage; plan?
   return (
     <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)}
       menu={<More id={id} trace={trace} />}
-      actions={<>{trace.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}{trace.task && <ButtonLink render={<Go {...toOf({ is: "run", id: trace.task })} />}>Open run</ButtonLink>}</>}>
+      actions={<>{trace.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}{trace.task && <ButtonLink render={<Go {...toOf({ is: "run", id: trace.task, trace: trace.id })} />}>Open run</ButtonLink>}</>}>
       <span className={css.facts}>
         {says && <span>{says}</span>}
         <time>{Date.now() - trace.at < 86_400_000 ? say.clock(trace.at, "second") : say.at(trace.at, "full")}</time>

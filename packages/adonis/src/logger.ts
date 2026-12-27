@@ -2,8 +2,8 @@ import { hostname } from 'node:os'
 import { initLogger, type DrainContext, type WideEvent } from 'evlog'
 import { createOTLPDrain, type OTLPConfig } from 'evlog/otlp'
 import { createDrainPipeline, type PipelineDrainFn } from 'evlog/pipeline'
-import { formatEventSummary, getRedactConfig, redactEvent } from 'evlog/toolkit'
-import { briefly, sendInParts, unseen, writeBigints } from '@vigiejs/sdk/app'
+import { formatEventSummary, getRedactConfig, redactEvent, resolveRedactConfig } from 'evlog/toolkit'
+import { briefly, hideValues, secretAddresses, sendInParts, unseen, writeBigints } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './define_config.js'
 import { joined } from './runs.js'
 
@@ -27,6 +27,12 @@ export function sendUnprinted(fields: Record<string, unknown>) {
   unprinted?.({ event: (redact ? redactEvent(event, redact) : event) as WideEvent })
 }
 
+/** What an error says in a trace, masked as it is in an event. */
+export function maskError(text: string) {
+  const redact = getRedactConfig() ?? resolveRedactConfig(true)
+  return redact ? (redactEvent({ error: { name: 'Error', message: text } }, redact) as { error: { message: string } }).error.message : text
+}
+
 /** The line a person reads in the log list: the app's own message, else "GET /users 200 in 12ms". */
 function summary(event: WideEvent) {
   if (typeof event.message === 'string' && event.message.trim()) return event.message
@@ -37,8 +43,6 @@ function summary(event: WideEvent) {
   }
   return formatEventSummary(event) || (typeof event.operation === 'string' ? event.operation : String(event.service ?? ''))
 }
-
-const escape = (path: string) => path.replace(/^\/|\/\*?$/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function initVigie(config: VigieConfig) {
   const production = config.environment === 'production'
@@ -58,7 +62,7 @@ export function initVigie(config: VigieConfig) {
         }))),
       ))
     : undefined
-  const secretPaths = config.secretPaths?.length ? [new RegExp(`(?<=\\/(?:${config.secretPaths.map(escape).join('|')})\\/)(?!:)[^/?#\\s]+`, 'g')] : []
+  secretAddresses({ paths: config.secretPaths, names: config.secretQuery })
   where = { service: config.service, environment: config.environment, ...(config.version ? { version: config.version } : {}) }
   unprinted = drain
   initLogger({
@@ -68,7 +72,7 @@ export function initVigie(config: VigieConfig) {
     // In production what goes to Vigie is not printed too: the host would keep every line a second time.
     silent: Boolean(drain) && !pretty,
     // Vigie masks secrets again at ingest. Masking here too means they never leave the app.
-    redact: { paths: [], patterns: secretPaths, transform: (event: WideEvent) => writeBigints(event) } as never,
+    redact: { paths: [], patterns: [], transform: (event: WideEvent) => (writeBigints(event), hideValues(event)) } as never,
     ...(drain ? { drain: (ctx: DrainContext) => void (joined(ctx.event) || drain({ ...ctx, event: { ...ctx.event, message: summary(ctx.event) } })) } : {}),
   })
 }

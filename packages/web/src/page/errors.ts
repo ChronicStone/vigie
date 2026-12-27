@@ -1,5 +1,5 @@
 import { cleaned, cleanedStack } from "../known.ts";
-import { fileOf, placeOf } from "./look.ts";
+import { fileOf } from "./look.ts";
 import { type Fields } from "./send.ts";
 
 /**
@@ -16,7 +16,7 @@ const GONE = /dynamically imported module|importing a module script failed|not a
 const lastEmpty = () =>
   (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).findLast(({ name, transferSize, decodedBodySize }) => /\.m?js(\?|$)/.test(name) && !transferSize && !decodedBodySize)?.name ?? "";
 
-export function watchErrors({ seen, report, mismatch, assets, errors, quiet }: { seen: WeakSet<object>; report: (fields: Fields) => void; mismatch: (where?: string) => void; assets: boolean; errors: boolean; /** What was only turned on for Vigie is not for the console. */ quiet: boolean }) {
+export function watchErrors({ seen, report, assets, errors }: { seen: WeakSet<object>; report: (fields: Fields) => void; assets: boolean; errors: boolean }) {
   const alike: Record<string, number> = {};
 
   /**
@@ -53,30 +53,9 @@ export function watchErrors({ seen, report, mismatch, assets, errors, quiet }: {
     report({ operation: "page.failed", level: "error", message: `${name}: ${message}`, error: { name, message, stack: stack || undefined }, "exception.mechanism": how, "exception.handled": how === "caught", ...extra });
   }
 
-  addEventListener(
-    "error",
-    (event) => {
-      const { target } = event;
-      if (target instanceof Element) return lost((target as HTMLScriptElement).src || (target as HTMLLinkElement).href, target.localName === "link" ? "css" : target.localName);
-      broke(event.error ?? event.message, "uncaught");
-    },
-    true,
-  );
-  addEventListener("unhandledrejection", ({ reason }) => broke(reason, "unhandled promise"));
-  const { error, warn } = console;
-  console.error = function (...said) {
-    const thrown = said.find((one) => one instanceof Error);
-    if (thrown) broke(thrown, "caught");
-    else if (String(said[0]).startsWith("Hydration completed")) mismatch();
-    return error.apply(this, said);
-  };
-  // Vue names the element, and quotes both texts, which stay here.
-  console.warn = function (...said) {
-    if (/^\[Vue warn\]: Hydration|hydration_mismatch/.test(String(said[0]))) {
-      mismatch(placeOf(said.find((one) => one instanceof Node)));
-      if (quiet) return;
-    }
-    return warn.apply(this, said);
-  };
-  return broke;
+  function heard({ target, error, message }: ErrorEvent) {
+    if (target instanceof Element) lost((target as HTMLScriptElement).src || (target as HTMLLinkElement).href, target.localName === "link" ? "css" : target.localName);
+    else broke(error ?? message, "uncaught");
+  }
+  return { broke, heard };
 }

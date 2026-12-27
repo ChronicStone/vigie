@@ -1,6 +1,7 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
 import { collect } from "./collected.ts";
 import { type CallAnswer, type CallJson, type Problem } from "./json/index.ts";
+import { say } from "./say.ts";
 import { wantedOf, type Wanted } from "./send.ts";
 
 export { NOTHING, pick, refusedBy, type Wanted } from "./send.ts";
@@ -11,6 +12,9 @@ export { KIND } from "./things.ts";
 export { acted, delivered, ranOut, received, standsLike, switched, TURN, type Turn, type Turned, type ClockNow, type DeliveryNow, type InboxNow, type KindNow, type SwitchNow } from "./outbox.ts";
 export { actFor, canPress, PRESS, type Press, type PressAct, type Pressed, type Presses } from "./press.ts";
 export { briefly, quietly, unseen, writeBigints } from "./quietly.ts";
+export { secretAddresses } from "./addresses.ts";
+export { hideInSpan, hideValues, withoutValues } from "./queries.ts";
+export { batchOptions, followErrors } from "./refusals.ts";
 export { carrier, closed, connectApp, type Emit, opened } from "./adapter.ts";
 export { exportInParts, sendInParts } from "./in-parts.ts";
 export { type Started } from "./start.ts";
@@ -53,7 +57,7 @@ export async function reading(definitions: NonNullable<Answers["definitions"]>):
  * a `load` or a button of your definitions, or something the adapter does and the app allows.
  */
 export function answering({ key, environment, definitions = () => [], own = {}, patience = 10_000, now = Date.now }: Answers) {
-  const trusted = key ? publicKey(key) : undefined;
+  const trusted = key ? keyOf(key) : undefined;
   const heard = new Map<string, number>();
   let code: Promise<ReadonlyMap<string, Function>> | undefined;
   const refuse = (status: number, says: string): Answered => ({ status, body: { ok: false, says } });
@@ -168,6 +172,15 @@ function within<T>(ms: number, run: () => Promise<T>): Promise<T> {
   return Promise.race([run(), late]).finally(() => clearTimeout(timer));
 }
 
+/** A key that is none must not keep the app from starting: nobody is answered then. */
+function keyOf(key: string) {
+  try {
+    return publicKey(key);
+  } catch (error) {
+    say(`This app does not answer Vigie. ${(error as Error).message}`, "error");
+    return undefined;
+  }
+}
 /** "vp_" and the 32 bytes of an Ed25519 key. */
 function publicKey(key: string): KeyObject {
   const bytes = Buffer.from(key.replace(/^vp_/, ""), "base64url");

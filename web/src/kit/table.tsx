@@ -21,7 +21,7 @@ type Layout = {
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
   /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
-  waits?: "name" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
+  waits?: "name" | "pair" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
 };
 const features = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), columnMeta: metaHelper<Layout>() });
 type Features = typeof features;
@@ -50,7 +50,7 @@ export interface TableHandle { focus: () => void; /** Back to the first row. */ 
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, most, tall = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, most, tall = false, pair = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -73,6 +73,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   most?: number;
   /** Rows of 44 px, when they hold a drawing. */
   tall?: boolean;
+  /** Its first cell says two things of each row, one under the other. */
+  pair?: boolean;
   /** Rows of 26 px without rules between them, for lines that are read one after the other: logs. */
   dense?: boolean;
   /** As tall as its rows, for a short list in a block. Otherwise it fills its container and scrolls. */
@@ -126,7 +128,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? (two ? heights.pair : heights.dense) : two ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const height = useSyncExternalStore(watchTouch, dense ? (two ? heights.pair : heights.dense) : two || pair ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
   const above = bare ? 0 : headed;
@@ -222,7 +224,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
   const isPicking = picks !== undefined && picks.picked.size > 0;
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setReached(null)} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setReached(null)} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} style={tracks}>
           {heads.map((head, column) => {
@@ -374,6 +376,7 @@ function Loading({ lines, groups = [], columns, tracks, still = false, acting = 
 /** `n` only makes two rows differ, the same way every time. */
 function placeOf(waits: NonNullable<Layout["waits"]>, n: number) {
   if (waits === "nothing") return null;
+  if (waits === "pair") return <span className={css.pair}><Hole w={150 + (n % 90)} /><Hole w={90 + (n % 60)} /></span>;
   if (waits === "bar") return <Hole w="100%" as="bar" />;
   if (waits === "figure") return <Hole w={40} />;
   if (waits === "compared") return <ComparedToCome />;

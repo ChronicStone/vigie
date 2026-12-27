@@ -215,6 +215,12 @@ One word per thing, the same in the menu, the address, the code, the command lin
 | One word per thing | Process, flow and funnel were one thing with three names, and three pages | `test/unit/words.ts` | `words.test` reads every string |
 | Figures, lengths, dates and "one or many" are written one way | "41.3%" and "41 %" on one screen are two sources | `lib/say.ts` | `say.test`. `kit-only`: format, plural |
 | An empty place says what would be there, and gives the line to copy | A bare "No data" is the first thing a newcomer sees | `Empty`, `Nothing`, `None` | `little-to-say.e2e` |
+| A page that is empty goes dark, and one thing is lit in the middle of what is seen of it: what is missing drawn on a board of squares, its words, one way out | A small box at the top left of a bright skeleton looked like something that broke. It was in the middle of the window, menu included, not of the page | `Empty`, `PixelBoard`, `--k-veil` | `little-to-say.e2e`: the middle, at 1440 and 375 |
+| What is said is what is missing first: "No site connected", never "No visit yet" when there is no site | Counting the visits of a site that was never connected means nothing | `notConnected` | `little-to-say.e2e` |
+| A search that finds nothing keeps the page lit, and draws nothing | It comes and goes while somebody types | `Unmatched`, `quiet` | `little-to-say.e2e` |
+| A line of an issue says what broke, then under it where, and at its end when it was last there | "Tasks.run, 0" said none of the three, and every row looked like the next | `IssueLine`, `titleOf` | `issues.test`, `issue-columns.test` |
+| Nothing happened in this period: no bars and no 0 | Thirty empty charts with thirty zeros hid the four that count | `IssueLine` | By eye |
+| A page is about one thing, and says which. Its neighbours stand beside it, and one of them is lit | 200 runs shown as 200 tries: nobody knew if they were in a run or over all of them | `RoundsBlock`, `roundsOf` | `rounds.test` |
 | An error says what failed and offers the next try | "Something went wrong" helps nobody | `Failed`, `Answer`, `shell/failed.tsx` | `little-to-say.e2e` |
 | A copy given to somebody has the page as it was, and nothing that leads nowhere | They have no account here | `StillIssue`, `StillTrace`, `StillSheet` | `snapshots.test`: without what is ours |
 

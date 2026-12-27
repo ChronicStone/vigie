@@ -1,4 +1,4 @@
-import { shapeOf } from "../known.ts";
+import { pageAt, shapeOf } from "../known.ts";
 import { type PageOptions } from "../page/options.ts";
 import { readStacks } from "../server/request.ts";
 import { open } from "../server/send.ts";
@@ -23,11 +23,13 @@ const NEXT: Reading = {
   request(span) {
     if (typeOf(span) !== "BaseServer.handleRequest") return undefined;
     const { attributes: a, root } = span;
-    const route = a["next.route"] ?? a["http.route"];
+    const known = a["next.route"] ?? a["http.route"];
+    const path = String(a["http.target"] ?? "/").replace(/[?#].*$/, "");
+    const route = known && pageAt(String(known), path);
     const status = Number(a["http.status_code"]) || 200;
     const isPage = root.seen.has("render");
     return {
-      method: a["http.method"], status, "route.pattern": route, path: shapeOf(String(a["http.target"] ?? "/").replace(/[?#].*$/, "")),
+      method: a["http.method"], status, "route.pattern": route, path: route === known ? shapeOf(path) : route,
       // Next has pages that it made before, and answers them without a render.
       "ssr.cache": !isPage && !root.seen.has("route handler") && route && status < 300 ? "hit" : undefined,
       "ssr.navigation": a["next.rsc"] || undefined,

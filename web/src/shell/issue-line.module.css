@@ -1,0 +1,10 @@
+/* What broke, and under it where. The words give way before the tag and the service that tells it from its twin. */
+.issue { display: grid; gap: 2px; min-width: 0; }
+.what, .where { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+.what > b { overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.where { gap: 8px; }
+.where > :nth-child(2) { min-width: 0; overflow: hidden; }
+.where > small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
+/* How often in this period, and when it was last there. */
+.seen { display: grid; gap: 2px; justify-items: end; color: var(--k-muted); font-size: var(--k-text-small); }
+.seen > b { order: -1; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }

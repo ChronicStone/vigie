@@ -18,7 +18,7 @@ type IsAny<T> = 0 extends 1 & T ? true : false;
 type Always = { readonly user: Ref<string>; readonly trace: Ref<string>; readonly service: Ref<string>; readonly release: Ref<string>; readonly duration: Ref<number>; readonly outcome: Ref<string> };
 type Shown<F> = { readonly [K in keyof F]-?: Ref<NonNullable<InputOf<F[K]>>> };
 export type EventIt<F> = Flat<Omit<Always, keyof F> & Shown<F>>;
-export type JobIt<P, F = {}> = Flat<Omit<Always & { /** What it was given. Only what is named here leaves your app. */ readonly payload: Refs<unknown extends P ? any : P>; readonly id: Ref<string>; readonly attempt: Ref<number>; readonly waited: Ref<number>; readonly reason: Ref<string> }, keyof F> & Shown<F>>;
+export type JobIt<P, F = {}> = Flat<Omit<Always & { /** What it was given. Only what is named here leaves your app. */ readonly payload: Refs<unknown extends P ? any : P>; readonly id: Ref<string>; /** The id of what it is about, when it was sent with one, as an outbox does: an order, an invoice. */ readonly subject: Ref<string>; /** What makes it one job and no other. */ readonly key: Ref<string>; readonly attempt: Ref<number>; readonly waited: Ref<number>; readonly reason: Ref<string> }, keyof F> & Shown<F>>;
 export type RouteIt<P, F = {}> = Flat<Omit<Always & { readonly params: Refs<unknown extends P ? any : P>; readonly method: Ref<string>; readonly path: Ref<string>; readonly status: Ref<number> }, keyof F> & Shown<F>>;
 export type ErrorIt<E> = { readonly error: Refs<Omit<E, "stack" | "cause">>; readonly user: Ref<string>; readonly trace: Ref<string>; readonly service: Ref<string>; readonly release: Ref<string> };
 

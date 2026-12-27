@@ -124,7 +124,13 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   }, [page, narrow]);
   const more = menu === "waits" ? <Hole w="var(--k-control)" as="control" /> : menu;
   // A long name takes two lines, and what is under the header must not move when it comes.
-  useEffect(() => { if (name !== undefined) { keepTime(`object ${kind}`, called.current!.offsetHeight); keepTime(wide, called.current!.firstElementChild!.clientWidth); } });
+  useEffect(() => {
+    if (name === undefined) return;
+    const keep = () => { if (called.current) { keepTime(`object ${kind}`, called.current.offsetHeight); keepTime(wide, called.current.firstElementChild!.clientWidth); } };
+    keep();
+    // Its letters may still be those of the system, which are not as wide.
+    if (document.fonts.status === "loading") void document.fonts.ready.then(keep);
+  });
   return (
     <header data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
       <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />

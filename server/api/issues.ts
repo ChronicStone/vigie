@@ -53,12 +53,21 @@ async function tellerOf(params: Record<string, string | string[] | number>) {
 
 export const workOf = (entry: string) => entry.replace(/^task /, "");
 const kindOf = (entry: string) => (entry.startsWith("task ") ? "queue" : entry.startsWith("/") ? "browser" : "service") as "queue" | "service" | "browser";
-/** What it says is its name. The name of the class says more only when there is no message. */
-export function titleOf({ name, message }: Pick<IssueDb, "name" | "message">) {
+/** `tasks.run`, `webhooks.deliveries.deliver`: the operation that failed, which is where it broke and not what broke. */
+const OPERATION = /^[a-z][\w-]*(?:\.[\w-]+)+$/;
+/** `test-center-account-mismatch`: words that code joined. */
+const JOINED = /^[a-z][a-z\d]*(?:-[a-z\d]+)+$/;
+/** Words begin with a capital. `getaddrinfo ENOTFOUND` and `orderId is missing` begin with code, which is written as it is. */
+const asTitle = (text: string) => (/^[a-z]+(?=[ ,:]|$)(?! E[A-Z]{3})/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text).slice(0, 200);
+/** What it says is its name. The name of the class says more when there is no message, or when the message only says what was running: then the reason that the app gave goes with it. */
+export function titleOf({ name, message, why = null }: Pick<IssueDb, "name" | "message"> & { why?: string | null }) {
   const first = (message.trim().split("\n")[0] ?? "").replace(/\.$/, "");
-  const title = first || name;
-  return title.charAt(0).toUpperCase() + title.slice(1, 200);
+  if (first && !OPERATION.test(first)) return asTitle(first);
+  if (!name || /^(?:Error|Exception)$/.test(name)) return asTitle(why ? sentenceOf(why) : first || name);
+  const code = JOINED.test(name) ? asTitle(name.replaceAll("-", " ")) : name;
+  return (first && why ? `${code}: ${sentenceOf(why)}` : code).slice(0, 200);
 }
+const sentenceOf = (text: string) => (/^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim()).replace(/\.$/, "").replace(/\s+/g, " ");
 
 /** Five or more in the last sixth of the period, and three times more often than before it. */
 export function isGrowing(bars: readonly number[]) {

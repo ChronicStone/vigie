@@ -16,6 +16,8 @@ import { type Base, honoOnBun, honoOnNode } from "./hono.ts";
 import { exportInParts } from "./in-parts.ts";
 import { giveWay, isFollowed, isOurs } from "./place.ts";
 import { briefly } from "./quietly.ts";
+import { batchOptions, followErrors } from "./refusals.ts";
+import { followLines } from "./refused-lines.ts";
 import { refused, say, surround } from "./runtime.ts";
 import { type Api, followBun, followFastify } from "./servers.ts";
 import { start } from "./start.ts";
@@ -66,6 +68,7 @@ type Loaded = {
   auto: { getNodeAutoInstrumentations(options: object): Instrumentation[] };
   resources: { resourceFromAttributes(attributes: object): unknown };
   metrics: { PeriodicExportingMetricReader: new (options: object) => unknown; MeterProvider: new (options: object) => Provider };
+  spans: { BatchSpanProcessor: new (options: object) => unknown };
   logs: { BatchLogRecordProcessor: new (options: object) => unknown; LoggerProvider: new (options: object) => Provider };
   toLogs: { OTLPLogExporter: new (options: object) => Exporter };
   toMetrics: { OTLPMetricExporter: new (options: object) => unknown };
@@ -91,12 +94,19 @@ function openTelemetry(): Loaded & { hook: string } | undefined {
     node: own("@opentelemetry/sdk-node"),
     resources: sdk("@opentelemetry/resources"),
     metrics: sdk("@opentelemetry/sdk-metrics"),
+    spans: sdk("@opentelemetry/sdk-trace"),
     logs: sdk("@opentelemetry/sdk-logs"),
     toLogs: sdk("@opentelemetry/exporter-logs-otlp-proto"),
     toMetrics: sdk("@opentelemetry/exporter-metrics-otlp-proto"),
     toTraces: sdk("@opentelemetry/exporter-trace-otlp-proto"),
     hook: own.resolve("@opentelemetry/instrumentation"),
   };
+}
+
+/** Express, Fastify and Koa answer an error with one of these. */
+function statusOf(error: unknown) {
+  const { status, statusCode } = error as { status?: unknown; statusCode?: unknown };
+  return status ?? statusCode;
 }
 
 /** What the global of OpenTelemetry gives once our SDK is in it. */
@@ -113,7 +123,7 @@ function follow(url: string, resource: object): Provider | undefined {
     say(`${FOLLOWS} does not load with the OpenTelemetry that this app has, so no request is sent: ${error instanceof Error ? error.message : String(error)}. npm ls @opentelemetry/api says which are there.`);
   }
   if (!loaded) return undefined;
-  const { api, instrumentation, node, auto, resources, metrics, logs, toLogs, toMetrics, toTraces, hook } = loaded;
+  const { api, instrumentation, node, auto, resources, metrics, spans, logs, toLogs, toMetrics, toTraces, hook } = loaded;
   const headers = env.VIGIE_KEY ? { authorization: `Bearer ${env.VIGIE_KEY}` } : undefined;
   const traces = exportInParts(new toTraces.OTLPTraceExporter({ url: `${url}/otlp/v1/traces`, headers }));
   const send = traces.export.bind(traces);
@@ -157,15 +167,19 @@ function follow(url: string, resource: object): Provider | undefined {
     say(BESIDE);
     const [meters, loggers] = [new metrics.MeterProvider({ resource: about, readers: metricReaders }), new logs.LoggerProvider({ resource: about, processors: logRecordProcessors })];
     stopFollowing(instrumentations, { metrics: meters, logs: loggers });
+    followLines(statusOf, loggers as never);
     return { shutdown: () => Promise.all([meters.shutdown(), loggers.shutdown()]).then(() => {}) };
   }
   if (!process.versions.bun) {
     instrumentations.push(honoOnNode(instrumentation.InstrumentationBase, api));
     followImports(instrumentations, hook);
   }
-  const sdk = new node.NodeSDK({ resource: about, traceExporter: traces, metricReaders, logRecordProcessors, instrumentations });
+  // An answer from 400 to 499 is between the app and its caller, also where Express, Fastify or a library writes the error down.
+  const errors = followErrors({ statusOf });
+  const sdk = new node.NodeSDK({ resource: about, spanProcessors: [errors, new spans.BatchSpanProcessor({ exporter: traces, ...batchOptions() })], metricReaders, logRecordProcessors, instrumentations });
   sdk.start();
   const ours = given(api);
+  followLines(statusOf, ours.logs as never);
   giveWay(() => {
     say(BESIDE);
     stopFollowing(instrumentations, ours);

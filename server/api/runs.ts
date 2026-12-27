@@ -15,6 +15,8 @@ export const triesOf = () => (registry.catalog.retryLadder?.length ? registry.ca
 export type RunState = "waiting" | "running" | "failed" | "done";
 export type RunLine = {
   id: string;
+  /** The trace it ended with, when another run in the list has the same id: that tells which one it is. */
+  trace?: string;
   kind: string;
   /** What it is about: "order_7781". */
   about: string;
@@ -93,7 +95,7 @@ async function usualOf(scope: Scope) {
   return new Map(rows.map((row) => [row.kind, row.usual]));
 }
 
-type Ended = { id: string; kind: string; key: string; account: string; tries: number; worker: string; at: number; took: number; cause: string };
+type Ended = { id: string; trace: string; kind: string; key: string; account: string; tries: number; worker: string; at: number; took: number; cause: string };
 type Failed = { cause: string; kind: string; message: string; runs: number; first: number; last: number; issue: string; version: string; bars: [number, number][] };
 
 /** Those that ended in this state and match. */
@@ -113,14 +115,15 @@ async function ended({ order = "newest", ...input }: ScopeInput & Filter) {
   const { condition, params: asked } = await endedWhere(input, clock.scope);
   const params = { ...paramsOf(clock), ...asked };
   const [rows, failed] = await Promise.all([
-    query<Ended>(`SELECT TaskId AS id, TaskKind AS kind, LogAttributes['task.key'] AS key, AccountId AS account, toUInt32OrZero(LogAttributes['task.attempt']) AS tries, LogAttributes['workerId'] AS worker, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, DurationMs AS took, ${state === "failed" ? CAUSE : "''"} AS cause FROM logs WHERE ${condition} ORDER BY ${order === "slowest" ? "DurationMs" : "Timestamp"} DESC LIMIT ${PAGE + 1}`, { params }),
+    query<Ended>(`SELECT TaskId AS id, TraceId AS trace, TaskKind AS kind, LogAttributes['task.key'] AS key, AccountId AS account, toUInt32OrZero(LogAttributes['task.attempt']) AS tries, LogAttributes['workerId'] AS worker, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, DurationMs AS took, ${state === "failed" ? CAUSE : "''"} AS cause FROM logs WHERE ${condition} ORDER BY ${order === "slowest" ? "DurationMs" : "Timestamp"} DESC LIMIT ${PAGE + 1}`, { params }),
     state === "failed" && !cause
       ? query<Failed>(`SELECT cause, any(kind) AS kind, argMax(message, at) AS message, sum(n) AS runs, min(first) AS first, max(last) AS last, any(issue) AS issue, argMax(version, at) AS version, groupArray((slot, n)) AS bars FROM (
           SELECT ${CAUSE} AS cause, any(TaskKind) AS kind, any(LogAttributes['error.message']) AS message, ${SLOT("Timestamp")} AS slot, count() AS n, max(Timestamp) AS at, toUnixTimestamp(min(Timestamp)) * 1000 AS first, toUnixTimestamp(max(Timestamp)) * 1000 AS last, any(Fingerprint) AS issue, argMax(ServiceVersion, Timestamp) AS version FROM logs WHERE ${condition} GROUP BY cause, slot) GROUP BY cause ORDER BY runs DESC LIMIT 100`, { params })
       : Promise.resolve([]),
   ]);
+  const same = new Set([...Map.groupBy(rows, ({ id }) => id)].flatMap(([id, { length }]) => (length > 1 ? [id] : [])));
   return {
-    rows: rows.slice(0, PAGE).map((run): RunLine => ({ id: run.id, kind: run.kind, about: aboutOf(run.key), customer: accountName(run.account), tries: run.tries, worker: run.worker, at: run.at, next: 0, took: run.took, usual: 0, held: false, later: false, behind: "", cause: run.cause })),
+    rows: rows.slice(0, PAGE).map((run): RunLine => ({ id: run.id, ...(run.trace && same.has(run.id) && { trace: run.trace }), kind: run.kind, about: aboutOf(run.key), customer: accountName(run.account), tries: run.tries, worker: run.worker, at: run.at, next: 0, took: run.took, usual: 0, held: false, later: false, behind: "", cause: run.cause })),
     more: rows.length > PAGE,
     all: Math.max(rows.length, failed.reduce((sum, one) => sum + one.runs, 0)),
     causes: await withVerdicts(clock, failed),

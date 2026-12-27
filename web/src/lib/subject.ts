@@ -3,7 +3,9 @@ export type Subject =
   | { is: "route"; method: string; route: string }
   | { is: "job" | "service" | "provider" | "release" | "worker" | "table"; name: string }
   | { is: "query"; hash: string; name?: string }
-  | { is: "run" | "trace" | "issue" | "alert" | "incident" | "trigger" | "approval" | "event" | "dashboard" | "flow"; id: string; name?: string }
+  /** `trace`: which one, of a job whose runs all have the same id. */
+  | { is: "run"; id: string; trace?: string; name?: string }
+  | { is: "trace" | "issue" | "alert" | "incident" | "trigger" | "approval" | "event" | "dashboard" | "flow"; id: string; name?: string }
   /** One of those that go through a flow, that the project does not describe. */
   | { is: "road"; flow: string; id: string; name?: string }
   | { is: "account" | "person"; id: string; name?: string }
@@ -21,7 +23,7 @@ export function toOf(of: Subject): Address {
   switch (of.is) {
     case "route": return { to: "/services/routes/one", search: { method: of.method, route: of.route } };
     case "job": return { to: `/jobs/kinds/${part(of.name)}` };
-    case "run": return { to: `/jobs/runs/${part(of.id)}` };
+    case "run": return { to: `/jobs/runs/${part(of.id)}`, ...(of.trace && { search: { run: of.trace } }) };
     case "worker": return { to: "/jobs/workers", search: { w: of.name } };
     case "service": return { to: `/services/list/${part(of.name)}` };
     case "provider": return { to: `/services/providers/${part(of.name)}` };

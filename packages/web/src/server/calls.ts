@@ -1,7 +1,7 @@
 import { shapeOf } from "../known.ts";
 import { type Answering, hex, inside, isFollowed, now, once, rootOf, tellStage } from "./request.ts";
 import { builtin } from "./runtime.ts";
-import { sender } from "./send.ts";
+import { joins, sender } from "./send.ts";
 
 /** What undici says of each call of `fetch`, in Node. */
 type Asked = { origin: string | URL; path: string; method: string; headers: string | string[]; addHeader(name: string, value: string): void };
@@ -21,7 +21,9 @@ export function listenToCalls() {
     // A proxy sends on what it was sent. What anyone else wrote is of someone who follows calls already.
     if (said && said[1] !== `${one.trace}-${rootOf(one).parent}`) return;
     const header = `00-${one.trace}-${span}-01`;
-    if (!said) request.addHeader("traceparent", header);
+    if (!said) {
+      if (joins(request.origin, one.host)) request.addHeader("traceparent", header);
+    }
     else if (typeof request.headers === "string") request.headers = request.headers.replace(said[0], header);
     else request.headers = request.headers.map((part) => (part === said[0] ? header : part));
     one.called ??= shapeOf(request.path.replace(/\?.*$/, ""));

@@ -6,7 +6,7 @@ import { askAgain, useFn } from "@web/lib/api.ts";
 import { clock } from "@web/lib/clock.ts";
 import { Go, useStep } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { envLabel, useScope } from "@web/lib/scope.ts";
+import { notConnected, useScope } from "@web/lib/scope.ts";
 import { Button, ButtonLink, CopyLine, Empty, type Kind, type Shape } from "../kit/index.ts";
 
 const [HALF, DAY] = [30 * 60_000, 86_400_000];
@@ -63,7 +63,9 @@ export function Nothing({ one, part, entity, kind, code, calm, shape, waiting = 
   if (calm && last) return <Empty {...said} note={`Nothing came since ${since(last)}`}>{calm}</Empty>;
   if (isHere) return <Empty {...said}>{`${none} in this period`}</Empty>;
   if (last) return <Empty {...said} note={`Last one ${since(last)}`} action={<Button onClick={() => step({ range: undefined, from: last - HALF, to: last + HALF })}>{`Go to ${since(last)}`}</Button>}>{`${none} in this period`}</Empty>;
-  return <Empty {...said} action={sends && code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} from ${envLabel(env)} yet`}</Empty>;
+  // Nothing at all comes from here: what is missing is the app, not its first visit or its first line.
+  if (!sends) return <Empty {...said} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{notConnected("app", env)}</Empty>;
+  return <Empty {...said} action={code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} yet`}</Empty>;
 }
 
 /** An app sends "order.id" by setting it where it works. */

@@ -47,7 +47,7 @@ function Whole({ id, row, event, plan, words, onField, onAround, onClose }: { id
             </Menu>}
             {onClose && <IconButton kind="quiet" icon="close" label="Close" onClick={onClose} />}
           </>}
-          footer={event?.taskId ? <ButtonLink render={<Go {...toOf({ is: "run", id: event.taskId })} />}>Open run</ButtonLink> : !event && plan.run ? <Hole w={82} as="control" /> : undefined}>
+          footer={event?.taskId ? <ButtonLink render={<Go {...toOf({ is: "run", id: event.taskId, trace: event.traceId })} />}>Open run</ButtonLink> : !event && plan.run ? <Hole w={82} as="control" /> : undefined}>
           <Pad>{one ? <Said words={words}>{one.body}</Said> : <Hole w="80%" />}</Pad>
         </Block>
       ),

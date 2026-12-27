@@ -6,6 +6,7 @@ import { CALL_PATH, closed, isOurs, quietly, refusedBy } from '@vigiejs/sdk/app'
 import { bodyOf, errorOf, isKnown, paramsOf, type answersOf } from './definitions.js'
 import { executionStorage, getActiveTraceContext, requestSpan } from './execution.js'
 import { moduleOf } from './module_of.js'
+import { statusOf } from './status.js'
 
 declare module '@adonisjs/core/http' {
   interface HttpContext {
@@ -23,7 +24,6 @@ const integration = defineFrameworkIntegration<HttpContext>({
   storage: executionStorage,
 })
 
-const statusOf = (error: unknown, fallback: number) => (error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : fallback)
 const reasonOf = (error: unknown, status: number) => {
   if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)) return error.code
   return `HTTP_${status}`
@@ -81,13 +81,14 @@ export default class VigieMiddleware {
       const body = ctx.route && bodyOf(names, ctx.request.body())
       if (error && status >= 500) logger.error(error instanceof Error ? error : new Error(String(error)))
       const refused = refusedBy(error)
-      // An answer to the caller is not a failure of the app: it has a name only when the definitions speak of it.
-      const said = error instanceof Error ? { ...(status < 500 ? { message: error.message, ...(refused ? { messages: refused } : {}) } : {}), ...(isKnown(error) ? { name: error.name } : {}), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) } : undefined
+      // An answer to the caller is not a failure of the app: it has a name only when the definitions speak of it. What it says
+      // to that caller stays between them: it may name somebody else, or repeat a piece of what they sent.
+      const said = error instanceof Error ? { ...(status < 500 && refused ? { messages: refused } : {}), ...(isKnown(error) ? { name: error.name } : {}), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) } : undefined
       logger.set({
         status,
         durationMs: Math.round(performance.now() - started),
-        ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, operation: ctx.route.name ?? `${ctx.request.method()} ${ctx.route.pattern}` } : {}),
-        ...(said ? { error: said } : {}),
+        ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, ...(typeof event.operation === 'string' ? {} : { operation: ctx.route.name ?? `${ctx.request.method()} ${ctx.route.pattern}` }) } : {}),
+        ...(said && Object.keys(said).length ? { error: said } : {}),
         ...(typeof event.outcome === 'string' ? {} : { outcome: gone ? 'aborted' : status === 401 || status === 403 ? 'denied' : status >= 400 ? 'failed' : 'succeeded' }),
         ...(status >= 400 && typeof event.reason !== 'string' ? { reason: gone ? 'CLIENT_ABORTED' : reasonOf(error, status) } : {}),
         ...(userId(ctx) && !event.user ? { user: { id: userId(ctx) } } : {}),
@@ -98,8 +99,8 @@ export default class VigieMiddleware {
     try {
       await runWith(next)
     } catch (error) {
-      quietly(() => close(error, statusOf(error, 500)))
-      await quietly(() => finish({ error: error instanceof Error ? error : new Error(String(error)) }))
+      const status = quietly(() => close(error, statusOf(error) ?? 500)) ?? statusOf(error) ?? 500
+      await quietly(() => finish(status < 500 ? { status } : { error: error instanceof Error ? error : new Error(String(error)) }))
       throw error
     }
     const status = quietly(() => close(thrown.get(ctx), ctx.response.getStatus())) ?? ctx.response.getStatus()

@@ -1,5 +1,5 @@
 // @ts-expect-error made by the module, in the build of the app
-import options from "#vigie";
+import options from "#vigie-server";
 import { listenToCalls } from "../server/calls.ts";
 import { listenToNode } from "../server/node.ts";
 import { listenToNuxt } from "../server/nuxt.ts";
@@ -15,6 +15,8 @@ const PAGES = "/**";
 
 /** Of Nitro: before its first request. */
 export default function vigie(nitro: Nitro) {
+  // It draws pages in a build, for a server that is not there yet: nobody asked for them.
+  if ((import.meta as { prerender?: boolean }).prerender) return;
   open(options);
   listenToNode();
   listenToCalls();

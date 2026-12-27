@@ -2,13 +2,16 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type PageOptions } from "../page/options.ts";
+import { isNear } from "../server/near.ts";
 
 /** Every one has a default. `url` and the keys are better in the environment: `VIGIE_URL`, `VIGIE_BROWSER_KEY`. */
 export type Options = Partial<Omit<PageOptions, "build">> & {
   /** Do not send the source maps of a build, or do not touch how they are made. */
   maps?: boolean;
+  /** False for a page that runs no script of its own HTML. What has to be there before the app is then in the files of the app. */
+  inline?: boolean;
 };
-export type Settings = Omit<PageOptions, "url"> & { url?: string; /** May send source maps. Never in the page. */ token?: string; maps: boolean };
+export type Settings = Omit<PageOptions, "url"> & { url?: string; /** May send source maps. Never in the page. */ token?: string; maps: boolean; inline: boolean };
 type Env = Record<string, string | undefined>;
 
 /** The commit, as the builders say it. A release in Vigie is one text, so the server should say the same. */
@@ -32,12 +35,13 @@ export function packageOf(root: string): { name?: string; version?: string; depe
 
 export function settingsOf(options: Options, env: Env, { root, mode }: { root: string; mode: string }): Settings {
   const { name, version } = packageOf(root);
-  const { url = env.VIGIE_URL, key = env.VIGIE_BROWSER_KEY, maps = true, ...rest } = options;
+  const { url = env.VIGIE_URL, key = env.VIGIE_BROWSER_KEY, maps = true, inline = true, ...rest } = options;
   return {
     ...rest,
     url: url?.replace(/\/$/, "") || undefined,
     key,
     maps,
+    inline,
     token: env.VIGIE_DEPLOY_TOKEN || undefined,
     service: options.service ?? env.VIGIE_SERVICE ?? name?.replace(/^@[^/]+\//, "") ?? "web",
     release: options.release ?? env.VIGIE_RELEASE ?? env.APP_VERSION ?? COMMITS.map((commit) => env[commit]).find(Boolean) ?? commitOf(root) ?? version,
@@ -64,5 +68,9 @@ export async function findLocal(): Promise<string | undefined> {
 /** Vigie takes source maps from who has a token. The one of this machine asks for none, and for no key: with one, it is a server that only looks near. */
 export const takesMaps = ({ url, key, token, maps }: Settings) => maps && Boolean(url && (token || !key && /^https?:\/\/(localhost|127\.0\.0\.1)[:/]?/.test(url)));
 
+/** A Vigie on a server refuses a page without a key, at each load. One that runs near asks for none. */
+export const pagesSend = ({ url, key }: { url?: string; key?: string }) => Boolean(url && (key || isNear(url)));
+export const KEYLESS = "no VIGIE_BROWSER_KEY, so the pages send nothing";
+
 /** What the page may know. The token stays here. */
-export const pageOptions = ({ token: _, maps: __, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });
+export const pageOptions = ({ token: _, maps: __, inline: ___, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });

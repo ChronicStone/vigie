@@ -13,6 +13,7 @@ import { heartbeats } from "./heartbeats.ts";
 import { HttpError, dt, scopeOf, scopeParams } from "./http.ts";
 import { workerLife } from "./open-runs.ts";
 import { projectHere } from "./place.ts";
+import { BEGINS, GAVE_UP, OF_ID, SETTLES } from "./queues.ts";
 import { switchesAt, switchedOf } from "./switches.ts";
 import { standsIn } from "../state/stands.ts";
 
@@ -83,14 +84,18 @@ export function plans(env: string): Planned[] {
   return [...new Map([...shipped, ...outbox, ...applied].map((one) => [one.kind, one])).values()];
 }
 
+/** The tries, each with the run it is of: a schedule may be one row of the app, with one id for years. */
+const tries = (these: string) => `SELECT *, sum(begins) OVER (PARTITION BY kind, id ORDER BY ended ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS round FROM (SELECT TaskKind AS kind, TaskId AS id, Timestamp AS ended, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - toInt64(DurationMs) AS began, DurationMs AS took, Outcome AS how, ${SETTLES} AS settled, ${GAVE_UP} AS failed, LogAttributes['workerId'] AS worker, ${BEGINS} AS begins
+  FROM logs WHERE Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Kind = 'task' AND ${these} ${OF_ID})`;
+
 /** What starts on a clock: when it ran today, when it should have and did not, and when it runs next. */
 export async function scheduleBoard({ env, to, day }: SchedulesInput): Promise<{ now: number; day: number; schedules: Schedule[] }> {
   const all = plans(env);
   const scope = scopeOf({ env, from: day - (DAYS - 1) * DAY, to });
   const params = { ...scopeParams(scope), day: dt(Math.min(day, to - 2 * 60 * MINUTE)), start: Math.floor(scope.from / 1000), kinds: all.map(({ kind }) => kind) };
   const [today, counts, switches] = await Promise.all([
-    query<{ kind: string; runs: [number, string][] }>(`SELECT kind, arraySort(groupArray(tuple(at, outcome))) AS runs FROM (SELECT TaskKind AS kind, TaskId, min(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - toInt64(DurationMs)) AS at, argMax(Outcome, Timestamp) AS outcome FROM logs WHERE Timestamp >= toDateTime64({day:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Kind = 'task' AND TaskKind IN {kinds:Array(String)} GROUP BY kind, TaskId ORDER BY at DESC LIMIT ${MARKS * 2} BY kind) GROUP BY kind`, { params }),
-    query<{ kind: string; slot: number; ran: number; bad: number; last: number }>(`SELECT TaskKind AS kind, intDiv(toUnixTimestamp(Timestamp) - {start:Int64}, 86400) AS slot, uniqExactIf(Run, Settled) AS ran, uniqExactIf(Run, Failed) AS bad, toUnixTimestamp(max(Timestamp)) * 1000 AS last FROM run_events WHERE Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Said = 'ended' AND TaskKind IN {kinds:Array(String)} GROUP BY kind, slot ORDER BY slot`, { params }),
+    query<{ kind: string; runs: [number, string][] }>(`SELECT kind, arraySort(groupArray(tuple(at, outcome))) AS runs FROM (SELECT kind, min(began) AS at, argMax(how, ended) AS outcome FROM (${tries("TaskKind IN {kinds:Array(String)}")}) GROUP BY kind, id, round ORDER BY at DESC LIMIT ${MARKS * 2} BY kind) GROUP BY kind`, { params: { ...params, from: params.day } }),
+    query<{ kind: string; slot: number; ran: number; bad: number; last: number }>(`SELECT kind, intDiv(toUnixTimestamp(at) - {start:Int64}, 86400) AS slot, countIf(over) AS ran, countIf(bad) AS bad, toUnixTimestamp(max(at)) * 1000 AS last FROM (SELECT kind, max(ended) AS at, max(settled) AS over, argMax(failed, ended) AS bad FROM (${tries("TaskKind IN {kinds:Array(String)}")}) GROUP BY kind, id, round) GROUP BY kind, slot ORDER BY slot`, { params }),
     switchesAt(env, to),
   ]);
   const isOff = (flag: string) => switches.some(({ key, on, unavailable }) => key === flag && (!on || unavailable));
@@ -164,7 +169,7 @@ export async function scheduleFile({ env, to, id }: { env: string; to: number; i
   if (!planned) throw new HttpError(404, "This schedule is gone.");
   const scope = scopeOf({ env, from: to - 30 * DAY, to });
   const [rows, life, switched] = await Promise.all([
-    query<{ id: string; at: number; took: number; outcome: string; worker: string }>(`SELECT TaskId AS id, min(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - toInt64(DurationMs)) AS at, argMax(DurationMs, Timestamp) AS took, argMax(Outcome, Timestamp) AS outcome, argMax(LogAttributes['workerId'], Timestamp) AS worker FROM logs WHERE Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Kind = 'task' AND TaskKind = {kind:String} GROUP BY id ORDER BY at DESC LIMIT ${RUNS}`, { params: { ...scopeParams(scope), kind: id } }),
+    query<{ id: string; at: number; took: number; outcome: string; worker: string }>(`SELECT id, min(began) AS at, argMax(took, ended) AS took, argMax(how, ended) AS outcome, argMax(worker, ended) AS worker FROM (${tries("TaskKind = {kind:String}")}) GROUP BY id, round ORDER BY at DESC LIMIT ${RUNS}`, { params: { ...scopeParams(scope), kind: id } }),
     workerLife(scope),
     planned.switch ? switchedOf({ key: planned.switch, env }) : [],
   ]);

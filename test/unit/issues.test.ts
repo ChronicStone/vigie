@@ -32,6 +32,17 @@ test("the message names an issue, the class only when there is none", () => {
   expect(titleOf({ name: "CardDeclinedError", message: "card declined.\nreason: funds" })).toBe("Card declined");
   expect(titleOf({ name: "CardDeclinedError", message: "  " })).toBe("CardDeclinedError");
 });
+test("the operation that was running is where it broke, never what broke", () => {
+  expect(titleOf({ name: "BANK_403", message: "tasks.run" })).toBe("BANK_403");
+  expect(titleOf({ name: "BANK_403", message: "payouts.send", why: "The account is closed. Ask the bank." })).toBe("BANK_403: The account is closed");
+  expect(titleOf({ name: "parcel-account-mismatch", message: "tasks.run" })).toBe("Parcel account mismatch");
+  expect(titleOf({ name: "Error", message: "tasks.run", why: "the queue was closed" })).toBe("The queue was closed");
+  expect(titleOf({ name: "Error", message: "tasks.run" })).toBe("tasks.run");
+});
+test("a title begins with a capital, unless it begins with code", () => {
+  expect(titleOf({ name: "Error", message: "read ECONNRESET" })).toBe("read ECONNRESET");
+  expect(titleOf({ name: "Error", message: "orderId is missing" })).toBe("orderId is missing");
+});
 
 describe("the proof that it is fixed", () => {
   test("no error where some were expected", () => expect(proofOfFix({ before: 0.05, runs: 200, errors: 0, release: "2b7c40" }).state).toBe("fixed"));

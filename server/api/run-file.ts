@@ -1,6 +1,7 @@
 import { saysOf } from "../lib/line-says.ts";
 import type { Doer } from "../access/types.ts";
 import { heldBy, heldSlots } from "../answers/blocked.ts";
+import { paceOf, roundsOf } from "../answers/rounds.ts";
 import { GOES_ON } from "../answers/tries.ts";
 import { registry } from "../extensions/index.ts";
 import { ownWhy } from "../ingest/why.ts";
@@ -8,7 +9,7 @@ import { accountName, appDb, loadPeople, readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { sourceAround } from "../lib/source.ts";
 import { opensRows } from "./app-rows.ts";
-import { actsIn, actWords, isAct } from "./acts.ts";
+import { actsIn, actWords, isAct, putBackIn } from "./acts.ts";
 import { deliveredIn, receivedIn, refusalIn, type Delivered, type Received } from "./deliveries.ts";
 import { HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 import { APPLICATION } from "./place.ts";
@@ -26,20 +27,40 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 
 /** One try of a run. `ended` is 0 while it runs. */
-export type Try = { n: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; delivery: Delivered | null; inbox: Received | null };
+export type Try = { n: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; /** The word it ended with: `RETRY`, `DONE`. */ type: string; delivery: Delivered | null; inbox: Received | null };
 export type RunStep = CallStep & { status: number };
 
 type Said = { event: string; at: number; span: string; trace: string; task: number; outcome: string; took: number; attrs: Record<string, string>; version: string; env: string };
 const SAID = `EventId AS event, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, SpanId AS span, TraceId AS trace, Kind = 'task' AS task, Outcome AS outcome, DurationMs AS took, LogAttributes AS attrs, ServiceVersion AS version, Environment AS env`;
 const MOST = 200;
 
-/** Everything about one run: where it stands, its tries on one clock, what each did, and what it was asked. */
-export async function runFile({ id, env, to }: { id: string; env: string; to: number }, by: Doer) {
+/** One time that a job which keeps its id was run, for the list of them. */
+export type Round = { /** What opens it: the trace of its last try, or when it began for a job that has no traces. */ id: string; start: number; ended: number; state: RunState; tries: number };
+type RunState = Uppercase<Exclude<Stand["state"], "scheduled">>;
+const MOST_ROUNDS = 60;
+/** How much is read on each side of a try of long ago: its run whole, and a few others. */
+const AROUND = 100;
+
+/** Everything about one run: where it stands, its tries on one clock, what each did, and what it was asked. `at`: the trace of one of its tries, or when it began, for a job whose runs all have the same id. Without it, the last run. */
+export async function runFile({ id, env, to, at }: { id: string; env: string; to: number; at?: string }, by: Doer) {
   await loadPeople();
-  const [said, recorded] = await Promise.all([
-    query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started') ORDER BY Timestamp DESC, Kind = 'task' DESC, Outcome = 'succeeded' DESC LIMIT ${MOST}`, { params: { id, env } }).then((rows) => rows.toReversed()),
-    producer(id, env, to),
-  ]);
+  const lines = linesOf(id, env);
+  const [latest, first] = await Promise.all([lines(), producer(id, env, to)]);
+  const older = at && !latest.some((one) => isOf(one, at)) ? await around(lines, at) : [];
+  // What is between the two was not read: a run does not go on over it.
+  const known = new Set(latest.map(keyOf));
+  const isWhole = !older.length || older.some((one) => known.has(keyOf(one)));
+  const before = older.filter((one) => !known.has(keyOf(one)));
+  const all = [...before, ...latest];
+  const rounds = (isWhole ? [all] : [before, latest]).flatMap((some) => roundsOf(triesIn(some.filter((one) => !isAct(one))), putBackIn(some)));
+  const found = at ? rounds.findIndex((round) => round.some(({ trace, start }) => (trace ? trace === at : String(start) === at))) : -1;
+  const nth = found < 0 ? rounds.length - 1 : found;
+  const isLast = nth === rounds.length - 1;
+  const mine = new Set(rounds[nth]?.map(({ trace }) => trace).filter(Boolean));
+  const [begins, until] = [nth > 0 ? rounds[nth]![0]!.start : 0, rounds[nth + 1]?.[0]!.start ?? Infinity];
+  const said = rounds.length > 1 ? all.filter((one) => (one.trace && !isAct(one) ? mine.has(one.trace) : one.at >= begins && one.at < until)) : all;
+  // It was asked for once, before its first run.
+  const recorded = nth > 0 ? null : first;
   if (!said.length && !recorded) throw new HttpError(404, "Nothing is left about this run.");
   const newest = said.at(-1);
   const kind = newest ? (newest.attrs["task.kind"] ?? newest.attrs.operation?.replace(/^task\./, "") ?? "") : recorded!.kind;
@@ -48,12 +69,13 @@ export async function runFile({ id, env, to }: { id: string; env: string; to: nu
   const scope = scopeOf({ env, from: to - DAY, to });
   const life = await workerLife(scope);
   const tried = said.filter((one) => !isAct(one));
-  const tries = triesIn(tried);
+  const tries = rounds[nth] ?? [];
   const acts = actsIn(said);
   const newer = tries.at(-1);
-  if (newer && !newer.ended) await longGone(scope, life, [newer]);
-  const stands = (await standing({ env, to }, [id], life)).get(id);
-  const state = stateOf(stands);
+  if (isLast && newer && !newer.ended) await longGone(scope, life, [newer]);
+  const stands = isLast ? (await standing({ env, to }, [id], life)).get(id) : undefined;
+  const state = isLast ? stateOf(stands) : endedAs(tries);
+  const listed = rounds.map((round, i): Round => ({ id: idOf(round), start: round[0]!.start, ended: round.at(-1)!.ended, state: i === nth ? state : i === rounds.length - 1 && !round.at(-1)!.ended ? "RUNNING" : endedAs(round), tries: round.length })).filter((_, i) => i === nth || i >= rounds.length - MOST_ROUNDS);
   const over = state !== "WAITING" && state !== "RUNNING" && state !== "HELD";
   // A run that is over is told by the try that ended it, even when it was put back since, or a worker took it again and died.
   const settled = over ? tried.findLast(({ task, attrs }) => task && !(GOES_ON as readonly string[]).includes(attrs["taskOutcome.type"] ?? "")) : undefined;
@@ -64,7 +86,7 @@ export async function runFile({ id, env, to }: { id: string; env: string; to: nu
   const [{ spans, logs }, usual, asked, { runs: others, depths }, source, refusal] = await Promise.all([
     readTraces([...new Set(tries.slice(-30).map(({ trace }) => trace).filter(Boolean))]),
     usually(kind, scope),
-    askedOf({ id, env }, said, recorded, by),
+    askedOf({ id, env }, said, recorded, by, isLast),
     state === "HELD" || state === "WAITING" ? openWork(scope, { kind, life }) : { runs: [], depths: new Map<string, Depth>() },
     last?.stack ? sourceAround(last.stack, last.version).catch(() => null) : null,
     last?.delivery?.refused || last?.delivery?.unknown ? refusalIn(last.trace) : "",
@@ -90,6 +112,12 @@ export async function runFile({ id, env, to }: { id: string; env: string; to: nu
     recorded: recorded ? { at: recorded.at, later: recorded.runAt, by: recorded.by, trace: recorded.trace } : null,
     of: triesOf(),
     tries: tries.map(({ span: _, ...one }) => one),
+    /** The runs that have this same id, the last one first. Empty when it is the only one. */
+    rounds: rounds.length > 1 ? listed.toReversed() : [],
+    /** Which of them this is. */
+    round: rounds[nth] ? idOf(rounds[nth]) : "",
+    /** How often they come, in ms. 0 when they have no pace. */
+    pace: paceOf(rounds.map(([one]) => one!.start)),
     /** Why the last thing it sent did not go through, as the provider said it. */
     refusal,
     /** What people did to it by hand, the last one last. */
@@ -117,9 +145,37 @@ export async function runFile({ id, env, to }: { id: string; env: string; to: nu
 }
 export type RunFile = Awaited<ReturnType<typeof runFile>>;
 
-const stateOf = (stands: Stand | undefined) => {
+type Lines = (of?: string, params?: Record<string, string>, first?: boolean) => Promise<Said[]>;
+/** What was said of its tries, in the order of time: the last lines of it, or the first ones. */
+const linesOf = (id: string, env: string): Lines => async (of = "", params = {}, first = false) => {
+  const way = first ? "ASC" : "DESC";
+  const rows = await query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started')${of} ORDER BY Timestamp ${way}, Kind = 'task' ${way}, Outcome = 'succeeded' ${way} LIMIT ${of ? AROUND : MOST}`, { params: { id, env, ...params } });
+  return first ? rows : rows.toReversed();
+};
+const keyOf = ({ at, trace, task }: Said) => `${at} ${trace} ${task}`;
+const isOf = ({ trace, at }: Said, of: string) => (trace ? trace === of : String(at) === of);
+/** One of long ago, that somebody kept a link to: with what came just before and after it. */
+async function around(lines: Lines, at: string): Promise<Said[]> {
+  const when = /^\d{13}$/.test(at) ? Number(at) : (await lines(" AND TraceId = {at:String}", { at })).at(-1)?.at;
+  if (when === undefined) return [];
+  const params = { when: String(when) };
+  const [before, after] = await Promise.all([lines(" AND toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) <= {when:Int64}", params), lines(" AND toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) > {when:Int64}", params, true)]);
+  return [...before, ...after];
+}
+const idOf = (round: readonly Try[]) => round.at(-1)!.trace || String(round[0]!.start);
+
+const stateOf = (stands: Stand | undefined): RunState => {
   const state = stands?.state ?? "waiting";
-  return state === "scheduled" ? "WAITING" : (state.toUpperCase() as Uppercase<Exclude<Stand["state"], "scheduled">>);
+  return state === "scheduled" ? "WAITING" : (state.toUpperCase() as RunState);
+};
+
+/** How a run that others came after went. */
+const endedAs = (tries: readonly Try[]): RunState => {
+  const last = tries.at(-1)!;
+  if (!last.ended) return "HELD";
+  if (last.type === "SKIP" || last.type === "SKIPPED") return "SKIPPED";
+  if (last.type === "CANCELLED" || last.type === "IGNORED") return "CANCELLED";
+  return last.failed ? "FAILED" : "DONE";
 };
 
 const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `Nothing to do: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : "Done");
@@ -130,8 +186,10 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
     const n = Number(attrs["task.attempt"] ?? 1);
     const nth = `${attrs["task.run"] ?? 1} ${n} `;
     // Whoever says that a worker was lost was not in the trace of its try.
-    const at = (one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0]) ?? `${nth}${one.trace}`;
-    const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, delivery: null, inbox: null };
+    const open = one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0];
+    // Without a trace, one that comes after an end is another try.
+    const at = open ?? (one.trace || !tries.has(nth) ? `${nth}${one.trace}` : `${nth}${one.at}`);
+    const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
     if (!one.task) tries.set(at, { ...base, start: one.at, span: one.span });
     else
       tries.set(at, {
@@ -147,6 +205,7 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
         stack: attrs["error.stack"] ?? "",
         issue: attrs["vigie.fingerprint"] ?? "",
         retryAt: Date.parse(attrs["task.retryAt"] ?? "") || 0,
+        type: attrs["taskOutcome.type"] ?? "",
         delivery: deliveredIn(attrs),
         inbox: receivedIn(attrs),
       });
@@ -195,13 +254,13 @@ async function usually(kind: string, scope: Scope) {
 /** What Vigie and OpenTelemetry write themselves. What is left is what the app says about its own work. */
 const OURS = /^(task|taskOutcome|delivery|inbox|db|error|http|code|vigie|workspace|user|url|server|service|logger|process|telemetry)(\.|$)|^(operation|action|outcome|durationMs|workerId|reason|why|fix|link|message|duration)$|\.remote\.|durationMs$|\.(sent|failed|error)$/;
 /** What the run was asked: its payload when Vigie can read the app's own table and this person may, or else what the app said about it. */
-async function askedOf({ id, env }: { id: string; env: string }, said: readonly Said[], recorded: Recorded | null, by: Doer) {
+async function askedOf({ id, env }: { id: string; env: string }, said: readonly Said[], recorded: Recorded | null, by: Doer, /** The app keeps what the last one gave back. */ isLast: boolean) {
   const open = opensRows(env, by);
   if (open) {
     const [row] = await readOnly<{ payload: unknown; result: unknown }>("SELECT payload, result FROM task WHERE id::text = $1 LIMIT 1", [id], 3000).catch(() => []);
-    if (row) return { payload: redactedJson(row.payload), result: row.result ? redactedJson(row.result) : "", facts: {}, withheld: false };
+    if (row) return { payload: redactedJson(row.payload), result: row.result && isLast ? redactedJson(row.result) : "", facts: {}, withheld: false };
   }
-  const facts = Object.fromEntries(said.filter((one) => !isAct(one)).flatMap(({ attrs }) => Object.entries(attrs).filter(([name, value]) => value !== "" && !OURS.test(name))));
+  const facts = Object.fromEntries(said.filter((one) => !isAct(one)).flatMap(({ attrs }) => Object.entries(attrs).filter(([name, value]) => value !== "" && !OURS.test(name) && !(name === "kind" && value === "task"))));
   const key = said[0]?.attrs["task.key"] ?? recorded?.key ?? "";
   const subject = key.includes(":") ? { [key.slice(0, key.indexOf(":"))]: aboutOf(key) } : key ? { key } : {};
   return { payload: "", result: "", facts: { ...subject, ...facts } as Record<string, string>, /** Vigie could read its payload, and this person may not. */ withheld: !open && env === APPLICATION.environment && appDb() !== null };

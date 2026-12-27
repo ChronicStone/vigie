@@ -53,13 +53,13 @@ async function built(options: Options | null, more: InlineConfig = {}) {
   return { says: says.filter((line) => line.includes("vigie:")), files, read: (name: RegExp) => readFileSync(join(outDir, "assets", files.find((file) => name.test(file))!), "utf8"), html: readFileSync(join(outDir, "index.html"), "utf8") };
 }
 
-test("the browser part is a file of its own, before the app, and everything it says of itself is in the page", async () => {
+test("what must be there first is in the page, before the app, and says where the rest is", async () => {
   const { html, files, says } = await built({ url: `${URL_HERE}/`, key: "vk_page", release: "abc", maps: false });
-  const [, options] = /<script id="vigie" data-options="([^"]+)" defer src="\/assets\/vigie-[\da-f]{8}\.js"><\/script>/.exec(html)!;
+  const [, options] = /<script id="vigie" data-options="([^"]+)" data-src="\/assets\/vigie-[\da-f]{8}\.js">(?!<).+?<\/script>/s.exec(html)!;
   expect(JSON.parse(options!.replaceAll("&quot;", '"'))).toEqual({ service: "shop", url: URL_HERE, key: "vk_page", release: "abc", environment: "production", build: expect.any(String), words: ["assets", "root"] });
   expect(html.indexOf('id="vigie"')).toBeLessThan(html.indexOf('type="module"'));
   expect(files.filter((name) => name.endsWith(".map"))).toEqual([]);
-  expect(says).toEqual([expect.stringMatching(/^vigie: shop · React · \d\.\d kB$/)]);
+  expect(says).toEqual([expect.stringMatching(/^vigie: shop · React · \d+\.\d kB once the page is there$/)]);
 });
 
 test("the maps are sent without the code, none is published, and they lead to the line", async () => {
@@ -139,6 +139,14 @@ test("without a token the build says it in one line, and a Vigie that refuses fa
   const { says, files } = await built({});
   expect(says.at(-1)).toContain("the source maps were not sent, so stacks stay minified. 403");
   expect(files.filter((name) => name.endsWith(".map"))).toEqual([]);
+});
+
+test("a server that asks for a key, and none: the pages have nothing, and the build says why", async () => {
+  const plain = await built(null);
+  const { says, html, files } = await built({ url: "https://vigie.example.invalid", maps: false });
+  expect(says).toEqual(["vigie: shop · no VIGIE_BROWSER_KEY, so the pages send nothing"]);
+  expect(html).toBe(plain.html);
+  expect(files).toEqual(plain.files);
 });
 
 test("maps that the app asked for stay where they are", async () => {

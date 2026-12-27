@@ -38,7 +38,7 @@ export function Occurrence({ issue }: { issue?: IssuePage }) {
           <IconButton kind="quiet" icon="arrowDown" label="The one before" disabled={at >= last} onClick={() => setPicked(at + 1)} />
           {!one && head.isRun && <Button kind="quiet" disabled>Open run</Button>}
           {!one && head.hasTrace && <Button kind="quiet" disabled>Open trace</Button>}
-          {one?.task && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "run", id: one.task })} />}>Open run</ButtonLink>}
+          {one?.task && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "run", id: one.task, trace: one.trace })} />}>Open run</ButtonLink>}
           {one?.trace && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: one.trace })} />}>Open trace</ButtonLink>}
         </>
       }

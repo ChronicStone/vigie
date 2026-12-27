@@ -12,6 +12,9 @@ const { storage, useLogger } = createLoggerStorage(
 const REQUEST = createContextKey('OpenTelemetry SDK Context Key RPC_METADATA')
 export const requestSpan = () => (context.active().getValue(REQUEST) as { span?: Span } | undefined)?.span ?? trace.getActiveSpan()
 
+/** The event of the request or the job going on, or nothing: for code that a script or a test runs too, where `useLogger()` throws. */
+export const getActiveLogger = (): AuditableLogger | undefined => storage.getStore() as AuditableLogger | undefined
+
 /** The trace and span of the current OpenTelemetry span, so Vigie can join an event to its trace. */
 export function getActiveTraceContext(): { traceId?: string; spanId?: string } {
   const spanContext = trace.getActiveSpan()?.spanContext()

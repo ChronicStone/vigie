@@ -86,7 +86,7 @@ test("two versions that cannot talk say so, once", () => {
   everyone.connected.push({ protocol: 9, version: "3.0.0" });
   for (const _ of [1, 2]) checkout.opened.emit();
   everyone.connected.pop();
-  expect(failed.mock.calls.map(String)).toEqual([expect.stringContaining("they cannot talk")]);
+  expect(failed.mock.calls.map(String)).toEqual([expect.stringContaining("connects with 3.0.0. Keep one")]);
   expect(heard).toEqual([]);
 });
 
@@ -127,6 +127,10 @@ test("a test hears what was said, as it was given", () => {
     expect(telemetry.of(checkout.paid)).toEqual([{ order: "o_1", total: 4250 }]);
     telemetry.clear();
     expect(telemetry.of(checkout.paid)).toEqual([]);
+    // What the event does not declare never leaves, so a test does not see it.
+    const order = { order: "o_1", total: 4250, email: "lea@acme.example" };
+    checkout.paid.emit(order);
+    expect(telemetry.of(checkout.paid)).toEqual([{ order: "o_1", total: 4250 }]);
   }
   expect(shared().runtime).toBeUndefined();
 });
@@ -171,4 +175,19 @@ test("a percentage has an average, and its name is never said twice", () => {
   say("only once, please");
   say("only once, please");
   expect(warned.mock.calls.filter(([text]) => String(text).includes("only once, please"))).toHaveLength(1);
+});
+
+test("who takes the place of the app gives it back, unless the app has ended", () => {
+  const theirs: string[] = [];
+  const end = connect({ ...listener(), emit: ({ id }) => void theirs.push(id) }, true);
+  checkout.opened.emit();
+  end();
+  checkout.opened.emit();
+  expect([theirs, heard.map(({ id }) => id)]).toEqual([["checkout.opened"], ["checkout.opened"]]);
+  const last = connect(listener(), true);
+  stop();
+  last();
+  checkout.opened.emit();
+  expect(heard).toHaveLength(1);
+  expect(failed).not.toHaveBeenCalled();
 });

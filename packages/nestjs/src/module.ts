@@ -160,7 +160,7 @@ class VigieInterceptor implements NestInterceptor {
     const [params, body] = [paramsOf(names, req.params), bodyOf(names, req.body)]
     logger.set({
       ...(pattern ? { route: { pattern, name: handler, ...(params ? { params } : {}), ...(body ? { body } : {}) } } : {}),
-      operation: handler,
+      ...(typeof logger.getContext().operation === 'string' ? {} : { operation: handler }),
       ...(userIdOf(req) ? { user: { id: userIdOf(req) } } : {}),
     })
     // Run the handler inside the event's context, so useLogger() works on Express and Fastify alike.
@@ -171,7 +171,9 @@ class VigieInterceptor implements NestInterceptor {
           const status = statusOf(error)
           if (status >= 500) logger.error(error instanceof Error ? error : new Error(String(error)))
           const refused = refusedBy(error)
-          logger.set({ reason: reasonOf(error, status), error: { ...(status >= 500 ? {} : { message: error instanceof Error ? error.message : String(error), ...(refused ? { messages: refused } : {}), ...(isKnown(error) ? { name: (error as Error).name } : {}) }), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) } })
+          // What a refusal says to its caller stays between them: it may name somebody else, or repeat a piece of what they sent.
+          const said = { ...(status < 500 && refused ? { messages: refused } : {}), ...(status < 500 && isKnown(error) ? { name: (error as Error).name } : {}), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) }
+          logger.set({ reason: reasonOf(error, status), ...(Object.keys(said).length ? { error: said } : {}) })
         })
         return throwError(() => error)
       }),

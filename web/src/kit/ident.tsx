@@ -7,7 +7,7 @@ import { written, type Piece } from "./reading.ts";
 import { Amount } from "./unit.tsx";
 
 /** In mono all of it, or only the names in it. */
-const face = (pieces: readonly Piece[] | null, as?: NameOf) => pieces && (isSentence(pieces, as) ? { "data-says": "" } : { "data-name": "" });
+const face = (pieces: readonly Piece[] | null) => pieces && (isSentence(pieces) ? { "data-says": "" } : { "data-name": "" });
 /** `wraps`: a line may break after a slash, a dot, a dash, before it breaks a word. */
 const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pieces.map((piece, index) => !piece.ink && !wraps ? piece.text : <span key={index} data-ink={piece.ink}>{wraps ? breaking(written(piece)) : written(piece)}</span>);
 
@@ -24,7 +24,7 @@ export function Read({ as, marks, wraps, children }: { /** Its place has two lin
   if (lang && !marks?.length) return <Spoken lang={lang}>{text}</Spoken>;
   const pieces = readName(text, as);
   if (!marks?.length && LASTS.test(text)) return <Amount>{text}</Amount>;
-  if (!marks?.length) return pieces || wraps ? <span className={css.read} {...face(pieces, as)}>{inked(pieces ?? [{ text }], wraps)}</span> : <>{children}</>;
+  if (!marks?.length) return pieces || wraps ? <span className={css.read} {...face(pieces)}>{inked(pieces ?? [{ text }], wraps)}</span> : <>{children}</>;
   const parts: ReactNode[] = [];
   let [rest, from]: [Piece[], number] = [pieces ?? [{ text }], 0];
   for (const [start, end] of marks) {
@@ -35,7 +35,7 @@ export function Read({ as, marks, wraps, children }: { /** Its place has two lin
     parts.push(<span key={`${start} before`}>{inked(before)}</span>, <mark key={start}>{inked(found)}</mark>);
     [rest, from] = [left, end];
   }
-  return <span className={css.read} {...face(pieces, as)}>{parts}{inked(rest)}</span>;
+  return <span className={css.read} {...face(pieces)}>{parts}{inked(rest)}</span>;
 }
 
 /** What a piece of the kit was given to show. Text that is a name of code is read as one, words and drawings stay as they are: so no page has to think of it. */
@@ -78,7 +78,7 @@ export function Ends({ as, children: recorded }: { as?: NameOf; children: string
   const [first, last] = pieces ? cutAt(pieces, at).map((side) => inked(side)) : [children.slice(0, at), end];
   // Words that end on a name end in its face, whose letters are all as wide.
   const tail = pieces && cutAt(pieces, at)[1].every(({ ink }) => ink) ? (end.length + 0.5) * 0.6 : widthOf(end);
-  return <span className={css.whole} data-cut="" {...face(pieces, as)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length } as CSSProperties}><span className={css.start}>{first}</span><span className={css.end}>{last}</span></span>;
+  return <span className={css.whole} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length } as CSSProperties}><span className={css.start}>{first}</span><span className={css.end}>{last}</span></span>;
 }
 
 /** On one line: a name is cut before its last letters, and words at their end. `GET /v1/cart`, `load /cart` and `postwing.example /v2/mails` are names. */
