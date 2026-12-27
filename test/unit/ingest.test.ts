@@ -99,6 +99,18 @@ test("metrics: every point records which instance it came from", () => {
   expect(out.gauge[0]!.Attributes.state).toBe("due");
 });
 
+test("metrics: a container is told on each of its own metrics, and Docker's percents are percents", () => {
+  const sent = (scope: string, ...names: string[]) => normalizeMetrics({ resourceMetrics: [{
+    resource: { attributes: [...resource.attributes, { key: "host.name", value: { stringValue: "web-01" } }, { key: "container.name", value: { stringValue: "postgres" } }] },
+    scopeMetrics: [{ scope: { name: scope }, metrics: names.map((name) => ({ name, unit: "1", gauge: { dataPoints: [{ timeUnixNano: "1793750000000000000", asDouble: 80 }] } })) }],
+  }] }).gauge.map(({ MetricName, MetricUnit, Attributes }) => [MetricName, MetricUnit, Attributes["container.name"], Attributes["service.instance.id"]]);
+  expect(sent("github.com/open-telemetry/opentelemetry-collector-contrib/receiver/dockerstatsreceiver", "container.memory.percent", "container.cpu.utilization", "container.pids.count")).toEqual([
+    ["container.memory.percent", "%", "postgres", "web-01"], ["container.cpu.utilization", "%", "postgres", "web-01"], ["container.pids.count", "1", "postgres", "web-01"],
+  ]);
+  // Another receiver means what it says, and an app in a container is still that app.
+  expect(sent("another", "container.cpu.utilization", "orders.waiting")).toEqual([["container.cpu.utilization", "1", "postgres", "web-01"], ["orders.waiting", "1", undefined, "web-01"]]);
+});
+
 test("protobuf: a real OTLP message decodes to the same shape as JSON", () => {
   const payload = { resourceLogs: [{ resource: { attributes: [{ key: "service.name", value: { stringValue: "svc" } }] }, scopeLogs: [{ logRecords: [{ timeUnixNano: "1793750000000000000", severityText: "INFO", body: { stringValue: "hello" }, attributes: [{ key: "n", value: { intValue: "4" } }], traceId: Buffer.from("0102030405060708090a0b0c0d0e0f10", "hex"), spanId: Buffer.from("0102030405060708", "hex") }] }] }] };
   const decoded = decodeProtobuf("logs", encodeProtobuf("logs", payload));

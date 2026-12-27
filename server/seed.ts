@@ -3,6 +3,7 @@ import { seedBrowser } from "./seed-browser.ts";
 import { delivery, type Arrived, type Payload } from "./seed-delivery.ts";
 import { mailQueue, oldest, parcelQueue, PARCELS, type Mail, type Sent } from "./seed-jobs.ts";
 import { machineAt } from "./seed-machines.ts";
+import { serversAt } from "./seed-servers.ts";
 import { modelWork } from "./seed-models.ts";
 import { releaseAt } from "./seed-versions.ts";
 import { Visits } from "./seed-visits.ts";
@@ -553,8 +554,16 @@ function postgresOf(t: number, environment: string) {
   return { resource: resource("shop-postgres", "shop-postgres", environment), scopeMetrics: [{ scope: { name: "vigie-seed" }, metrics: [total("db_size", "By", 217_749_183 + (t - began) / 40), total("deadlocks", "{deadlock}", 3), total("blks_hit", "{blks_hit}", 1_900_000 * asked), total("blks_read", "{blks_read}", missed)] }] };
 }
 
+/** When the servers were read before. */
+let readAt = 0;
 function metricsPayload(t: number, environment: string) {
-  const resources: any[] = [postgresOf(t, environment)];
+  const shop = (name: string) => ({ started: startedAt(t), ...machineAt(name, t, startedAt(t), busy(t) * (name.startsWith("worker") ? 0.7 : 1)) });
+  const servers = serversAt(t, { before: readAt, load: busy(t), lost: since(t, TROUBLE.workerLost), shop });
+  readAt = t;
+  const resources: any[] = [postgresOf(t, environment), ...servers.map(({ machine, container, metrics }) => {
+    const { attributes } = resource("server", machine, environment, "");
+    return { resource: { attributes: [...attributes.filter(({ key }) => key !== "service.version"), ...attr({ "container.name": container })] }, scopeMetrics: [{ scope: { name: "vigie-seed" }, metrics: metrics.map(({ name, unit, value, counts, ...about }) => { const points = { dataPoints: [{ timeUnixNano: ns(t), asDouble: value, attributes: attr(about) }] }; return { name, unit, ...(counts ? { sum: { ...points, aggregationTemporality: 2, isMonotonic: true } } : { gauge: points }) }; }) }] };
+  })];
   for (const [service, instance] of [["shop-api", API[0]!], ["shop-api", API[1]!], ["shop-worker", "worker-1"], ["shop-worker", "worker-2"]] as const) {
     if (instance === "worker-2" && since(t, TROUBLE.workerLost)) continue;
     const machine = machineAt(instance, t, startedAt(t), busy(t) * (service === "shop-worker" ? 0.7 : 1));
@@ -625,6 +634,7 @@ const busy = (t: number) => 0.8 + 0.2 * Math.sin((t / 3_600_000 / 24) * Math.PI 
 export async function seed(options: SeedOptions) {
   const { target, hours, environment, rate, key } = options;
   began = Date.now();
+  readAt = 0;
   [mails, parcels, charged, paid, freed] = [mailQueue(), parcelQueue(), 0, 0, false];
   const checkouts = CHECKOUT.weight / WORK.reduce((sum, { weight }) => sum + weight, 0);
   // With room for a busy day: once the numbers before it are used up, two orders would have the same one.

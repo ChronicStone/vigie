@@ -110,7 +110,7 @@ describe.skipIf(!CH)("the metrics one can draw", () => {
     expect(await one("job:orders.pack")).toMatchObject({ label: "Parcels packed", icon: "queue", at: "vigie.ts:12" });
     expect(await one("job:SendMail")).toMatchObject({ label: "SendMail", from: "vigie", said: { label: "name", description: null } });
     expect(await one("call:api.bank.example")).toMatchObject({ label: "Bank" });
-    expect(await one("gauge:process.memory.usage")).toMatchObject({ label: "process.memory.usage", fields: [{ id: "value", kind: "bytes" }, { id: "service" }] });
+    expect(await one("gauge:process.memory.usage")).toMatchObject({ label: "Memory", fields: [{ id: "value", kind: "bytes" }, { id: "service" }] });
     // What the contexts say is on all that Vigie records.
     expect(fieldsOf(await one("all:requests"))).toContain("plan");
     expect(fieldsOf(await one("job:orders.pack"))).toEqual(["weight", "duration", "outcome", "waited", "attempt", "reason", "service", "release", "user", "plan"]);

@@ -2,14 +2,14 @@
 const MINUTE = 60_000;
 
 /** From 0 to 1, always the same for the same words. */
-function dice(...words: (string | number)[]) {
+export function dice(...words: (string | number)[]) {
   let hash = 2166136261;
   for (const letter of words.join(" ")) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
   hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
   return ((hash ^ (hash >>> 13)) >>> 0) / 2 ** 32;
 }
 /** Wanders between 0 and 1, and turns about once per `every`. */
-function wander(name: string, t: number, every: number) {
+export function wander(name: string, t: number, every: number) {
   const step = Math.floor(t / every);
   const into = t / every - step;
   const from = dice(name, step);

@@ -1,0 +1,123 @@
+# What the standard OpenTelemetry Collector reads of a server, every minute, and sends to Vigie.
+# It keeps what the dashboard "Server" draws: 5 rows for the machine, one for each disk and 4 for each container, each time.
+receivers:
+  host_metrics:
+    collection_interval: 60s
+    root_path: /hostfs
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.logical.count: { enabled: false }
+          system.cpu.time: { enabled: false }
+          system.cpu.utilization: { enabled: true }
+      load:
+        # For each core: 1 is a full machine, whatever its size.
+        cpu_average: true
+        metrics:
+          system.cpu.load_average.5m: { enabled: false }
+          system.cpu.load_average.15m: { enabled: false }
+      memory:
+        metrics:
+          system.memory.usage: { enabled: false }
+          system.memory.utilization: { enabled: true }
+      filesystem:
+        # Real disks. A read-only image is full by nature, and what lives in memory is no disk.
+        include_fs_types: { match_type: strict, fs_types: [ext2, ext3, ext4, xfs, btrfs, zfs, f2fs, bcachefs, nfs, nfs4, fuseblk] }
+        exclude_mount_points: { match_type: regexp, mount_points: ["/(etc|run|snap|boot)(/.*)?", "/var/lib/(docker|containerd|containers|kubelet)/.+"] }
+        metrics:
+          system.filesystem.usage: { enabled: false }
+          system.filesystem.inodes.usage: { enabled: false }
+          system.filesystem.utilization: { enabled: true }
+      network:
+        # Real cards. What goes through a bridge, a tunnel or the card of a container goes through one of these too.
+        include: { match_type: regexp, interfaces: ["^(eth|en|em|wl|ib|venet)[a-z]*\\d.*$$"] }
+        metrics:
+          system.network.connections: { enabled: false }
+          system.network.dropped: { enabled: false }
+          system.network.errors: { enabled: false }
+          system.network.packets: { enabled: false }
+
+  # Reads Docker's socket: see compose.yml. To do without it, take "docker_stats" out of the last lines of this file.
+  docker_stats:
+    collection_interval: 60s
+    container_labels_to_resource_attributes: [{ strict: com.docker.swarm.service.name }]
+    resource_attributes:
+      container.hostname: { enabled: false }
+      container.id: { enabled: false }
+      container.image.name: { enabled: false }
+      container.runtime: { enabled: false }
+    metrics:
+      container.blockio.io_service_bytes_recursive: { enabled: false }
+      container.cpu.usage.kernelmode: { enabled: false }
+      container.cpu.usage.usermode: { enabled: false }
+      # This one is the average since the container started. What it uses now is worked out below, from container.cpu.usage.total.
+      container.cpu.utilization: { enabled: false }
+      container.memory.file: { enabled: false }
+      container.memory.total_cache: { enabled: false }
+      container.memory.usage.limit: { enabled: false }
+      container.network.io.usage.rx_bytes: { enabled: false }
+      container.network.io.usage.rx_dropped: { enabled: false }
+      container.network.io.usage.tx_bytes: { enabled: false }
+      container.network.io.usage.tx_dropped: { enabled: false }
+      # Says when one started, also when Swarm put a new one in its place: "container.restarts" stays at 0 then.
+      container.uptime: { enabled: true }
+
+processors:
+  memory_limiter: { check_interval: 5s, limit_mib: 100, spike_limit_mib: 20 }
+  # The name of the machine is its host name.
+  resource_detection: { detectors: [system], system: { hostname_sources: [os] } }
+  resource:
+    attributes:
+      - { key: service.name, value: server, action: upsert }
+      - { key: deployment.environment.name, value: "${env:VIGIE_ENVIRONMENT}", action: upsert }
+  filter:
+    error_mode: ignore
+    metrics:
+      datapoint:
+        - metric.name == "system.cpu.utilization" and attributes["state"] != "idle"
+        - metric.name == "system.memory.utilization" and attributes["state"] != "used"
+  # How much of a core a container used since the last reading: 200% is two cores, as "docker stats" says it.
+  cumulative_to_delta: { include: { metrics: [container.cpu.usage.total], match_type: strict }, initial_value: drop }
+  delta_to_rate: { metrics: [container.cpu.usage.total] }
+  transform:
+    error_mode: ignore
+    metric_statements:
+      - context: resource
+        statements:
+          # Swarm calls a container "web.1.<id>", with another id after each deploy. It stays "web", and the second one "web.2".
+          - replace_pattern(resource.attributes["container.name"], "\\.[a-z0-9]{25}$$", "") where resource.attributes["container.label.com.docker.swarm.service.name"] != nil
+          - replace_pattern(resource.attributes["container.name"], "\\.(1|[a-z0-9]{25})$$", "") where resource.attributes["container.label.com.docker.swarm.service.name"] != nil
+          - delete_key(resource.attributes, "container.label.com.docker.swarm.service.name")
+      - context: metric
+        statements:
+          - set(metric.unit, "%") where metric.name == "container.cpu.usage.total"
+          - set(metric.name, "container.cpu.utilization") where metric.name == "container.cpu.usage.total"
+          - set(metric.unit, "%") where IsMatch(metric.name, "^system\\..+\\.utilization$$")
+          - aggregate_on_attributes("mean", []) where metric.name == "system.cpu.utilization"
+          - aggregate_on_attributes("max", ["mountpoint"]) where metric.name == "system.filesystem.utilization"
+          - aggregate_on_attributes("sum", ["direction"]) where metric.name == "system.network.io"
+      - context: datapoint
+        statements:
+          # All that is not idle, for all cores together.
+          - set(datapoint.value_double, 1 - datapoint.value_double) where metric.name == "system.cpu.utilization"
+          # From 0 to 100, so that an alert says 85 for 85%.
+          - set(datapoint.value_double, datapoint.value_double * 100) where IsMatch(metric.name, "^system\\..+\\.utilization$$")
+          # Nanoseconds of work in a second.
+          - set(datapoint.value_double, datapoint.value_double / 10000000) where metric.name == "container.cpu.utilization"
+
+exporters:
+  otlp_http:
+    endpoint: ${env:VIGIE_URL}/otlp
+    headers: { authorization: "${env:VIGIE_KEY}" }
+    # One request for all that was read together. While Vigie is away, it waits here, ten minutes at most.
+    sending_queue: { batch: { flush_timeout: 2s } }
+    retry_on_failure: { max_elapsed_time: 10m }
+
+service:
+  # It opens no port, and says only what goes wrong.
+  telemetry: { metrics: { level: none }, logs: { level: warn } }
+  pipelines:
+    metrics:
+      receivers: [host_metrics, docker_stats]
+      processors: [memory_limiter, resource_detection, resource, filter, cumulative_to_delta, delta_to_rate, transform]
+      exporters: [otlp_http]
