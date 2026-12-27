@@ -1,0 +1,117 @@
+.parts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; min-width: 0; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+
+.title { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--k-part); }
+.title h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.title > span { color: var(--k-muted); }
+.title > i { flex: 1; }
+/* Words at the edge of the card, and a target as high as any control around them. */
+.title > :is(button, a) { margin: calc((var(--k-part) - var(--k-control)) / 2) -8px; padding: 0 8px; }
+.title > :is(button, a) + :is(button, a) { margin-left: 8px; }
+
+.card { container: card / inline-size; overflow: hidden; min-width: 0; border-radius: var(--k-radius-card); background: var(--k-card); box-shadow: var(--k-card-edge); }
+.value, .opens { display: flex; align-items: center; gap: var(--k-apart); box-sizing: border-box; width: 100%; min-height: var(--k-row-card); padding: 0 var(--k-edge); }
+:is(.value, .opens) { position: relative; }
+:is(.value, .opens) + :is(.value, .opens)::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--k-card-line); }
+
+.name { min-width: 0; color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
+.side { min-width: 0; color: var(--k-muted); font-weight: var(--k-weight-plain); overflow-wrap: break-word; }
+
+.value { padding: 0 var(--k-beside) 0 var(--k-edge); }
+.control { flex: none; width: 168px; margin: 8px 0 8px auto; }
+.value[data-wide] .control { width: 200px; }
+.control button { width: 100%; }
+/* A value that cannot be chosen here is words, on the same edge as the words of a choice. */
+.control > span { display: block; padding: 0 12px; color: var(--k-muted); }
+
+.opens { margin: 0; border: 0; border-radius: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; }
+:is(button, a).opens { cursor: pointer; }
+.mark { display: grid; flex: none; place-items: center; width: 20px; color: var(--k-text); }
+.time { flex: none; width: 56px; color: var(--k-muted); }
+.words { display: flex; flex: 1 1 0; flex-wrap: wrap; column-gap: 12px; min-width: 45%; padding: 8px 0; }
+.state { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--k-muted); text-align: right; }
+.state[data-tone="lit"] { color: var(--k-text); }
+.state[data-tone="bad"] { color: var(--k-bad-ink); }
+.arrow { display: flex; flex: none; color: var(--k-faint); }
+
+.nothing { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--k-row-card); padding: 8px var(--k-beside) 8px var(--k-edge); color: var(--k-muted); }
+
+.table { display: grid; }
+.heads, .row { display: grid; grid-template-columns: var(--wide); align-items: center; padding: 0 var(--k-edge); }
+.heads { min-height: var(--k-head-card); color: var(--k-muted); font-size: var(--k-text-small); }
+.heads[data-bare] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.heads[data-bare] + .row { border-top: 0; }
+.row { position: relative; min-height: var(--k-row-card); border-top: 1px solid var(--k-card-line); color: var(--k-muted); }
+.table[data-size="face"] .row { min-height: calc(var(--k-row-card) + 2px); }
+.table[data-size="check"] .row { min-height: var(--k-row-check); }
+.row[data-asks] { background: var(--k-asks); }
+.row > span, .heads > span { min-width: 0; padding-right: 16px; }
+.row > span { overflow-wrap: break-word; }
+.row > span:first-child { color: var(--k-text); }
+:is(.row, .heads) > span:last-child { padding-right: 0; }
+:is(.row, .heads) > [data-align="end"] { text-align: right; }
+.row > [data-align="end"] > .dots { margin: 0 -8px 0 auto; }
+:is(.row, .heads) > [data-align="center"] { padding: 0; text-align: center; }
+/* What is pressed in a row lies over the row. Its words stay on the edge of its column. */
+.row :is(button, a, label):not(.whole) { position: relative; z-index: 1; }
+:is(.row, .heads) button:global([data-kind="quiet"]) { align-self: flex-start; gap: 8px; margin-left: -8px; padding: 0 8px; color: var(--k-text); }
+
+.whole { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 8px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.still { display: block; }
+.still, .row[data-opens] > span:first-child { padding-block: 8px; }
+.whole::after { content: ""; position: absolute; inset: 0; }
+.whole:focus-visible::after, .opens:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.row:last-child .whole:focus-visible::after, .opens:last-child:focus-visible { border-radius: 0 0 var(--k-radius-card) var(--k-radius-card); }
+.opens:first-child:focus-visible { border-top-left-radius: var(--k-radius-card); border-top-right-radius: var(--k-radius-card); }
+@media (hover: hover) {
+  .opens:not([data-wait]):hover, .row:has(.whole):hover { background: var(--k-hover); }
+  .row[data-asks]:hover { background: var(--k-asks); }
+}
+.more { display: grid; place-items: center; min-height: var(--k-row-card); border-top: 1px solid var(--k-card-line); }
+
+.face { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.face > i, .head > i { display: grid; flex: none; place-items: center; width: var(--k-face); height: var(--k-face); border-radius: var(--k-radius-round); background: var(--k-here); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
+.face > i[data-asks] { background: var(--k-asks-face); color: var(--k-asks-ink); }
+.face > span { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
+.face b { color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
+.face small { color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); overflow-wrap: anywhere; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
+.head > i { width: 48px; height: 48px; font-size: var(--k-text-body); }
+.head > div { flex: 1 1 160px; min-width: 0; }
+.head h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-name); line-height: var(--k-lead-name); overflow-wrap: break-word; }
+.head p a { display: inline-flex; align-items: center; min-height: 32px; margin: -8px 0; }
+.head p { margin: 0; color: var(--k-muted); overflow-wrap: break-word; }
+.head > span { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin-bottom: -12px; }
+.tools > i { flex: 1; }
+
+@container card (max-width: 800px) {
+  .heads, .row { grid-template-columns: var(--mid); }
+  :is(.heads, .row) > [data-mid] { display: none; }
+}
+@container card (max-width: 480px) {
+  .heads, .row { grid-template-columns: var(--slim); }
+  :is(.heads, .row) > [data-slim] { display: none; }
+  /* It goes under the first cell, on a line of its own. */
+  .heads > [data-under] { display: none; }
+  .row > [data-under] { grid-row: 2; grid-column: 1 / -1; margin-top: -8px; padding-right: 0; padding-bottom: 8px; }
+  .row > [data-under]:empty { display: none; }
+  :is(.heads, .row) > [data-mid]:not([data-slim]) { display: block; }
+  .control, .value[data-wide] .control { width: 164px; }
+  /* A line of what happened: when, what, and under it to whom. */
+  .opens:has(> .time) { flex-wrap: wrap; row-gap: 0; }
+  .opens:has(> .time) > .words { flex: 1 1 40%; padding-bottom: 0; }
+  .opens:has(> .time) > .state { flex: 0 0 100%; order: 1; box-sizing: border-box; padding: 0 20px 8px 70px; text-align: left; }
+}
+@media (max-width: 600px) { .face > i { display: none; } }
+@media (forced-colors: active) { .card { border: 1px solid; } }
+
+.dots { display: grid; flex: none; place-items: center; width: var(--k-control); height: var(--k-control); margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-muted); cursor: pointer; }
+.dots:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.dots[data-popup-open] { background: var(--k-here); color: var(--k-lit); }
+@media (hover: hover) { .dots:hover { background: var(--k-here); color: var(--k-lit); } }
+
+/* What is ticked in a row answers over the whole height of the row. */
+.table[data-size="check"] .row label { align-items: center; min-width: 40px; min-height: var(--k-row-check); justify-content: center; margin: -2px 0; }

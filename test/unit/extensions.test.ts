@@ -14,7 +14,7 @@ test("the shipped definitions all load", () => {
   expect(registry.processes.length).toBeGreaterThan(3);
   expect(registry.alerts.length).toBeGreaterThan(3);
   expect(registry.dashboards.length).toBeGreaterThan(3);
-  expect(registry.pages.map((p) => p.id).sort()).toEqual(["invoxa", "parcelo", "paynest"]);
+  expect(registry.pages.map((p) => p.id).sort()).toEqual(["parcelo", "paynest", "tallio"]);
 });
 
 test("a renderer claims its namespace, nothing is hidden", () => {
@@ -30,8 +30,8 @@ test("a row phrase comes from the renderer", () => {
 
 test("why and fix: the app's own text wins, the catalogue fills the gap", () => {
   expect(explainError({ why: "mine", fix: "do it", "error.name": "X" })?.why).toBe("mine");
-  const known = explainError({ "error.name": "InvoxaInvalidCountryError", "error.message": "Invalid country code FX", "taskOutcome.code": "INVOXA_INVALID_COUNTRY" });
-  expect(known?.why).toContain("Invoxa refused");
+  const known = explainError({ "error.name": "TallioUnknownVatError", "error.message": "Unknown VAT number", "taskOutcome.code": "TALLIO_UNKNOWN_VAT" });
+  expect(known?.why).toContain("Tallio refused");
   expect(known?.fix).toContain("requeue");
   expect(explainError({ status: "200" })).toBeNull();
 });

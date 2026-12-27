@@ -1,4 +1,5 @@
-import { insert, query } from "./lib/clickhouse.ts";
+import { config } from "./config.ts";
+import { exec, insert, query } from "./lib/clickhouse.ts";
 import { appDb, readOnly } from "./lib/appdb.ts";
 import { db } from "./state/db.ts";
 
@@ -14,54 +15,96 @@ const cursorOf = (key: string) => db.query<{ value: string }, [string]>("SELECT 
 const setCursor = (key: string, value: string) => db.query("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(key, value);
 const iso = (value: unknown) => (value ? new Date(value as string).toISOString() : null);
 
+/** A row is stamped while its transaction works, and seen when that ends: by then the cursor may be past it. So what was stamped in the last minute is looked at again. */
+const LATE = 60_000;
+/** The versions of that minute that were copied, so that none is copied twice. It empties by itself when the app is quiet. */
+const copied = new Map<string, { version: string; at: number }>();
+
+const lineOf = (row: any) =>
+  JSON.stringify({
+    Id: row.id,
+    Environment: config.mainEnvironment,
+    Kind: row.kind,
+    Key: row.key,
+    State: row.state,
+    Standing: row.standing ? 1 : 0,
+    AccountId: row.accountId ?? "",
+    TestCenterId: row.testCenterId ?? "",
+    SubjectType: row.subjectType ?? "",
+    SubjectId: row.subjectId ?? "",
+    SerialKey: row.serialKey ?? "",
+    RunAt: iso(row.runAt),
+    Attempts: row.attempts ?? 0,
+    Runs: row.runs ?? 0,
+    ConsecutiveFailures: row.consecutiveFailures ?? 0,
+    LeaseUntil: iso(row.leaseUntil),
+    WorkerId: row.workerId ?? "",
+    WaitReason: row.waitReason ?? "",
+    Code: row.code ?? "",
+    CausedBy: row.causedBy ?? "",
+    CreatedBy: row.createdBy ?? "",
+    TraceId: row.traceId ?? "",
+    LastRunAt: iso(row.lastRunAt),
+    LastOkAt: iso(row.lastOkAt),
+    CreatedAt: iso(row.createdAt),
+    UpdatedAt: iso(row.updatedAt),
+    SettledAt: iso(row.settledAt),
+  });
+
 async function mirrorTasks() {
   // One transaction can stamp thousands of rows alike, more than a batch holds, so the id is part of the cursor.
   const [at, id = ""] = cursorOf("mirror.tasks").split("|");
-  const rows = await readOnly<any>(`SELECT ${TASK_COLUMNS} FROM task WHERE ("updatedAt", id::text) > ($1::timestamptz, $2) ORDER BY "updatedAt", id::text LIMIT ${BATCH}`, [at, id], 5000);
+  for (const [key, one] of copied) if (one.at < Date.now() - 2 * LATE) copied.delete(key);
+  const known = [...copied].map(([key, { version }]) => key + version).join();
+  const rows = await readOnly<any>(
+    `SELECT ${TASK_COLUMNS}, ("updatedAt", id::text) > ($1::timestamptz, $2) AS ahead FROM task
+    WHERE "updatedAt" >= LEAST($1::timestamptz, now() - interval '${LATE} milliseconds') AND (("updatedAt", id::text) > ($1::timestamptz, $2) OR ("updatedAt" >= now() - interval '${LATE} milliseconds' AND NOT id::text || "updatedAt"::text = ANY(string_to_array($3, ','))))
+    ORDER BY "updatedAt", id::text LIMIT ${BATCH}`,
+    [at, id, known],
+    5000,
+  );
   // Reading it is what makes the copy fresh: a quiet app has nothing new to copy.
   db.query("INSERT OR REPLACE INTO settings (key, value) VALUES ('mirror.tasks.at', ?)").run(String(Date.now()));
   if (!rows.length) return 0;
-  const lines = rows.map((row) =>
-    JSON.stringify({
-      Id: row.id,
-      Kind: row.kind,
-      Key: row.key,
-      State: row.state,
-      Standing: row.standing ? 1 : 0,
-      AccountId: row.accountId ?? "",
-      TestCenterId: row.testCenterId ?? "",
-      SubjectType: row.subjectType ?? "",
-      SubjectId: row.subjectId ?? "",
-      SerialKey: row.serialKey ?? "",
-      RunAt: iso(row.runAt),
-      Attempts: row.attempts ?? 0,
-      Runs: row.runs ?? 0,
-      ConsecutiveFailures: row.consecutiveFailures ?? 0,
-      LeaseUntil: iso(row.leaseUntil),
-      WorkerId: row.workerId ?? "",
-      WaitReason: row.waitReason ?? "",
-      Code: row.code ?? "",
-      CausedBy: row.causedBy ?? "",
-      CreatedBy: row.createdBy ?? "",
-      TraceId: row.traceId ?? "",
-      LastRunAt: iso(row.lastRunAt),
-      LastOkAt: iso(row.lastOkAt),
-      CreatedAt: iso(row.createdAt),
-      UpdatedAt: iso(row.updatedAt),
-      SettledAt: iso(row.settledAt),
-    }),
-  );
-  await insert("task_mirror", lines.join("\n"));
+  await insert("task_mirror", rows.map(lineOf).join("\n"));
+  for (const row of rows) copied.set(row.id, { version: row.cursorAt, at: Number(new Date(row.updatedAt)) });
+  // Those that came in late never move it back.
   const last = rows[rows.length - 1];
-  setCursor("mirror.tasks", `${last.cursorAt}|${last.id}`);
+  if (last.ahead) setCursor("mirror.tasks", `${last.cursorAt}|${last.id}`);
   return rows.length;
 }
+
+/** The state of a run whose row left the app before it was settled here. */
+export const GONE = "GONE";
+let checkedUpTo = "";
+
+/**
+ * A copy that follows what changes never hears of a row that was deleted, nor of one whose transaction ended long after its stamp:
+ * both would wait here for ever. So those that wait here are looked up in the app by their id, a batch at a time.
+ */
+export async function settleMirror() {
+  if (!appDb()) return { gone: 0, late: 0 };
+  const ours = "Environment = {env:String} AND Id > {after:String} AND SettledAt IS NULL AND State != {gone:String}";
+  const open = await query<{ id: string; at: number }>(`SELECT Id AS id, toUnixTimestamp64Milli(UpdatedAt) AS at FROM task_mirror FINAL WHERE ${ours} ORDER BY Id LIMIT ${BATCH}`, { params: { env: config.mainEnvironment, after: checkedUpTo, gone: GONE } });
+  checkedUpTo = open.length === BATCH ? open.at(-1)!.id : "";
+  if (!open.length) return { gone: 0, late: 0 };
+  const rows = await readOnly<any>(`SELECT ${TASK_COLUMNS} FROM task WHERE id::text = ANY(string_to_array($1, ','))`, [open.map(({ id }) => id).join()], 5000);
+  const there = new Map(rows.map((row) => [row.id as string, row]));
+  const late = open.flatMap(({ id, at }) => (there.has(id) && Number(new Date(there.get(id).updatedAt)) > at ? [there.get(id)] : []));
+  if (late.length) await insert("task_mirror", late.map(lineOf).join("\n"));
+  const gone = open.flatMap(({ id }) => (there.has(id) ? [] : [id]));
+  // One that comes back, from a backup for instance, has a later stamp than this and counts again.
+  if (gone.length)
+    await exec(`INSERT INTO task_mirror SELECT * REPLACE ('${GONE}' AS State, now64(3) AS SettledAt, UpdatedAt + INTERVAL 1 MILLISECOND AS UpdatedAt) FROM task_mirror FINAL WHERE Environment = '${escaped(config.mainEnvironment)}' AND Id IN (${gone.map((id) => `'${escaped(id)}'`).join()})`);
+  return { gone: gone.length, late: late.length };
+}
+const escaped = (text: string) => text.replace(/[\\']/g, "\\$&");
 
 async function mirrorSwitches() {
   const cursor = cursorOf("mirror.switches");
   const rows = await readOnly<any>(`SELECT id::text AS id, key, enabled, "previousEnabled", reason, "userId", "createdAt", "createdAt"::text AS "cursorAt" FROM feature_flag_change WHERE "createdAt" > $1::timestamptz ORDER BY "createdAt" LIMIT ${BATCH}`, [cursor], 5000);
   if (!rows.length) return 0;
-  await insert("switch_changes", rows.map((row) => JSON.stringify({ Id: row.id, Key: row.key, Enabled: row.enabled ? 1 : 0, PreviousEnabled: row.previousEnabled ? 1 : 0, Reason: row.reason ?? "", UserId: row.userId ?? "", CreatedAt: iso(row.createdAt) })).join("\n"));
+  await insert("switch_changes", rows.map((row) => JSON.stringify({ Id: row.id, Environment: config.mainEnvironment, Key: row.key, Enabled: row.enabled ? 1 : 0, PreviousEnabled: row.previousEnabled ? 1 : 0, Reason: row.reason ?? "", UserId: row.userId ?? "", CreatedAt: iso(row.createdAt) })).join("\n"));
   // A JavaScript date stops at milliseconds, which would read the last row again on every pass.
   setCursor("mirror.switches", rows[rows.length - 1].cursorAt);
   return rows.length;

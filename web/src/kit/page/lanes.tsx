@@ -1,0 +1,105 @@
+import { useState } from "react";
+import * as say from "../../lib/say.ts";
+import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tag, Ticks, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import css from "./page.module.css";
+import { ms, random } from "./world.ts";
+
+const LONG = "/v1/organisations/:organisationId/warehouses/:warehouseId/reservations/:reservationId/adjustments";
+
+const WAITING: readonly ReachedStep[] = [
+  { id: "paid", label: "Order paid", reached: 412, share: null }, { id: "sent", label: "Sent to the accounts of the shop", reached: 409, share: 0.99, there: { count: 3, says: "3 waiting" } },
+  { id: "packed", label: "Packed", reached: 356, share: 0.87, there: { count: 53, says: "53 stuck", bad: true } }, { id: "shipped", label: "Shipped", reached: 0, share: 0 },
+];
+type Log = { id: string; at: string; level: string; service: string; says: string };
+const SAID = ["POST /v1/orders/:id/checkout answered 500 in 409 ms", "Paynest refused the charge of order_7862: card_declined", "Cart cart_19f2 was priced again: 3 lines, 148.20 EUR", "Slow query: select from warehouse_reservation_adjustments took 1.2 s, 44 times in this request", "Job order.confirm.email started, try 2 of 5"];
+const LOGS = Array.from({ length: 10_000 }, (_, i): Log => ({ id: `${i}`, at: `14:${String(59 - (Math.floor(i / 60) % 60)).padStart(2, "0")}:${String(59 - (i % 60)).padStart(2, "0")}`, level: i % 23 === 5 ? "error" : i % 7 === 3 ? "warn" : i % 5 === 2 ? "debug" : "info", service: ["api", "orders-worker", "storefront"][i % 3]!, says: SAID[(i * 7) % SAID.length]! }));
+const log = columnsOf<Log>();
+const LINES: Columns<Log> = [
+  log.accessor("at", { header: "At", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "96px", phone: "96px", waits: "word" } }),
+  log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "64px", phone: "64px" } }),
+  log.accessor("service", { header: "Service", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "132px", phone: "minmax(0, 1fr)" } }),
+  log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "under", waits: "name" } }),
+];
+
+type Run = { id: string; job: string; day: string; took: number; held: boolean };
+const RUNS = Array.from({ length: 24 }, (_, i): Run => ({ id: `order_${7862 - i}`, job: ["order.confirm.email", "customer.loyalty.points.recalculate.after.a.partial.refund", "invoice.send"][i % 3]!, day: i < 5 ? "Today" : i < 12 ? "Yesterday" : "22 Dec", took: ((i * 791) % 900) / 10, held: i % 6 === 4 }));
+const run = columnsOf<Run>();
+const COLUMNS: Columns<Run> = [
+  run.accessor("job", { header: "Job", enableSorting: false, meta: { width: "minmax(140px, 1fr)" } }),
+  run.accessor("id", { header: "Run", enableSorting: false, meta: { width: "120px", phone: false } }),
+  run.accessor("took", { header: "Took", cell: (cell) => `${cell.getValue().toFixed(1)} s`, meta: { width: "96px", align: "end" } }),
+];
+const isFree = (one: Run) => !one.held;
+
+const M = 60_000;
+/** Five tries of one run on the same clock: who did them, what was answered, and the one that is planned. */
+const TRIES: TimelineStep[] = [
+  { id: "1", name: "Try 1", by: "worker-1", start: 0, took: 1.2 * M, bad: true, note: "429", figure: "1 min 12 s" },
+  { id: "2", name: "Try 2", by: "worker-2", start: 6 * M, took: 0.6 * M, bad: true, note: "429", figure: "36 s" },
+  { id: "3", name: "Try 3", by: "orders-worker-7f9c4d8b6-x2k9p", start: 14 * M, took: 0.02 * M, bad: true, note: "timeout", figure: "1.2 s" },
+  { id: "4", name: "Try 4", start: 27 * M, took: 0, planned: true, figure: "in 6 min" },
+  { id: "worker", name: "worker-2", kind: "worker", start: 0, took: 0, to: { is: "worker", name: "worker-2" }, lane: <BeatLine bad beats={Array.from({ length: 48 }, (_, i) => (i > 34 ? null : random(i, 9)))} />, bad: true, note: "silent", figure: "9 min" },
+];
+/** One call: a statement that was run 44 times, a limit, what is usual. */
+const STEPS: TimelineStep[] = [
+  { id: "1", name: "GET session:8f2c1d:cart", kind: "cache", as: "cache", start: 2, took: 3, figure: "3 ms" },
+  { id: "2", name: "select warehouse_reservation_adjustments", kind: "database", as: "database", start: 12, took: 310, marks: Array.from({ length: 44 }, (_, i) => [12 + i * 7, 4 + (i % 3)] as const), note: "44 ×", figure: "310 ms", bad: true, usual: 40 },
+  { id: "3", name: "Paynest createCharge", kind: "provider", as: "provider", start: 330, took: 213, figure: "213 ms", usual: 190, limit: { at: 160, label: "160 ms" } },
+  { id: "4", name: "insert orders", kind: "database", as: "database", start: 550, took: 38, figure: "38 ms", limit: { at: 900, label: "900 ms" } },
+  { id: "5", name: "order.confirm.email", kind: "queue", as: "queue", start: 598, took: 6, figure: "6 ms" },
+];
+const LEVELS: Tick[] = [{ id: "error", name: <Level>error</Level>, figure: "412", bad: true }, { id: "warn", name: <Level>warn</Level>, figure: "1,204" }, { id: "info", name: <Level>info</Level>, figure: "98,310" }, { id: "debug", name: <Level>debug</Level>, figure: "0" }];
+const ROUTES: Tick[] = [{ id: "a", name: "POST /v1/orders/:id/checkout", figure: "9,310" }, { id: "b", name: `DELETE ${LONG}`, figure: "12" }];
+const TALL = `TypeError: Cannot read properties of undefined (reading 'organisationId')
+    at ApplyPartialRefundAdjustmentToWarehouseReservationService.confirm (packages/warehouse/src/reservations/adjustments/apply-partial-refund-adjustment.service.ts:142:18)
+    at OrdersService.confirm (src/orders/orders.service.ts:42:18)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)`;
+const FOUND = [{ text: "status", ink: "log-field" }, { text: ">=", ink: "log-quiet" }, { text: "500", ink: "log-number" }, { text: " " }, { text: "route", ink: "log-field" }, { text: ":", ink: "log-quiet" }, { text: LONG, ink: "log-string" }] as const;
+const FACTS = ["http.response.status_code", "http.route", "account.id", "order.lines"];
+const NOTE = "Find out why POST /v1/orders/:id/checkout answers 500 since 2.31.0, and what to do about it. Read the issue f1c9 of https://vigie.comptoir-lune.example first, then the trace 4bf92f3577b34da6a3ce929d0e0e4736: it has the 44 statements.";
+const CASES = [{ value: "there", label: "There" }, { value: "waits", label: "Waiting" }] as const;
+
+/** Lanes, ticks, dense lines, picked rows, and headers whose names are long: each there, and waiting. */
+export function Lanes() {
+  const [shown, setShown] = useState<(typeof CASES)[number]["value"]>("there");
+  const [picked, setPicked] = useState("3");
+  const [on, setOn] = useState<readonly string[]>(["error"]);
+  const [line, setLine] = useState<string | null>("4");
+  const [only, setOnly] = useState<string>();
+  const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
+  const waiting = shown === "waits";
+  const tick = (id: string) => setOn((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
+  return (
+    <>
+      <ObjectHeader kind="issue" tone="bad" name={waiting ? undefined : `TypeError: Cannot read properties of undefined (reading 'organisationId') in applyPartialRefundAdjustment`} tag={waiting ? <Hole w={90} as="tag" /> : <Tag tone="bad">Open 41 min</Tag>} actions={waiting ? <><Hole w={96} as="control" /><Hole w={72} as="control" /></> : <><Button kind="primary">Resolve</Button><Button>Give to</Button></>}>{waiting ? undefined : "412 times, 38 customers, since 2.31.0"}</ObjectHeader>
+      <ObjectHeader kind="service" name={waiting ? undefined : `DELETE ${LONG}`} actions={waiting ? <Hole w={96} as="control" /> : <Button>Alert me</Button>} />
+      <Figures label="A call" {...(waiting ? { waiting: true, figures: ["Calls", "p95", "Fails", "Time lost"].map((label) => ({ id: label, label })) } : { figures: [{ id: "Calls", label: "Calls", value: "9,310", note: "+3%" }, { id: "p95", label: "p95", value: "409", unit: "ms", note: "usually 210 ms" }, { id: "Fails", label: "Fails", value: "4.8", unit: "%", note: "since 2.31.0" }, { id: "Time lost", label: "Time lost", value: "1 h 26 min" }] })} />
+      <Bar end={<><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /><Button>Alert me</Button></>}>
+        <Field label="Find a line" hideLabel icon="search" shortcut="/" placeholder="Find a line" written={FOUND} value={FOUND.map(({ text }) => text).join("")} found="139 of 2,400" readOnly />
+        <Select label="Service" hideLabel options={[{ value: "all", label: "Every service" }]} value="all" onChange={() => {}} />
+        <Chip onRemove={() => {}}>4.12.0</Chip><Chip onRemove={() => {}}>checkout</Chip>
+      </Bar>
+      <Sheet>
+        <Block span={6} kind="run" title="Tries" meta="3 of 5">{waiting ? <Timeline waiting label="Tries" /> : <Timeline label="Tries" steps={TRIES} whole={30 * M} format={say.length} hours={{ from: "14:02", to: "14:32", now: { at: 21 * M } }} picked={picked} onPick={setPicked} />}</Block>
+        <Block span={6} kind="steps" title="Steps">{waiting ? <Timeline waiting label="Steps" /> : <Timeline label="Steps" steps={STEPS} whole={604} format={ms} hours={{ from: "0", to: "604 ms" }} more="3 shorter steps" />}</Block>
+        <Block span={4} kind="steps" title="In a rail">{waiting ? <Timeline waiting label="In a rail" /> : <Timeline label="In a rail" steps={STEPS} whole={604} format={ms} more="3 shorter steps" />}</Block>
+        <Block span={8} kind="queue" title={picks.picked.size ? `${picks.picked.size} picked` : "By day, and picked"} actions={picks.picked.size > 0 && <Button kind="quiet" onClick={picks.clear}>Clear</Button>}>
+          <Table label="Picked runs" fit picks={picks} columns={COLUMNS} rows={waiting ? undefined : RUNS.slice(0, 14)} rowId={(one) => one.id} group={(one) => one.day} onOpen={() => {}} actions={(one) => <IconButton kind="quiet" icon="more" label={`More for ${one.id}`} />} empty="No run" />
+        </Block>
+        <Block span={6} kind="logs" title="Fields" meta={only}>{waiting ? <Pairs waiting={FACTS} onPress={setOnly} /> : <Pairs onPress={setOnly} rows={[["http.response.status_code", <Read key="status" as="status">500</Read>], ["http.route", LONG], ["account.id", "acc_8f21", { is: "account", id: "acc_8f21", name: "acc_8f21" }], ["order.lines", "3"]]} />}</Block>
+        <Block span={6} kind="run" title="Last runs">{waiting ? <Lines label="Last runs" waiting /> : <Lines label="Last runs"><Line name="order_7862" note="Manufacture d'instruments de précision" figure="14:32" onPress={() => {}} /><Line name="order_7861" figure="14:31" onPress={() => {}} /><Line name="order_7860" note="Hôtel des Trois Écluses" figure="14:09" onPress={() => {}} /></Lines>}</Block>
+        <Block span={8} kind="steps" title="Orders on their way"><Reached label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block span={4} kind="steps" title="In a rail"><Reached label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block span={7} kind="issue" title="Stack of the longest names"><Stack>{TALL}</Stack></Block>
+        <Block span={5} kind="agent" title="For an agent"><Code lang="text">{NOTE}</Code></Block>
+      </Sheet>
+      <div className={css.narrowed}><Narrowed by={<Narrow label="Show only">
+          <Ticks title="Level" on={on} onPress={tick} {...(waiting ? { waiting: true } : { rows: LEVELS })} />
+          <Ticks title="Route" on={on} onPress={tick} more={12} {...(waiting ? { waiting: true } : { rows: ROUTES })} />
+          <Ticks title="Event" {...(waiting ? { waiting: true } : { rows: [{ id: "cart", name: "cart.paid", figure: "394" }, { id: "render", name: "ssr.render", figure: "12,004" }] })} />
+        </Narrow>}>
+        <Table label="Log lines" dense bare columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} selected={line} onSelect={setLine} isBad={(one) => one.level === "error"} empty="No line" />
+      </Narrowed></div>
+    </>
+  );
+}

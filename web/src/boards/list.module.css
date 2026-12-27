@@ -1,0 +1,39 @@
+/* Each dashboard is its own drawing, small. */
+.list { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
+.board { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--k-ground); color: var(--k-text); text-decoration: none; }
+/* The cross belongs to the one under it and to its right. */
+.board:not(:nth-child(3n + 1)):nth-child(n + 4)::after { content: ""; position: absolute; top: -5px; left: -5px; z-index: 3; width: 9px; height: 9px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; pointer-events: none; }
+.board:last-child:nth-child(3n + 1) { box-shadow: 1px 0 var(--k-line); }
+.rest { background: var(--k-ground); }
+.head { display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.head b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-overflow: ellipsis; white-space: nowrap; }
+.head small { flex: none; margin-left: auto; color: var(--k-muted); font-size: var(--k-text-body); }
+.board:focus-visible { z-index: 4; outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .board:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-ground); } .board:hover .picture > div > div { background: transparent; } }
+
+.picture { display: flex; flex-direction: column; height: 196px; overflow: hidden; }
+.picture > div { position: relative; flex: 1 1 0; min-height: 0; }
+.picture > div + div { border-top: 1px solid var(--k-line); }
+.picture > div > div { position: absolute; box-sizing: border-box; padding-top: 8px; }
+.picture > div > div:not([data-left]) { border-left: 1px solid var(--k-line); }
+.picture > div > div:not([data-top]) { border-top: 1px solid var(--k-line); }
+.picture > div svg { display: block; width: 100%; height: 100%; }
+.bar { fill: var(--fill, var(--k-fill)); fill-opacity: 0.85; }
+.bar[data-quiet] { fill-opacity: 0.35; }
+.broken { fill: var(--k-fill-bad); }
+.cell { fill: var(--k-fill); }
+.area { fill: var(--c); fill-opacity: 0.2; }
+.line { fill: none; stroke: var(--c); vector-effect: non-scaling-stroke; }
+.rest path, path.rest { fill: none; stroke: var(--k-line); vector-effect: non-scaling-stroke; }
+/* A chart without its figures: the marks that wait, or that found nothing. */
+.picture[data-waits] svg { animation: waits 1.6s ease-in-out infinite alternate; }
+.place rect { fill: var(--k-track); }
+.place path { fill: none; stroke: var(--k-track); vector-effect: non-scaling-stroke; }
+@keyframes waits { from { opacity: 1; } to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .picture[data-waits] svg { animation: none; } }
+
+@media (max-width: 1180px) {
+  .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board::after { display: none; }
+}
+@media (max-width: 600px) { .list { grid-template-columns: minmax(0, 1fr); } }

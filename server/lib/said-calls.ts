@@ -1,0 +1,32 @@
+/**
+ * What a call to a store is called, from the text the app sent. The store cuts the same names itself, over millions of
+ * calls, so each rule is written once, in a grammar that both read.
+ */
+
+/** One name, with or without the quotes of Postgres, MySQL and SQL Server. */
+const NAME = '["`[]?[\\w$]+["`\\]]?';
+/** `products` of `INSERT INTO "shop"."products"("slug")`: what a statement is about. A bracket may stand right behind it. */
+const TABLE = `\\b(?:from|into|update|join)\\s+(?:(?:only|ignore)\\s+)?(?:${NAME}\\s*\\.\\s*)*["\`[]?([\\w$]+)`;
+const ABOUT = new RegExp(TABLE, "i");
+export const tableOf = (statement: string) => ABOUT.exec(statement)?.[1] ?? "";
+
+/** `insert into shop.products`, for a list: its columns say little, and push the rest out of sight. */
+const INSERTS = new RegExp(`^(insert (?:ignore )?into )(${NAME}(?:\\.${NAME})*)(?=[\\s(]|$).*$`, "is");
+export const shortInsert = (statement: string) => statement.replace(INSERTS, (_, verb: string, name: string) => verb + name.replace(/["`[\]]/g, ""));
+
+/** Each in turn, on what the one before left. A script and its hash say nothing, and what follows the key is what was written there. */
+const CACHE: readonly (readonly [from: string, to: string])[] = [
+  ["^\\s*(eval(?:_ro)?)\\s.*$", "\\1"],
+  ["^\\s*(evalsha(?:_ro)?)\\s+\\S+\\s+0(?:\\s.*)?$", "\\1"],
+  ["^\\s*((?:evalsha(?:_ro)?|fcall(?:_ro)?))\\s+\\S+\\s+\\d+\\s+(\\S+).*$", "\\1 \\2"],
+  ["^\\s*(xread(?:group)?)\\s.*\\sstreams\\s+(\\S+).*$", "\\1 \\2"],
+  ["^\\s*(\\S+)\\s+(\\S+).*$", "\\1 \\2"],
+];
+const RULES = CACHE.map(([from, to]) => [new RegExp(from, "is"), to.replaceAll("\\", "$")] as const);
+/** `evalsha bull:receipts:wait` of `evalsha 8f2c… 9 bull:receipts:wait bull:receipts:active …`: the command and its key. The details have the whole. */
+export const cacheCallOf = (command: string) => RULES.reduce((said, [from, to]) => said.replace(from, to), command);
+
+const quoted = (text: string) => `'${text.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+/** The same two, for a question to the store. */
+export const TABLE_OF = (column: string) => `extract(${column}, ${quoted(`(?i)${TABLE}`)})`;
+export const CACHE_CALL_OF = (column: string) => CACHE.reduce((said, [from, to]) => `replaceRegexpOne(${said}, ${quoted(`(?is)${from}`)}, ${quoted(to)})`, column);

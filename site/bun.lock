@@ -5,6 +5,9 @@
     "": {
       "name": "vigie-site",
       "dependencies": {
+        "@shikijs/core": "3.23.0",
+        "@shikijs/engine-javascript": "3.23.0",
+        "@shikijs/langs": "3.23.0",
         "better-sqlite3": "12.8.0",
         "docus": "5.8.1",
         "nuxt": "4.4.2",

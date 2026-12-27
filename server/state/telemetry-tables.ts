@@ -1,0 +1,2 @@
+/** Every table that holds telemetry. Each has `Project` and `Environment`, so what someone may read can be limited on all of them. */
+export const TELEMETRY_TABLES = ["spans", "logs", "metrics_gauge", "metrics_sum", "metrics_histogram", "metrics_sum_1h", "metrics_histogram_1h", "trace_index", "req_1m", "task_1m", "query_1m", "edges_5m", "run_events", "flow_lines", "flow_days", "visits", "bots", "task_mirror", "switch_changes"] as const;

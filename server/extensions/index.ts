@@ -1,32 +1,25 @@
-import { readdirSync, realpathSync, statSync, watch } from "node:fs";
+import { readdirSync, readFileSync, statSync, watch } from "node:fs";
+import { type Marks, marksOf } from "../definitions/files.ts";
+import { explained, namesHere } from "../definitions/known.ts";
 import { join, relative } from "node:path";
 import { config } from "../config.ts";
-import { setSecretPaths } from "../lib/redact.ts";
-import { eventView, type ChannelDefinition, type EnricherDefinition, type HealthRuleDefinition, type IdentityDefinition, type RedactorDefinition, type ViewDefinition, type AlertDefinition, type MonitorDefinition, type StatusPageDefinition, type Catalog, type Dashboard, type ErrorRenderer, type LogRenderer, type Page, type Process, type Tool, type View } from "../../sdk/index.ts";
+import { FOUND, ownWhy } from "../ingest/why.ts";
+import { type Masking, redactMap } from "../lib/redact.ts";
+import * as sdk from "../../sdk/index.ts";
+import * as v1 from "../../sdk/v1.ts";
+import { eventView, type ChannelDefinition, type EnricherDefinition, type HealthRuleDefinition, type IdentityDefinition, type RedactorDefinition, type ViewDefinition, type AlertDefinition, type MonitorDefinition, type StatusPageDefinition, type Catalog, type Dashboard, type ErrorRenderer, type LogRenderer, type Page, type Process, type Tool, type View } from "../../sdk/v1.ts";
 
 /**
- * Definitions can live anywhere, often in the app's own repo, where neither this repo's tsconfig
- * nor a `vigie` package resolves. Bun cannot redirect a bare import at run time, so every file under
- * the definitions folder is read with its SDK import pointed at this checkout's SDK.
+ * Definitions can live anywhere, often in the app's own repo, where no Vigie package resolves. Every name the SDK has had
+ * answers with the SDK this server runs on: from source and from the compiled binary, whose own files code on disk cannot
+ * import. It wins over a copy installed next to the definitions, so both sides always speak the same version.
  */
-const SDK_PATH = join(import.meta.dir, "..", "..", "sdk", "index.ts");
-const SDK_IMPORT = /(from\s*|import\s*\(\s*)(["'])(?:@vigiejs\/sdk|vigie\/sdk|@vigie\/sdk|vigie|@sdk)\2/g;
-const definitionsReal = (() => {
-  try {
-    return realpathSync(config.definitionsDir);
-  } catch {
-    return config.definitionsDir;
-  }
-})();
-const escaped = definitionsReal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const SDK_NAMES = ["@vigiejs/sdk/v1", "@vigiejs/sdk", "@vigie/sdk", "vigie/sdk", "vigie", "@sdk"];
 Bun.plugin({
   name: "vigie-sdk",
   setup(build) {
-    build.onLoad({ filter: new RegExp(`^${escaped}/.*\\.(ts|tsx|js)(\\?.*)?$`) }, async ({ path }) => {
-      const file = path.replace(/\?.*$/, "");
-      const text = await Bun.file(file).text();
-      return { contents: text.replace(SDK_IMPORT, `$1$2${SDK_PATH}$2`), loader: file.endsWith(".tsx") ? "tsx" : file.endsWith(".js") ? "js" : "ts" };
-    });
+    // These files are of the first version, and import it by any of its names. One of them is that of the SDK of today.
+    for (const name of SDK_NAMES) build.module(name, () => ({ exports: { ...sdk, ...v1 }, loader: "object" }));
   },
 });
 
@@ -50,13 +43,16 @@ export const registry = {
   identities: [] as (IdentityDefinition & { file: string })[],
   catalog: { kind: "catalog", providers: {}, tasks: {}, retryLadder: [], slos: [], rules: [] } as Catalog,
   loaded: [] as Loaded[],
+  /** What each file said when it was loaded. */
+  files: {} as Marks,
   version: 0,
   reloadMs: 0,
 };
 
 function walk(dir: string, out: string[] = []) {
   try {
-    for (const name of readdirSync(dir)) {
+    // A folder has no order of its own on Linux, and of two definitions with one name the last wins.
+    for (const name of readdirSync(dir).toSorted()) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path, out);
       else if (/\.(ts|tsx|js)$/.test(name) && !name.endsWith(".d.ts")) out.push(path);
@@ -65,13 +61,36 @@ function walk(dir: string, out: string[] = []) {
   return out;
 }
 
-const KIND_LABEL: Record<string, string> = { view: "Saved view", channel: "Channel", enricher: "Enricher", redactor: "Redactor", healthRule: "Health rule", identity: "Identity",  renderer: "Log renderer", errorRenderer: "Error renderer", page: "Page", process: "Process", alert: "Alert", monitor: "Monitor", statusPage: "Status page", dashboard: "Dashboard", tool: "MCP tool", catalog: "Catalogue" };
+const KIND_LABEL: Record<string, string> = { view: "Saved view", channel: "Channel", enricher: "Enricher", redactor: "Redactor", healthRule: "Health check", identity: "Identity",  renderer: "Log renderer", errorRenderer: "Error renderer", page: "Page", process: "Flow", alert: "Alert", monitor: "Alert on an address", statusPage: "Status page", dashboard: "Dashboard", tool: "MCP tool", catalog: "Catalogue" };
+
+/** Told after each load, with what the files that failed say. The masking rules live there, since a broken file must not end them. */
+export const whenLoaded = new Set<(loaded: typeof registry, failed: { file: string; text: string }[]) => void>();
+const textOf = (path: string) => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+};
+
+/** The names of hosts: those of the project that is being read, over those of the files. */
+function named(catalog: Catalog): Catalog {
+  const written = catalog.providers;
+  let [names, all] = [{}, written];
+  const providers = () => {
+    const here = namesHere();
+    if (here !== names) [names, all] = [here, { ...written, ...here }];
+    return all;
+  };
+  return Object.defineProperty(catalog, "providers", { enumerable: true, configurable: true, get: providers });
+}
 
 /** Loads every definition. One broken file never takes the others down: its error is shown on Settings, Extensions. */
 export async function loadExtensions() {
   const started = performance.now();
   const next: typeof registry = { ...registry, renderers: [], errorRenderers: [], pages: [], processes: [], alerts: [], monitors: [], statusPages: [], dashboards: [], views: [], channels: [], enrichers: [], redactors: [], healthRules: [], identities: [], tools: [], loaded: [], catalog: { kind: "catalog", providers: {}, tasks: {}, retryLadder: [], slos: [], rules: [] } };
   const stamp = Date.now();
+  next.files = marksOf(config.definitionsDir);
   for (const path of walk(config.definitionsDir).sort()) {
     const file = relative(config.definitionsDir, path);
     try {
@@ -130,10 +149,12 @@ export async function loadExtensions() {
     owners.set(r.match, r.file);
     return true;
   });
+  next.catalog = named(next.catalog);
   next.version = registry.version + 1;
   next.reloadMs = Math.round(performance.now() - started);
   Object.assign(registry, next);
-  setSecretPaths(next.redactors.flatMap((r) => r.paths ?? []));
+  const failed = next.loaded.filter(({ kind }) => kind === "error").map(({ file }) => ({ file, text: textOf(join(config.definitionsDir, file)) }));
+  for (const tell of whenLoaded) tell(registry, failed);
   return registry;
 }
 
@@ -143,10 +164,7 @@ export function watchExtensions() {
   try {
     watch(config.definitionsDir, { recursive: true }, () => {
       clearTimeout(timer);
-      timer = setTimeout(async () => {
-        await loadExtensions();
-        console.log(`Definitions reloaded in ${registry.reloadMs} ms`);
-      }, 120);
+      timer = setTimeout(() => void loadExtensions().then(() => console.log(`Definitions reloaded in ${registry.reloadMs} ms`), (error: unknown) => console.error("The definitions could not be read again:", error)), 120);
     });
   } catch {}
 }
@@ -170,7 +188,7 @@ export function renderEvent(attrs: Record<string, string>) {
       sections.push({ title: renderer.title, source: renderer.file, children: [{ t: "callout", tone: "error", text: `This renderer threw: ${String(error)}` }] });
     }
   }
-  const rest = Object.keys(attrs).filter((key) => !claimed.has(key) && !["why", "fix", "link", "vigie.fingerprint"].includes(key) && !key.startsWith("error."));
+  const rest = Object.keys(attrs).filter((key) => !claimed.has(key) && !["why", "fix", "link", "vigie.fingerprint", FOUND].includes(key) && !key.startsWith("error."));
   return { sections, rest, error: explainError(attrs) };
 }
 
@@ -178,8 +196,10 @@ export function explainError(attrs: Record<string, string>) {
   const name = attrs["error.name"] ?? attrs["error.type"] ?? "";
   const message = attrs["error.message"] ?? "";
   const code = attrs["taskOutcome.code"] ?? attrs.reason ?? attrs["error.code"] ?? "";
-  let why = attrs.why ?? attrs["error.why"] ?? "";
-  let fix = attrs.fix ?? attrs["error.fix"] ?? "";
+  // What the team wrote in its definitions says more than the error does of itself.
+  const said = explained(attrs);
+  let why = said.why || (ownWhy(attrs) || (attrs["error.why"] ?? ""));
+  let fix = said.fix || (attrs.fix ?? attrs["error.fix"] ?? "");
   let href = attrs.link ?? attrs["error.link"] ?? "";
   if ((!why || !fix) && (name || code)) {
     const error = { name, message, code, attr: (key: string) => attrs[key] ?? "" };
@@ -222,19 +242,13 @@ export function eventAsText(attrs: Record<string, string>) {
   return out.join("\n");
 }
 
-/** Runs code enrichers and redactors on one row's attributes at ingest. A broken definition never loses data. */
-export function applyIngestDefinitions(attributes: Record<string, string>, signal: "logs" | "spans") {
+/** Runs code enrichers on one row's attributes at ingest. What they add is masked like the rest. A broken enricher never loses data. */
+export function enrich(attributes: Record<string, string>, signal: "logs" | "spans", masking: Masking) {
   for (const enricher of registry.enrichers) {
     if (enricher.signal && enricher.signal !== signal) continue;
     try {
-      Object.assign(attributes, enricher.enrich(attributes) ?? {});
+      const added = enricher.enrich(attributes);
+      if (added) Object.assign(attributes, redactMap({ ...added }, masking));
     } catch {}
-  }
-  for (const redactor of registry.redactors) {
-    if (!redactor.keys) continue;
-    for (const key of Object.keys(attributes)) {
-      redactor.keys.lastIndex = 0;
-      if (redactor.keys.test(key)) attributes[key] = redactor.mask ?? "[REDACTED]";
-    }
   }
 }

@@ -1,0 +1,37 @@
+/* A kind of limit: how it is read on a chart, then its name. What makes no sense for the question steps back. */
+.kind { display: flex; align-items: center; color: var(--k-lit); }
+.kind[data-quiet] { color: var(--k-text-2); }
+.kind[data-off] { color: var(--k-muted); }
+.kind[data-off] > svg { opacity: 0.4; }
+
+/* What a person wrote is whole: on two lines when it must. */
+.wrote { display: -webkit-box; overflow: hidden; line-height: var(--k-lead); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* A row that has two lines already keeps one for each. */
+[data-two] .wrote { display: block; text-overflow: ellipsis; white-space: nowrap; }
+
+/* What a good answer is, and what it answers. */
+.good { display: grid; margin: 0; padding: 0; list-style: none; }
+.good > li { --k-control: var(--k-control-in); display: grid; grid-template-columns: 110px 84px minmax(0, 220px) minmax(0, 1fr) 28px; align-items: center; gap: var(--k-gap) 12px; min-height: var(--k-row-tall); padding: 0 8px 0 var(--k-edge); color: var(--k-text-2); }
+.good > li + li { border-top: 1px solid var(--k-line); }
+.good b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.good > li > :nth-child(4) { justify-self: end; }
+@media (max-width: 600px) {
+  .good > li { grid-template-columns: 72px minmax(0, 1fr) auto 28px; padding-block: 8px; }
+  .good > li > :nth-child(1) { grid-column: 1 / 3; }
+  .good > li > :nth-child(2) { grid-row: 2; }
+  .good > li > :nth-child(3) { grid-row: 2; grid-column: 2 / 4; }
+  .good > li > :nth-child(4) { grid-column: 3; }
+}
+
+/* Who has an incident, and what was written about it. */
+.holder { display: flex; align-items: center; gap: var(--k-gap); margin-left: auto; color: var(--k-text-2); }
+.nobody { color: var(--k-muted); }
+/* What was tried and its button, on one line at any width. */
+.tried { display: flex; flex: 1; gap: var(--k-gap); min-width: 0; }
+.tried > span { flex: 1; min-width: 0; }
+.parts { display: grid; gap: 12px; }
+.form { display: grid; gap: 16px; justify-items: start; }
+.form > :not([role="radiogroup"]) { width: 100%; }
+/* How long each has waited, against the first: it ends at now. */
+.since { display: flex; width: 100%; }
+.since > * { flex: 1; scale: -1 1; }

@@ -1,0 +1,24 @@
+/* One sheet in the middle of the page: what is decided on the left, what it allows on the right. */
+.sheet { display: flex; flex: 1; flex-direction: column; width: min(1080px, 100%); margin: 0 auto; border: solid var(--k-line); border-width: 0 1px; }
+.columns { display: grid; flex: none; grid-template-columns: 450px minmax(0, 1fr); align-content: start; border-bottom: 1px solid var(--k-line); }
+.columns > div { min-width: 0; }
+.columns > div:first-child { border-right: 1px solid var(--k-line); }
+.columns section + section { border-top: 1px solid var(--k-line); }
+
+.band { display: flex; align-items: center; height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-block: 1px solid var(--k-line); background: var(--k-band); color: var(--k-muted); font-size: var(--k-text-small); }
+.band:first-child { border-top: 0; }
+.right { display: flex; align-items: center; min-height: var(--k-row); border-bottom: 1px solid var(--k-hair); }
+.right:has(+ .band), .right:last-child { border-bottom: 0; }
+.right > label { flex: 1; align-self: stretch; align-items: center; padding: 8px var(--k-edge); }
+.right:not([data-on]) > label { color: var(--k-text-2); }
+/* Given in any case: read as a fact, not as a box that is off. */
+.right[data-fixed] > label { opacity: 1; }
+.right > small { padding-right: var(--k-edge); color: var(--k-muted); font-size: var(--k-text-small); white-space: nowrap; }
+.wrong { margin: 0; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); color: var(--k-bad-ink); }
+@media (hover: hover) { .right:hover { background: var(--k-hover); } }
+
+@media (max-width: 860px) {
+  .sheet { border-width: 0; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .columns > div:first-child { border-right: 0; border-bottom: 1px solid var(--k-line); }
+}

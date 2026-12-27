@@ -1,0 +1,8 @@
+/* What narrows the list is a menu where its column has left. */
+.less { display: none; }
+@media (max-width: 1180px) { .less { display: contents; } }
+
+/* An event and the list it is from: a time, a word of it and a length on one line, its name whole under them. */
+.beside { display: grid; flex: 1; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+.beside > div { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--k-line); }
+@media (max-width: 900px) { .beside { grid-template-columns: minmax(0, 1fr); } }

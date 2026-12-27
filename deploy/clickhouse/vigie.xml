@@ -1,6 +1,8 @@
 <clickhouse>
-  <!-- Small-server profile: a hard memory cap, few background threads, no system logs. The cap counts resident memory, and the binary alone resides around 500 MB, so it sits under the container limit of 900 MB rather than near real use. -->
+  <!-- The usual profile: a hard memory cap, few background threads, no system logs. The cap counts what it really holds, 150 to 200 MB at rest. The pages of its program come on top, and Linux takes those back when it needs to. A machine with less than 2 GB gets small.xml as well: see start.sh. -->
   <max_server_memory_usage>860000000</max_server_memory_usage>
+  <!-- It writes a line for each thing it does: 150 MB an hour, up to 11 GB on the disk. Only what goes wrong is worth it, and `docker compose logs` reads it. -->
+  <logger><level>warning</level><size>20M</size><count>2</count><console>1</console></logger>
   <mark_cache_size>67108864</mark_cache_size>
   <uncompressed_cache_size>0</uncompressed_cache_size>
   <index_mark_cache_size>16777216</index_mark_cache_size>
@@ -16,6 +18,11 @@
     <number_of_free_entries_in_pool_to_lower_max_size_of_merge>1</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
     <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>1</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
     <merge_max_block_size>1024</merge_max_block_size>
+    <!-- A part that was merged stays in memory, about 35 KB each, for 8 minutes by default: that is how long a merge that is not on the disk yet can be lost in a power cut. A day of 300,000 events sent at once left 15,000 of them, 720 MB, and the store refused everything from then on. So a merge is written to the disk first, and what it replaces goes after 10 seconds. -->
+    <min_rows_to_fsync_after_merge>1</min_rows_to_fsync_after_merge>
+    <old_parts_lifetime>10</old_parts_lifetime>
+    <!-- Each part that is merged holds up to 4 MB of each column while it is read. After an upgrade or a long outage hundreds of small parts wait: merged a hundred at a time they fill the memory, fail, and start again for ever. -->
+    <max_parts_to_merge_at_once>10</max_parts_to_merge_at_once>
   </merge_tree>
   <query_log remove="1"/>
   <query_thread_log remove="1"/>

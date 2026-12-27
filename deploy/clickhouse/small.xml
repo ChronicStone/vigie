@@ -1,0 +1,24 @@
+<clickhouse>
+  <!-- For a machine with less than 2 GB: what differs from vigie.xml. start.sh chooses it. Vigie reads the first line in the running store, and asks it for less at a time. -->
+  <max_server_memory_usage>420000000</max_server_memory_usage>
+  <mark_cache_size>16777216</mark_cache_size>
+  <index_mark_cache_size>4194304</index_mark_cache_size>
+  <primary_index_cache_size>16777216</primary_index_cache_size>
+  <query_condition_cache_size>1048576</query_condition_cache_size>
+  <compiled_expression_cache_size>1048576</compiled_expression_cache_size>
+  <max_concurrent_queries>8</max_concurrent_queries>
+  <max_thread_pool_free_size>8</max_thread_pool_free_size>
+  <!-- One merge at a time, and none while the others hold this much. -->
+  <background_pool_size>1</background_pool_size>
+  <merges_mutations_memory_usage_soft_limit>100000000</merges_mutations_memory_usage_soft_limit>
+  <background_schedule_pool_size>2</background_schedule_pool_size>
+  <background_buffer_flush_schedule_pool_size>1</background_buffer_flush_schedule_pool_size>
+  <background_message_broker_schedule_pool_size>1</background_message_broker_schedule_pool_size>
+  <background_distributed_schedule_pool_size>1</background_distributed_schedule_pool_size>
+  <!-- Its own figures, which nobody reads: each second they cost more than an idle Vigie. -->
+  <asynchronous_metrics_update_period_s>30</asynchronous_metrics_update_period_s>
+  <merge_tree>
+    <!-- Merging five parts of logs or spans takes 70 to 150 MB, and ten do not fit after a burst. A merge that does not fit fails, and starts again for ever. -->
+    <max_parts_to_merge_at_once>5</max_parts_to_merge_at_once>
+  </merge_tree>
+</clickhouse>

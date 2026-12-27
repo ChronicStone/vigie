@@ -1,0 +1,6 @@
+.make { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--k-gap); padding: 16px var(--k-edge); }
+.site { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: start; gap: var(--k-gap); padding: 16px var(--k-edge); }
+/* On the line of what is typed, under the labels. */
+.site > button { margin-top: calc(var(--k-lead) + var(--k-in)); }
+@media (max-width: 600px) { .site { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px; } .site > button { margin-top: 0; } }
+.quiet { color: var(--k-muted); }

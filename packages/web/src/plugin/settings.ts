@@ -1,0 +1,68 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type PageOptions } from "../page/options.ts";
+
+/** Every one has a default. `url` and the keys are better in the environment: `VIGIE_URL`, `VIGIE_BROWSER_KEY`. */
+export type Options = Partial<Omit<PageOptions, "build">> & {
+  /** Do not send the source maps of a build, or do not touch how they are made. */
+  maps?: boolean;
+};
+export type Settings = Omit<PageOptions, "url"> & { url?: string; /** May send source maps. Never in the page. */ token?: string; maps: boolean };
+type Env = Record<string, string | undefined>;
+
+/** The commit, as the builders say it. A release in Vigie is one text, so the server should say the same. */
+export const COMMITS = ["GITHUB_SHA", "CI_COMMIT_SHA", "VERCEL_GIT_COMMIT_SHA", "CF_PAGES_COMMIT_SHA", "COMMIT_REF", "CIRCLE_SHA1", "BUILDKITE_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT", "SOURCE_COMMIT"];
+
+function commitOf(root: string) {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: ["ignore", "pipe", "ignore"], timeout: 2_000 }).toString().trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function packageOf(root: string): { name?: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } {
+  try {
+    return JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+export function settingsOf(options: Options, env: Env, { root, mode }: { root: string; mode: string }): Settings {
+  const { name, version } = packageOf(root);
+  const { url = env.VIGIE_URL, key = env.VIGIE_BROWSER_KEY, maps = true, ...rest } = options;
+  return {
+    ...rest,
+    url: url?.replace(/\/$/, "") || undefined,
+    key,
+    maps,
+    token: env.VIGIE_DEPLOY_TOKEN || undefined,
+    service: options.service ?? env.VIGIE_SERVICE ?? name?.replace(/^@[^/]+\//, "") ?? "web",
+    release: options.release ?? env.VIGIE_RELEASE ?? env.APP_VERSION ?? COMMITS.map((commit) => env[commit]).find(Boolean) ?? commitOf(root) ?? version,
+    environment: options.environment ?? env.VIGIE_ENVIRONMENT ?? env.APP_ENV ?? mode,
+  };
+}
+
+/** `vigie` on this machine takes the first free port from 5310. */
+export async function findLocal(): Promise<string | undefined> {
+  const found = await Promise.all(
+    Array.from({ length: 6 }, async (_, index) => {
+      const url = `http://localhost:${5310 + index}`;
+      try {
+        const answer = (await (await fetch(`${url}/health`, { signal: AbortSignal.timeout(500) })).json()) as { mode?: string };
+        return answer.mode ? url : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return found.find(Boolean);
+}
+
+/** Vigie takes source maps from who has a token. The one of this machine asks for none, and for no key: with one, it is a server that only looks near. */
+export const takesMaps = ({ url, key, token, maps }: Settings) => maps && Boolean(url && (token || !key && /^https?:\/\/(localhost|127\.0\.0\.1)[:/]?/.test(url)));
+
+/** What the page may know. The token stays here. */
+export const pageOptions = ({ token: _, maps: __, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });

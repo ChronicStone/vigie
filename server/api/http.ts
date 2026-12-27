@@ -1,35 +1,41 @@
-import type { Role } from "../auth.ts";
+import { administer, visit } from "../access/door.ts";
+import { isProjectPermission, type Permission } from "../access/permissions.ts";
+import { type Session } from "../access/sessions.ts";
+import { type Doer } from "../access/types.ts";
+import { asCaller, PROJECT_HEADER } from "./caller.ts";
+import { HttpError } from "../lib/http-error.ts";
+import { projectHere } from "./place.ts";
+export { HttpError };
 
-export type Actor = { id: string; name: string; role: Role; through: "app" | "mcp" | "api" };
+/** `session` and `twoFactorBy` belong to people who signed in: a token and local mode have neither. */
+export type Actor = Doer & { id: string; through: "app" | "mcp" | "api"; session?: Session; twoFactorBy?: number | null };
 
-const RANK: Record<Role, number> = { viewer: 0, operator: 1, admin: 2, owner: 3 };
-export const hasRole = (actor: Actor, role: Role) => RANK[actor.role] >= RANK[role];
-
-/** Its message starts with the status, so the status survives the trip through a server function. */
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(`${status}|${message}`);
-  }
-  get text() {
-    return this.message.slice(4);
-  }
-}
-
-/** The few raw HTTP routes: streams, and what machines call with a token. Everything the app reads goes through typed server functions. */
+/**
+ * The few raw HTTP routes: streams, and what machines call with a token. Everything the app reads goes through typed
+ * server functions. A route opens to whoever holds its permission somewhere, and the handler checks the place it is given.
+ */
 type Ctx = { request: Request; url: URL; actor: Actor };
-type Route = { method: string; path: string; role: Role; handler: (ctx: Ctx) => unknown | Promise<unknown> };
+type Opens = Permission | /** For a route that two kinds of callers have two reasons to call. */ ((actor: Actor) => Permission);
+type Route = { method: string; path: string; opens: Opens; handler: (ctx: Ctx) => unknown | Promise<unknown> };
 const routes: Route[] = [];
-export const route = (method: "GET" | "POST", path: string, role: Role, handler: Route["handler"]) => void routes.push({ method, path, role, handler });
+export const route = (method: "GET" | "POST", path: string, opens: Opens, handler: Route["handler"]) => void routes.push({ method, path, opens, handler });
 
 export async function dispatch(request: Request, url: URL, actor: Actor): Promise<Response> {
   const found = routes.find((r) => r.method === request.method && r.path === url.pathname);
   if (!found) return Response.json({ error: "No such route" }, { status: 404 });
-  if (!hasRole(actor, found.role)) return Response.json({ error: `This needs the ${found.role} role.` }, { status: 403 });
   try {
-    const result = await found.handler({ request, url, actor });
+    const { opens, handler } = found;
+    const permission = typeof opens === "function" ? opens(actor) : opens;
+    const result = isProjectPermission(permission)
+      ? await asCaller(actor, request.headers.get(PROJECT_HEADER) ?? url.searchParams.get("project"), () => {
+          // The one it names, or for someone with several projects, the one it reads.
+          visit(actor.access, permission, projectHere());
+          return handler({ request, url, actor });
+        })
+      : await asCaller(actor, null, () => {
+          administer(actor.access, permission);
+          return handler({ request, url, actor });
+        });
     return result instanceof Response ? result : Response.json(result ?? { ok: true });
   } catch (error) {
     if (error instanceof HttpError) return Response.json({ error: error.text }, { status: error.status });
@@ -58,7 +64,7 @@ export function scopeParams(scope: Scope) {
 
 /** The WHERE clause shared by every read of logs or spans. */
 export function where(scope: Scope, time = "Timestamp") {
-  const parts = [`${time} >= toDateTime64({from:String}, 3)`, `${time} <= toDateTime64({to:String}, 3)`, "Environment = {env:String}"];
+  const parts = [`${time} >= toDateTime64({from:String}, 3)`, `${time} < toDateTime64({to:String}, 3)`, "Environment = {env:String}"];
   if (scope.services.length) parts.push("ServiceName IN {services:Array(String)}");
   return parts.join(" AND ");
 }
@@ -68,7 +74,7 @@ export const bucketOf = (column: string) => `toUnixTimestamp(toStartOfInterval($
 export function bucketTimes(scope: Scope) {
   const step = scope.bucket * 1000;
   const times: number[] = [];
-  for (let t = Math.floor(scope.from / step) * step; t <= scope.to; t += step) times.push(t);
+  for (let t = Math.floor(scope.from / step) * step; t < scope.to; t += step) times.push(t);
   return times;
 }
 

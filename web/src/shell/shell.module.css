@@ -1,0 +1,23 @@
+.shell { display: grid; grid-template-columns: var(--k-side) minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+/* The page is being changed: the places are icons, and it has their room. */
+.shell[data-tight] { grid-template-columns: var(--k-side-icons) minmax(0, 1fr); }
+.side { min-height: 0; border-right: 1px solid var(--k-line); }
+.page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.page[data-flat] { background: var(--k-ground); }
+
+.skip { position: absolute; top: 8px; left: 8px; z-index: 80; padding: 8px 12px; border-radius: var(--k-radius-control); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); translate: 0 -200%; }
+.skip:focus { translate: none; }
+
+/* A page brings its own regions: a sheet scrolls here, a <Split> takes the height and scrolls inside. */
+.sheet { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+
+.menu { position: fixed; inset: 0; z-index: 55; outline: 0; background: var(--k-ground); }
+.close { position: absolute; top: 6px; right: 8px; }
+
+@media (max-width: 1180px) {
+  .shell { grid-template-columns: var(--k-side-icons) minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .shell, .shell[data-tight] { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+}

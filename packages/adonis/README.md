@@ -1,6 +1,6 @@
 # @vigiejs/adonis
 
-Sends an Adonis app's requests, errors and background tasks to [Vigie](../../README.md), self-hosted telemetry for Adonis apps.
+Sends an Adonis app's requests, errors and jobs to [Vigie](../../README.md), self-hosted telemetry for Adonis apps.
 
 ```sh
 node ace add @vigiejs/adonis
@@ -16,7 +16,7 @@ node ace configure @vigiejs/adonis --url=https://vigie.example.com --key=vk_…
 
 ## What you get
 
-Every request becomes one wide event: method, route, status, outcome, duration, the signed-in user's id, and the trace it belongs to. Add what matters to you:
+Every request becomes one event: method, route, status, outcome, duration, the signed-in user's id, and the trace it belongs to. Add what matters to you:
 
 ```ts
 router.post('/orders', async ({ request, log }) => {
@@ -26,19 +26,42 @@ router.post('/orders', async ({ request, log }) => {
 })
 ```
 
-Background work goes through `task()`. Throwing marks the attempt failed; `skip()` and `retry()` say why it did not run:
+Every job of `@adonisjs/queue` is recorded by itself, under the name of its class. So is every run of `adonis-outbox`, with nothing to write: the request that recorded it, each try, its schedule, the switch it waits behind, what it sent, and who cancelled or requeued it. A job whose transaction is rolled back is never shown. [Follow an outbox](https://vigie.chronicstone.dev/docs/install/outbox) has the details. Other background work goes through `runJob()`. Throwing marks the try failed; `skip()` and `retry()` say why it did not run:
 
 ```ts
-import { task } from '@vigiejs/adonis'
+import { runJob } from '@vigiejs/adonis'
 
-await task({ kind: 'invoices.sync', id: job.id, attempt: job.attempts, integration: 'stripe' }, async ({ log, skip }) => {
+await runJob({ kind: 'invoices.sync', id: job.id, attempt: job.attempts, integration: 'stripe' }, async ({ log, skip }) => {
   if (!account.stripeId) return skip('NO_STRIPE_ACCOUNT')
   const synced = await stripe.sync(account)
   log.set({ invoices: { synced } })
 })
 ```
 
-Anything else, a script or a cron, can be one wide event with `runWithWideEvent({ operation: 'reports.nightly' }, async (log) => …)`.
+Anything else, a script or a cron, can be one event with `runWithEvent({ operation: 'reports.nightly' }, async (log) => …)`.
+
+## Your words, and what only you know
+
+One file names what Vigie already sees, by your own classes and routes. Nothing changes in the app:
+
+```ts
+// vigie.ts
+import { vigie } from '@vigiejs/sdk'
+import SendInvoice from '#jobs/send_invoice'
+
+export const order = vigie.entity('order', { label: 'Orders' })
+vigie.route('orders.pay', { owner: 'Checkout', within: '800ms' }) // completes from your routes, in Adonis 7
+vigie.job(SendInvoice, { owner: 'Billing', title: ({ payload }) => `Invoice of ${payload.orderId}` })
+```
+
+`npx @vigiejs/cli check` tries it on what your app really sent, and `apply` uses it. [Name what Vigie sees](https://vigie.chronicstone.dev/docs/name/start) has the rest.
+
+An [event with a type](https://vigie.chronicstone.dev/docs/name/events) needs no setup here: the package connects `@vigiejs/sdk` for you. It arrives with the request or the run it was said in, its try, and who asked for it, also when a worker runs it a day later:
+
+```ts
+bank.answered.emit({ orderId, result })
+customer.set({ customerId: company.id, plan: company.plan }) // on every request and run from here on
+```
 
 ## Config
 
@@ -52,6 +75,9 @@ Anything else, a script or a cron, can be one wide event with `runWithWideEvent(
 | `ignorePaths` | Requests to skip, such as `/health`. |
 | `secretPaths` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
 | `pretty` | Print each event in the terminal too. On outside production. |
+| `definitions` | `() => import('#vigie')`: what it names is sent, and your Vigie can call its `load` and its buttons. |
+| `answers` | The public key of the Vigie that may call them. `VIGIE_ANSWERS` when left out. Without it, the app answers nothing. |
+| `allow` | What people may do from Vigie to `adonis-outbox`: `switches` to turn its switches, `jobs` to queue one again, cancel it, ignore it or run it now. Needs `answers`. |
 
 ## Requirements
 

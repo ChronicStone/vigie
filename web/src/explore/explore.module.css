@@ -1,0 +1,4 @@
+.muted { color: var(--k-muted); }
+/* The same metric, twice. */
+.both { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0 calc(-1 * var(--k-edge)); border-block: 1px solid var(--k-line); background: var(--k-line); }
+.both > div { height: 132px; background: var(--k-ground); }

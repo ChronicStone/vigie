@@ -5,12 +5,16 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
-    "noUncheckedIndexedAccess": false,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": [
-      "bun"
+      "bun",
+      "vite/client"
     ],
     "lib": [
       "ESNext",
@@ -18,20 +22,20 @@
       "DOM.Iterable"
     ],
     "paths": {
-      "vigie/sdk": [
-        "./sdk/index.ts"
-      ],
-      "@sdk": [
-        "./sdk/index.ts"
-      ],
       "@web/*": [
         "./web/src/*"
       ],
       "@server/*": [
         "./server/*"
       ],
+      "@sdk": [
+        "./sdk/v1.ts"
+      ],
       "@vigiejs/sdk": [
         "./sdk/index.ts"
+      ],
+      "@vigiejs/sdk/v1": [
+        "./sdk/v1.ts"
       ]
     }
   },
@@ -41,6 +45,14 @@
     "sdk",
     "cli",
     "definitions",
-    "test"
+    "demo/shop/vigie",
+    "scripts",
+    "test",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "sdk/client.ts",
+    "test/types"
   ]
 }

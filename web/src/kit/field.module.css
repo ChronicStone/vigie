@@ -1,0 +1,29 @@
+/* Sunken: it is filled in. */
+.box { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; height: var(--k-control); padding: 0 var(--k-in) 0 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-text-2); cursor: text; }
+.box[data-lines] { align-items: flex-start; height: auto; padding: 8px 12px; }
+.input { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-plain) var(--k-text-field) / var(--k-lead-field) var(--k-sans); text-overflow: ellipsis; resize: none; }
+.input::placeholder { color: var(--k-muted); opacity: 1; }
+.input::-webkit-search-cancel-button { display: none; }
+.input[data-mono] { font-family: var(--k-mono); font-size: var(--k-text-field-code); letter-spacing: var(--k-track-code); }
+/* What is typed is drawn twice at one place: the letters that are edited, without ink, and the same ones in their inks. */
+.typed { position: relative; display: flex; flex: 1; min-width: 0; }
+.typed[data-written] > .input { color: transparent; }
+.typed > code { position: absolute; inset: 0; overflow: hidden; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-field-code) / var(--k-lead-field) var(--k-mono); letter-spacing: var(--k-track-code); white-space: pre; pointer-events: none; }
+.found { flex: none; padding-right: 4px; color: var(--k-text-2); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.unit { flex: none; padding-right: 4px; color: var(--k-muted); }
+.key { display: flex; flex: none; }
+/* Once you type, the key that brought you here has done its work. */
+/* It keeps its room, so that nothing beside the field moves. */
+.box:focus-within .key { visibility: hidden; }
+
+@media (hover: hover) {
+  .box:hover { box-shadow: var(--k-well-edge-hover); }
+}
+.box:has([data-invalid]) { box-shadow: var(--k-well-edge-bad); }
+.box:focus-within { box-shadow: var(--k-well-edge-focus); }
+.box:has([data-disabled]) { opacity: 0.45; cursor: default; }
+
+@media (forced-colors: active) {
+  .box { border: 1px solid; }
+  .box:focus-within { outline: 2px solid; }
+}

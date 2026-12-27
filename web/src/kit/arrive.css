@@ -1,0 +1,53 @@
+/*
+ * All that moves by itself in the kit, in one file: what waits, and what has just come.
+ * A piece only marks its parts: data-wait, what is empty until the answer is here. data-comes, what plays once when it is. arrive.ts says when.
+ * Only transform, opacity and clip-path, so nothing on the page is measured or placed again. test/e2e/waits.e2e.ts keeps it so.
+ */
+
+/* ---- Waiting ---- */
+/* An answer that comes within 120 ms never shows an empty place. */
+[data-wait] { animation: k-shows 80ms linear 120ms backwards; }
+/* A wait inside another one comes with it. */
+[data-wait] [data-wait], [data-still] [data-wait] { animation: none; }
+[data-hole] { display: inline-block; flex: none; max-width: 100%; height: 8px; border-radius: var(--k-radius-mark); background: var(--k-track); vertical-align: middle; }
+[data-hole="figure"] { height: 14px; }
+[data-hole="control"] { height: var(--k-control); border-radius: var(--k-radius-control); }
+[data-hole="tag"] { height: var(--k-tag); border-radius: var(--k-radius-key); }
+[data-hole="bar"] { height: 4px; opacity: 0.7; }
+
+/* The signal is on its way: a dotted line, and one lit pixel that runs along it. The only ornament there is. */
+[data-wire] { position: absolute; inset: auto 0 0; height: 4px; overflow: hidden; contain: strict; background: repeating-linear-gradient(90deg, var(--k-node) 0 4px, transparent 4px 8px) 0 1px / 100% 1px no-repeat; pointer-events: none; }
+[data-wire] > i { position: absolute; inset: 0; background: linear-gradient(var(--k-lit), var(--k-lit)) right 0 top 0 / 4px 4px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 8px top 1px / 4px 2px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 16px top 1px / 4px 2px no-repeat; transform: translateX(-100%); }
+/* Out of sight it stands still. */
+[data-wire][data-seen] > i { animation: k-runs 1600ms linear infinite; }
+[data-still] [data-wire] > i { display: none; }
+
+/* ---- Arriving: once, and all of it within --k-arrive ---- */
+:is([data-arrives], [data-arrives] *)[data-comes] { animation: k-shows var(--k-appear) var(--k-ease) calc(var(--turn, 0) * 16ms) backwards; }
+/* A curve is drawn from left to right, behind its lit pixel. */
+:is([data-arrives], [data-arrives] *)[data-comes="curve"] { animation: k-draws var(--k-arrive) var(--k-draw) backwards; }
+/* Bars grow from their base, steps from their start. In a row they are there with it. */
+:is([data-arrives], [data-arrives] *):is([data-comes="up"], [data-comes="along"]) { animation: k-up var(--grows, var(--k-arrive)) var(--k-draw) calc(var(--turn, 0) * 16ms) backwards; }
+[data-arrives] [role="row"] { --grows: var(--k-appear); }
+:is([data-arrives], [data-arrives] *)[data-comes="up"] { transform-origin: 0 var(--base, 100%); animation-name: k-up; }
+:is([data-arrives], [data-arrives] *)[data-comes="along"] { transform-origin: 0 50%; animation-name: k-along; }
+/* What stands at the end of a curve is there once the curve is. */
+:is([data-arrives], [data-arrives] *)[data-comes="last"] { animation: k-shows 1ms linear calc(var(--k-arrive) - 1ms) backwards; }
+[data-head] { position: absolute; inset: 0; pointer-events: none; }
+[data-head]::before { content: ""; position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; background: var(--k-lit); }
+
+/* ---- Going somewhere: 160 ms to come, nothing to leave ---- */
+[data-slides] { animation: k-slides var(--k-appear) var(--k-ease) backwards; }
+
+@keyframes k-shows { from { opacity: 0; } }
+@keyframes k-runs { to { transform: none; } }
+@keyframes k-draws { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px 0 -8px -8px); } }
+@keyframes k-up { from { transform: scaleY(0); } }
+@keyframes k-along { from { transform: scaleX(0); } }
+@keyframes k-slides { from { opacity: 0; transform: translateX(8px); } }
+
+/* Everything is simply there. What is empty still waits its 120 ms. */
+@media (prefers-reduced-motion: reduce) {
+  [data-wait] { animation-duration: 0s; }
+  [data-wire][data-seen] > i, [data-slides], :is([data-arrives], [data-arrives] *)[data-comes] { animation: none; }
+}

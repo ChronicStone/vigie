@@ -1,0 +1,52 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { workerBoardFn } from "@web/fns/jobs.ts";
+import { useAddress } from "@web/lib/address.ts";
+import { useScoped } from "@web/lib/api.ts";
+import { z } from "@web/lib/search.ts";
+import { useScope } from "@web/lib/scope.ts";
+import { typed } from "@web/lib/words.ts";
+import { WorkerQueues, WorkerRail } from "../jobs/worker.tsx";
+import { Workers } from "../jobs/workers.tsx";
+import { Answer, Split, Unmatched } from "../kit/index.ts";
+import { useSlim } from "../kit/media.ts";
+import { BarTools } from "../shell/bar.tsx";
+import { Find } from "../shell/find.tsx";
+import { Nothing } from "../shell/nothing.tsx";
+
+const search = z.object({ q: typed, w: z.string().optional().catch(undefined) });
+export const Route = createFileRoute("/_app/jobs/workers")({ validateSearch: search, staticData: { tools: ["live"] }, component: WorkersPage });
+type Board = Awaited<ReturnType<typeof workerBoardFn>>;
+
+function WorkersPage() {
+  const { at: { q = "", w }, step, set } = useAddress(Route);
+  const { to } = useScope();
+  const slim = useSlim();
+  const [open, setOpen] = useState(w !== undefined);
+  const asked = useScoped(workerBoardFn, {});
+  const page = (board?: Board) => {
+    const rows = board?.workers.filter(({ name }) => name.toLowerCase().includes(q.trim().toLowerCase()));
+    const one = rows?.find(({ name }) => name === w) ?? rows?.[0];
+    const now = board?.to ?? to;
+    const none = rows !== undefined && !one;
+    return (
+      <Split label="This worker" open={open && one !== undefined} onClose={() => setOpen(false)} rail={none ? null : <WorkerRail key={one?.name} worker={one} now={now} />}>
+        <Workers
+          asked={asked}
+          rows={rows}
+          slots={board?.slots ?? null}
+          selected={slim ? undefined : one?.name}
+          onSelect={(name) => { set({ w: name }); setOpen(true); }}
+          empty={q ? <Unmatched text={q} onClear={() => step({ q: undefined })} /> : <Nothing one="worker" part="run" kind="worker" calm="No worker has signed in yet" />}
+        />
+        {!none && <WorkerQueues key={one?.name} name={one?.name} now={now} />}
+      </Split>
+    );
+  };
+  return (
+    <>
+      <BarTools><Find what="Find a worker" q={q} clears={["w"]} /></BarTools>
+      <Answer of={asked} waiting={page()}>{page}</Answer>
+    </>
+  );
+}

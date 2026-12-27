@@ -1,0 +1,20 @@
+import { getMigrations } from "better-auth/db/migration";
+import { upgradeAccess } from "../../server/access/upgrade.ts";
+import { localAccess } from "../../server/access/can.ts";
+import { auth, authDb } from "../../server/auth.ts";
+import { type Comer } from "../../server/state/audit.ts";
+
+/** The accounts database as a new server has it on its first start, without needing ClickHouse to list environments. */
+export const startAccounts = () =>
+  upgradeAccess(authDb, {
+    identity: async () => (await getMigrations(auth.options)).runMigrations(),
+    describeV1: async () => ({ environments: [{ key: "PRD", label: "Prod", protected: true }, { key: "STG", label: "Test", protected: false }], tokens: [] }),
+  });
+
+/** A second project, whose telemetry carries its own name. */
+export function addProject(id: string) {
+  authDb.query("INSERT OR IGNORE INTO project (id, org_id, slug, name, data_key, retention, agents, created_at) SELECT ?, org_id, ?, ?, ?, retention, agents, 0 FROM project WHERE id = 'default'").run(id, id, id, id);
+  return id;
+}
+
+export const owner: Comer = { name: "Ada", through: "app", access: localAccess() };

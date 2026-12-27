@@ -1,0 +1,10 @@
+.who { min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.from { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.quiet { color: var(--k-muted); }
+.both { display: flex; align-items: center; gap: var(--k-gap); width: 100%; min-width: 0; height: 100%; }
+.both > .who { flex: 0 1 auto; }
+.both > .quiet { flex: none; }
+/* A release may have a long name: the figure after it keeps its room. */
+.both > [data-tone] { min-width: 0; }
+.name { overflow: hidden; text-overflow: ellipsis; }
+.last { flex: none; margin-left: auto; }

@@ -1,0 +1,237 @@
+import { saysOf } from "../lib/line-says.ts";
+import type { Doer } from "../access/types.ts";
+import { heldBy, heldSlots } from "../answers/blocked.ts";
+import { GOES_ON } from "../answers/tries.ts";
+import { registry } from "../extensions/index.ts";
+import { ownWhy } from "../ingest/why.ts";
+import { accountName, appDb, loadPeople, readOnly } from "../lib/appdb.ts";
+import { query } from "../lib/clickhouse.ts";
+import { sourceAround } from "../lib/source.ts";
+import { opensRows } from "./app-rows.ts";
+import { actsIn, actWords, isAct } from "./acts.ts";
+import { deliveredIn, receivedIn, refusalIn, type Delivered, type Received } from "./deliveries.ts";
+import { HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
+import { APPLICATION } from "./place.ts";
+import { thingOf } from "./process-board.ts";
+import { type Depth, longGone, openWork, workerLife } from "./open-runs.ts";
+import { stepsOf, type CallStep } from "./parts.ts";
+import { nounOf, stillFailed } from "./queues.ts";
+import { aboutOf, inWords, triesOf } from "./runs.ts";
+import { type Stand, standing } from "./standing.ts";
+import { holding, switchesAt } from "./switches.ts";
+import { redactedJson } from "./tasks.ts";
+import { readTraces, type SpanRow } from "./traces.ts";
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+
+/** One try of a run. `ended` is 0 while it runs. */
+export type Try = { n: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; delivery: Delivered | null; inbox: Received | null };
+export type RunStep = CallStep & { status: number };
+
+type Said = { event: string; at: number; span: string; trace: string; task: number; outcome: string; took: number; attrs: Record<string, string>; version: string; env: string };
+const SAID = `EventId AS event, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, SpanId AS span, TraceId AS trace, Kind = 'task' AS task, Outcome AS outcome, DurationMs AS took, LogAttributes AS attrs, ServiceVersion AS version, Environment AS env`;
+const MOST = 200;
+
+/** Everything about one run: where it stands, its tries on one clock, what each did, and what it was asked. */
+export async function runFile({ id, env, to }: { id: string; env: string; to: number }, by: Doer) {
+  await loadPeople();
+  const [said, recorded] = await Promise.all([
+    query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started') ORDER BY Timestamp DESC, Kind = 'task' DESC, Outcome = 'succeeded' DESC LIMIT ${MOST}`, { params: { id, env } }).then((rows) => rows.toReversed()),
+    producer(id, env, to),
+  ]);
+  if (!said.length && !recorded) throw new HttpError(404, "Nothing is left about this run.");
+  const newest = said.at(-1);
+  const kind = newest ? (newest.attrs["task.kind"] ?? newest.attrs.operation?.replace(/^task\./, "") ?? "") : recorded!.kind;
+  const key = newest?.attrs["task.key"] ?? recorded?.key ?? "";
+  const customer = newest?.attrs["workspace.accountId"] ?? recorded?.account ?? "";
+  const scope = scopeOf({ env, from: to - DAY, to });
+  const life = await workerLife(scope);
+  const tried = said.filter((one) => !isAct(one));
+  const tries = triesIn(tried);
+  const acts = actsIn(said);
+  const newer = tries.at(-1);
+  if (newer && !newer.ended) await longGone(scope, life, [newer]);
+  const stands = (await standing({ env, to }, [id], life)).get(id);
+  const state = stateOf(stands);
+  const over = state !== "WAITING" && state !== "RUNNING" && state !== "HELD";
+  // A run that is over is told by the try that ended it, even when it was put back since, or a worker took it again and died.
+  const settled = over ? tried.findLast(({ task, attrs }) => task && !(GOES_ON as readonly string[]).includes(attrs["taskOutcome.type"] ?? "")) : undefined;
+  const told = settled ? tries.findLastIndex(({ ended, trace }) => ended === settled.at && trace === settled.trace) : tries.length - 1;
+  const last = tries[told];
+  const silent = Boolean(state === "HELD" && last && !last.ended && heldBy(life.get(last.worker), to));
+  const passed = stands?.passed ?? false;
+  const [{ spans, logs }, usual, asked, { runs: others, depths }, source, refusal] = await Promise.all([
+    readTraces([...new Set(tries.slice(-30).map(({ trace }) => trace).filter(Boolean))]),
+    usually(kind, scope),
+    askedOf({ id, env }, said, recorded, by),
+    state === "HELD" || state === "WAITING" ? openWork(scope, { kind, life }) : { runs: [], depths: new Map<string, Depth>() },
+    last?.stack ? sourceAround(last.stack, last.version).catch(() => null) : null,
+    last?.delivery?.refused || last?.delivery?.unknown ? refusalIn(last.trace) : "",
+  ]);
+  const waiting = others.filter((other) => other.state === "waiting" && other.id !== id).toSorted((a, b) => a.since - b.since);
+  // Nothing is behind a run that its queue went on without.
+  const behind = passed ? 0 : Math.max(0, (depths.get(kind)?.waiting ?? 0) - (others.some((other) => other.id === id && other.state === "waiting") ? 1 : 0));
+  const byTrace = Map.groupBy(spans, ({ traceId }) => traceId);
+  const [named] = await inWords([{ id, kind, about: aboutOf(key) }], { env, from: to - 7 * DAY, to });
+  const failure = failingCall(last ? (byTrace.get(last.trace) ?? []) : []);
+  return {
+    id,
+    kind,
+    about: named!.about,
+    said: named!.said,
+    state,
+    /** Who has it and does not end it, and since when. No name when nobody took it. */
+    held: state === "HELD" ? (last && !last.ended ? { by: last.worker, since: last.start, passed } : { by: "", since: last ? Math.max(last.retryAt, last.ended) : recorded ? Math.max(recorded.at, recorded.runAt) : to, passed }) : null,
+    now: to,
+    customer: customer ? { id: customer, name: accountName(customer) || customer } : null,
+    /** What it worked for, when the app described it: the order, the parcel. */
+    thing: key ? thingOf(key) : null,
+    recorded: recorded ? { at: recorded.at, later: recorded.runAt, by: recorded.by, trace: recorded.trace } : null,
+    of: triesOf(),
+    tries: tries.map(({ span: _, ...one }) => one),
+    /** Why the last thing it sent did not go through, as the provider said it. */
+    refusal,
+    /** What people did to it by hand, the last one last. */
+    acts,
+    /** Which of them says where it stands: the one that ended it, or the last. */
+    told,
+    clock: tries.length ? clockOfRun(tries, to) : null,
+    same: state === "FAILED" ? await alike(kind, last!.code, scope) : 0,
+    steps: Object.fromEntries(tries.filter(({ trace }) => byTrace.has(trace)).map((one) => [one.trace, stepsIn(one, byTrace.get(one.trace)!, to)])),
+    logs: logs.map(({ id: event, t, level, body, kind: of, attrs, traceId }) => ({ id: event, at: t, level, says: saysOf({ body, kind: of, attrs }), trace: traceId })).concat(said.map((one) => ({ id: one.event, at: one.at, level: one.outcome === "failed" ? "error" : "info", says: isAct(one) ? actWords(actsIn([one])[0]!) : one.attrs["task.kind"] ? endOf(one, kind) : `Taken by ${one.attrs.workerId ?? "a worker"}`, trace: one.trace }))).toSorted((a, b) => a.at - b.at),
+    usual,
+    asked,
+    failure,
+    lane: await laneOf(scope, { tries, silent, life: last ? (life.get(last.worker)?.last ?? 0) : 0, failure }),
+    waiting: behind,
+    noun: nounOf(waiting, kind, behind),
+    /** The switch that holds its queue. */
+    switch: state === "WAITING" ? (holding(await switchesAt(env, to)).get(kind) ?? null) : null,
+    /** The worker that has the slot it waits for. */
+    waitsFor: state === "WAITING" && !tries.length ? heldSlots({ runs: others, slots: registry.catalog.tasks[kind]?.concurrency, lastFinished: 0, life }) : null,
+    /** Those behind it while it has the slot, or those before it while it waits for its first turn. */
+    others: (state === "HELD" ? (passed ? [] : waiting) : state === "WAITING" && !tries.length ? waiting.filter(({ since }) => since < (recorded ? Math.max(recorded.at, recorded.runAt) : 0)) : []).slice(0, 8).map((other) => ({ id: other.id, about: aboutOf(other.key), customer: accountName(other.accountId), since: other.since })),
+    source,
+  };
+}
+export type RunFile = Awaited<ReturnType<typeof runFile>>;
+
+const stateOf = (stands: Stand | undefined) => {
+  const state = stands?.state ?? "waiting";
+  return state === "scheduled" ? "WAITING" : (state.toUpperCase() as Uppercase<Exclude<Stand["state"], "scheduled">>);
+};
+
+const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `Nothing to do: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : "Done");
+
+function triesIn(said: readonly Said[]): (Try & { span: string })[] {
+  const tries = new Map<string, Try & { span: string }>();
+  for (const { attrs, ...one } of said) {
+    const n = Number(attrs["task.attempt"] ?? 1);
+    const nth = `${attrs["task.run"] ?? 1} ${n} `;
+    // Whoever says that a worker was lost was not in the trace of its try.
+    const at = (one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0]) ?? `${nth}${one.trace}`;
+    const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, delivery: null, inbox: null };
+    if (!one.task) tries.set(at, { ...base, start: one.at, span: one.span });
+    else
+      tries.set(at, {
+        ...base,
+        start: Math.min(base.start, one.at - one.took),
+        ended: one.at,
+        worker: base.worker || (attrs.workerId ?? ""),
+        failed: one.outcome === "failed",
+        code: attrs["taskOutcome.code"] ?? attrs["taskOutcome.reason"] ?? "",
+        message: attrs["error.message"] ?? "",
+        why: ownWhy(attrs) || (attrs["error.why"] ?? ""),
+        fix: attrs.fix ?? attrs["error.fix"] ?? "",
+        stack: attrs["error.stack"] ?? "",
+        issue: attrs["vigie.fingerprint"] ?? "",
+        retryAt: Date.parse(attrs["task.retryAt"] ?? "") || 0,
+        delivery: deliveredIn(attrs),
+        inbox: receivedIn(attrs),
+      });
+  }
+  return [...tries.values()].toSorted((a, b) => a.start - b.start);
+}
+
+/** A run that never ended has no span of its own yet: what it did before is all there is. */
+function stepsIn(one: Try & { span: string }, spans: SpanRow[], now: number) {
+  const whole = spans.some(({ parent }) => !parent) ? spans : [{ ...spans[0]!, id: one.span, parent: "", name: "", statement: "", peer: "", status: "Unset", attrs: {}, start: one.start, duration: (one.ended || now) - one.start }, ...spans];
+  const status = new Map(spans.map((span) => [span.id, span.httpStatus]));
+  const { steps, lasted, more } = stepsOf(whole);
+  return { steps: steps.map((step): RunStep => ({ ...step, status: status.get(step.id) ?? 0 })), lasted, more, ended: Boolean(one.ended) };
+}
+
+function failingCall(spans: readonly SpanRow[]) {
+  const call = spans.findLast((span) => span.peer && !span.statement && (span.status === "Error" || span.httpStatus >= 400));
+  return call ? { host: call.peer, name: registry.catalog.providers[call.peer] ?? call.peer, status: call.httpStatus, method: call.attrs["http.request.method"] ?? "", url: call.attrs["url.full"] ?? "", at: call.start + call.duration, took: call.duration, says: call.message } : null;
+}
+
+type Recorded = { at: number; trace: string; kind: string; key: string; account: string; runAt: number; by: { name: string; service: string } };
+/** It can be planned for weeks later: this looks as far back as spans are kept. */
+async function producer(id: string, env: string, to: number): Promise<Recorded | null> {
+  const [row] = await query<{ at: number; trace: string; name: string; service: string; facts: Record<string, string> }>(
+    `SELECT toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, TraceId AS trace, SpanName AS name, ServiceName AS service, arrayFirst(a -> a['task.id'] = {id:String}, EventsAttributes) AS facts FROM spans WHERE Timestamp >= fromUnixTimestamp64Milli({from:Int64}) AND Timestamp <= fromUnixTimestamp64Milli({to:Int64}) AND Environment = {env:String} AND has(RecordedTasks, {id:String}) LIMIT 1`,
+    { params: { id, env, from: to - 30 * DAY, to }, timeout: 8 },
+  ).catch(() => []);
+  if (!row) return null;
+  // The span that recorded it is a function deep in a request or a job: people know it by the name of that.
+  const [root] = await query<{ name: string; service: string }>("SELECT SpanName AS name, ServiceName AS service FROM spans WHERE TraceId = {trace:String} AND ParentSpanId = '' LIMIT 1", { params: { trace: row.trace } });
+  return { at: row.at, trace: row.trace, kind: row.facts["task.kind"] ?? "", key: row.facts["task.key"] ?? "", account: row.facts["workspace.accountId"] ?? "", runAt: Date.parse(row.facts["task.runAt"] ?? "") || 0, by: { name: (root?.name ?? row.name).replace(/^task /, ""), service: root?.service ?? row.service } };
+}
+
+/** Runs of its queue that gave up for the same reason in the last day, this one with them. */
+async function alike(kind: string, code: string, scope: Scope) {
+  const failed = await stillFailed(scope);
+  const [row] = await query<{ n: number }>(`SELECT uniq(TaskId) AS n FROM logs WHERE ${where(scope)} AND Kind = 'task' AND TaskKind = {kind:String} AND ${failed.sql} AND LogAttributes['taskOutcome.code'] = {code:String}`, { params: { ...scopeParams(scope), ...failed.params, kind, code } });
+  return row?.n ?? 0;
+}
+
+async function usually(kind: string, scope: Scope) {
+  const [row] = await query<{ took: number; waited: number }>("SELECT quantileIf(0.5)(DurationMs, Outcome != 'failed') AS took, quantile(0.5)(toFloat64OrZero(LogAttributes['task.waitMs'])) AS waited FROM logs WHERE Timestamp >= fromUnixTimestamp64Milli({from:Int64}) AND Environment = {env:String} AND Kind = 'task' AND TaskKind = {kind:String}", { params: { kind, env: scope.env, from: scope.from } });
+  return { took: row?.took ?? 0, waited: row?.waited ?? 0 };
+}
+
+/** What Vigie and OpenTelemetry write themselves. What is left is what the app says about its own work. */
+const OURS = /^(task|taskOutcome|delivery|inbox|db|error|http|code|vigie|workspace|user|url|server|service|logger|process|telemetry)(\.|$)|^(operation|action|outcome|durationMs|workerId|reason|why|fix|link|message|duration)$|\.remote\.|durationMs$|\.(sent|failed|error)$/;
+/** What the run was asked: its payload when Vigie can read the app's own table and this person may, or else what the app said about it. */
+async function askedOf({ id, env }: { id: string; env: string }, said: readonly Said[], recorded: Recorded | null, by: Doer) {
+  const open = opensRows(env, by);
+  if (open) {
+    const [row] = await readOnly<{ payload: unknown; result: unknown }>("SELECT payload, result FROM task WHERE id::text = $1 LIMIT 1", [id], 3000).catch(() => []);
+    if (row) return { payload: redactedJson(row.payload), result: row.result ? redactedJson(row.result) : "", facts: {}, withheld: false };
+  }
+  const facts = Object.fromEntries(said.filter((one) => !isAct(one)).flatMap(({ attrs }) => Object.entries(attrs).filter(([name, value]) => value !== "" && !OURS.test(name))));
+  const key = said[0]?.attrs["task.key"] ?? recorded?.key ?? "";
+  const subject = key.includes(":") ? { [key.slice(0, key.indexOf(":"))]: aboutOf(key) } : key ? { key } : {};
+  return { payload: "", result: "", facts: { ...subject, ...facts } as Record<string, string>, /** Vigie could read its payload, and this person may not. */ withheld: !open && env === APPLICATION.environment && appDb() !== null };
+}
+
+const BARS = 60;
+export type Lane = { kind: "worker" | "provider"; name: string; /** A provider's address. */ host: string; start: number; step: number; /** How much it did in each step, and how much of it went wrong. null: it said nothing. */ bars: ({ n: number; bad: number } | null)[]; since: number; bad: boolean; share: number };
+/** Under the tries, on the same clock: whoever the run depended on. */
+async function laneOf(scope: Scope, { tries, silent, life, failure }: { tries: readonly Try[]; silent: boolean; life: number; failure: ReturnType<typeof failingCall> }): Promise<Lane | null> {
+  const [first, last] = [tries[0], tries.at(-1)];
+  if (!first || !last || (!silent && !failure)) return null;
+  const { from, to } = clockOfRun(tries, scope.to);
+  const step = Math.max(1000, Math.ceil((to - from) / BARS / 1000) * 1000);
+  const params = { from, to, step, env: scope.env, worker: last.worker, host: failure?.host ?? "" };
+  const time = "Timestamp >= fromUnixTimestamp64Milli({from:Int64}) AND Timestamp <= fromUnixTimestamp64Milli({to:Int64}) AND Environment = {env:String}";
+  const slot = "intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {from:Int64}, {step:Int64})";
+  const rows = await query<{ slot: number; n: number; bad: number }>(silent ? `SELECT ${slot} AS slot, count() AS n, 0 AS bad FROM logs WHERE ${time} AND LogAttributes['workerId'] = {worker:String} GROUP BY slot` : `SELECT ${slot} AS slot, count() AS n, countIf(Failed) AS bad FROM provider_calls WHERE ${time} AND Host = {host:String} GROUP BY slot`, { params });
+  const at = new Map(rows.map((row) => [Number(row.slot), row]));
+  const until = Math.floor((Math.min(to, scope.to) - from) / step);
+  const bars = Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => (i > until ? null : at.has(i) ? { n: at.get(i)!.n, bad: at.get(i)!.bad } : null));
+  if (silent) return { kind: "worker", name: last.worker, host: "", start: from, step, bars, since: life, bad: true, share: 0 };
+  const after = rows.filter((row) => from + Number(row.slot) * step >= Math.min(scope.to, last.ended || scope.to) - 10 * MINUTE).reduce((sum, row) => ({ n: sum.n + row.n, bad: sum.bad + row.bad }), { n: 0, bad: 0 });
+  const share = after.n ? after.bad / after.n : 0;
+  return { kind: "provider", name: failure!.name, host: failure!.host, start: from, step, bars, since: 0, bad: share > 0.1, share };
+}
+
+/** The clock of the page: a little before the first try, until now while it is not over, and as far as the next try. */
+export function clockOfRun(tries: readonly Pick<Try, "start" | "ended" | "retryAt">[], now: number) {
+  const [first, last] = [tries[0]!, tries.at(-1)!];
+  const end = !last.ended ? now : last.retryAt ? Math.max(now, last.retryAt) : last.ended;
+  const room = Math.max(500, (end - first.start) * 0.15);
+  return { from: Math.floor(first.start - room), to: Math.ceil(end + (last.ended ? room : 0)) };
+}

@@ -1,0 +1,30 @@
+/** SVG paths. Positions are in pixels, y grows downwards. */
+
+export type Point = readonly [x: number, y: number];
+
+const px = (n: number) => String(Math.round(n * 10) / 10);
+
+/** Cuts a line where data is missing, so a gap stays a gap. */
+export function runs(points: readonly (Point | null)[]) {
+  const all: Point[][] = [];
+  let run: Point[] = [];
+  for (const point of points) {
+    if (point) run.push(point);
+    else if (run.length > 0) {
+      all.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 0) all.push(run);
+  return all;
+}
+
+/** Each value holds for `width` pixels, then jumps: what was measured, and nothing drawn between two measures. */
+export function stepped(run: readonly Point[], width: number) {
+  return run.reduce((path, [x, y], i) => `${path}${i === 0 ? `M${px(x)} ${px(y)}` : `H${px(x)}V${px(y)}`}`, "") + (run.length > 0 ? `H${px(run.at(-1)![0] + width)}` : "");
+}
+
+/** Closes a line down to the baseline. */
+export function under(path: string, from: number, to: number, base: number) {
+  return `${path}L${px(to)} ${px(base)}L${px(from)} ${px(base)}Z`;
+}

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { decodeProtobuf, encodeProtobuf } from "../../server/ingest/proto.ts";
+import { decodeProtobuf } from "../../server/ingest/proto.ts";
+import { encodeProtobuf } from "../support/otlp.ts";
 import { normalizeEnvironment, normalizeLogs, normalizeMetrics, normalizeTraces } from "../../server/ingest/normalize.ts";
 
 const resource = { attributes: [{ key: "service.name", value: { stringValue: "acme-api" } }, { key: "deployment.environment.name", value: { stringValue: "production" } }, { key: "service.version", value: { stringValue: "abc" } }] };
@@ -25,6 +26,72 @@ test("traces: duration in nanoseconds and status names", () => {
   expect(rows[0]!.SpanName).toBe("GET /x");
 });
 
+const spanOf = (attributes: Record<string, string>, of: Record<string, string> = {}, kind = 3) => {
+  const said = (fields: Record<string, string>) => Object.entries(fields).map(([key, stringValue]) => ({ key, value: { stringValue } }));
+  return normalizeTraces({ resourceSpans: [{ resource: { attributes: said({ "service.name": "shop-api", ...of }) }, scopeSpans: [{ spans: [{ traceId: "aa", spanId: "bb", name: "query", kind, startTimeUnixNano: "1", endTimeUnixNano: "2", attributes: said(attributes) }] }] }] })[0]!;
+};
+
+test("traces: a database has the same name whichever OpenTelemetry the app has", () => {
+  expect(spanOf({ "db.system.name": "postgresql" }).SpanAttributes["db.system"]).toBe("postgresql");
+  expect(spanOf({ "db.system.name": "microsoft.sql_server" }).SpanAttributes["db.system"]).toBe("mssql");
+  expect(spanOf({ "db.system": "mysql" }).SpanAttributes["db.system"]).toBe("mysql");
+  expect(spanOf({}).SpanAttributes).not.toHaveProperty("db.system");
+  // knex says the name of the driver.
+  expect(spanOf({ "db.system": "better-sqlite3", "db.system.name": "better-sqlite3" }).SpanAttributes).toMatchObject({ "db.system": "sqlite", "db.system.name": "sqlite" });
+});
+
+test("traces: an app that says its own address on the requests it takes is not a provider it calls", () => {
+  expect(spanOf({ "server.address": "shop.example" }, {}, 2).SpanAttributes).toEqual({ "http.host": "shop.example" });
+  expect(spanOf({ "server.address": "api.paynest.example" }).SpanAttributes).toEqual({ "server.address": "api.paynest.example" });
+});
+
+test("logs: who works on a job is the process that speaks of it, unless its worker has a name", () => {
+  const worker = (attributes: Record<string, string>) => normalizeLogs({ resourceLogs: [{ resource: { attributes: [{ key: "service.instance.id", value: { stringValue: "mail-2" } }] }, scopeLogs: [{ logRecords: [{ timeUnixNano: "1793750000000000000", attributes: Object.entries(attributes).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]!.LogAttributes.workerId;
+  expect(worker({ "task.id": "mail:1" })).toBe("mail-2");
+  expect(worker({ "task.id": "mail:1", workerId: "slot 4" })).toBe("slot 4");
+  expect(worker({ method: "GET" })).toBeUndefined();
+});
+
+test("logs: what a logger writes during a job is a line, and not one more try of it", () => {
+  const said = (attributes: Record<string, string>) => normalizeLogs({ resourceLogs: [{ resource, scopeLogs: [{ logRecords: [{ timeUnixNano: "1793750000000000000", attributes: Object.entries({ "task.id": "7", "task.kind": "payment.capture", ...attributes }).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]!.LogAttributes;
+  expect(said({ "exception.message": "connect ECONNREFUSED" })).toMatchObject({ "task.id": "7", "task.name": "payment.capture" });
+  expect(said({ "exception.message": "connect ECONNREFUSED" })["task.kind"]).toBeUndefined();
+  for (const [field, value] of [["outcome", "failed"], ["durationMs", "12"], ["taskOutcome.type", "RETRY"]] as const) expect(said({ [field]: value })["task.kind"]).toBe("payment.capture");
+});
+
+test("logs: a line sent without a level gets one from what it says", () => {
+  const level = (fields: Record<string, string>, own = {}) => normalizeLogs({ resourceLogs: [{ resource, scopeLogs: [{ logRecords: [{ ...own, timeUnixNano: "1", body: { stringValue: "a line" }, attributes: Object.entries(fields).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]!.SeverityText;
+  expect(level({})).toBe("info");
+  expect(level({ status: "404", outcome: "failed" })).toBe("info");
+  expect(level({ status: "500", outcome: "failed" })).toBe("error");
+  expect(level({ "task.kind": "parcelo.ship", outcome: "failed" })).toBe("error");
+  expect(level({ outcome: "failed" }, { severityNumber: 9 })).toBe("info");
+  expect(level({}, { severityNumber: 1 })).toBe("trace");
+});
+test("logs: a level is one of ours, whatever a language calls it", () => {
+  const level = (severityText: string, severityNumber = 0) => normalizeLogs({ resourceLogs: [{ resource, scopeLogs: [{ logRecords: [{ severityText, severityNumber, timeUnixNano: "1", body: { stringValue: "a line" }, attributes: [] }] }] }] })[0]!.SeverityText;
+  // Python, Java and .NET say how bad it is by a number as well.
+  expect([level("CRITICAL", 21), level("SEVERE", 17), level("Critical", 21), level("Information", 9), level("WARNING", 13), level("FINE", 5)]).toEqual(["fatal", "error", "fatal", "info", "warn", "debug"]);
+  // Syslog and some loggers only have the word.
+  expect([level("critical"), level("emerg"), level("err"), level("severe"), level("notice"), level("Information"), level("verbose")]).toEqual(["fatal", "fatal", "error", "error", "info", "info", "debug"]);
+  // A word of ours is believed, and one that nobody knows is kept.
+  expect([level("ERROR", 9), level("audit")]).toEqual(["error", "audit"]);
+});
+
+test("logs: a route is its address, also for a router that puts the method in front", () => {
+  const route = (sent: string) => normalizeLogs({ resourceLogs: [{ resource, scopeLogs: [{ logRecords: [{ timeUnixNano: "1", attributes: Object.entries({ method: "GET", "route.pattern": sent }).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]!.LogAttributes["route.pattern"];
+  expect(route("GET /orders/{id}")).toBe("/orders/{id}");
+  expect(route("/orders/:id")).toBe("/orders/:id");
+});
+
+test("a machine has a name people know, unless the app gave it one", () => {
+  const random = { "service.instance.id": "c38d2e7a-cf7e-4f83-bbd7-c01b206af861" };
+  expect(spanOf({}, { ...random, "host.name": "Studio.local", "process.pid": "512" }).InstanceId).toBe("Studio:512");
+  expect(spanOf({}, { ...random, "host.name": "3f2a9c1b77d0", "process.pid": "1" }).InstanceId).toBe("3f2a9c1b77d0");
+  expect(spanOf({}, { "service.instance.id": "api-1", "host.name": "web" }).InstanceId).toBe("api-1");
+  expect(spanOf({}, random).InstanceId).toBe("c38d2e7a");
+});
+
 test("metrics: every point records which instance it came from", () => {
   const out = normalizeMetrics({ resourceMetrics: [{ resource: { attributes: [...resource.attributes, { key: "service.instance.id", value: { stringValue: "api-1" } }] }, scopeMetrics: [{ metrics: [{ name: "m", gauge: { dataPoints: [{ timeUnixNano: "1793750000000000000", asDouble: 2, attributes: [{ key: "state", value: { stringValue: "due" } }] }] } }] }] }] });
   expect(out.gauge[0]!.Value).toBe(2);
@@ -47,6 +114,8 @@ test("environments: a server has Prod and Test, a machine has one Local, and unk
   expect(normalizeEnvironment("production", server)).toBe("PRD");
   expect(normalizeEnvironment("staging", server)).toBe("STG");
   expect(normalizeEnvironment("test", server)).toBe("STG");
+  const named = { environments: ["PRD", "DEMO", "preview"], fallback: "PRD" };
+  expect(["demo", "DEMO", "Preview", "production", "other"].map((name) => normalizeEnvironment(name, named))).toEqual(["DEMO", "DEMO", "preview", "PRD", "PRD"]);
   expect(normalizeEnvironment("development", server)).toBe("STG");
   expect(normalizeEnvironment(undefined, server)).toBe("STG");
   const local = { environments: ["DEV"], fallback: "DEV" };
@@ -56,7 +125,7 @@ test("environments: a server has Prod and Test, a machine has one Local, and unk
 
 test("task outcome types from the packages read like the app's own", async () => {
   const { canonicalOutcome } = await import("../../server/ingest/normalize.ts");
-  for (const [sent, stored] of [["SKIPPED", "SKIP"], ["FAILED", "FAIL"], ["SUCCEEDED", "DONE"], ["RETRY", "RETRY"], ["skipped", "SKIP"]]) {
+  for (const [sent, stored] of [["SKIPPED", "SKIP"], ["FAILED", "FAIL"], ["SUCCEEDED", "DONE"], ["RETRY", "RETRY"], ["skipped", "SKIP"]] as const) {
     const attrs: Record<string, string> = { "taskOutcome.type": sent };
     canonicalOutcome(attrs);
     expect(attrs["taskOutcome.type"]).toBe(stored);

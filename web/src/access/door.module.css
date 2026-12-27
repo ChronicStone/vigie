@@ -1,0 +1,5 @@
+.door { display: flex; flex-direction: column; min-height: 100dvh; }
+.bar { display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-bar); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.bar b { color: var(--k-lit); font-weight: var(--k-weight-name); }
+.bar > span { overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
+.bar .who { display: flex; flex: none; align-items: center; gap: var(--k-beside); margin-left: auto; color: var(--k-text-2); }

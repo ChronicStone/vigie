@@ -1,9 +1,15 @@
+import { ownNames } from "../lib/own-names.ts";
 import { query, queryWithStats } from "../lib/clickhouse.ts";
-import { config } from "../config.ts";
-import { appDb, readOnly, isSecretColumn, secretsReadable } from "../lib/appdb.ts";
+import { readOnly, readTyped, isMadeOfSecrets, isSecretColumn, withoutSecrets } from "../lib/appdb.ts";
+import { roleReach, tooMuch } from "../lib/app-role.ts";
 import { CONSOLE_TABLES, checkConsoleSql } from "./metrics.ts";
-import type { Json } from "../../sdk/index.ts";
+import type { Json } from "../../sdk/v1.ts";
+import { can } from "../access/can.ts";
+import { type Doer } from "../access/types.ts";
+import { TELEMETRY_TABLES } from "../state/telemetry-tables.ts";
 import { HttpError } from "./http.ts";
+import { audit, type Comer, type Target } from "../state/audit.ts";
+import { admit, APPLICATION, onApplication, typingSql } from "./place.ts";
 
 const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const quote = (name: string) => {
@@ -11,7 +17,7 @@ const quote = (name: string) => {
   return `"${name}"`;
 };
 
-const OPS: Record<string, (column: string, index: number, cast: string) => string> = {
+const OPS: Record<string, (column: string, index: number, cast: string) => string> = ownNames({
   eq: (c, i, t) => `${c} = $${i}::${t}`,
   neq: (c, i, t) => `${c} IS DISTINCT FROM $${i}::${t}`,
   contains: (c, i) => `${c}::text ILIKE '%' || $${i} || '%'`,
@@ -24,19 +30,19 @@ const OPS: Record<string, (column: string, index: number, cast: string) => strin
   lte: (c, i, t) => `${c} <= $${i}::${t}`,
   json_contains: (c, i) => `${c}::jsonb @> $${i}::jsonb`,
   json_has: (c, i) => `${c}::jsonb ? $${i}`,
-};
-const NO_VALUE: Record<string, (c: string) => string> = {
+});
+const NO_VALUE: Record<string, (c: string) => string> = ownNames({
   null: (c) => `${c} IS NULL`,
   not_null: (c) => `${c} IS NOT NULL`,
   true: (c) => `${c} IS TRUE`,
   false: (c) => `${c} IS FALSE`,
   empty: (c) => `(${c} IS NULL OR ${c}::text = '')`,
   not_empty: (c) => `(${c} IS NOT NULL AND ${c}::text <> '')`,
-};
+});
 
 async function pgStructure(table: string): Promise<{ columns: DbColumn[]; indexes: { name: string; columns: string; note: string }[] }> {
-  const columns = await readOnly<{ name: string; type: string; nullable: boolean; typtype: string; default: string | null; enum: string[] | null }>(
-    `SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type, NOT a.attnotnull AS nullable, t.typtype AS typtype, pg_get_expr(d.adbin, d.adrelid) AS default,
+  const columns = await readOnly<{ name: string; type: string; nullable: boolean; typtype: string; default: string | null; enum: string[] | null; made: string | null; readable: boolean }>(
+    `SELECT a.attname AS name, CASE WHEN to_jsonb(a) ->> 'attgenerated' <> '' THEN pg_get_expr(d.adbin, d.adrelid) END AS made, has_column_privilege(c.oid, a.attnum, 'SELECT') AS readable, format_type(a.atttypid, a.atttypmod) AS type, NOT a.attnotnull AS nullable, t.typtype AS typtype, pg_get_expr(d.adbin, d.adrelid) AS default,
        (SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_enum e WHERE e.enumtypid = a.atttypid) AS enum
      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_type t ON t.oid = a.atttypid
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
@@ -46,7 +52,8 @@ async function pgStructure(table: string): Promise<{ columns: DbColumn[]; indexe
   );
   if (!columns.length) throw new HttpError(404, `No table called ${table}.`);
   // Credentials are never listed, selected, searched or filtered on, whatever the role is allowed to read.
-  const visible = columns.filter((c) => !isSecretColumn(table, c.name));
+  const visible = columns.filter((c) => c.readable && !isSecretColumn(table, c.name) && !isMadeOfSecrets(c.made));
+  if (!visible.length) throw new HttpError(403, `Vigie's role may read no column of ${table}. After a migration, run deploy/app-readonly.sql again.`);
   const fks = await readOnly<{ col: string; ref: string; ref_col: string }>(
     `SELECT a.attname AS col, cf.relname AS ref, af.attname AS ref_col FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
      JOIN LATERAL unnest(k.conkey, k.confkey) AS u(a, f) ON true JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.a JOIN pg_attribute af ON af.attrelid = k.confrelid AND af.attnum = u.f
@@ -79,15 +86,26 @@ export type DbSource = "pg" | "ch";
 export type DbColumn = { name: string; type: string; nullable: boolean; default?: string | null; enum: string[] | null; references: { table: string; column: string } | null; kind: string; primary: boolean };
 export type DbFilter = { column: string; op: string; value?: string };
 
-export const dbSources = () => [
-  { id: "pg" as DbSource, label: config.appName === "your app" ? "App" : config.appName, available: Boolean(appDb()) },
-  { id: "ch" as DbSource, label: "Telemetry", available: true },
-];
+/** Reading the application's rows is written down too: they are about its customers. */
+const recordRead = (by: Comer, action: string, target: Target) => audit(by, action, { target, permission: target.type === "table" ? "app-data:read" : "app-data:sql", at: APPLICATION });
 
-export async function dbTables(input: { source: DbSource }): Promise<{ name: string; rows: number; bytes: number }[]> {
+/** The application's rows need a right of their own. Telemetry only needs the right to read, until someone writes SQL. */
+function mayOpen(by: Doer, source: DbSource, how: "read" | "sql") {
+  if (source !== "ch") onApplication(by, how === "sql" ? "app-data:sql" : "app-data:read");
+  else if (how === "sql") admit(by, "sql:run", undefined);
+}
+
+const byName = (rows: { name: string; n: number }[]) => new Map(rows.map(({ name, n }) => [name, Number(n)]));
+/** Counted row by row and not from the table's own statistics, so everyone counts only what they may read. */
+const telemetryRows = async () => byName(await query(TELEMETRY_TABLES.map((name) => `SELECT '${name}' AS name, count() AS n FROM ${name}`).join(" UNION ALL ")));
+/** Size on disk is about the whole server: ClickHouse does not know it per project. */
+const telemetryBytes = async () => byName(await query("SELECT table AS name, sum(bytes_on_disk) AS n FROM system.parts WHERE active AND database = currentDatabase() GROUP BY table"));
+
+export async function dbTables(input: { source: DbSource }, by: Doer): Promise<{ name: string; rows: number; bytes: number }[]> {
+  mayOpen(by, input.source, "read");
   if (input.source === "ch") {
-    const rows = await query<{ name: string; rows: number; bytes: number }>("SELECT table AS name, sum(rows) AS rows, sum(bytes_on_disk) AS bytes FROM system.parts WHERE active AND database = currentDatabase() GROUP BY table");
-    return Object.keys(CONSOLE_TABLES).map((name) => ({ name, rows: rows.find((r) => r.name === name)?.rows ?? 0, bytes: rows.find((r) => r.name === name)?.bytes ?? 0 }));
+    const [rows, bytes] = await Promise.all([telemetryRows(), can(by.access, "system:read") ? telemetryBytes() : new Map<string, number>()]);
+    return Object.keys(CONSOLE_TABLES).map((name) => ({ name, rows: rows.get(name) ?? 0, bytes: bytes.get(name) ?? 0 }));
   }
   // reltuples is an estimate: counting a large table on every open would be the slowest query of the session.
   return readOnly<{ name: string; rows: number; bytes: number }>(
@@ -97,7 +115,8 @@ export async function dbTables(input: { source: DbSource }): Promise<{ name: str
   );
 }
 
-export async function dbStructure(input: { source: DbSource; table: string }): Promise<{ columns: DbColumn[]; indexes: { name: string; columns: string; note: string }[] }> {
+export async function dbStructure(input: { source: DbSource; table: string }, by: Doer): Promise<{ columns: DbColumn[]; indexes: { name: string; columns: string; note: string }[] }> {
+  mayOpen(by, input.source, "read");
   const { table } = input;
   if (input.source === "ch") {
     if (!CONSOLE_TABLES[table]) throw new HttpError(404, `No table called ${table}.`);
@@ -108,7 +127,8 @@ export async function dbStructure(input: { source: DbSource; table: string }): P
 }
 
 /** What points at this table: every foreign key elsewhere that references it. */
-export async function dbLinks(input: { source: DbSource; table: string }): Promise<{ table: string; column: string; to: string }[]> {
+export async function dbLinks(input: { source: DbSource; table: string }, by: Doer): Promise<{ table: string; column: string; to: string }[]> {
+  mayOpen(by, input.source, "read");
   if (input.source === "ch") return [];
   return readOnly<{ table: string; column: string; to: string }>(
     `SELECT c.relname AS "table", a.attname AS "column", af.attname AS "to" FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
@@ -119,7 +139,8 @@ export async function dbLinks(input: { source: DbSource; table: string }): Promi
   );
 }
 
-export async function dbRows(input: { source: DbSource; table: string; filters?: DbFilter[]; limit?: number; offset?: number; search?: string; sort?: string; desc?: boolean }): Promise<{ rows: Record<string, Json>[]; sql: string; count: number | null; elapsed: number }> {
+export async function dbRows(input: { source: DbSource; table: string; filters?: DbFilter[]; limit?: number; offset?: number; search?: string; sort?: string; desc?: boolean }, by: Comer): Promise<{ rows: Record<string, Json>[]; sql: string; count: number | null; elapsed: number }> {
+  mayOpen(by, input.source, "read");
   const table = input.table;
   const limit = Math.min(Number(input.limit) || 100, 500);
   const offset = Math.max(Number(input.offset) || 0, 0);
@@ -140,10 +161,11 @@ export async function dbRows(input: { source: DbSource; table: string; filters?:
       else throw new HttpError(400, `Operator ${f.op} is not available on telemetry tables.`);
     });
     const sql = `SELECT ${columns.join(", ")} FROM ${table}${parts.length ? ` WHERE ${parts.join(" AND ")}` : ""}${time ? ` ORDER BY ${time} DESC` : ""} LIMIT ${limit} OFFSET ${offset}`;
-    const result = await queryWithStats<Record<string, Json>>(sql, { params, timeout: 15, maxRows: limit });
+    const result = await queryWithStats<Record<string, Json>>(sql, { params, timeout: 15, maxRows: limit, aliases: true });
     return { rows: result.data, sql, count: null, elapsed: Math.round(result.statistics.elapsed * 1000) };
   }
   const { columns } = await pgStructure(table);
+  recordRead(by, "Read application rows", { type: "table", id: table, name: table });
   const byName = new Map(columns.map((c) => [c.name, c]));
   const params: unknown[] = [];
   const parts: string[] = [];
@@ -176,30 +198,35 @@ export async function dbRows(input: { source: DbSource; table: string; filters?:
     params.push(String(input.search));
     parts.push(`(${columns.filter((c) => c.kind !== "json").map((c) => `${quote(c.name)}::text ILIKE '%' || $${params.length} || '%'`).join(" OR ")})`);
   }
-  const order = input.sort && byName.has(input.sort) ? input.sort : columns.find((c) => c.kind === "time")?.name ?? columns.find((c) => c.primary)?.name;
+  // The newest first: a key that counts up says it, and is an index to read by.
+  const key = columns.filter((c) => c.primary);
+  const order = byName.get(input.sort ?? "") ?? (key.length === 1 && key[0]!.kind === "number" ? key[0] : undefined) ?? columns.find((c) => /^(created|inserted)_?at$/i.test(c.name)) ?? columns.find((c) => c.kind === "time") ?? key[0];
   const list = columns.map((c) => quote(c.name)).join(", ");
-  const sql = `SELECT ${list} FROM ${quote(table)}${parts.length ? ` WHERE ${parts.join(" AND ")}` : ""}${order ? ` ORDER BY ${quote(order)} ${input.desc === false ? "ASC" : "DESC"}` : ""} LIMIT ${limit} OFFSET ${offset}`;
+  const sql = `SELECT ${list} FROM ${quote(table)}${parts.length ? ` WHERE ${parts.join(" AND ")}` : ""}${order ? ` ORDER BY ${quote(order.name)} ${input.desc === false ? "ASC" : "DESC"}${order.nullable ? " NULLS LAST" : ""}` : ""} LIMIT ${limit} OFFSET ${offset}`;
   const started = performance.now();
   const rows = await readOnly<Record<string, Json>>(sql, params, 15_000);
+  for (const { name, kind } of columns) if (kind === "json") for (const row of rows) row[name] = withoutSecrets(row[name]) as Json;
   let count: number | null = null;
   try {
     const [row] = await readOnly<{ n: string }>(`SELECT count(*)::bigint AS n FROM ${quote(table)}${parts.length ? ` WHERE ${parts.join(" AND ")}` : ""}`, params, 3000);
-    count = Number(row.n);
+    count = Number(row!.n);
   } catch {}
   return { rows, sql, count, elapsed: Math.round(performance.now() - started) };
 }
 
-export async function dbSql(input: { source: DbSource; sql: string }): Promise<{ rows: Record<string, Json>[]; columns: string[]; elapsed: number }> {
+export async function dbSql(input: { source: DbSource; sql: string }, by: Comer): Promise<{ rows: Record<string, Json>[]; columns: string[]; elapsed: number }> {
+  mayOpen(by, input.source, "sql");
   const sql = input.sql.trim().replace(/;\s*$/, "");
   if (!sql) throw new HttpError(400, "Write a query first.");
   const started = performance.now();
   if (input.source === "ch") {
     const clean = checkConsoleSql(sql);
-    const result = await queryWithStats<Record<string, Json>>(clean, { timeout: 30, maxRows: 5000 });
+    const result = await typingSql(by, () => queryWithStats<Record<string, Json>>(clean, { timeout: 30, maxRows: 5000 }));
     return { rows: result.data, columns: result.meta.map((m) => m.name), elapsed: Math.round(result.statistics.elapsed * 1000) };
   }
-  const readable = await secretsReadable();
-  if (readable.length) throw new HttpError(403, `Raw SQL is off: this role can read ${readable.slice(0, 3).join(", ")}${readable.length > 3 ? ` and ${readable.length - 3} more credentials` : ""}. Run deploy/app-readonly.sql.`);
-  const rows = await readOnly<Record<string, Json>>(sql, [], 30_000);
-  return { rows: rows.slice(0, 5000), columns: rows[0] ? Object.keys(rows[0]) : [], elapsed: Math.round(performance.now() - started) };
+  const why = tooMuch(await roleReach());
+  if (why) throw new HttpError(403, `SQL is off: ${why}. Give Vigie the role that deploy/app-readonly.sql makes, and do what its warnings say.`);
+  recordRead(by, "Ran SQL on the application's database", { type: "query", name: sql.slice(0, 1000) });
+  const rows = await readTyped<Record<string, Json>>(sql, 5000);
+  return { rows, columns: rows[0] ? Object.keys(rows[0]) : [], elapsed: Math.round(performance.now() - started) };
 }

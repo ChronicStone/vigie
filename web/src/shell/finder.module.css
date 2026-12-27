@@ -1,0 +1,40 @@
+.veil { position: fixed; inset: 0; z-index: 60; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
+.finder { position: fixed; top: min(14vh, 140px); left: 50%; z-index: 60; display: flex; flex-direction: column; box-sizing: border-box; width: min(640px, calc(100vw - 32px)); max-height: min(560px, 76vh); overflow: hidden; outline: 0; background: var(--k-float); box-shadow: var(--k-float-edge); translate: -50% 0; transition: opacity var(--k-appear) var(--k-ease), scale var(--k-appear) var(--k-ease); }
+:is(.veil, .finder):is([data-starting-style], [data-ending-style]) { opacity: 0; }
+.finder[data-starting-style] { scale: 0.985; }
+.finder[data-ending-style] { transition-duration: 70ms; }
+
+.field { display: flex; flex: none; align-items: center; gap: var(--k-cell); height: var(--k-bar); padding: 0 12px 0 20px; border-bottom: 1px solid var(--k-line); color: var(--k-text-2); }
+.field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-plain) max(16px, var(--k-text-field)) / var(--k-lead-name) var(--k-sans); }
+.field input::placeholder { color: var(--k-muted); opacity: 1; text-overflow: ellipsis; }
+.close { height: var(--k-key); padding: 0 var(--k-in); border: 0; border-radius: var(--k-radius-key); background: var(--k-raised); box-shadow: inset 0 0 0 1px var(--k-raised-ring); color: var(--k-text-2); font: var(--k-weight-strong) var(--k-text-key) / var(--k-key) var(--k-sans); cursor: pointer; }
+.close > svg { display: none; }
+.close:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+
+.none { margin: 0; padding: 16px 20px; color: var(--k-text-2); }
+.list { margin: 0; padding: 0 0 8px; overflow: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: none; }
+.group { display: flex; align-items: flex-end; height: 36px; padding: 0 20px 8px; color: var(--k-muted); font-size: var(--k-text-small); }
+.group:not(:first-child) { margin-top: 8px; border-top: 1px solid var(--k-line); }
+.row { display: flex; align-items: center; gap: var(--k-cell); height: var(--k-row); padding: 0 20px; cursor: pointer; }
+.row[aria-selected="true"] { background: var(--k-selected); color: var(--k-lit); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name mark { background: none; color: var(--k-lit); font-weight: var(--k-weight-name); }
+/* The name is what one looks for: what stands beside it gives way first. */
+.aside { flex: 0 1000 auto; overflow: hidden; margin-left: auto; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.aside[data-bad] { color: var(--k-bad-ink); }
+
+@media (max-width: 600px) {
+  .finder { inset: 0; width: 100%; max-height: none; border-radius: 0; translate: none; }
+  /* Who is in the way goes under what is stuck: beside it, one of the two would be cut. */
+  .row[data-need] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; row-gap: 0; height: auto; min-height: calc(var(--k-row) + 16px); }
+  .row[data-need] > .aside { grid-column: 2; margin: 0; }
+  .close { width: var(--k-control); height: var(--k-control); padding: 0; background: none; box-shadow: none; }
+  .close > svg { display: block; margin: auto; }
+  .close > span { display: none; }
+}
+@media (forced-colors: active) {
+  .row[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veil, .finder { transition: none; }
+}

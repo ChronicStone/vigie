@@ -1,0 +1,68 @@
+.timeline { container-type: inline-size; padding: 8px 0; }
+/* One grid for all: the names take the room of the longest, up to where the lanes would say nothing. */
+.steps { display: grid; grid-template-columns: fit-content(62%) minmax(0, 1fr); }
+.timeline[data-ends] .steps { grid-template-columns: fit-content(54%) minmax(0, 1fr) auto auto; }
+.timeline[aria-busy] .steps { grid-template-columns: var(--names, 36%) minmax(0, 1fr); }
+.timeline[aria-busy][data-ends] .steps { grid-template-columns: var(--names, 36%) minmax(0, 1fr) var(--note, 0) var(--figure, 72px); }
+.item { display: contents; }
+.step { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; height: var(--k-part); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; }
+/* Lanes that are pressed are the rows of a list. */
+.timeline[data-presses] { padding-block: 0; }
+.timeline[data-presses] .step { height: var(--k-row); }
+.step[data-press] { cursor: pointer; }
+@media (hover: hover) { .step[data-press]:hover { background: var(--k-hover); } }
+.step[data-on], .step[data-on]:hover { background: var(--k-selected); }
+.step[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
+.name { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; padding: 0 12px 0 calc(var(--k-edge) + var(--depth) * 12px); overflow: hidden; color: var(--k-text-2); white-space: nowrap; }
+.name b { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: var(--k-weight-plain); text-overflow: ellipsis; }
+.name small { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); font-size: inherit; text-overflow: ellipsis; }
+/* The whole, over its parts. Lanes side by side are all alike. */
+.timeline[data-nested] .item:first-child .name { color: var(--k-text); }
+.step[data-on] .name { color: var(--k-lit); }
+.step[data-planned] .name { color: var(--k-muted); }
+
+.lane { position: relative; height: 100%; border-right: 1px solid var(--k-grid); background: repeating-linear-gradient(90deg, var(--k-grid) 0 1px, transparent 1px calc(100% / var(--parts))); }
+.lane:last-child { margin-right: var(--k-edge); }
+.lane > i { position: absolute; top: calc(50% - 5px); height: 10px; min-width: 2px; background: var(--hue); }
+/* Where it will be. */
+.lane > i[data-planned] { min-width: 6px; background: none; box-shadow: inset 0 0 0 1px var(--k-faint); }
+/* Another drawing on the same hours. */
+.lane > svg { position: absolute; inset-block: calc(50% - 10px); }
+/* Now, across all of them. */
+.lane > u { position: absolute; inset-block: 0; width: 1px; background: var(--k-node); }
+/* What it may take is ink and goes past the bar. What it usually takes is only a mark on it. */
+.lane > s { position: absolute; inset-block: calc(50% - 8px); width: 2px; margin-left: -1px; background: var(--k-lit); }
+.lane > s[data-usual] { inset-block: calc(50% - 5px); background: var(--k-calm); box-shadow: 0 0 0 1px var(--k-ground); }
+.lane > em { position: absolute; top: calc(50% - var(--k-lead) / 2); padding-left: 8px; color: var(--k-muted); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
+/* Its lane is known, how long it took is not. */
+.lane[data-empty]::before { content: ""; position: absolute; inset: calc(50% - 0.5px) 0 auto; height: 1px; background: var(--k-grid); }
+
+.note, .figure { padding-left: 12px; color: var(--k-text-2); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.note { color: var(--k-muted); }
+.note:last-child, .figure:last-child { padding-right: var(--k-edge); }
+.step[data-bad] :is(.note, .figure) { color: var(--k-lit); }
+.step[data-bad] .figure { font-weight: var(--k-weight-strong); }
+
+.more { grid-column: 1 / -1; margin: 0; padding: 4px var(--k-edge); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.hours { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: var(--k-row-head); color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; line-height: var(--k-lead); }
+.hours > span { position: relative; display: flex; grid-column: 2; justify-content: space-between; align-items: center; height: var(--k-lead); white-space: nowrap; }
+.timeline:not([data-ends]) .hours > span { margin-right: var(--k-edge); }
+.hours em { font-style: normal; }
+.hours em[data-now] { position: absolute; color: var(--k-text-2); translate: -50% 0; }
+
+/* Too narrow for both: the name has its own line, with what it took, and its lane is under it. */
+@container (max-width: 380px) {
+  .steps:not(.timeline[data-ends] > *) { grid-template-columns: minmax(0, 1fr); }
+  .step:not(.timeline[data-ends] *) { height: auto; padding-bottom: 8px; }
+  .step:not(.timeline[data-ends] *) .name { padding-right: var(--k-edge); line-height: var(--k-lead); }
+  .step:not(.timeline[data-ends] *) .lane { height: 16px; margin-left: var(--k-edge); }
+  .hours:not(.timeline[data-ends] *) > span { grid-column: 1; margin-left: var(--k-edge); }
+}
+@container (max-width: 520px) {
+  .timeline[data-ends] > .steps, .timeline[data-ends][aria-busy] > .steps { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .timeline[data-ends] .step { grid-template-rows: var(--k-lead) 16px; align-content: center; height: 52px; }
+  .timeline[data-ends] .lane { grid-row: 2; grid-column: 1 / -1; margin-inline: var(--k-edge); height: 16px; }
+  .timeline[data-ends] .hours > span { grid-column: 1 / -1; margin-inline: var(--k-edge); }
+}
+@media (forced-colors: active) { .lane > :is(i, s) { forced-color-adjust: none; } .step[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }

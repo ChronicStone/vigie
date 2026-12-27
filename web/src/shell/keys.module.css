@@ -1,0 +1,6 @@
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; }
+.keys dl { margin: 0; }
+.keys dl > div { display: flex; align-items: center; justify-content: space-between; height: var(--k-row-item); }
+.keys dt { color: var(--k-text-2); }
+.keys dd { display: flex; gap: 4px; margin: 0; }
+@media (max-width: 600px) { .keys { grid-template-columns: 1fr; } }

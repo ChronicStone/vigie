@@ -1,4 +1,3 @@
-import { stripAppPrefix } from "./app-name.ts";
 const pad = (n: number) => String(n).padStart(2, "0");
 export const hms = (t: number) => {
   const d = new Date(t);
@@ -11,7 +10,7 @@ export const hm = (t: number) => {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const dayMonth = (t: number) => {
   const d = new Date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 export const axisLabel = (t: number, span: number) => (span > 2 * 86_400_000 ? dayMonth(t) : hm(t));
 export const fms = (m: number | null | undefined) => {
@@ -26,10 +25,9 @@ export const compact = (n: number | null | undefined) => {
   const v = Number(n ?? 0);
   if (v >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
   if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e4) return `${(v / 1e3).toFixed(1)}k`;
+  if (v >= 1e4) return `${(v / 1e3).toFixed(1)}K`;
   return v.toLocaleString("en-US", { maximumFractionDigits: 1 });
 };
-export const pct = (n: number | null | undefined, digits = 2) => `${Number(n ?? 0).toFixed(digits)}%`;
 export const bytes = (n: number | null | undefined) => {
   let v = Number(n ?? 0);
   for (const unit of ["B", "kB", "MB", "GB", "TB"]) {
@@ -57,21 +55,11 @@ export const inFuture = (t: number | null | undefined) => {
   const h = Math.floor(s / 3600);
   return `in ${h} h ${Math.round((s - h * 3600) / 60)} min`;
 };
+/** How long something lasted or waited: 12 s, 41 min, 1 h 20 min, 3 days. */
 export const span = (ms: number) => {
-  const s = ms / 1000;
-  if (s < 60) return `${Math.round(s)} s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  const h = Math.floor(s / 3600);
-  const m = Math.round((s - h * 3600) / 60);
-  if (h >= 48) return `${Math.round(h / 24)} d`;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  if (ms < 59_500) return `${Math.max(0, Math.round(ms / 1000))} s`;
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes >= 48 * 60) return `${Math.round(minutes / 1440)} days`;
+  return minutes % 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes / 60} h`;
 };
-export const statusClass = (s: number) => (s >= 500 ? "err" : s >= 400 ? "warn" : "st-ok");
-export const initials = (name: string) =>
-  name
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((x) => x[0]!.toUpperCase())
-    .join("");
-export const shortService = (s: string) => stripAppPrefix(s);

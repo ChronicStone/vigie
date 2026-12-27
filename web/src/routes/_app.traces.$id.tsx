@@ -1,320 +1,195 @@
-import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
-import { z } from "zod";
-import type { View } from "@sdk";
-import type { SpanRow, TraceLog } from "@server/api/traces.ts";
-import { Block } from "@web/components/blocks.tsx";
-import { Hl } from "@web/components/code.tsx";
-import { Icon } from "@web/components/icons.tsx";
-import { originOf, SpanInspector, totalOf, TraceWaterfall } from "@web/components/trace-view.tsx";
-import { Back, copy, Entry, Id, Kv, Load, Method, RoutePath, Tabs, WhyFix } from "@web/components/ui.tsx";
-import { spanKind } from "@web/components/waterfall.tsx";
-import { hostPressureFn, routeFn } from "@web/fns/backend.ts";
-import { aiExplainFn, aiStatusFn, logEventFn, traceFn } from "@web/fns/explore.ts";
-import { errorText, useFn, useScoped } from "@web/lib/api.ts";
-import { dayMonth, fms, hms, shortService, statusClass } from "@web/lib/format.ts";
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { z } from "@web/lib/search.ts";
+import type { TracePage } from "@server/api/trace-page.ts";
+import { tracePageFn } from "@web/fns/traces.ts";
+import { useAddress } from "@web/lib/address.ts";
+import { errorStatus, useFn } from "@web/lib/api.ts";
+import { Go } from "@web/lib/go.tsx";
+import { handed } from "@web/lib/handed.ts";
+import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
+import { toOf } from "@web/lib/subject.ts";
+import { Answer, ButtonLink, copyText, Empty, Field, Figures, Hole, MenuItem, Name, ObjectHeader, Segmented, Split, Tag, ThingMenu, usePlan, type FigureToCome } from "../kit/index.ts";
+import { useSlim } from "../kit/media.ts";
+import { BarTools, PageName } from "../shell/bar.tsx";
+import { ShareButton } from "../sharing/share.tsx";
+import { Lane, LaneToCome, Overview, rowsToCome, type LaneHandle, type RowToCome, type Zoom } from "../traces/lane.tsx";
+import { figuresOf, mainStep, pathOf, shownSteps, type Family } from "../traces/reading.ts";
+import { StepRail, StepToCome, TraceLogs } from "../traces/step-rail.tsx";
+import css from "../traces/trace.module.css";
 
-const TABS = ["logs", "queries", "slowest", "source", "event"] as const;
-const search = z.object({ tab: z.enum(TABS).optional().catch(undefined), span: z.string().optional().catch(undefined) });
-export const Route = createFileRoute("/_app/traces/$id")({ validateSearch: search, component: TracePage });
+const search = z.object({
+  /** The step in the rail. "none" when it was closed. */
+  span: z.string().optional().catch(undefined),
+  /** The part on screen, in ms since it began: "120,480". */
+  part: z.string().regex(/^\d+(\.\d+)?,\d+(\.\d+)?$/).optional().catch(undefined),
+  /** Only what broke it, or what took long. */
+  only: z.literal("path").optional().catch(undefined),
+  kind: z.enum(["code", "database", "provider", "model", "cache", "queue"]).optional().catch(undefined),
+});
+export const Route = createFileRoute("/_app/traces/$id")({ validateSearch: search, staticData: { tools: [] }, component: TraceRoute });
 
-type Tab = (typeof TABS)[number];
-type Event = Awaited<ReturnType<typeof logEventFn>>;
+const isBroken = ({ steps }: TracePage) => steps.some((one) => one.bad);
+/** What the next wait must know of a trace to stand where it will. */
+type Plan = { job: boolean; tag: boolean; acts: string[]; facts: number; figures: FigureToCome[]; broken: boolean; rows: RowToCome[] };
+const FIRST: Plan = { job: false, tag: false, acts: [], facts: 220, figures: [{ id: "all", label: "Took" }, { id: "code", label: "Code" }, { id: "database", label: "Database" }, { id: "provider", label: "Providers" }], broken: false, rows: [0, 1, 1, 2, 1].map((depth, i) => ({ depth, name: 18 + ((i * 7) % 12) })) };
+const planOf = (trace: TracePage): Plan => ({
+  job: Boolean(trace.job), tag: tagOf(trace) !== undefined, acts: [trace.issue && "Open issue", trace.task && "Open run"].filter((act) => typeof act === "string" && act !== ""),
+  facts: Math.min(420, factsOf(trace).join("  ").length * 7), figures: figuresOf(trace).map(({ id, label, mark, note }) => ({ id, label, mark, ...(note !== undefined && { note: true as const }) })), broken: isBroken(trace), rows: rowsToCome(trace.steps),
+});
 
-const SHARE = [["app", "Your code", "var(--app)"], ["db", "Database", "var(--db)"], ["ext", "HTTP calls", "var(--ext)"], ["cache", "Cache", "var(--cache)"]] as const;
-
-/** Time a span spent in itself, once its children are taken out. This is what makes the slow line stand out. */
-function ownTimes(spans: SpanRow[]) {
-  const children = new Map<string, number>();
-  for (const span of spans) children.set(span.parent, (children.get(span.parent) ?? 0) + span.duration);
-  return spans.map((span) => ({ span, own: Math.max(0, span.duration - (children.get(span.id) ?? 0)) }));
-}
-
-/** The same statement run again and again is the likeliest cause of a slow execution, so it is grouped, not listed. */
-function statementsOf(spans: SpanRow[]) {
-  const groups = new Map<string, { statement: string; first: string; n: number; ms: number }>();
-  for (const span of spans) {
-    if (!span.statement) continue;
-    const entry = groups.get(span.statement) ?? { statement: span.statement, first: span.id, n: 0, ms: 0 };
-    entry.n++;
-    entry.ms += span.duration;
-    groups.set(span.statement, entry);
-  }
-  return [...groups.values()].sort((a, b) => Number(b.n > 3) - Number(a.n > 3) || b.ms - a.ms);
-}
-
-/** Back goes where you came from, with its filters. A shared link has nowhere to return to, so it lands on the list. */
-function BackFrom() {
-  const router = useRouter();
-  return router.history.canGoBack() ? <Back title="Back" /> : <Back to="/traces" title="Back to traces" />;
-}
-
-function Identity({ event, root }: { event?: Event; root?: SpanRow }) {
-  if (event?.kind === "request") {
-    return (
-      <Link className="trace-entry" to="/requests/route" search={((prev: Record<string, unknown>) => ({ env: prev.env, range: prev.range, from: prev.from, to: prev.to, method: event.method, route: event.route })) as never} title="Open this route">
-        <Method m={event.method} />
-        <span className="trace-path"><RoutePath path={event.route || event.attrs.path || ""} /></span>
-      </Link>
-    );
-  }
-  if (event?.kind === "task") {
-    return (
-      <span className="trace-entry">
-        <span className="mth m-task">task</span>
-        <span className="trace-path">{event.taskKind}</span>
-      </span>
-    );
-  }
-  return <span className="trace-entry"><span className="trace-path"><Entry text={root?.name ?? "Trace"} /></span></span>;
-}
-
-/** The first thing on the page: did it work, how long did it take, and against what is that slow. */
-function verdictOf(event: Event | undefined, failing: SpanRow[], root: SpanRow | undefined) {
-  const status = event?.status || root?.httpStatus || 0;
-  const hardFail = event?.kind === "task" ? event.outcome === "failed" || event.level === "error" : status >= 500 || event?.level === "error" || (!event && root?.status === "Error");
-  if (hardFail) return { word: event?.kind === "task" ? "Failed" : status ? `Failed with ${status}` : "Failed", tone: "err" };
-  if (status >= 400) return { word: event?.outcome === "denied" ? `Denied with ${status}` : `Refused with ${status}`, tone: statusClass(status) };
-  if (failing.length) return { word: `${status ? `Answered ${status}` : "Finished"}, ${failing.length} ${failing.length === 1 ? "call" : "calls"} failed`, tone: "warn" };
-  return { word: status ? `Answered ${status}` : "Finished", tone: "" };
-}
-
-function TimeShare({ spans }: { spans: SpanRow[] }) {
-  const parts = useMemo(() => {
-    const sums: Record<string, number> = { app: 0, db: 0, ext: 0, cache: 0 };
-    for (const { span, own } of ownTimes(spans)) {
-      const kind = spanKind(span);
-      sums[kind === "task" ? "app" : kind] = (sums[kind === "task" ? "app" : kind] ?? 0) + own;
-    }
-    return SHARE.map(([key, label, color]) => ({ key, label, color, ms: sums[key] ?? 0 })).filter((part) => part.ms > 0);
-  }, [spans]);
-  const whole = parts.reduce((sum, part) => sum + part.ms, 0) || 1;
-  if (!parts.length) return null;
-  return (
-    <div className="trace-share" aria-label="Where the time went">
-      <div className="xbar">
-        {parts.map((part) => <i key={part.key} title={`${part.label}, ${fms(part.ms)}`} style={{ flexGrow: part.ms, flexBasis: 0, background: part.color }} />)}
-      </div>
-      <div className="xleg">
-        {parts.map((part) => <span key={part.key}><i style={{ background: part.color }} />{part.label} <b>{fms(part.ms)}</b></span>)}
-      </div>
-    </div>
-  );
-}
-
-function Frames({ stack }: { stack: string }) {
-  const frames = stack.split("\n").slice(1).map((line) => line.trim().replace(/^at /, ""));
-  const mine = frames.filter((f) => !f.includes("node_modules") && !f.startsWith("node:"));
-  const rest = frames.length - mine.length;
-  return (
-    <div className="trace-frames">
-      <div className="frame"><span className="err">{stack.split("\n")[0]}</span></div>
-      {mine.map((frame) => {
-        const match = frame.match(/^(.*?) \((.*)\)$/);
-        return <div className="frame" key={frame}><span className="hl-function">{match?.[1] ?? frame}</span>{match && <span><Hl lang="place">{match[2]!}</Hl></span>}</div>;
-      })}
-      {rest > 0 && <div className="frame t4">{rest} {rest === 1 ? "frame" : "frames"} in dependencies and Node internals</div>}
-    </div>
-  );
-}
-
-function TraceLogs({ logs, origin, many }: { logs: TraceLog[]; origin: number; many: boolean }) {
-  return (
-    <>
-      {logs.map((log) => (
-        <Link key={log.id} className={`trace-log ${many ? "many" : ""}`} to="/logs" search={((prev: Record<string, unknown>) => ({ env: prev.env, range: prev.range, from: prev.from, to: prev.to, event: log.id, kind: "both" })) as never} title="Open this event in Logs">
-          <span className="trace-at">+{fms(Math.max(0, log.t - origin))}</span>
-          <span className={`lvd ${log.level}`} />
-          {many && <span className="t3 ell">{shortService(log.service)}</span>}
-          <span className={`ell ${log.level === "error" ? "err" : ""}`}><Hl>{log.body}</Hl></span>
-        </Link>
-      ))}
-    </>
-  );
-}
-
-function TraceQueries({ statements, onSelect }: { statements: ReturnType<typeof statementsOf>; onSelect: (id: string) => void }) {
-  const max = Math.max(1, ...statements.map((s) => s.ms));
-  return (
-    <>
-      {statements.map((s) => (
-        <button className="trace-query" key={s.statement} onClick={() => onSelect(s.first)} title="Show in the waterfall">
-          <span className="trace-sql ell"><Hl lang="sql">{s.statement}</Hl></span>
-          <span className={`mono ${s.n > 3 ? "warn" : "t3"}`}>×{s.n}</span>
-          <span className="share"><i style={{ scale: `${s.ms / max} 1`, background: s.n > 3 ? "var(--warn)" : "var(--db)" }} /></span>
-          <span className="mono t2">{fms(s.ms)}</span>
-        </button>
-      ))}
-    </>
-  );
-}
-
-function TraceSlowest({ spans, onSelect }: { spans: SpanRow[]; onSelect: (id: string) => void }) {
-  const rows = useMemo(() => ownTimes(spans).sort((a, b) => b.own - a.own).slice(0, 100), [spans]);
-  const max = Math.max(1, ...rows.map((row) => row.own));
-  return (
-    <>
-      {rows.map(({ span, own }) => (
-        <button className="trace-query" key={span.id} onClick={() => onSelect(span.id)} title="Show in the waterfall">
-          <span className="ell"><Entry text={span.name.replace(/^pg\.query:/, "")} /></span>
-          <span />
-          <span className="share"><i style={{ scale: `${own / max} 1`, background: "var(--t3)" }} /></span>
-          <span className="mono t2">{fms(own)}</span>
-        </button>
-      ))}
-    </>
-  );
-}
-
-function WideEvent({ event }: { event: Event }) {
-  return (
-    <>
-      {event.view.sections.map((section) => (
-        <div className="rd" key={section.title}>
-          <div className="rdh"><span>{section.title}</span><span className="src">{section.source}</span></div>
-          {(section.children as View[]).map((child, i) => <Block key={i} view={child} />)}
-        </div>
-      ))}
-      <div className="rd" style={{ borderBottom: 0 }}>
-        <div className="rdh"><span>All other fields</span><span className="src">{event.view.rest.length}</span></div>
-        <div className="kvg">{event.view.rest.map((key) => <Kv key={key} k={key}>{event.attrs[key] ?? ""}</Kv>)}</div>
-      </div>
-    </>
-  );
-}
-
-function TracePage() {
+function TraceRoute() {
   const { id } = Route.useParams();
-  const s = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const scope = useScope();
-  const q = useFn(traceFn, { id });
-  const spans = q.data?.spans;
-  const logs = q.data?.logs;
-  const wide = logs?.find((l) => l.kind === "request" || l.kind === "task");
-  const event = useFn(logEventFn, { id: wide?.id ?? "" }, { enabled: Boolean(wide) });
-  const e = event.data;
-  const route = useScoped(routeFn, { method: e?.method ?? "", route: e?.route ?? "" }, { enabled: Boolean(e?.route) });
-  const firstSpan = spans?.[0];
-  const pressure = useFn(hostPressureFn, { env: scope.env, at: firstSpan?.start ?? 0, service: firstSpan?.service ?? "" }, { enabled: Boolean(firstSpan) });
-  const ai = useFn(aiStatusFn, undefined, { staleTime: Infinity }).data?.enabled;
-  const explain = useMutation({ mutationFn: (data: { traceId: string }) => aiExplainFn({ data }) });
-  const patch = (next: Partial<z.infer<typeof search>>) => void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("input,textarea")) return;
-      if (event.key === "/" && !event.metaKey && !event.ctrlKey) {
-        event.preventDefault();
-        document.getElementById("traceFind")?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const { env } = useScope();
+  const asked = useFn(tracePageFn, { id, env });
+  const plan = usePlan("trace", asked.data && planOf(asked.data), FIRST);
+  if (asked.error && errorStatus(asked.error) === 404) return <><PageName>{id.slice(0, 8)}</PageName><Empty action={<ButtonLink render={<Go to="/traces" />}>All traces</ButtonLink>}>This trace is gone</Empty></>;
   return (
-    <Load q={q}>
-      {({ spans, logs, truncated }) => {
-        const origin = originOf(spans, logs);
-        const total = totalOf(spans, logs, origin);
-        const root = spans.find((span) => !span.parent) ?? spans[0];
-        const failing = spans.filter((span) => span.status === "Error" || span.httpStatus >= 400);
-        const error = e?.view.error;
-        const explained = logs.find((log) => log.why);
-        const why = error?.why ?? explained?.why;
-        const fix = error?.fix ?? explained?.fix;
-        const duration = e?.duration || total;
-        const verdict = verdictOf(e, failing, root);
-        const own = ownTimes(spans);
-        const slowest = own.reduce<(typeof own)[number] | undefined>((best, row) => (!best || row.own > best.own ? row : best), undefined);
-        const current = spans.find((span) => span.id === s.span) ?? failing[failing.length - 1] ?? slowest?.span;
-        const statements = statementsOf(spans);
-        const queryCount = statements.reduce((sum, st) => sum + st.n, 0);
-        const repeated = statements.filter((st) => st.n > 3).sort((a, b) => b.n - a.n)[0];
-        const stats = route.data?.stats;
-        const usual = stats && stats.count > 1 && stats.p95 > 0 ? stats : undefined;
-        const slow = usual ? duration > usual.p95 : duration >= 800;
-        const services = new Set(spans.map((span) => span.service));
-        const options: [Tab, string][] = [];
-        if (logs.length) options.push(["logs", `Logs ${logs.length}`]);
-        if (statements.length) options.push(["queries", `Queries ${queryCount}`]);
-        if (spans.length > 3) options.push(["slowest", "Slowest"]);
-        if (error?.stack) options.push(["source", "Error source"]);
-        if (e) options.push(["event", "Wide event"]);
-        const preferred: Tab = error?.stack ? "source" : logs.length ? "logs" : "queries";
-        const tab = options.some(([key]) => key === s.tab) ? s.tab! : options.some(([key]) => key === preferred) ? preferred : options[0]?.[0];
-        const select = (spanId: string) => patch({ span: spanId });
-        const userId = e?.attrs["user.id"];
-        return (
-          <div className="trace-page">
-            <div className="dh">
-              <BackFrom />
-              <h2><Identity event={e} root={root} /></h2>
-              <span className="dhr">
-                <Id value={id} keep={12} className="trace-id" />
-                {e?.kind === "task" && e.taskId && <Link className="btn" to="/tasks/run/$id" params={{ id: e.taskId }}>Open run</Link>}
-                {ai && <button className="btn" disabled={explain.isPending} onClick={() => explain.mutate({ traceId: id })}><Icon name="spark" />{explain.isPending ? "Reading…" : "Explain"}</button>}
-                <button className="btn" onClick={() => copy(`Investigate trace ${id}.\n${e?.body ?? root?.name ?? ""}\nwhy: ${why ?? ""}\nfix: ${fix ?? ""}\nSpans:\n${spans.slice(0, 80).map((span) => `${Math.round(span.start - origin)}ms ${span.name} ${Math.round(span.duration)}ms ${span.status}`).join("\n")}${e ? `\nFields:\n${JSON.stringify(e.attrs, null, 2)}` : ""}`, "Agent prompt copied")}><Icon name="copy" />Agent prompt</button>
-              </span>
-            </div>
-            <div className="trace-verdict">
-              <div className="trace-answer">
-                <div className="trace-line">
-                  <b className={`trace-word ${verdict.tone}`}>{verdict.word}</b>
-                  <b className={`trace-time ${slow && !verdict.tone ? "warn" : ""}`}>{fms(duration)}</b>
-                  {usual && <span className="trace-usual">{duration > usual.p95 * 1.5 ? `${(duration / usual.avg).toFixed(1)}× the usual ${fms(usual.avg)}` : `usually ${fms(usual.avg)}, p95 ${fms(usual.p95)}`}</span>}
-                </div>
-                <div className="trace-facts">
-                  {root && <span>{dayMonth(root.start)}, {hms(root.start)}</span>}
-                  <span>{[...services].map(shortService).join(", ")}{root?.version ? ` ${root.version.slice(0, 8)}` : ""}</span>
-                  {e?.attrs["workspace.accountId"] && <span>{e.attrs["workspace.accountId"]}</span>}
-                  {userId && <Link className="lnk" to="/users/$id" params={{ id: userId }}>{userId}</Link>}
-                </div>
-                {(why || fix) && <WhyFix why={why} fix={fix} link={error?.link} style={{ margin: "10px 0 0" }} />}
-                {repeated && (
-                  <button className="trace-repeat" onClick={() => { patch({ tab: "queries", span: repeated.first }); }}>
-                    <b>The same query ran {repeated.n} times.</b> <span className="t3">Load these rows once with an IN clause.</span>
-                  </button>
-                )}
-                {slow && pressure.data && pressure.data.length > 0 && (
-                  <p className="trace-pressure"><b>Under host pressure.</b> {pressure.data.map((p) => `${p.label} was ${(p.near / p.base).toFixed(1)} times its level of the hour before`).join(", ")}. This may be why it was slow, not the code.</p>
-                )}
-              </div>
-              <TimeShare spans={spans} />
-            </div>
-            {explain.data && <div className="dnote">{explain.data.text}</div>}
-            {explain.error && <div className="dnote err">{errorText(explain.error)}</div>}
-            <div className="trace-body">
-              <div className="trace-main">
-                {spans.length > 0 && (
-                  <div className="trace-wf">
-                    <TraceWaterfall spans={spans} logs={logs} selected={current?.id ?? null} onSelect={select} marks truncated={truncated} findId="traceFind" keyboard />
-                  </div>
-                )}
-                {options.length > 0 && (
-                  <div className="trace-evidence">
-                    <Tabs value={tab!} onChange={(value) => patch({ tab: value })} options={options} />
-                    <div className="trace-pane">
-                      {tab === "logs" && <TraceLogs logs={logs} origin={origin} many={services.size > 1} />}
-                      {tab === "queries" && <TraceQueries statements={statements} onSelect={select} />}
-                      {tab === "slowest" && <TraceSlowest spans={spans} onSelect={select} />}
-                      {tab === "source" && error?.stack && <Frames stack={error.stack} />}
-                      {tab === "event" && e && <WideEvent event={e} />}
-                    </div>
-                  </div>
-                )}
-              </div>
-              {current && (
-                <aside className="trace-side" aria-label="Selected span">
-                  <SpanInspector span={current} spans={spans} total={total} />
-                </aside>
-              )}
-            </div>
-          </div>
-        );
-      }}
-    </Load>
+    <>
+      <PageName>{id.slice(0, 8)}</PageName>
+      <BarTools><ShareButton page={{ kind: "trace", id }} what="this trace" /></BarTools>
+      <Answer of={asked} waiting={<ToCome id={id} plan={plan} />}>{(trace) => <Trace key={trace.id} trace={trace} />}</Answer>
+    </>
   );
 }
+
+const nothing = () => {};
+/** The page before its trace: the blocks, the shares and the rows of the last one. */
+function ToCome({ id, plan }: { id: string; plan: Plan }) {
+  const slim = useSlim();
+  const top = <><Header id={id} plan={plan} />{plan.figures.length > 0 && <Figures label="Where the time went" waiting figures={plan.figures} value="all" />}</>;
+  return (
+    <>
+      {!slim && top}
+      <Split label="This step" open={false} onClose={nothing} rail={slim ? null : <StepToCome />}>
+        {slim && top}
+        <LaneToCome rows={plan.rows} tools={<Above find={<Field label="Find a step" hideLabel icon="search" placeholder="Find" shortcut="/" disabled />} only="all" broken={plan.broken} onOnly={nothing} strip={<Overview steps={[]} whole={1} zoom={[0, 1]} onZoom={nothing} />} />} />
+      </Split>
+    </>
+  );
+}
+
+/** Over the lanes: a search, which steps, and the whole trace in a strip. */
+const Above = ({ find, only, broken, onOnly, strip }: { find: ReactNode; only: "all" | "path"; broken: boolean; onOnly: (only: "all" | "path") => void; strip: ReactNode }) => (
+  <div className={css.tools}>
+    <span className={css.find}>
+      {find}
+      <Segmented label="Which steps" value={only} onChange={onOnly} options={[{ value: "all", label: "All" }, { value: "path", label: broken ? "Broken" : "Slow" }]} />
+    </span>
+    {strip}
+  </div>
+);
+
+function Trace({ trace }: { trace: TracePage }) {
+  const { at, step, set } = useAddress(Route);
+  const slim = useSlim();
+  const [text, setText] = useState("");
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState(at.span !== undefined && at.span !== "none");
+  const lane = useRef<LaneHandle>(null);
+  const { steps } = trace;
+  const whole = Math.max(1, trace.lasted);
+  const figures = useMemo(() => figuresOf(trace), [trace]);
+
+  const main = useMemo(() => mainStep(steps), [steps]);
+  const path = useMemo(() => pathOf(steps, whole), [steps, whole]);
+  const parents = useMemo(() => { const held = new Map<string, number>(); for (const { parent } of steps) if (parent) held.set(parent, (held.get(parent) ?? 0) + 1); return held; }, [steps]);
+  const marks = useMemo(() => {
+    const loud = new Map(trace.logs.filter(({ level }) => level !== "info" && level !== "debug").map(({ id, at }) => [id, at]));
+    return new Map(steps.map((one) => [one.id, one.logs.flatMap((id) => loud.get(id) ?? [])] as const).filter(([, times]) => times.length > 0));
+  }, [steps, trace.logs]);
+  const kind = at.kind ?? null;
+  const shown = useMemo(() => shownSteps(steps, { shut, text, kind, only: at.only ? path : null }), [steps, shut, text, kind, at.only, path]);
+  const chosen = at.span === "none" ? undefined : (steps.find(({ id }) => id === at.span) ?? (slim ? undefined : main));
+  const zoom = useMemo((): Zoom => { const [a, z] = (at.part ?? "").split(",").map(Number); return z && z > a! ? [Math.max(0, a!), Math.min(whole, z)] : [0, whole]; }, [at.part, whole]);
+  const onZoom = useCallback((next: Zoom | null) => step({ part: next && next[1] - next[0] < whole * 0.98 ? next.map((ms) => Number(ms.toPrecision(5))).join(",") : undefined }), [step, whole]);
+  const onSelect = useCallback((id: string | null) => { set({ span: id ?? "none" }); setOpen(id !== null); }, [set]);
+  const onFold = useCallback((id: string, fold: boolean) => setShut((now) => { const next = new Set(now); if (fold) next.add(id); else next.delete(id); return next; }), []);
+
+  // Escape steps back: from a search first, then from a closer look, then from the step.
+  useEffect(() => {
+    const back = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || slim || (event.target as HTMLElement).closest("input, textarea, [role=dialog], [role=menu]")) return;
+      if (text) setText("");
+      else if (at.part) onZoom(null);
+      else if (chosen) { onSelect(null); lane.current?.focus(); }
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [text, at.part, chosen, slim, onSelect, onZoom]);
+
+  const top = (
+    <>
+      <Header id={trace.id} trace={trace} />
+      {figures.length > 0 && <Figures label="Where the time went" figures={figures} value={kind ?? "all"} onChange={(id) => step({ kind: id === "all" || id === kind ? undefined : (id as Family) })} />}
+    </>
+  );
+  const tools = (
+    <Above only={at.only ?? "all"} broken={isBroken(trace)} onOnly={(next) => step({ only: next === "all" ? undefined : "path" })} strip={<Overview steps={steps} whole={whole} zoom={zoom} onZoom={onZoom} />}
+      find={<Field label="Find a step" hideLabel icon="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} onLeave={() => lane.current?.focus()} />} />
+  );
+  if (!steps.length) return <><Header id={trace.id} trace={trace} /><TraceLogs trace={trace} logs={trace.logs} /></>;
+  return (
+    <>
+      {!slim && top}
+      <Split label="This step" open={open && chosen !== undefined} onClose={() => setOpen(false)} rail={chosen ? <StepRail trace={trace} step={chosen} onSelect={onSelect} onClose={slim ? undefined : () => { onSelect(null); lane.current?.focus(); }} /> : null}>
+        {slim && top}
+        <Lane ref={lane} steps={shown} parents={parents} logs={marks} whole={whole} zoom={zoom} onZoom={onZoom} selected={chosen?.id ?? null} onSelect={onSelect} shut={shut} onFold={onFold} tools={tools} empty={text ? `Nothing is called "${text}"` : "No step like this"} />
+      </Split>
+    </>
+  );
+}
+
+function tagOf({ failed, status, open }: TracePage) {
+  if (failed) return <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag>;
+  return status >= 400 ? <Tag tone="quiet">{`Refused ${status}`}</Tag> : open ? <Tag tone="quiet">Not ended</Tag> : undefined;
+}
+/** What is said of it under its name, in words, to know how long the next will be. */
+const factsOf = ({ says, at, steps, took, customer, user, open, service, version }: TracePage) => [says, say.at(at, "full"), !steps.length && took > 0 && say.length(took), (customer ?? user)?.name, open?.worker, service, version.slice(0, 8)].filter((fact): fact is string => Boolean(fact));
+
+function Header({ id, trace, plan }: { id: string } & ({ trace: TracePage; plan?: undefined } | { trace?: undefined; plan: Plan })) {
+  if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={76} as="tag" />} menu={<More id={id} />} actions={plan.acts.length > 0 && plan.acts.map((act) => <Hole key={act} w={92} as="control" />)}><Hole w={plan.facts} /></ObjectHeader>;
+  const { failed, job, says, customer, user, open, service, version } = trace;
+  return (
+    <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)}
+      menu={<More id={id} trace={trace} />}
+      actions={<>{trace.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}{trace.task && <ButtonLink render={<Go {...toOf({ is: "run", id: trace.task })} />}>Open run</ButtonLink>}</>}>
+      <span className={css.facts}>
+        {says && <span>{says}</span>}
+        <time>{Date.now() - trace.at < 86_400_000 ? say.clock(trace.at, "second") : say.at(trace.at, "full")}</time>
+        {!trace.steps.length && trace.took > 0 && <span>{say.length(trace.took)}</span>}
+        {customer ? <Name bare of={{ is: "account", ...customer }} /> : user && <Name bare of={{ is: "person", ...user }} />}
+        {open?.worker && <Name bare of={{ is: "worker", name: open.worker }} />}
+        {service && <Name bare of={{ is: "service", name: service }} />}
+        {version && <Name bare of={{ is: "release", name: version }} />}
+      </span>
+    </ObjectHeader>
+  );
+}
+
+function More({ id, trace }: { id: string; trace?: TracePage | undefined }) {
+  return (
+    <ThingMenu of={{ is: "trace", id }} isOpen kind="secondary">
+      {trace && <MenuItem onSelect={() => copyText(briefOf(trace))}>Give to an agent</MenuItem>}
+      <MenuItem onSelect={() => copyText(id)}>Copy id</MenuItem>
+    </ThingMenu>
+  );
+}
+
+/** What an agent needs to start, and where it finds the rest. */
+const briefOf = (trace: TracePage) =>
+  handed({
+    asks: trace.failed ? "Find out why the trace below failed." : "Find out where the time of the trace below went.",
+    address: location.href,
+    mcp: `call open with id trace:${trace.id} for its steps and its lines.`,
+    recorded: [
+      `${trace.name}, in ${trace.service}`,
+      `Took ${say.length(trace.took || trace.lasted)}${trace.usual ? `, usually ${say.length(trace.usual.ms)}` : ""}${trace.failed ? ", and it failed" : ""}`,
+      trace.version !== "" && `Release: ${trace.version}`,
+      trace.why !== "" && `Why: ${trace.why}`,
+      trace.fix !== "" && `Its advice: ${trace.fix}`,
+      "Steps:",
+      ...trace.steps.slice(0, 80).map((step) => `${"  ".repeat(step.depth)}${step.name}${step.calls.length ? `, ${say.often(step.calls.length)}` : ""}, ${step.missing ? "never reached" : say.length(step.duration)}${step.why ? `, ${step.why}` : ""}${step.file ? `, ${step.file.path}:${step.file.line}` : ""}`),
+    ],
+  });

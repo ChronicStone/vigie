@@ -1,0 +1,17 @@
+.two { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 12px; color: var(--k-text-2); }
+
+/* Each event at its place. The shades are those of the legend, in its order: with it, the others, the rest of the first ones. */
+.dots { position: relative; height: 380px; overflow: hidden; }
+.dots svg { display: block; }
+.dots path { fill: var(--k-data-2); }
+.dots path[data-dot="rest"] { fill: var(--k-data-4); }
+.dots path[data-dot="with"] { fill: var(--k-data-1); }
+.dots path[data-line] { fill: none; stroke: var(--k-grid); }
+.dots path[data-line="floor"] { stroke: var(--k-axis); }
+.dots path[data-line="limit"] { stroke: var(--k-muted); }
+.dots path[data-line="release"] { stroke: var(--k-event); stroke-dasharray: 2 3; }
+.dots > span[style] { position: absolute; top: var(--y); left: var(--x, var(--k-edge)); color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; line-height: var(--k-lead); white-space: nowrap; }
+.dots > span[data-is="limit"] { color: var(--k-lit); }
+.dots > span[data-is="release"] { color: var(--k-text-2); }
+.dots > span[data-is="mid"] { translate: -50% 0; }
+.dots > span[data-is="end"] { right: var(--k-edge); left: auto; }

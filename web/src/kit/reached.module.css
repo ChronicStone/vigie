@@ -1,0 +1,38 @@
+.place { container-type: inline-size; min-width: 0; }
+.reached { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; margin: 0; padding: 0; background: var(--k-line); list-style: none; }
+.reached > li { display: grid; min-width: 0; background: var(--k-ground); }
+.step { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; width: 100%; min-width: 0; padding: 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.label { grid-column: 1 / -1; padding: 0 var(--k-edge); overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.step b { padding-left: var(--k-edge); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+.step em { padding: 0 var(--k-edge) 0 var(--k-gap); overflow: hidden; color: var(--k-muted); font-style: normal; font-variant-numeric: tabular-nums; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.step em[data-bad] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+
+.drawing { position: relative; grid-column: 1 / -1; align-self: end; height: var(--tall); margin-top: 12px; overflow: hidden; }
+/* Drawn as a curve is: a soft fill under a bright line, so that the figure leads. */
+.drawing i { --c: var(--k-data-1); position: absolute; inset: auto 0 0; height: var(--came); box-shadow: inset 0 2px var(--c); }
+.drawing i::before { content: ""; position: absolute; inset: 0; background: var(--k-fill); opacity: var(--k-step-area); }
+/* Those who are there stand on those who are through. */
+.drawing i[data-there] { --c: var(--k-data-2); bottom: var(--came); height: var(--there); }
+.drawing i[data-bad] { --c: var(--k-fill-bad); }
+.drawing i[data-bad]::before { background: var(--k-fill-bad); }
+
+.step[data-press] { cursor: pointer; }
+.step[data-on] { background: var(--k-selected); }
+@media (hover: hover) { .step[data-press]:not([data-on]):hover { background: var(--k-hover); } }
+.step[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
+/* Half a page: the words before the margins. */
+@container (min-width: 561px) and (max-width: 700px) { .reached > li + li { --k-edge: 12px; } }
+/* One under the other: what comes to a step is a length. */
+@container (max-width: 560px) {
+  /* One set of columns for all the steps: the longest name is whole, and the bars have what is left. */
+  .reached { grid-auto-flow: row; grid-template-columns: fit-content(56%) minmax(32px, 1fr) minmax(40px, auto) minmax(44px, auto); gap: 0 var(--k-cell); padding: 8px 0; background: none; }
+  .reached > li, .step { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .step { grid-template-rows: none; align-items: center; height: var(--k-row-item); padding: 0 var(--k-edge); }
+  .label { grid-column: 1; padding: 0; }
+  .drawing { grid-row: 1; grid-column: 2; align-self: center; height: 12px; margin: 0; }
+  .drawing i { inset: 0 auto 0 0; width: var(--came); height: auto; box-shadow: inset -2px 0 var(--c); }
+  .drawing i[data-there] { bottom: 0; left: var(--came); width: var(--there); height: auto; }
+  .step b, .step em { padding: 0; text-align: end; }
+}
+@media (forced-colors: active) { .drawing i { forced-color-adjust: none; } }

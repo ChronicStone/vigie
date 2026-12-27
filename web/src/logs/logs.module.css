@@ -1,0 +1,3 @@
+/* What narrows the list is a menu where its column has left. */
+.less { display: none; }
+@media (max-width: 1180px) { .less { display: contents; } }

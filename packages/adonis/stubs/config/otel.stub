@@ -15,10 +15,18 @@ export default defineConfig({
   instrumentations: {
     // Without this, every batch the app sends to Vigie would show up as a span of its own.
     '@opentelemetry/instrumentation-undici': {
-      ignoreRequestHook: (request: { origin: string }) => Boolean(vigie) && request.origin === new URL(vigie!).origin,
+      ignoreRequestHook: (request: { origin: string }) =>
+        Boolean(vigie) && request.origin === new URL(vigie!).origin,
     },
+    // A worker asks its database for work every second. Only the queries of a request or a run are kept.
+    '@opentelemetry/instrumentation-knex': { requireParentSpan: true },
   },
   destinations: vigie
-    ? { vigie: destinations.otlp({ endpoint: vigie + '/otlp', ...(key ? { headers: { authorization: 'Bearer ' + key } } : {}) }) }
+    ? {
+        vigie: destinations.otlp({
+          endpoint: vigie + '/otlp',
+          ...(key ? { headers: { authorization: 'Bearer ' + key } } : {}),
+        }),
+      }
     : {},
 })

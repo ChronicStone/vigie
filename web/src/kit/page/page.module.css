@@ -1,0 +1,24 @@
+.page { position: fixed; inset: 0; overflow: auto; background: var(--k-ground); }
+.top { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--k-bar); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-beside); }
+.stack { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.stack[data-wide] { align-items: stretch; }
+.matrix { display: grid; grid-template-columns: 72px repeat(5, max-content); gap: 12px 16px; align-items: center; justify-items: start; overflow-x: auto; }
+.split { display: flex; height: 640px; }
+.split > * { flex: 1; }
+.steps { display: grid; gap: 12px; }
+.steps span { display: flex; align-items: center; gap: var(--k-beside); }
+.steps i { width: 72px; height: 14px; background: currentColor; }
+.steps i[data-waits] { background: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px currentColor; }
+.steps b { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 16px; }
+.log { display: grid; grid-template-columns: 104px 48px 88px minmax(0, 1fr); gap: 0 12px; align-items: center; height: 26px; padding: 0 var(--k-edge); overflow: hidden; }
+.log > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log[data-level="error"] { background: var(--k-bad-ground); }
+.moment { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.mini { padding: 16px var(--k-edge); }
+.call { display: grid; grid-template-columns: 52px minmax(0, 1fr); overflow: hidden; }
+.rows { display: flex; flex-direction: column; height: 420px; border-bottom: 1px solid var(--k-line); }
+.figure { display: grid; grid-template-columns: minmax(48%, 1fr) minmax(min-content, 214px); align-items: center; gap: 16px; height: var(--k-row); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
+.figure > span { overflow: hidden; }
+.narrowed { display: flex; height: 480px; border-top: 1px solid var(--k-line); }

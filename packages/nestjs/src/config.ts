@@ -16,7 +16,22 @@ export type VigieConfig = {
   secretPaths?: string[]
   /** Requests to skip entirely. Defaults to `/health`. */
   ignorePaths?: string[]
-  /** Also print each wide event in the terminal. Defaults to true outside production. */
+  /**
+   * What you define about this app: `() => import('./vigie.js')`. The values that it names in a job's payload, an address, a
+   * body or an error are sent, and your Vigie can call its `load` and its buttons.
+   */
+  definitions?: () => unknown
+  /** The key that `vigie apply` prints. With it, this app answers your Vigie, and no other. Without it, never. Defaults to `VIGIE_ANSWERS`. */
+  answers?: string
+  /**
+   * What people may do here from your Vigie, beside the buttons of your definitions. Nothing unless you say so, and it needs
+   * `answers`. In Vigie it takes the right to act on jobs, and a reason that is kept.
+   */
+  allow?: {
+    /** Queue a dead letter of @nestjs/outbox again, or delete it. */
+    jobs?: boolean
+  }
+  /** Also print each event in the terminal. Defaults to true outside production. Without a `url`, each one is printed as a line of JSON, so nothing is lost. */
   pretty?: boolean
 }
 
@@ -53,6 +68,9 @@ export function resolveConfig(options: VigieOptions = {}): VigieConfig {
     version: options.version ?? env.APP_VERSION ?? pkg.version,
     secretPaths: options.secretPaths ?? [],
     ignorePaths: options.ignorePaths ?? ['/health'],
+    definitions: options.definitions,
+    answers: options.answers ?? env.VIGIE_ANSWERS,
+    allow: options.allow,
     pretty: options.pretty,
   }
 }

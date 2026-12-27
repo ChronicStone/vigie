@@ -1,0 +1,61 @@
+.loading { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ghost { animation: breathe 1.6s ease-in-out infinite alternate; }
+.ghost i { display: block; border-radius: var(--k-radius-mark); background: var(--k-track); }
+@keyframes breathe { from { opacity: 1; } to { opacity: 0.4; } }
+
+/* The axis lines of the chart to come. */
+.ghost[data-shape="chart"] { display: flex; flex-direction: column; justify-content: space-between; padding: 30px var(--k-edge) 42px calc(var(--k-edge) + 40px); }
+.ghost[data-shape="chart"] i { height: 1px; }
+/* Rows, on the lines they will have. */
+.ghost[data-shape="rows"] > span, .ghost[data-shape="pairs"] > span { display: flex; align-items: center; justify-content: space-between; height: var(--k-row); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
+.ghost[data-shape="rows"] i, .ghost[data-shape="pairs"] i { height: 8px; }
+.ghost[data-shape="pairs"] > span { justify-content: flex-start; gap: 24px; border: 0; }
+.ghost[data-shape="pairs"] i:first-child { width: 96px; }
+.ghost[data-shape="measure"] { display: flex; flex-direction: column; gap: 24px; padding-top: 24px; }
+.ghost[data-shape="measure"] i { width: 96px; height: 12px; margin-left: var(--k-edge); }
+.ghost[data-shape="measure"] i:last-child { width: 100%; height: 40px; margin: 0; }
+.ghost[data-shape="figures"] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
+.ghost[data-shape="figures"] > span { display: grid; gap: 12px; height: 82px; padding: 20px var(--k-edge); background: var(--k-ground); }
+.ghost[data-shape="figures"] i { width: 84px; height: 8px; }
+.ghost[data-shape="figures"] i + i { width: 60px; height: 12px; }
+
+/* What waits stands where its answer will: this box has no place of its own. What is said about it is over it, in the middle. */
+.awaited { display: contents; }
+.lost { position: absolute; top: 50%; left: 50%; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--k-ground); color: var(--k-lit); translate: -50% -50%; white-space: nowrap; }
+.lost b { font-weight: var(--k-weight-strong); }
+.awaited[data-place="block"] > :is(.slow, .lost) { top: calc(50% + var(--k-block-head) / 2); }
+.slow { position: absolute; top: 50%; left: 50%; padding: 4px 12px; background: var(--k-ground); color: var(--k-text-2); translate: -50% -50%; white-space: nowrap; }
+
+/* The lines of its rows, one pixel above each. */
+.room { flex: none; height: calc(var(--k-row-head) + var(--rows) * var(--k-row)); border-top: var(--k-row-head) solid var(--k-band); background: repeating-linear-gradient(transparent 0 calc(var(--k-row) - 1px), var(--k-hair) calc(var(--k-row) - 1px) var(--k-row)); }
+
+.note { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px var(--k-edge) 20px; color: var(--k-text-2); }
+/* Under a list that fills its page it is a line, and the list keeps the room. */
+[role="grid"]:not([data-fit]) + .note { flex: none; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); color: var(--k-muted); }
+.note p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.note .strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.stale { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--k-gap); min-height: var(--k-block-head); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text); }
+
+/* ---- A whole page with nothing: its shape, still, and the reason in a block that stands on its rules. ---- */
+.ghost[data-still] { flex: none; animation: none; }
+.whole { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.rows { position: relative; flex: 1; height: 0; min-height: calc(var(--k-row) * 7); overflow: hidden; container-type: inline-size; }
+.rows .ghost { mask-image: linear-gradient(#000, transparent 92%); }
+.rows .ghost { position: absolute; inset: 0 0 auto; }
+/* Its top and its bottom are lines of the page, a whole number of rows apart. */
+.panel { position: absolute; top: calc(round(down, var(--at, 24%), var(--k-row)) - 1px); left: 50%; display: grid; box-sizing: border-box; width: min(calc(var(--k-rail) - 40px), 100%); min-height: calc(var(--k-row) * 3 + 1px); border: 1px solid var(--k-line); background: var(--k-ground); translate: -50%; }
+.panel:has(p) { min-height: calc(var(--k-row) * 4 + 1px); }
+/* The answer alone is one row. */
+.panel:not(:has(.said)) { min-height: calc(var(--k-row) + 1px); }
+.panel:not(:has(.said)) header { height: calc(var(--k-row) - 1px); }
+.said { display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 12px var(--k-edge); color: var(--k-text-2); }
+.said p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+/* A line of code to copy. */
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }
+@container (max-width: 480px) { .panel { width: 100%; border-inline: 0; } }
+
+@media (max-width: 600px) {
+  .ghost[data-shape="figures"] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ghost[data-shape="figures"] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }

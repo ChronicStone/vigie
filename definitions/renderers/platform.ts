@@ -1,4 +1,4 @@
-import { defineErrorRenderer, defineLogRenderer, link, ui } from "@vigiejs/sdk";
+import { defineErrorRenderer, defineLogRenderer, link, ui } from "@vigiejs/sdk/v1";
 
 export const database = defineLogRenderer({
   id: "database",
@@ -54,17 +54,17 @@ export const task = defineLogRenderer({
       worker: e.str("workerId"),
     }),
   ],
-  text: (e) => `task ${e.str("task.kind")} ${e.str("task.id")} attempt ${e.str("task.attempt")}: ${e.str("taskOutcome.type")}`,
+  text: (e) => `job ${e.str("task.kind")} ${e.str("task.id")} attempt ${e.str("task.attempt")}: ${e.str("taskOutcome.type")}`,
 });
 
 export const errors = defineErrorRenderer({
   id: "known-errors",
-  match: (error) => error.code.startsWith("INVOXA_") || error.code === "E_VALIDATION_ERROR",
-  why: (error) => (error.code === "E_VALIDATION_ERROR" ? "The request did not pass validation." : `Invoxa refused the call: ${error.message}.`),
-  fix: (error) => (error.code === "E_VALIDATION_ERROR" ? "Read the invalid fields in the response body." : "Fix the client in Invoxa, then requeue the task from its run page."),
+  match: (error) => error.code.startsWith("TALLIO_") || error.code === "E_VALIDATION_ERROR",
+  why: (error) => (error.code === "E_VALIDATION_ERROR" ? "The request did not pass validation." : `Tallio refused the call: ${error.message}.`),
+  fix: (error) => (error.code === "E_VALIDATION_ERROR" ? "Read the invalid fields in the response body." : "Fix the client in Tallio, then requeue the task from its run page."),
 });
 
-const PROVIDER_NAMES: Record<string, string> = { PARCELO: "Parcelo", PAYNEST: "Paynest", INVOXA: "Invoxa", PIPEDECK: "Pipedeck", TAXBOX: "Taxbox" };
+const PROVIDER_NAMES: Record<string, string> = { PARCELO: "Parcelo", PAYNEST: "Paynest", TALLIO: "Tallio", PIPEDECK: "Pipedeck", TAXBOX: "Taxbox" };
 const providerOf = (code: string) => Object.keys(PROVIDER_NAMES).find((key) => code.startsWith(`${key}_`));
 
 /** A provider that stops answering is what most task alerts come down to, so say that first. */

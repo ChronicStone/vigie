@@ -1,128 +1,117 @@
-<p align="center">
-  <a href="https://vigie.chronicstone.dev"><img src=".github/cover.png" alt="Vigie: self-hosted telemetry for Node apps, on OpenTelemetry and ClickHouse" width="100%"></a>
-</p>
+<p><picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset=".github/readme/cover-phone-light.svg">
+  <source media="(max-width: 600px)" srcset=".github/readme/cover-phone.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/cover-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/cover.svg">
+  <img src=".github/cover.png" alt="Vigie. Logs, traces, jobs and web analytics. OpenTelemetry native, on your server. Works with ClickHouse, AdonisJS, NestJS, Next.js and anything built with Vite." width="100%">
+</picture></p>
 
-<p align="center">
-  <a href="https://vigie.chronicstone.dev/docs/getting-started/introduction"><b>Docs</b></a> ·
-  <a href="https://vigie.chronicstone.dev/docs/getting-started/quickstart">Quickstart</a> ·
-  <a href="https://vigie.chronicstone.dev/docs/definitions/overview">Definitions API</a> ·
-  <a href="https://vigie.chronicstone.dev/docs/features/mcp">MCP</a> ·
-  <a href="https://vigie.chronicstone.dev/docs/self-hosting/deploy">Self-hosting</a>
-</p>
+[![CI](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40vigiejs%2Fcli?label=npm&color=0a72ef)](https://www.npmjs.com/package/@vigiejs/cli) [![MIT](https://img.shields.io/badge/licence-MIT-0a72ef)](LICENSE)
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-D9685C" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/OpenTelemetry-native-425CC7" alt="OpenTelemetry native">
-  <img src="https://img.shields.io/badge/storage-ClickHouse-FAFF69?labelColor=333" alt="ClickHouse">
-</p>
+[Documentation](https://vigie.chronicstone.dev/docs) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/upgrade/preflight) · [Changes](CHANGELOG.md)
 
-**Vigie** watches a running app and tells you what is wrong in plain sentences: which requests fail and why, which background jobs are stuck, which provider is refusing calls, and what to do about it. Logs, traces, tasks, issues, alerts, a status page and MCP, in one small process you run yourself. Your telemetry never leaves your machines.
-
-Adonis and NestJS connect with one command. Anything that speaks OpenTelemetry works too, in any language.
-
-## Quickstart
+## Try it
 
 ```sh
-bunx @vigiejs/cli --seed
+npx @vigiejs/cli --seed
 ```
 
-Vigie is now on `http://localhost:5310`, with a day of demo telemetry from a made-up shop. ClickHouse comes from an installed binary, Docker, or a download. No sign-in on your machine.
+You need Node.js 22 or [Bun](https://bun.sh) 1.5. It opens with a day of a made-up shop, on your machine only.
 
-Then connect your app:
+<p><picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="site/public/screens/process-phone-light.webp">
+  <source media="(max-width: 600px)" srcset="site/public/screens/process-phone.webp">
+  <source media="(prefers-color-scheme: light)" srcset="site/public/screens/process-whole-light.webp">
+  <img src="site/public/screens/process-whole.webp" alt="One flow in Vigie: the orders at each step, and those that are stuck" width="100%">
+</picture></p>
 
-```sh
-node ace add @vigiejs/adonis      # Adonis
-npx @vigiejs/nestjs init          # NestJS
-```
+## See where an order stopped
 
-The installer finds Vigie, sets up traces, writes `VIGIE_URL` and `VIGIE_KEY`, and sends a test event. On a server, it opens a page where someone signed in allows the app, so nobody copies a key.
+<p><picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset=".github/readme/trace-phone-light.svg">
+  <source media="(max-width: 600px)" srcset=".github/readme/trace-phone.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/trace-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/trace.svg">
+  <img src=".github/readme/trace.png" alt="The trace of one order: the click, the request, the database, Stripe, the queue and the receipt. The last job, print-label, never began and is 47 minutes late." width="100%">
+</picture></p>
 
-Anything else: `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. A log record with `method`, `status` and `durationMs` is a request; one with `task.kind` is a background task. [The full contract](https://vigie.chronicstone.dev/docs/connect/any-stack).
-
-<p align="center">
-  <img src=".github/screen-overview.png" alt="Vigie overview: traffic, what needs you, slowest routes" width="100%">
-</p>
-
-## What you get
-
-- **Requests** as one wide event each: route, status, duration, user and your own fields, joined to the trace, the queries and the outgoing calls.
-- **Tasks** with every attempt and why it failed, skipped or will retry. What is stuck, what runs late, which worker died.
-- **Issues** grouped by cause, with the why and the fix in plain words.
-- **Processes** across several jobs, such as "from payment to parcel", with the instances stuck at each step.
-- **Alerts** on error rates, latency, stuck tasks, metrics, silence or any SQL, to Slack, Discord, email, webhooks or Linear.
-- **A status page** that says in a sentence what is wrong and what still works, with 90 days of history.
-- **MCP** with more than a hundred tools, so agents read the same screens you do.
-- **Secrets masked at ingest**, before anything is stored.
-
-<p align="center">
-  <img src=".github/screen-process.png" alt="A process: orders from payment to parcel, with the stuck and failed ones" width="100%">
-</p>
-
-## Your app, in code
-
-Everything specific to your app lives in `definitions/`, typed TypeScript next to your app's code. It reloads when you save and deploys with the app.
+When the next job never starts, no error says so. Tell Vigie the steps, and it shows which orders wait, where, and since when.
 
 ```ts
-// definitions/processes/acme.ts
-import { defineProcess, step } from '@vigiejs/sdk'
+import { job, route, vigie } from "@vigiejs/sdk";
 
-export const fulfilment = defineProcess({
-  id: 'order-fulfilment',
-  title: 'Order fulfilment',
-  subject: 'order',
-  sla: '4h',
-  steps: [
-    step.task('paynest.payment.ingest', { label: 'Payment confirmed by Paynest', expectWithin: '30m' }),
-    step.task('parcelo.ship', { label: 'Shipment created at Parcelo', expectWithin: '15m' }),
-  ],
-})
+export const order = vigie.entity("order", { label: "Orders" });
+
+export const shipping = vigie.flow("shipping", {
+  follow: order,
+  steps: {
+    paid: { on: route("orders.pay"), id: ({ params }) => params.id },
+    receipt: { on: job("send-receipt"), within: "5m" },
+    label: { on: job("print-label"), within: "10m" },
+  },
+});
 ```
 
-| Define | With |
-|---|---|
-| How an event reads | `defineLogRenderer` |
-| Why an error happens, and the fix | `defineErrorRenderer` |
-| A flow across several tasks | `defineProcess` |
-| A screen, a dashboard | `definePage`, `defineDashboard` |
-| Alerts and uptime checks | `defineAlert`, `defineMonitor` |
-| The public status page | `defineStatusPage` |
-| An MCP tool | `defineTool` |
-| Secrets in your paths | `defineRedactor` |
+`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/name/start).
 
-[Every definition, with examples](https://vigie.chronicstone.dev/docs/definitions/overview). The ones in [`definitions/`](definitions) here describe Acme, a made-up shop, and power the demo data.
+Around it:
 
-## On a server
+- **Traces and logs** on one line, from the button to the query
+- **Jobs and queues**: every try, what is stuck and what it blocks
+- **Issues** grouped by cause, with the release that brought them
+- **Web analytics** without a cookie, down to the click that failed
+- **Alerts** to Slack, Discord, e-mail or a webhook, and a status page
+- **Your agents** over [MCP](https://vigie.chronicstone.dev/docs/react/connect): they read, and ask before they change
+
+## How it fits together
+
+<p><picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset=".github/readme/architecture-phone-light.svg">
+  <source media="(max-width: 600px)" srcset=".github/readme/architecture-phone.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/architecture-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/architecture.svg">
+  <img src=".github/readme/architecture.png" alt="React, Vue, Svelte, Next.js, AdonisJS, NestJS, Python and OpenTelemetry send over OTLP to Vigie. It checks the key, masks secrets and writes in batches to ClickHouse. Dashboards, alerts, agents and a status page read from it." width="100%">
+</picture></p>
+
+Secrets are [masked before they are stored](https://vigie.chronicstone.dev/docs/security/data). Nothing leaves your server until you say so. [More on the parts](https://vigie.chronicstone.dev/docs/run/architecture).
+
+## Connect your app
+
+```sh
+npx @vigiejs/cli init
+```
+
+- **Servers**: [AdonisJS](https://vigie.chronicstone.dev/docs/install/adonis), [NestJS](https://vigie.chronicstone.dev/docs/install/nestjs), or [anything on Node.js and Bun](https://vigie.chronicstone.dev/docs/install/node)
+- **Web**: [any Vite app](https://vigie.chronicstone.dev/docs/install/frontend), whatever its framework, and [Next.js](https://vigie.chronicstone.dev/docs/install/nextjs)
+- **The rest**: [Python](https://vigie.chronicstone.dev/docs/install/python), [Go and others](https://vigie.chronicstone.dev/docs/install/languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/install/sentry) with another address
+
+OpenTelemetry, Sentry or Datadog in your app already? [They keep what they get](https://vigie.chronicstone.dev/docs/install/beside).
+
+## Put it on a server
 
 ```sh
 git clone https://github.com/ChronicStone/vigie.git && cd vigie
 deploy/install.sh --domain vigie.example.com
 ```
 
-Docker, ClickHouse and HTTPS from Caddy. It prints the setup code for the first owner and the first ingest key. Leave out `--domain` to keep it private on `127.0.0.1`, behind Tailscale or an SSH tunnel. [Deploy guide](https://vigie.chronicstone.dev/docs/self-hosting/deploy).
+Linux and Docker. The smallest machine, 1 GB of memory and one processor, [holds 10 million events a month](https://vigie.chronicstone.dev/docs/run/small). [Backups, updates, limits](https://vigie.chronicstone.dev/docs/run/deploy).
 
-## Packages
+## Not for you if
 
-| Package | |
-|---|---|
-| [`@vigiejs/cli`](.) | The server, the app and the `vigie` command: `bunx @vigiejs/cli --seed` |
-| [`@vigiejs/sdk`](packages/sdk) | Types for your `definitions/`: `npm i -D @vigiejs/sdk` |
-| [`@vigiejs/adonis`](packages/adonis) | `node ace add @vigiejs/adonis` |
-| [`@vigiejs/nestjs`](packages/nestjs) | `npx @vigiejs/nestjs init` |
+- you don't want to run a server: there is no hosted version
+- it must survive the loss of a machine: it is one process, without a replica
+- you need session replay, profiling or mobile crash reports
+- you need a company behind it: one person maintains Vigie
 
-## Develop
+## Work on it
 
 ```sh
 bun install
-bun run dev -- --seed       # Vigie itself, with hot reload
-bun run typecheck
-bun run test                # unit
-bun run test:integration    # needs CLICKHOUSE_URL and a build
+export VIGIE_DATA_DIR=$(mktemp -d)   # leaves your own Vigie alone
+bun run dev -- --seed                # with hot reload
+bun run verify                       # types, lint, unit tests
 ```
 
-The docs and the landing page live in [`site/`](site): `cd site && bun install && bun run dev`.
+The packages are in [`packages/`](packages), the site and its documentation in [`site/`](site). `bun scripts/readme.ts` draws the pictures above.
 
-Built with Bun, TanStack Start, Base UI, Better Auth, ClickHouse and SQLite.
-
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE). [Notices](THIRD_PARTY_NOTICES.md) for the work of others that Vigie includes.

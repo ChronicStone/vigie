@@ -1,0 +1,20 @@
+.kit {
+  background: var(--k-ground);
+  color: var(--k-text);
+  font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans);
+  font-variant-numeric: tabular-nums;
+  font-synthesis: none;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(.kit), :where(.kit) :where(*) { box-sizing: border-box; }
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

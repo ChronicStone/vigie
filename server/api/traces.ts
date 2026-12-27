@@ -1,5 +1,5 @@
 import { query } from "../lib/clickhouse.ts";
-import { dt, HttpError, scopeOf, scopeParams, type Scope, type ScopeInput } from "./http.ts";
+import { dt, scopeOf, scopeParams, type ScopeInput } from "./http.ts";
 
 const dayWhere = "Day >= toDate(toDateTime64({from:String}, 3)) AND Day <= toDate(toDateTime64({to:String}, 3)) AND Environment = {env:String}";
 
@@ -43,20 +43,11 @@ export async function traceList(input: ScopeInput & { q?: string; filter?: strin
   return { rows, next: rows.length === limit && input.sort !== "duration" ? rows[rows.length - 1]!.t : null };
 }
 
-export async function traceCounts(input: ScopeInput) {
-  const scope = scopeOf(input);
-  const [row] = await query<{ all: number; error: number; ok: number }>(
-    `SELECT count() AS all, countIf(Errors > 0) AS error, countIf(Errors = 0) AS ok FROM (SELECT TraceId, sum(Errors) AS Errors, min(Start) AS S FROM trace_index WHERE ${dayWhere} GROUP BY TraceId HAVING S >= toDateTime64({from:String}, 3) AND S <= toDateTime64({to:String}, 3))`,
-    { params: scopeParams(scope) },
-  );
-  return row ?? { all: 0, error: 0, ok: 0 };
-}
+export type SpanRow = { id: string; parent: string; traceId: string; name: string; kind: string; service: string; version: string; host: string; start: number; duration: number; status: string; message: string; attrs: Record<string, string>; statement: string; hash: string; peer: string; httpStatus: number; taskKind: string };
+export type TraceLog = { id: string; t: number; level: string; service: string; spanId: string; body: string; kind: string; outcome: string; duration: number; /** In the app's own words. What Vigie found is in `attrs.why`. */ why: string; fix: string; attrs: Record<string, string> };
 
-export type SpanRow = { id: string; parent: string; traceId: string; name: string; kind: string; service: string; version: string; start: number; duration: number; status: string; message: string; attrs: Record<string, string>; statement: string; hash: string; peer: string; httpStatus: number; taskKind: string };
-export type TraceLog = { id: string; t: number; level: string; service: string; spanId: string; body: string; kind: string; outcome: string; duration: number; why: string; fix: string; attrs: Record<string, string> };
-
-const SPAN = `TraceId AS traceId, SpanId AS id, ParentSpanId AS parent, SpanName AS name, SpanKind AS kind, ServiceName AS service, ServiceVersion AS version, toUnixTimestamp64Micro(toDateTime64(Timestamp, 6)) / 1000 AS start, Duration / 1e6 AS duration, StatusCode AS status, StatusMessage AS message, SpanAttributes AS attrs, DbStatement AS statement, toString(DbStatementHash) AS hash, PeerHost AS peer, HttpStatus AS httpStatus, TaskKind AS taskKind`;
-const LOG = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, SpanId AS spanId, Body AS body, Kind AS kind, Outcome AS outcome, DurationMs AS duration, LogAttributes['why'] AS why, LogAttributes['fix'] AS fix, LogAttributes AS attrs`;
+const SPAN = `TraceId AS traceId, SpanId AS id, ParentSpanId AS parent, SpanName AS name, SpanKind AS kind, ServiceName AS service, ServiceVersion AS version, InstanceId AS host, toUnixTimestamp64Micro(toDateTime64(Timestamp, 6)) / 1000 AS start, Duration / 1e6 AS duration, StatusCode AS status, StatusMessage AS message, SpanAttributes AS attrs, DbStatement AS statement, toString(DbStatementHash) AS hash, PeerHost AS peer, HttpStatus AS httpStatus, TaskKind AS taskKind`;
+const LOG = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, SpanId AS spanId, Body AS body, Kind AS kind, Outcome AS outcome, DurationMs AS duration, if(LogAttributes['vigie.why'] = '', LogAttributes['why'], LogAttributes['error.why']) AS why, LogAttributes['fix'] AS fix, LogAttributes AS attrs`;
 
 export async function readTrace(id: string) {
   const [spans, logs] = await Promise.all([
@@ -64,12 +55,6 @@ export async function readTrace(id: string) {
     query<TraceLog>(`SELECT ${LOG} FROM logs WHERE TraceId = {id:String} ORDER BY Timestamp LIMIT 500`, { params: { id } }),
   ]);
   return { spans, logs, truncated: spans.length > 5000 };
-}
-
-export async function traceDetail(id: string) {
-  const trace = await readTrace(id);
-  if (!trace.spans.length && !trace.logs.length) throw new HttpError(404, "This trace has no spans or logs left.");
-  return trace;
 }
 
 export async function readTraces(ids: string[]) {

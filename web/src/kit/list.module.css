@@ -1,0 +1,55 @@
+/* Menus and selects are the same floating list. The item you are on lights up, the one that is chosen carries the tick. */
+.place { z-index: 30; outline: 0; }
+
+.list {
+  min-width: max(var(--anchor-width), 180px);
+  max-width: min(360px, var(--available-width));
+  max-height: min(420px, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: var(--k-radius-float);
+  outline: 0;
+  background: var(--k-float);
+  box-shadow: var(--k-float-edge);
+  color: var(--k-text);
+  transform-origin: var(--transform-origin);
+  transition: opacity var(--k-appear) var(--k-ease), scale var(--k-appear) var(--k-ease);
+}
+.list:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.98; }
+.list[data-ending-style] { transition: none; }
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--k-gap);
+  height: var(--k-row-item);
+  padding: 0 8px;
+  border-radius: var(--k-radius-item);
+  outline: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lead);
+  cursor: default;
+  user-select: none;
+}
+.item[data-highlighted] { background: var(--k-here); }
+.item[data-highlighted] .icon { color: var(--k-text); }
+.item[data-disabled] { opacity: 0.4; }
+
+.icon { display: flex; flex: none; width: 15px; color: var(--k-muted); }
+.icon:empty { display: none; }
+.list:has(.icon svg) .icon { display: flex; }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aside { flex: none; padding-left: 12px; color: var(--k-muted); font-variant-numeric: tabular-nums; }
+.tick { display: flex; flex: none; }
+.group { padding: 8px 8px 4px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.line { height: 1px; margin: 4px; background: var(--k-line); }
+
+@media (forced-colors: active) {
+  .list { border: 1px solid; }
+  .item[data-highlighted] { background: Highlight; forced-color-adjust: none; color: HighlightText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list { transition: none; }
+}

@@ -1,0 +1,2 @@
+.find { width: 220px; }
+@media (max-width: 600px) { .find { width: 104px; } }

@@ -1,0 +1,31 @@
+import type { CSSProperties, ReactNode } from "react";
+import { Hole } from "./arrive.tsx";
+import css from "./unit.module.css";
+
+/** A percent and a multiple belong to the number: 4.8%, 30.7K. */
+const PART = /^[%KMBT]$/;
+/** 319 ms, 212 e-mails: a unit is a word after its figure, in the same size and in grey. */
+export const withUnit = (value: ReactNode, unit?: string): ReactNode => (unit ? typeof value === "string" && /\p{L}{2}/u.test(value) ? <Amount key="amount">{`${value}\u00a0${unit}`}</Amount> : [value, PART.test(unit) ? unit : <span key="unit" className={css.unit}>{`\u00a0${unit}`}</span>] : typeof value === "string" ? <Amount key="amount">{value}</Amount> : value);
+
+/** "25 Dec" is a day, not a figure. */
+const DAY = /[ \u00a0](?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\b/;
+const AMOUNT = /^[<>~+\u2212×-]?\d[\d.,]*(?:[%KMBT](?![\p{L}]))?×?(?:[ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*)?(?:[ \u00a0]\d[\d.,]*[ \u00a0]\p{L}+)*(?:[ \u00a0]ago)?)?$/u;
+/** Its numbers, and at every second place its words. null: it is no amount. */
+const partsOf = (text: string) => (!AMOUNT.test(text) || DAY.test(text) || !/\p{L}{2}|[ \u00a0]\p{L}/u.test(text) ? null : text.split(/([ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*)*)/u));
+/** A figure written with its unit, "1 min 35 s", "4 h ago": the numbers are read, the words step back. Anything else is left as it is. */
+export function Amount({ children }: { children: string }) {
+  return partsOf(children)?.map((part, i) => (i % 2 ? <span key={i} className={css.unit}>{part}</span> : part)) ?? children;
+}
+
+/** The same in a node that changes with the cursor, sixty times a second: React is not asked. */
+export function writeAmount(node: HTMLElement, text: string) {
+  if (node.textContent === text) return;
+  node.replaceChildren(...(partsOf(text) ?? [text]).filter(Boolean).map((part, i) => (i % 2 ? Object.assign(document.createElement("span"), { className: css.unit, textContent: part }) : part)));
+}
+
+/** A figure that is read against those above and under it, with its bar. `share`: of the largest, from 0 to 1. Red: it is wrong, not only the largest. */
+export function Compared({ share, bad, children }: { share: number; bad?: boolean; children: string }) {
+  return <span className={css.compared} data-red={bad || undefined} style={{ "--share": `${Math.min(1, Math.max(0, share)) * 100}%` } as CSSProperties}><i aria-hidden="true">{share > 0 && <s />}</i><b><Amount>{children}</Amount></b></span>;
+}
+/** The same before it comes. */
+export const ComparedToCome = () => <span className={css.compared}><i><Hole w="100%" as="bar" /></i><b><Hole w={40} /></b></span>;
