@@ -90,7 +90,8 @@ export const READS = [
         const most = its.toSorted((a, b) => b.v - a.v)[0]!;
         if (known.counts) return { series: label, added: values.reduce((sum, value) => sum + value, 0), mostAtOnce: most.v, mostAt: iso(most.t) };
         return { series: label, latest: values.at(-1), average: values.reduce((sum, value) => sum + value, 0) / values.length, lowest: Math.min(...values), highest: Math.max(...values), highestAt: iso(most.t) };
-      });
+        // The largest first: the store gives the series of a moment in any order.
+      }).toSorted((a, b) => (b.added ?? b.highest ?? 0) - (a.added ?? a.highest ?? 0) || a.series.localeCompare(b.series));
       return { ...rows(series, call), understood: `${asName(name)}${known.unit ? ` in ${asName(known.unit)}` : ""}, by ${asName(by)}${known.type === "Histogram" ? ", its slowest 5%" : ""}${known.counts ? `, how much was added, and the most in ${lasting(scopeOf(scopeIn(call)).bucket * 1000)}` : ""}`, notes: attributes.length ? [`It can be split by: ${asNames(attributes.map(({ key }) => key).slice(0, 12))}.`] : undefined };
     },
   }),

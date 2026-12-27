@@ -25,7 +25,8 @@
 .area { fill: var(--c); fill-opacity: 0.2; }
 .line { fill: none; stroke: var(--c); vector-effect: non-scaling-stroke; }
 .rest path, path.rest { fill: none; stroke: var(--k-line); vector-effect: non-scaling-stroke; }
-/* A chart without its figures: the marks that wait, or that found nothing. */
+.zero path { fill: none; stroke: var(--k-faint); stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+/* A chart without its figures: the marks that wait. */
 .picture[data-waits] svg { animation: waits 1.6s ease-in-out infinite alternate; }
 .place rect { fill: var(--k-track); }
 .place path { fill: none; stroke: var(--k-track); vector-effect: non-scaling-stroke; }

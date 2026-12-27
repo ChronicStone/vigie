@@ -45,7 +45,9 @@ function Marks({ tile: { as, lines, moments } }: { tile: SmallTile }) {
   return lines.map(({ values, bad }, i) => <path key={i} className={css.line} style={{ "--c": bad ? "var(--k-bad)" : LINES[i % LINES.length] } as CSSProperties} d={stepPath(values, WIDE, HIGH, top * 1.08).line} />);
 }
 
-/** The place of a chart that has not come, or has nothing: bars where a list or a figure will be, the lines of the scale for the rest. */
+/** One that came and has nothing: the line of zero. What waits is drawn as what will come, so the two are never taken for each other. */
+const Nothing = () => <svg className={css.zero} viewBox={`0 0 ${WIDE} ${HIGH}`} preserveAspectRatio="none"><path d={`M4 ${HIGH / 2}H${WIDE - 4}`} /></svg>;
+/** The place of a chart that has not come: bars where a list or a figure will be, the lines of the scale for the rest. */
 const Coming = ({ as }: { as: Look }) => <svg className={css.place} viewBox={`0 0 ${WIDE} ${HIGH}`} preserveAspectRatio="none">{as === "number" ? <rect x={7} y={30} width={38} height={26} /> : as === "top" || as === "table" ? [90, 69, 53, 32, 20].map((width, i) => <rect key={i} x={4} y={6 + i * 18.6} width={width} height={9} />) : [0, 1, 2, 3].map((i) => <path key={i} d={`M0 ${14 + i * 24}H${WIDE}`} />)}</svg>;
 
 const part = (value: number) => `${(value * 100).toFixed(3)}%`;
@@ -56,7 +58,7 @@ export function BoardPicture({ bands, picture, lost }: { bands: Listed["bands"];
     <div className={css.picture} data-waits={picture || lost ? undefined : ""} aria-hidden="true">
       {(picture?.bands ?? bands).map(({ height, tiles }: { height: number; tiles: (Place | SmallTile)[] }, i) => (
         <div key={i} style={{ flexGrow: height }}>
-          {tiles.map((tile) => <div key={tile.id} data-left={tile.x === 0 || undefined} data-top={tile.y === 0 || undefined} style={placeIn(tile)}>{"lines" in tile && !tile.none ? <Small tile={tile} /> : <Coming as={tile.as} />}</div>)}
+          {tiles.map((tile) => <div key={tile.id} data-left={tile.x === 0 || undefined} data-top={tile.y === 0 || undefined} style={placeIn(tile)}>{!("lines" in tile) ? <Coming as={tile.as} /> : tile.none ? <Nothing /> : <Small tile={tile} />}</div>)}
         </div>
       ))}
     </div>

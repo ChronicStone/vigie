@@ -130,7 +130,7 @@ function figuresOf(run: RunFile, within: number): Figure[] {
     run.held && !run.held.by
       ? [{ id: "slot", label: "Nobody took it", ...long(now - run.held.since), note: usually(usual.waited) }, tried, before]
       : !last || (!isOver(run) && last.ended)
-      ? [tried, Boolean(last && last.retryAt > now) && { id: "next", label: "Next try", ...long(last!.retryAt - now), note: `at ${say.clock(last!.retryAt)}` }, { id: "waiting", label: "Waiting", ...long(now - since), note: usually(usual.waited) }, others]
+      ? [tried, Boolean(last && last.retryAt > now) && { id: "next", label: "Next try", ...long(last!.retryAt - now), note: say.at(last!.retryAt, "full") }, { id: "waiting", label: "Waiting", ...long(now - since), note: usually(usual.waited) }, others]
       : !last.ended
         ? [{ id: "slot", label: run.held?.passed ? "Since it was taken" : "In its slot", ...long(now - last.start), note: lasts }, tried, before, others]
         : run.state === "FAILED"
