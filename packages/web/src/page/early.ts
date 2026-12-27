@@ -37,7 +37,7 @@ function asksFirst(method: string, given?: Headers, body?: unknown) {
 }
 
 /** The lines of a stack that are of code, in Chrome and in the two others. */
-const LINES = /^(?: +at [^(@]*\(?|[\w$.*/<]*@)https?:[^?#\s]+\.m?js:\d+:\d+\)?$/gm;
+const LINES = /^(?: +at [^(@\n]*\(?|[\w$.*/<]*@)https?:[^?#\s]+\.m?js:\d+:\d+\)?$/gm;
 export function early(left: Left) {
   const { off = [], origins = [], addresses } = left.options;
   if (addresses === "public") makePublic();
@@ -105,7 +105,7 @@ export function early(left: Left) {
             }
             if (name === "stayed") goesOut = isOut;
             left.isOut = isOut || goesOut;
-            if (name === "broke" && !left.isOut) left.wrong.push({ error: args[0] });
+            if (name === "broke") left.broke(args[0]);
             keep(name as string, ...args);
             return () => keep("over");
           },
@@ -120,16 +120,17 @@ export function early(left: Left) {
   // For someone who leaves before the rest is there. No words of an error: they may name someone, and what hides that is not there yet.
   left.more = () => ({ ...cameWith(), "calls.broken": broken });
   left.isKnown = isKnown;
-  left.stackOf = ({ name, stack }) => [name, ...(stack?.match(LINES) ?? [])].join("\n");
-  left.heard = (event) => {
+  left.stackOf = ({ name, stack }) => [name, ...(String(stack).match(LINES) ?? [])].join("\n");
+  const heard = (event: Event) => {
     const { error, reason = error } = event as ErrorEvent & Partial<PromiseRejectionEvent>;
     if (event.type === "error") keep("error", event);
     else keep("rejected", reason);
   };
-  for (const event of left.wrong as Event[]) {
-    left.heard(event);
+  for (const event of left.before.splice(0)) {
+    heard(event);
     said.at(-1)![1] = event.timeStamp;
   }
+  left.before.push = (event) => (heard(event), 0);
   addEventListener("click", (event) => {
     pressedAt = performance.now();
     // Read later, when it may be gone: then only this still says what was around it.
@@ -147,12 +148,14 @@ export function early(left: Left) {
       let call: EarlyCall | undefined;
       try {
         const { method, url = String(input), headers: own } = input as Partial<Request>;
-        const headers = new Headers(init?.headers ?? own);
+        // One that can be read only once is of the app: it goes on untouched, and its trace with it.
+        const isOnce = typeof (init?.headers as { next?: unknown } | undefined)?.next === "function";
+        const headers = new Headers(isOnce ? undefined : (init?.headers ?? own));
         // Someone gave it a trace of their own: they follow it already.
         if (!headers.has(TRACE))
           call = begins(init?.method ?? method ?? "GET", url, (header) => {
             headers.set(TRACE, header);
-            init = { ...init, headers };
+            if (!isOnce) init = { ...init, headers };
           }, headers, init?.body);
       } catch {}
       const answer = fetch.call(page, input, init);

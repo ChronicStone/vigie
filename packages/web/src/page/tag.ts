@@ -10,6 +10,12 @@ export function fromTag() {
   // While one writes the app, all of it is in the page already.
   if (!tag || !options || !src) return;
   const said = JSON.parse(options) as PageOptions;
-  // Where the page allows its scripts one by one, this one is of a tag that is allowed.
-  if (!isRefused(said)) tag.left = openLeft(said, (onerror) => document.head.append(Object.assign(document.createElement("script"), { src, onerror, nonce: tag.nonce, isVigie: true })), "apart" in tag.dataset ? null : route);
+  // Read now: beside a relative address, a router that has moved on would make another one of it.
+  const { href } = new URL(src, document.baseURI);
+  const load = (failed: () => void) => {
+    // Where the page allows its scripts one by one, this one is of a tag that is allowed.
+    const script = Object.assign(document.createElement("script"), { src: href, nonce: tag.nonce, isVigie: true, onerror: () => (script.remove(), failed()) });
+    document.head.append(script);
+  };
+  if (!isRefused(said)) tag.left = openLeft(said, load, "apart" in tag.dataset ? null : route);
 }

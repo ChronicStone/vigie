@@ -30,6 +30,7 @@ export function start(written?: Written, patternOf?: (path: string) => string | 
   const { options, sampled } = left;
   const { consent, off = [], quiet, sample = 1, texts = true, addresses, url, build } = options;
   left.isOver = true;
+  left.wrong = [];
   written ??= options.written ? askVite(options.written) : undefined;
   /** It was said already, by who counts those who leave early, and they came back. True until what is read now is later than that. */
   let isTold = left.isTold;

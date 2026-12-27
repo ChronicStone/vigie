@@ -19,9 +19,11 @@ export type Left = {
   sampled: boolean;
   /** They were asked, and have not said yes. */
   waits: boolean;
-  /** What went wrong, and who hears of it once the app is there. */
+  /** What went wrong before the app was there. From then on, whoever hears of it takes each as it comes. */
+  before: Event[];
+  /** Of what went wrong, what is said when they leave early. It holds no element, or one that the app took away would stay. */
   wrong: Wrong[];
-  heard?: (event: Event) => void;
+  broke: (thrown: unknown, file?: string) => void;
   /** Once the app is there: what else is known of the page, and where in its code something was thrown. */
   more?: () => Fields;
   /** A word of an address that the code writes. */
@@ -41,14 +43,19 @@ export type Left = {
   ask: typeof fetch;
 };
 
-export type Wrong = Partial<Pick<ErrorEvent & PromiseRejectionEvent, "error" | "reason" | "target" | "timeStamp">>;
+/** `file`: the address of one that did not load, and nothing for a script that has none of its own. */
+export type Wrong = { name: string; thrown: unknown; file?: string };
 
 /** Once loaded, a page is there when no file came, no call waits and nothing larger was painted for so long. What is asked for before that delays it. */
 const QUIET = 1e3;
-/** Longest wait for a page that never ends to load or is never quiet, after its HTML was read. */
-const LONGEST = 1e4;
+/** Longest wait for a page that never ends to load or is never quiet, after its HTML was read. On a slow phone a large picture is still coming after ten seconds, and would come later. */
+const LONGEST = 3e4;
 /** Of what went wrong, in one small send. */
 const MOST = 9;
+/** The path of an address, and nothing of one that is none: a script written in the page has no address. */
+const PATH = /^\w+:..[^/]+([^?#]+)/;
+/** A blocker that stopped it twice stops it every time. */
+const TRIES = 2;
 /** Without one of these there is no app. What others put on a page is blocked by many, and a picture breaks nothing. */
 const OF_APP = 'script[type=module],script[src^="/"],link[href^="/"]';
 
@@ -71,20 +78,26 @@ export function openLeft(options: PageOptions, load: (failed: () => void) => voi
   const { url, key = "", service, release, environment, build, consent, sample = 1, off = [], words = [] } = options;
   // Before anything puts its own in its place.
   const ask = fetch;
-  const left: Left = { options, href: location.href, wasHidden: document.hidden, view: String(Math.random()).slice(2), route, sampled: Math.random() < sample, waits: consent === "ask", wrong: [], calls: new Set(), ask };
+  const left: Left = { options, href: location.href, wasHidden: document.hidden, view: String(Math.random()).slice(2), route, sampled: Math.random() < sample, waits: consent === "ask", before: [], wrong: [], broke, calls: new Set(), ask };
+  function broke(thrown: unknown, file?: string) {
+    const name = file !== undefined ? "FileNotLoaded" : thrown instanceof Error ? thrown.name : thrown ? "Error" : "";
+    if (name && name !== "AbortError" && !left.isOver && !left.isOut && left.wrong.length < MOST) left.wrong.push({ name, thrown, file });
+  }
   const hear = (event: Event) => {
     // The rest itself, which someone blocks, is no file of the app.
     if (left.isOut || (event.target as { isVigie?: boolean }).isVigie) return;
-    left.wrong.push(event);
-    left.heard?.(event);
+    if (!left.before[99]) left.before.push(event);
+    const { target, error, reason = error } = event as ErrorEvent & PromiseRejectionEvent;
+    if (!(target instanceof Element)) broke(reason);
+    else if (target.matches(OF_APP)) broke(0, (target as HTMLScriptElement).src || (target as unknown as HTMLLinkElement).href || "");
   };
   addEventListener("error", hear, true);
   addEventListener("unhandledrejection", hear);
 
-  let isAsked = false;
+  let [isAsked, tries] = [false, TRIES];
   let quiet: ReturnType<typeof setTimeout>;
   const go = () => {
-    if (!isAsked) load(() => (isAsked = false));
+    if (!isAsked && tries--) load(() => (isAsked = !tries));
     isAsked = true;
     paints.disconnect();
   };
@@ -105,26 +118,32 @@ export function openLeft(options: PageOptions, load: (failed: () => void) => voi
   // They act: the largest paint is over for the browser too.
   for (const act of ["click", "keydown"]) addEventListener(act, soon, true);
 
-  addEventListener("visibilitychange", () => {
-    // They came back, and it may not have come the first time.
-    if (!document.hidden) return void soon();
+  const leave = () => {
     if (left.isOver || left.isTold || left.waits || left.route === null) return;
     const now = performance.now();
-    const [{ responseStart, type }] = performance.getEntriesByType("navigation") as [PerformanceNavigationTiming];
+    // Some who guard a page against being recognised leave this list empty.
+    const [{ responseStart, type = "load" } = {}] = performance.getEntriesByType("navigation") as Partial<PerformanceNavigationTiming>[];
     const of: Fields = { service, release, environment, build, "route.pattern": left.route ?? new URL(left.href).pathname.replace(/[^/]+/g, (part) => (words.includes(part) || left.isKnown?.(part) ? part : ":id")), "page.view": left.view, time: Date.now() - now };
     const view = { ...of, operation: "page.viewed", "page.how": type.replace("navigate", "load"), "page.stayedMs": now | 0, "page.sample": sample < 1 ? sample : undefined, "page.zone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...cameFrom(left.href), ...(!left.wasHidden && { "vitals.ttfb": responseStart, "vitals.fcp": last(performance.getEntriesByName("first-contentful-paint")), "vitals.lcp": largest() }), ...left.more?.() };
     // Of what went wrong, its kind: a message may name someone, and what would hide that is not there yet.
-    const wrong = left.wrong.slice(0, MOST).flatMap(({ error, reason = error, target }) => {
-      const isFile = target instanceof Element;
-      const name = isFile ? target.matches(OF_APP) && "FileNotLoaded" : reason instanceof Error ? reason.name : reason && "Error";
+    const wrong = left.wrong.flatMap(({ name, thrown, file }) => {
+      const isFile = file !== undefined;
       const operation = isFile ? "page.asset_failed" : "page.failed";
-      if (!name || name === "AbortError" || off.includes(isFile ? "assets" : "errors")) return [];
-      return { ...of, operation, level: "error", message: name, "asset.name": isFile ? new URL((target as HTMLScriptElement).src || (target as HTMLLinkElement).href).pathname : undefined, error: { name, message: name, stack: left.stackOf?.(reason), fingerprint: isFile ? operation : undefined } };
+      if (off.includes(isFile ? "assets" : "errors")) return [];
+      return { ...of, operation, level: "error", message: name, "asset.name": PATH.exec(file!)?.[1], error: { name, message: name, stack: thrown instanceof Error ? left.stackOf?.(thrown) : undefined, fingerprint: isFile ? operation : undefined } };
     });
     const said = left.sampled && !off.includes("views") ? [view, ...wrong] : wrong;
     if (!said.length) return;
     left.isTold = true;
-    ask(`${url}/v1/events?key=${key}&sent=${Date.now()}`, { method: "POST", body: JSON.stringify(said), keepalive: true, credentials: "omit" });
+    ask(`${url}/v1/events?key=${key}&sent=${Date.now()}`, { method: "POST", body: JSON.stringify(said), keepalive: true, credentials: "omit" }).catch(() => {});
+  };
+  addEventListener("visibilitychange", () => {
+    // They came back, and it may not have come the first time.
+    if (!document.hidden) return soon();
+    // Whatever a browser lacks here is no error of the app.
+    try {
+      leave();
+    } catch {}
   });
   return left;
 }

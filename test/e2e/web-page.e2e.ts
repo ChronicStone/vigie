@@ -34,7 +34,7 @@ const server = Bun.serve({
     if (pathname.startsWith("/api/")) {
       traces.push(request.headers.get("traceparent"));
       await Bun.sleep(pathname.includes("slow") ? 700 : 20);
-      return Response.json({ ok: true }, { status: pathname.includes("broken") ? 500 : 200 });
+      return Response.json({ ok: true, app: request.headers.get("x-app") }, { status: pathname.includes("broken") ? 500 : 200 });
     }
     // What an app or its framework loads by itself.
     if (/^\/data\/|_payload\.json$|\.geo$/.test(pathname)) {
@@ -45,7 +45,7 @@ const server = Bun.serve({
     const name = pathname.split("/").at(-1)!;
     if (isDeployed && name.startsWith("late-")) return isDeployed === "gone" ? new Response("gone", { status: 404 }) : new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
     if (name.startsWith("vigie-")) await (lateBy === Infinity ? new Promise(() => {}) : Bun.sleep(lateBy));
-    const file = Bun.file(join(dist, name.includes(".") ? pathname : "index.html"));
+    const file = Bun.file(join(dist, name.includes(".") ? pathname.replace(/^\/sub/, "") : "index.html"));
     if (!name.includes(".")) return new Response(serves.change?.(await file.text()) ?? file, { headers: { "content-type": "text/html", ...(serves.policy && { "content-security-policy": serves.policy }) } });
     return (await file.exists()) ? new Response(file, { headers: { "content-type": TYPES[name.split(".").at(-1)!] ?? "text/html" } }) : new Response("no", { status: 404 });
   },
@@ -288,23 +288,13 @@ test("an app whose own file is gone: whoever leaves is counted, and the problem 
   }
 }, 20_000);
 
-test("a page that never ends to load does not keep the file away for ever, and neither does the first press wait", async () => {
-  const opened = async (act: (page: Page) => Promise<unknown>) => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.body.append(Object.assign(new Image(), { src: "/never.png" }))));
-    await page.goto(`${origin}/basket`, { waitUntil: "domcontentloaded" });
-    const from = Date.now();
-    await Promise.all([page.waitForRequest(/vigie-/, { timeout: 14_000 }), act(page)]);
-    const took = Date.now() - from;
-    await context.close();
-    await Bun.sleep(200);
-    return took;
-  };
-  const [alone, pressed] = await Promise.all([opened(async () => {}), opened((page) => press(page, "dead"))]);
-  expect(alone).toBeWithin(9_500, 13_500);
-  expect(pressed).toBeLessThan(3_500);
-}, 30_000);
+test("a page that never ends to load does not make the first press wait", async () => {
+  await opened(async ({ page, files }) => {
+    await page.waitForTimeout(1_500);
+    expect(files).toEqual([]);
+    await Promise.all([page.waitForRequest(/vigie-/, { timeout: 3_500 }), press(page, "dead")]);
+  }, { before: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.body.append(Object.assign(new Image(), { src: "/never.png" })))) });
+}, 20_000);
 
 test("the figures are those of who watched from the start, whenever the file comes", async () => {
   // What the browser says to an observer that is there first.
@@ -388,6 +378,186 @@ test("whoever serves the page may change its tag, or take it away: the page goes
     serves = {};
   }
 }, 20_000);
+
+/** A page of its own, with what the app hears of what goes wrong in it, and what it asked for. */
+async function opened(act: (about: { page: Page; wrong: () => Promise<string[]>; files: string[] }) => Promise<void>, { path = "/basket", before, blocked }: { path?: string; before?: (page: Page) => Promise<unknown>; blocked?: boolean } = {}) {
+  got = [];
+  bodies = "";
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const files: string[] = [];
+  page.on("request", (request) => void (/vigie-/.test(request.url()) && files.push(new URL(request.url()).pathname)));
+  if (blocked) await page.route(/vigie-/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const wrong: string[] = [];
+    Object.assign(globalThis, { wrong });
+    addEventListener("error", (event) => event.target === globalThis as never && wrong.push(event.message));
+    addEventListener("unhandledrejection", ({ reason }) => wrong.push(String(reason)));
+  });
+  await before?.(page);
+  await page.goto(origin + path, { waitUntil: "domcontentloaded" });
+  try {
+    await act({ page, files, wrong: () => page.evaluate(() => (globalThis as unknown as { wrong: string[] }).wrong) });
+  } finally {
+    await context.close();
+    // What it said as it closed is not of the next one.
+    await Bun.sleep(200);
+  }
+}
+const isTold = async (operation: string) => {
+  for (let i = 0; i < 40 && !said(operation).length; i++) await Bun.sleep(50);
+  return said(operation);
+};
+type Kept = { wrong: object[]; isOver?: boolean };
+const kept = (page: Page) => page.evaluate(() => {
+  const { wrong, isOver } = (document.getElementById("vigie") as unknown as { left: Kept }).left;
+  return { many: wrong.length, elements: wrong.filter((one) => Object.values(one).some((value) => value instanceof Node)).length, isOver };
+});
+
+test("with a relative address, the file is found wherever the router is by then", async () => {
+  await builtWith({}, { base: "./" });
+  try {
+    await opened(async ({ page, files }) => {
+      await page.evaluate(() => history.replaceState({}, "", "/sub/orders/list"));
+      await page.waitForFunction(() => (document.getElementById("vigie") as unknown as { left: Kept }).left.isOver, undefined, { timeout: 5_000 });
+      expect(files).toEqual([expect.stringMatching(/^\/sub\/assets\/vigie-/)]);
+    }, { path: "/sub/" });
+  } finally {
+    await builtWith({});
+  }
+}, 20_000);
+
+test("a script without an address that fails, or a browser that lacks something: whoever leaves early is counted, and the app hears nothing", async () => {
+  serves = { change: (html) => html.replace("</body>", '<script type="module">import "/gone-1.js";</script></body>') };
+  try {
+    await late(Infinity, () => opened(async ({ page, wrong }) => {
+      await page.waitForTimeout(300);
+      await look(page, true);
+      expect(await isTold("page.viewed")).toHaveLength(1);
+      expect(said("page.asset_failed")).toMatchObject([{ message: "FileNotLoaded" }]);
+      expect(said("page.asset_failed")[0]).not.toHaveProperty("asset.name");
+      expect(await wrong()).toEqual([]);
+    }));
+    await late(Infinity, () => opened(async ({ page, wrong }) => {
+      await page.evaluate(() => Object.assign(Intl, { DateTimeFormat: undefined }));
+      await look(page, true);
+      expect(await wrong()).toEqual([]);
+    }));
+  } finally {
+    serves = {};
+  }
+}, 20_000);
+
+test("Vigie is away while someone leaves: the app hears nothing of it", async () => {
+  await builtWith({ url: "http://127.0.0.1:9" });
+  try {
+    await late(Infinity, () => opened(async ({ page, wrong }) => {
+      await look(page, true);
+      await page.waitForTimeout(700);
+      expect(await wrong()).toEqual([]);
+    }));
+  } finally {
+    await builtWith({});
+  }
+}, 20_000);
+
+test("a file that is blocked is asked for twice, and no more", async () => {
+  await opened(async ({ page, files }) => {
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("a");
+      await page.waitForTimeout(40);
+    }
+    // Each asks once the browser has nothing else to do, or after three seconds.
+    await page.waitForTimeout(3_300);
+    expect(files).toHaveLength(2);
+    expect(await page.evaluate(() => document.head.querySelectorAll('script[src*="vigie-"]').length)).toBeLessThan(2);
+    await look(page, true);
+    expect(await isTold("page.viewed")).toHaveLength(1);
+  }, { blocked: true });
+}, 20_000);
+
+test("of what goes wrong only a few are held, no element among them, and none once the file is there", async () => {
+  const goWrong = (page: Page) => page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) {
+      const [picture, script] = [new Image(), Object.assign(document.createElement("script"), { type: "module" })];
+      for (const one of [picture, script]) {
+        document.body.append(one);
+        one.dispatchEvent(new Event("error"));
+        one.remove();
+      }
+      console.error(new Error(`n ${i}`));
+    }
+  });
+  await late(1_200, () => opened(async ({ page }) => {
+    await goWrong(page);
+    expect(await kept(page)).toMatchObject({ many: 9, elements: 0 });
+    await page.waitForFunction(() => (document.getElementById("vigie") as unknown as { left: Kept }).left.isOver, undefined, { timeout: 5_000 });
+    await goWrong(page);
+    expect(await kept(page)).toEqual({ many: 0, elements: 0, isOver: true });
+  }));
+}, 20_000);
+
+test("the address of a page in a stack stays there, when someone leaves early", async () => {
+  await late(Infinity, () => opened(async ({ page }) => {
+    await page.evaluate(() => {
+      const error = new Error("x");
+      error.stack = "Error: x\n    at https://shop.example/reset?token=SECRET:3:1\n    at https://shop.example/a.js:1:2";
+      setTimeout(() => { throw error; });
+    });
+    await page.waitForTimeout(100);
+    await look(page, true);
+    const [{ error }] = (await isTold("page.failed")) as [{ error: { stack: string } }];
+    expect(error.stack).toContain("https://shop.example/a.js:1:2");
+    expect(bodies).not.toContain("SECRET");
+  }));
+}, 20_000);
+
+test("headers that can be read only once reach who they are for", async () => {
+  await opened(async ({ page }) => {
+    const answers = await page.evaluate(async () => {
+      const ask = async (headers: unknown) => ((await (await fetch("/api/orders", { headers: headers as HeadersInit })).json()) as { app: string | null }).app;
+      return [await ask(new Map([["x-app", "1"]]).entries()), await ask(new Headers({ "x-app": "2" }).entries()), await ask(new Map([["x-app", "3"], ["traceparent", "00-1-1-01"]]).entries()), await ask(new Map([["x-app", "4"]]))];
+    });
+    expect(answers).toEqual(["1", "2", "3", "4"]);
+  });
+}, 20_000);
+
+test("while a large picture is on its way the file is not asked for, up to 30 s, and whoever leaves before is counted", async () => {
+  const picture = Promise.withResolvers<void>();
+  const slowly = async (page: Page) => {
+    await page.clock.install();
+    await page.route(/large\.png/, async (route) => {
+      await picture.promise;
+      await route.abort();
+    });
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.body.append(Object.assign(new Image(), { src: "/large.png" }))));
+  };
+  await opened(async ({ page, files }) => {
+    await page.evaluate(() => void setTimeout(() => { throw new TypeError("No total"); }));
+    await page.clock.runFor(12_000);
+    expect(files).toEqual([]);
+    await look(page, true);
+    expect((await isTold("page.viewed"))[0]!["page.stayedMs"]).toBeWithin(12_000, 14_000);
+    expect(said("page.failed")).toMatchObject([{ message: "TypeError" }]);
+  }, { before: slowly });
+  await opened(async ({ page, files }) => {
+    await page.clock.runFor(27_000);
+    expect(files).toEqual([]);
+    const asked = page.waitForRequest(/vigie-/, { timeout: 5_000 });
+    await page.clock.runFor(4_000);
+    await asked;
+  }, { before: slowly });
+  await opened(async ({ page, files }) => {
+    await page.clock.runFor(12_000);
+    expect(files).toEqual([]);
+    const loaded = page.waitForLoadState("load");
+    picture.resolve();
+    await loaded;
+    const asked = page.waitForRequest(/vigie-/, { timeout: 5_000 });
+    await page.clock.runFor(2_000);
+    await asked;
+  }, { before: slowly });
+}, 40_000);
 
 /** An API on another site, that lets the trace in. */
 function openFar() {
