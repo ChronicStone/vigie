@@ -6,6 +6,7 @@ import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { loadEnv, type Plugin, type ResolvedConfig, type Rolldown } from "vite";
+import { driversIn } from "../plugin/drivers.ts";
 import { codeOf, mentions, NAMES, type Program, type Side, takeOver } from "../plugin/hooks.ts";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { svelteRoutes } from "../plugin/routes.ts";
@@ -29,6 +30,8 @@ const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 export function vigie(options: Options = {}): Plugin {
   return pluginOf(options).plugin;
 }
+/** Nitro makes the server of TanStack Start and of SolidStart, and asks each plugin what it adds. */
+type Nitro = { options: { rootDir: string; dev: boolean; node: boolean; traceDeps?: (string | RegExp)[] } };
 type Own = { settings: Settings; ownMaps: boolean; /** Nuxt keeps the lines of Vite to itself. */ say: (line: string) => void; /** Where the files of the app are, in what is published. */ folder: string };
 /** Nuxt has its own way for the page and for the server. The files of the app are the same. */
 export const withNuxt = (own: Own) => pluginOf({}, own);
@@ -56,9 +59,17 @@ function pluginOf(options: Options, nuxt?: Own) {
   const sideOf = ({ config: { consumer } }: { config: { consumer: string } }): Side => (consumer === "client" ? "page" : "server");
   const file = () => posix.join(nuxt?.folder ?? config.build.assetsDir, pageName);
 
-  const plugin: Plugin = {
+  const plugin: Plugin & { nitro: { name: string; setup(nitro: Nitro): void } } = {
     name: "vigie",
     enforce: "post",
+    nitro: {
+      name: "vigie",
+      // Packed into the file of the app, a database driver has no name left, and the SDK would not know it.
+      setup({ options }) {
+        const { dependencies } = packageOf(options.rootDir);
+        if (options.node && !options.dev && dependencies?.["@vigiejs/sdk"]) (options.traceDeps ??= []).push(...driversIn(dependencies));
+      },
+    },
 
     async config(user, { command, mode }) {
       const root = user.root ?? process.cwd();

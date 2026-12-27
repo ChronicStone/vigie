@@ -134,12 +134,18 @@ test("an app with pages gets its keys in the file that its starter keeps out of 
     const api = folder({ "package.json": { name: "shop-api", scripts: { start: "node dist/index.js" }, dependencies: { hono: "5", "@opentelemetry/auto-instrumentations-node": "0", ...has } }, "tsconfig.json": '{\n  // as the starter has it\n  "compilerOptions": {\n    "rootDir": "./src"\n  }\n}', "src/index.ts": "" });
     expect(await init(api, { url })).toBe(0);
     expect([existsSync(join(api, "src/vigie.ts")), existsSync(join(api, "vigie.ts"))]).toEqual([true, false]);
+    // One with pages that asks its database itself starts with the SDK too. Without a start of its own, the line is said.
+    const whole = (scripts: object) => folder({ ...nuxt, "package.json": { name: "shop-web", scripts, dependencies: { nuxt: "4", pg: "8", "@opentelemetry/auto-instrumentations-node": "0", ...has } } });
+    const [starts, previews] = [whole({ dev: "nuxt dev", start: "node .output/server/index.mjs" }), whole({ dev: "nuxt dev" })];
+    expect([await init(starts, { url }), said.join("\n").includes(".output"), await init(previews, { url })]).toEqual([0, false, 0]);
+    expect(JSON.parse(readFileSync(join(starts, "package.json"), "utf8")).scripts).toEqual({ dev: "nuxt dev", start: "node --import @vigiejs/sdk/register .output/server/index.mjs" });
+    expect(said.join("\n")).toContain("node --import @vigiejs/sdk/register .output/server/index.mjs");
   } finally {
     listens.mockRestore();
     await server.stop(true);
   }
   const wants = { service: "shop-web", pages: ["shop-web"] };
-  expect(asked).toHaveLength(5);
+  expect(asked).toHaveLength(7);
   expect(asked).toEqual(expect.arrayContaining([{ ...wants, server: true }, { ...wants, server: false }]));
   const text = said.join("\n");
   expect(text).toContain(`${url}/logs?live=true&env=STG`);

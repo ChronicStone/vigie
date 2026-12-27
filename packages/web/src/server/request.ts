@@ -82,18 +82,22 @@ export function join(one: Answering) {
 
 /** The span of a server, for OpenTelemetry. */
 const SERVER = 1;
-/** Who follows the requests of Node knows no route of a framework that it has not heard of. Said while its span is open. */
+/**
+ * Who follows the requests of Node knows no route of a framework that it has not heard of. Said while its span is open.
+ * True when that one now says all there is to say of a request that is no page.
+ */
 export function nameOther(one: Answering) {
   const { other, method } = one;
   one.other = undefined;
-  if (other?.kind !== SERVER) return;
+  if (other?.kind !== SERVER) return false;
   const { route } = placeOf(one);
   if (route && !other.attributes?.["http.route"]) {
     other.updateName(`${method} ${route}`);
     other.setAttribute("http.route", route);
   }
   // Of a page, it is said with the page.
-  if (one.error && !one.isPage && !one.taken) other.recordException(one.error);
+  if (one.error && !one.isPage) other.recordException(one.error);
+  return !one.isPage;
 }
 
 export function begin(method: string, address: string, traceparent?: string | null, start = now()): Answering {
@@ -178,7 +182,7 @@ function placeOf(one: Answering) {
 export function tell(one: Answering, status: number) {
   if (one.told) return;
   one.told = true;
-  nameOther(one);
+  if (nameOther(one)) return;
   const to = now();
   const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
   const { route, path } = placeOf(one);

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { words } from "../src/known.ts";
-import { begin, failed, tell, within } from "../src/server/request.ts";
+import { begin, failed, nameOther, tell, within } from "../src/server/request.ts";
 import { asWritten } from "../src/server/written.ts";
 
 const folder = realpathSync(mkdtempSync(join(tmpdir(), "vigie-nitro-")));
@@ -42,6 +42,37 @@ test("a route is called what its file is called, also when no code writes its ad
   // The one of the pages takes everything, so it says nothing.
   expect(answered("/noor-haddad", { path: "/**" })).toEqual({ route: undefined, path: "/:id" });
   expect(answered("/noor-haddad", undefined).route).toBeUndefined();
+});
+
+test("a request that OpenTelemetry follows has its route and what was thrown, and once", () => {
+  const API = Symbol.for("opentelemetry.js.api.1");
+  const said: unknown[] = [];
+  const attributes: Record<string, unknown> = {};
+  const span = { kind: 1, attributes, spanContext: () => ({ traceId: "t1", spanId: "s1" }), updateName: (name: string) => said.push(name), setAttribute: (name: string, value: unknown) => void (attributes[name] = value), recordException: ({ message }: Error) => said.push(message) };
+  const [there, follows] = [all[API], (over: object) => void (all[API] = { trace: {}, context: { active: () => ({ getValue: () => ({ ...span, ...over }) }) } })];
+  const ask = (path: string, inner?: string) => {
+    said.splice(0);
+    const one = begin("GET", "/api/orders/7781");
+    within(one, () => hooks.request!({ context: { matchedRoute: { path } } } as never));
+    // What it asks of itself comes by the same way.
+    if (inner) within(one, () => hooks.request!({ context: { matchedRoute: { path: inner } } } as never));
+    return one;
+  };
+  try {
+    follows({});
+    const one = ask("/api/orders/:id", "/api/prices/:id");
+    failed(one, new Error("No basket"));
+    nameOther(one);
+    nameOther(one);
+    expect([said, attributes, one.trace, one.parent]).toEqual([["GET /api/orders/:id", "No basket"], { "http.route": "/api/orders/:id" }, "t1", "s1"]);
+    // It knew its route already, or it is not of a request.
+    nameOther(ask("/api/orders/:order"));
+    follows({ kind: 0, attributes: {} });
+    nameOther(ask("/api/orders/:order"));
+    expect(said).toEqual([]);
+  } finally {
+    all[API] = there;
+  }
 });
 
 test("while one writes the app, a stack names the file that someone wrote", async () => {

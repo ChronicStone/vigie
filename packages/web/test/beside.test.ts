@@ -7,7 +7,7 @@ import { followSpans } from "../src/server/spans.ts";
 const API = Symbol.for("opentelemetry.js.api.1");
 afterAll(() => [context, metrics, propagation, trace].forEach((each) => each.disable()));
 
-test.each([["sdk/place.ts", "packages/web/src/server/place.ts"], ["sdk/parts.ts", "packages/web/src/page/parts.ts"], ["cli/commands/tag.ts", "packages/web/src/server/tag.ts"]])("%s and its copy in this package say the same", async (...both) => {
+test.each([["sdk/place.ts", "packages/web/src/server/place.ts"], ["sdk/parts.ts", "packages/web/src/page/parts.ts"], ["cli/commands/tag.ts", "packages/web/src/server/tag.ts"], ["cli/drivers.ts", "packages/web/src/plugin/drivers.ts"]])("%s and its copy in this package say the same", async (...both) => {
   const [sdk, web] = await Promise.all(both.map((path) => Bun.file(`${import.meta.dir}/../../../${path}`).text()));
   expect(web!.split("\n").slice(1).join("\n")).toBe(sdk!);
 });
