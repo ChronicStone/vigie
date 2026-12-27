@@ -13,7 +13,7 @@ const KEPT: Kept[] = [
   { words: /\btasks:act\b/g, in: /./, why: "the name of a right, held by roles and tokens" },
   { words: /\bprocess\.(?:cpu|memory)\.\w+/g, in: /./, why: "metrics named by OpenTelemetry" },
   { words: /\b(?:Attempts?|Spans|spans|task_attempts)\b/g, in: /^server\/(?:api\/metrics|answers\/ask-sql|alerts)\.ts|07\.queries/, why: "tables and columns of the store" },
-  { words: /\bVIGIE_\w+|`vigie\.tasks`|\/(?:v1|admin)\/tasks\b|`task` \||`attempts`/g, in: /02\.configuration|08\.http|23\.app-data/, why: "what an app of V1 already answers to, or sets" },
+  { words: /\bVIGIE_\w+|`vigie\.tasks`|\/(?:v1|admin)\/tasks\b|`task` \||`attempts`/g, in: /02\.configuration|08\.http|24\.app-data/, why: "what an app of V1 already answers to, or sets" },
   { words: /\battempt=\d/g, in: /^web\/src\/kit\/page\/pieces/, why: "a field in a line of log, as an app wrote it" },
   // Words that mean something else here.
   { words: /screens\/process[\w-]*\.webp/g, in: /^README|^02/, why: "the name of a picture" },
