@@ -54,7 +54,7 @@ function ServicesPage() {
         {plan.services.map((to, nth, all) => <Service key={now?.drawn[nth]?.name ?? nth} one={now?.drawn[nth]} plan={to} span={spanOf(nth, all.length)} now={now?.now} />)}
         {Array.from({ length: plan.stores }, (_, nth) => <Store key={now?.stores[nth]?.system ?? nth} one={now?.stores[nth]} board={now} span={spanOf(nth, plan.stores)} />)}
         {plan.rest && <Block span={12} kind="service" title={plan.services.length ? "Also running" : "Running"} meta={now && count(now.rest.length)}><Rest rows={now?.rest} has={plan.rest} /></Block>}
-        {plan.machines && <Block span={12} kind="worker" title="Machines" meta={now && count(now.machines.length)}><Machines machines={now?.machines} does={now?.does ?? NONE} said={plan.machines} /></Block>}
+        {plan.machines && <Machines span={12} machines={now?.machines} does={now?.does ?? NONE} said={plan.machines} />}
       </Sheet>
     );
   };

@@ -107,12 +107,11 @@ export function Facts({ of, title, plan }: { of?: CustomerFile; title: string; p
   );
 }
 
-const VISITS = 3;
 /** The last things that happened to them, for the rail of the list. */
 export function latestOf(of: CustomerFile, most = 7) {
   return [
-    // The last visits say enough: the others are on their page.
-    ...of.lanes.visits.map(([at], i) => ({ id: `visit ${at}`, at, kind: "person" as const, says: i ? "Came back" : "Came", bad: false })).slice(-VISITS),
+    // Their day in the list shows the others.
+    ...of.lanes.visits.slice(-1).map(([at]) => ({ id: `visit ${at}`, at, kind: "person" as const, says: "Last visit", bad: false })),
     ...of.lanes.ways.filter(({ bad, began }) => !bad && began >= of.start).map(({ name, began, to }) => ({ id: to, at: began, kind: "queue" as const, says: name, bad: false })),
     ...of.troubles.filter(({ at }) => at >= of.start).map((one) => ({ id: one.id, at: one.at, kind: one.kind, says: timesOf(one), bad: true })),
   ].toSorted((a, b) => b.at - a.at).slice(0, most);
