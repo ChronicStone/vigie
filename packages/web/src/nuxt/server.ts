@@ -3,7 +3,7 @@ import options from "#vigie-server";
 import { listenToCalls } from "../server/calls.ts";
 import { listenToNode } from "../server/node.ts";
 import { listenToNuxt } from "../server/nuxt.ts";
-import { failed, inside, readConsole, readStacks, rootOf } from "../server/request.ts";
+import { failed, inside, join, readConsole, readStacks, rootOf } from "../server/request.ts";
 import { open } from "../server/send.ts";
 import { asWritten } from "../server/written.ts";
 
@@ -24,11 +24,16 @@ export default function vigie(nitro: Nitro) {
   readConsole();
   // Only a build has a number.
   if (!options.build) readStacks(asWritten);
+  const asked = new WeakSet<object>();
   // Nitro knows the route by the name of its file, once it has found it.
   nitro.hooks.hook("request", (event) => {
     const one = inside();
-    if (!one) return;
-    rootOf(one).find = () => {
+    const root = one && rootOf(one);
+    // What it asks of itself, without leaving the process, comes here too.
+    if (!root || asked.has(root)) return;
+    asked.add(root);
+    join(root);
+    root.find = () => {
       const { path, route = path } = event.context?.matchedRoute ?? {};
       return route === PAGES ? undefined : route;
     };

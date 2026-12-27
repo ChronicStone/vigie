@@ -86,7 +86,10 @@ test("a script starts it first, and what is no start of the app stays", () => {
   expect(inScript("tsc && node dist/index.js")).toBe("tsc && node --import @vigiejs/sdk/register dist/index.js");
   expect(inScript("tsx watch src/index.ts")).toBe("tsx watch --import @vigiejs/sdk/register src/index.ts");
   expect(inScript("bun run --hot src/index.ts")).toBe("bun run --preload @vigiejs/sdk/register --hot src/index.ts");
-  for (const other of ["bun run build", "bun run --filter ./apps/* dev", "vite", "bun test", "node --import @vigiejs/sdk/register server.js"]) expect(inScript(other)).toBe(other);
+  expect(inScript("node scripts/migrate.js && node .output/server/index.mjs")).toBe("node scripts/migrate.js && node --import @vigiejs/sdk/register .output/server/index.mjs");
+  expect(inScript("node build")).toBe("node --import @vigiejs/sdk/register build");
+  expect(inScript("bun server.ts")).toBe("bun --preload @vigiejs/sdk/register server.ts");
+  for (const other of ["node scripts/icons.js && nuxt dev", "node --version", "bun install && vite", "bun run build", "bun run --filter ./apps/* dev", "vite", "bun test", "node --import @vigiejs/sdk/register server.js"]) expect(inScript(other)).toBe(other);
 });
 
 /** A Vigie on a server, where somebody says yes at once. */
@@ -134,12 +137,18 @@ test("an app with pages gets its keys in the file that its starter keeps out of 
     const api = folder({ "package.json": { name: "shop-api", scripts: { start: "node dist/index.js" }, dependencies: { hono: "5", "@opentelemetry/auto-instrumentations-node": "0", ...has } }, "tsconfig.json": '{\n  // as the starter has it\n  "compilerOptions": {\n    "rootDir": "./src"\n  }\n}', "src/index.ts": "" });
     expect(await init(api, { url })).toBe(0);
     expect([existsSync(join(api, "src/vigie.ts")), existsSync(join(api, "vigie.ts"))]).toEqual([true, false]);
+    // One with pages that asks its database itself starts with the SDK too. Without a start of its own, the line is said.
+    const whole = (scripts: object) => folder({ ...nuxt, "package.json": { name: "shop-web", scripts, dependencies: { nuxt: "4", pg: "8", "@opentelemetry/auto-instrumentations-node": "0", ...has } } });
+    const [starts, previews] = [whole({ dev: "nuxt dev", start: "node .output/server/index.mjs" }), whole({ dev: "nuxt dev" })];
+    expect([await init(starts, { url }), said.join("\n").includes(".output"), await init(previews, { url })]).toEqual([0, false, 0]);
+    expect(JSON.parse(readFileSync(join(starts, "package.json"), "utf8")).scripts).toEqual({ dev: "nuxt dev", start: "node --import @vigiejs/sdk/register .output/server/index.mjs" });
+    expect(said.join("\n")).toContain("node --import @vigiejs/sdk/register .output/server/index.mjs");
   } finally {
     listens.mockRestore();
     await server.stop(true);
   }
   const wants = { service: "shop-web", pages: ["shop-web"] };
-  expect(asked).toHaveLength(5);
+  expect(asked).toHaveLength(7);
   expect(asked).toEqual(expect.arrayContaining([{ ...wants, server: true }, { ...wants, server: false }]));
   const text = said.join("\n");
   expect(text).toContain(`${url}/logs?live=true&env=STG`);

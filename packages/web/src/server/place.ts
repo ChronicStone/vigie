@@ -45,6 +45,7 @@ export function giveWay(leave: () => void): void {
   all[OURS] = true;
   const ours = new Set(["metrics", "logs", ...OF_TRACES].filter((each) => held[each]));
   let asks = false;
+  let asker: string | undefined;
   const over = () => {
     if (!isOurs()) return;
     all[OURS] = false;
@@ -59,12 +60,18 @@ export function giveWay(leave: () => void): void {
   if (loggers) state.logs = passedOn("getLogger", ["emit", "enabled"], loggers, () => !ours.has("logs"), () => all[API]?.logs as Maker<"getLogger"> | undefined);
   const place = new Proxy(state, {
     get(_, name: string) {
-      const isAsked = asks;
-      asks = false;
-      if (!isAsked || !ours.has(name)) return state[name];
+      const [isAsked, version] = [asks, asker];
+      [asks, asker] = [false, undefined];
+      // It refuses to stand beside another version of itself, and asks for that last.
+      if (name === "version") return (isAsked ? versionOfWhoAsks() : version) ?? state.version;
+      if (!isAsked) return state[name];
+      if (!ours.has(name)) {
+        asker = versionOfWhoAsks();
+        return state[name];
+      }
       const isTraces = OF_TRACES.includes(name);
       for (const each of isTraces ? OF_TRACES : [name]) if (ours.delete(each)) delete state[each];
-      // It refuses to stand beside another version of itself, even where nothing is left of that one.
+      // Nothing is left of ours.
       state.version = versionOfWhoAsks() ?? state.version;
       if (isTraces) over();
       return undefined;

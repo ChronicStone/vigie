@@ -1,6 +1,6 @@
 import { pageAt, shapeOf } from "../known.ts";
 import { listenToNode } from "./node.ts";
-import { readConsole } from "./request.ts";
+import { inside, now, readConsole, round } from "./request.ts";
 import { type Fields } from "./send.ts";
 import { followSpans, type Reading } from "./spans.ts";
 
@@ -33,9 +33,32 @@ const SVELTE: Reading = {
 
 listenToNode();
 readConsole();
-followSpans(SVELTE);
+const isAlone = followSpans(SVELTE);
 
+type Tracer = { startActiveSpan(name: string, options: { attributes: Fields }, run: (span: unknown) => Promise<unknown>): unknown };
 /** What SvelteKit takes of `@opentelemetry/api`, for an app that does not have it. */
-type Api = { trace: unknown; context: unknown; propagation: unknown };
-export const { trace, context, propagation } = (globalThis as unknown as Record<symbol, Api>)[Symbol.for("opentelemetry.js.api.1")]!;
+type Api = { trace: { getTracer(name: string): Tracer }; context: unknown; propagation: unknown };
+const api = (globalThis as unknown as Record<symbol, Api>)[Symbol.for("opentelemetry.js.api.1")]!;
+
+/** Something else follows the requests, and has these spans. The page still says its route, and what its loaders took. */
+const heard = ({ trace }: Api): Api["trace"] => ({
+  getTracer(called) {
+    const tracer = trace.getTracer(called);
+    return {
+      startActiveSpan(name, options, run) {
+        const one = inside();
+        const { attributes: a } = options;
+        if (one && name === "sveltekit.handle.root" && !a["sveltekit.is_sub_request"]) {
+          one.isMade = true;
+          if (a["http.route"] !== "unknown") one.route = String(a["http.route"]);
+        }
+        if (!one || name !== "sveltekit.load") return tracer.startActiveSpan(name, options, run);
+        const from = now();
+        return tracer.startActiveSpan(name, options, (span) => run(span).finally(() => one.loaders.push({ name: loaderOf(a), ms: round(now() - from) })));
+      },
+    };
+  },
+});
+export const { context, propagation } = api;
+export const trace = isAlone ? api.trace : heard(api);
 export const SpanStatusCode = { UNSET: 0, OK: 1, ERROR: 2 };

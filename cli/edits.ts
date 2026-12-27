@@ -102,12 +102,15 @@ export function inNext(source: string): string | null {
   return edited(source, [[value.start, "withVigie("], [value.end, ")"], importing(source, body, "withVigie", "@vigiejs/web/next")]);
 }
 
-/** Where a script starts a program of the app: `node …`, `tsx watch …`, `bun run src/index.ts`, also after `NODE_ENV=production` or `tsc &&`. */
-const STARTS = /((?:^|&&\s*)(?:cross-env\s+)?(?:\w+=\S+\s+)*)(?:(node|tsx|bun)(\s+watch|\s+run(?=\s+(?:--[\w-]+\s+)*\S+\.[cm]?[jt]sx?\b))?\s+)(?!(?:run|install|x|build|test|add)\b|--version)/;
+/** How a script starts a program of the app: `node …`, `tsx watch …`, `bun run src/index.ts`, also after `NODE_ENV=production`. */
+const STARTS = /^(\s*(?:cross-env\s+)?(?:\w+=\S+\s+)*)(?:(node|tsx)(\s+watch)?|(bun)(\s+run(?=\s+(?:--[\w-]+\s+)*\S+\.[cm]?[jt]sx?\b)|(?!\s+(?:run|install|x|build|test|add)\b)))\s+(?!--version)/;
 /** Starts Node with one more module: `node --import … server.js`. Bun calls it `--preload`. What it does not know stays as it is. */
 export function inScript(script: string): string {
   if (script.includes("@vigiejs/sdk/register")) return script;
-  return script.replace(STARTS, (_, before: string, program: string, more = "") => `${before}${program}${more} ${program === "bun" ? "--preload" : "--import"} @vigiejs/sdk/register `);
+  // The last one is the app. What goes before makes it ready: a build, or the tables of its database.
+  const at = script.lastIndexOf("&&") + 1;
+  const [ready, last] = at ? [script.slice(0, at + 1), script.slice(at + 1)] : ["", script];
+  return ready + last.replace(STARTS, (_, before: string, node = "", watch = "", bun = "", run = "") => `${before}${node}${watch}${bun}${run} ${bun ? "--preload" : "--import"} @vigiejs/sdk/register `);
 }
 
 /** `VigieModule.forRoot({ definitions: () => import('./vigie.js') })`, when nothing else was said there. */
