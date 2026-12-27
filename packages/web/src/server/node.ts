@@ -1,5 +1,5 @@
 import { type IncomingMessage, type OutgoingHttpHeader, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
-import { type Answering, begin, enter, isFollowed, mayBeKept, now, once, round, tell, traceHeader } from "./request.ts";
+import { type Answering, begin, enter, isFollowed, mayBeKept, nameOther, now, once, round, tell, traceHeader } from "./request.ts";
 import { builtin } from "./runtime.ts";
 
 type Served = { request: IncomingMessage; response: ServerResponse };
@@ -36,6 +36,7 @@ export function listenToNode() {
           one.isPage = true;
           if (!mayBeKept(says("cache-control"))) this.appendHeader("server-timing", traceHeader(one));
         }
+        if (!one.isFile) nameOther(one);
       } catch {}
       return (writeHead as (...args: unknown[]) => ServerResponse).call(this, status, ...rest);
     } as typeof writeHead;

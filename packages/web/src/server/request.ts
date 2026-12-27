@@ -23,6 +23,8 @@ export type Answering = {
   taken?: boolean;
   /** OpenTelemetry has a request for it already, so this is only what the page adds. */
   followed?: boolean;
+  /** That one, until it was given what is known here. */
+  other?: Other;
   told?: boolean;
   /** What each stage took, for its own event. */
   facts: Fields;
@@ -62,17 +64,36 @@ export const when = (at: number) => performance.timeOrigin + at;
 export const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 export const round = (ms: number) => Math.round(ms * 10) / 10;
 
-type Api = { context?: { active(): { getValue(key: symbol): { spanContext(): { traceId: string; spanId: string } } | undefined } }; trace?: unknown };
+type Other = { spanContext(): { traceId: string; spanId: string }; kind?: number; attributes?: Fields; updateName(name: string): void; setAttribute(name: string, value: string): void; recordException(error: Error): void };
+type Api = { context?: { active(): { getValue(key: symbol): Other | undefined } }; trace?: unknown };
 const opentelemetry = () => (globalThis as Record<symbol, Api | undefined>)[Symbol.for("opentelemetry.js.api.1")];
 /** The app runs an OpenTelemetry of its own. It follows the calls, and nothing is said twice. */
 export const isFollowed = () => Boolean(opentelemetry()?.trace);
 
-const active = () => opentelemetry()?.context?.active().getValue(Symbol.for("OpenTelemetry Context Key SPAN"))?.spanContext();
+const active = () => opentelemetry()?.context?.active().getValue(Symbol.for("OpenTelemetry Context Key SPAN"));
 
 /** Its OpenTelemetry has a span for this request, which begins after Node says it does. Then this is a part of that one. */
 export function join(one: Answering) {
-  const span = one.followed ? undefined : active();
-  if (span) Object.assign(one, { trace: span.traceId, parent: span.spanId, followed: true });
+  const other = one.followed ? undefined : active();
+  if (!other) return;
+  const { traceId, spanId } = other.spanContext();
+  Object.assign(one, { trace: traceId, parent: spanId, followed: true, other });
+}
+
+/** The span of a server, for OpenTelemetry. */
+const SERVER = 1;
+/** Who follows the requests of Node knows no route of a framework that it has not heard of. Said while its span is open. */
+export function nameOther(one: Answering) {
+  const { other, method } = one;
+  one.other = undefined;
+  if (other?.kind !== SERVER) return;
+  const { route } = placeOf(one);
+  if (route && !other.attributes?.["http.route"]) {
+    other.updateName(`${method} ${route}`);
+    other.setAttribute("http.route", route);
+  }
+  // Of a page, it is said with the page.
+  if (one.error && !one.isPage && !one.taken) other.recordException(one.error);
 }
 
 export function begin(method: string, address: string, traceparent?: string | null, start = now()): Answering {
@@ -142,11 +163,8 @@ export function rootOf(one: Answering): Answering {
   return under && under !== Object.prototype ? rootOf(under) : one;
 }
 
-export function tell(one: Answering, status: number) {
-  if (one.told) return;
-  one.told = true;
-  const to = now();
-  const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
+/** What a request is called: its route, and what it is without one. */
+function placeOf(one: Answering) {
   let { route } = one;
   try {
     route = (route ?? one.find?.())?.replace(/(?<=.)\/$/, "") || undefined;
@@ -154,8 +172,16 @@ export function tell(one: Answering, status: number) {
   // What a route is called is written in the app, also when it is the name of a file.
   for (const part of route?.split("/") ?? []) if (/^[\w-]+$/.test(part)) words.add(part);
   const page = route && pageAt(route, one.path);
-  const path = page === route ? shapeOf(one.path) : page;
-  route = page;
+  return { route: page, path: page === route ? shapeOf(one.path) : page };
+}
+
+export function tell(one: Answering, status: number) {
+  if (one.told) return;
+  one.told = true;
+  nameOther(one);
+  const to = now();
+  const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
+  const { route, path } = placeOf(one);
   const slowest = loaders.toSorted((a, b) => b.ms - a.ms)[0];
   const isBroken = Boolean(error) || status > 499;
   const name = `${method} ${route ?? path}`;
