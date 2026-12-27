@@ -1,5 +1,14 @@
 # Changes
 
+## 2.2.0
+
+- **Elysia is followed, on Bun and on Node.** Each request has its route, what it asked of the database and what it called. A failure says its error, where Elysia answered 500 without a word, and an answer that is always the same is counted too. Your app answers as it did.
+- **A full-stack app shows its queries.** Nuxt, Next.js, SvelteKit, TanStack Start and SolidStart start with one module more, `node --import @vigiejs/sdk/register`, and one trace goes from the click to the page, to its API and to the SQL. `vigie init` sets it when the app has a database driver. TanStack Start and SolidStart pack that driver into one file, where nothing could follow it: with the SDK in the app, it now stays beside it.
+- **The requests of a full-stack app keep their name beside the SDK.** With both, a request of Nuxt was `GET` alone, without its route and without its error.
+- **Next.js and SvelteKit are seen with `@opentelemetry/api` 1.10.** That version takes no part in one that says it is older. With it in the app, `@vigiejs/web` saw no request of the server.
+- **The API routes of SolidStart have a name.**
+- **In Hono, an error in an app inside another is said once.** It was on the request twice.
+
 ## 2.1.0
 
 - **Vigie shows your server.** CPU, memory, load, disks and network of each machine, and what each container uses, are in a dashboard named **Server**. It is there as soon as they arrive: [two files and one command](https://vigie.chronicstone.dev/docs/install/server) start the standard OpenTelemetry Collector, with Docker and Swarm or without.

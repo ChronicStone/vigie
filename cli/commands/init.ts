@@ -87,8 +87,13 @@ function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => stri
   };
 }
 
-/** Whose own part follows its pages and its routes, and no query. Where the build puts the server of each. */
-const BUILT: Record<string, string> = { Nuxt: ".output/server/index.mjs", "TanStack Start": ".output/server/index.mjs", SolidStart: ".output/server/index.mjs", SvelteKit: "build/index.js" };
+const FIRST = "--import @vigiejs/sdk/register";
+/** Their own part follows pages and routes, and no query. How each starts what it built, with the SDK in it. */
+const BUILT: Record<string, string> = {
+  "Next.js": `NODE_OPTIONS="${FIRST}" next start`,
+  SvelteKit: `node ${FIRST} build/index.js`,
+  ...Object.fromEntries(["Nuxt", "TanStack Start", "SolidStart"].map((name) => [name, `node ${FIRST} .output/server/index.mjs`])),
+};
 
 const SETUP: Record<Kind, Setup> = {
   /** What `node ace add` does, with all that is needed installed at once: npm takes ten seconds and more each time. */
@@ -119,7 +124,7 @@ const SETUP: Record<Kind, Setup> = {
   },
 };
 /** Ours is loaded first, from the script that starts the app. */
-function startsWithUs({ folder }: App, server?: string) {
+function startsWithUs({ folder }: App, built?: string) {
   install(folder, "@vigiejs/sdk", "@opentelemetry/auto-instrumentations-node");
   const path = join(folder, "package.json");
   const source = readFileSync(path, "utf8");
@@ -130,7 +135,8 @@ function startsWithUs({ folder }: App, server?: string) {
   if (next !== source) writeFileSync(path, next);
   const ready = ["start", "dev"].filter((script) => scripts[script] && inScript(scripts[script]).includes("@vigiejs/sdk/register"));
   if (ready.length) ok(`${ready.map((script) => `"${script}"`).join(" and ")} in package.json ${ready.length > 1 ? "start" : "starts"} it first`);
-  else left(`${server ? "To see its queries too, start what you built" : "I could not tell how this app starts. Start it"} with one module more:`, `node --import @vigiejs/sdk/register ${server ?? "server.js"}`);
+  else if (built) left("To see its queries too, start what you built with one module more:", built);
+  else left("I could not tell how this app starts. Start it with one module more:", `node ${FIRST} server.js`);
 }
 /** Theirs starts as it did. What to write, and where, is said and not done: the file is of whoever set it up. */
 function sayBeside({ by, file, lines, more, isIn }: Watching) {
