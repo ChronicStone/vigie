@@ -41,6 +41,7 @@ const server = Bun.serve({
       await Bun.sleep(pathname.includes("slow") ? 700 : 20);
       return Response.json({}, { status: pathname.includes("broken") ? 500 : pathname.includes("gone") ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
     }
+    if (pathname === "/part.js") return new Response(`await fetch("data:,"); document.title = "Whole";`, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/never.png") return new Promise<Response>(() => {});
     const name = pathname.split("/").at(-1)!;
     if (isDeployed && name.startsWith("late-")) return isDeployed === "gone" ? new Response("gone", { status: 404 }) : new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
@@ -80,9 +81,9 @@ async function visit(act: (page: Page) => Promise<void>, about: BrowserContextOp
   if (before) await page.addInitScript(before);
   await page.goto(`${origin}/basket?${query}#top`, { referer });
   await page.waitForTimeout(100);
-  if (!lateBy && !atOnce) await isThere(page);
+  if (!lateBy && !atOnce) await bring(page);
   await act(page);
-  if (lateBy !== Infinity) await isThere(page);
+  if (lateBy !== Infinity) await bring(page);
   await page.goto("about:blank");
   await Bun.sleep(300);
   if (process.env.SHOW) console.log(JSON.stringify(got, null, 1));
@@ -93,7 +94,12 @@ async function visit(act: (page: Page) => Promise<void>, about: BrowserContextOp
 const isThere = (page: Page) => page.waitForFunction(() => {
   const said = (globalThis as { [name: symbol]: unknown[] | undefined })[Symbol.for("vigie.page")];
   return !said || Object.hasOwn(said, "push") && !said.length;
-}, undefined, { timeout: 5_000 });
+}, undefined, { timeout: 8_000 });
+/** The same without the wait for a silence: the page hears a key, which nobody pressed. */
+async function bring(page: Page) {
+  await page.evaluate(() => void dispatchEvent(new Event("keydown")));
+  await isThere(page);
+}
 const said = (operation: string) => got.filter((one) => one.operation === operation);
 const press = (page: Page, id: string) => page.click(`#${id}`);
 
@@ -282,7 +288,8 @@ test("an app whose own file is gone: whoever leaves is counted, and the problem 
     expect(got.map(({ operation, message }) => [operation, message])).toEqual([["page.viewed", undefined], ["page.asset_failed", "FileNotLoaded"]]);
     await visit((page) => page.waitForTimeout(1_800));
     expect(said("page.viewed")).toHaveLength(1);
-    expect(said("page.asset_failed")).toMatchObject([{ "asset.name": "/assets/index.js", "asset.kind": "script" }]);
+    // One build in fourteen has a code without a digit, which reads as a word: it stays.
+    expect(said("page.asset_failed")).toMatchObject([{ "asset.name": expect.stringMatching(/^\/assets\/index(-[a-z]{8})?\.js$/), "asset.kind": "script" }]);
   } finally {
     await Bun.$`mv ${join(dist, "away")} ${join(dist, js)}`;
   }
@@ -521,6 +528,47 @@ test("headers that can be read only once reach who they are for", async () => {
     expect(answers).toEqual(["1", "2", "3", "4"]);
   });
 }, 20_000);
+
+test("while the app imports a script that takes two seconds, the file is not asked for, and whoever leaves meanwhile is counted", async () => {
+  const lateScript = (part: Promise<void>) => async (page: Page) => {
+    await page.clock.install();
+    await page.route(/part\.js/, (route) => part.then(() => route.continue()));
+    await page.addInitScript(() => addEventListener("load", () => void import(String("/part.js"))));
+  };
+  const part = Promise.withResolvers<void>();
+  await opened(async ({ page, files }) => {
+    await page.waitForLoadState("load");
+    await page.clock.runFor(2_000);
+    expect(files).toEqual([]);
+    part.resolve();
+    await page.waitForFunction(() => document.title === "Whole");
+    // It came: the silence begins again.
+    await page.waitForTimeout(100);
+    await page.clock.runFor(2_000);
+    expect(files).toEqual([]);
+    const asked = page.waitForRequest(/vigie-/, { timeout: 5_000 });
+    await page.clock.runFor(2_000);
+    await asked;
+  }, { before: lateScript(part.promise) });
+  const never = lateScript(new Promise(() => {}));
+  await opened(async ({ page }) => {
+    await page.waitForLoadState("load");
+    await page.evaluate(() => void setTimeout(() => { throw new TypeError("No total"); }));
+    await page.clock.runFor(2_000);
+    await look(page, true);
+    expect(await isTold("page.viewed")).toHaveLength(1);
+    expect(said("page.failed")).toMatchObject([{ message: "TypeError" }]);
+  }, { before: never });
+  await opened(async ({ page, files }) => {
+    await page.waitForLoadState("load");
+    await page.clock.runFor(500);
+    expect(files).toEqual([]);
+    const asked = page.waitForRequest(/vigie-/, { timeout: 5_000 });
+    await page.keyboard.press("a");
+    await page.clock.runFor(100);
+    await asked;
+  }, { before: never });
+}, 40_000);
 
 test("while a large picture is on its way the file is not asked for, up to 30 s, and whoever leaves before is counted", async () => {
   const picture = Promise.withResolvers<void>();

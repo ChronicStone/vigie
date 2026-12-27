@@ -46,9 +46,13 @@ export type Left = {
 /** `file`: the address of one that did not load, and nothing for a script that has none of its own. */
 export type Wrong = { name: string; thrown: unknown; file?: string };
 
-/** Once loaded, a page is there when no file came, no call waits and nothing larger was painted for so long. What is asked for before that delays it. */
-const QUIET = 1e3;
-/** Longest wait for a page that never ends to load or is never quiet, after its HTML was read. On a slow phone a large picture is still coming after ten seconds, and would come later. */
+/**
+ * Once loaded, a page is there when no file came, no call waits and nothing larger was painted for so long. What is asked for
+ * before that delays it. A script that the app imports late says nothing while it comes, only once it has come, and on a slow
+ * phone that takes seconds: a shorter silence is no proof.
+ */
+const QUIET = 3e3;
+/** Longest wait for a page that never ends to load or is never quiet, after its HTML was read. On a slow phone, large scripts and pictures are still coming after ten seconds, and would come later. */
 const LONGEST = 3e4;
 /** Of what went wrong, in one small send. */
 const MOST = 9;
