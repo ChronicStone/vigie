@@ -4,12 +4,14 @@ import { decodeProtobuf } from "../../server/ingest/proto.ts";
 
 type Attributes = Record<string, string>;
 export type Sent = { name: string; kind: number; attributes: Attributes; errors: Attributes[]; status: { code?: number; message?: string } };
+export type Line = { traceId?: unknown; timeUnixNano?: unknown; severityText?: string; body?: { stringValue?: string }; attributes?: Listed };
 type Listed = { key: string; value: Record<string, unknown> }[];
 
 const read = (list: Listed = []): Attributes => Object.fromEntries(list.map(({ key, value }) => [key, String(Object.values(value ?? {})[0])]));
 
 export function standIn() {
   const spans: Sent[] = [];
+  const lines: Line[] = [];
   let logs = "";
   const server = Bun.serve({
     port: 0,
@@ -18,7 +20,10 @@ export function standIn() {
       const raw = new Uint8Array(await request.arrayBuffer());
       const body = request.headers.get("content-encoding") === "gzip" ? new Uint8Array(gunzipSync(raw)) : raw;
       const { pathname } = new URL(request.url);
-      if (pathname.endsWith("/v1/logs")) logs += new TextDecoder().decode(body);
+      if (pathname.endsWith("/v1/logs")) {
+        logs += new TextDecoder().decode(body);
+        if (request.headers.get("content-type") !== "application/json") for (const { scopeLogs } of decodeProtobuf("logs", body).resourceLogs) for (const { logRecords } of scopeLogs) lines.push(...logRecords);
+      }
       if (pathname.endsWith("/v1/traces"))
         for (const { scopeSpans } of (request.headers.get("content-type") === "application/json" ? JSON.parse(new TextDecoder().decode(body)) : decodeProtobuf("traces", body)).resourceSpans)
           for (const scope of scopeSpans)
@@ -31,5 +36,11 @@ export function standIn() {
     for (let i = 0; i < 200 && spans.filter(isIt).length < many; i++) await Bun.sleep(25);
     return spans.filter(isIt);
   }
-  return { url: `http://127.0.0.1:${server.port}`, spans, until, logs: () => logs, stop: () => server.stop(true) };
+  /** Waits for the line with this in its attributes. */
+  async function line(key: string, value: string) {
+    const find = () => lines.find(({ attributes }) => read(attributes)[key] === value);
+    for (let i = 0; i < 200 && !find(); i++) await Bun.sleep(25);
+    return find();
+  }
+  return { url: `http://127.0.0.1:${server.port}`, spans, until, line, read, logs: () => logs, stop: () => server.stop(true) };
 }

@@ -99,7 +99,7 @@ if (vigieUrl && !process.env.VIGIE_TRACES_OFF) {
     leave = () => meters.shutdown()
   } else {
     const exporter = saysOwnFiles(exportInParts(new OTLPTraceExporter({ url: `${base}/v1/traces`, headers, httpAgentOptions })))
-    const errors: SpanProcessor = { ...followErrors({ statusOf, mask: maskError }), forceFlush: async () => {}, shutdown: async () => {} }
+    const errors: SpanProcessor = followErrors({ statusOf, mask: maskError })
     const spanProcessors = [errors, new BatchSpanProcessor({ exporter, ...batchOptions() })]
     const sdk = new NodeSDK({ resource, spanProcessors, metricReaders, instrumentations: [instrumentations as never] })
     sdk.start()

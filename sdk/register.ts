@@ -17,6 +17,7 @@ import { exportInParts } from "./in-parts.ts";
 import { giveWay, isFollowed, isOurs } from "./place.ts";
 import { briefly } from "./quietly.ts";
 import { batchOptions, followErrors } from "./refusals.ts";
+import { followLines } from "./refused-lines.ts";
 import { refused, say, surround } from "./runtime.ts";
 import { type Api, followBun, followFastify } from "./servers.ts";
 import { start } from "./start.ts";
@@ -166,6 +167,7 @@ function follow(url: string, resource: object): Provider | undefined {
     say(BESIDE);
     const [meters, loggers] = [new metrics.MeterProvider({ resource: about, readers: metricReaders }), new logs.LoggerProvider({ resource: about, processors: logRecordProcessors })];
     stopFollowing(instrumentations, { metrics: meters, logs: loggers });
+    followLines(statusOf, loggers as never);
     return { shutdown: () => Promise.all([meters.shutdown(), loggers.shutdown()]).then(() => {}) };
   }
   if (!process.versions.bun) {
@@ -173,10 +175,11 @@ function follow(url: string, resource: object): Provider | undefined {
     followImports(instrumentations, hook);
   }
   // An answer from 400 to 499 is between the app and its caller, also where Express, Fastify or a library writes the error down.
-  const errors = { ...followErrors({ statusOf }), forceFlush: async () => {}, shutdown: async () => {} };
+  const errors = followErrors({ statusOf });
   const sdk = new node.NodeSDK({ resource: about, spanProcessors: [errors, new spans.BatchSpanProcessor({ exporter: traces, ...batchOptions() })], metricReaders, logRecordProcessors, instrumentations });
   sdk.start();
   const ours = given(api);
+  followLines(statusOf, ours.logs as never);
   giveWay(() => {
     say(BESIDE);
     stopFollowing(instrumentations, ours);

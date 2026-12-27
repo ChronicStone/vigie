@@ -22,12 +22,12 @@ const statementOf = ({ attributes }: Told) => {
 /**
  * For `spanProcessors` in config/otel.ts. Each request and each run then says how many queries it made, how long they took
  * and the one it repeated most, which is how a query in a loop shows. Before a step leaves the app, it also takes out what
- * a refusal said to its caller, the values in the errors of a database, and the secrets in the addresses.
+ * a refusal said to its caller, also in what the app logs, the values in the errors of a database, and the secrets in the addresses.
  */
 export function followQueries() {
   const asked = new WeakMap<object, AuditableLogger>()
   const tallies = new WeakMap<AuditableLogger, Tally>()
-  const errors = followErrors({ statusOf, mask: maskError })
+  const errors = followErrors({ statusOf, mask: maskError, logs: true })
 
   function count(span: Told, log: AuditableLogger) {
     const statement = statementOf(span)
@@ -61,7 +61,7 @@ export function followQueries() {
         if (log) count(told, log)
       })
     },
-    forceFlush: () => Promise.resolve(),
-    shutdown: () => Promise.resolve(),
+    forceFlush: errors.forceFlush,
+    shutdown: errors.shutdown,
   }
 }
