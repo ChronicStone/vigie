@@ -58,12 +58,8 @@ function hideKeys(text: string) {
     const until = nextValue(columns);
     const start = until + ")=(".length;
     if (until === text.length) break;
-    const names =
-      until - columns > LONGEST_COLUMNS || nextKey(key + 1) < until
-        ? ""
-        : text.slice(columns, until);
-    if (!names || names.includes("\n") || names.split(", ").every((name) => IS_ID.test(name)))
-      continue;
+    const names = until - columns > LONGEST_COLUMNS || nextKey(key + 1) < until ? "" : text.slice(columns, until);
+    if (!names || names.includes("\n") || names.split(", ").every((name) => IS_ID.test(name))) continue;
     const part = text.slice(start, Math.min(nextKey(start), nextFrame(start)));
     let last = part.search(KEY_ENDS);
     if (last < 0) last = lineOf(part).lastIndexOf(")");
@@ -111,11 +107,9 @@ function hideBetween(text: string, before: RegExp, after: string, always: boolea
 }
 
 /** `SqliteError: insert into "users" … - no such column: card`, as Knex and all that is built on it writes it. */
-const BY_KNEX =
-  /^(?:[\w.$ ]{1,80}: )?(?:select\s[\s\S]*?\sfrom\s|insert\s+(?:ignore\s+)?into\s|replace\s+into\s|update\s[\s\S]*?\sset\s|delete\s+from\s|with\s[\s\S]*?\sas\s*\(|call\s+[\w."`]+\()/i;
+const BY_KNEX = /^(?:[\w.$ ]{1,80}: )?(?:select\s[\s\S]*?\sfrom\s|insert\s+(?:ignore\s+)?into\s|replace\s+into\s|update\s[\s\S]*?\sset\s|delete\s+from\s|with\s[\s\S]*?\sas\s*\(|call\s+[\w."`]+\()/i;
 /** A text or a number that a query has in itself. */
-export const IN_A_QUERY =
-  /'(?:[^'\\]|''|\\[\s\S])*(?:'|$)|(?<![\w"`.$?])-?\d+(?:\.\d+)?(?![\w"`.])/g;
+export const IN_A_QUERY = /'(?:[^'\\]|''|\\[\s\S])*(?:'|$)|(?<![\w"`.$?])-?\d+(?:\.\d+)?(?![\w"`.])/g;
 /** Knex writes the values in the query itself, and the reason after a `-` that no value holds. */
 function hideByKnex(text: string) {
   if (!text.includes(" - ") || !BY_KNEX.test(text)) return text;
@@ -145,8 +139,7 @@ export function withoutValues(text: string, found?: () => void): string {
   let out = hideByKnex(text);
   if (out.includes(QUERY)) out = hideParams(out);
   if (/key \(/i.test(out)) out = hideKeys(out);
-  if (SAYS_ONE.test(out))
-    for (const [before, after, always] of UNREAD) out = hideBetween(out, before, after, always);
+  if (SAYS_ONE.test(out)) for (const [before, after, always] of UNREAD) out = hideBetween(out, before, after, always);
   if (out.includes("JSON data, line ")) out = out.replace(JSON_DATA, "$1[REDACTED]");
   if (out !== text) found?.();
   return out;
@@ -156,8 +149,7 @@ export function withoutValues(text: string, found?: () => void): string {
 const IS_QUERY = /^(?:db\.query\.text|db\.statement|repeatedStatement)$/;
 /** The same for every text of an event, or of what is said in a step, and the secrets of its addresses. Written in place. */
 export function hideValues(held: unknown, seen = new Set<object>()): void {
-  if (typeof held !== "object" || held === null || ArrayBuffer.isView(held) || seen.has(held))
-    return;
+  if (typeof held !== "object" || held === null || ArrayBuffer.isView(held) || seen.has(held)) return;
   seen.add(held);
   const own = held as Record<string, unknown>;
   for (const key of Object.keys(own)) {
@@ -172,20 +164,12 @@ export function hideValues(held: unknown, seen = new Set<object>()): void {
 
 /** The same for a step of a trace. */
 export function hideInSpan(span: object): void {
-  const said = span as {
-    name?: string;
-    attributes?: Record<string, unknown>;
-    events?: readonly { attributes?: object }[];
-    status?: { message?: string };
-  };
+  const said = span as { name?: string; attributes?: Record<string, unknown>; events?: readonly { attributes?: object }[]; status?: { message?: string } };
   const { attributes = {}, status } = said;
   hideValues(attributes);
   // A query alone has no `?` in front of it.
   const alone = attributes["url.query"];
-  if (typeof alone === "string")
-    attributes["url.query"] = withoutSecrets(`?${alone.replace(/^\?/, "")}`).slice(
-      alone.startsWith("?") ? 0 : 1,
-    );
+  if (typeof alone === "string") attributes["url.query"] = withoutSecrets(`?${alone.replace(/^\?/, "")}`).slice(alone.startsWith("?") ? 0 : 1);
   for (const event of said.events ?? []) hideValues(event.attributes);
   if (status?.message) status.message = withoutSecrets(withoutValues(status.message));
   if (said.name?.includes("/")) {
