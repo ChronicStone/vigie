@@ -151,8 +151,10 @@ function closedOf(name: string): Pick<Journey["journey"], "closed"> {
   }
   return best ? { closed: best } : {};
 }
+/** How long after midnight somebody may go on with what they began before it. */
+const reachOf = ({ source: { journey: { within } } }: Kept) => Math.min(DAY, within ? milliseconds(within) : DAY);
 /** Not one that somebody may still be going through. */
-const overUntil = ({ source: { journey: { within } } }: Kept) => Math.floor((Date.now() - LATE - Math.min(DAY, within ? milliseconds(within) : DAY)) / DAY) * DAY;
+const overUntil = (flow: Kept) => Math.floor((Date.now() - LATE - reachOf(flow)) / DAY) * DAY;
 
 let looked = 0;
 /** Works out how far each visit went, for each day that is over and was not worked out, or that more was heard of since. */
@@ -169,7 +171,9 @@ async function closeDays(all: readonly Kept[], tell: () => void) {
   if (!wanted.length) return;
   const names = `(${["", ...flows.map(({ flow }) => flow.name)].map(text).join(", ")})`;
   const [first, last] = [Math.min(...wanted), Math.max(...wanted)];
-  const heard = await query<{ flow: string; day: number; env: string; n: number }>(`SELECT toString(Flow) AS flow, toUInt32(toDate(Timestamp, 'UTC')) AS day, toString(Environment) AS env, count() AS n FROM flow_lines WHERE Flow IN ${names} AND Timestamp >= fromUnixTimestamp64Milli(${first}) AND Timestamp < fromUnixTimestamp64Milli(${last + DAY}) GROUP BY flow, day, env`);
+  // What came after midnight is of the day before too, for as long as a visit of it may go on.
+  const reaches = [...new Set(flows.map(({ flow }) => reachOf(flow)))];
+  const heard = await query<{ flow: string; day: number; env: string; n: number; early: number[] }>(`SELECT toString(Flow) AS flow, toUInt32(toDate(Timestamp, 'UTC')) AS day, toString(Environment) AS env, count() AS n, [${reaches.map((reach) => `countIf(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) % ${DAY} < ${reach})`).join(", ")}] AS early FROM flow_lines WHERE Flow IN ${names} AND Timestamp >= fromUnixTimestamp64Milli(${first}) AND Timestamp < fromUnixTimestamp64Milli(${last + 2 * DAY}) GROUP BY flow, day, env`);
   const before = await query<{ flow: string; day: number }>(`SELECT DISTINCT toString(Flow) AS flow, toUInt32(Day) AS day FROM flow_days WHERE Flow IN ${names} AND Day BETWEEN toDate(${first / DAY}) AND toDate(${last / DAY})`);
   const nameOf = ({ flow, day }: { flow: string; day: number }) => `${flow} ${day}`;
   const [there, own] = [new Set(before.map(nameOf)), Map.groupBy(heard, nameOf)];
@@ -178,8 +182,9 @@ async function closeDays(all: readonly Kept[], tell: () => void) {
   for (const { flow, known, days } of flows) for (const day of days) {
     // Somebody changed a flow meanwhile, or it is asked for sooner: what is done stays.
     if (again) return;
-    const lines = [flow.name, ""].flatMap((name) => own.get(nameOf({ flow: name, day: day / DAY })) ?? []);
-    const n = lines.reduce((sum, one) => sum + one.n, 0);
+    const linesOf = (at: number) => [flow.name, ""].flatMap((name) => own.get(nameOf({ flow: name, day: at / DAY })) ?? []);
+    const lines = linesOf(day);
+    const n = lines.reduce((sum, one) => sum + one.n, 0) + linesOf(day + DAY).reduce((sum, { early }) => sum + Number(early[reaches.indexOf(reachOf(flow))]), 0);
     if (known.get(day) === n || (known.has(day) && !(isDue && day >= Date.now() - AGAIN))) continue;
     if (known.has(day)) { db.query("DELETE FROM flow_day WHERE name = ? AND day = ?").run(flow.name, day); tell(); }
     // Also what was left by one that was cut short.

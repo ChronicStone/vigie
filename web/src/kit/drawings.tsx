@@ -6,7 +6,7 @@ import { clock } from "./chart/format.ts";
 import css from "./drawings.module.css";
 import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
-import { asOf } from "./names.ts";
+import { asOf, statusInk } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
 import { Avatar } from "./tag.tsx";
@@ -138,6 +138,8 @@ export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: {
 /** The height of a fact on one line, with its air. */
 const ONE_LINE = 30;
 type Fact = readonly [name: string, value: ReactNode, /** Its page: the value opens it. */ to?: Subject];
+/** What stands beside these is what was answered: `400` alone is a status there. */
+const ANSWERS = /^(?:answer|answered|status|it says)$/i;
 /**
  * Facts, name on the left, value on one edge, whole on as many lines as it takes. `waiting`: the names of the facts to come.
  * `onPress`: a fact is pressed, to keep only what has it: one stop for Tab, then the arrows or j and k. A value that has a page still opens it.
@@ -156,8 +158,8 @@ export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fa
   const last = waiting && lastTime<number[]>(known);
   const heightOf = (i: number) => (last ? { height: last[i] } : undefined);
   const facts = waiting?.map((name, i): Fact => [name, <span key={name} data-wait=""><Hole w={`${50 - ((i * 13) % 27)}%`} /></span>]) ?? rows!.filter((row) => row !== null && row !== false && row !== undefined);
-  const read = (value: ReactNode) => (typeof value === "string" ? <Read wraps>{value}</Read> : value);
-  const valueOf = ([, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value)}</Go> : read(value));
+  const read = (value: ReactNode, name = "") => (typeof value === "string" ? <Read wraps as={ANSWERS.test(name) && statusInk(value) ? "status" : undefined}>{value}</Read> : value);
+  const valueOf = ([name, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value, name)}</Go> : read(value, name));
   if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <Fragment key={fact[0]}><dt>{read(fact[0])}</dt><dd style={heightOf(i)}>{valueOf(fact)}</dd></Fragment>)}</dl>;
   return (
     <ul ref={list} data-piece="pairs" className={css.facts} aria-busy={waiting ? true : undefined} {...keys}>

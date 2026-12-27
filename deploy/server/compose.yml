@@ -1,0 +1,32 @@
+# Watches this server and its containers, and sends what it reads to Vigie. One for each server, beside collector.yml.
+# In .env, next to this file: VIGIE_URL, VIGIE_KEY and VIGIE_ENVIRONMENT.
+name: vigie-server
+
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/collector.yml"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # It frees memory before it reaches the limit below, where Docker would stop it.
+      GOMEMLIMIT: 90MiB
+      GOMAXPROCS: 1
+    # Its own network would hide the cards and the name of the server. It opens no port.
+    network_mode: host
+    # Only root may read Docker's socket. All other rights of root are taken away.
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    mem_limit: 128m
+    cpu_shares: 256
+    volumes:
+      - ./collector.yml:/etc/collector.yml:ro
+      - /:/hostfs:ro
+      # Whoever holds this socket can do anything with Docker, and so with this server: "ro" protects the file, not Docker.
+      # To do without the containers, remove this line, and "docker_stats" in the last lines of collector.yml.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The files of the server hold that same socket, and those of other programs, in /run. They are hidden: only the line above gives one.
+    tmpfs: ["/hostfs/run:ro,size=4k"]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "2" } }

@@ -97,6 +97,10 @@ const STORIES: Record<string, [Word, ...Happened[]]> = {
   "failed, went through, asked for, waits": ["waiting", ended(4 * HOUR, "FAIL"), ended(3 * HOUR, "DONE"), written(5)],
   "cancelled, asked for, waits": ["waiting", ended(5 * HOUR, "CANCELLED"), written(5)],
   "put off, waits": ["waiting", ended(5, "WAIT")],
+  "put off until tomorrow": ["scheduled", written(6 * HOUR), ended(5 * HOUR, "WAIT", { "task.retryAt": iso(-DAY) })],
+  "put off for a month, until tomorrow": ["scheduled", written(28 * DAY), ended(20 * DAY, "WAIT", { "task.retryAt": iso(10 * DAY) }), ended(10 * DAY, "WAIT", { "task.retryAt": iso(-DAY) })],
+  "put off until five minutes ago, waits": ["waiting", written(6 * HOUR), ended(5 * HOUR, "WAIT", { "task.retryAt": iso(5) })],
+  "did not work, tried again tomorrow": ["waiting", written(6 * HOUR), ended(5 * HOUR, "RETRY", { "task.retryAt": iso(-DAY) })],
   "waits": ["waiting", written(5)],
   "runs": ["running", written(5), taken(4, "w1")],
   "never ended, a worker holds it": ["held", written(5 * HOUR + 1), taken(5 * HOUR)],
@@ -272,6 +276,52 @@ describe.each<[string, (at: number) => Happened[], bad: number]>([
       delete (registry.catalog.tasks as Record<string, unknown>).ship;
     }
   }), 60_000);
+});
+
+/** It asks a provider for something that is not there yet, and looks again four times a day, for months. */
+test("a run that is put off again and again says how often, since when and why", async () => {
+  const [env, TIMES] = ["LATER", 230];
+  await put(Array.from({ length: TIMES }, (_, i) => ended((TIMES - i) * 6 * HOUR, "WAIT", { "task.attempt": "1", "taskOutcome.code": "NOT_THERE_YET" })("later", { Environment: env })));
+  await inside(async () => {
+    const file = await runFile({ id: "later", env, to: NOW }, actor);
+    expect([file.state, file.putOff, file.rounds.length]).toEqual(["WAITING", { times: TIMES, pace: 6 * HOUR * MINUTE, why: "NOT_THERE_YET" }, 0]);
+    expect(Math.round((NOW - file.began) / MINUTE)).toBe(TIMES * 6 * HOUR);
+    // One that failed on the way is a try among them, and what it waits for is still said.
+    await put([ended(30, "RETRY", { "task.attempt": "1", "error.message": "Refused" })("later", { Environment: env })]);
+    const again = await runFile({ id: "later", env, to: NOW }, actor);
+    expect(again.putOff).toMatchObject({ why: "NOT_THERE_YET" });
+    expect(new Set(again.logs.map(({ says }) => says))).toEqual(new Set(["Put off: NOT_THERE_YET", "X: Refused"]));
+    // The list says the two apart too: what was too early is not one of the tries that it is allowed.
+    expect((await runList({ env, from: NOW - 100 * DAY * MINUTE, to: NOW, state: "waiting" })).rows).toMatchObject([{ id: "later", tries: 1 }]);
+  });
+}, 60_000);
+
+/** Only the last lines of a run are read, and how often it was put off is counted over all of them. */
+test.each<[string, number, (i: number) => [type: string, attempt: number], number]>([
+  ["every other time it failed", 400, (i) => (i % 2 ? ["WAIT", 1] : ["RETRY", 1]), 200],
+  ["it was tried again at once 400 times before", 402, (i) => (i < 400 ? ["AGAIN", 1] : ["WAIT", 1]), 2],
+  ["others with its id went through before", 302, (i) => (i < 300 ? ["DONE", 1] : ["WAIT", 1]), 2],
+  ["others with its id were put off before", 520, (i) => (i === 250 ? ["DONE", 1] : ["WAIT", 1]), 269],
+  ["it failed 150 times first", 360, (i) => (i < 150 ? ["RETRY", 1] : ["WAIT", 1]), 210],
+])("a run says how many times it was put off: %s", async (title, count, how, times) => {
+  const env = `OFTEN ${title}`;
+  await put(Array.from({ length: count }, (_, i) => {
+    const [type, attempt] = how(i);
+    return ended((count - i) * 2, type, { "task.attempt": String(attempt), "task.run": String(i + 1) })("often", { Environment: env });
+  }));
+  await inside(async () => {
+    const file = await runFile({ id: "often", env, to: NOW }, actor);
+    expect(file.putOff?.times).toBe(times);
+  });
+}, 60_000);
+
+test("what a person did by hand is no try, nor a time that it was put off", async () => {
+  const env = "PRESSED";
+  await put([ended(30, "WAIT")("pressed", { Environment: env }), byHand(5, "run_now", "REQUEUED")("pressed", { Environment: env }), ended(30, "RETRY")("asked", { Environment: env }), byHand(5, "requeued", "REQUEUED")("asked", { Environment: env })]);
+  await inside(async () => {
+    const { rows } = await runList({ env, from: NOW - DAY * MINUTE, to: NOW, state: "waiting" });
+    expect(rows.map(({ id, tries, putOff }) => [id, tries, putOff]).toSorted()).toEqual([["asked", 1, 0], ["pressed", 0, 1]]);
+  });
 });
 
 /** An app that says nothing when it writes a run down, and lets Vigie read its queue. */

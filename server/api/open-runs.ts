@@ -30,6 +30,8 @@ export type OpenRun = {
   since: number;
   /** Tries that ended. */
   tries: number;
+  /** Those of them that did not fail: it was too early, and it comes back. */
+  putOff: number;
   /** When it is tried next, or 0 when it only waits for its turn. */
   next: number;
   /** When a worker took it, while it runs. */
@@ -123,7 +125,7 @@ async function saidOf({ env, to }: Scope): Promise<Said> {
 
 type Did = "recorded" | "started" | "ended";
 type Group = { kind: string; state: "waiting" | "scheduled" | "started" | "held"; n: number; oldest: number; first: string[] };
-type Row = Omit<OpenRun, "state" | "next" | "heldBy"> & { did: Did; due: number };
+type Row = Omit<OpenRun, "state" | "next" | "heldBy"> & { did: Did; due: number; early: number };
 /** How many there are in a queue, all of them. `running` has those that are held. `oldest` is when the first of those that wait began to. `behind`: those that a switch holds, and are not in the others. */
 export type Depth = { waiting: number; scheduled: number; running: number; oldest: number; behind: number };
 const EMPTY: Depth = { waiting: 0, scheduled: 0, running: 0, oldest: 0, behind: 0 };
@@ -151,8 +153,12 @@ async function turnsOf(scope: Scope, { lately, params: { recent } }: Said): Prom
 /** Two tries can end in the same millisecond. The one that went through is the later: nothing is tried again after it. */
 const ENDED_AT = "(Place, Outcome = 'succeeded')";
 const DUE = "toUnixTimestamp64Milli(parseDateTime64BestEffortOrZero(RunAt, 3))";
+/** The last thing said of it is that it was too early. When it comes back at an hour that it said, it is planned until then, as one that was written down for later: it is not late, and holds up nobody. */
+const NOT_YET = "argMax(Said = 'ended' AND Outcome = 'skipped', Place)";
+/** A try of it ended. What a person did to it by hand ends with one of these two, and is no try. */
+const TRIED = "Said = 'ended' AND Reason NOT IN ('REQUEUED', 'RUN_NOW')";
 /** What the rule below asks of a run: the last thing said about it, and the last thing that ended it. */
-const OF_RUN = `argMax(TaskKind, Place) AS kind, argMax(Said, Place) AS did, intDiv(max(Place), 4000) AS last, argMax(${DUE}, Place) AS due, max(Place) AS top, maxIf(Place, Settled) AS over`;
+const OF_RUN = `argMax(TaskKind, Place) AS kind, argMax(Said, Place) AS did, intDiv(max(Place), 4000) AS last, argMax(${DUE}, Place) AS due, max(Place) AS top, maxIf(Place, Settled) AS over, ${NOT_YET} AS early`;
 /**
  * Where a run stands. This is the only place that says it: the lists, the figures, the page of a run and what an agent reads
  * all ask this.
@@ -163,12 +169,12 @@ const OF_RUN = `argMax(TaskKind, Place) AS kind, argMax(Said, Place) AS did, int
  */
 const STANDS = `multiIf(over = top, 'over', kind != '' AND greatest(last, due) >= {now:Int64} - ${LOOK_BACK} AND greatest(last, due) >= transform(toString(kind), {queues:Array(String)}, arrayMap(at -> toInt64(at), {turns:Array(String)}), toInt64(0)) - if(did = 'started', ${DAY}, ${PASSED_BY}), 'open', over > 0, 'over', due > {now:Int64}, 'open', 'held')`;
 
-type Told = { kind: string; did: Did; last: number; due: number; stands: "over" | "open" | "held"; worker: string };
+type Told = { kind: string; did: Did; last: number; due: number; stands: "over" | "open" | "held"; worker: string; early: number };
 /** An open run in one word. A worker that took it and is silent holds it. */
-const openAs = ({ did, due, stands, worker }: Pick<Told, "did" | "due" | "stands" | "worker">, life: ReadonlyMap<string, Life>, now: number): Pick<OpenRun, "state" | "passed"> => {
+const openAs = ({ did, due, stands, worker, early }: Pick<Told, "did" | "due" | "stands" | "worker" | "early">, life: ReadonlyMap<string, Life>, now: number): Pick<OpenRun, "state" | "passed"> => {
   if (stands === "held") return { state: "held", passed: true };
   if (did === "started") return { state: heldBy(life.get(worker), now) ? "held" : "running" };
-  return { state: did === "recorded" && due > now ? "scheduled" : "waiting" };
+  return { state: (did === "recorded" || early) && due > now ? "scheduled" : "waiting" };
 };
 
 /** The same rule for some runs by their id, whenever they last ended. Those of which nothing is left are not in the answer. */
@@ -227,10 +233,10 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const params = { ...paramsAt(scope), ...more, ...(await turnsOf(scope, said)), kind, find, accounts, ids };
   const found = find || ids.length ? ` AND Run IN (SELECT Run FROM ${from("Run", " AND (TaskId IN {ids:Array(String)} OR AccountId IN {accounts:Array(String)} OR ({find:String} != '' AND (positionCaseInsensitive(TaskId, {find:String}) > 0 OR positionCaseInsensitive(TaskKey, {find:String}) > 0 OR positionCaseInsensitive(toString(TaskKind), {find:String}) > 0)))")})` : "";
   const groups = (await query<Group>(
-    `${withParts(said)}SELECT kind, multiIf(stands = 'held', 'held', did = 'started', 'started', did = 'recorded' AND due > {now:Int64}, 'scheduled', 'waiting') AS state, count() AS n, min(since) AS oldest, arrayMap(one -> toString(one.2), groupArraySorted(${most})((since, Run))) AS first
+    `${withParts(said)}SELECT kind, multiIf(stands = 'held', 'held', did = 'started', 'started', (did = 'recorded' OR early) AND due > {now:Int64}, 'scheduled', 'waiting') AS state, count() AS n, min(since) AS oldest, arrayMap(one -> toString(one.2), groupArraySorted(${most})((since, Run))) AS first
     FROM (
-      SELECT *, ${STANDS} AS stands, multiIf(did = 'started', last, did = 'recorded', greatest(entered, due), entered) AS since
-      FROM (SELECT Run, ${OF_RUN}, intDiv(${ENTERED}, 4000) AS entered FROM ${from("Run, TaskKind, Said, Place, Settled, RunAt", ` AND Run IN (${notOver})${found}`, found)} GROUP BY Run HAVING over < top)
+      SELECT *, ${STANDS} AS stands, multiIf(did = 'started', last, did = 'recorded' OR early, greatest(entered, due), entered) AS since
+      FROM (SELECT Run, ${OF_RUN}, intDiv(${ENTERED}, 4000) AS entered FROM ${from("Run, TaskKind, Said, Place, Settled, RunAt, Outcome", ` AND Run IN (${notOver})${found}`, found)} GROUP BY Run HAVING over < top)
       WHERE stands != 'over' AND kind != ''${kind ? " AND kind = {kind:String}" : ""}
     ) GROUP BY kind, state`,
     { params },
@@ -239,8 +245,8 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const [over, rows, signs] = groups.length ? await Promise.all([
     overBefore(scope, [...passed]),
     query<Row & { run: string }>(
-      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, countIf(Said = 'ended') AS tries,
-        argMax(Said, Place) AS did, argMax(${DUE}, Place) AS due, intDiv(max(Place), 4000) AS started, argMax(Worker, Place) AS worker, argMaxIf(Reason, Place, Said = 'ended') AS code, argMax(TraceId, Place) AS traceId
+      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, toUInt32(countIf(${TRIED})) AS tries, toUInt32(countIf(${TRIED} AND Outcome = 'skipped')) AS putOff,
+        argMax(Said, Place) AS did, ${NOT_YET} AS early, argMax(${DUE}, Place) AS due, intDiv(max(Place), 4000) AS started, argMax(Worker, Place) AS worker, argMaxIf(Reason, Place, Said = 'ended') AS code, argMax(TraceId, Place) AS traceId
       FROM ${from("*", " AND Run IN (SELECT toUInt64(arrayJoin({runs:Array(String)})))")} GROUP BY Run ORDER BY since, id`,
       { params: { ...paramsAt(scope), ...more, runs: groups.flatMap(({ first }) => first) } },
     ),
@@ -256,11 +262,11 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
     depths.set(of, state === "started" || state === "held" ? { ...depth, running: depth.running + n } : { ...depth, [state]: n, ...(state === "waiting" && { oldest: Number(oldest) }) });
   }
   await longGone(scope, signs, open.filter(({ did, run }) => did === "started" && !passed.has(run)));
-  const runs = open.map(({ run: one, did, due: next, ...run }): OpenRun => {
+  const runs = open.map(({ run: one, did, due: next, early, ...run }): OpenRun => {
     const taken = did === "started";
-    const stands = openAs({ did, due: next, worker: run.worker, stands: passed.has(one) ? "held" : "open" }, signs, scope.to);
+    const stands = openAs({ did, early, due: next, worker: run.worker, stands: passed.has(one) ? "held" : "open" }, signs, scope.to);
     // A run that was asked for later only waits from then on, and one that nobody took again is held since it could have been.
-    return { ...run, ...stands, heldBy: "", next, started: taken ? run.started : 0, worker: taken ? run.worker : "", since: stands.passed ? Math.max(run.started, next) : stands.state === "waiting" && did === "recorded" ? Math.max(run.since, next) : run.since };
+    return { ...run, ...stands, heldBy: "", next, started: taken ? run.started : 0, worker: taken ? run.worker : "", since: stands.passed ? Math.max(run.started, next) : stands.state === "waiting" && (did === "recorded" || early) ? Math.max(run.since, next) : run.since };
   });
   return behindSwitches(corrected({ runs, depths }, scope), await switchesAt(scope.env, scope.to));
 }
@@ -336,7 +342,7 @@ async function fromApp(scope: Scope, { kind, find = "", accounts = [], ids = [],
   const pending = (await pendingFromApp(kind, 500)).filter((run) => !(find || ids.length) || ids.includes(run.id) || accounts.includes(run.accountId) || (words && [run.id, run.key, run.kind].some((text) => text.toLowerCase().includes(words))));
   if (!pending.length) return none;
   const heard = new Set((await query<{ id: string }>("SELECT DISTINCT TaskId AS id FROM run_events WHERE Environment = {env:String} AND Run IN (SELECT cityHash64(arrayJoin({ids:Array(String)})))", { params: { env: scope.env, ids: pending.map(({ id }) => id) } })).map(({ id }) => id));
-  const runs = pending.filter(({ id }) => !heard.has(id)).map((run): OpenRun => ({ id: run.id, kind: run.kind, key: run.key, subject: run.key, accountId: run.accountId, state: run.state === "RUNNING" ? "running" : run.state === "SCHEDULED" ? "scheduled" : "waiting", since: run.last, tries: run.attempts, next: run.state === "SCHEDULED" ? run.last : 0, started: run.state === "RUNNING" ? run.last : 0, worker: run.worker, code: run.code, traceId: run.traceId, heldBy: "" }));
+  const runs = pending.filter(({ id }) => !heard.has(id)).map((run): OpenRun => ({ id: run.id, kind: run.kind, key: run.key, subject: run.key, accountId: run.accountId, state: run.state === "RUNNING" ? "running" : run.state === "SCHEDULED" ? "scheduled" : "waiting", since: run.last, tries: run.attempts, putOff: 0, next: run.state === "SCHEDULED" ? run.last : 0, started: run.state === "RUNNING" ? run.last : 0, worker: run.worker, code: run.code, traceId: run.traceId, heldBy: "" }));
   const depths = new Map([...Map.groupBy(runs, (run) => run.kind)].map(([of, all]): [string, Depth] => {
     const waits = all.filter(({ state }) => state === "waiting");
     return [of, { behind: 0, waiting: waits.length, scheduled: all.filter(({ state }) => state === "scheduled").length, running: all.filter(({ state }) => state === "running").length, oldest: Math.min(...waits.map(({ since }) => since), Infinity) }];

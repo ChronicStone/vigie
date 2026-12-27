@@ -18,8 +18,10 @@ const even = (value: number, digits: number) => value.toFixed(digits).replace(/\
 export const count = (n: number, how?: "short") => (how && Math.abs(n) >= 10_000 ? short : Math.abs(n) < 10 ? tenth : whole).format(n);
 
 const pluralOf = (one: string) => (/[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(one) ? `${one}es` : `${one}s`);
+/** The word alone, where its figure stands apart: "time", "times". */
+export const noun = (n: number, one: string, many = pluralOf(one)) => (n === 1 ? one : many);
 /** 1 run, 3 runs, 12,345 queries. */
-export const times = (n: number, one: string, many = pluralOf(one)) => `${count(n)} ${n === 1 ? one : many}`;
+export const times = (n: number, one: string, many = pluralOf(one)) => `${count(n)} ${noun(n, one, many)}`;
 /** once, 3 times. */
 export const often = (n: number) => (n === 1 ? "once" : `${count(n)} times`);
 

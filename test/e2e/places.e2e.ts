@@ -64,7 +64,7 @@ for (const [what, project] of [["with data", "default"], ["with nothing yet", "a
 
 /** Letters are not steps: Back leaves the list, and the field says what the address says. */
 describe("a search", () => {
-  for (const [to, label] of Object.entries({ "/issues": "Find an issue", "/customers": "Find a customer", "/alerts": "Find an alert", "/alerts/incidents": "Find an incident", "/logs": "Filter lines" }))
+  for (const [to, label] of Object.entries({ "/issues": "Find an issue", "/customers": "Find a customer", "/alerts": "Find an alert", "/alerts/incidents": "Find an alert", "/logs": "Filter lines" }))
     test(to, async () => {
       const field = page.getByLabel(label).last();
       const words = () => new URL(page.url()).searchParams.get("q");

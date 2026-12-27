@@ -10,7 +10,8 @@ import { toOf } from "@web/lib/subject.ts";
 import { END, GROUPS, limitSaid, nowSaid } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { Amount, ButtonLink, columnsOf, Empty, Field, Filters, Hole, Ident, Meter, Named, Split, Table, Unmatched, type Columns } from "../kit/index.ts";
+import { titleOver } from "../alerts/words.ts";
+import { Amount, ButtonLink, columnsOf, Empty, Field, Filters, Hole, Ident, Meter, Read, Split, Table, Titled, Unmatched, type Columns } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -32,11 +33,10 @@ const row = columnsOf<AlertRow>();
 /** It fires or would: its bar and its figure say so. */
 const isPast = ({ stands }: AlertRow) => stands === "firing" || stands === "untold";
 const COLUMNS: Columns<AlertRow> = [
-  row.accessor("name", { header: "Alert", enableSorting: false, cell: ({ row: { original } }) => <Named kind={original.kind} bad={isPast(original)}>{original.name}</Named>, meta: { width: "minmax(226px, 1fr)", phone: "minmax(0, 1fr)" } }),
-  row.accessor("only", { header: "Only", enableSorting: false, cell: ({ row: { original } }) => (original.mono ? <Ident>{original.only}</Ident> : original.only), meta: { width: "minmax(178px, 1.4fr)", waits: "call", phone: false } }),
+  row.accessor("name", { header: "Alert", enableSorting: false, cell: ({ row: { original } }) => <Titled kind={original.kind} bad={isPast(original)} title={<span title={original.name}><Read>{titleOver(original.name, original.only)}</Read></span>}>{original.mono ? <Ident>{original.only}</Ident> : <span>{original.only}</span>}</Titled>, meta: { width: "minmax(226px, 1fr)", phone: "minmax(0, 1fr)", waits: "pair" } }),
   row.display({ id: "limit", header: "Limit", cell: ({ row: { original } }) => limitSaid(original.against), meta: { width: "98px", align: "end", phone: false } }),
   row.display({ id: "now", header: "Now", cell: ({ row: { original } }) => <NowIs of={original} />, meta: { width: "104px", phone: "88px", align: "end" } }),
-  row.display({ id: "against", header: "", cell: ({ row: { original } }) => <Against of={original} />, meta: { width: "minmax(66px, 0.4fr)", phone: "72px", waits: "bar" } }),
+  row.display({ id: "against", header: "", cell: ({ row: { original } }) => <Against of={original} />, meta: { width: "minmax(66px, 0.3fr)", phone: "72px", waits: "bar" } }),
 ];
 
 /** One that was just written is looked at within seconds: its place waits, and nothing says that there is none. */
@@ -74,7 +74,7 @@ function AlertsPage() {
       <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here ? <Rail row={here} isChosen={at !== undefined} /> : rows || asked.error ? null : <RailWaits isChosen={at !== undefined} />}>
         <Table
           of={asked}
-          tall
+          pair
           label="Alerts"
           columns={COLUMNS}
           rows={rows}

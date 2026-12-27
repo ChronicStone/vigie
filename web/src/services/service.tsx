@@ -1,8 +1,9 @@
 import type { Machine, ServiceFault, Work } from "@server/api/services.ts";
+import { useState } from "react";
 import { useGo } from "@web/lib/go.tsx";
-import { at, figure, length, rate, share, since, times } from "@web/lib/say.ts";
+import { at, count, figure, length, rate, share, since, times } from "@web/lib/say.ts";
 import { type Address, toOf, type Subject } from "@web/lib/subject.ts";
-import { BeatLine, columnsOf, Compared, Ident, Named, Table, Tag, type Columns } from "../kit/index.ts";
+import { BeatLine, Block, Button, columnsOf, Compared, Ident, Named, Table, Tag, type Columns } from "../kit/index.ts";
 
 export const serviceOf = (name: string) => ({ is: "service", name }) satisfies Subject;
 export const workerOf = (name: string) => ({ is: "worker", name }) satisfies Subject;
@@ -48,7 +49,7 @@ export function Lives({ service, does, machines, lines }: { service: string | un
 
 /** What the table of them has to say, for the next wait: the machines of one service do not name it, and none is lost on most days. */
 export type Said = { service: boolean; state: boolean; runtime: boolean };
-export const saidOf = (machines: readonly Machine[], alone = false): Said => ({ service: !alone, state: machines.some(({ holds, stopped }) => holds > 0 || stopped), runtime: machines.some(({ cpu, memory, loop }) => cpu !== null || memory !== null || loop !== null) });
+export const saidOf = (machines: readonly Machine[], alone = false): Said => ({ service: !alone, state: machines.some(({ holds }) => holds > 0) || machines.every(({ stopped }) => stopped), runtime: machines.some(({ cpu, memory, loop }) => cpu !== null || memory !== null || loop !== null) });
 const columnsFor = (does: Does, said: Said): Columns<Machine> => [
   machine.accessor("name", { header: "Machine", cell: ({ row: { original } }) => <Named kind={kindOf(original, does)} bad={original.holds > 0}>{machineOf(original)}</Named>, meta: { width: "minmax(156px, 1fr)", phone: "minmax(110px, 1fr)" } }),
   ...(said.state ? [machine.accessor((one) => (one.holds ? 2 : one.stopped ? 1 : 0), { id: "state", header: "State", cell: ({ row: { original: { holds, stopped } } }) => (holds ? <Tag tone="bad">Silent</Tag> : stopped && <Tag tone="quiet">Stopped</Tag>), meta: { width: "92px", waits: "nothing" as const } })] : []),
@@ -61,8 +62,17 @@ const columnsFor = (does: Does, said: Said): Columns<Machine> => [
   machine.accessor("version", { header: "Release", cell: (cell) => <Ident as="release">{cell.getValue()}</Ident>, meta: { width: "minmax(104px, 1.2fr)", phone: false } }),
   machine.accessor((one) => (one.holds || one.stopped ? one.last : one.since), { id: "since", header: "Since", cell: (cell) => at(cell.getValue()), meta: { width: "80px", align: "end" } }),
 ];
-/** Every machine. `said`: which columns have something in them. */
-export function Machines({ machines, does, said }: { machines: Machine[] | undefined; does: Does; said: Said }) {
+/** The machines there are. Those a release put away stand behind their number, and one that held a job when it went is not among them. `said`: which columns have something in them. */
+export function Machines({ machines, does, said, span }: { machines: Machine[] | undefined; does: Does; said: Said; span?: 12 }) {
   const open = useMachine(machines, does);
-  return <Table label={said.service ? "Machines" : "Machines of this service"} fit columns={columnsFor(does, said)} rows={machines} rowId={idOf} onOpen={open} empty="" />;
+  const [all, setAll] = useState(false);
+  const there = machines?.filter(({ stopped }) => !stopped);
+  const away = machines && there ? machines.length - there.length : 0;
+  const folds = away > 0 && there!.length > 0;
+  const shown = folds && !all ? there : machines;
+  return (
+    <Block span={span} kind="worker" title="Machines" meta={shown && count(shown.length)} actions={folds && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : `${count(away)} stopped`}</Button>}>
+      <Table label={said.service ? "Machines" : "Machines of this service"} fit columns={columnsFor(does, { ...said, ...(shown && { state: shown.some(({ holds, stopped }) => holds > 0 || stopped) }) })} rows={shown} rowId={idOf} onOpen={open} empty="" />
+    </Block>
+  );
 }

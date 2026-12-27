@@ -326,4 +326,4 @@ export function Write({ incident: { id, alert, name, page, to }, onClose }: { in
 }
 
 export const incidentTag = ({ from, to, now }: Pick<IncidentPage, "from" | "to" | "now">) => (to === null ? `Ongoing, ${lasts(now - from)}` : `Lasted ${lasts(to - from)}`);
-export const NoIncident = () => <Empty kind="alert" action={<ButtonLink render={<Go to="/alerts" />}>Alerts</ButtonLink>}>Nothing fired in three months</Empty>;
+export const NoIncident = () => <Empty kind="alert" action={<ButtonLink render={<Go to="/alerts" />}>Alerts</ButtonLink>}>Nothing fired in 30 days</Empty>;

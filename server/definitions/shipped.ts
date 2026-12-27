@@ -7,13 +7,14 @@ import { ai } from "./shipped/ai.ts";
 import { cache } from "./shipped/cache.ts";
 import { mails } from "./shipped/emails.ts";
 import { runtime } from "./shipped/runtime.ts";
+import { server } from "./shipped/server.ts";
 import { type Kit, type Shipped } from "./shipped/written.ts";
 
 /**
  * Dashboards that come with Vigie, written with the same functions as a project's own. One is there only for a project
  * that sends what it shows, and a project that has one of its own by that name keeps its own.
  */
-const KITS: readonly Kit[] = [runtime, cache, mails, ai];
+const KITS: readonly Kit[] = [runtime, server, cache, mails, ai];
 
 const HOUR = 3_600_000;
 const known = new Map<string, { until: number; shown: readonly (Shipped | undefined)[] }>();

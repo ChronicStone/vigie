@@ -39,7 +39,7 @@ const columnsFor = (isSigned: boolean, narrow: boolean): Columns<Row> => [
     },
   }),
   ...(isSigned ? [row.accessor("by", { header: "By", enableSorting: false, meta: { width: "112px", phone: false as const, roomy: true } })] : []),
-  row.accessor((one) => one.release?.broke ?? -1, { id: "broke", header: "Verdict", enableSorting: false, cell: ({ row: { original: { release } } }) => release && (verdictOf(release) ? <VerdictTag of={release} /> : "Broke nothing"), meta: { width: "124px", phone: "124px", align: narrow ? "end" : undefined, waits: "word" } }),
+  row.accessor((one) => one.release?.broke ?? -1, { id: "broke", header: "Verdict", enableSorting: false, cell: ({ row: { original: { release } } }) => release && (verdictOf(release) ? <VerdictTag of={release} /> : "Broke nothing"), meta: { width: "136px", phone: "136px", align: narrow ? "end" : undefined, waits: "word" } }),
   row.accessor((one) => one.id, { id: "around", header: "Failed around it", enableSorting: false, cell: ({ row: { original: { release } } }) => release && !release.silent && <AroundBars {...release} />, meta: { width: "132px", phone: false, waits: "bar" } }),
 ];
 const DAY = 86_400_000;

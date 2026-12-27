@@ -1,136 +1,109 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useMemo, useState } from "react";
 import { z } from "@web/lib/search.ts";
-import type { IncidentPage, IncidentRow } from "@server/api/incidents.ts";
+import type { IncidentPage } from "@server/api/incidents.ts";
 import { incidentListFn, incidentPageFn } from "@web/fns/alerts.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
-import { month } from "@web/lib/say.ts";
 import css from "../alerts/alerts.module.css";
-import { When } from "../alerts/blocks.tsx";
-import { Course, MoreIncident, NoIncident, Timeline, TimelineWait, useIncidentActs, useIncidentPlan } from "../alerts/incident.tsx";
+import { type Fired, firedOf } from "../alerts/fired.ts";
+import { FIRED, FIRED_NARROW, Times, When } from "../alerts/fired.tsx";
+import { Course, MoreIncident, NoIncident, useIncidentActs } from "../alerts/incident.tsx";
 import { useColumns } from "../alerts/room.ts";
-import { count, dayOf, lasts, shown } from "../alerts/words.ts";
+import { count, lasts, shown } from "../alerts/words.ts";
 import { Watches } from "../alerts/watches.tsx";
-import { Answer, Avatar, Bar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Empty, Field, Hole, Measure, Named, Note, Segmented, Split, Table, Tag, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Avatar, Bar, Block, Button, ButtonLink, Chart, ChartGroup, Empty, Field, Hole, Measure, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 
 const search = z.object({
   q: z.string().optional().catch(undefined),
   view: z.literal("nobody").optional().catch(undefined),
-  /** The incident in the rail. */
-  at: z.number().int().optional().catch(undefined),
+  /** The alert in the rail. */
+  at: z.string().optional().catch(undefined),
 });
 export const Route = createFileRoute("/_app/alerts/incidents/")({ validateSearch: search, staticData: { tools: [] }, component: IncidentsPage });
 
-const row = columnsOf<IncidentRow>();
-const COLUMNS: Columns<IncidentRow> = [
-  row.accessor("name", { header: "Incident", cell: ({ row: { original } }) => <Named kind={original.kind} bad={original.to === null}>{original.name}</Named>, meta: { width: "minmax(190px, 1fr)" } }),
-  row.accessor("did", { header: "What was done", cell: (cell) => cell.getValue() || <span className={css.nobody}>Nobody acted</span>, meta: { width: "minmax(150px, 1fr)", phone: false } }),
-  row.accessor("who", { header: "Who", cell: (cell) => cell.getValue() && <span title={cell.getValue()} style={{ display: "flex" }}><Avatar name={cell.getValue()} /></span>, meta: { width: "64px", phone: false } }),
-  row.accessor("from", { header: "Began", cell: (cell) => <When at={cell.getValue()} />, meta: { width: "132px", phone: "128px" } }),
-  row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: (cell) => lasts(cell.getValue()), meta: { width: "108px", align: "end", phone: false } }),
-];
-
-const DAY = 86_400_000;
-/** The server gives no more. */
-const MOST = 2000;
-function groupsAt(now: number) {
-  const [today, yesterday] = [dayOf(now), dayOf(now - DAY)];
-  return ({ from, to }: IncidentRow) => (to === null ? "Ongoing" : dayOf(from) === today ? "Today" : dayOf(from) === yesterday ? "Yesterday" : now - from < 7 * DAY ? "Last 7 days" : month(from));
-}
-
-const SPARED = ["did"];
+const SPARED = ["lasted"];
+const words = ({ name, watches, all }: Fired) => `${name} ${watches} ${all.map(({ did, who }) => `${did} ${who}`).join(" ")}`.toLowerCase();
 
 function IncidentsPage() {
   const { at: { q = "", view, at }, step } = useAddress(Route);
-  const columns = useColumns(COLUMNS, SPARED);
+  const wide = useColumns(FIRED, SPARED);
+  const columns = useNarrow() ? FIRED_NARROW : wide;
   const go = useGo();
   const [text, setText] = useTyped(q);
   const wanted = useDeferredValue(text.trim().toLowerCase());
   const [open, setOpen] = useState(false);
-  const asked = useFn(incidentListFn, undefined);
-  const rows = useMemo(() => asked.data?.filter(({ name, watches, did, who, right }) => (view !== "nobody" || !right) && `${name} ${watches} ${did} ${who}`.toLowerCase().includes(wanted)), [asked.data, wanted, view]);
-  const { some } = usePlan("incidents", asked.data && { some: asked.data.length > 0 }, { some: true });
-  // The latest and one that somebody chose wait each by their own plan.
-  const of = at === undefined ? "latest incident" : "chosen incident";
-  const here = rows?.find(({ id }) => id === at)?.id ?? rows?.[0]?.id;
-  const groups = useMemo(() => {
-    const named = groupsAt(Date.now());
-    const each = Map.groupBy(rows ?? [], named);
-    // "December 17" would be a day.
-    return (one: IncidentRow) => (named(one) === month(one.from) ? named(one) : `${named(one)} ${count(each.get(named(one))?.length ?? 0)}`);
+  const asked = useFn(incidentListFn, undefined, { refetchInterval: CHECKED });
+  const rows = useMemo(() => asked.data && firedOf(asked.data, Date.now()).filter((one) => (view !== "nobody" || one.acted === 0) && words(one).includes(wanted)), [asked.data, wanted, view]);
+  const here = rows?.find(({ alert }) => alert === at) ?? rows?.[0];
+  const { some, fires } = usePlan("incidents", asked.data && { some: asked.data.length > 0, fires: here?.open != null }, { some: true, fires: false });
+  const group = useMemo(() => {
+    const ongoing = rows?.filter((one) => one.open).length ?? 0;
+    return (one: Fired) => (one.open ? `Ongoing ${count(ongoing)}` : `Over ${count((rows?.length ?? 0) - ongoing)}`);
   }, [rows]);
   return (
-    <Split label="This incident" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here !== undefined ? <Rail id={here} of={of} /> : rows || asked.error || !some ? null : <ShortWait of={of} />}>
-      <Bar end={<><Watches /><Segmented label="Which incidents" value={view ?? "all"} onChange={(next) => step({ view: next === "nobody" ? next : undefined, at: undefined })} options={[{ value: "all", label: "All" }, { value: "nobody", label: "Nobody acted" }]} /></>}>
-        <Field label="Find an incident" hideLabel icon="search" type="search" placeholder="Find an incident" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+    <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && some) ? <>{here ? here.open && <Ongoing key={here.open.id} id={here.open.id} /> : fires && <OngoingWait />}<When of={here} /><Times key={here?.alert} of={here} /></> : null}>
+      <Bar end={<><Watches /><Segmented label="Which alerts" value={view ?? "all"} onChange={(next) => step({ view: next === "nobody" ? next : undefined, at: undefined })} options={[{ value: "all", label: "All" }, { value: "nobody", label: "Nobody acted" }]} /></>}>
+        <Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
       </Bar>
       <Table
-          of={asked}
-          label="Incidents"
-          columns={columns}
-          rows={rows}
-          rowId={(one) => String(one.id)}
-          selected={here === undefined ? undefined : String(here)}
-          onSelect={(id) => { step({ at: Number(id) }); setOpen(true); }}
-          onOpen={(id) => go(`/alerts/incidents/${id}`)}
-          group={groups}
-          empty={asked.data?.length ? wanted ? <Unmatched text={text.trim()} onClear={() => { setText(""); step({ view: undefined, q: undefined }); }} /> : <Empty kind="alert" action={<Button onClick={() => step({ view: undefined })}>Show all</Button>}>Someone acted on all of them</Empty> : <NoIncident />}
-        />
-        {asked.data && asked.data.length >= MOST && <Note>{`The latest ${count(MOST)}`}</Note>}
+        of={asked}
+        pair
+        label="Incidents"
+        columns={columns}
+        rows={rows}
+        rowId={({ alert }) => alert}
+        selected={here?.alert}
+        onSelect={(id) => { step({ at: id }); setOpen(true); }}
+        onOpen={(id) => go(`/alerts/${id}`)}
+        group={group}
+        empty={asked.data?.length ? wanted ? <Unmatched text={text.trim()} onClear={() => { setText(""); step({ view: undefined, q: undefined }); }} /> : <Empty kind="alert" action={<Button onClick={() => step({ view: undefined })}>Show all</Button>}>Someone acted on all of them</Empty> : <NoIncident />}
+      />
     </Split>
   );
 }
 
-function Rail({ id, of }: { id: number; of: string }) {
+/** The time that is not over: its value, and the button to take it. */
+function Ongoing({ id }: { id: number }) {
   const asked = useFn(incidentPageFn, { id }, { refetchInterval: CHECKED });
-  return <Answer of={asked} waiting={<ShortWait of={of} />}>{(incident) => <Short key={incident.id} incident={incident} of={of} />}</Answer>;
+  return <Answer of={asked} waiting={<OngoingWait />}>{(incident) => <Now incident={incident} />}</Answer>;
 }
 
 /** `footed`: who has it, or the button to take it. */
-type ShortPlan = { measured: boolean; footed: "owner" | "act" | null; course: boolean };
-const shortOf = (of: string) => `${of}, its value`;
-function ShortWait({ of }: { of: string }) {
-  const { measured, footed, course } = usePlan<ShortPlan>(shortOf(of), undefined, { measured: true, footed: null, course: true });
-  const { kind, ...plan } = useIncidentPlan(undefined, of);
+type Plan = { measured: boolean; footed: "owner" | "act" | null; course: boolean };
+const PLAN = "what fires now";
+function OngoingWait() {
+  const { measured, footed, course } = usePlan<Plan>(PLAN, undefined, { measured: true, footed: "act", course: true });
   const now = Date.now();
   return (
-    <>
-      <Block kind={kind} title={<Hole w={150} />} tag={<Hole w={64} as="tag" />} actions={<><Hole w={28} as="control" /><Hole w={48} as="control" /></>} footer={footed === "owner" ? <Hole w={96} as="tag" /> : footed && <Hole w={72} as="control" />}>
-        {measured && <Measure />}
-        {course && <ChartGroup period={[now - 3_600_000, now]}><Chart waiting title="" quiet kind="line" height={150} /></ChartGroup>}
-      </Block>
-      <TimelineWait plan={{ ...plan, kind }} of={of} />
-    </>
+    <Block kind="alert" title={<Hole w={150} />} tag={<Hole w={64} as="tag" />} actions={<><Hole w={28} as="control" /><Hole w={48} as="control" /></>} footer={footed === "owner" ? <Hole w={96} as="tag" /> : footed && <Hole w={72} as="control" />}>
+      {measured && <Measure />}
+      {course && <ChartGroup period={[now - 3_600_000, now]}><Chart waiting title="" quiet kind="line" height={150} /></ChartGroup>}
+    </Block>
   );
 }
 
-function Short({ incident, of }: { incident: IncidentPage; of: string }) {
+function Now({ incident }: { incident: IncidentPage }) {
   const acts = useIncidentActs(incident);
-  const ongoing = incident.to === null;
-  const { line, under, unit } = incident;
-  const value = ongoing ? incident.value : incident.top;
-  const footed = incident.owner ? "owner" : ongoing && acts.me ? "act" : null;
-  usePlan<ShortPlan>(shortOf(of), { measured: value !== null, footed, course: incident.chart.values.some((one) => one !== null) }, undefined as never);
-  useIncidentPlan(incident, of);
+  const { line, under, unit, value, owner, now, from } = incident;
+  const footed = owner ? "owner" : acts.me ? "act" : null;
+  usePlan<Plan>(PLAN, { measured: value !== null, footed, course: incident.chart.values.some((one) => one !== null) }, undefined as never);
   const page = <Go to={`/alerts/incidents/${incident.id}`} />;
   return (
-    <>
-      <Block
-        kind={incident.kind}
-        tone={ongoing ? "bad" : undefined}
-        title={incident.name}
-        link={page}
-        tag={<Tag tone={ongoing ? undefined : "quiet"}>{lasts((incident.to ?? incident.now) - incident.from)}</Tag>}
-        actions={<><MoreIncident incident={incident} acts={acts} kind="quiet" /><ButtonLink kind="quiet" render={page}>Open</ButtonLink></>}
-        footer={incident.owner ? <span className={css.holder}><Avatar name={incident.owner} />{incident.owner}</span> : ongoing && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
-      >
-        {value !== null && <Measure value={shown(value, unit)} label={ongoing ? incident.measure.toLowerCase() : `at its ${under ? "lowest" : "highest"}`} aside={line === null ? undefined : `fires ${under ? "under" : "over"} ${shown(line, unit)}`} />}
-        <Course incident={incident} height={150} />
-      </Block>
-      <Timeline incident={incident} acts={acts} of={of} />
-    </>
+    <Block
+      kind={incident.kind}
+      tone="bad"
+      title={incident.name}
+      link={page}
+      tag={<Tag>{lasts(now - from)}</Tag>}
+      actions={<><MoreIncident incident={incident} acts={acts} kind="quiet" /><ButtonLink kind="quiet" render={page}>Open</ButtonLink></>}
+      footer={owner ? <span className={css.holder}><Avatar name={owner} />{owner}</span> : acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
+    >
+      {value !== null && <Measure value={shown(value, unit)} label={incident.measure.toLowerCase()} aside={line === null ? undefined : `fires ${under ? "under" : "over"} ${shown(line, unit)}`} />}
+      <Course incident={incident} height={150} />
+    </Block>
   );
 }

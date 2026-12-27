@@ -13,6 +13,11 @@ test("what OpenTelemetry sends has a name a person says, and what the app names 
   expect(words("constructor")).toBeUndefined();
 });
 
+test("a server and its containers are told apart from the app that runs on them", () => {
+  const words = metricWords(named("process.cpu.utilization", "system.cpu.utilization", "container.cpu.utilization", "system.filesystem.utilization"));
+  expect(["process.cpu.utilization", "system.cpu.utilization", "container.cpu.utilization", "system.filesystem.utilization"].map(words)).toEqual(["CPU", "Machine CPU", "Container CPU use", "Disk use"]);
+});
+
 test("two that would be called the same keep the names they were sent under", () => {
   const words = metricWords(named("http.server.duration", "http.server.request.duration", "process.cpu.utilization"));
   expect([words("http.server.duration"), words("http.server.request.duration"), words("process.cpu.utilization")]).toEqual([undefined, undefined, "CPU"]);

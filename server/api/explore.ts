@@ -113,7 +113,7 @@ const STEPS = [10_000, 30_000, MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, 60 
 export const stepOf = ({ from, to }: Pick<ScopeInput, "from" | "to">, most = 150) => STEPS.find((step) => (to - from) / step <= most) ?? 7 * DAY;
 export const duration = (ms: number) => (ms % DAY === 0 ? `${ms / DAY}d` : `${ms / 1000}s`) as `${number}s`;
 
-export type Line = Shape & { id: string; label: string; values: (number | null)[]; trouble: boolean; /** A release that another has replaced. */ old?: true };
+export type Line = Shape & { id: string; label: string; values: (number | null)[]; /** Over the whole period: how many in all, or the figure of all of them at once. */ whole: number | null; trouble: boolean; /** A release that another has replaced. */ old?: true };
 export type Explored = {
   title: string;
   about: MeasureOf["about"] | About["kind"];
@@ -189,10 +189,12 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
   const earlier: Bounds | undefined = back ? { ...here.bounds, time: { ...time, from: time.from - back, to: time.to - back } } : undefined;
 
   const drawn = { ...ask, over, ...(split && { top }) } satisfies AskJson;
-  const [told, past, whole] = await Promise.all([
+  const [told, past, whole, sums] = await Promise.all([
     answer(drawn, here.bounds),
     earlier && answer({ ...drawn, ...(split && { top: MOST }) }, earlier),
     earlier && split && !adds ? answer({ ...ask, by: undefined, over }, earlier) : undefined,
+    // How many there were is the sum of the line. A percentile, a share or an average of moments is not the one of the whole.
+    adds ? undefined : answer({ ...ask, ...(split && { top: MOST }) }, here.bounds),
   ]);
 
   const metric = here.metrics.find(({ name }) => ask.from === `metric:${name}`);
@@ -211,13 +213,14 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
   const per = adds ? rateOf(highest / step) : null;
   const read = (points: Series["series"][number]["points"]) => overOf(points).map((value) => (value === null || !per ? value : (value / step) * PER[per]));
   const before = past?.state === "measured" && past.data.shape === "time" ? new Map(past.data.series.map(({ by: labels, points }) => [nameOf(Object.values(labels)), read(points)])) : undefined;
+  const all = new Map(sums?.state !== "measured" ? [] : sums.data.shape === "one" ? [["", sums.data.value]] : sums.data.shape === "groups" ? sums.data.groups.map((group) => [nameOf(Object.values(group.by)), group.value]) : []);
   const found = series.map(({ by: labels, points }): Line => {
     const name = nameOf(Object.values(labels));
     const values = read(points);
     const open = points.findIndex((point) => point.open);
     const was = before?.get(name) ?? (earlier && adds && before ? values.map(() => 0) : undefined);
     const shape = shapeOf(values, { start, step, closed: open < 0 ? values.length : open, before: earlier ? (was ?? values.map(() => null)) : undefined, ...(ask.measure === "count" && !otherOf(ask) && per && { enough: (average, ms) => (average / PER[per]) * ms >= FEW }) });
-    return { id: name || "all", label: split ? name || "Not said" : about.title, values, ...shape, trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
+    return { id: name || "all", label: split ? name || "Not said" : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
   });
   const lines = split?.id === "release" ? newestFirst(input.env, found, { start, step }) : found;
   const reference = split ? (whole?.state === "measured" && whole.data.shape === "time" ? read(whole.data.series[0]?.points ?? []) : null) : (before?.get("") ?? null);

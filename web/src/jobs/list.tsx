@@ -63,7 +63,7 @@ const toldBy = (rows: readonly RunLine[], of: number, kind?: string): Told => ({
   today: rows.every(({ at }) => isToday(at)),
   said: rows.some((one) => one.said),
   customer: rows.some((one) => one.customer !== ""),
-  tries: of > 0 && rows.some((one) => one.tries > 0),
+  tries: of > 0 && rows.some((one) => one.tries + one.putOff > 0),
   next: rows.some((one) => one.next > 0),
   worker: rows.some((one) => one.worker !== ""),
   // The team's own columns are those of one job. In a list of many they would be holes.
@@ -77,8 +77,8 @@ const NUMBERS = new Set(["number", "money", "duration", "reading"]);
 const OWN = (label: string, kind?: string) => row.accessor((one) => { const fact = one.columns?.find((each) => each.label === label); return fact?.hidden ? "Hidden" : written(fact?.value, fact); }, { id: `own ${label}`, header: label, enableSorting: false, meta: { width: "minmax(90px, 0.5fr)", phone: false, ...(NUMBERS.has(kind ?? "") && { align: "end" as const }) } });
 const QUEUE = row.accessor("kind", { header: "Queue", cell: (cell) => <Name plain of={{ is: "job", name: cell.getValue() }} />, meta: { width: "minmax(190px, 0.8fr)", phone: false, waits: "name" } });
 const CUSTOMER = row.accessor("customer", { header: "Customer", cell: (cell) => cell.getValue(), meta: { width: "minmax(144px, 1fr)", phone: false, waits: "name" } });
-const TRIES = (of: number) => row.accessor("tries", { header: "Tries", cell: (cell) => (cell.getValue() ? <Tries used={Math.min(cell.getValue(), of)} of={of} /> : <span className={css.none}>Not yet</span>), meta: { width: "124px", phone: false } });
-const NEXT = (asked: boolean) => row.accessor((one) => one.next || Number.MAX_SAFE_INTEGER, { id: "next", header: "Next try", cell: ({ row: { original } }) => <span className={css.quiet}>{original.next ? say.clock(original.next) : ""}</span>, meta: { width: "88px", align: "end", phone: asked ? "88px" : false } });
+const TRIES = (of: number) => row.accessor("tries", { header: "Tries", cell: (cell) => (cell.getValue() ? <Tries used={Math.min(cell.getValue(), of)} of={of} /> : <span className={css.none}>{cell.row.original.putOff ? `Put off ${say.count(cell.row.original.putOff)}` : "Not yet"}</span>), meta: { width: `${of * 11 + 80}px`, phone: false } });
+const NEXT = (asked: boolean) => row.accessor((one) => one.next || Number.MAX_SAFE_INTEGER, { id: "next", header: "Next try", cell: ({ row: { original } }) => <span className={css.quiet}>{original.next ? say.at(original.next) : ""}</span>, meta: { width: "88px", align: "end", phone: asked ? "88px" : false } });
 const WAITED = (now: number) => row.accessor((one) => (one.later ? -1 : now - one.at), { id: "waited", header: "Waiting", cell: ({ row: { original } }) => (original.later ? <span className={css.none}>Not yet</span> : say.since(original.at, now)), meta: { width: "112px", align: "end" } });
 const AGAINST = (now: number) => row.accessor((one) => (one.usual ? (now - one.at) / one.usual : 0), { id: "against", header: "Against usual", cell: ({ row: { original: { at, usual, held } } }) => (usual ? <Meter value={now - at} usual={usual} of={usual * 2} bad={held} label={`${say.length(now - at)}, usually ${say.length(usual)}`} /> : null), meta: { width: "200px", phone: false, waits: "bar" } });
 const RAN = (now: number) => row.accessor((one) => now - one.at, { id: "ran", header: "Running", cell: (cell) => say.length(cell.getValue()), meta: { width: "112px", align: "end" } });

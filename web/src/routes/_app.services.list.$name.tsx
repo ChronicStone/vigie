@@ -91,7 +91,7 @@ function Overview({ name }: { name: string }) {
         {page ? <Figures label="This service" figures={figuresOf(page, [from, to])} /> : <Figures label="This service" waiting figures={plan.figures} />}
         <Split label="Around this service" rail={plan.busy || plan.waits || plan.code || plan.releases ? <Around name={name} page={page} plan={plan} /> : null}>
           {plan.lanes > 0 && <Block kind="worker" title="Machines">{page ? <Life page={page} /> : <Beats waiting={plan.lanes} from={from} to={to} now />}</Block>}
-          {plan.machines && <Block kind="worker" title="Machines" meta={page && count(page.machines.length)}><Machines machines={page?.machines} does={new Map(page && [[name, page.work]])} said={plan.machines} /></Block>}
+          {plan.machines && <Machines machines={page?.machines} does={new Map(page && [[name, page.work]])} said={plan.machines} />}
           {isAlone && <Block kind="chart" title={page ? DOES[page.work] : plan.figures[0]?.label.replace(" a minute", "") ?? DOES.events}><Did page={page} /></Block>}
           <Sheet>{plan.charts.map((one, nth, all) => <Runtime key={one.id} page={page} plan={one} span={spanOf(nth, all.length)} />)}</Sheet>
         </Split>

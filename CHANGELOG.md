@@ -1,5 +1,17 @@
 # Changes
 
+## 2.1.0
+
+- **Vigie shows your server.** CPU, memory, load, disks and network of each machine, and what each container uses, are in a dashboard named **Server**. It is there as soon as they arrive: [two files and one command](https://vigie.chronicstone.dev/docs/install/server) start the standard OpenTelemetry Collector, with Docker and Swarm or without.
+- **Incidents has one line for each alert.** One that fires every hour was two hundred lines of the same words. It is now one: on which days it fired, how many times and for how long in all. Beside it are the hours at which it fires, for thirty days, and each time with what was done.
+- **An alert says what it watches under its name**, and says it once.
+- **Explore opens on how much each route is used.** It opened on the slowest requests of each route, which is a few points where there is little traffic. And each line has a figure for the whole period.
+- **Machines that a release put away stand behind their number**, "6 stopped", under those that run.
+- **A visit across midnight is counted to its end.** When its second half arrived hours late, a flow of visits said that it stopped at the last page before midnight.
+- **A run that was too early says so.** One that asks for something that is not there yet, and comes back every six hours, was two hundred tries that were all named "Try 1". It now says how many times it was put off, since when, how often it looks and what it waits for, and each time is a line with its hour.
+- **What is planned is not late.** A run that said at which hour it comes back was counted as waiting since the day it was asked for, so its queue was red for a week. It is planned until that hour, on every page, for alerts and for agents.
+- **In the list of dashboards, a chart that found nothing is a dotted line.** It was drawn as one that is still loading.
+
 ## 2.0.2
 
 - **What was in a query stays in your app.** An error of Drizzle, Knex, Lucid, Postgres or MySQL says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
