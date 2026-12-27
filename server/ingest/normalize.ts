@@ -361,6 +361,10 @@ const temporalityOf = ({ aggregationTemporality: said }: { aggregationTemporalit
 /** Not said is not "now": nobody knows how much of it is new. */
 const startOf = ({ startTimeUnixNano: said }: { startTimeUnixNano?: number | string }) => (Number(said ?? 0) ? nanoToDate(said) : "1970-01-01 00:00:00.000000000");
 
+/** Docker's receiver sends these from 0 to 100, under the unit of what goes from 0 to 1. */
+const OUT_OF_100 = new Set(["container.cpu.utilization", "container.memory.percent"]);
+const isOfDocker = (scope: { scope?: { name?: string } }) => scope.scope?.name?.endsWith("/dockerstatsreceiver") === true;
+
 export function normalizeMetrics(payload: any, origin: Origin = HERE) {
   const { project, page } = origin;
   const masking = maskingFor(project.id);
@@ -369,22 +373,26 @@ export function normalizeMetrics(payload: any, origin: Origin = HERE) {
     const resource = resourceOf(rm.resource, masking, origin);
     for (const scope of rm.scopeMetrics ?? []) {
       for (const metric of scope.metrics ?? []) {
+        // Which container it is of is said once, beside all of its metrics. Without it they are one.
+        const container = resource.attrs["container.name"];
+        const about: Record<string, string> = container && String(metric.name).startsWith("container.") ? { "container.name": container } : {};
+        const attributesOf = (point: any) => ({ ...redactMap({ ...flatten(point.attributes), ...about }, masking), "service.instance.id": resource.instance });
         const base = {
           MetricName: page ? metricOfPage(String(metric.name)) : metric.name,
-          MetricUnit: metric.unit ?? "",
+          MetricUnit: isOfDocker(scope) && OUT_OF_100.has(metric.name) ? "%" : (metric.unit ?? ""),
           MetricDescription: metric.description ?? "",
           ServiceName: resource.service,
           Project: project.dataKey,
           Environment: resource.environment,
         };
         for (const point of metric.gauge?.dataPoints ?? []) {
-          out.gauge.push({ ...base, TimeUnix: nanoToDate(point.timeUnixNano, page), Attributes: { ...redactMap(flatten(point.attributes), masking), "service.instance.id": resource.instance }, Value: pointValue(point) });
+          out.gauge.push({ ...base, TimeUnix: nanoToDate(point.timeUnixNano, page), Attributes: attributesOf(point), Value: pointValue(point) });
         }
         for (const point of metric.sum?.dataPoints ?? []) {
           out.sum.push({
             ...base,
             TimeUnix: nanoToDate(point.timeUnixNano, page),
-            Attributes: { ...redactMap(flatten(point.attributes), masking), "service.instance.id": resource.instance },
+            Attributes: attributesOf(point),
             Value: pointValue(point),
             IsMonotonic: Boolean(metric.sum.isMonotonic),
             AggregationTemporality: temporalityOf(metric.sum),
@@ -395,7 +403,7 @@ export function normalizeMetrics(payload: any, origin: Origin = HERE) {
           out.histogram.push({
             ...base,
             TimeUnix: nanoToDate(point.timeUnixNano, page),
-            Attributes: { ...redactMap(flatten(point.attributes), masking), "service.instance.id": resource.instance },
+            Attributes: attributesOf(point),
             Count: Number(point.count ?? 0),
             Sum: Number(point.sum ?? 0),
             BucketCounts: (point.bucketCounts ?? []).map(Number),
