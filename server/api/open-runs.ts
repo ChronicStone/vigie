@@ -187,6 +187,11 @@ export async function standsOf(scope: Scope, ids: readonly string[], life?: Map<
 }
 
 /**
+ * What comes after a run went through, when nobody put it back: a worker takes it, or it ends again. The app gives every run
+ * of that job the same id, as a schedule that is one row of its table for years, and each of them went through.
+ */
+const RUNS_AGAIN = "Said = 'started' OR (Said = 'ended' AND Settled AND Outcome != 'skipped')";
+/**
  * For a row of `logs` that ended a run: that is where the run stands. It is not when the run ended once more since, or waits
  * or runs again. So a run is in one list, and once. The store decides it, however many runs it is about.
  */
@@ -203,9 +208,12 @@ export async function stillThere(scope: Scope, /** Only of those that failed is 
     // What ended it before the last time does not count, nor the last time when it is open again.
     sql: `(cityHash64(TaskId), toUnixTimestamp64Micro(toDateTime64(Timestamp, 6)) * 8 + 4 + (Outcome = 'succeeded')) NOT IN (
       ${failed ? "" : withParts(said)}SELECT Run, if(Settled, At, over) AS at FROM (
-        SELECT Run, Place * 2 + (Settled AND Outcome = 'succeeded') AS At, Settled, TaskKind AS kind, Said AS did, intDiv(Place, 4000) AS last, ${DUE} AS due, max(At) OVER of_run AS top, max(if(Settled, At, 0)) OVER of_run AS over
-        FROM run_events WHERE ${PERIOD} AND Run IN (${among}) WINDOW of_run AS (PARTITION BY Run)
-      ) WHERE if(Settled, At < over, over > 0 AND At = top AND ${STANDS} != 'over'))${counted}`,
+        SELECT *, max(if(IsWhole, At, 0)) OVER (PARTITION BY Run) AS whole FROM (
+          SELECT Run, Place * 2 + (Settled AND Outcome = 'succeeded') AS At, Settled, TaskKind AS kind, Said AS did, intDiv(Place, 4000) AS last, ${DUE} AS due, max(At) OVER of_run AS top, max(if(Settled, At, 0)) OVER of_run AS over,
+            Settled AND Outcome = 'succeeded' AND leadInFrame(${RUNS_AGAIN}, 1, 0) OVER (PARTITION BY Run ORDER BY At ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS IsWhole
+          FROM run_events WHERE ${PERIOD} AND Run IN (${among}) WINDOW of_run AS (PARTITION BY Run)
+        )
+      ) WHERE if(Settled, At < over AND NOT IsWhole, over > 0 AND At = top AND whole != over AND ${STANDS} != 'over'))${counted}`,
     params: { ...paramsAt(scope), ...said.params, ...(await turnsOf(scope, said)), from: dt(scope.from) },
   };
 }

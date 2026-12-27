@@ -9,8 +9,10 @@ import { APPLICATION } from "../../server/api/place.ts";
 import { queueBoard } from "../../server/api/queues.ts";
 import { runFile } from "../../server/api/run-file.ts";
 import { runList, runsThatMatch, runTotals } from "../../server/api/runs.ts";
+import { scheduleBoard, scheduleFile } from "../../server/api/schedules.ts";
 import { wentThrough } from "../../server/api/standing.ts";
 import { config } from "../../server/config.ts";
+import { registry } from "../../server/extensions/index.ts";
 import { exec, insert } from "../../server/lib/clickhouse.ts";
 import { findTool } from "../../server/mcp/tools/find.ts";
 import { openTool } from "../../server/mcp/tools/open.ts";
@@ -84,7 +86,7 @@ const STORIES: Record<string, [Word, ...Happened[]]> = {
   "nothing to do, went through": ["done", ended(5 * HOUR, "SKIP"), ended(3 * HOUR, "DONE")],
   "went through, a worker died with it": ["done", ended(4 * DAY, "FAIL"), ended(3 * DAY, "DONE"), taken(2 * DAY)],
   "went through, put back, never taken": ["done", ended(2 * DAY, "DONE"), ended(5 * HOUR, "REQUEUED")],
-  "went through, failed": ["failed", ended(3 * HOUR, "DONE"), ended(2 * HOUR, "FAIL")],
+  "went through, put back, failed": ["failed", ended(3 * HOUR, "DONE"), ended(150, "REQUEUED"), ended(2 * HOUR, "FAIL")],
   "went through, asked for, waits": ["waiting", ended(3 * HOUR, "DONE"), written(5)],
   "went through, planned two days ago for tomorrow": ["scheduled", ended(3 * DAY, "DONE"), written(2 * DAY, -DAY)],
   "went through, cancelled": ["cancelled", ended(5 * HOUR, "DONE"), written(4 * HOUR), ended(3 * HOUR, "CANCELLED")],
@@ -201,6 +203,40 @@ describe.each([QUIET, BUSY])("where a run is, in %s", (env) => {
     expect(says).toEqual(Object.fromEntries(ids.map((id) => [id, { page: STORIES[id]![0].replace("scheduled", "waiting"), open: toldOf(id) }])));
     expect((await wentThrough(ids, env)).toSorted()).toEqual(ids.filter((id) => STORIES[id]![0] === "done").toSorted());
   }), 120_000);
+});
+
+/** A schedule that is one row of the app, for years: each time it wakes is a run, whatever its id is. */
+describe("a job whose runs all have the same id", () => {
+  const env = "ONE_ID";
+  const [EVERY, TIMES] = [15, 40];
+  const wakes = Array.from({ length: TIMES }, (_, i) => (TIMES - i) * EVERY - 7);
+  // The app says the start of some and not of others; one was tried twice, one gave up, and one runs now.
+  const [twice, broke] = [wakes[10]!, wakes[20]!];
+  beforeAll(() => put([
+    ...wakes.flatMap((at) => [taken(at + 1, "w1"), ...(at === twice ? [ended(at + 0.5, "RETRY")] : []), ended(at, at === broke ? "FAIL" : "DONE")]),
+    taken(1, "w1"),
+  ].map((one) => one("sweep", { Environment: env }))));
+
+  test("each is counted, and each is in the list with what tells it from the others", () => inside(async () => {
+    const period = { env, from: NOW - DAY * MINUTE, to: NOW };
+    const { finished, gaveUp, running } = await runTotals({ ...period, kind: "ship" });
+    expect({ finished, gaveUp, running }).toEqual({ finished: TIMES - 1, gaveUp: 0, running: 1 });
+    const { rows } = await runList({ ...period, state: "done" });
+    expect(rows.map(({ id, trace }) => `${id} ${trace}`)).toEqual(wakes.filter((at) => at !== broke).toReversed().map((at) => `sweep t-sweep-${at}`));
+    expect((await runList({ ...period, state: "running" })).rows.map(({ id }) => id)).toEqual(["sweep"]);
+  }), 60_000);
+
+  test("its schedule missed nothing", () => inside(async () => {
+    Object.assign(registry.catalog.tasks, { ship: { every: "15m" } });
+    try {
+      const { schedules: [one] } = await scheduleBoard({ env, to: NOW, day: NOW - 9 * HOUR * MINUTE });
+      expect({ ran: one!.ran.length, missed: one!.missed, state: one!.state }).toEqual({ ran: 36, missed: [], state: "" });
+      const { runs } = await scheduleFile({ env, to: NOW, id: "ship" });
+      expect(runs.length).toBe(14);
+    } finally {
+      delete (registry.catalog.tasks as Record<string, unknown>).ship;
+    }
+  }), 60_000);
 });
 
 /** An app that says nothing when it writes a run down, and lets Vigie read its queue. */

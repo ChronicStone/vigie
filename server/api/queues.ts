@@ -17,6 +17,11 @@ export const WENT_THROUGH = `Outcome != 'failed' AND LogAttributes['taskOutcome.
 export const CAUSE = "concat(toString(TaskKind), ' ', if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['error.name']))";
 /** A try that ended its run. */
 export const SETTLES = `LogAttributes['taskOutcome.type'] NOT IN (${GOES_ON.map((type) => `'${type}'`).join(", ")})`;
+/**
+ * Which run of its job a try is of, for an app that gives them all one id: how many had ended before it. The same rule as
+ * `roundsOf`, for the store. A failure without a word may be tried again.
+ */
+export const ROUND = `sum(toUInt8(${SETTLES} AND NOT (Outcome = 'failed' AND LogAttributes['taskOutcome.type'] = ''))) OVER (PARTITION BY TaskId ORDER BY Timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)`;
 /** It failed for good, and that is still where it stands. One that failed twice counts once. */
 export async function stillFailed(scope: Scope) {
   const { sql, params } = await stillThere(scope, true);

@@ -2,6 +2,13 @@ import type { RunFile } from "@server/api/run-file.ts";
 import type { Queue } from "@server/api/queues.ts";
 import * as say from "@web/lib/say.ts";
 
+/** One run of a list. A job whose runs all have the same id is told apart by the trace of each. */
+export const keyOf = ({ id, trace }: { id: string; trace?: string }) => (trace ? `${id}@${trace}` : id);
+export function runOf(key: string): { is: "run"; id: string; trace?: string } {
+  const [, id, trace] = /^(.+)@([0-9a-f]{32})$/.exec(key) ?? [];
+  return id ? { is: "run", id, trace } : { is: "run", id: key };
+}
+
 const OVER = new Set(["FAILED", "DONE", "SKIPPED", "CANCELLED"]);
 /** It will not be tried again by itself. */
 export const isOver = ({ state }: Pick<RunFile, "state">) => OVER.has(state);

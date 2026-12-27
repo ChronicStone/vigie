@@ -31,7 +31,7 @@ const [MOST_BARS, MOST_CHANGES] = [14, 6];
 const firstMissed = ({ missed, last }: Schedule) => missed.find((at) => at > last);
 /** Its last runs. What did not come since is a frame of its own, as long as they fit. */
 const barsOf = (schedule: Schedule, { runs }: ScheduleFile) => [
-  ...runs.map((run) => ({ id: run.id || String(run.at), took: run.missed ? null : run.took, bad: run.bad })),
+  ...runs.map((run) => ({ id: `${run.id} ${run.at}`, took: run.missed ? null : run.took, bad: run.bad })),
   ...(schedule.state === "late" && !schedule.heartbeat ? schedule.missed.filter((at) => at > schedule.last).slice(0, 6).map((at) => ({ id: `missed ${at}`, took: null })) : []),
 ].slice(-MOST_BARS);
 

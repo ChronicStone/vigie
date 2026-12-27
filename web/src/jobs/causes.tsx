@@ -53,7 +53,7 @@ export function CauseRail({ cause, kind, q, onAll, onClose }: { cause?: Cause; k
       </Block>
       <Block kind="logs" title="Error">{cause ? <Stack>{cause.message}</Stack> : <Code lang="text" waiting={1} />}</Block>
       <Block kind="run" title="Runs" meta={cause && say.count(cause.runs)} actions={cause && cause.runs > FEW && <Button kind="quiet" onClick={onAll}>{`All ${say.count(cause.runs)}`}</Button>}>
-        <Lines label="Its runs" waiting={!rows}>{rows?.slice(0, FEW).map((run, nth) => <Line key={`${run.id} ${run.at}`} nth={nth} to={{ is: "run", id: run.id }} name={run.said ? run.about : <Ident>{run.about || run.id}</Ident>} note={run.customer} figure={endedAt(run.at)} />)}</Lines>
+        <Lines label="Its runs" waiting={!rows}>{rows?.slice(0, FEW).map((run, nth) => <Line key={`${run.id} ${run.at}`} nth={nth} to={{ is: "run", id: run.id, trace: run.trace }} name={run.said ? run.about : <Ident>{run.about || run.id}</Ident>} note={run.customer} figure={endedAt(run.at)} />)}</Lines>
       </Block>
     </>
   );

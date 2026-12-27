@@ -88,14 +88,14 @@ const planOf = (run: RunFile): Plan => {
 };
 
 /** One run beside its list: enough to judge it, and the way in. Until its id is known it waits. */
-export function RunRail({ id, onClose, nth }: { id?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
-  const asked = useRun(id);
-  return <Answer of={asked} waiting={<Rail onClose={onClose} nth={nth} />}>{(run) => <Rail run={run} onClose={onClose} nth={nth} />}</Answer>;
+export function RunRail({ id, trace, onClose, nth }: { id?: string; /** Which run of that id, when there are several. */ trace?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
+  const asked = useRun(id, trace);
+  return <Answer of={asked} waiting={<Rail onClose={onClose} nth={nth} />}>{(run) => <Rail run={run} trace={trace} onClose={onClose} nth={nth} />}</Answer>;
 }
 
-function Rail({ run, onClose, nth }: { run?: RunFile; onClose?: () => void; nth?: number }) {
+function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onClose?: () => void; nth?: number }) {
   const plan = usePlan(nth === undefined ? "a run beside its list" : `a run of a customer, ${nth}`, run && planOf(run), FIRST);
-  const page = run && <Go {...toOf({ is: "run", id: run.id })} />;
+  const page = run && <Go {...toOf({ is: "run", id: run.id, trace })} />;
   return (
     <>
       <Block
