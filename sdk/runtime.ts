@@ -11,7 +11,7 @@ export { refused, say } from "./say.ts";
 
 /** Changes only when two versions could not understand each other. */
 export const PROTOCOL = 1;
-export const VERSION = "2.0.1";
+export const VERSION = "2.0.2";
 
 /** What a definition is, for whoever sends it and for whoever reads it. */
 export type Told = { is: "event" | "span" | "gauge" | "counter" | "histogram"; id: string; fields: Fields; client: boolean; at?: string; /** The group it was written in. */ about?: Kept & { id: string } } & Kept;
