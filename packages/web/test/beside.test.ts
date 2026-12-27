@@ -19,14 +19,20 @@ test("one that registers later is not refused, and has what was asked of ours be
   // A framework asks for its tracer as it starts, and keeps it.
   const kept = (globalThis as unknown as Record<symbol, { trace: { getTracer(name: string): { startSpan(name: string): { end(): void } } } }>)[API]!.trace.getTracer("next.js");
   kept.startSpan("before").end();
-  expect([told, said.mock.calls.length]).toEqual([["before"], 0]);
+  // By the package of the app too, whichever 1.x it has.
+  trace.getTracer("shop").startSpan("own").end();
+  expect([told, said.mock.calls.length]).toEqual([["before", "own"], 0]);
+  // One that only counts takes nobody's place.
+  expect(metrics.setGlobalMeterProvider({ getMeter: () => ({}) as never })).toBe(true);
+  trace.getTracer("shop").startSpan("still ours").end();
+  expect([told.at(-1), said.mock.calls.length]).toEqual(["still ours", 0]);
 
   const sent = new InMemorySpanExporter();
   expect(trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter: sent })] }))).toBe(true);
   kept.startSpan("after").end();
   trace.getTracer("shop").startSpan("own").end();
   expect(sent.getFinishedSpans().map(({ name }) => name)).toEqual(["after", "own"]);
-  expect(told).toEqual(["before"]);
+  expect(told).toEqual(["before", "own", "still ours"]);
   expect(said.mock.calls.map(([text]) => String(text))).toEqual([expect.stringContaining("/docs/install/beside")]);
   // And when theirs was there first, ours does not start.
   expect(followSpans({ request: () => undefined, stage: () => undefined })).toBe(false);
