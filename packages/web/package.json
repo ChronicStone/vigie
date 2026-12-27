@@ -1,0 +1,31 @@
+{
+  "name": "@vigiejs/web",
+  "version": "2.0.0",
+  "description": "What people see of a web app, in Vigie, with one line in vite.config: page views and vitals, errors in your own files, calls joined to the trace of the server, and the steps of a server render.",
+  "license": "MIT",
+  "type": "module",
+  "files": ["build", "README.md", "LICENSE"],
+  "exports": {
+    "./vite": { "types": "./build/vite/index.d.ts", "default": "./build/vite/index.js" },
+    "./nuxt": { "types": "./build/nuxt/index.d.ts", "default": "./build/nuxt/index.js" },
+    "./next": { "types": "./build/next/index.d.ts", "default": "./build/next/index.js" },
+    "./next/page": "./build/next/page.js",
+    "./next/register": { "types": "./build/next/register.d.ts", "default": "./build/next/register.js" },
+    "./page": { "types": "./build/page/start.d.ts", "default": "./build/page/start.js" },
+    "./page.js": "./build/page.js"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
+    "build": "rm -rf build && tsrs -p tsconfig.json && rolldown src/page/auto.ts --format iife --minify -o build/page.js",
+    "test": "bun test test",
+    "prepack": "bun run build"
+  },
+  "engines": { "node": ">=22.12" },
+  "keywords": ["vite", "vite-plugin", "nuxt", "tanstack-start", "solidstart", "vue", "react", "web-vitals", "source-maps", "observability", "vigie"],
+  "peerDependencies": { "vite": ">=7" },
+  "peerDependenciesMeta": { "vite": { "optional": true } },
+  "devDependencies": { "@types/node": "^24.0.0", "rolldown": "^1.2.0", "tsrs": "7.1.0", "vite": "^8.0.0" },
+  "repository": { "type": "git", "url": "git+https://github.com/ChronicStone/vigie.git", "directory": "packages/web" },
+  "homepage": "https://vigie.chronicstone.dev/docs/install/frontend",
+  "publishConfig": { "access": "public" }
+}

@@ -1,0 +1,107 @@
+.table { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.table[data-fit] { flex: none; overflow: auto hidden; overscroll-behavior: auto; }
+.table:focus-visible:not([aria-activedescendant]) { box-shadow: inset 0 0 0 2px var(--k-focus); }
+
+/* As wide as its place, or as the narrowest its columns allow. */
+.sheet { min-width: min-content; }
+
+/* No room for the columns: they stand closer, as on a phone. */
+.table[data-tight] { --k-cell: 8px; }
+
+.head, .row, .waiting { display: grid; align-items: center; }
+.cell { min-width: 0; padding: 0 var(--k-cell); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell:first-child { padding-left: var(--k-edge); }
+.cell:last-child { padding-right: var(--k-edge); }
+.cell[data-align="end"] { text-align: end; }
+/* A number on the right and a word on the left would read as one: 32 px between them. */
+@media (min-width: 601px) { .cell[data-align="end"] + .cell:not([data-align="end"]) { padding-left: 20px; } }
+.cell > svg { display: inline-block; vertical-align: middle; }
+
+.head { position: sticky; top: 0; z-index: 2; height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-muted); font-size: var(--k-text-small); }
+.head[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.head[data-bare] .cell { text-overflow: clip; }
+
+.sort { display: inline-flex; vertical-align: top; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: inherit; font: inherit; line-height: var(--k-lead); cursor: pointer; }
+/* What each shade is, when it names a column: it may take all of it. */
+.sort:has([data-fits]) { width: 100%; }
+.sort[data-sorted] { color: var(--k-lit); }
+@media (hover: hover) {
+  .sort:hover { color: var(--k-lit); }
+}
+.sort:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+
+.body { position: relative; }
+.row { position: absolute; inset: 0 0 auto; height: var(--k-row); border-bottom: 1px solid var(--k-hair); background: linear-gradient(var(--k-selected), var(--k-selected)) 0 0 / var(--share, 0) 100% no-repeat; color: var(--k-text); }
+.table[data-tall] :is(.row, .waiting) { height: var(--k-row-tall); }
+/* Lines that are read one after the other: no rule, and the ground of the one you are on goes from edge to edge. */
+.table[data-dense] :is(.row, .waiting) { height: var(--k-row-dense); border-bottom: 0; }
+.table[data-dense] .cell { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+/* Where there is no room a row can have a second line, for what needs the whole width. */
+.table[data-dense][data-two] :is(.row, .waiting) { height: var(--k-row-pair); }
+.table[data-two]:not([data-dense]) :is(.row, .waiting) { height: var(--k-row-two); row-gap: 4px; }
+.table[data-two] :is(.row, .waiting) { grid-template-rows: var(--k-lead) var(--k-lead); align-content: center; }
+.cell[data-under] { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); }
+/* The next one is then the first of its line. */
+.cell[data-under]:first-child + .cell { padding-left: var(--k-edge); }
+.cell[data-under="over"] { grid-row: 1; }
+.head .cell[data-under] { display: none; }
+/* The last of the first line stands on the edge as well. */
+.cell:has(+ .cell[data-under]:last-child) { padding-right: var(--k-edge); }
+/* It has just come. */
+.row[data-new] { animation: came 500ms var(--k-ease); }
+@keyframes came { from { background-color: var(--k-selected); } }
+@media (prefers-reduced-motion: reduce) { .row[data-new] { animation: none; } }
+.table[data-press] .row { cursor: pointer; }
+@media (hover: hover) {
+  .table[data-press] .row:hover { background-color: var(--k-hover); }
+}
+/* The block under a short list, or the end of its own, draws the line. */
+.table[data-fit]:last-child :is(.row[data-last], .waiting:last-child) { border-bottom: 0; }
+/* The keys are here: j and k move this row. */
+.table:focus-visible .row[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--k-focus); }
+.row[data-bad] { background-color: var(--k-bad-ground); }
+.row[aria-selected="true"], .table[data-press] .row[aria-selected="true"]:hover { background-color: var(--k-selected); }
+
+.group { position: absolute; inset: 0 0 auto; display: flex; align-items: center; height: var(--k-row-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-ground); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); }
+.group[data-to-come] { position: static; }
+
+.actions { --k-control: var(--k-control-in); display: flex; justify-content: flex-end; gap: 2px; padding-right: 8px; }
+
+.waiting { height: var(--k-row); border-bottom: 1px solid var(--k-hair); }
+.call { display: flex; align-items: center; gap: 20px; height: 100%; }
+/* More rows than there is room for say nothing: they do not scroll. */
+.table[aria-busy="true"]:not([data-fit]) { overflow: hidden; }
+
+/* The page is empty: its rows to come, still, and the reason on their rules. */
+.none { position: absolute; inset: var(--k-row-head) 0 0; overflow: hidden; container-type: inline-size; }
+.none > :first-child { mask-image: linear-gradient(#000, transparent 92%); }
+/* Without a head there is none to leave room for. */
+.sheet:has(> [data-bare]) + .none { top: 0; }
+.table[data-tall] .none { --k-row: var(--k-row-tall); }
+.table:has(> .none) { min-height: calc(var(--k-row) * 8); }
+
+.empty { padding: 16px var(--k-edge) 20px; color: var(--k-text-2); }
+/* An <Empty> with its button brings its own margins. */
+.empty:has(> div, > span > div) { padding: 0; }
+:is(.empty, .none) > [role="gridcell"] { display: contents; }
+
+@media (forced-colors: active) {
+  .row[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
+
+/* ---- Picked: the boxes stand on the margin, under the words of the bar, and the names after them ---- */
+@media (min-width: 601px) { .table[data-picks] :is(.cell:first-child, .cell[data-under]) { padding-left: calc(var(--k-edge) + 24px); } }
+.pick { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; width: calc(var(--k-edge) + 24px); margin: 0; padding: 0 0 0 var(--k-edge); border: 0; outline: 0; background: none; opacity: 0; cursor: pointer; }
+.pick i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: var(--k-radius-key); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); }
+.pick:is([aria-checked="true"], [aria-checked="mixed"]) i { background: var(--k-lit); box-shadow: none; }
+.pick[aria-checked="mixed"] i::before { content: ""; width: 8px; height: 2px; background: var(--k-primary-ink); }
+/* In the head, on the row under the pointer, on the one you are on, and on all once one is picked. */
+.table[data-picks="some"] .pick, .head .pick, .pick:is(:focus-visible, [aria-checked="true"]), .table:focus-visible [aria-selected="true"] .pick { opacity: 1; }
+.pick:focus-visible i { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+@media (hover: hover) {
+  .row:hover .pick { opacity: 1; }
+  .pick:hover:not([aria-checked="true"], [aria-checked="mixed"]) i { box-shadow: var(--k-well-edge-hover); }
+}
+@media (hover: none) { .pick { opacity: 1; } }
+@media (max-width: 600px) { .pick { display: none; } }
+@media (forced-colors: active) { .pick i { border: 1px solid; } }

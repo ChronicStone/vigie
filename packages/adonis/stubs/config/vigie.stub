@@ -5,8 +5,8 @@ import env from '#start/env'
 import { defineConfig } from '@vigiejs/adonis'
 
 /**
- * Every request becomes one wide event in Vigie: route, status, duration, user and
- * whatever you add with ctx.log.set(). Background work goes through task().
+ * Every request becomes one event in Vigie: route, status, duration, user and
+ * whatever you add with ctx.log.set(). A script or a cron goes through runJob().
  */
 export default defineConfig({
   url: env.get('VIGIE_URL'),
@@ -14,6 +14,11 @@ export default defineConfig({
   service: env.get('APP_NAME'),
   environment: env.get('APP_ENV'),
   version: env.get('APP_VERSION'),
+  // What you define about this app, and the key that "vigie apply" prints.
+  // definitions: () => import('#vigie'),
+  answers: env.get('VIGIE_ANSWERS'),
+  // What people may do here from Vigie: turn the switches of adonis-outbox, and act on its jobs.
+  // allow: { switches: true, jobs: true },
   ignorePaths: ['/health'],
   secretPaths: [],
 })

@@ -1,17 +1,24 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Shell } from "@web/components/shell.tsx";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { isLate } from "@web/access/sign-in.ts";
 import { queryClient } from "@web/lib/api.ts";
-import { setEnvironments } from "@web/lib/scope.ts";
-import { setAppName } from "@web/lib/app-name.ts";
-
-const session = () => fetch("/api/session").then((response) => response.json() as Promise<{ environments?: string[]; appName?: string }>);
+import { openProject, strangerIn } from "@web/lib/project.ts";
+import { followPeriod, type RootSearch } from "@web/lib/scope.ts";
+import { sessionQuery } from "@web/shell/session.ts";
+import { Shell } from "@web/shell/shell.tsx";
 
 export const Route = createFileRoute("/_app")({
   /** Every query is scoped to an environment, so the list must be known before the first one runs. */
-  beforeLoad: async () => {
-    const found = await queryClient.ensureQueryData({ queryKey: ["session-environments"], queryFn: session, staleTime: Infinity }).catch(() => null);
-    setEnvironments(found?.environments ?? []);
-    setAppName(found?.appName);
+  beforeLoad: async ({ search }) => {
+    const named = search as RootSearch;
+    followPeriod(named);
+    const found = await queryClient.ensureQueryData(sessionQuery).catch(() => null);
+    // The sign-in page says who can let them in, or asks for their second factor.
+    if (found && (found.ask || isLate(found))) throw redirect({ to: "/login" });
+    openProject(found?.projects ?? [], named.project);
+    if (!strangerIn(named)) return;
+    // It may be younger than this page: its first event can have come a second ago.
+    const now = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 5000 }).catch(() => found);
+    openProject(now?.projects ?? [], named.project);
   },
   component: Shell,
 });

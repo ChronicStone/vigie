@@ -1,0 +1,39 @@
+// @ts-expect-error made by the module, in the build of the app
+import options from "#vigie";
+import { listenToCalls } from "../server/calls.ts";
+import { listenToNode } from "../server/node.ts";
+import { listenToNuxt } from "../server/nuxt.ts";
+import { failed, inside, readConsole, readStacks, rootOf } from "../server/request.ts";
+import { open } from "../server/send.ts";
+import { asWritten } from "../server/written.ts";
+
+type Thrown = { statusCode?: number; status?: number; cause?: unknown };
+type Event = { context?: { matchedRoute?: { path?: string; route?: string } } };
+type Nitro = { hooks: { hook(name: "error", run: (error: Thrown) => void): void; hook(name: "request", run: (event: Event) => void): void } };
+/** What renders the pages takes all that no other route does. */
+const PAGES = "/**";
+
+/** Of Nitro: before its first request. */
+export default function vigie(nitro: Nitro) {
+  open(options);
+  listenToNode();
+  listenToCalls();
+  listenToNuxt();
+  readConsole();
+  // Only a build has a number.
+  if (!options.build) readStacks(asWritten);
+  // Nitro knows the route by the name of its file, once it has found it.
+  nitro.hooks.hook("request", (event) => {
+    const one = inside();
+    if (!one) return;
+    rootOf(one).find = () => {
+      const { path, route = path } = event.context?.matchedRoute ?? {};
+      return route === PAGES ? undefined : route;
+    };
+  });
+  // A page that does not exist is an answer, and no error. What was thrown may be inside the one that says it.
+  nitro.hooks.hook("error", (error) => {
+    const one = inside();
+    if (one && (error.statusCode ?? error.status ?? 500) > 499) failed(one, error.cause instanceof Error ? error.cause : error);
+  });
+}

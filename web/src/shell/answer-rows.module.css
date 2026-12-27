@@ -1,0 +1,1 @@
+.long { display: flex; flex-direction: column; height: max(360px, 60dvh); }

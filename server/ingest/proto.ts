@@ -1,120 +1,248 @@
-import protobuf from "protobufjs";
+/**
+ * OTLP protobuf, read straight into the shape OTLP/JSON has: ids as hex, 64-bit numbers as text, and only the fields Vigie
+ * uses. Protobuf libraries write their decoders at run time, which the compiled binary has to interpret, so this reads the
+ * wire itself. Field numbers come from opentelemetry-proto. test/unit/proto.test.ts holds it to protobufjs.
+ */
+export type Signal = "traces" | "logs" | "metrics";
 
-/** The OTLP wire format, only the fields Vigie reads. Field numbers come from opentelemetry-proto. */
-const anyValue = {
-  oneofs: { value: { oneof: ["stringValue", "boolValue", "intValue", "doubleValue", "arrayValue", "kvlistValue", "bytesValue"] } },
-  fields: {
-    stringValue: { type: "string", id: 1 },
-    boolValue: { type: "bool", id: 2 },
-    intValue: { type: "int64", id: 3 },
-    doubleValue: { type: "double", id: 4 },
-    arrayValue: { type: "ArrayValue", id: 5 },
-    kvlistValue: { type: "KeyValueList", id: 6 },
-    bytesValue: { type: "bytes", id: 7 },
-  },
-};
+type Kind = "string" | "bool" | "int32" | "int64" | "double" | "fixed64" | "sfixed64" | "hex" | "message";
+type Field = { name: string; kind: Kind; many: boolean; message: Message | null };
+type Message = { fields: (Field | undefined)[]; lists: string[] };
+type Row = Record<string, unknown>;
 
-const root = protobuf.Root.fromJSON({
-  nested: {
-    AnyValue: anyValue,
-    ArrayValue: { fields: { values: { rule: "repeated", type: "AnyValue", id: 1 } } },
-    KeyValueList: { fields: { values: { rule: "repeated", type: "KeyValue", id: 1 } } },
-    KeyValue: { fields: { key: { type: "string", id: 1 }, value: { type: "AnyValue", id: 2 } } },
-    Resource: { fields: { attributes: { rule: "repeated", type: "KeyValue", id: 1 } } },
-    Scope: { fields: { name: { type: "string", id: 1 }, version: { type: "string", id: 2 } } },
-    Event: { fields: { timeUnixNano: { type: "fixed64", id: 1 }, name: { type: "string", id: 2 }, attributes: { rule: "repeated", type: "KeyValue", id: 3 } } },
-    Status: { fields: { message: { type: "string", id: 2 }, code: { type: "int32", id: 3 } } },
-    Span: {
-      fields: {
-        traceId: { type: "bytes", id: 1 },
-        spanId: { type: "bytes", id: 2 },
-        parentSpanId: { type: "bytes", id: 4 },
-        name: { type: "string", id: 5 },
-        kind: { type: "int32", id: 6 },
-        startTimeUnixNano: { type: "fixed64", id: 7 },
-        endTimeUnixNano: { type: "fixed64", id: 8 },
-        attributes: { rule: "repeated", type: "KeyValue", id: 9 },
-        events: { rule: "repeated", type: "Event", id: 11 },
-        status: { type: "Status", id: 15 },
-      },
-    },
-    ScopeSpans: { fields: { scope: { type: "Scope", id: 1 }, spans: { rule: "repeated", type: "Span", id: 2 } } },
-    ResourceSpans: { fields: { resource: { type: "Resource", id: 1 }, scopeSpans: { rule: "repeated", type: "ScopeSpans", id: 2 } } },
-    TracesRequest: { fields: { resourceSpans: { rule: "repeated", type: "ResourceSpans", id: 1 } } },
-    LogRecord: {
-      fields: {
-        timeUnixNano: { type: "fixed64", id: 1 },
-        severityNumber: { type: "int32", id: 2 },
-        severityText: { type: "string", id: 3 },
-        body: { type: "AnyValue", id: 5 },
-        attributes: { rule: "repeated", type: "KeyValue", id: 6 },
-        traceId: { type: "bytes", id: 9 },
-        spanId: { type: "bytes", id: 10 },
-        observedTimeUnixNano: { type: "fixed64", id: 11 },
-      },
-    },
-    ScopeLogs: { fields: { scope: { type: "Scope", id: 1 }, logRecords: { rule: "repeated", type: "LogRecord", id: 2 } } },
-    ResourceLogs: { fields: { resource: { type: "Resource", id: 1 }, scopeLogs: { rule: "repeated", type: "ScopeLogs", id: 2 } } },
-    LogsRequest: { fields: { resourceLogs: { rule: "repeated", type: "ResourceLogs", id: 1 } } },
-    NumberDataPoint: {
-      fields: {
-        attributes: { rule: "repeated", type: "KeyValue", id: 7 },
-        startTimeUnixNano: { type: "fixed64", id: 2 },
-        timeUnixNano: { type: "fixed64", id: 3 },
-        asDouble: { type: "double", id: 4 },
-        asInt: { type: "sfixed64", id: 6 },
-      },
-    },
-    HistogramDataPoint: {
-      fields: {
-        attributes: { rule: "repeated", type: "KeyValue", id: 9 },
-        startTimeUnixNano: { type: "fixed64", id: 2 },
-        timeUnixNano: { type: "fixed64", id: 3 },
-        count: { type: "fixed64", id: 4 },
-        sum: { type: "double", id: 5 },
-        bucketCounts: { rule: "repeated", type: "fixed64", id: 6 },
-        explicitBounds: { rule: "repeated", type: "double", id: 7 },
-        min: { type: "double", id: 11 },
-        max: { type: "double", id: 12 },
-      },
-    },
-    Gauge: { fields: { dataPoints: { rule: "repeated", type: "NumberDataPoint", id: 1 } } },
-    Sum: { fields: { dataPoints: { rule: "repeated", type: "NumberDataPoint", id: 1 }, aggregationTemporality: { type: "int32", id: 2 }, isMonotonic: { type: "bool", id: 3 } } },
-    Histogram: { fields: { dataPoints: { rule: "repeated", type: "HistogramDataPoint", id: 1 }, aggregationTemporality: { type: "int32", id: 2 } } },
-    Metric: { fields: { name: { type: "string", id: 1 }, description: { type: "string", id: 2 }, unit: { type: "string", id: 3 }, gauge: { type: "Gauge", id: 5 }, sum: { type: "Sum", id: 7 }, histogram: { type: "Histogram", id: 9 } } },
-    ScopeMetrics: { fields: { scope: { type: "Scope", id: 1 }, metrics: { rule: "repeated", type: "Metric", id: 2 } } },
-    ResourceMetrics: { fields: { resource: { type: "Resource", id: 1 }, scopeMetrics: { rule: "repeated", type: "ScopeMetrics", id: 2 } } },
-    MetricsRequest: { fields: { resourceMetrics: { rule: "repeated", type: "ResourceMetrics", id: 1 } } },
-  },
-});
+const one = (name: string, kind: Kind): Field => ({ name, kind, many: false, message: null });
+const many = (name: string, kind: Kind): Field => ({ name, kind, many: true, message: null });
+const child = (name: string, message: Message): Field => ({ name, kind: "message", many: false, message });
+const list = (name: string, message: Message): Field => ({ name, kind: "message", many: true, message });
 
-const types = {
-  traces: root.lookupType("TracesRequest"),
-  logs: root.lookupType("LogsRequest"),
-  metrics: root.lookupType("MetricsRequest"),
-};
-
-export type Signal = keyof typeof types;
-
-function hexify(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(hexify);
-  if (value instanceof Uint8Array) return Buffer.from(value).toString("hex");
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) out[key] = hexify(entry);
-    return out;
+function fill(message: Message, fields: Record<number, Field>) {
+  for (const [id, field] of Object.entries(fields)) {
+    message.fields[Number(id)] = field;
+    if (field.many) message.lists.push(field.name);
   }
-  return value;
+  return message;
+}
+const define = (fields: Record<number, Field>) => fill({ fields: [], lists: [] }, fields);
+
+const AnyValue: Message = { fields: [], lists: [] };
+const KeyValue = define({ 1: one("key", "string"), 2: child("value", AnyValue) });
+const ArrayValue = define({ 1: list("values", AnyValue) });
+const KeyValueList = define({ 1: list("values", KeyValue) });
+fill(AnyValue, {
+  1: one("stringValue", "string"),
+  2: one("boolValue", "bool"),
+  3: one("intValue", "int64"),
+  4: one("doubleValue", "double"),
+  5: child("arrayValue", ArrayValue),
+  6: child("kvlistValue", KeyValueList),
+  7: one("bytesValue", "hex"),
+});
+const Resource = define({ 1: list("attributes", KeyValue) });
+const Scope = define({ 1: one("name", "string"), 2: one("version", "string") });
+
+const Event = define({ 1: one("timeUnixNano", "fixed64"), 2: one("name", "string"), 3: list("attributes", KeyValue) });
+const Status = define({ 2: one("message", "string"), 3: one("code", "int32") });
+const Span = define({
+  1: one("traceId", "hex"),
+  2: one("spanId", "hex"),
+  4: one("parentSpanId", "hex"),
+  5: one("name", "string"),
+  6: one("kind", "int32"),
+  7: one("startTimeUnixNano", "fixed64"),
+  8: one("endTimeUnixNano", "fixed64"),
+  9: list("attributes", KeyValue),
+  11: list("events", Event),
+  15: child("status", Status),
+});
+const ScopeSpans = define({ 1: child("scope", Scope), 2: list("spans", Span) });
+const ResourceSpans = define({ 1: child("resource", Resource), 2: list("scopeSpans", ScopeSpans) });
+
+const LogRecord = define({
+  1: one("timeUnixNano", "fixed64"),
+  2: one("severityNumber", "int32"),
+  3: one("severityText", "string"),
+  5: child("body", AnyValue),
+  6: list("attributes", KeyValue),
+  7: one("droppedAttributesCount", "int32"),
+  9: one("traceId", "hex"),
+  10: one("spanId", "hex"),
+  11: one("observedTimeUnixNano", "fixed64"),
+  12: one("eventName", "string"),
+});
+const ScopeLogs = define({ 1: child("scope", Scope), 2: list("logRecords", LogRecord) });
+const ResourceLogs = define({ 1: child("resource", Resource), 2: list("scopeLogs", ScopeLogs) });
+
+const NumberDataPoint = define({
+  2: one("startTimeUnixNano", "fixed64"),
+  3: one("timeUnixNano", "fixed64"),
+  4: one("asDouble", "double"),
+  6: one("asInt", "sfixed64"),
+  7: list("attributes", KeyValue),
+});
+const HistogramDataPoint = define({
+  2: one("startTimeUnixNano", "fixed64"),
+  3: one("timeUnixNano", "fixed64"),
+  4: one("count", "fixed64"),
+  5: one("sum", "double"),
+  6: many("bucketCounts", "fixed64"),
+  7: many("explicitBounds", "double"),
+  9: list("attributes", KeyValue),
+  11: one("min", "double"),
+  12: one("max", "double"),
+});
+const Gauge = define({ 1: list("dataPoints", NumberDataPoint) });
+const Sum = define({ 1: list("dataPoints", NumberDataPoint), 2: one("aggregationTemporality", "int32"), 3: one("isMonotonic", "bool") });
+const Histogram = define({ 1: list("dataPoints", HistogramDataPoint), 2: one("aggregationTemporality", "int32") });
+const Metric = define({ 1: one("name", "string"), 2: one("description", "string"), 3: one("unit", "string"), 5: child("gauge", Gauge), 7: child("sum", Sum), 9: child("histogram", Histogram) });
+const ScopeMetrics = define({ 1: child("scope", Scope), 2: list("metrics", Metric) });
+const ResourceMetrics = define({ 1: child("resource", Resource), 2: list("scopeMetrics", ScopeMetrics) });
+
+const REQUESTS: Record<Signal, Message> = {
+  traces: define({ 1: list("resourceSpans", ResourceSpans) }),
+  logs: define({ 1: list("resourceLogs", ResourceLogs) }),
+  metrics: define({ 1: list("resourceMetrics", ResourceMetrics) }),
+};
+
+const VARINT = 0;
+const EIGHT_BYTES = 1;
+const LENGTH = 2;
+const FOUR_BYTES = 5;
+const WIRE: Record<Kind, number> = { string: LENGTH, hex: LENGTH, message: LENGTH, bool: VARINT, int32: VARINT, int64: VARINT, double: EIGHT_BYTES, fixed64: EIGHT_BYTES, sfixed64: EIGHT_BYTES };
+/** An attribute can hold attributes. Nobody nests this deep, except to overflow the stack. */
+const MAX_DEPTH = 100;
+
+/** 64 bits as text. Numbers under 2^53 are exact, the rest go through BigInt. */
+function text64(low: number, high: number, signed: boolean) {
+  const top = signed ? high | 0 : high >>> 0;
+  if (top >= 0 && top < 0x200000) return String(top * 4294967296 + (low >>> 0));
+  return ((BigInt(top) << 32n) | BigInt(low >>> 0)).toString();
 }
 
-/** Decodes protobuf into the same shape OTLP/JSON has, with ids as hex and 64-bit values as strings. */
+class Reader {
+  private at = 0;
+  constructor(
+    private readonly bytes: Buffer,
+    private low = 0,
+    private high = 0,
+  ) {}
+
+  message(type: Message, end: number, depth: number): Row {
+    if (depth > MAX_DEPTH) throw new Error("nested too deep");
+    const row: Row = {};
+    for (const name of type.lists) row[name] = [];
+    while (this.at < end) {
+      const tag = this.uint32();
+      const wire = tag & 7;
+      const field = type.fields[tag >>> 3];
+      if (!field) {
+        this.skip(wire, end);
+      } else if (wire === WIRE[field.kind]) {
+        const value = this.value(field, end, depth);
+        if (field.many) (row[field.name] as unknown[]).push(value);
+        else row[field.name] = value;
+      } else if (field.many && wire === LENGTH) {
+        // Repeated numbers travel packed: one length, then the values.
+        const stop = this.length(end);
+        while (this.at < stop) (row[field.name] as unknown[]).push(this.value(field, stop, depth));
+      } else {
+        this.skip(wire, end);
+      }
+    }
+    if (this.at !== end) throw new Error("a field runs past its message");
+    return row;
+  }
+
+  private value(field: Field, end: number, depth: number): unknown {
+    switch (field.kind) {
+      case "message":
+        return this.message(field.message!, this.length(end), depth + 1);
+      case "string":
+      case "hex": {
+        const stop = this.length(end);
+        const start = this.at;
+        this.at = stop;
+        return this.bytes.toString(field.kind === "hex" ? "hex" : "utf8", start, stop);
+      }
+      case "bool":
+        this.varint();
+        return (this.low | this.high) !== 0;
+      case "int32":
+        this.varint();
+        return this.low | 0;
+      case "int64":
+        this.varint();
+        return text64(this.low, this.high, true);
+      case "double": {
+        const start = this.advance(8, end);
+        return this.bytes.readDoubleLE(start);
+      }
+      default: {
+        const start = this.advance(8, end);
+        return text64(this.bytes.readUInt32LE(start), this.bytes.readUInt32LE(start + 4), field.kind === "sfixed64");
+      }
+    }
+  }
+
+  private advance(count: number, end: number) {
+    const start = this.at;
+    if (count > end - start) throw new Error("the message is cut short");
+    this.at = start + count;
+    return start;
+  }
+
+  /** Reads a length and answers where that many bytes end. */
+  private length(end: number) {
+    const count = this.uint32();
+    if (count > end - this.at) throw new Error("the message is cut short");
+    return this.at + count;
+  }
+
+  private byte() {
+    const value = this.bytes[this.at];
+    if (value === undefined) throw new Error("the message is cut short");
+    this.at++;
+    return value;
+  }
+
+  private uint32() {
+    const first = this.byte();
+    if (first < 128) return first;
+    this.at--;
+    this.varint();
+    return this.low >>> 0;
+  }
+
+  private varint() {
+    let low = 0;
+    let high = 0;
+    for (let shift = 0; shift < 70; shift += 7) {
+      const byte = this.byte();
+      const bits = byte & 127;
+      if (shift < 28) low |= bits << shift;
+      else if (shift === 28) {
+        low |= bits << 28;
+        high = bits >>> 4;
+      } else high |= bits << (shift - 32);
+      if (byte < 128) {
+        this.low = low;
+        this.high = high;
+        return;
+      }
+    }
+    throw new Error("a number is too long");
+  }
+
+  private skip(wire: number, end: number) {
+    if (wire === VARINT) this.varint();
+    else if (wire === EIGHT_BYTES) this.advance(8, end);
+    else if (wire === LENGTH) this.at = this.length(end);
+    else if (wire === FOUR_BYTES) this.advance(4, end);
+    else throw new Error(`unknown wire type ${wire}`);
+  }
+}
+
+/** Decodes protobuf into the same shape OTLP/JSON has. Throws on anything cut short or malformed. */
 export function decodeProtobuf(signal: Signal, bytes: Uint8Array): any {
-  const type = types[signal];
-  const message = type.decode(bytes);
-  return hexify(type.toObject(message, { longs: String, bytes: Uint8Array, defaults: false, arrays: true }));
-}
-
-export function encodeProtobuf(signal: Signal, payload: object): Uint8Array {
-  const type = types[signal];
-  return type.encode(type.fromObject(payload)).finish();
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return new Reader(buffer).message(REQUESTS[signal], buffer.length, 0);
 }

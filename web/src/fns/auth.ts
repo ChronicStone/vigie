@@ -1,22 +1,26 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { actorOf, type Role } from "@server/auth.ts";
-import { hasRole, HttpError } from "@server/api/http.ts";
+import { type Permission } from "@server/access/permissions.ts";
+// By its place, not as the runtime: the check of what is asked is code of the browser too.
+import { wholeMinutes } from "../../../server/lib/period.ts";
 
-/** Server functions are API endpoints: every one states the role it needs, and this is the only way to get an actor. */
-const needs = (role: Role) =>
-  createMiddleware({ type: "function" }).server(async ({ next }) => {
-    const actor = await actorOf(getRequest());
-    if (!actor) throw new HttpError(401, "Sign in first.");
-    if (!hasRole(actor, role)) throw new HttpError(403, `This needs the ${role} role.`);
-    return next({ context: { actor } });
+/**
+ * Server functions are API endpoints: every one states the right it needs, and this is the only way to get an actor.
+ * What it reads is limited to the project and environments of whoever asks. What it changes is checked again on the row.
+ */
+export const may = (permission: Permission) =>
+  createMiddleware({ type: "function" }).server(async ({ next, data }) => {
+    // Loaded with the first call: the build renders the page shell with this file, and must not open anyone's database.
+    const { runFor } = await import("@server/api/server-functions.ts");
+    return runFor(getRequest(), permission, (data as { env?: unknown } | undefined)?.env, (actor) => next({ context: { actor } }));
   });
 
-export const viewer = needs("viewer");
-export const operator = needs("operator");
-export const admin = needs("admin");
-export const owner = needs("owner");
-
-export const scopeIn = z.object({ env: z.enum(["PRD", "STG", "DEV"]), from: z.number(), to: z.number(), services: z.string().optional() });
-export const scoped = <T extends z.ZodRawShape>(shape: T) => scopeIn.extend(shape);
+type Moment = { from: number; to: number };
+const scope = z.object({ env: z.string(), from: z.number(), to: z.number(), services: z.string().optional() });
+export const scopeIn = scope.transform((asked) => wholeMinutes(asked));
+export const scoped = <T extends z.ZodRawShape>(shape: T) => {
+  const whole = scope.extend(shape);
+  type Asked = z.output<typeof whole>;
+  return whole.transform((asked): Asked => wholeMinutes(asked as Asked & Moment));
+};

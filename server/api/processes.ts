@@ -1,8 +1,8 @@
 import { appDb, readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
-import { registry } from "../extensions/index.ts";
+import { followed } from "../definitions/followed.ts";
 import { HttpError, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
-import type { Process, Step } from "../../sdk/index.ts";
+import type { Process, Step } from "../../sdk/v1.ts";
 
 const PENDING_TYPES = new Set(["RETRY", "WAIT", "AGAIN"]);
 
@@ -138,7 +138,7 @@ async function instancesOf(process: Process, scope: Scope, limit = 5000, key?: s
 
 export async function processSummaries(scope: Scope) {
   return Promise.all(
-    registry.processes.map(async (process) => {
+    followed().map(async (process) => {
       const instances = process.standing ? [] : await instancesOf(process, scope);
       const started = instances.length;
       const done = instances.filter((i) => i.state === "done");
@@ -160,11 +160,9 @@ export async function processSummaries(scope: Scope) {
   );
 }
 
-export const processList = (input: ScopeInput) => processSummaries(scopeOf(input));
-
 function byId(id: string) {
-  const process = registry.processes.find((p) => p.id === id);
-  if (!process) throw new HttpError(404, `No process called ${id} is defined.`);
+  const process = followed().find((p) => p.id === id);
+  if (!process) throw new HttpError(404, `No flow called ${id} is defined.`);
   return process;
 }
 

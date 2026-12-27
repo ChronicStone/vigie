@@ -1,0 +1,64 @@
+{
+ "/explore": {
+  "BREAKS IN TWO": 1
+ },
+ "/explore/sql": {
+  "SIZE": 22,
+  "BREAKS IN TWO": 1
+ },
+ "/issues/$fp": {
+  "CODE": 1
+ },
+ "/services/connect": {
+  "CODE": 1
+ },
+ "/settings/account": {
+  "FAINT": 2
+ },
+ "/settings/agents": {
+  "FAINT": 3
+ },
+ "/settings/audit": {
+  "FAINT": 1
+ },
+ "/settings/channels": {
+  "FAINT": 2
+ },
+ "/settings/github": {
+  "FAINT": 1
+ },
+ "/settings/keys": {
+  "FAINT": 2
+ },
+ "/settings/people": {
+  "FAINT": 2
+ },
+ "/settings/people/$id": {
+  "FAINT": 3
+ },
+ "/settings/privacy": {
+  "FAINT": 3
+ },
+ "/settings/projects": {
+  "FAINT": 3
+ },
+ "/settings/projects/$slug": {
+  "FAINT": 3
+ },
+ "/settings/roles": {
+  "FAINT": 2
+ },
+ "/settings/roles/$id": {
+  "FAINT": 1,
+  "ROW": 1
+ },
+ "/settings/security": {
+  "FAINT": 2
+ },
+ "/settings/server": {
+  "FAINT": 1
+ },
+ "/settings/storage": {
+  "FAINT": 1
+ }
+}

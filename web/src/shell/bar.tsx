@@ -1,0 +1,342 @@
+import { useLocation, useMatches, useParams, useSearch } from "@tanstack/react-router";
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Button, copyText, Crumbs, IconButton, type Kind, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied } from "../kit/index.ts";
+import { clock, day, days, times } from "@web/lib/say.ts";
+import { rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
+import css from "./bar.module.css";
+import { Go, useStep } from "./go.tsx";
+import { nameOf, whereIs, type Place, type View } from "./places.ts";
+
+/** What the top bar offers on a page. */
+export type Tool = "services" | "period" | "live";
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    tools?: readonly Tool[];
+  }
+}
+const NONE: readonly Tool[] = [];
+/** Under this the bar keeps the search and the period, and the rest goes to its More menu. Its own room, not the window: Ask Vigie takes a part of it. */
+const SHORT = 950;
+
+/** Where a page stands when it is not in the list its place opens with. */
+interface Up { label: string; to: string; /** The place that list is in, when the bar names both: "Alerts", before "Triggers". */ under?: { label: string; to: string } }
+interface Slots { /** After every tool: where the one More menu stands when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ shares: boolean; setShares: (shares: boolean) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
+interface Rest { tools: readonly Tool[]; services: readonly string[] }
+const Bar = createContext<Slots | null>(null);
+
+export function BarSlots({ children }: { children: (setTools: (element: HTMLElement | null) => void, /** The page is being changed. */ alone: boolean) => ReactNode }) {
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<Kind>();
+  const [tag, setTag] = useState("");
+  const [up, setUp] = useState<Up | null>();
+  const [here, setHere] = useState<HTMLElement | null>(null);
+  const [drawn, setDrawn] = useState(false);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [tabs, setTabs] = useState<HTMLElement | null>(null);
+  const [own, setOwn] = useState(0);
+  const [alone, setAlone] = useState(false);
+  const [menus, setMenus] = useState(0);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const [named, setNamed] = useState(false);
+  const page = useMemo(() => ({ Menu: HeadMenu, setNamed }), []);
+  const [rest, setRest] = useState<Rest | null>(null);
+  const [short, setShort] = useState(false);
+  const [folds, setFolds] = useState(false);
+  const [shares, setShares] = useState(false);
+  const [only, setOnly] = useState<readonly string[] | null>(null);
+  return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, tabs, setTabs, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, shares, setShares, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
+}
+
+/** The page is about one thing: this is its name, in the top bar and in the browser's tab. */
+export function PageName({ children, kind, tag = "", up }: { children: string; /** The icon of its header says how its name is read: `kind="database"` for a query. */ kind?: Kind; /** Its state, in one word: "Draft". */ tag?: string; /** The list it is one of, when no tab leads there: "Orders", before "Order 7781". null when nothing is above it. */ up?: Up | null }) {
+  const bar = use(Bar);
+  const [setName, setKind, setTag, setUp] = [bar?.setName, bar?.setKind, bar?.setTag, bar?.setUp];
+  const { label, to, under } = up ?? {};
+  const [underLabel, underTo] = [under?.label, under?.to];
+  const alone = up === null;
+  // Before the first image of the page: the bar never says the name of its list for one image, then its own.
+  useLayoutEffect(() => {
+    setName?.(children);
+    return () => setName?.("");
+  }, [setName, children]);
+  useLayoutEffect(() => {
+    setKind?.(kind);
+    return () => setKind?.(undefined);
+  }, [setKind, kind]);
+  useLayoutEffect(() => {
+    setTag?.(tag);
+    return () => setTag?.("");
+  }, [setTag, tag]);
+  useLayoutEffect(() => {
+    if (alone) setUp?.(null);
+    else if (label && to) setUp?.({ label, to, ...(underLabel && underTo && { under: { label: underLabel, to: underTo } }) });
+    return () => setUp?.(undefined);
+  }, [setUp, alone, label, to, underLabel, underTo]);
+  return null;
+}
+
+/** Under a place, a list of one kind whose name is pressed to go to another kind. `children` are drawn after the place, `name` is what the browser's tab says. */
+export function BarName({ name, children }: { name: string; children: ReactNode }) {
+  const { here, setDrawn, setName } = use(Bar) ?? {};
+  useLayoutEffect(() => {
+    setDrawn?.(true);
+    return () => setDrawn?.(false);
+  }, [setDrawn]);
+  useLayoutEffect(() => {
+    setName?.(name);
+    return () => setName?.("");
+  }, [setName, name]);
+  return here ? createPortal(children, here) : null;
+}
+
+/** A page that can be frozen copies its link itself. */
+export function useOwnLink() {
+  const setShares = use(Bar)?.setShares;
+  useLayoutEffect(() => {
+    setShares?.(true);
+    return () => setShares?.(false);
+  }, [setShares]);
+}
+
+/** The services a page has something to say of, when they are not all of them: the menu of the bar offers no other. */
+export function BarServices({ of }: { /** Undefined while they are not known: then no service is offered. */ of: readonly string[] | undefined }) {
+  const setOnly = use(Bar)?.setOnly;
+  const said = of?.join("\n") ?? "";
+  useLayoutEffect(() => {
+    setOnly?.(said ? said.split("\n") : NO_SERVICE);
+    return () => setOnly?.(null);
+  }, [setOnly, said]);
+  return null;
+}
+const NO_SERVICE: readonly string[] = [];
+
+/** False for the image or two in which another place was pressed and its code comes: the bar has its name already, and what this page put there leaves first. */
+function useIsHere() {
+  const at = useLocation({ select: (location) => whereIs(location.pathname)?.place.to });
+  const [mine] = useState(at);
+  return at === mine;
+}
+
+/** Buttons of this page only, before the ones every page has. */
+export function BarTools({ alone = false, children }: { /** Instead of them: the page is being changed. */ alone?: boolean; children: ReactNode }) {
+  const isHere = useIsHere();
+  const { tools, setOwn, setAlone } = use(Bar) ?? {};
+  useLayoutEffect(() => {
+    if (!alone) return;
+    setAlone?.(true);
+    return () => setAlone?.(false);
+  }, [alone, setAlone]);
+  useLayoutEffect(() => {
+    setOwn?.((own) => own + 1);
+    return () => setOwn?.((own) => own - 1);
+  }, [setOwn]);
+  return tools && isHere ? createPortal(children, tools) : null;
+}
+
+/** The one More menu of a page. Where the bar folds it is the last thing in it, and what no longer fits there is at its end: a page never has two. */
+function OnlyMenu({ children }: { children: ReactNode }) {
+  const { setMenus, end, rest, folds } = use(Bar) ?? {};
+  const isHere = useIsHere();
+  const hasLink = useHasLink();
+  const { custom } = useScope();
+  useLayoutEffect(() => {
+    setMenus?.((menus) => menus + 1);
+    return () => setMenus?.((menus) => menus - 1);
+  }, [setMenus]);
+  if (!folds || !end) return children;
+  return isHere && createPortal(<MenuEnd value={rest && (hasLink || hasRest(rest, custom)) ? <RestItems {...rest} /> : null}>{children}</MenuEnd>, end);
+}
+
+/** The menu of the thing a page is about, from its header. */
+function HeadMenu({ waits, children }: { waits: boolean; children: ReactNode }) {
+  const { folds } = use(Bar) ?? {};
+  // What the bar gave up is known before the thing is.
+  return folds ? <OnlyMenu>{waits ? <Known>{children}</Known> : children}</OnlyMenu> : children;
+}
+const Known = ({ children }: { children: ReactNode }) => (use(MenuEnd) ? <Menu align="end" trigger={<IconButton icon="more" label="More" />}>{null}</Menu> : children);
+
+/** The More menu of a page, inside its BarTools. */
+export const BarMenu = ({ children }: { children: ReactNode }) => <OnlyMenu><Menu align="end" trigger={<IconButton icon="more" label="More" />}>{children}</Menu></OnlyMenu>;
+
+/** The lists of one page that share its filters, right after its title: `<BarTabs><Tabs … /></BarTabs>`. A place with pages of its own has them there already. */
+export function BarTabs({ children }: { children: ReactNode }) {
+  const tabs = use(Bar)?.tabs;
+  const isHere = useIsHere();
+  return tabs && isHere ? createPortal(children, tabs) : null;
+}
+
+export function TopBar({ services: all, setTools, onMenu }: { services: readonly string[]; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
+  const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only } = use(Bar) ?? {};
+  const services = only ?? all;
+  const bar = useRef<HTMLElement>(null);
+  /** A long period or many lists take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the lists to a line of their own. */
+  const fold = useCallback(() => {
+    const row = bar.current;
+    if (!row) return;
+    const is = (name: "short" | "folds", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
+    const { paddingLeft, paddingRight } = getComputedStyle(row);
+    const small = is("short", row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) <= SHORT);
+    is("folds", small);
+    const over = is("folds", small || row.scrollWidth > row.clientWidth);
+    setFolds?.(over);
+    setShort?.(is("short", small || row.scrollWidth > row.clientWidth));
+  }, [setFolds, setShort]);
+  useLayoutEffect(() => {
+    if (!bar.current) return;
+    const room = new ResizeObserver(fold);
+    room.observe(bar.current);
+    return () => room.disconnect();
+  }, [fold]);
+  const path = useLocation({ select: (location) => location.pathname });
+  const hasLink = useHasLink();
+  const page = useMatches({ select: (matches) => matches.at(-1)?.staticData });
+  const at = whereIs(path);
+  const tools = page?.tools ?? NONE;
+  const tabs = at && !at.one && at.place.views ? at.place : null;
+  useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
+  const { custom, from, to, services: chosen } = useScope();
+  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, custom, from, to, chosen]);
+  return (
+    <header ref={bar} className={css.bar} data-short={short ? "" : undefined} data-folds={folds ? "" : undefined} data-tabs={tabs ? "" : undefined} data-list={at && !at.one ? "" : undefined}>
+      <span className={css.menu}><IconButton icon="menu" label="Menu" onClick={onMenu} /></span>
+      <Title at={at} />
+      {at?.one && tag && <Tag tone="quiet">{tag}</Tag>}
+      {tabs && <Tabs key={tabs.to} place={tabs} view={at?.view} short={short} />}
+      <span className={css.page} ref={setTabs} />
+      <span className={css.space} />
+      {hasLink && <span className={css.wide}><CopyLink /></span>}
+      <span className={css.own} ref={setTools} />
+      <Tools tools={alone ? NONE : tools} services={services} tight={Boolean(at?.one) || own > 0} merged={menus > 0} />
+      <span className={css.own} ref={setEnd} />
+    </header>
+  );
+}
+
+function Title({ at }: { at: ReturnType<typeof whereIs> }) {
+  const { name: said, kind, up, drawn, named, setHere } = use(Bar) ?? {};
+  const params = useParams({ strict: false }) as Record<string, string | undefined>;
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const place = at?.place.label ?? (said || "Vigie");
+  const name = drawn ? said : at?.one ? said || nameOf(params, search) : "";
+  useEffect(() => {
+    const words = [name || (at?.view && at.view.label !== "List" ? at.view.label : ""), up === null ? "" : (up?.label ?? place)].filter(Boolean);
+    document.title = `${words.join(" · ")} · Vigie`;
+  }, [name, place, up, at?.view]);
+  if (drawn && at) return <><Crumbs up={[{ label: place, render: <Go to={at.place.to} /> }]} /><span ref={setHere} className={css.here} /></>;
+  if (!name || !at) return <Crumbs>{place}</Crumbs>;
+  if (up === null) return <Crumbs kind={kind}>{name}</Crumbs>;
+  if (up) return <Crumbs up={[...(up.under ? [up.under] : []), up].map(({ label, to }) => ({ label, render: <Go to={to} /> }))} kind={kind} named={named}>{name}</Crumbs>;
+  // The list it is one of, unless that is what the place opens on.
+  const list = at.one && at.view && at.view.to !== at.place.to ? [{ label: at.view.label, render: <Go to={at.view.to} /> }] : [];
+  return <Crumbs up={[{ label: place, render: <Go to={at.place.to} /> }, ...list]} kind={kind} named={named}>{name}</Crumbs>;
+}
+
+/** The lists of a place. Each is a page with its own address, so these are links. */
+function Tabs({ place, view, short }: { place: Place; view: View | undefined; short: boolean | undefined }) {
+  const row = useRef<HTMLElement>(null);
+  // When short, the row slides: the list you are on is never past its edge.
+  useLayoutEffect(() => {
+    const here = row.current?.querySelector<HTMLElement>("[aria-current]");
+    if (here) row.current!.scrollLeft = here.offsetLeft - (row.current!.clientWidth - here.offsetWidth) / 2;
+  }, [view, short]);
+  return (
+    <nav ref={row} className={css.tabs} aria-label={place.label}>
+      {place.views?.map((tab) => <Go key={tab.to} to={tab.to} className={css.tab} aria-current={tab === view ? "page" : undefined}>{tab.label}</Go>)}
+    </nav>
+  );
+}
+
+/** The shortest first. Three of them are on the bar, the others in its menu. */
+const PERIODS = [{ value: "15m", label: "15 min", name: "Last 15 minutes" }, { value: "1h", label: "1 h", name: "Last hour", usual: true }, { value: "6h", label: "6 h", name: "Last 6 hours", usual: true }, { value: "24h", label: "24 h", name: "Last 24 hours", usual: true }, { value: "7d", label: "7 days", name: "Last 7 days" }, { value: "30d", label: "30 days", name: "Last 30 days" }] as const satisfies readonly { value: Length; label: string; name: string; usual?: true }[];
+
+const axisLabel = (at: number, span: number) => (span > 2 * 86_400_000 ? day(at) : clock(at));
+/** An hour alone is one of today. */
+const dayBefore = (at: number, span: number) => (axisLabel(at, span) === day(at) || new Date(at).toDateString() === new Date().toDateString() ? "" : `${day(at)} `);
+const isOneDay = (from: number, to: number) => new Date(from).toDateString() === new Date(to).toDateString();
+/** Across a midnight both days are said, or a whole day reads "19:02 to 19:02". */
+function spanSaid(from: number, to: number) {
+  const span = to - from;
+  const sameDay = isOneDay(from, to);
+  const end = `${sameDay || axisLabel(to, span) === day(to) ? "" : `${day(to)} `}${axisLabel(to, span)}`;
+  const start = `${sameDay || axisLabel(from, span) === day(from) ? dayBefore(from, span) : `${day(from)} `}${axisLabel(from, span)}`;
+  return `${start} to ${end}`;
+}
+const chosenOf = (services: string) => (services ? services.split(",") : []);
+const hasRest = ({ tools, services }: Rest, custom: boolean) => tools.some((tool) => tool === "live" || (tool === "period" && custom) || (tool === "services" && services.length > 1));
+
+/** Every page about one thing can be sent to someone. A new one is not there yet. */
+function useHasLink() {
+  const path = useLocation({ select: (location) => location.pathname });
+  const { shares = false, alone = false, name, drawn } = use(Bar) ?? {};
+  // It comes with the page, which says its name, and not with the press: for an image it would stand among the tools of the page before, then slide.
+  return !shares && !alone && Boolean(name) && !drawn && Boolean(whereIs(path)?.one) && !/\/(new|connect)$/.test(path);
+}
+function CopyLink() {
+  const [said, copy] = useCopied();
+  return <Button onClick={() => copy(location.href)}>{said || "Copy link"}</Button>;
+}
+
+/** What the bar has no room for, in a menu. */
+function RestItems({ tools, services }: Rest) {
+  const hasLink = useHasLink();
+  const scope = useScope();
+  const set = useSetScope();
+  const step = useStep();
+  const chosen = chosenOf(scope.services);
+  const has = (tool: Tool) => tools.includes(tool);
+  const some = chosen.length > 0 || (has("services") && services.length > 1);
+  return (
+    <>
+      {hasLink && <MenuItem onSelect={() => copyText(location.href)}>Copy link</MenuItem>}
+      {has("period") && scope.custom && <MenuItem onSelect={() => step({ from: undefined, to: undefined })}>Reset zoom</MenuItem>}
+      {has("live") && <MenuCheck on={scope.live} onChange={(on) => set({ live: on || undefined })}>Live</MenuCheck>}
+      {some && <>{has("live") && <MenuLine />}<ServiceItems services={services} /></>}
+    </>
+  );
+}
+
+function ServiceItems({ services }: { services: readonly string[] }) {
+  const scope = useScope();
+  const step = useStep();
+  const chosen = chosenOf(scope.services);
+  const pick = (service: string, on: boolean) => step({ svc: (on ? [...chosen, service] : chosen.filter((one) => one !== service)).join(",") || undefined });
+  return (
+    <>
+      {services.map((service) => <MenuCheck key={service} on={chosen.includes(service)} onChange={(on) => pick(service, on)}>{service}</MenuCheck>)}
+      {chosen.length > 0 && <><MenuLine /><MenuItem onSelect={() => step({ svc: undefined })}>All services</MenuItem></>}
+    </>
+  );
+}
+
+function Tools({ tools, services, tight, merged }: Rest & { /** On a phone the name of the page, or what it adds to the bar, needs the room. */ tight: boolean; /** The page's own menu has the rest. */ merged: boolean }) {
+  const scope = useScope();
+  const step = useStep();
+  const set = useSetScope();
+  const chosen = chosenOf(scope.services);
+  const has = (tool: Tool) => tools.includes(tool);
+  // A page that does not offer the choice still says when one is on: it came with the link.
+  const some = chosen.length > 0 || (has("services") && services.length > 1);
+  const live = (on: boolean) => set({ live: on || undefined });
+  // Another set of tools is another bar: nothing slides to the place of what is not there.
+  const beside = has("period") ? "period" : "alone";
+  return (
+    <>
+      {some && <span key={`services ${beside}`} className={css.wide}><Menu trigger={<Button caret>{chosen.length === 0 ? "All services" : chosen.length > 1 ? times(chosen.length, "service") : chosen[0]}</Button>}><ServiceItems services={services} /></Menu></span>}
+      {/* Before the period, which stays where it is from a page to the next, live or not. */}
+      {has("live") && <span key={`live ${beside}`} className={css.wide}><Button icon={scope.live ? "pause" : "play"} aria-pressed={scope.live} onClick={() => live(!scope.live)}>Live</Button></span>}
+      {has("period") && scope.custom && <span className={css.wide}><Button kind="quiet" onClick={() => step({ from: undefined, to: undefined })}>Reset zoom</Button></span>}
+      {has("period") && (
+        <Range
+          compact={tight || scope.custom}
+          options={PERIODS}
+          value={scope.custom ? null : (scope.range as Length)}
+          custom={scope.custom ? spanSaid(scope.from, scope.to) : undefined}
+          days={scope.custom && !isOneDay(scope.from, scope.to) ? days(scope.from, scope.to) : undefined}
+          onChange={(range) => { if (range in RANGES) rememberRange(range); step({ range, from: undefined, to: undefined }); }}
+        />
+      )}
+      {!merged && (chosen.length > 0 || hasRest({ tools, services }, scope.custom)) && <span className={css.narrow}><Menu align="end" trigger={<IconButton icon="more" label="More" />}><RestItems {...{ tools, services }} /></Menu></span>}
+    </>
+  );
+}

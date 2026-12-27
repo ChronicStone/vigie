@@ -1,0 +1,8 @@
+.name { display: inline-flex; align-items: center; gap: var(--k-beside); min-width: 0; max-width: 100%; color: inherit; font-weight: inherit; text-decoration: none; vertical-align: middle; }
+.name > :last-child { min-width: 0; }
+.words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name[data-link]:focus-visible { border-radius: var(--k-radius-key); outline: 2px solid var(--k-focus); outline-offset: 1px; }
+@media (hover: hover) { .name[data-link]:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.with { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+.with > .name { flex: 0 1 auto; }
+.with > :not(.name) { flex: none; }

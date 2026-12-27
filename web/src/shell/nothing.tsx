@@ -1,0 +1,73 @@
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import type { Part } from "@server/api/last.ts";
+import { lastOfFn } from "@web/fns/last.ts";
+import { askAgain, useFn } from "@web/lib/api.ts";
+import { clock } from "@web/lib/clock.ts";
+import { Go, useStep } from "@web/lib/go.tsx";
+import * as say from "@web/lib/say.ts";
+import { envLabel, useScope } from "@web/lib/scope.ts";
+import { Button, ButtonLink, CopyLine, Empty, type Kind, type Shape } from "../kit/index.ts";
+
+const [HALF, DAY] = [30 * 60_000, 86_400_000];
+const since = (at: number, now = Date.now()) => (now - at > DAY && now - at < 6 * DAY ? `${say.weekday(at)} ${say.clock(at)}` : say.at(at, "full", now));
+
+/** When each page was last asked again because of what came meanwhile. */
+const ASKED = new Map<string, number>();
+const PATIENCE = 15_000;
+/**
+ * The page found nothing, and the last one stands in its period: it came while the page was looking. So everything is asked once more,
+ * and this is true until it is answered. When there is nothing still, what came is of another kind than what the page shows.
+ */
+function useCameMeanwhile(page: string, came: boolean, custom: boolean) {
+  const client = useQueryClient();
+  const isFetching = useIsFetching() > 0;
+  const [asks, setAsks] = useState(false);
+  useLayoutEffect(() => {
+    if (!came || Date.now() - (ASKED.get(page) ?? 0) < PATIENCE) return;
+    ASKED.set(page, Date.now());
+    setAsks(true);
+    // A period that ends now goes on to now. One with an end of its own is asked as it is.
+    if (custom) void askAgain(client);
+    else clock.acted();
+  }, [client, page, came, custom]);
+  useEffect(() => {
+    if (!asks || isFetching) return;
+    const answered = setTimeout(() => setAsks(false), 200);
+    return () => clearTimeout(answered);
+  }, [asks, isFetching]);
+  return asks;
+}
+
+/**
+ * A page with nothing on it says which nothing it is, and has the one button for it: they never came, so here is how to have some;
+ * they came before this period, so here is when; none from the services that are chosen. A filter of the page's own is the page's to clear.
+ */
+export function Nothing({ one, part, entity, kind, code, calm, shape, waiting = null }: { /** What there is none of: "query". Left out, there is nothing at all. */ one?: string; part: Part; /** Which kind of thing. */ entity?: string; kind: Kind; /** The line that sends them, for an app that is connected already. */ code?: string; /** Things came and none is one of these: "No open issue". */ calm?: string; /** The page to come, when no table draws it. */ shape?: Shape; /** The page as it waited: it stays until it is known which nothing it is, then still, behind what is said. */ waiting?: ReactNode }) {
+  const { env, services, from, to, custom, params } = useScope();
+  const step = useStep();
+  const asked = useFn(lastOfFn, { ...params, part, entity }, { enabled: !services, refetchInterval: false });
+  const last = asked.data?.last ?? 0;
+  const isHere = last >= from && (!custom || last <= to);
+  const asksAgain = useCameMeanwhile(`${env} ${part} ${entity ?? ""}`, isHere && !calm && !services, custom);
+  const said = { kind, shape, behind: waiting };
+  const none = one ? `No ${one}` : "Nothing";
+  if (services) {
+    const chosen = services.split(",");
+    return <Empty {...said} action={<Button onClick={() => step({ svc: undefined })}>All services</Button>}>{`${none} from ${chosen.length > 1 ? `these ${chosen.length} services` : chosen[0]}`}</Empty>;
+  }
+  if (asked.isPending || asksAgain) return waiting;
+  if (!asked.data) return <Empty {...said}>{`${none} in this period`}</Empty>;
+  const { sends } = asked.data;
+  if (calm && last >= from) return <Empty {...said}>{calm}</Empty>;
+  if (calm && last) return <Empty {...said} note={`Nothing came since ${since(last)}`}>{calm}</Empty>;
+  if (isHere) return <Empty {...said}>{`${none} in this period`}</Empty>;
+  if (last) return <Empty {...said} note={`Last one ${since(last)}`} action={<Button onClick={() => step({ range: undefined, from: last - HALF, to: last + HALF })}>{`Go to ${since(last)}`}</Button>}>{`${none} in this period`}</Empty>;
+  return <Empty {...said} action={sends && code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} from ${envLabel(env)} yet`}</Empty>;
+}
+
+/** An app sends "order.id" by setting it where it works. */
+export const setting = (field: string) => {
+  const [of, id] = field.split(".");
+  return `log.set({ ${of}: { ${id}: ${of}.${id} } })`;
+};

@@ -1,30 +1,33 @@
-# Two stages: the build tools never reach the running image.
-ARG BUN_IMAGE=oven/bun:1.4.2-alpine
-FROM ${BUN_IMAGE} AS build
+# The build compiles Vigie to one executable. The image that runs holds that file and no Bun.
+# Your definitions are mounted on /app/definitions. The demo ones inside the executable load only with `vigie --seed`.
+# The executable only runs on the platform that built it: build each architecture on its own machine (or under emulation).
+FROM oven/bun:1.5.0-alpine AS build
 WORKDIR /app
-COPY package.json bun.lock tsconfig.json vite.config.ts ./
-RUN bun install --frozen-lockfile
-COPY sdk sdk
-COPY server server
-COPY web web
-COPY definitions definitions
-RUN bun run build
-RUN find dist/client -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -k9 {} \;
-RUN rm -rf node_modules && bun install --frozen-lockfile --production
-
-FROM ${BUN_IMAGE}
-WORKDIR /app
-ENV NODE_ENV=production VIGIE_MODE=server VIGIE_DATA_DIR=/data VIGIE_HOST=0.0.0.0
-COPY --from=build /app/node_modules node_modules
-COPY --from=build /app/dist dist
-COPY package.json tsconfig.json ./
+COPY package.json bun.lock bunfig.toml ./
+# bun install checks every workspace against the lockfile, even the ones it does not install.
+COPY packages/sdk/package.json packages/sdk/
+COPY packages/adonis/package.json packages/adonis/
+COPY packages/nestjs/package.json packages/nestjs/
+RUN bun install --frozen-lockfile --ignore-scripts --filter ./
+COPY tsconfig.json vite.config.ts THIRD_PARTY_NOTICES.md ./
+COPY scripts scripts
+COPY deploy/clickhouse deploy/clickhouse
 COPY sdk sdk
 COPY server server
 COPY cli cli
+COPY web web
 COPY definitions definitions
-RUN mkdir -p /data && chown -R bun:bun /data
-USER bun
+COPY demo/shop/vigie demo/shop/vigie
+RUN bun run build && bun run build:binary
+
+FROM alpine:3.23
+RUN apk add --no-cache libstdc++ && addgroup -S -g 1000 vigie && adduser -S -u 1000 -G vigie vigie && mkdir -p /data /app/definitions && chown vigie:vigie /data
+WORKDIR /app
+ENV NODE_ENV=production VIGIE_MODE=server VIGIE_DATA_DIR=/data VIGIE_HOST=0.0.0.0 VIGIE_DEFINITIONS=/app/definitions
+COPY --from=build /app/dist/vigie /usr/local/bin/vigie
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
+USER vigie
 EXPOSE 4310 4318
 VOLUME /data
-HEALTHCHECK --interval=20s --timeout=4s --start-period=30s --retries=3 CMD ["bun", "-e", "const r = await fetch('http://127.0.0.1:4310/health'); process.exit(r.ok ? 0 : 1)"]
-CMD ["bun", "server/index.ts"]
+HEALTHCHECK --interval=20s --timeout=4s --start-period=5m --retries=3 CMD ["vigie", "health"]
+CMD ["vigie", "start"]

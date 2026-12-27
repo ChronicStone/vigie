@@ -3,8 +3,8 @@ import { compare, flattenRows, tileChecks } from "../../server/parity.ts";
 
 process.env.VIGIE_DATA_DIR ??= `/tmp/vigie-unit-${process.pid}`;
 const { inQuietHours, sigmaLine } = await import("../../server/alerts.ts");
-const { checkMonitorUrl } = await import("../../server/api/uptime.ts");
-const { isSecretColumn, SECRET_COLUMN } = await import("../../server/lib/appdb.ts");
+const { checkMonitorUrl } = await import("../../server/lib/checked-url.ts");
+const { isSecretColumn, NOT_SECRET, SECRET_COLUMN } = await import("../../server/lib/appdb.ts");
 
 const at = (time: string) => new Date(`2026-11-04T${time}:00Z`).getTime();
 
@@ -83,7 +83,12 @@ test("webhooks are signed like the Standard Webhooks test vector", async () => {
   expect(headers["webhook-signature"]).toBe("v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=");
 });
 
+test("and like GitHub's test vector, for the programs that check the body alone", async () => {
+  const { webhookHeaders } = await import("../../server/alerts.ts");
+  expect(webhookHeaders("It's a Secret to Everybody", "Hello, World!", "msg_1")["x-vigie-signature-256"]).toBe("sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17");
+});
+
 test("the role and Vigie hide the same credentials", async () => {
   const role = await Bun.file(new URL("../../deploy/app-readonly.sql", import.meta.url)).text();
-  expect(role).toContain(`column_name ~* '${SECRET_COLUMN.source}'`);
+  for (const { source } of [SECRET_COLUMN, NOT_SECRET]) expect(role).toContain(`:= '${source}';`);
 });

@@ -18,8 +18,8 @@ const same = (name: string, limit: number, key: string, table: "logs" | "traces"
 };
 
 const attr = (key: string) => `LogAttributes['${key}']`;
-const REQUEST = `ServiceName = 'acme-api' AND ${attr("method")} != ''`;
-const TASK = `ServiceName = 'acme-worker' AND ${attr("task.id")} != ''`;
+const REQUEST = `ServiceName = 'shop-api' AND ${attr("method")} != ''`;
+const TASK = `ServiceName = 'shop-worker' AND ${attr("task.id")} != ''`;
 const ROUTE = `concat(${attr("method")}, ' ', if(${attr("route.pattern")} != '', ${attr("route.pattern")}, '(no route)'))`;
 
 /**
@@ -32,8 +32,8 @@ export const PARITY_CHECKS: ParityCheck[] = [
   same("Gauge points per service", COUNT_LIMIT, "ServiceName", "gauge"),
   same("Requests by route", TILE_LIMIT, ROUTE, "logs", REQUEST),
   same("Server errors by route", TILE_LIMIT, ROUTE, "logs", `${REQUEST} AND toUInt16OrZero(${attr("status")}) >= 500`),
-  same("Task attempts by kind", TILE_LIMIT, attr("task.kind"), "logs", TASK),
-  same("Failed attempts by kind", TILE_LIMIT, attr("task.kind"), "logs", `${TASK} AND ${attr("outcome")} = 'failed'`),
+  same("Tries by job", TILE_LIMIT, attr("task.kind"), "logs", TASK),
+  same("Failed tries by job", TILE_LIMIT, attr("task.kind"), "logs", `${TASK} AND ${attr("outcome")} = 'failed'`),
   same("Error events by service", TILE_LIMIT, "ServiceName", "logs", "lower(SeverityText) IN ('error', 'fatal')"),
 ];
 
@@ -108,7 +108,7 @@ function aggregate(item: Series, time: string) {
 /** A saved tile becomes one query per series. The same expressions run on both sides; only table names differ. */
 export function tileChecks(dashboard: DashboardSpec): ParityCheck[] {
   const checks: ParityCheck[] = [];
-  for (const { key, name, config } of dashboard.rows.flat()) {
+  for (const { name, config } of dashboard.rows.flat()) {
     const label = `${dashboard.name.replace(/^.*·\s*/, "")} / ${name}`;
     if (config.displayType === "markdown") continue;
     if (config.configType === "sql" && config.sqlTemplate) {

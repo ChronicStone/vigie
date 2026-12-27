@@ -1,4 +1,4 @@
-import { defineLogRenderer, ui } from "@vigiejs/sdk";
+import { defineLogRenderer, ui } from "@vigiejs/sdk/v1";
 
 export const parcelo = defineLogRenderer({
   id: "parcelo",

@@ -1,0 +1,23 @@
+import { useRender } from "@base-ui/react/use-render";
+import type { ReactElement } from "react";
+import { Read } from "./ident.tsx";
+import { asOf } from "./names.ts";
+import type { Kind } from "./pixel.tsx";
+import css from "./crumbs.module.css";
+
+export interface Crumb { label: string; /** The router's link. */ render: ReactElement }
+
+/** Where you are: the page's title, and the way up to what it belongs to. */
+export function Crumbs({ up = [], kind, named, children }: { up?: readonly Crumb[]; /** The page says its name itself and it is on the screen: a phone says here where back leads instead. */ named?: boolean; /** What it is, when its name alone does not say how to read it: a query, a release. */ kind?: Kind; /** Left out when the page draws its name itself, right after. */ children?: string }) {
+  return (
+    <nav className={css.crumbs} data-named={named || undefined} aria-label="Where you are">
+      {up.map((crumb) => <Up key={crumb.label} {...crumb} />)}
+      {children !== undefined && <h1 key={children} className={css.here} title={children}><Read as={asOf(kind)}>{children}</Read></h1>}
+    </nav>
+  );
+}
+
+function Up({ label, render }: Crumb) {
+  const link = useRender({ render, props: { className: css.up, children: <Read>{label}</Read> } });
+  return <>{link}<span className={css.slash} aria-hidden="true">/</span></>;
+}

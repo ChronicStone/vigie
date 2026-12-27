@@ -1,0 +1,24 @@
+<clickhouse>
+  <!-- Who Vigie reads with: its tables and what the store says of them, and nothing else. No writing, no other database, no file, no address. start.sh puts it in place when CLICKHOUSE_READER names it. -->
+  <users>
+    <vigie_reader>
+      <password from_env="CLICKHOUSE_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT SELECT ON vigie.*</query>
+        <query>GRANT SELECT ON system.one</query>
+        <query>GRANT SELECT ON system.tables</query>
+        <query>GRANT SELECT ON system.columns</query>
+        <query>GRANT SELECT ON system.databases</query>
+        <query>GRANT SELECT ON system.parts</query>
+        <query>GRANT SELECT ON system.disks</query>
+        <query>GRANT SELECT ON system.metrics</query>
+        <query>GRANT SELECT ON system.mutations</query>
+        <query>GRANT SELECT ON system.data_skipping_indices</query>
+        <query>GRANT SELECT ON system.server_settings</query>
+      </grants>
+    </vigie_reader>
+  </users>
+</clickhouse>

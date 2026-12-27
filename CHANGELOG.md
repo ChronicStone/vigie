@@ -1,0 +1,99 @@
+# Changes
+
+## 2.0.0, 27 December 2026
+
+Every screen is new, and so is the way to write definitions. Your data, accounts, keys and V1 definitions carry over. So do the charts and alerts that name something of them: they keep their figures and their past once you move those definitions to your app, and `vigie apply` lists them.
+
+**Coming from version 1:** [try the upgrade on a copy](https://vigie.chronicstone.dev/docs/upgrade/preflight) while your server runs, then [upgrade](https://vigie.chronicstone.dev/docs/upgrade/upgrade). There is a [way back](https://vigie.chronicstone.dev/docs/upgrade/rollback).
+
+### What you may have to change
+
+- **Agents.** About a hundred MCP tools became [eleven](https://vigie.chronicstone.dev/docs/reference/mcp). Instructions that name an old tool need [the new name](https://vigie.chronicstone.dev/docs/upgrade/names).
+- **Alerts, with `VIGIE_ENVS` in your own order.** They watch the first environment of the list, and no longer always `PRD`. To name another, set `VIGIE_ALERT_ENV`.
+- **Pages without a server that sends.** Anyone can read the key of a page, so a page no longer makes a release by itself. [Declare it from your CI](https://vigie.chronicstone.dev/docs/install/deployments). Its metrics are now under `page.`.
+- **Commands in the container.** `bun cli/vigie.ts backup` is now `vigie backup`. The server is one executable.
+- **Words.** A task is a job, a process is a flow, a problem is an issue, and monitors, objectives and rules are alerts. Old names still answer: [the list](https://vigie.chronicstone.dev/docs/upgrade/names).
+- **Names of people.** Seeing them is a right of its own. People who had access keep it; for someone new, it depends on the role you give.
+- **`VIGIE_TRUSTED_PROXIES`, behind a proxy of your own.** Name it there, or everyone who signs in shares one limit of tries. The Caddy of `deploy/install.sh` is known by itself.
+- **What pages send.** Their key is public, so they have a share of their own: 12 MB as rows for each request, 20 new issues a minute, times from two days back to five minutes ahead. Past it they are told to wait, and what your servers send is taken. [The limits](https://vigie.chronicstone.dev/docs/reference/otlp#limits).
+- **The same error in a page and in a server, under two names, is two issues.** A page can no longer change the issue of a server, nor bring it back.
+- **Large batches.** One request holds 16 MB, unpacked. Past it the answer is a `413` that says so. The packages of Vigie cut what they send by themselves, and an exporter of OpenTelemetry stays far below unless its batches were made larger.
+- **An agent that starts for the errors of a page.** Its trigger must name the service of that page: anyone can send errors as a page. Channels are told as before.
+
+### What you need not change
+
+- **Definitions.** `defineAlert` and the others work through all of version 2, from the same folder. `vigie upgrade` writes them the new way when you want.
+- **Apps.** What `@vigiejs/adonis` and `@vigiejs/nestjs` 0.1 send is read as before. With 2.0 every function you call is still there, and jobs of `@adonisjs/queue` and BullMQ are seen without a line of code.
+- **Keys, roles and links.** Every key works, everyone keeps the rights they had, and old links open the page that took over.
+
+From here on, Vigie and its packages have one number: use the same everywhere.
+
+### Follow one thing
+
+- An order, a customer or any id has a page: its requests, its runs, what it waits for.
+- A flow says who waits at each step, who is late and who is stuck.
+- A blocked queue comes first, with what blocks it and how many wait behind.
+- Drag over slow traces to see what they share against all the others.
+- A new issue, one that came back or an alert can tell a channel or [start your agent](https://vigie.chronicstone.dev/docs/react/triggers): T3 Code, Claude Code or any address. What an alert tells today is kept.
+- An issue gives its cause, who it touches, the release it came with, and proof when a fix holds.
+
+### See what people see
+
+- `@vigiejs/web`, one line in `vite.config`, `nuxt.config` or `next.config`: page views by route, vitals with the element responsible, errors in your own files, clicks that do nothing, and one trace from a button to the database.
+- **Web** says who visits your site: visits and views, where they came from, their country and device, what they saw, where they stopped, and how many reached the end of your flow. Open a visit and read it page by page, with each press, what it called and what broke. No cookie, no address kept, nobody known the day after.
+- What a server did to make a page: loaders by name, render, first byte, stream, and where the browser disagreed.
+- Source maps for servers too, and one that arrives late still puts the issue right.
+
+### Write it in your app
+
+- `npx @vigiejs/cli init` finds your apps, whatever they are made with, and connects them with one yes in the browser. `npx @vigiejs/cli deploy` is the one line of your CI: the release, your definitions, the source maps.
+- `node --import @vigiejs/sdk/register` follows Express, Hono, Fastify, `Bun.serve` and any other server on Node.js or Bun.
+- One file, `vigie.ts`, names what Vigie already sees: jobs, routes, pages, calls and errors, by your own classes and routes.
+- A flow follows an order through its steps and says who is stuck, or a visit and says how many reach the end.
+- An alert reads as a sentence. The same one keeps a share over a month, sets a limit inside each request, divides one metric by another, or asks for an address every minute.
+- An alert knows when Vigie itself could not hear. After a stop it says "Not known" and tells nobody, where version 1 said that a job was late or that an error was over.
+- Events with a type, for what only your code knows. The same package works in a server, a worker and a page.
+- The customer is said once, and every request, job and event has it.
+- `vigie check` tries it on what your app really sent. `vigie apply` uses it without a restart, and keeps every version.
+- `vigie` on your machine follows your file: save it, and the open page changes.
+- `vigie upgrade` writes your definitions of version 1 this way, and `vigie export` the alerts made on the pages.
+- Buttons run in your app, through a signed call. Vigie never holds your code or its secrets.
+
+### Compose a dashboard
+
+- Drag a metric onto the board, and the others make room. Pull any line, a corner or the bottom of a row. Everything has a key, and one step back.
+- What you change is a draft that only you see, on every computer you use. Save stands on what somebody else saved meanwhile, and every save is a version you can go back to.
+- An agent drafts with you: it reads the numbers of its own charts, each thing it does shows at once on a row of its own, and one arrow takes it back.
+- A question you ask often becomes a metric, for every chart and for agents. When your code names the same one, you see both and choose.
+- What OpenTelemetry sends has a name you would say, "Database connections", and its own still finds it. Split by release, the newest one stands out.
+- A phone has its own order. A dashboard goes to another project, or to a file and back.
+
+### Who may do what
+
+- Projects, roles and rights, for all environments or some.
+- Sign-in through your company or your app, two-factor that an owner can turn off for whoever lost their phone, invitations, and an audit log of every change and refusal.
+- Ten wrong passwords close an account to whoever guesses, from as many addresses as they like, and not to the browser its owner uses.
+- Agents sign in as the person who uses them, and ask before they change something.
+
+### What comes in
+
+- An app that only sends OpenTelemetry traces has its requests, routes, issues and jobs, [without a line of code](https://vigie.chronicstone.dev/docs/install/otlp).
+- The outbox of `adonis-outbox` and `@nestjs/outbox`, [without a line of code](https://vigie.chronicstone.dev/docs/install/outbox): its messages are runs like the others, with their tries, schedules, switches, what they sent, and what came twice. When the app allows it, they are queued again, cancelled or turned off [from Vigie](https://vigie.chronicstone.dev/docs/install/outbox#act-on-a-job).
+- An app that has OpenTelemetry, Sentry or Datadog already keeps them: Vigie [stands beside](https://vigie.chronicstone.dev/docs/install/beside), whichever starts first.
+- Events wait on disk when ClickHouse is away, and go in when it is back.
+- JSON lines, the Sentry SDK, heartbeats for cron jobs, release markers and source maps, besides OpenTelemetry.
+- Secrets are masked in text as well as in fields.
+
+### On a server
+
+- **1 GB of memory and one processor are enough** for 10 million events a month. Vigie looks at the machine at each start and takes what fits. [What to expect](https://vigie.chronicstone.dev/docs/run/small).
+- **ClickHouse lets go of memory after a burst.** It kept what it had merged for eight minutes, and could end up refusing everything.
+- **ClickHouse writes only what goes wrong in its own log.** It took up to 11 GB of disk.
+
+## 0.1.1
+
+- The types of a task's outcome are the same whatever sent them.
+
+## 0.1.0
+
+- First release.

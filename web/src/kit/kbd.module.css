@@ -1,0 +1,20 @@
+.key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--k-key);
+  min-width: var(--k-key);
+  padding: 0 4px;
+  border-radius: var(--k-radius-key);
+  background: var(--k-raised);
+  box-shadow: inset 0 0 0 1px var(--k-raised-ring);
+  color: var(--k-text-2);
+  font: var(--k-weight-strong) var(--k-text-key) / var(--k-key) var(--k-sans);
+  white-space: pre;
+}
+
+/* Nobody presses R on a phone. */
+@media (pointer: coarse), (max-width: 600px) {
+  .key { display: none; }
+}

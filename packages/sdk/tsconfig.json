@@ -1,14 +1,33 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "ESNext.Disposable",
+      "DOM"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "rootDir": "../../sdk",
     "outDir": "build",
     "declaration": true,
+    "rewriteRelativeImportExtensions": true,
     "strict": true,
     "skipLibCheck": true,
-    "types": []
+    "types": [
+      "node"
+    ],
+    "sourceMap": false
   },
-  "files": ["../../sdk/index.ts"]
+  "files": [
+    "../../sdk/index.ts",
+    "../../sdk/client.ts",
+    "../../sdk/runtime.ts",
+    "../../sdk/ambient.page.ts",
+    "../../sdk/app.ts",
+    "../../sdk/setup.ts",
+    "../../sdk/register.ts",
+    "../../sdk/spans.ts",
+    "../../sdk/v1.ts"
+  ]
 }

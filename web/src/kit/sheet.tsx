@@ -1,0 +1,144 @@
+import { useRender } from "@base-ui/react/use-render";
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Hushed } from "./hushed.tsx";
+import { Line, nameIn, Read } from "./ident.tsx";
+import { asOf, type NameOf } from "./names.ts";
+import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
+import { useNarrow } from "./media.ts";
+import { Page } from "./page-head.ts";
+import { Place } from "./place.ts";
+import { Hole, keepTime, lastTime, onPage, useSameRoom } from "./arrive.tsx";
+import css from "./sheet.module.css";
+import { withUnit } from "./unit.tsx";
+
+export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
+
+/** The page: one ruled sheet of 12 columns. Blocks touch, share their lines, and a small cross marks where lines meet. A block never holds another. */
+export function Sheet({ children }: { children: ReactNode }) {
+  return <div className={css.sheet}>{children}</div>;
+}
+
+const Aside = createContext<HTMLElement | null>(null);
+/** The right side of the header, where a chart puts its legend. null outside a block. */
+export const useBlockAside = () => use(Aside);
+
+export interface BlockProps {
+  /** Its width on the sheet, out of 12. In a rail it is left out. */
+  span?: Span;
+  /** What it is about: the shape of its icon. */
+  kind?: Kind;
+  /** It is wrong now: a tinted header, and its icon, its tag and its curve in the red. Never for a slow or a late thing: say it with a word. */
+  tone?: "bad";
+  /** A name of one to three words. Never a sentence. */
+  title: ReactNode;
+  /** `<Tabs>` drawn in place of the name, for two to five lists in one block. The title is then only said. */
+  tabs?: ReactNode;
+  /** The page of the thing it names: `<Link to="/queue">`. */
+  link?: ReactElement;
+  /** `<Tag>Blocked 41 min</Tag>` */
+  tag?: ReactNode;
+  /** A count or a short fact, muted. */
+  meta?: ReactNode;
+  /** Its `meta` is a name as long as the title: on a phone it has the line under it, and the buttons stay beside the title. */
+  under?: boolean;
+  /** On the right: buttons, a Segmented, a Field. */
+  actions?: ReactNode;
+  /** The menu of what it shows, on the last edge: seen when the block is under the pointer, always under a finger. */
+  more?: ReactNode;
+  /** Under what it shows, for the buttons that solve it. A <StepArea> stays on the bottom edge, below them. */
+  footer?: ReactNode;
+  /** A line above the footer, when what is over it scrolls or is a list. */
+  ruled?: boolean;
+  /** Goes first on a phone, for what needs a person. */
+  first?: boolean;
+  /** A list whose names would be cut in a third: on a tablet it has the whole line. */
+  names?: boolean;
+  /** Its title is a sentence somebody wrote, to be answered: it takes a second line before it is cut. */
+  asks?: boolean;
+  children?: ReactNode;
+}
+
+/** One part of the sheet or of a rail: a header that names it, then its content, drawings to the edges. */
+export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, actions, more, footer, ruled, first, names, asks, children }: BlockProps) {
+  const [aside, setAside] = useState<HTMLElement | null>(null);
+  const [ends, setEnds] = useState<HTMLElement | null>(null);
+  const named = typeof title === "string" ? title : undefined;
+  useSameRoom(aside, named, `aside of ${kind}`);
+  useSameRoom(ends, named, `actions of ${kind}`);
+  const bad = tone === "bad";
+  const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
+  return (
+    <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
+      <header className={css.head}>
+        {kind && <PixelIcon kind={kind} head bad={bad} />}
+        {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
+        {tag}
+        {meta !== undefined && <span className={css.meta}>{nameIn(meta)}</span>}
+        <span ref={setAside} className={css.aside} data-aside="" />
+        {actions && <span ref={setEnds} className={css.actions}>{actions}</span>}
+        {more && <Hushed>{more}</Hushed>}
+      </header>
+      <Place value="block"><Aside value={aside}>{children}</Aside></Place>
+      {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
+    </section>
+  );
+}
+
+function Named({ link, children }: { link: ReactElement; children: ReactNode }) {
+  return useRender({ render: link, props: { className: css.link, children } });
+}
+
+/** The figure a block opens on: how much, of what, and since when or against what. Without a value it waits for it, and says no more: its words stand after a figure whose length is not known. */
+export function Measure({ value, unit, label, aside }: { value?: ReactNode; unit?: string; label?: ReactNode; aside?: ReactNode }) {
+  if (value === undefined) return <p data-piece="measure" className={css.measure} data-wait=""><b><Hole w={72} as="figure" /></b></p>;
+  return <p data-piece="measure" className={css.measure}><b>{withUnit(value, unit)}</b>{label && <span>{label}</span>}{aside && <i>{aside}</i>}</p>;
+}
+
+/** Words or controls inside a block, on its margins. Text alone, never a drawing or a table: those go to the edges. */
+export function Pad({ of, children }: { /** What its words are, when their length is known only with the answer: without them it waits with as many lines as the last time. */ of?: string; children?: ReactNode }) {
+  const place = useRef<HTMLDivElement>(null);
+  const isHere = Boolean(children);
+  useEffect(() => {
+    if (!of || !isHere) return;
+    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(place.current!);
+    keepTime(`words ${of}`, Math.max(1, Math.round((place.current!.offsetHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)) / parseFloat(lineHeight))));
+  });
+  const lines = of && !isHere ? (lastTime(`words ${of}`) ?? 1) : 0;
+  return <div ref={place} className={css.pad}>{lines ? Array.from({ length: lines }, (_, i) => <p key={i}><Hole w={i + 1 < lines ? "92%" : "56%"} /></p>) : children}</div>;
+}
+
+/** The top of a page about one thing: what it is, its state, who has it, what can be done. Its name is never cut: it takes a second line, and what is said of it goes under. */
+export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, owner, menu, actions, children }: { kind: Kind; /** How its name is read, when its icon says something else: "text" for words. */ as?: NameOf; tone?: "bad"; /** Left out while it is not known. What waits with it is given as a <Hole>: `tag={<Hole w={90} />}`, `actions={<Hole w={96} as="control" />}`. */ name?: string; /** The name is an id, a route, a path. */ mono?: boolean; tag?: ReactNode; /** An Avatar and a name. */ owner?: ReactNode; /** Its More menu: "waits" while what it offers is not known. On a small screen it stands at the end of the top bar, never alone under the name. */ menu?: ReactNode; /** What is done with it, as buttons with words. */ actions?: ReactNode; /** After the tag, muted: "worker-2, since 14:02". */ children?: ReactNode }) {
+  const called = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState<HTMLElement | null>(null);
+  useSameRoom(ends, name, `actions of the ${kind}`);
+  const wide = onPage(`name of the ${kind}`);
+  const page = use(Page);
+  const narrow = useNarrow();
+  useLayoutEffect(() => {
+    if (!page || !narrow) return;
+    page.setNamed(true);
+    const seen = new IntersectionObserver(([entry]) => page.setNamed(entry!.isIntersecting));
+    seen.observe(called.current!);
+    return () => { seen.disconnect(); page.setNamed(false); };
+  }, [page, narrow]);
+  const more = menu === "waits" ? <Hole w="var(--k-control)" as="control" /> : menu;
+  // A long name takes two lines, and what is under the header must not move when it comes.
+  useEffect(() => { if (name !== undefined) { keepTime(`object ${kind}`, called.current!.offsetHeight); keepTime(wide, called.current!.firstElementChild!.clientWidth); } });
+  return (
+    <header data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
+      <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />
+      <div ref={called} className={css.called} style={name === undefined ? { minHeight: lastTime(`object ${kind}`) } : undefined}>
+        <h2 data-mono={mono || undefined}>{name === undefined ? <Hole w={lastTime(wide) ?? "min(240px, 48vw)"} as="figure" /> : <Read as={as} wraps>{name}</Read>}</h2>
+        {tag}
+        {children && <span className={css.meta}>{nameIn(children)}</span>}
+      </div>
+      <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
+    </header>
+  );
+}
+
+/** Over a table: find on the left, filters and views after it. `end` goes to the right. */
+export function Bar({ children, end }: { children?: ReactNode; end?: ReactNode }) {
+  return <div className={css.bar}>{children}{end && <span className={css.actions}>{end}</span>}</div>;
+}

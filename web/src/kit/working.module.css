@@ -1,0 +1,15 @@
+.squares { flex: none; }
+.squares path { animation: pass 900ms steps(3, jump-none) infinite; }
+.squares path:nth-child(1) { opacity: 1; }
+.squares path:nth-child(2) { opacity: 0.5; animation-delay: 300ms; }
+.squares path:nth-child(3) { opacity: 0.22; animation-delay: 600ms; }
+
+@keyframes pass {
+  from { opacity: 1; }
+  to { opacity: 0.22; }
+}
+
+/* Still, the three squares keep their order: they read as work in progress. */
+@media (prefers-reduced-motion: reduce) {
+  .squares path { animation: none; }
+}

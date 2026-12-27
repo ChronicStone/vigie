@@ -1,0 +1,33 @@
+/* A sunken track with a raised thumb. */
+.track { display: inline-flex; flex: none; height: var(--k-control); padding: 2px; border-radius: var(--k-radius-track); background: var(--k-well); box-shadow: var(--k-well-edge); }
+.group { display: flex; }
+.option { display: flex; align-items: center; gap: var(--k-in); height: 100%; margin: 0; padding: 0 12px; border: 0; border-radius: var(--k-radius-item); background: none; color: var(--k-muted); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; user-select: none; }
+.option[data-square] { padding: 0 var(--k-in); }
+.option small { color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+@media (hover: hover) {
+  .option:hover { color: var(--k-text); }
+}
+.option:is([data-checked], [data-popup-open]) { background: var(--k-raised); box-shadow: var(--k-raised-edge); color: var(--k-lit); }
+.option[data-checked] small { color: var(--k-text-2); }
+.option:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; z-index: 1; }
+.option[data-disabled] { cursor: default; opacity: 0.42; }
+/* Drawings share the room, and the one that is on is blue. */
+.track[data-marks] { display: flex; }
+.track[data-marks] > .option { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0; color: var(--k-faint); }
+.track[data-marks] > .option[data-checked] { color: var(--k-blue); }
+.option path { fill: currentColor; }
+.option [data-line] path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+@media (forced-colors: active) {
+  .track { border: 1px solid; }
+  .option[data-checked] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
+
+.usual { display: none; }
+@media (max-width: 600px) {
+  .option { padding: 0 8px; }
+  .track[data-compact] > .group { display: none; }
+  .track[data-compact] > .option { padding-right: 4px; color: var(--k-text); }
+  .usual { display: revert; }
+  .whole { display: none; }
+}

@@ -1,0 +1,21 @@
+/* In mono the end is counted in letters. */
+.ident .whole { --end: calc((var(--letters) + 0.5) * 1ch); }
+.ident { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.lead { display: inline-block; width: var(--lead); color: var(--k-muted); }
+/* On a phone the path of a row takes the place of its method, or it would be cut. */
+@media (max-width: 600px) { [role="gridcell"] .ident { --lead: 0px !important; } [role="gridcell"] .lead { display: none; } }
+/* Said twice for its weight, as the inks are. */
+:is(.read, .whole, .start, .end):is(span) { color: inherit; font: inherit; }
+/* What is read as code is in the face of code, in a list as in a title: that is half of the cue. Its letters are wider than those of a sentence: in a body of 14 it is small, in a title it has the size of the title. There is no fifth size. */
+:is(.read, .whole)[data-name][data-name], .read[data-read][data-read], [data-says] [data-ink][data-ink] { --end: calc((var(--letters, 10) + 0.5) * 1ch); font-size: calc(1em - clamp(0px, (var(--k-text-name) - 1em) * 99, 1em - var(--k-text-small))); font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
+
+/* On one line the start gives way, never the end. The pixel is for Safari and Firefox, whose rounding would cut a name that fits. */
+:is([role="gridcell"], h2, [data-line]) :is(.whole, .start, .end) { display: inline-block; vertical-align: top; white-space: pre; }
+:is([role="gridcell"], h2, [data-line]) .whole { max-width: calc(100% - var(--lead, 0px)); overflow: hidden; }
+:is([role="gridcell"], h2, [data-line]) .start { max-width: calc(100% - var(--end, var(--tail)) + 1px); overflow: hidden; text-overflow: ellipsis; }
+:is([role="gridcell"], h2, [data-line]) .end { width: var(--end, var(--tail)); }
+/* A line of a language is cut where the row ends. */
+:is([role="gridcell"], h2, [data-line]) .line { display: inline-block; max-width: calc(100% - var(--lead, 0px)); overflow: hidden; vertical-align: top; text-overflow: ellipsis; white-space: pre; }
+
+/* The one white button: its words are what it does. */
+[data-kind="primary"] [data-name] [data-ink][data-ink] { color: inherit; }

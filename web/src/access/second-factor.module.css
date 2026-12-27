@@ -1,0 +1,7 @@
+.scan { display: grid; justify-items: center; gap: 12px; padding: 20px var(--k-edge) 0; border-top: 1px solid var(--k-line); }
+.scan svg { display: block; width: 168px; height: 168px; }
+.scan code { color: var(--k-text-2); font: var(--k-text-small) var(--k-mono); text-align: center; }
+.scan + form { border-top: 0; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; border: 1px solid var(--k-line); border-width: 1px 0 0 1px; list-style: none; }
+.codes li { padding: 8px 12px; border: 1px solid var(--k-line); border-width: 0 1px 1px 0; color: var(--k-lit); font-family: var(--k-mono); font-size: var(--k-text-small); }
+.ends { display: grid; grid-template-columns: 1fr 1fr; gap: var(--k-gap); }

@@ -1,0 +1,111 @@
+/* ---- The list ---- */
+.name { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.name > span { overflow: hidden; text-overflow: ellipsis; }
+.name[data-off] { color: var(--k-muted); font-weight: var(--k-weight-plain); }
+.quiet { color: var(--k-text-2); }
+.result { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+.result a { overflow: hidden; border-radius: var(--k-radius-key); color: var(--k-blue-ink); text-decoration: none; text-overflow: ellipsis; }
+@media (hover: hover) { .result a:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.result a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+.answers { --k-control: var(--k-control-in); display: flex; justify-content: flex-end; gap: var(--k-gap); }
+.answers button { flex: none; }
+/* The issue has it. */
+@media (max-width: 600px) { .result a { display: none; } }
+/* A switch in its column, on the edge of the block. */
+.switch { display: flex; justify-content: flex-end; }
+.switch label { min-height: 0; gap: 0; }
+
+/* Thirty days, one square each. */
+.days { display: block; }
+.days rect { fill: var(--k-track); }
+.days [data-did="fix"] { fill: var(--k-fill); }
+.days [data-did="done"] { fill: var(--k-fill); fill-opacity: 0.42; }
+.days [data-did="bad"] { fill: var(--k-fill-bad); }
+@media (forced-colors: active) { .days rect { forced-color-adjust: none; } }
+
+/* ---- One trigger ---- */
+.cells { display: flex; flex: none; gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
+.cell { position: relative; display: grid; flex: 1 1 0; align-content: center; min-width: 0; min-height: var(--k-object); margin: 0; padding: 0 40px 0 var(--k-edge); border: 0; border-radius: 0; background: var(--k-band); color: var(--k-muted); font: inherit; line-height: var(--k-lead); text-align: start; }
+.cell > :is(span, b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell > b { margin-top: 2px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.cell > svg { position: absolute; right: var(--k-edge); bottom: 16px; }
+button.cell { cursor: pointer; }
+@media (hover: hover) { button.cell:hover { background: var(--k-hover); } }
+button.cell[data-popup-open] { background: var(--k-hover); }
+button.cell:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (max-width: 860px) { .cells { flex-wrap: wrap; } .cell { flex: 1 1 calc(50% - 1px); } }
+
+.legend, .legend > span { display: flex; align-items: center; gap: var(--k-gap); padding-right: 12px; color: var(--k-text-2); }
+.legend i { width: var(--k-mark); height: var(--k-mark); background: var(--k-fill); }
+.legend > span { padding-right: 0; }
+.legend [data-held] { margin-left: 12px; background: var(--k-node); }
+.legend b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+
+@media (max-width: 600px) { .legend > span { display: none; } }
+
+.past { position: relative; margin: 0; overflow: hidden; border-bottom: 1px solid var(--k-line); font-size: var(--k-text-small); }
+.past svg { display: block; }
+.past rect { fill: var(--k-fill); }
+.past [data-held] { fill: var(--k-node); }
+.past text { fill: var(--k-muted); }
+.grid { stroke: var(--k-grid); }
+.axis { stroke: var(--k-axis); }
+/* The line, and the grip in its middle. All of it can be held. */
+.line { position: absolute; inset: auto 0; height: 24px; margin: -12px 0 0; padding: 0; border: 0; background: linear-gradient(var(--k-lit), var(--k-lit)) 0 50% / 100% 1px no-repeat; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); cursor: ns-resize; outline: 0; touch-action: none; }
+.line i { position: absolute; top: 10px; left: 50%; width: 28px; height: 5px; translate: -50%; border-radius: var(--k-radius-mark); background: var(--k-lit); }
+.line span { position: absolute; bottom: 16px; left: calc(50% + 22px); white-space: nowrap; }
+.line:focus-visible i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+
+.lit { color: var(--k-lit); }
+.figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* Quiet, and still on the edge of the block. */
+.try { display: inline-flex; margin-inline-end: -12px; }
+.more { padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
+
+.rights { margin: 0; padding: 0; list-style: none; }
+.rights li { display: flex; align-items: center; justify-content: space-between; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
+.rights li + li { border-top: 1px solid var(--k-line); }
+.rights li > b { color: var(--k-lit); font-weight: var(--k-weight-plain); }
+.rights li > span { color: var(--k-text-2); }
+.rights label:has([data-unchecked]) > span { color: var(--k-text-2); }
+.rights label { flex: 1; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+.prompt { display: grid; gap: var(--k-beside); padding: 16px var(--k-edge) 20px; color: var(--k-text); font-family: var(--k-mono); font-size: var(--k-text-small); line-height: var(--k-lead); letter-spacing: var(--k-track-code); overflow-wrap: anywhere; }
+.prompt p { margin: 0; white-space: pre-wrap; }
+.prompt hr { width: 100%; margin: 8px 0; border: 0; border-top: 1px solid var(--k-line); }
+
+/* ---- Connecting one ---- */
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { --k-control: var(--k-control-in); display: grid; grid-template-columns: 16px 132px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: var(--k-bar); padding: 0 8px 0 var(--k-edge); }
+.steps li + li { border-top: 1px solid var(--k-line); }
+.steps b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.steps [data-value] { overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.steps code { font-family: var(--k-mono); font-size: var(--k-text-small); }
+.steps [data-act] { display: flex; justify-content: flex-end; gap: var(--k-gap); }
+.steps li > [data-value]:has(input) { overflow: visible; }
+.steps li:has([aria-invalid="true"]) { padding-block: 8px; }
+.lost { color: var(--k-bad-ink); }
+.read { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (hover: hover) { .read:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
+.read:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
+/* Done: a blue square with its tick. To do: its frame. */
+.mark { display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--k-radius-key); box-shadow: inset 0 0 0 1px var(--k-node); }
+.mark[data-done] { background: var(--k-fill); box-shadow: none; color: var(--k-ground); }
+@media (max-width: 600px) { .steps li { grid-template-columns: 16px minmax(0, 1fr) auto; padding-block: 8px; } .steps li > [data-value] { grid-column: 2; } .steps li > [data-act] { grid-row: 1 / span 2; grid-column: 3; } .steps li:has(input) > [data-value] { grid-column: 2 / 4; } .steps li:has(input) > [data-act] { grid-row: 1; } }
+
+/* Vigie, the program, the agent: a mark each, lit when its answer came. */
+.path { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: center; margin: 0; padding: 32px var(--k-edge); list-style: none; }
+.path li { display: contents; }
+.path i { height: 1px; background: var(--k-line); }
+.path i[data-lit] { background: var(--k-fill); }
+.path i[data-bad] { background: var(--k-fill-bad); }
+.path i[data-end] { background: none; }
+.stop { display: grid; justify-items: center; width: 120px; }
+.stop > span { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 12px; box-shadow: inset 0 0 0 1px var(--k-line); color: var(--k-muted); }
+.stop[data-lit] > span { background: var(--k-selected); box-shadow: inset 0 0 0 1px var(--k-fill); color: var(--k-blue); }
+.stop[data-bad] > span { background: var(--k-bad-ground); box-shadow: inset 0 0 0 1px var(--k-fill-bad); color: var(--k-bad-ink); }
+.stop b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.stop small { min-height: var(--k-lead); color: var(--k-text-2); font-size: inherit; white-space: nowrap; }
+.stop[data-bad] small { color: var(--k-bad-ink); }
+.path i { align-self: start; margin-top: 24px; }
+@media (max-width: 600px) { .path { grid-template-columns: auto 1fr auto 1fr auto; } .path i[data-end] { display: none; } .stop { width: 92px; } }
+@media (forced-colors: active) { .mark, .stop > span { outline: 1px solid; } }

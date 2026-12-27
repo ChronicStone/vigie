@@ -1,0 +1,112 @@
+.code {
+  margin: 0;
+  padding: 16px var(--k-edge);
+  overflow-x: auto;
+  container-type: inline-size;
+  color: inherit;
+  font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono);
+  letter-spacing: var(--k-track-code);
+  tab-size: 2;
+  scrollbar-width: thin;
+}
+.code:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+/* As wide as the longest line, so a ground never stops short when the block scrolls. */
+.code > code { display: block; width: max-content; min-width: 100%; font: inherit; }
+/* Its ground goes to the edges of the block. */
+.line { display: block; margin: 0 calc(-1 * var(--k-edge)); padding: 0 var(--k-edge); }
+.code[data-numbered] .line { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding-left: 0; }
+.number { padding-right: 16px; color: var(--k-muted); text-align: right; user-select: none; }
+.line[data-hit] { background: var(--k-bad-ground); }
+.line[data-hit] .number { color: var(--k-bad-ink); }
+
+.sign { display: inline-block; width: 2ch; text-indent: 0; user-select: none; }
+/* Words go on under themselves at every width. */
+.code[data-wraps] > code { width: auto; }
+.code[data-wraps] .line > span:last-child { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A frame that goes on stands under its own words, not before them. */
+@container (min-width: 561px) { .code[data-wraps] .line[title] > span:last-child { padding-left: 7ch; text-indent: -7ch; } }
+/* So does code where the page is narrow: a line of source is often as long as a tablet is wide. */
+@container (max-width: 900px) {
+  .code > code { width: auto; }
+  .line > span:last-child { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+@container (max-width: 560px) {
+  /* A frame says its function, its file and its line. The rest has no width, so it is still copied. */
+  [data-far] { font-size: 0; line-height: 0; }
+  [data-far="gap"] { margin-right: 8px; }
+}
+.line[data-sign="+"] { background: var(--k-read-added); }
+.line[data-sign="-"] { background: var(--k-read-removed); }
+.line[data-sign="+"] .sign { color: var(--k-lit); }
+.line[data-sign="-"] .sign { color: var(--k-bad-ink); }
+
+.inline { color: inherit; font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.inline[data-wraps] { overflow-wrap: anywhere; }
+/* What was looked for keeps its ink, on a ground of its own. */
+:where([data-read], [data-says], [data-name]) mark { background: color-mix(in oklab, var(--k-blue) 34%, transparent); color: inherit; }
+
+/* Each kind of name has its own theme, in tokens.css. Said twice for its weight: a page that gives a colour to its spans does not take this one. */
+[data-ink][data-ink="error"] { color: var(--k-bad-ink); }
+[data-ink][data-ink="http-get"] { color: var(--http-get); }
+[data-ink][data-ink="http-post"] { color: var(--http-post); }
+[data-ink][data-ink="http-put"] { color: var(--http-put); }
+[data-ink][data-ink="http-patch"] { color: var(--http-patch); }
+[data-ink][data-ink="http-delete"] { color: var(--http-delete); }
+[data-ink][data-ink="http-other"] { color: var(--http-other); }
+[data-ink][data-ink="path-part"] { color: var(--path-part); }
+[data-ink][data-ink="path-param"] { color: var(--path-param); }
+[data-ink][data-ink="path-name"] { color: var(--path-name); }
+[data-ink][data-ink="status-done"] { color: var(--status-done); }
+[data-ink][data-ink="status-moved"] { color: var(--status-moved); }
+[data-ink][data-ink="status-refused"] { color: var(--status-refused); }
+[data-ink][data-ink="status-failed"] { color: var(--status-failed); }
+[data-ink][data-ink="level-error"] { color: var(--level-error); }
+[data-ink][data-ink="level-warn"] { color: var(--level-warn); }
+[data-ink][data-ink="level-info"] { color: var(--level-info); }
+[data-ink][data-ink="level-debug"] { color: var(--level-debug); }
+[data-ink][data-ink="log-number"] { color: var(--log-number); }
+[data-ink][data-ink="log-string"] { color: var(--log-string); }
+[data-ink][data-ink="log-field"] { color: var(--log-field); }
+[data-ink][data-ink="log-quiet"] { color: var(--log-quiet); }
+[data-ink][data-ink="log-varies"] { color: var(--log-varies); }
+[data-ink][data-ink="sql-keyword"] { color: var(--sql-keyword); }
+[data-ink][data-ink="sql-table"] { color: var(--sql-table); }
+[data-ink][data-ink="sql-column"] { color: var(--sql-column); }
+[data-ink][data-ink="sql-function"] { color: var(--sql-function); }
+[data-ink][data-ink="sql-string"] { color: var(--sql-string); }
+[data-ink][data-ink="sql-number"] { color: var(--sql-number); }
+[data-ink][data-ink="sql-param"] { color: var(--sql-param); }
+[data-ink][data-ink="sql-operator"] { color: var(--sql-operator); }
+[data-ink][data-ink="sql-comment"] { color: var(--sql-comment); }
+[data-ink][data-ink="json-key"] { color: var(--json-key); }
+[data-ink][data-ink="json-string"] { color: var(--json-string); }
+[data-ink][data-ink="json-number"] { color: var(--json-number); }
+[data-ink][data-ink="json-literal"] { color: var(--json-literal); }
+[data-ink][data-ink="json-mark"] { color: var(--json-mark); }
+[data-ink][data-ink="code-keyword"] { color: var(--code-keyword); }
+[data-ink][data-ink="code-function"] { color: var(--code-function); }
+[data-ink][data-ink="code-type"] { color: var(--code-type); }
+[data-ink][data-ink="code-variable"] { color: var(--code-variable); }
+[data-ink][data-ink="code-string"] { color: var(--code-string); }
+[data-ink][data-ink="code-number"] { color: var(--code-number); }
+[data-ink][data-ink="code-file"] { color: var(--code-file); }
+[data-ink][data-ink="code-mark"] { color: var(--code-mark); }
+[data-ink][data-ink="code-comment"] { color: var(--code-comment); }
+[data-ink][data-ink="call-company"] { color: var(--call-company); }
+[data-ink][data-ink="call-operation"] { color: var(--call-operation); }
+[data-ink][data-ink="cache-command"] { color: var(--cache-command); }
+[data-ink][data-ink="cache-key"] { color: var(--cache-key); }
+[data-ink][data-ink="cache-param"] { color: var(--cache-param); }
+[data-ink][data-ink="cache-mark"] { color: var(--cache-mark); }
+[data-ink][data-ink="shell-command"] { color: var(--shell-command); }
+[data-ink][data-ink="shell-option"] { color: var(--shell-option); }
+[data-ink][data-ink="shell-rest"] { color: var(--shell-rest); }
+[data-ink][data-ink="job-family"] { color: var(--job-family); }
+[data-ink][data-ink="job-mark"] { color: var(--job-mark); }
+[data-ink][data-ink="job-name"] { color: var(--job-name); }
+[data-ink][data-ink="host-part"] { color: var(--host-part); }
+[data-ink][data-ink="host-name"] { color: var(--host-name); }
+[data-ink][data-ink="release-version"] { color: var(--release-version); }
+[data-ink][data-ink="release-build"] { color: var(--release-build); }
+/* In a stack, the file is what one looks for. */
+.code [data-ink="code-file"] { font-weight: var(--k-weight-strong); }

@@ -1,0 +1,383 @@
+import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { Hole, keepTime, lastTime, onPage, useArrival, useLastTime } from "./arrive.tsx";
+import { Line } from "./ident.tsx";
+import { Icon } from "./icon.tsx";
+import { Hidden } from "./kit.tsx";
+import { useNarrow, useWide, watchTouch } from "./media.ts";
+import { PickAll, PickBox, type Picks } from "./picks.tsx";
+import { Place } from "./place.ts";
+import { Answer, Empty, EmptyToCome, type Asked } from "./states.tsx";
+import css from "./table.module.css";
+import { ComparedToCome, Amount } from "./unit.tsx";
+
+type Layout = {
+  /** A CSS grid track: "120px", "minmax(160px, 2fr)". Below its minimum the table scrolls sideways. Never sized from the content: rows come and go. */
+  width?: string;
+  align?: "end";
+  /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "over": on the first one, for the name that everything else in the row is about. */
+  phone?: string | false;
+  /** Only where the window has room for a full list beside its rail: what the rail says too. */
+  roomy?: boolean;
+  /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
+  waits?: "name" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
+};
+const features = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), columnMeta: metaHelper<Layout>() });
+type Features = typeof features;
+
+/** `columnsOf<Run>().accessor("kind", { header: "Job", meta: { width: "2fr" } })`. Keep the list outside the component. */
+export const columnsOf = <T extends object>() => createColumnHelper<Features, T>();
+// A column's own value type differs from one column to the next, so the list can only be typed loosely.
+// oxlint-disable-next-line typescript/no-explicit-any
+export type Columns<T extends object> = ColumnDef<Features, T, any>[];
+
+/** Rows are placed by hand: their height comes from the tokens, which change with the width and the pointer. */
+function heightOf(token: string) {
+  const kit = document.querySelector("[data-kit]");
+  return kit ? Number.parseFloat(getComputedStyle(kit).getPropertyValue(token)) : 0;
+}
+const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), dense: () => heightOf("--k-row-dense"), two: () => heightOf("--k-row-two"), pair: () => heightOf("--k-row-pair"), head: () => heightOf("--k-row-head") };
+
+/** A tint tells rows apart: on a screen full of them it says nothing. */
+const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
+/** A dense list shows more of them at once: there it is one in five. */
+const tellsDense = (bad: readonly boolean[]) => { const first = bad.slice(0, 200); return first.filter(Boolean).length * 5 < first.length; };
+
+export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void }
+
+/**
+ * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
+ * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
+ */
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, most, tall = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
+  ref?: Ref<TableHandle>;
+  /** Said, not drawn. */
+  label: string;
+  columns: Columns<T>;
+  /** Undefined while loading. */
+  rows: T[] | undefined;
+  rowId: (row: T) => string;
+  selected?: string | null;
+  /** The rail shows this row. Left out, the rows are only read, or opened. */
+  onSelect?: (id: string) => void;
+  /** Goes to its page: a click, or Enter. With `onSelect` a click selects, and a double click or Enter opens. */
+  onOpen?: (id: string) => void;
+  /** This row is wrong now: its ground takes the tint. For a few rows among good ones: when they are many no row takes it, <State tone="bad"> is enough. */
+  isBad?: (row: T) => boolean;
+  /** The pale bar behind a row, from 0 to 1: its share of the largest. It follows the sorted column when you give it the sort. */
+  share?: (row: T, sort: string | undefined) => number;
+  /** Names the group of a row. Rows must come in the order of their groups; each one opens with its name. */
+  group?: (row: T) => string;
+  /** Only the first ones, once sorted: the top of a longer list whose page is a link away. */
+  most?: number;
+  /** Rows of 44 px, when they hold a drawing. */
+  tall?: boolean;
+  /** Rows of 26 px without rules between them, for lines that are read one after the other: logs. */
+  dense?: boolean;
+  /** As tall as its rows, for a short list in a block. Otherwise it fills its container and scrolls. */
+  fit?: boolean;
+  /** Without heads, for two or three columns that speak for themselves. */
+  bare?: boolean;
+  /** Several rows can be picked, for what is done to all of them at once: a box in the margin of each. `usePicks`. Not on a phone. */
+  picks?: Picks<T>;
+  /** It came while the list was open: its ground says so, once. */
+  isNew?: (row: T) => boolean;
+  /** The last row is near: time to ask for more. */
+  onEnd?: () => void;
+  /** The reader went down the list: what comes at its top must not move it. */
+  onLeaveTop?: () => void;
+  /** For the row under the pointer and the one you are on: two quiet IconButtons at most, the second being More. */
+  actions?: (row: T) => ReactNode;
+  /** How many of them. */
+  acts?: 1 | 2;
+  /** The question its rows are the answer of: when none comes, it says so in their place. */
+  of?: Asked<unknown>;
+  /** What to say when there is nothing: "No run in this period", or an <Empty> with its button. */
+  empty: ReactNode;
+  defaultSort?: { column: string; desc: boolean };
+  /** The rows are only the first of many, and whoever sends them sorts them: what the heads say, and what a press on one asks. */
+  sort?: { column: string; desc: boolean };
+  onSort?: (next: { column: string; desc: boolean } | undefined) => void;
+}) {
+  const base = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [sorting, setSorting] = useState<SortingState>(defaultSort ? [{ id: defaultSort.column, desc: defaultSort.desc }] : []);
+  const asked = sort ? [{ id: sort.column, desc: sort.desc }] : [];
+  const [hovered, setHovered] = useState<string | null>(null);
+  // Without a rail to follow, the row the keyboard is on is the business of the table alone.
+  // Back from what a row opened: it is still the row you are on, and the keys go on from there.
+  const [reached, setReached] = useState(() => (onSelect ? null : leftOn(label)));
+  const returned = useRef(reached !== null);
+  const open = onOpen && ((id: string) => { leave(label, id); onOpen(id); });
+  const selected = onSelect ? shownRow : (reached ?? shownRow);
+  const reach = onSelect ?? (onOpen && setReached);
+  const acting = actions !== undefined;
+  const [phone, wide, room] = [useNarrow(), useWide(), useRoom(scroller)];
+  const { shown, tight } = useMemo(() => (phone ? { shown: columns.filter(({ meta }) => meta?.phone !== false), tight: true } : fitting(columns.filter(({ meta }) => wide || !meta?.roomy), room - (acting ? 76 : 0))), [columns, phone, wide, room, acting]);
+  const table = useTable({ features, columns: shown, data: rows ?? NOTHING, getRowId: rowId, manualSorting: onSort !== undefined, state: { sorting: onSort ? asked : sorting }, onSortingChange: (next) => {
+    if (!onSort) return setSorting(next);
+    const [first] = typeof next === "function" ? next(asked) : next;
+    onSort(first && { column: first.id, desc: first.desc });
+  } });
+  const sorted = table.getRowModel().rows;
+  const model = useMemo(() => (most === undefined ? sorted : sorted.slice(0, most)), [sorted, most]);
+  const tints = useMemo(() => isBad !== undefined && (dense ? tellsDense : tells)(model.map(({ original }) => isBad(original))), [model, isBad, dense]);
+  const at = model.findIndex((row) => row.id === selected);
+  // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
+  const two = tight && shown.some(({ meta }) => isAcross(meta?.phone));
+  const height = useSyncExternalStore(watchTouch, dense ? (two ? heights.pair : heights.dense) : two ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
+  // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
+  const above = bare ? 0 : headed;
+  // What is drawn, in order: the name of a group, or the index of a row.
+  const lines = useMemo(() => {
+    const all: (number | string)[] = [];
+    let last: string | undefined;
+    model.forEach((row, index) => {
+      const name = group?.(row.original);
+      if (name !== undefined && name !== last) all.push(name);
+      last = name;
+      all.push(index);
+    });
+    return all;
+  }, [model, group]);
+  // Where the names of the groups stand among the rows: the next wait keeps their places.
+  const opened = useMemo(() => lines.flatMap((one, index) => (typeof one === "string" ? [index] : [])).filter((index) => index < 40), [lines]);
+  const line = at < 0 ? -1 : lines.indexOf(at);
+  const virtual = useVirtualizer({
+    count: lines.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (index) => (typeof lines[index] === "string" ? headed : height),
+    getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : `group ${one}`; },
+    overscan: 12,
+    scrollMargin: above,
+    scrollPaddingStart: above,
+    // The row you are on stays in the page even out of view: a screen reader and the Tab key still find it.
+    rangeExtractor: (range) => (line < 0 ? defaultRangeExtractor(range) : [...new Set([...defaultRangeExtractor(range), line])].toSorted((a, b) => a - b)),
+  });
+
+  // The first time there are rows, the one that was chosen is in view: by a link, or on the way back.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (placed.current || !lines.length) return;
+    placed.current = true;
+    if (line < 0) return;
+    if (returned.current) scroller.current?.focus({ preventScroll: true });
+    if (!fit) virtual.scrollToIndex(line);
+  }, [lines, line, fit, virtual]);
+
+  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; } }), []);
+  const items = virtual.getVirtualItems();
+  const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
+  useEffect(() => { if (lines.length > 0 && last >= lines.length - 60) onEnd?.(); }, [last, lines.length, onEnd]);
+
+  const order = () => model.map(({ original }) => original);
+  const move = (to: number) => {
+    const index = Math.max(0, Math.min(model.length - 1, to));
+    const row = model[index];
+    if (!row || !reach) return;
+    reach(row.id);
+    virtual.scrollToIndex(lines.indexOf(index));
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (picks?.press(event, at < 0 ? undefined : model[at]!.original, order)) return event.preventDefault();
+    const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / height) - 2);
+    const steps: Record<string, () => void> = {
+      ArrowDown: () => move(at + 1),
+      ArrowUp: () => move(at - 1),
+      j: () => move(at + 1),
+      k: () => move(at - 1),
+      PageDown: () => move(at + page),
+      PageUp: () => move(at - page),
+      Home: () => move(0),
+      End: () => move(model.length - 1),
+      Enter: () => selected !== null && at >= 0 && open?.(selected),
+    };
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    step();
+  };
+
+  useArrival(scroller, { waiting: rows === undefined });
+  // Nothing found is no shape to wait in, but for a block of a page: it stays as low as it was.
+  useLastTime(onPage(`rows ${label}`), model.length ? Math.min(model.length, 40) : fit && rows ? 0 : undefined);
+  useEffect(() => { if (model.length) keepTime(onPage(`groups ${label}`), opened); }, [label, model.length, opened]);
+  const before = lastTime(onPage(`rows ${label}`)) ?? 7;
+  const awaited = Math.max(1, Math.min(most ?? 40, before));
+
+  const away = of !== undefined && of.data === undefined && of.error !== null;
+  const heads = table.getHeaderGroups()[0]?.headers ?? [];
+  const isUnder = (layout: Layout) => (tight && isAcross(layout.phone) ? layout.phone : undefined);
+  const widths = heads.filter((head) => !isUnder(layoutOf(head.column))).map((head) => {
+    const layout = layoutOf(head.column);
+    return tight ? (layout.phone || (layout.width ?? "minmax(0, 1fr)")) : trackOf(layout);
+  });
+  // The widths of a phone are said for its margins: those of a block are 4 px wider.
+  if (tight && !phone) for (const end of new Set([0, widths.length - 1])) widths[end] = widths[end]!.replace(/^(\d+)px$/, (_, px: string) => `${Number(px) + 4}px`);
+  // Room for the actions is kept on every row: the row you are on must not hide one of its own facts.
+  const tracks = { gridTemplateColumns: [...widths, ...(actions ? [`${8 + acts * 34}px`] : [])].join(" ") };
+  const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
+  const isPicking = picks !== undefined && picks.picked.size > 0;
+  return (
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setReached(null)} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
+      <div className={css.sheet} role="presentation">
+        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} style={tracks}>
+          {heads.map((head, column) => {
+            const sorted = head.column.getIsSorted();
+            const { header } = head.column.columnDef;
+            // A head that is only heard is no place to stop at with the Tab key.
+            const sortable = !bare && head.column.getCanSort() && header !== "";
+            return (
+              <div key={head.id} role="columnheader" className={css.cell} data-under={isUnder(layoutOf(head.column))} data-align={layoutOf(head.column).align} aria-sort={sortable ? (sorted ? (sorted === "asc" ? "ascending" : "descending") : "none") : undefined}>
+                {column === 0 && picks && <PickAll of={picks} />}
+                {sortable ? (
+                  <button type="button" className={css.sort} data-sorted={sorted || undefined} onClick={head.column.getToggleSortingHandler()}>
+                    <table.FlexRender header={head} />
+                    {sorted && <Icon name={sorted === "asc" ? "arrowUp" : "arrowDown"} size={12} />}
+                  </button>
+                ) : bare && header !== "" ? (
+                  <Hidden><table.FlexRender header={head} /></Hidden>
+                ) : header === "" ? (
+                  // Nothing is written over a drawing or a tag. Who cannot see it hears what the column is.
+                  <Hidden>{`${head.column.id.charAt(0).toUpperCase()}${head.column.id.slice(1)}`}</Hidden>
+                ) : (
+                  <table.FlexRender header={head} />
+                )}
+              </div>
+            );
+          })}
+          {acting && <span aria-hidden="true" />}
+        </div>
+        {!rows && !away && (fit && before === 0 ? <div className={css.empty}><EmptyToCome /></div> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} acting={acting} />)}
+        {fit && rows?.length === 0 && <div className={css.empty} role="row"><span role="gridcell"><Place value="block">{empty}</Place></span></div>}
+        <div className={css.body} role="rowgroup" style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
+          {items.map((item, nth) => {
+            const one = lines[item.index];
+            const place = `translateY(${item.start - above}px)`;
+            if (typeof one === "string") return <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}><span role="gridcell">{one}</span></div>;
+            const row = one === undefined ? undefined : model[one];
+            if (!row) return null;
+            const here = row.id === selected;
+            return (
+              <div
+                key={item.key}
+                id={`${base}${row.id}`}
+                className={css.row}
+                role="row"
+                data-comes=""
+                aria-rowindex={(one ?? 0) + 2}
+                aria-selected={here}
+                data-last={item.index === lines.length - 1 || undefined}
+                data-bad={(tints && isBad!(row.original)) || undefined}
+                data-new={isNew?.(row.original) || undefined}
+                style={{ ...tracks, "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
+                onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(row.id)}
+                // Words that were just selected in it are to be copied.
+                onClick={() => { if (!getSelection()?.toString()) (onSelect ?? open)?.(row.id); }}
+                onDoubleClick={() => onSelect && open?.(row.id)}
+              >
+                <Cells row={row} layouts={layouts} box={picks && <PickBox of={picks} row={row.original} order={order} />} />
+                {/* Its cell is there before them: nothing moves when they come. */}
+                {actions && <div role="gridcell" className={css.actions} onClick={(event) => event.stopPropagation()}>{(here || row.id === hovered) && actions(row.original)}</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {(away || (!fit && rows?.length === 0)) && (
+        <div className={css.none} role="row">
+          <Loading still lines={24} columns={layouts} tracks={tracks} acting={acting} />
+          <span role="gridcell"><Place value="drawn">{away ? <Answer of={of} shape="rows">{() => null}</Answer> : typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NOTHING: never[] = [];
+const isAcross = (phone: Layout["phone"]): phone is "under" | "over" => phone === "under" || phone === "over";
+
+/** The row that was opened from each step of the browser's history, for the way back. */
+const left = new Map<string, string>();
+const stepAt = (label: string) => `${(history.state as { __TSR_key?: string } | null)?.__TSR_key ?? ""} ${label}`;
+const leave = (label: string, id: string) => { left.set(stepAt(label), id); };
+const leftOn = (label: string) => left.get(stepAt(label)) ?? null;
+
+/** The width of its place, as it changes. 0 until it is known. */
+function useRoom(scroller: RefObject<HTMLDivElement | null>) {
+  const [room, setRoom] = useState(0);
+  // Known before the first image: a column there is no room for is never drawn, and never leaves.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    setRoom(box.clientWidth);
+    const seen = new ResizeObserver(() => setRoom(box.clientWidth));
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, [scroller]);
+  return room;
+}
+
+/** The least a column takes: the first length of its track. A name that could shrink to nothing keeps a few letters. */
+const trackOf = ({ width = "minmax(0, 1fr)" }: Layout) => width.replace("minmax(0,", "minmax(96px,");
+const leastOf = (layout: Layout) => Number.parseFloat(/[\d.]+(?=px)/.exec(trackOf(layout))?.[0] ?? "96");
+
+/** The columns there is room for: those a phone does without go one by one, the last first. */
+export function fitting<C extends { meta?: Layout }>(columns: C[], room: number): { shown: C[]; tight: boolean } {
+  const least = (some: C[]) => some.reduce((sum, { meta }) => sum + leastOf(meta ?? {}), 0);
+  let shown = columns;
+  while (room > 0 && least(shown) > room) {
+    const last = shown.findLast(({ meta }) => meta?.phone === false);
+    if (!last) return { shown, tight: true };
+    shown = shown.filter((one) => one !== last);
+  }
+  return { shown, tight: false };
+}
+
+const layoutOf = <T extends object>(column: Column<Features, T, unknown>): Layout => column.columnDef.meta ?? {};
+
+/** What a column draws. A figure that comes as text, "409 ms", has its unit in grey, and a name of code its inks. */
+function Drawn<T extends object>({ cell }: { cell: ReturnType<Row<Features, T>["getAllCells"]>[number] }) {
+  const draw = cell.column.columnDef.cell;
+  const drawn = (typeof draw === "function" ? draw(cell.getContext()) : draw) as ReactNode;
+  if (typeof drawn !== "string") return drawn;
+  return layoutOf(cell.column).align === "end" ? <Amount>{drawn}</Amount> : <Line>{drawn}</Line>;
+}
+
+type Placed = Layout & { under?: "under" | "over" };
+function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>; layouts: readonly Placed[]; box?: ReactNode }) {
+  return row.getAllCells().map((cell, column) => (
+    <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align}>
+      {column === 0 && box}
+      <Drawn cell={cell} />
+    </div>
+  ));
+}
+
+/** The rows to come, in the real columns, as many as last time. Never one figure or one name that is not true: only their places. */
+function Loading({ lines, groups = [], columns, tracks, still = false, acting = false }: { acting?: boolean; lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string }; still?: boolean }) {
+  return (
+    <div aria-hidden="true" data-wait={still ? undefined : ""}>
+      {Array.from({ length: lines + groups.filter((at) => at < lines + groups.length).length }, (_, row) => groups.includes(row) ? <div key={row} className={css.group} data-to-come=""><Hole w={72} /></div> : (
+        <div key={row} className={css.waiting} style={tracks}>
+          {columns.map(({ align, waits, under }, column) => <span key={column} className={css.cell} data-under={under} data-align={align}>{placeOf(waits ?? (align === "end" ? "figure" : column === 0 ? "name" : "word"), row * 23 + column * 31)}</span>)}
+          {acting && <span />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** `n` only makes two rows differ, the same way every time. */
+function placeOf(waits: NonNullable<Layout["waits"]>, n: number) {
+  if (waits === "nothing") return null;
+  if (waits === "bar") return <Hole w="100%" as="bar" />;
+  if (waits === "figure") return <Hole w={40} />;
+  if (waits === "compared") return <ComparedToCome />;
+  if (waits === "word") return <Hole w={48 + (n % 25)} />;
+  const name = <Hole w={`${38 + (n % 37)}%`} />;
+  return waits === "call" ? <span className={css.call}><Hole w={30} />{name}</span> : name;
+}

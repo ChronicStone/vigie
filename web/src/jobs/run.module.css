@@ -1,0 +1,5 @@
+.end { margin-left: auto; }
+.end:only-child { margin-left: 0; }
+.top { padding-top: 16px; }
+/* Its queue and its customer, under or after its name. */
+.facts { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); min-width: 0; }

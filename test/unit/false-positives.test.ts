@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Process } from "../../sdk/index.ts";
+import type { Process } from "../../sdk/v1.ts";
 
 process.env.VIGIE_DATA_DIR ??= `/tmp/vigie-unit-${process.pid}`;
 const { compile } = await import("../../server/alerts.ts");
@@ -78,4 +78,15 @@ test("a release needs several server errors, and enough requests on both sides",
   expect(releaseVerdict(side(100, 0), side(100, 5), 0).verdict).toBe("regression");
   expect(releaseVerdict(side(100, 0), side(8, 5), 0).verdict).toBe("unknown");
   expect(releaseVerdict(side(100, 0), side(100, 0), 2).verdict).toBe("changed");
+});
+
+test("an error seen in staging first still shows in production, and a rebuild keeps it one issue", () => {
+  const thrown = (environment: string, chunk: string) => span({ TraceId: `${environment}${chunk}`, ParentSpanId: "", SpanKind: "Server", Environment: environment, EventsAttributes: [{ "exception.type": "ShipmentError", "exception.message": "no label", "exception.stacktrace": `ShipmentError: no label\n    at ship (/app/dist/${chunk}.js:12:9)` }] });
+  db.query("DELETE FROM issues").run();
+  noteIssues([thrown("STG", "orders-a1b2c3d4")], "span");
+  noteIssues([thrown("PRD", "orders-a1b2c3d4"), thrown("PRD", "orders-e5f6a7b8")], "span");
+  expect(db.query("SELECT environment, events, priority FROM issues ORDER BY environment").all()).toEqual([
+    { environment: "PRD", events: 2, priority: "high" },
+    { environment: "STG", events: 1, priority: "medium" },
+  ]);
 });

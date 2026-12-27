@@ -1,0 +1,15 @@
+/* The table keeps its place in the column; this only hears a double press and Enter. */
+.list { display: contents; }
+/* The titles take what a list has: beside this one the rail is a little narrower, until someone drags it. */
+.page { display: contents; }
+@media (min-width: 1181px) { .page { --k-rail: 400px; } }
+/* The title is cut before the service that tells it from its twin. */
+.title { display: flex; gap: var(--k-beside); min-width: 0; }
+.title > span { overflow: hidden; text-overflow: ellipsis; }
+.title > small { flex: none; color: var(--k-muted); font-size: inherit; }
+/* The bars go up to the edge of their narrow column. */
+.trend { display: inline-block; margin-inline-end: -8px; vertical-align: middle; }
+.choices { display: grid; gap: 4px; max-height: 320px; overflow: auto; }
+/* A note is written on the whole line, its button beside it. */
+.write { display: flex; flex: 1; gap: var(--k-beside); min-width: 0; }
+.write > :first-child { flex: 1; min-width: 0; }

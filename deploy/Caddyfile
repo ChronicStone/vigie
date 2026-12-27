@@ -1,8 +1,24 @@
+{
+	servers {
+		# HTTP/3 needs port 443 in UDP, which the Compose file does not open.
+		protocols h1 h2
+		max_header_size 64KB
+		timeouts {
+			# Anyone can open a connection and say nothing. No read_body here: it would cut live logs. Caddy ends a body that stops coming after a minute, and Vigie ends slow ones itself.
+			read_header 10s
+			idle 1m
+		}
+	}
+}
+
 {$VIGIE_DOMAIN} {
 	encode zstd gzip
 	# Exporters post here too: /otlp/v1/{traces,logs,metrics}, authenticated by their ingest key.
 	reverse_proxy vigie:4310 {
 		flush_interval -1
+		# While Vigie restarts, what arrives waits for it here. Some senders give up after three seconds.
+		lb_try_duration 30s
+		lb_try_interval 250ms
 	}
 	request_body {
 		max_size 32MB

@@ -1,3 +1,4 @@
+import { type Doer } from "../access/types.ts";
 import { createToken } from "./tokens.ts";
 
 /**
@@ -5,14 +6,24 @@ import { createToken } from "./tokens.ts";
  * signed in to Vigie allows it, and the installer picks up an ingest key once. Nothing is stored:
  * a request lives 10 minutes in memory, and a restart only means running the installer again.
  */
-type Link = { code: string; secret: string; service: string; created: number; status: "pending" | "approved" | "denied"; key?: string; environment?: string };
+type Wanted = { /** Where the installer runs, as `visitorAt` says it. */ from: string; service: string; /** Its apps that people open in a browser. Each gets a key of its own, for this person's machine. */ pages?: readonly string[]; /** False when nothing but pages asks. */ server?: boolean };
+type Link = { from: string; code: string; secret: string; service: string; pages: string[]; server: boolean; created: number; status: "pending" | "approved" | "denied"; key?: string; pageKeys?: Record<string, string>; environment?: string };
 
 const TTL_MS = 10 * 60_000;
-const MAX_PENDING = 50;
+/** Anyone may ask, so what one place asks for leaves room for the others. */
+const MOST_FROM_ONE = 20;
+const MOST_PENDING = 5000;
+const MOST_PAGES = 20;
+/** Where a page runs while it is written. For the real site, someone makes a key that names it. */
+const WHILE_WRITTEN = ["http://localhost", "http://127.0.0.1"];
 const links = new Map<string, Link>();
+/** Once it has its key, the installer may still ask whether its app was heard, for as long as somebody needs to start it. */
+const LISTENS_MS = 30 * 60_000;
+const given = new Map<string, { since: number; environment?: string }>();
 
 const prune = () => {
   for (const [secret, link] of links) if (Date.now() - link.created > TTL_MS) links.delete(secret);
+  for (const [secret, { since }] of given) if (Date.now() - since > LISTENS_MS) given.delete(secret);
 };
 
 /** No 0/O or 1/I, so the code reads aloud and survives a screenshot. */
@@ -23,11 +34,13 @@ const makeCode = () => {
   return `${chars.slice(0, 4)}-${chars.slice(4)}`;
 };
 
-export function startLink(service: string) {
+const nameOf = (text: string) => text.trim().slice(0, 80).replace(/[^\w.\-]/g, "-");
+export function startLink({ from, service, pages = [], server = true }: Wanted) {
   prune();
-  if ([...links.values()].filter((l) => l.status === "pending").length >= MAX_PENDING) throw new Error("Too many apps are waiting to be linked. Try again in a few minutes.");
-  const clean = service.trim().slice(0, 80).replace(/[^\w.\-]/g, "-") || "app";
-  const link: Link = { code: makeCode(), secret: Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url"), service: clean, created: Date.now(), status: "pending" };
+  const pending = [...links.values()].filter((l) => l.status === "pending");
+  if (pending.length >= MOST_PENDING || pending.filter((l) => l.from === from).length >= MOST_FROM_ONE) throw new Error("Too many apps are waiting to be linked. Try again in a few minutes.");
+  const named = [...new Set(pages.map(nameOf).filter(Boolean))].slice(0, MOST_PAGES);
+  const link: Link = { from, code: makeCode(), secret: Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url"), service: nameOf(service) || "app", pages: named, server: server || !named.length, created: Date.now(), status: "pending" };
   links.set(link.secret, link);
   return { code: link.code, secret: link.secret, expiresIn: TTL_MS / 1000 };
 }
@@ -39,7 +52,14 @@ export function pollLink(secret: string) {
   if (!link) return { status: "expired" as const };
   if (link.status !== "approved") return { status: link.status };
   links.delete(secret);
-  return { status: "approved" as const, key: link.key, environment: link.environment };
+  given.set(secret, { since: Date.now(), environment: link.environment });
+  return { status: "approved" as const, key: link.key, pages: link.pageKeys, environment: link.environment };
+}
+
+/** What an installer with this secret may be told about: the environment of its key, from when it got it. */
+export function listeningWith(secret: string) {
+  prune();
+  return given.get(secret);
 }
 
 const byCode = (code: string) => {
@@ -50,19 +70,20 @@ const byCode = (code: string) => {
 
 export function linkRequest(code: string) {
   const link = byCode(code);
-  return link ? { service: link.service, code: link.code, created: link.created } : null;
+  return link ? { service: link.service, pages: link.pages, code: link.code, created: link.created } : null;
 }
 
-export function answerLink(input: { code: string; allow: boolean; environment?: string }, owner: string) {
+export function answerLink(input: { code: string; allow: boolean; environment?: string }, by: Doer) {
   const link = byCode(input.code);
   if (!link) return null;
   if (!input.allow) {
     link.status = "denied";
     return { service: link.service, allowed: false };
   }
-  const token = createToken({ kind: "ingest", name: link.service, environment: input.environment, owner });
+  const { environment } = input;
+  if (link.server) link.key = createToken({ kind: "ingest", name: link.service, environment }, by).secret;
+  link.pageKeys = Object.fromEntries(link.pages.map((name) => [name, createToken({ kind: "browser", name, environment, sites: WHILE_WRITTEN }, by).secret]));
   link.status = "approved";
-  link.key = token.secret;
-  link.environment = input.environment;
+  link.environment = environment;
   return { service: link.service, allowed: true };
 }

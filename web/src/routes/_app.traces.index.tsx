@@ -1,234 +1,117 @@
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
-import type { TraceRow } from "@server/api/traces.ts";
-import { Failure, Levels, Method, Pop, RoutePath, SearchBox, Segments } from "@web/components/ui.tsx";
-import { Icon } from "@web/components/icons.tsx";
-import { traceCountsFn, traceListFn } from "@web/fns/explore.ts";
-import { useScoped } from "@web/lib/api.ts";
-import { fms, hms, shortService, statusClass } from "@web/lib/format.ts";
+import { z } from "@web/lib/search.ts";
+import type { TraceBox } from "@server/api/trace-list.ts";
+import { traceApartFn, traceFieldFn, traceLinesFn, traceNearFn } from "@web/fns/traces.ts";
+import { useAddress } from "@web/lib/address.ts";
+import { lastOf, useFn } from "@web/lib/api.ts";
+import { useGo } from "@web/lib/go.tsx";
+import { useHeld } from "@web/lib/held.ts";
+import { toggled } from "@web/lib/query.ts";
 import { useScope } from "@web/lib/scope.ts";
+import { toOf } from "@web/lib/subject.ts";
+import { Bar, Segmented, Split, Table, Unmatched, usePlan, type TableHandle } from "../kit/index.ts";
+import { useNarrow, useSlim } from "../kit/media.ts";
+import { readKept, writeKept } from "../shell/keep.ts";
+import { KeptSearches } from "../shell/kept.tsx";
+import { Nothing } from "../shell/nothing.tsx";
+import { QueryField } from "../shell/query-field.tsx";
+import { useTyped } from "../shell/typed.ts";
+import { ApartRail } from "../traces/apart-rail.tsx";
+import { listedOf, traceColumns } from "../traces/columns.tsx";
+import { Field } from "../traces/field.tsx";
+import { TraceRail } from "../traces/trace-rail.tsx";
 
-const search = z.object({
-  q: z.string().optional().catch(undefined),
-  f: z.enum(["all", "error", "ok"]).optional().catch(undefined),
-  kind: z.enum(["request", "task"]).optional().catch(undefined),
-  sort: z.enum(["time", "duration"]).optional().catch(undefined),
-  sel: z.string().optional().catch(undefined),
-});
-export const Route = createFileRoute("/_app/traces/")({ validateSearch: search, component: TracesPage });
+const search = z
+  .object({
+    /** What is typed: `route:/checkout took:>1s failed`. */
+    q: z.coerce.string().optional().catch(undefined),
+    sort: z.enum(["slow", "failed"]).optional().catch(undefined),
+    /** Drawn on the picture: two moments, two lengths in ms. */
+    box: z.string().regex(/^\d+,\d+,[\d.]+,[\d.]+$/).optional().catch(undefined),
+    /** In the rail. */
+    trace: z.string().optional().catch(undefined),
+    /** From links of V1. */
+    f: z.string().optional().catch(undefined),
+    sel: z.string().optional().catch(undefined),
+  })
+  .transform(({ f, sel, sort, trace, ...rest }) => ({ ...rest, sort: sort ?? (f === "error" ? ("failed" as const) : undefined), trace: trace ?? sel }));
+export const Route = createFileRoute("/_app/traces/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: TracesPage });
 
-const KINDS = [["request", "Requests"], ["task", "Tasks"]] as const;
-const SCROLL_KEY = "vigie.traces.scroll";
-
-/** Durations span five orders of magnitude, so a shared log scale keeps both 8 ms and 40 s readable on one axis. */
-function useScale(rows: TraceRow[]) {
-  return useMemo(() => {
-    const top = Math.max(1000, ...rows.map((row) => row.duration));
-    const decades = Math.ceil(Math.log10(top));
-    const at = (ms: number) => Math.min(1, Math.max(0.012, Math.log10(Math.max(1, ms)) / decades));
-    const ticks = Array.from({ length: decades }, (_, i) => 10 ** (i + 1));
-    return { at, ticks, decades };
-  }, [rows]);
-}
-
-function StatusCell({ row }: { row: TraceRow }) {
-  if (row.status >= 400) return <span className={statusClass(row.status)}>{row.status}</span>;
-  if (row.errors > 0) return <span className="err">{row.errors} {row.errors === 1 ? "error" : "errors"}</span>;
-  return <span className="t3">{row.status || "Ok"}</span>;
-}
-
-function EntryCell({ row }: { row: TraceRow }) {
-  const others = row.services.length > 1 ? row.services.map(shortService).join(", ") : "";
-  return (
-    <span className="traces-entry">
-      {row.method ? <Method m={row.method} /> : row.taskKind ? <span className="mth m-task">task</span> : null}
-      <span className="ell">{row.method ? <RoutePath path={row.route || row.root} /> : row.taskKind || row.root}</span>
-      {others && <span className="traces-svc">{others}</span>}
-    </span>
-  );
-}
-
-function readScroll() {
-  try {
-    return JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? "null") as { key: string; top: number } | null;
-  } catch {
-    return null;
-  }
-}
+const DAY = 86_400_000;
+/** What is kept of this list under a name. A part drawn on the picture belongs to its moment. */
+const KEPT = ["q", "sort"] as const;
+const LOUD = ["failed"];
+const ORDERS = [{ value: "new", label: "Newest" }, { value: "slow", label: "Slowest" }, { value: "failed", label: "Failed" }] as const;
+const boxOf = (text: string | undefined): TraceBox | null => { if (!text) return null; const [from, to, least, most] = text.split(",").map(Number) as [number, number, number, number]; return { from, to, least, most }; };
+const writeBox = ({ from, to, least, most }: TraceBox) => [Math.round(from), Math.round(to), Number(least.toPrecision(4)), Number(most.toPrecision(4))].join(",");
+const idOf = ({ id }: { id: string }) => id;
 
 function TracesPage() {
-  const s = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
+  const { at: { q = "", sort, box: drawn, trace }, step, set } = useAddress(Route);
+  const go = useGo();
   const scope = useScope();
-  const patch = (next: Partial<z.infer<typeof search>>) => void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
-  const filter = s.f ?? "all";
-  const sort = s.sort ?? "time";
-  const [text, setText] = useState(s.q ?? "");
-  useEffect(() => setText(s.q ?? ""), [s.q]);
-  useEffect(() => {
-    if (text === (s.q ?? "")) return;
-    const timer = setTimeout(() => patch({ q: text || undefined, sel: undefined }), 260);
-    return () => clearTimeout(timer);
+  const [narrow, slim] = [useNarrow(), useSlim()];
+  const list = useRef<TableHandle>(null);
+  const [open, setOpen] = useState(trace !== undefined);
+  const [text, setText] = useTyped(q, "trace");
+
+  const box = useMemo(() => boxOf(drawn), [drawn]);
+  const asked = useMemo(() => ({ ...(q.trim() && { q }), ...(sort === "failed" && { failed: true }) }), [q, sort]);
+  const { seen } = useHeld(asked);
+  const what = useMemo(() => ({ ...seen, ...asked, ...(box && { box }), ...(sort === "slow" && { slowest: true }) }), [seen, asked, box, sort]);
+  const field = useFn(traceFieldFn, { ...seen, ...asked }, { refetchInterval: false });
+  const apart = useFn(traceApartFn, { ...seen, ...asked, box: box ?? { from: 0, to: 0, least: 0, most: 0 } }, { enabled: box !== null, refetchInterval: false });
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage, ...lines } = useInfiniteQuery({
+    queryKey: ["traces", what],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => traceLinesFn({ data: { ...what, offset: pageParam, limit: 100 }, signal }),
+    getNextPageParam: ({ next }) => next ?? undefined,
+    placeholderData: lastOf(["traces", what]),
   });
-  const input = useMemo(() => ({ ...scope.params, q: s.q, filter, kind: s.kind, sort }), [scope.params, s.q, filter, s.kind, sort]);
-  const q = useInfiniteQuery({
-    queryKey: ["traces", input],
-    initialPageParam: undefined as { before?: number; offset?: number } | undefined,
-    queryFn: ({ pageParam, signal }) => traceListFn({ data: { ...input, ...pageParam, limit: 200 }, signal }),
-    getNextPageParam: (last, pages) => (last.rows.length < 200 ? undefined : sort === "duration" ? { offset: pages.length * 200 } : last.next ? { before: last.next } : undefined),
-    placeholderData: keepPreviousData,
-  });
-  const counts = useScoped(traceCountsFn, {});
-  const rows = useMemo(() => {
-    const seen = new Set<string>();
-    return (q.data?.pages.flatMap((page) => page.rows) ?? []).filter((row) => !seen.has(row.id) && seen.add(row.id));
-  }, [q.data]);
-  const scale = useScale(rows);
-  const scrollKey = JSON.stringify([s.q, filter, s.kind, sort]);
-  const scroller = useRef<HTMLDivElement>(null);
-  const virtual = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => (typeof matchMedia === "function" && matchMedia("(max-width: 860px)").matches ? 54 : 38),
-    overscan: 16,
-    initialOffset: () => {
-      const saved = readScroll();
-      return saved?.key === scrollKey ? saved.top : 0;
-    },
-  });
-  const items = virtual.getVirtualItems();
-  const lastIndex = items[items.length - 1]?.index ?? 0;
+  const rows = useMemo(() => { const known = new Set<string>(); return data?.pages.flatMap((page) => page.rows).filter(({ id }) => !known.has(id) && known.add(id)); }, [data]);
+
+  // Nothing chosen: the rail holds the first of the list, and keeps it while new ones come in.
+  const view = JSON.stringify([asked, sort, drawn, scope.range, scope.custom]);
+  const [first, setFirst] = useState<{ view: string; id: string } | null>(null);
+  if (rows?.[0] && first?.view !== view) setFirst({ view, id: rows[0].id });
+  const shown = trace ?? (first && rows?.length ? first.id : null);
+  // The dot that was pressed: its row may be far down the list.
+  const [dot, setDot] = useState<{ id: string; t: number; duration: number } | null>(null);
+  const here = dot?.id === shown ? dot : (rows?.find(({ id }) => id === shown) ?? null);
+
+  const dated = seen.to - seen.from > DAY;
+  const { customers, says } = usePlan("traces", rows && listedOf(rows), { customers: true, says: false });
+  const columns = useMemo(() => traceColumns({ dated, customers, says }), [dated, customers, says]);
+
+  const select = (id: string) => { set({ trace: id, box: undefined }); setOpen(true); };
+  const only = (name: string, value: string) => { step({ q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
+  const near = (part: TraceBox) => void traceNearFn({ data: { ...seen, ...asked, box: part } }).then((found) => { if (!found) return; setDot(found); select(found.id); });
+  const surround = (next: TraceBox | null) => { step({ box: next ? writeBox(next) : undefined, trace: undefined, ...(next && { live: undefined }) }); setOpen(next !== null); };
+  const clearBox = () => { set({ box: undefined }); setOpen(false); };
   useEffect(() => {
-    if (lastIndex >= rows.length - 30 && q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
-  }, [lastIndex, rows.length, q.hasNextPage, q.isFetchingNextPage, q.fetchNextPage]);
-  const open = (row: TraceRow) => {
-    try {
-      sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ key: scrollKey, top: scroller.current?.scrollTop ?? 0 }));
-    } catch {}
-    void navigate({ search: (prev) => ({ ...prev, sel: row.id }), replace: true }).then(() => navigate({ to: "/traces/$id", params: { id: row.id }, search: (prev) => ({ env: prev.env, range: prev.range, from: prev.from, to: prev.to, svc: prev.svc }) as never }));
-  };
-  const selectedIndex = rows.findIndex((row) => row.id === s.sel);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("input,textarea")) {
-        if (event.key === "Escape") {
-          setText("");
-          patch({ q: undefined });
-          target.blur();
-        }
-        return;
-      }
-      if (event.metaKey || event.ctrlKey) return;
-      if (event.key === "/") {
-        event.preventDefault();
-        document.getElementById("trQ")?.focus();
-      } else if (event.key === "Escape") {
-        if (s.q) patch({ q: undefined });
-        else if (s.sel) patch({ sel: undefined });
-      } else if (event.key === "Enter") {
-        const row = rows[selectedIndex];
-        if (row) open(row);
-      } else if (event.key === "j" || event.key === "k") {
-        const index = selectedIndex + (event.key === "j" ? 1 : -1);
-        const next = rows[Math.max(0, index)];
-        if (next) {
-          patch({ sel: next.id });
-          virtual.scrollToIndex(Math.max(0, index), { align: "auto" });
-        }
-      }
+    const back = (key: globalThis.KeyboardEvent) => {
+      if (key.key !== "Escape" || key.defaultPrevented || slim || !drawn || (key.target as HTMLElement).closest("input, textarea, [role=dialog], [role=menu]")) return;
+      set({ box: undefined });
+      setOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-  const filtered = Boolean(s.q || s.kind || filter !== "all");
-  const levels: [string, React.ReactNode][] = [];
-  const c = counts.data;
-  // The figures count the whole window, so beside a search they would say the wrong thing.
-  const showCounts = !s.q && !s.kind;
-  for (const [key, label] of [["all", "All"], ["error", "Failed"], ["ok", "Ok"]] as const) {
-    const n = c?.[key];
-    if (key !== "all" && n === 0 && filter !== key) continue;
-    levels.push([key, showCounts && n !== undefined ? <>{label} <b>{n.toLocaleString("en-US")}</b></> : label]);
-  }
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [drawn, slim, set]);
+
+  if (field.data?.never) return <Nothing one="trace" part="trace" kind="traces" />;
+  const none = q || sort === "failed" || box ? <Unmatched text={q} onClear={() => step({ q: undefined, sort: undefined, box: undefined })} /> : <Nothing one="trace" part="trace" kind="traces" />;
+  const rail = box ? <ApartRail of={apart} box={box} onOnly={only} onClose={slim ? undefined : clearBox} /> : shown !== null || !rows ? <TraceRail id={shown} onOnly={only} /> : null;
+  const order = <Segmented label="Which first" options={ORDERS} value={sort ?? "new"} onChange={(next) => step({ sort: next === "new" ? undefined : next, trace: undefined })} />;
   return (
-    <>
-      <div className="traces-bar">
-        <SearchBox id="trQ" value={text} onChange={setText} placeholder="A route, a task, a trace id, or duration>500ms" style={{ flex: "1 1 240px", width: "auto", minWidth: 0 }} />
-        <Levels value={filter} onChange={(f) => patch({ f: f === "all" ? undefined : (f as "error" | "ok"), sel: undefined })} options={levels as [string, React.ReactNode][]} />
-        <Pop
-          width={180}
-          trigger={<button className={`fchip ${s.kind ? "act" : ""}`}>Type{s.kind && <span className="v">{KINDS.find(([key]) => key === s.kind)?.[1]}</span>}<Icon name="chev" /></button>}
-        >
-          {KINDS.map(([key, label]) => (
-            <button key={key} className="pitem" onClick={() => patch({ kind: s.kind === key ? undefined : key, sel: undefined })}>
-              <span className={`chk ${s.kind === key ? "on" : ""}`}><Icon name="check" /></span>
-              <span>{label}</span>
-            </button>
-          ))}
-        </Pop>
-        <span className="traces-sort">
-          <Segments value={sort} env={false} onChange={(v) => patch({ sort: v === "time" ? undefined : v, sel: undefined })} options={[["time", "Newest"], ["duration", "Slowest"]]} />
-        </span>
-      </div>
-      <div className="traces-head traces-grid">
-        <span>Entry point</span>
-        <span>Status</span>
-        <span className="traces-axis" aria-hidden="true">
-          {scale.ticks.map((tick) => <span key={tick} style={{ left: `${(Math.log10(tick) / scale.decades) * 100}%` }}>{tick >= 1000 ? `${tick / 1000} s` : `${tick} ms`}</span>)}
-        </span>
-        <span className="r">Duration</span>
-        <span className="r traces-dim">Spans</span>
-        <span className="r traces-dim">Started</span>
-      </div>
-      <div className="traces-list" ref={scroller}>
-        {q.error && <Failure error={q.error} retry={() => void q.refetch()} />}
-        {!rows.length && !q.isPending && !q.error && (
-          <div className="ph" style={{ padding: "60px 20px" }}>
-            <div>
-              <h3>{filtered ? "No execution matches" : "No execution in this window"}</h3>
-              <p>{filtered ? "These filters found nothing in this time range." : "Widen the time range at the top."}</p>
-              {filtered && <button className="btn" style={{ marginTop: 12 }} onClick={() => { setText(""); patch({ q: undefined, f: undefined, kind: undefined, sel: undefined }); }}>Clear filters</button>}
-            </div>
-          </div>
-        )}
-        {q.isPending && !rows.length && Array.from({ length: 14 }, (_, i) => <div key={i} className="skel" style={{ height: 26, margin: "6px 20px", opacity: 1 - i * 0.06 }} />)}
-        <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
-          {items.map((item) => {
-            const row = rows[item.index]!;
-            const failed = row.errors > 0 || row.status >= 500;
-            const slow = !failed && Boolean(row.method) && row.duration >= 800;
-            return (
-              <Link
-                key={row.id}
-                className={`traces-row traces-grid ${s.sel === row.id ? "sel" : ""}`}
-                style={{ transform: `translateY(${item.start}px)` }}
-                to="/traces/$id"
-                params={{ id: row.id }}
-                search={((prev: Record<string, unknown>) => ({ env: prev.env, range: prev.range, from: prev.from, to: prev.to, svc: prev.svc })) as never}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-                  event.preventDefault();
-                  open(row);
-                }}
-              >
-                <EntryCell row={row} />
-                <span className="traces-status"><StatusCell row={row} /></span>
-                <span className="traces-track">
-                  {scale.ticks.map((tick) => <i key={tick} className="traces-tick" style={{ left: `${(Math.log10(tick) / scale.decades) * 100}%` }} />)}
-                  <span className={`traces-bar-fill ${failed ? "err" : slow ? "warn" : ""}`} style={{ scale: `${scale.at(row.duration)} 1` }} />
-                </span>
-                <span className={`mono r traces-dur ${failed ? "err" : slow ? "warn" : ""}`}>{fms(row.duration)}</span>
-                <span className="mono r t3 traces-dim">{row.spans}</span>
-                <span className="mono r t3 traces-dim">{hms(row.t)}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </>
+    <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
+      <Bar end={<>{narrow && order}<KeptSearches scope="traces" kind="traces" now={writeKept({ q, sort })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(kept) => { const { sort: by, q: words } = readKept(kept, KEPT); step({ q: words, sort: by === "slow" || by === "failed" ? by : undefined, box: undefined, trace: undefined }); }} /></>}>
+        <QueryField label="Find traces" hint="route:/checkout  took:>1s  failed" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
+        {!narrow && order}
+      </Bar>
+      <Field of={field.data} from={seen.from} to={seen.to} box={box} here={here} onBox={surround} onDot={near} />
+      <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={box ? trace ?? null : shown} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={none} />
+    </Split>
   );
 }

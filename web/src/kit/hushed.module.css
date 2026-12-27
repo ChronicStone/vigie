@@ -1,0 +1,3 @@
+.hushed { --k-control: var(--k-control-in); position: absolute; top: calc((var(--k-block-head) - 1px - var(--k-control)) / 2); right: 8px; opacity: 0; }
+[data-more-in]:is(:hover, :focus-within) > .hushed, [data-more-in]:is(:hover, :focus-within) > header > .hushed, .hushed:has([aria-expanded="true"]) { opacity: 1; }
+@media (hover: none) { .hushed { opacity: 1; } }

@@ -1,10 +1,17 @@
 {
   "name": "@vigiejs/cli",
-  "version": "0.1.1",
+  "version": "2.0.0",
   "type": "module",
   "description": "Self-hosted telemetry for Node apps: logs, traces, tasks, alerts, a status page and MCP, on OpenTelemetry and ClickHouse.",
   "bin": {
-    "vigie": "cli/vigie.ts"
+    "vigie": "cli/start.js"
+  },
+  "imports": {
+    "#server/*": "./server/*",
+    "#ambient": {
+      "browser": "./sdk/ambient.page.ts",
+      "default": "./sdk/ambient.ts"
+    }
   },
   "scripts": {
     "vigie": "bun cli/vigie.ts",
@@ -12,50 +19,83 @@
     "start": "bun cli/vigie.ts start",
     "seed": "bun cli/vigie.ts seed",
     "build": "bun --bun x vite build",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "bun test test/unit",
-    "test:integration": "bun test test/integration",
-    "test:e2e": "node test/e2e/behaviour.mjs",
-    "test:align": "node test/e2e/align.mjs",
+    "build:binary": "bun scripts/build-binary.ts",
+    "build:packages": "bun run --filter './packages/*' build",
+    "notices": "bun scripts/notices.ts",
+    "routes": "bun scripts/routes.ts",
+    "typecheck": "bun run routes && tsrs --noEmit && tsrs --noEmit -p test/types/tsconfig.json && bun run --filter './packages/*' typecheck",
+    "kit:count": "bun test/unit/kit-only.ts",
+    "lint": "bun scripts/lint.ts",
+    "lint:types": "bun scripts/lint.ts --types",
+    "verify": "bun run build:packages && bun run typecheck && bun run lint && bun run test",
+    "test": "bun test --isolate --timeout=30000 test/unit packages",
+    "test:agents": "bun test --timeout=30000 test/agents",
+    "test:integration": "bun test --parallel=3 --timeout=30000 test/integration",
+    "test:binary": "bun scripts/test-binary.ts",
+    "test:package": "bun test ./test/package/package.e2e.ts",
+    "test:e2e": "bun run test:e2e:places && bun run test:e2e:looks && bun run test:e2e:waits && bun run test:e2e:others",
+    "test:e2e:places": "bun test ./test/e2e/places.e2e.ts",
+    "test:e2e:looks": "bun test ./test/e2e/looks.e2e.ts ./test/e2e/code.e2e.ts",
+    "test:e2e:waits": "bun test ./test/e2e/page-waits.e2e.ts ./test/e2e/movement.e2e.ts",
+    "test:e2e:others": "bun test --timeout=60000 ./test/e2e/sign-in.e2e.ts ./test/e2e/many-runs.e2e.ts ./test/e2e/own-buttons.e2e.ts ./test/e2e/builder.e2e.ts ./test/e2e/little-to-say.e2e.ts ./test/e2e/events.e2e.ts ./test/e2e/waits.e2e.ts ./test/e2e/kit-things.e2e.ts ./test/e2e/web-page.e2e.ts ./test/e2e/hands.e2e.ts ./test/e2e/sec-browser.e2e.ts",
+    "test:e2e:site": "bun test ./test/e2e/site.e2e.ts",
+    "test:speed": "bun test ./test/e2e/smooth.e2e.ts ./test/e2e/speed.e2e.ts",
     "prepack": "bun run build"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@babel/parser": "7.29.12",
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/core": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
+    "@better-auth/sso": "1.7.32",
     "@tanstack/ai": "1.0.1",
     "@tanstack/ai-openai": "1.0.1",
+    "better-auth": "1.7.32",
+    "nodemailer": "^10.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.9.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/host-grotesk": "5.3.1",
+    "@maschwenk/tsrslint": "0.1.6",
+    "@sentry/node": "^11.29.0",
+    "@shikijs/core": "4.8.2",
+    "@shikijs/engine-javascript": "4.8.2",
+    "@shikijs/langs": "4.8.2",
     "@tanstack/ai-react": "1.0.1",
-    "@tanstack/charts": "1.2.1",
-    "@tanstack/highlight": "^1.2.11",
-    "@tanstack/react-form": "1.33.5",
+    "@tanstack/history": "1.162.5",
     "@tanstack/react-query": "5.105.3",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.169.4",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.26",
-    "better-auth": "1.7.16",
-    "nodemailer": "^10.3.1",
-    "protobufjs": "8.8.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "uqr": "^0.1.3",
-    "zod": "4.6.7"
-  },
-  "devDependencies": {
-    "@tanstack/redact": "0.3.0",
-    "@tanstack/router-plugin": "1.168.48",
-    "@types/bun": "latest",
+    "@tanstack/router-core": "1.171.39",
+    "@tanstack/router-generator": "1.167.46",
+    "@types/bun": "1.5.0",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "6.2.1",
+    "axe-core": "4.14.1",
+    "cookie-es": "^3.1.1",
+    "express": "^5.3.0",
+    "hono": "5.0.6",
+    "oxlint": "1.99.0",
     "playwright-core": "1.64.1",
-    "typescript": "5.9.3",
-    "vite": "8.3.5"
+    "protobufjs": "8.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "seroval": "^1.7.7",
+    "tsrs": "7.1.0",
+    "typescript": "7.1.2",
+    "uqr": "^0.1.3",
+    "vite": "8.3.7"
   },
   "exports": {
     "./sdk": "./sdk/index.ts",
+    "./start": "./cli/start.js",
     "./package.json": "./package.json"
   },
   "license": "MIT",
@@ -63,12 +103,17 @@
     "cli",
     "server",
     "sdk",
-    "dist",
+    "dist/client",
+    "dist/server",
     "deploy",
     "definitions",
+    "demo/shop",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "README.md",
-    "tsconfig.json"
+    "tsconfig.json",
+    "!deploy/definitions",
+    "!**/.env*"
   ],
   "repository": {
     "type": "git",
@@ -88,9 +133,20 @@
     "status-page"
   ],
   "engines": {
-    "bun": ">=1.3"
+    "bun": ">=1.5"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "packageManager": "bun@1.5.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "bun",
+      "version": "1.5.0",
+      "onFail": "download"
+    }
   }
 }

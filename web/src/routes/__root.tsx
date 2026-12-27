@@ -1,44 +1,31 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createRootRoute, HeadContent, Outlet, retainSearchParams, Scripts } from "@tanstack/react-router";
-import { Tooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
-import "@web/styles/design.css";
-import "@web/styles/app.css";
-import "@web/styles/motion.css";
-import "@web/styles/sections.css";
-import "@web/styles/pages/explore.css";
-import "@web/styles/pages/backend.css";
-import "@web/styles/pages/tasks.css";
-import "@web/styles/pages/reliability.css";
-import "@web/styles/pages/home.css";
-import { Toaster } from "@web/components/toast.tsx";
+import "@web/kit/tokens.css";
+import "@web/shell/base.css";
 import { queryClient } from "@web/lib/api.ts";
 import { rootSearch } from "@web/lib/scope.ts";
+import { BEFORE_PAINT } from "@web/shell/theme.ts";
 
 export const Route = createRootRoute({
   validateSearch: rootSearch,
-  search: { middlewares: [retainSearchParams(["env", "range", "from", "to", "svc", "live"])] },
+  search: { middlewares: [retainSearchParams(["project", "env", "range", "from", "to", "svc", "live"])] },
   head: () => ({
-    meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { name: "theme-color", content: "#18181B" }, { title: "Vigie" }],
+    meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { name: "theme-color", content: "#0A0A0A" }, { title: "Vigie" }],
     links: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
   }),
   shellComponent: Document,
   component: Root,
-  notFoundComponent: () => (
-    <div className="ph" style={{ padding: 60 }}>
-      <div>
-        <h3>No such page</h3>
-        <p>Press ⌘K to jump to one that exists.</p>
-      </div>
-    </div>
-  ),
 });
 
 function Document({ children }: { children: ReactNode }) {
+  // The theme is written on <html> before React arrives.
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Not in `head`: the router would write it again in the browser, without the nonce the server put on it, and the browser refuses that. */}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BEFORE_PAINT }} />
       </head>
       <body>
         <div id="root">{children}</div>
@@ -49,13 +36,5 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 function Root() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <Tooltip.Provider delay={350}>
-        <Toaster>
-          <Outlet />
-        </Toaster>
-      </Tooltip.Provider>
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}><Outlet /></QueryClientProvider>;
 }

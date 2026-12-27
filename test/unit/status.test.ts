@@ -1,12 +1,13 @@
 import { beforeEach, expect, test } from "bun:test";
+import { localAccess } from "../../server/access/can.ts";
 
 process.env.VIGIE_DATA_DIR ??= `/tmp/vigie-unit-${process.pid}`;
 const { db } = await import("../../server/state/db.ts");
 const { registry } = await import("../../server/extensions/index.ts");
-const { declareIncident, postStatusUpdate, saveStatusConfig, statusEditor, statusModel } = await import("../../server/api/status.ts");
-const { defineMonitor, defineStatusPage } = await import("../../sdk/index.ts");
+const { declareIncident, postStatusUpdate, saveStatusConfig, statusDesk, statusModel } = await import("../../server/api/status.ts");
+const { defineMonitor, defineStatusPage } = await import("../../sdk/v1.ts");
 
-const actor = { id: "u1", name: "Camille", role: "owner", through: "app" } as const;
+const actor = { id: "u1", name: "Camille", through: "app", access: localAccess() } as const;
 const MIN = 60_000;
 
 beforeEach(() => {
@@ -15,7 +16,7 @@ beforeEach(() => {
   registry.statusPages = [];
   const now = Date.now();
   for (const [id, name, state] of [["api", "API", "up"], ["web", "Website", "up"], ["db", "Database", "up"]]) {
-    db.query("INSERT INTO monitors (id, name, url, managed_in, state) VALUES (?, ?, 'http://127.0.0.1/health', 'app', ?)").run(id!, name!, state!);
+    db.query("INSERT INTO monitors (id, name, url, managed_in, state, last_checked) VALUES (?, ?, 'http://127.0.0.1/health', 'app', ?, ?)").run(id!, name!, state!, now - MIN);
     db.query("INSERT INTO monitor_checks (monitor_id, at, ok, status, ms) VALUES (?, ?, 1, 200, 50)").run(id!, now - 5 * MIN);
   }
 });
@@ -29,7 +30,19 @@ test("a down monitor shows on its own, before anyone writes a word", () => {
   expect(model.active[0]!.detected).toBe(true);
   expect(model.active[0]!.title).toBe("API stopped answering");
   // Visitors never see the error text.
-  expect(JSON.stringify(model)).not.toContain("502");
+  // The words only: a moment written in milliseconds may hold these digits.
+  expect(JSON.stringify(model, (_, value) => (typeof value === "number" ? 0 : value))).not.toContain("502");
+});
+
+test("a part nobody asks any more does not read as working", () => {
+  const checked = () => Object.fromEntries(statusModel().components.map(({ name, checked }) => [name, checked]));
+  expect(checked()).toMatchObject({ API: true, Database: true, Website: true });
+  db.exec("UPDATE monitors SET last_checked = NULL WHERE id = 'api'");
+  db.query("UPDATE monitors SET last_checked = ? WHERE id = 'web'").run(Date.now() - 6 * MIN);
+  expect(checked()).toMatchObject({ API: false, Database: true, Website: false });
+  // One that is asked every five minutes is not late after six.
+  db.exec("UPDATE alerts SET rule = json_set(rule, '$.when.every', 5) WHERE json_extract(rule, '$.when.monitor') = 'web' OR id = 'web'");
+  expect(checked()).toMatchObject({ API: false, Database: true, Website: true });
 });
 
 test("a written incident makes the page say so, even while every check passes", () => {
@@ -68,6 +81,6 @@ test("a page defined in code wins, and the app refuses to change it", () => {
   expect(model.isPublic).toBe(true);
   expect(model.components.map((c) => [c.key, c.name, c.group])).toEqual([["monitor:api", "Core", ""], ["monitor:web", "Site", "Web"]]);
   expect(model.daysShown).toBe(60);
-  expect(statusEditor().code?.file).toBe("status.ts");
+  expect(statusDesk(actor).code).toBeTruthy();
   expect(() => saveStatusConfig({ title: "x", description: "", components: null, show: { active: true, history: true, uptime: true, past: true }, days: 90 }, actor)).toThrow();
 });

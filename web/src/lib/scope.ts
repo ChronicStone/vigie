@@ -1,25 +1,40 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { z } from "zod";
+import { useCallback, useMemo } from "react";
+import { z } from "@web/lib/search.ts";
+import { clock, useNow } from "./clock.ts";
 
 export const RANGES = { "15m": 900_000, "1h": 3_600_000, "6h": 21_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 } as const;
 export type Range = keyof typeof RANGES;
-const ENVS = ["PRD", "STG", "DEV"] as const;
-export type Env = (typeof ENVS)[number];
-/** Stored rows keep these codes. People read the names. */
-export const ENV_LABEL: Record<Env, string> = { PRD: "Prod", STG: "Test", DEV: "Local" };
+/** A name the project's telemetry carries, such as PRD. */
+export type Env = string;
+/** `first`: when its first event came. */
+export type Environment = { key: Env; label: string; first?: number | null };
 
-/** What this Vigie runs with: Prod and Test on a server, one Local on a machine. Known before the first screen. */
-let known: Env[] = ["PRD", "STG"];
+/** Those of the project on screen that this person may read. Known before the first query. */
+let known: Environment[] = [{ key: "PRD", label: "Prod" }];
 export const environments = () => known;
-export function setEnvironments(list: string[]) {
-  const next = list.filter((env): env is Env => (ENVS as readonly string[]).includes(env));
-  if (next.length) known = next;
+export const envLabel = (env: Env) => known.find(({ key }) => key === env)?.label ?? env;
+export function setEnvironments(list: Environment[]) {
+  if (list.length) known = list;
+}
+
+/** What an environment sent for the first time while the page was open. */
+export function learnFirst(env: Env, first: number | null) {
+  known = known.map((one) => (one.key === env ? { ...one, first } : one));
+}
+
+const [MINUTE, SHORTEST] = [60_000, 5 * 60_000];
+/** Where a period that ends now begins. An application younger than the period begins with its first event, so a page is never an empty hour with a sliver at its end. */
+export function beginning(now: number, period: number, first: number | null | undefined) {
+  if (!first || first <= now - period) return now - period;
+  return Math.min(Math.floor(first / MINUTE) * MINUTE, now - Math.min(SHORTEST, period));
 }
 
 /** The global scope lives in the URL, so any link opens the same view. */
 export const rootSearch = z.object({
-  env: z.enum(ENVS).optional().catch(undefined),
+  /** Its short name. Said only when there are several. */
+  project: z.string().optional().catch(undefined),
+  env: z.string().optional().catch(undefined),
   range: z.enum(["15m", "1h", "6h", "24h", "7d", "30d"]).optional().catch(undefined),
   from: z.number().optional().catch(undefined),
   to: z.number().optional().catch(undefined),
@@ -43,26 +58,23 @@ export function rememberRange(range: Range) {
   } catch {}
 }
 
-/** "now" moves in steps, so query keys stay stable between renders and cached answers are reused. */
-function useNow(live: boolean) {
-  const step = live ? 5000 : 15_000;
-  const [now, setNow] = useState(() => Math.floor(Date.now() / step) * step);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Math.floor(Date.now() / step) * step), step);
-    return () => clearInterval(timer);
-  }, [step]);
-  return now;
+const rangeOf = ({ range }: RootSearch): Range => range ?? storedRange() ?? "1h";
+const isCustom = ({ from, to }: RootSearch) => Boolean(from && to);
+/** Before each page, and at each change of its address. */
+export function followPeriod(search: RootSearch) {
+  clock.setPace(isCustom(search) ? null : RANGES[rangeOf(search)], Boolean(search.live));
+  clock.wake();
 }
 
 export function useScope() {
   const search = useSearch({ strict: false }) as RootSearch;
   const live = Boolean(search.live);
-  const now = useNow(live);
-  const range = search.range ?? storedRange() ?? "1h";
-  const custom = Boolean(search.from && search.to);
+  const now = useNow();
+  const range = rangeOf(search);
+  const custom = isCustom(search);
   const to = custom ? search.to! : now;
-  const from = custom ? search.from! : now - RANGES[range];
-  const env = search.env && known.includes(search.env) ? search.env : known[0]!;
+  const { key: env, first } = known.find(({ key }) => key === search.env) ?? known[0]!;
+  const from = custom ? search.from! : beginning(now, RANGES[range], first);
   const services = search.svc ?? "";
   const params = useMemo(() => ({ env, from, to, services: services || undefined }), [env, from, to, services]);
   return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params };

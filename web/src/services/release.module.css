@@ -1,0 +1,6 @@
+/* Why, beside how much. */
+.twin { display: flex; }
+.twin > div { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 156px; }
+.twin > div + div { border-left: 1px solid var(--k-line); }
+.twin > div > [data-edge] { margin-top: auto; }
+@media (max-width: 600px) { .twin { display: block; } .twin > div { min-height: 0; } .twin > div + div { border-top: 1px solid var(--k-line); border-left: 0; } }

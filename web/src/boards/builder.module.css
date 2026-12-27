@@ -1,0 +1,101 @@
+/* ---- The builder ---- */
+.builder { display: flex; flex: 1; min-height: 0; }
+.scroller { position: relative; flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; }
+.scroller > .hands { min-height: 100%; background: var(--k-ground); border-bottom: 1px solid var(--k-line); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hands > .tile { cursor: grab; touch-action: pan-y; box-shadow: 0 0 0 1px var(--k-line); }
+/* What is under the hand is the chart, not the parts of it. */
+.hands > .tile > * { pointer-events: none; }
+.hands[data-holding], .hands[data-holding] > .tile { cursor: grabbing; }
+/* The others make room, all at once. Not while a line is pulled: they are under the hand then. */
+.hands[data-moves] > .tile { transition: transform 170ms var(--k-ease), width 170ms var(--k-ease), height 170ms var(--k-ease); }
+/* Its place. */
+.hands > .tile[data-place] { z-index: 2; background: var(--k-selected); box-shadow: 0 0 0 1px var(--k-focus); }
+.hands > .tile[data-on] header { background: var(--k-selected); }
+
+/* Nothing on it yet. */
+.none { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+
+/* A line is one pixel to the eye, and eleven to the hand. */
+.line { position: absolute; top: 0; left: 0; z-index: 5; touch-action: none; }
+.line[data-dir="v"] { width: 11px; translate: -5px 0; cursor: col-resize; }
+.line[data-dir="h"] { height: 11px; translate: 0 -5px; cursor: row-resize; }
+.line::after { content: ""; position: absolute; background: var(--k-focus); opacity: 0; }
+.line[data-dir="v"]::after { inset: 0 5px; }
+.line[data-dir="h"]::after { inset: 5px 0; }
+.line[data-pulled]::after { opacity: 1; }
+@media (hover: hover) { .line:hover::after { opacity: 1; } }
+.cross[data-pulls] { z-index: 6; width: 17px; height: 17px; margin: -8px 0 0 -8px; background: linear-gradient(var(--k-node), var(--k-node)) 8px 4px / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 4px 8px / 9px 1px no-repeat; pointer-events: auto; cursor: move; touch-action: none; }
+.guide { position: absolute; top: 0; left: 0; z-index: 4; width: 1px; background: var(--k-focus); pointer-events: none; }
+.lasso { position: absolute; top: 0; left: 0; z-index: 9; box-sizing: border-box; border: 1px solid var(--k-focus); background: color-mix(in oklab, var(--k-blue) 14%, transparent); pointer-events: none; }
+
+/* Selected: the four lines around it. */
+.on { position: absolute; top: 0; left: 0; z-index: 7; box-sizing: border-box; border: 1px solid var(--k-focus); pointer-events: none; }
+.handle { position: absolute; top: 0; left: 0; z-index: 8; border-radius: var(--k-radius-mark); background: var(--k-focus); touch-action: none; }
+.handle::before { content: ""; position: absolute; inset: -8px; }
+.handle[data-pulls="width"] { width: 5px; height: 28px; translate: -2px -14px; cursor: col-resize; }
+.handle[data-pulls="height"] { width: 28px; height: 5px; translate: -14px -2px; cursor: row-resize; }
+.handle[data-pulls="both"] { width: 9px; height: 9px; translate: -4px -4px; cursor: nwse-resize; }
+@media (pointer: coarse) { .handle::before { inset: -16px; } }
+
+/* The one thing that leaves the sheet is the one in the hand. */
+.card { position: fixed; top: 0; left: 0; z-index: 40; display: flex; flex-direction: column; background: var(--k-ground); box-shadow: 0 0 0 1px var(--k-focus), var(--k-float-edge); pointer-events: none; will-change: transform; }
+.card > section { flex: 1 1 0; min-height: 0; }
+.card > b { position: absolute; top: 12px; right: 12px; min-width: 20px; padding: 0 4px; border-radius: var(--k-radius-key); box-sizing: border-box; background: var(--k-focus); color: var(--k-ground); font-size: var(--k-text-small); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-align: center; }
+
+/* ---- The rail ---- */
+.rail { display: flex; flex: none; flex-direction: column; box-sizing: border-box; width: clamp(300px, 34vw, 380px); min-height: 0; overflow: hidden auto; border-left: 1px solid var(--k-line); scrollbar-width: none; }
+.rail header { display: flex; flex: none; align-items: center; gap: var(--k-beside); box-sizing: border-box; height: var(--k-block-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); --k-control: var(--k-control-in); }
+.rail h2 { flex: 1; min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
+.chosen { flex: none; border-bottom: 1px solid var(--k-line); }
+.chosen > header { height: auto; min-height: var(--k-block-head); padding-block: 8px; background: var(--k-selected); }
+.chosen > header:last-child { border-bottom: 0; }
+/* As many lines as its name takes. */
+.chosen > header > textarea { flex: 1; min-width: 0; margin: 0; padding: 0; field-sizing: content; resize: none; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-name) var(--k-text-body) / var(--k-lead) var(--k-sans); }
+.chosen > header > textarea:focus { box-shadow: 0 1px var(--k-focus); }
+.chosen > header > button { flex: none; height: var(--k-control); margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); cursor: pointer; }
+.chosen > header > button + button { margin-left: 8px; }
+.chosen > header > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+@media (hover: hover) { .chosen > header > button:hover { color: var(--k-lit); } }
+
+.sql { display: flex; height: 220px; border-bottom: 1px solid var(--k-line); }
+.sql > div { flex: 1; border: 0; background: none; }
+
+/* All there is to draw, under what is chosen. */
+.rail > section:last-child { flex: 1 0 240px; min-height: 0; }
+.list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.curve { display: block; width: 56px; height: 16px; --c: var(--k-data-2); --fill: transparent; }
+/* A narrow rail keeps the names whole. */
+@media (max-width: 900px) { .curve { display: none; } }
+.rail > section:last-child > header > h2 { flex: none; }
+.rail > section:last-child > header > :last-child { flex: 0 1 auto; min-width: 0; }
+
+/* ---- Who did what: a row for each ---- */
+.done { flex: none; }
+.done > header { background: var(--k-selected); }
+.done > header h2 { flex: none; }
+.done > header > span { flex: 1; min-width: 0; color: var(--k-text-2); }
+.done > header > time { flex: none; color: var(--k-muted); font-variant-numeric: tabular-nums; }
+.did { display: flex; align-items: center; gap: var(--k-beside); box-sizing: border-box; height: 56px; padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); --k-control: var(--k-control-in); }
+/* What there is to select and to drag stays in reach under a long list. */
+.done > div:not(.did) { max-height: 280px; overflow: hidden auto; border-bottom: 1px solid var(--k-line); scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.done > div > .did:last-child { border-bottom: 0; }
+.did > span:first-of-type { display: grid; flex: 1; min-width: 0; }
+.did :is(b, span > button) { justify-self: start; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.did span > button { cursor: pointer; }
+.did small { color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.did[data-gone] :is(b, svg) { color: var(--k-muted); }
+.did > :last-child { flex: none; color: var(--k-text-2); }
+/* The drawing of the button stands at the edge, not its frame. */
+.did > button { translate: 6px 0; }
+.did span > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
+@media (hover: hover) { .did span > button:hover { color: var(--k-lit); } }
+/* ---- On a phone: what comes first ---- */
+.order { position: relative; flex: none; }
+.order > div { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; box-sizing: border-box; height: 56px; padding-right: var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-ground); transition: transform 170ms var(--k-ease); }
+.order > div[data-held] { z-index: 3; background: var(--k-selected); box-shadow: 0 0 0 1px var(--k-focus); transition: none; }
+.order button { display: grid; flex: none; place-items: center; width: 52px; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--k-muted); touch-action: none; cursor: grab; }
+.order button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.order > div > span { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; color: var(--k-lit); line-height: var(--k-lead); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.order > div > i { flex: none; width: 72px; height: 22px; margin-left: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .hands[data-moves] > .tile, .order > div { transition: none; } }

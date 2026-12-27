@@ -1,7 +1,7 @@
 {
   "name": "@vigiejs/adonis",
-  "version": "0.1.0",
-  "description": "Send an Adonis app's requests, errors and tasks to Vigie, with one command: node ace add @vigiejs/adonis",
+  "version": "2.0.0",
+  "description": "Send an Adonis app's requests, errors and jobs to Vigie, with one command: node ace add @vigiejs/adonis",
   "license": "MIT",
   "type": "module",
   "files": [
@@ -18,8 +18,9 @@
     "./services/main": "./build/src/services/main.js"
   },
   "scripts": {
-    "build": "rm -rf build && tsc -p tsconfig.json && mkdir -p build/stubs/config && cp stubs/config/*.stub build/stubs/config/",
-    "prepack": "npm run build"
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p test/types",
+    "build": "rm -rf build && tsrs -p tsconfig.json && mkdir -p build/stubs/config && cp stubs/config/*.stub build/stubs/config/",
+    "prepack": "bun run build"
   },
   "keywords": [
     "adonisjs",
@@ -32,7 +33,8 @@
   ],
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
-    "evlog": "^2.29.0"
+    "evlog": "^2.29.0",
+    "@vigiejs/sdk": "2.0.0"
   },
   "peerDependencies": {
     "@adonisjs/core": "^6.2.0 || ^7.0.0",
@@ -47,7 +49,8 @@
     "@adonisjs/assembler": "^8.5.2",
     "@adonisjs/core": "^7.5.2",
     "@types/node": "^24.0.0",
-    "typescript": "5.9.3"
+    "adonis-outbox": "0.7.1",
+    "tsrs": "7.1.0"
   },
   "repository": {
     "type": "git",

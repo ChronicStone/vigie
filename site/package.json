@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "generate": "nuxt generate && node scripts/postbuild.mjs",
+    "generate": "nuxt generate && node scripts/postbuild.mjs && node scripts/check-links.mjs",
     "preview": "npx serve .output/public"
   },
   "dependencies": {
+    "@shikijs/core": "3.23.0",
+    "@shikijs/engine-javascript": "3.23.0",
+    "@shikijs/langs": "3.23.0",
     "better-sqlite3": "12.8.0",
     "docus": "5.8.1",
     "nuxt": "4.4.2"

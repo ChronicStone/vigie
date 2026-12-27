@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # The packages for frameworks read the built SDK, as they do once installed.
+      - run: bun run build:packages
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
+      - run: bun run lint:types
+
+  # The same Vigie on a real ClickHouse, in each of the ways people meet it.
+  whole:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: From source
+            run: bun run test:integration && bun run test:agents
+          - name: As one executable
+            run: bun run notices --check && bun run test:binary
+          - name: As installed from npm, on a clean machine
+            run: bun run test:package
+          - name: In a browser, every place
+            run: bun run test:e2e:places
+          - name: In a browser, how every page looks
+            run: bun run test:e2e:looks
+          - name: In a browser, how every page waits
+            run: bun run test:e2e:waits
+          - name: In a browser, what people do
+            run: bun run test:e2e:others
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        ports: ["8123:8123"]
+        env:
+          CLICKHOUSE_USER: vigie
+          CLICKHOUSE_PASSWORD: ci
+        options: >-
+          --health-cmd "clickhouse-client --user vigie --password ci --query 'SELECT 1'"
+          --health-interval 3s --health-retries 20
+      postgres:
+        image: postgres:17-alpine
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_PASSWORD: ci
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+      # BullMQ, for the Nest package.
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    env:
+      CLICKHOUSE_URL: http://127.0.0.1:8123
+      CLICKHOUSE_USER: vigie
+      CLICKHOUSE_PASSWORD: ci
+      VIGIE_TEST_APP_DB: postgres://postgres:ci@127.0.0.1:5432/postgres
+      VIGIE_TEST_REDIS: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages && bun run build
+      - run: ${{ matrix.run }}
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - run: docker build -t vigie:ci .
+      - run: docker run --rm vigie:ci vigie help
+      # Each package of Alpine in it is in the notices that it carries.
+      - run: docker run --rm vigie:ci sh -c 'for package in $(apk info -q); do grep -qF "| $package |" THIRD_PARTY_NOTICES.md || { echo "$package is not in THIRD_PARTY_NOTICES.md"; exit 1; }; done'
+      # Checks the file people deploy with, with the values install.sh writes.
+      - run: |
+          printf 'CLICKHOUSE_PASSWORD=ci\nBETTER_AUTH_SECRET=ci\nVIGIE_PUBLIC_URL=http://localhost:4310\n' > deploy/.env
+          docker compose --file deploy/compose.yml --profile public config --quiet
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # It also follows every link, and looks for every picture.
+      - run: bun run generate
+      # Every word of code on it, in the inks of the app.
+      - run: bun install --frozen-lockfile && bun run test:e2e:site
+        working-directory: .

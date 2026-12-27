@@ -1,18 +1,23 @@
 node_modules
-web/dist
 .vigie
 *.log
-tools/spike/data
-tools/spike/ch-data
-tools/capture/node_modules
-tools/spike/node_modules
-mockups/shots*
-mockups/doop-*
-research
-.env
+# Secrets and state, wherever a command leaves them.
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+setup-code
+auth-secret
+*.db
+*.db-wal
+*.db-shm
+!/test/fixtures/**
 .DS_Store
-/mockups
-/tools
+/deploy/definitions
 dist
 web/src/routeTree.gen.ts
 .tanstack
+# Apps that the tests of @vigiejs/web build
+.app-*
+.page-*

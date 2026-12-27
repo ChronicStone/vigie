@@ -1,0 +1,48 @@
+/* The frame speaks the language of the sheet: ruled cells, and a filled place touches the lines around it. */
+.side { container-type: inline-size; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; overflow-y: auto; scrollbar-width: none; background: var(--k-ground); }
+
+.project, .find, .person { display: flex; flex: none; align-items: center; box-sizing: border-box; border: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.words { overflow: hidden; text-overflow: ellipsis; }
+.end { display: flex; margin-left: auto; color: var(--k-muted); }
+
+.project { gap: var(--k-beside); width: 100%; height: var(--k-bar); padding: 0 16px 0 20px; border-bottom: 1px solid var(--k-line); background: var(--k-head); font-weight: var(--k-weight-name); }
+/* Side by side, or one under the other when the two are long: no name is cut for the other. */
+.names { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--k-beside); min-width: 0; line-height: var(--k-lead); }
+.names > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.project small { color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+
+.finding { flex: none; padding: 12px; border-bottom: 1px solid var(--k-line); }
+.find { gap: var(--k-gap); width: 100%; height: var(--k-control); padding: 0 var(--k-in) 0 8px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-muted); }
+.find > svg { color: var(--k-text-2); }
+.key { display: flex; margin-left: auto; }
+
+.places[data-waits] { visibility: hidden; }
+.places ul { margin: 0; padding: 0; border-bottom: 1px solid var(--k-line); list-style: none; }
+.title { overflow: hidden; padding: 12px 16px 4px 20px; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.place > svg { color: var(--c); }
+.place { --c: var(--k-faint); display: flex; align-items: center; gap: 12px; height: var(--k-row-nav); padding: 0 16px 0 20px; color: var(--k-text-2); text-decoration: none; white-space: nowrap; }
+.place[aria-current] { --c: var(--k-lit); background: var(--k-here); color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.count { margin-left: auto; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+.count[data-wrong] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+
+.person { gap: var(--k-beside); width: 100%; height: var(--k-bar); margin-top: auto; padding: 0 16px; border-top: 1px solid var(--k-line); color: var(--k-text-2); }
+
+@media (hover: hover) {
+  .place:hover:not([aria-current]) { --c: var(--k-text-2); background: var(--k-hover); color: var(--k-lit); }
+  .find:hover { box-shadow: var(--k-well-edge-hover); }
+  .project:hover, .person:hover { color: var(--k-lit); }
+}
+.project[data-popup-open], .person[data-popup-open] { color: var(--k-lit); }
+:is(.project, .find, .person, .place):focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
+/* Icons only, wherever there is no room for more. The names stay for a screen reader, and under the pointer. */
+@container (max-width: 100px) {
+  .words, .count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .end, .key, .title { display: none; }
+  .project, .find, .place, .person { justify-content: center; padding: 0; }
+  .places li { position: relative; }
+  /* The number itself has no room: its square stays. */
+  .count[data-wrong] { inset: 8px 14px auto auto; width: 6px; height: 6px; background: var(--k-fill-bad); clip-path: none; color: transparent; }
+}
+
+.side[data-phone] .project { padding-right: 60px; }

@@ -1,0 +1,10 @@
+.none, .quiet { color: var(--k-muted); }
+.slow { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.lit { color: var(--k-lit); }
+.whole { flex: none; }
+/* The hours over a column, from one edge of it to the other. */
+.across { flex: 1; min-width: 0; }
+.count { flex: none; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* In a dialog, how far it is: from one edge of it to the other. */
+.done { margin: -12px calc(var(--k-edge) * -1); }
+.progress { margin-top: 12px; }

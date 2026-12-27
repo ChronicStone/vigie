@@ -1,22 +1,25 @@
 import type { AuditableLogger } from 'evlog'
-import { runWithWideEvent } from './execution.js'
+import { executionStorage, runWithEvent } from './execution.js'
+import { automatic, begins } from './runs.js'
 
-export type TaskInfo = {
-  /** What the task does, dotted: `emails.send`, `invoices.sync`. One row per kind on the Tasks page. */
+export type RunInfo = {
+  /** What the job is called, dotted: `emails.send`, `invoices.sync`. One row per name in Jobs. */
   kind: string
-  /** This run's id, stable across retries, so Vigie can show every attempt of one run. */
+  /** This run's id, stable across retries, so Vigie can show every try of one run. */
   id?: string
+  /** What this run is about: `order:o_7781`. For a job of a queue that Vigie knows, it is read from the payload. */
+  key?: string
   /** 1 for the first try. */
   attempt?: number
   /** The queue it came from. */
   queue?: string
   /** How long it waited in the queue before starting, in milliseconds. */
   waitMs?: number
-  /** The provider it talks to, such as `stripe`, for the External calls page. */
+  /** The provider it talks to, such as `stripe`, for Services. */
   integration?: string
 }
 
-export type TaskOutcome = 'succeeded' | 'failed' | 'skipped' | 'retry'
+export type RunOutcome = 'succeeded' | 'failed' | 'skipped' | 'retry'
 
 const errorCode = (error: unknown) => {
   if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') return error.code
@@ -24,28 +27,29 @@ const errorCode = (error: unknown) => {
 }
 
 /**
- * Wraps one attempt of a background task in a wide event that the Tasks page reads.
+ * Wraps one try of a job in an event, which Jobs shows.
  * Throwing marks it failed. Call `skip(reason)` or `retry(reason)` to say so instead.
  *
  * ```ts
- * await task({ kind: 'emails.send', id: job.id, attempt: job.attempts }, async ({ log, skip }) => {
+ * await runJob({ kind: 'emails.send', id: job.id, attempt: job.attempts }, async ({ log, skip }) => {
  *   if (user.unsubscribed) return skip('UNSUBSCRIBED')
  *   log.set({ email: { template: 'welcome' } })
  *   await mailer.send(...)
  * })
  * ```
  */
-export function task<Result>(
-  info: TaskInfo,
+export function runJob<Result>(
+  info: RunInfo,
   run: (tools: { log: AuditableLogger; skip: (code: string, why?: string) => void; retry: (code: string, why?: string) => void }) => Result | Promise<Result>,
 ) {
   const event: Record<string, unknown> = {
     operation: info.kind,
-    task: { kind: info.kind, id: info.id, attempt: info.attempt, queue: info.queue, waitMs: info.waitMs, integration: info.integration },
+    task: { kind: info.kind, id: info.id, key: info.key, attempt: info.attempt, queue: info.queue, waitMs: info.waitMs, integration: info.integration },
   }
-  return runWithWideEvent(event, async (log) => {
-    let outcome: TaskOutcome = 'succeeded'
-    const mark = (next: TaskOutcome) => (code: string, why?: string) => {
+  const current = executionStorage.getStore()
+  const execute = async (log: AuditableLogger) => {
+    let outcome: RunOutcome = 'succeeded'
+    const mark = (next: RunOutcome) => (code: string, why?: string) => {
       outcome = next
       log.set({ taskOutcome: { type: next.toUpperCase(), code, ...(why ? { reason: why } : {}) } })
     }
@@ -57,5 +61,14 @@ export function task<Result>(
       log.set({ outcome: 'failed', reason: errorCode(error), taskOutcome: { type: 'FAILED', code: errorCode(error) } })
       throw error
     }
-  })
+  }
+  // A job of @adonisjs/queue and a task of adonis-outbox already have their event: this says more about the same run.
+  if (!current || !automatic.has(current)) {
+    begins(info)
+    return runWithEvent(event, execute)
+  }
+  automatic.delete(current)
+  const { kind, key, integration } = info
+  current.set({ operation: kind, task: { kind, ...(key ? { key } : {}), ...(integration ? { integration } : {}) } })
+  return execute(current)
 }

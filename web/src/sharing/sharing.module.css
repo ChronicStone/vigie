@@ -1,0 +1,6 @@
+.page { display: flex; flex-direction: column; height: 100dvh; }
+.bar { display: flex; flex: none; align-items: center; gap: 12px; height: var(--k-bar); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); white-space: nowrap; }
+.bar > b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
+.end { margin-left: auto; }
+.body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
+@media (max-width: 600px) { .bar > span { display: none; } }

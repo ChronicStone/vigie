@@ -3,12 +3,11 @@
  * `npx @vigiejs/nestjs init`: everything a Nest app needs to send its telemetry to Vigie.
  * In CI: `npx @vigiejs/nestjs init --url=https://vigie.example.com --key=vk_…`.
  */
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
-
-type Found = { url: string; mode: 'local' | 'server' }
+import { askForKey, type Found, logsOf, nameEnv, replacedIn, sayHello, setEnv, vigieGiven, vigieHere, watcherIn } from '@vigiejs/sdk/setup'
 
 const color = (code: number) => (text: string) => (process.stdout.isTTY ? `\x1b[${code}m${text}\x1b[0m` : text)
 const green = color(32)
@@ -18,7 +17,6 @@ const bold = color(1)
 const ok = (text: string) => console.log(`${green('✓')} ${text}`)
 const warn = (text: string) => console.log(`${yellow('!')} ${text}`)
 
-const trim = (url: string) => url.replace(/\/$/, '')
 const cwd = process.cwd()
 const flags = Object.fromEntries(
   process.argv
@@ -30,22 +28,6 @@ const flags = Object.fromEntries(
     }),
 ) as { url?: string; key?: string; 'no-install'?: string }
 
-async function ask(url: string): Promise<Found | null> {
-  try {
-    const response = await fetch(`${trim(url)}/health`, { signal: AbortSignal.timeout(1500) })
-    const body = (await response.json()) as { mode?: string }
-    return { url: trim(url), mode: body.mode === 'server' ? 'server' : 'local' }
-  } catch {
-    return null
-  }
-}
-
-/** `vigie` on this machine takes the first free port from 5310. */
-async function findLocal() {
-  const found = await Promise.all(Array.from({ length: 6 }, (_, i) => ask(`http://localhost:${5310 + i}`)))
-  return found.find(Boolean) ?? null
-}
-
 async function prompt(question: string, fallback = '') {
   if (!process.stdin.isTTY) return fallback
   const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -54,50 +36,7 @@ async function prompt(question: string, fallback = '') {
   return answer.trim() || fallback
 }
 
-/** Only in a terminal someone is looking at: never in CI or over SSH. */
-function openBrowser(url: string) {
-  if (!process.stdout.isTTY || process.env.CI || process.env.SSH_CONNECTION) return
-  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open'
-  const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url]
-  try {
-    spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
-  } catch {}
-}
-
-/** A server Vigie hands out a key once someone signed in there allows this app, like `gh auth login`. */
-async function link(vigie: Found, service: string): Promise<string | null> {
-  const start = await fetch(`${vigie.url}/api/link`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service }) }).catch(() => null)
-  if (!start?.ok) return null
-  const { code, url, secret, expiresIn } = (await start.json()) as { code: string; url: string; secret: string; expiresIn: number }
-  console.log(`Allow ${cyan(service)} in Vigie. Code ${bold(code)}\n  ${url}`)
-  openBrowser(url)
-  const until = Date.now() + expiresIn * 1000
-  while (Date.now() < until) {
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-    const poll = await fetch(`${vigie.url}/api/link/${secret}`).catch(() => null)
-    if (!poll?.ok) continue
-    const result = (await poll.json()) as { status: string; key?: string }
-    if (result.status === 'approved' && result.key) return result.key
-    if (result.status === 'denied') throw new Error('Someone refused this app in Vigie. Nothing was changed there.')
-  }
-  throw new Error('Nobody allowed the app in time. Run the command again.')
-}
-
-async function sendTestEvent(vigie: Found, key: string, service: string) {
-  return fetch(`${vigie.url}/otlp/v1/logs`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
-    body: JSON.stringify({
-      resourceLogs: [
-        {
-          resource: { attributes: [{ key: 'service.name', value: { stringValue: service } }, { key: 'deployment.environment', value: { stringValue: 'development' } }] },
-          scopeLogs: [{ logRecords: [{ timeUnixNano: `${Date.now()}000000`, severityText: 'info', body: { stringValue: `${service} is connected to Vigie` }, attributes: [{ key: 'vigie.setup', value: { stringValue: 'true' } }] }] }],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(5000),
-  }).catch((error: Error) => ({ ok: false, status: 0, statusText: error.message }) as const)
-}
+const allowThere = ({ code, url }: { code: string; url: string }) => console.log(`Allow it in Vigie. Code ${bold(code)}\n  ${cyan(url)}`)
 
 function packageManager() {
   if (existsSync(join(cwd, 'pnpm-lock.yaml'))) return { name: 'pnpm', add: ['add'] }
@@ -170,21 +109,16 @@ export function addModule(source: string) {
   if (found) {
     const at = found.value + 1
     const empty = /^\s*\]/.test(source.slice(at))
-    next = source.slice(0, at) + (empty ? 'VigieModule.forRoot()' : 'VigieModule.forRoot(), ') + source.slice(at)
+    // One import per line stays one import per line.
+    const line = /^[ \t]*\r?\n([ \t]*)/.exec(source.slice(at))
+    const before = empty ? '' : line ? `\n${line[1]}` : ''
+    next = `${source.slice(0, at)}${before}VigieModule.forRoot()${empty ? '' : line ? ',' : ', '}${source.slice(at)}`
   } else {
     next = `${source.slice(0, range.open + 1)}\n  imports: [VigieModule.forRoot()],${source.slice(range.open + 1)}`
   }
   const lastImport = [...next.matchAll(/^import[^;]*?from\s+['"][^'"]+['"];?[ \t]*$/gm)].at(-1)
   const at = lastImport ? lastImport.index! + lastImport[0].length + 1 : 0
   return next.slice(0, at) + importLine + next.slice(at)
-}
-
-/** Sets or replaces one KEY=value line in .env. */
-export function setEnv(source: string, key: string, value: string) {
-  const line = `${key}=${value}`
-  const pattern = new RegExp(`^${key}=.*$`, 'm')
-  if (pattern.test(source)) return source.replace(pattern, line)
-  return `${source}${source && !source.endsWith('\n') ? '\n' : ''}${line}\n`
 }
 
 function edit(path: string, change: (source: string) => string) {
@@ -210,22 +144,30 @@ async function main() {
   }
 
   let vigie: Found | null = null
-  if (flags.url) vigie = (await ask(flags.url)) ?? { url: trim(flags.url), mode: 'server' }
+  if (flags.url) vigie = await vigieGiven(flags.url)
   else {
-    vigie = await findLocal()
+    vigie = await vigieHere()
     if (vigie) ok(`Found Vigie at ${vigie.url}`)
   }
   if (!vigie) {
-    const url = await prompt('Where does Vigie run?', 'http://localhost:5310')
-    vigie = (await ask(url)) ?? { url: trim(url), mode: 'server' }
+    vigie = await vigieGiven(await prompt('Where does Vigie run?', 'http://localhost:5310'))
   }
 
   let key = flags.key ?? ''
-  if (!key && vigie.mode === 'server') key = (await link(vigie, service)) ?? (await prompt('Paste an ingest key from Vigie, Settings, Tokens:'))
+  let environment: string | undefined
+  if (!key && vigie.mode === 'server') {
+    const allowed = await askForKey(vigie, service, allowThere)
+    key = allowed?.key ?? (await prompt('Paste an ingest key from Vigie, Settings, Keys:'))
+    environment = allowed?.environment
+  }
 
   const main = ['src/main.ts', 'src/main.js'].map((file) => join(cwd, file)).find(existsSync)
   const root = ['src/app.module.ts', 'src/app.module.js'].map((file) => join(cwd, file)).find(existsSync)
-  if (main && edit(main, addRegister)) ok('Traces start first in src/main.ts')
+  // Another tool that watches the app stays the one that starts it.
+  const watcher = main && readFileSync(main, 'utf8').includes('@vigiejs/nestjs/register') ? undefined : watcherIn(pkg.dependencies)
+  if (watcher) {
+    if (!process.env.VIGIE_INIT) warn(`${watcher} watches this app already, so src/main.ts stays as it is. To have the requests in both: https://vigie.chronicstone.dev/docs/install/beside`)
+  } else if (main && edit(main, addRegister)) ok('Traces start first in src/main.ts')
   else if (!main) warn("No src/main.ts: add import '@vigiejs/nestjs/register' at the top of your entry file.")
   if (!root) warn('No src/app.module.ts: add VigieModule.forRoot() to your root module imports.')
   else {
@@ -238,18 +180,20 @@ async function main() {
 
   const envPath = join(cwd, '.env')
   const env = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const replaced = replacedIn(env, { VIGIE_URL: vigie.url, VIGIE_KEY: key })
   writeFileSync(envPath, setEnv(setEnv(env, 'VIGIE_URL', vigie.url), 'VIGIE_KEY', key))
   ok('VIGIE_URL and VIGIE_KEY written to .env')
+  if (replaced.length) warn(`${replaced.join(' and ')} said something else there. What it was is kept above, as a comment.`)
   const example = join(cwd, '.env.example')
-  if (existsSync(example)) edit(example, (source) => setEnv(setEnv(source, 'VIGIE_URL', ''), 'VIGIE_KEY', ''))
+  if (existsSync(example)) edit(example, (source) => nameEnv(source, 'VIGIE_URL', 'VIGIE_KEY'))
 
-  const sent = await sendTestEvent(vigie, key, service)
-  if (sent.ok) {
+  const wrong = await sayHello(vigie, key, service)
+  if (!wrong) {
     ok(`Vigie received a test event from ${service}`)
-    console.log(`  Start the app: each request now shows up at ${vigie.url}/logs`)
+    // `vigie init` says it once, for all the apps it connects.
+    if (!process.env.VIGIE_INIT) console.log(`  Start the app: each request now shows up at ${logsOf(vigie, environment)}`)
   } else {
-    const why = sent.status === 401 ? 'Vigie refused the ingest key.' : sent.status ? `Vigie answered ${sent.status}.` : `Vigie did not answer at ${vigie.url}.`
-    warn(`${why} The app is set up; fix VIGIE_URL or VIGIE_KEY in .env, then run this again.`)
+    warn(`${wrong} The app is set up; fix VIGIE_URL or VIGIE_KEY in .env, then run this again.`)
     process.exitCode = 1
   }
 }

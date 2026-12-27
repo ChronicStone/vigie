@@ -1,0 +1,55 @@
+.lines { container-type: inline-size; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.lines > li + li { border-top: 1px solid var(--k-hair); }
+.line { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: var(--k-row); margin: 0; padding: 0 var(--k-edge); border: 0; border-radius: 0; background: none; color: var(--k-text); font: inherit; text-align: start; text-decoration: none; }
+.line[data-press] { cursor: pointer; }
+@media (hover: hover) { .line[data-press]:hover { background: var(--k-hover); } }
+/* A finger scrolls the list, so it rests first: the page decides when it is taken. */
+.line[data-takes] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.line[data-held] { background: var(--k-selected); color: var(--k-muted); cursor: grabbing; }
+.line[data-on], .line[data-on]:hover { background: var(--k-selected); }
+.line[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
+.headed { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; box-sizing: border-box; height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-block: 1px solid var(--k-line); background: var(--k-band); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+.headed:first-child { border-top: 0; }
+.under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
+.under > p { margin: 0; padding: 4px var(--k-edge) 0; }
+.under > dl { padding-block: 8px 12px; }
+
+/* The name takes what it needs, the note gives way first. The figure stands on the last edge, alone or not. */
+.name { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name > * { min-width: 0; }
+.name > span { overflow: hidden; text-overflow: ellipsis; }
+.line[data-whole][data-whole] { height: auto; min-height: var(--k-row); padding-block: 8px; }
+.line[data-two][data-two] { height: calc(var(--k-lead) * 2 + 16px); }
+.line[data-whole] .name > span { overflow-wrap: anywhere; white-space: normal; }
+.note { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
+.state { flex: 0 0 auto; min-width: 0; margin-left: auto; color: var(--k-text-2); white-space: nowrap; }
+/* A drawing among them has one width, so that they are compared. */
+.state:has(> :is([role="meter"], [data-piece="area"])) { width: 30%; min-width: 72px; }
+/* Where something stands before it, the two make columns. Alone it leaves its room to the name. */
+:is(.state, .note) + .figure { min-width: 56px; }
+/* A drawing whose length says something keeps it while the name is whole. */
+.state:has(> [data-strip]) { flex: 0 1 auto; max-width: 62%; }
+.figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
+.state + .figure { margin-left: 0; }
+.control { --k-control: var(--k-control-in); display: flex; flex: none; gap: 4px; margin-left: auto; }
+/* The dots of a menu stand on the edge, not their target. */
+.control:has(> [data-kind="quiet"]) { margin-right: -8px; }
+[data-wait] .figure { display: flex; justify-content: flex-end; }
+.line[data-bad] .figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+
+/* In a card a line is as high as the rest of the card. */
+[data-flat] .lines { --k-row: var(--k-row-card); }
+[data-flat] .lines > li + li { border-top-color: var(--k-card-line); }
+
+/* No room for both: the note goes under the name, for all of them, so they keep one height. */
+@container (max-width: 380px) {
+  .lines:has(.note) .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: center; gap: 0 12px; height: 56px; }
+  .lines:has(.note) :is(.state, .figure, .control) { grid-row: 1 / 3; margin-left: 0; align-self: center; }
+  .lines:has(.note) .name { grid-row: 1 / 3; grid-column: 1; }
+  .lines:has(.note) .name:has(+ .note) { grid-row: 1; }
+  .lines:has(.note) .state { grid-column: 2; }
+  .lines:has(.note) :is(.figure, .control) { grid-column: 3; }
+  .lines .note { grid-row: 2; grid-column: 1; font-size: var(--k-text-small); }
+}
+@media (forced-colors: active) { .line[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }

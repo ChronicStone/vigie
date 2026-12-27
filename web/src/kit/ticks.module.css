@@ -1,0 +1,21 @@
+.narrowed { display: grid; flex: 1; grid-template-columns: 264px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.narrowed > :last-child { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.narrow { overflow-y: auto; min-height: 0; border-right: 1px solid var(--k-line); overscroll-behavior: contain; scrollbar-width: none; }
+.ticks h2 { position: sticky; top: 0; z-index: 1; height: var(--k-row-head); margin: 0; padding: 0 var(--k-pad) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); line-height: var(--k-row-head); }
+.ticks + .ticks { border-top: 1px solid var(--k-line); }
+.ticks > :is(button, div) { display: flex; align-items: flex-start; gap: var(--k-beside); width: 100%; min-height: var(--k-row-item); margin: 0; padding: var(--k-in) var(--k-pad) var(--k-in) var(--k-edge); border: 0; background: none; color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: start; }
+.ticks > button { cursor: pointer; }
+.ticks span { min-width: 0; overflow-wrap: anywhere; }
+.ticks > * > span { flex: 1; }
+.ticks b { flex: none; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); font-variant-numeric: tabular-nums; }
+.ticks > button[data-bad] b { color: var(--k-bad-ink); }
+.ticks > * > i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: var(--k-radius-key); background: var(--k-well); box-shadow: var(--k-well-edge); }
+.ticks > button[aria-checked="true"] { color: var(--k-lit); }
+.ticks > button[aria-checked="true"] > i { background: var(--k-blue); box-shadow: none; }
+.ticks > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .ticks > button:hover { background: var(--k-hover); color: var(--k-lit); } }
+@media (max-width: 1180px) {
+  .narrowed { grid-template-columns: minmax(0, 1fr); }
+  .narrow { display: none; }
+}
+@media (forced-colors: active) { .ticks > button[aria-checked="true"] > i { background: Highlight; } }

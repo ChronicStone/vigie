@@ -1,4 +1,4 @@
-import { defineTool } from "@vigiejs/sdk";
+import { defineTool } from "@vigiejs/sdk/v1";
 
 export const blockedCustomers = defineTool({
   name: "parcelo_blocked",

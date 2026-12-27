@@ -1,0 +1,58 @@
+import { createContext, Fragment, lazy, Suspense, use, type ComponentProps, type ReactNode } from "react";
+import { layoutsOf, subjectOf, useFilled, useLayouts, type On } from "@web/lib/definitions.ts";
+import { linksIn } from "../definitions/named.tsx";
+import { orderOf, piecesOf, type Piece } from "../definitions/order.ts";
+import { Sheet } from "./sheet.tsx";
+import { Split } from "./split.tsx";
+
+type Named = Readonly<Record<string, ReactNode>>;
+/** A page's blocks by name, the main ones and those beside them, each in its own order. A block that has nothing to say is null. */
+type Drawn = { blocks: Named; rail?: Named; /** The block that holds the links the definitions add with nothing else: a link alone is a line, never a block. It reads them with `useAddedLinks`. */ links?: string };
+
+const Added = createContext<ReactNode>(null);
+export const useAddedLinks = () => use(Added);
+
+/**
+ * The blocks of a page, in the order the project's definitions give, with the ones they add. Until somebody changes this
+ * screen it is exactly the page's own order.
+ *
+ *     <Screen of={{ screen: "issue", id, name }} label="Around this issue" blocks={{ proof, cause, place, occurrence }} rail={{ releases, common, customers, timeline }} />
+ *
+ * The names are what people write in `screen("issue", (page) => [page.cause, …])`: a name never changes once it is out. They are listed in `sdk/screens.ts`.
+ */
+export function Screen({ of, blocks, rail, links, label }: Drawn & { of: On; /** Names what is beside the page, when there is something. */ label?: string }) {
+  const { main, beside } = useScreen(of, { blocks, rail, links });
+  if (!rail) return <Sheet>{main}</Sheet>;
+  return <Split label={label ?? "Around it"} rail={beside.length ? beside : null}><Sheet>{main}</Sheet></Split>;
+}
+
+/** The same, for a page that places its columns itself. */
+export function useScreen(on: On, { blocks, rail = {}, links }: Drawn): { main: ReactNode[]; beside: ReactNode[] } {
+  const { layouts } = useLayouts();
+  const of = subjectOf(layouts, on);
+  const { own, general } = layoutsOf(layouts, of);
+  const names = [...Object.keys(blocks), ...Object.keys(rail)];
+  const pieces = piecesOf(orderOf(names, own, general));
+  const holder = links !== undefined && blocks[links] ? links : undefined;
+  const isLinks = (piece: Piece) => holder !== undefined && piece.is === "card" && !piece.title && piece.items.every(({ block }) => "link" in block);
+  const filled = useFilled(of, pieces.some(({ is }) => is === "card"));
+  const main: ReactNode[] = [];
+  const beside: ReactNode[] = [];
+  // Something that follows a block of the rail is about it, so it stays beside. Everything else is part of the page.
+  let inRail = false;
+  const added = linksIn(pieces.filter(isLinks), filled.data);
+  pieces.forEach((piece, i) => {
+    if (isLinks(piece)) return;
+    if (piece.is === "built") inRail = Object.hasOwn(rail, piece.name);
+    const node = <Fragment key={piece.is === "built" ? piece.name : `${piece.is} ${i}`}>{piece.is === "built" ? (blocks[piece.name] ?? rail[piece.name]) : <Own piece={piece} of={of} values={filled.data ?? (filled.isError ? {} : undefined)} />}</Fragment>;
+    if (piece.is === "built" && piece.name === holder) return void main.push(<Added key={piece.name} value={added}>{node}</Added>);
+    (inRail && Object.keys(rail).length ? beside : main).push(node);
+  });
+  return { main, beside };
+}
+
+/** Something the definitions added. Most pages have none. */
+const Drawing = lazy(() => import("../definitions/own.tsx"));
+export const Own = (own: ComponentProps<typeof Drawing>) => <Suspense fallback={null}><Drawing {...own} /></Suspense>;
+
+export { Known, Thing, useThing } from "../definitions/named.tsx";

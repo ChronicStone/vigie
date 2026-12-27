@@ -1,0 +1,37 @@
+/* Five ruled columns, and the traffic between them. Every colour is the kit's. */
+.page { --k-rail: 380px; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.room { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.room[data-phone] { flex: none; overflow: visible; }
+.sheet { position: relative; flex: 1 0 auto; min-height: 0; overflow: hidden; }
+.sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sheet [data-paint="blue"] { color: var(--k-fill); }
+.sheet [data-paint="red"] { color: var(--k-fill-bad); }
+.sheet [data-paint="lit"] { color: var(--k-lit); }
+
+.band { position: absolute; background: var(--k-ground); box-shadow: 0 0 0 1px var(--k-line); }
+.band > header { display: flex; align-items: center; height: 40px; padding-right: 4px; border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.band > header button:first-child { display: flex; flex: 1; align-items: center; gap: var(--k-beside); min-width: 0; height: 39px; padding: 0 8px 0 12px; border: 0; background: none; color: var(--k-lit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: opacity var(--k-release); }
+.band > header > b { display: flex; align-items: center; gap: var(--k-beside); padding: 0 12px; color: var(--k-lit); }
+.band > header b { overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
+.band :is(.row > i:last-child, header button > i) { margin-left: auto; color: var(--k-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+
+.row { display: flex; align-items: center; gap: var(--k-beside); width: 100%; padding: 0 12px; border: 0; border-bottom: 1px solid var(--k-hair); background: none; color: var(--k-text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: opacity var(--k-release), background var(--k-release); }
+.row:last-child { border-bottom: 0; }
+.row > span { overflow: hidden; text-overflow: ellipsis; }
+.row > span[data-line] { flex: 1; min-width: 0; text-overflow: clip; }
+.row > i:last-child { flex: none; padding-left: 8px; }
+.row[data-bad] { background: var(--k-bad-head); color: var(--k-lit); }
+.band .row[data-bad] > i:last-child { color: var(--k-bad-ink); }
+.sheet :is(.row, .band > header button)[data-dim] { opacity: 0.22; }
+.sheet button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { button.row:not([data-bad]):hover { background: var(--k-band); } }
+
+.wire { position: absolute; height: 4px; }
+
+/* ---- On a phone ---- */
+.chain + .chain { border-top: 1px solid var(--k-line); }
+.chain li { position: relative; }
+/* What leads to what. */
+.chain li + li::before { content: ""; position: absolute; top: -9px; left: calc(var(--k-edge) + 5px); z-index: 1; width: 4px; height: 18px; background: repeating-linear-gradient(var(--k-fill) 0 4px, transparent 4px 7px); }
+.chain li[data-wait] + li[data-wait]::before { display: none; }
+.chain li:has([data-bad]) + li:has([data-bad])::before { background: repeating-linear-gradient(var(--k-fill-bad) 0 4px, transparent 4px 7px); }

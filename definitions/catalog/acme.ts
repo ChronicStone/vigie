@@ -1,21 +1,12 @@
-import { defineCatalog } from "@vigiejs/sdk";
+import { defineCatalog } from "@vigiejs/sdk/v1";
 
-/** What only the app knows: provider names, the task catalogue, the retry ladder, objectives and production rules. */
+/** What only the app knows of its jobs: their queue, their switch, their clock and the retry ladder. The rest is in demo/shop/vigie. */
 export default defineCatalog({
   lateAfterSeconds: 300,
-  retryLadder: ["1 min", "5 min", "30 min", "2 h", "6 h", "12 h", "1 d"],
-  providers: {
-    "api.parcelo.example": "Parcelo",
-    "api.paynest.example": "Paynest",
-    "api.invoxa.example": "Invoxa",
-    "api.postwing.example": "Postwing",
-    "api.pipedeck.example": "Pipedeck",
-    "api.taxbox.example": "Taxbox",
-    "api.registry.example": "Company register",
-    "api.parcelo.example:443": "Parcelo",
-  },
+  retryLadder: ["1 min", "5 min", "30 min", "2 h"],
+  providers: {},
   tasks: {
-    "parcelo.ship": { integration: "parcelo", switch: "parcelo.ship", serial: "shipment", concurrency: 4, handler: "parcelo/handlers/ship.handler.ts" },
+    "parcelo.ship": { integration: "parcelo", switch: "parcelo.ship", serial: "shipment", concurrency: 1, handler: "parcelo/handlers/ship.handler.ts" },
     "parcelo.tracking.read": { integration: "parcelo", switch: "parcelo.read", every: "5m", clock: "Every 5 min", concurrency: 1, handler: "parcelo/handlers/tracking-read.handler.ts" },
     "paynest.payment.ingest": { integration: "paynest", switch: "paynest.read", concurrency: 4, handler: "paynest/handlers/payment-ingest.handler.ts" },
     "paynest.scan": { integration: "paynest", switch: "paynest.read", every: "5m", clock: "Every 5 min", concurrency: 1, handler: "paynest/handlers/scan.handler.ts" },
@@ -23,8 +14,8 @@ export default defineCatalog({
     "receipts.render": { integration: "platform", concurrency: 2, handler: "orders/handlers/receipt-render.handler.ts" },
     "receipts.email": { integration: "platform", switch: "receipts.email", concurrency: 4, handler: "orders/handlers/receipt-email.handler.ts" },
     "tax.declare": { integration: "taxbox", switch: "tax.declare", concurrency: 2, handler: "tax/handlers/declare.handler.ts" },
-    "invoxa.customer.sync": { integration: "invoxa", switch: "invoxa.customers", concurrency: 1, handler: "invoxa/handlers/customer-sync.handler.ts" },
-    "invoxa.invoices.sync": { integration: "invoxa", switch: "invoxa.invoices", concurrency: 1, handler: "invoxa/handlers/invoices-sync.handler.ts" },
+    "tallio.customer.sync": { integration: "tallio", switch: "tallio.customers", concurrency: 1, handler: "tallio/handlers/customer-sync.handler.ts" },
+    "tallio.invoices.sync": { integration: "tallio", switch: "tallio.invoices", concurrency: 1, handler: "tallio/handlers/invoices-sync.handler.ts" },
     "pipedeck.company.sync": { integration: "pipedeck", switch: "pipedeck.companies", concurrency: 2, handler: "pipedeck/handlers/company-sync.handler.ts" },
     "emails.delivery-check": { integration: "platform", every: "15m", clock: "Every 15 min", concurrency: 1, handler: "emails/handlers/delivery-check.handler.ts" },
     "carts.sweep": { integration: "platform", every: "15m", clock: "Every 15 min", concurrency: 1, handler: "carts/handlers/sweep.handler.ts" },
@@ -35,40 +26,4 @@ export default defineCatalog({
     "tasks.maintenance": { integration: "platform", at: "04:00", clock: "Daily at 04:00", concurrency: 1, handler: "tasks/handlers/maintenance.handler.ts" },
     "tasks.reconcile": { integration: "platform", at: "04:30", clock: "Daily at 04:30", concurrency: 1, handler: "tasks/handlers/reconcile.handler.ts" },
   },
-  slos: [
-    {
-      id: "api-available",
-      name: "API available",
-      objective: 99.9,
-      good: "SELECT sumIf(Requests, StatusClass < 500) AS v FROM req_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env",
-      total: "SELECT sum(Requests) AS v FROM req_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env",
-    },
-    {
-      id: "parcelo-delivery",
-      name: "Parcelo delivery succeeds",
-      objective: 98,
-      good: "SELECT sumIf(Attempts, Outcome = 'succeeded') AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind = 'parcelo.ship'",
-      total: "SELECT sum(Attempts) AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind = 'parcelo.ship'",
-    },
-    {
-      id: "payments-ingested",
-      name: "Paynest payments stored",
-      objective: 99.5,
-      good: "SELECT sumIf(Attempts, Outcome = 'succeeded') AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind = 'paynest.payment.ingest'",
-      total: "SELECT sum(Attempts) AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind = 'paynest.payment.ingest'",
-    },
-    {
-      id: "billing-sync",
-      name: "Billing sync succeeds",
-      objective: 97,
-      good: "SELECT sumIf(Attempts, Outcome = 'succeeded') AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind LIKE 'invoxa.%'",
-      total: "SELECT sum(Attempts) AS v FROM task_1m WHERE Minute >= toDateTime($__from) AND Minute < toDateTime($__to) AND Environment = $__env AND TaskKind LIKE 'invoxa.%'",
-    },
-  ],
-  rules: [
-    { id: "customers-account", name: "GET /v1/customers runs SELECT account at most 3 times", entry: { method: "GET", route: "/v1/customers" }, statement: 'FROM "account"', atMost: 3 },
-    { id: "deliver-once", name: "Task parcelo.ship calls Parcelo exactly once per attempt", entry: { taskKind: "parcelo.ship" }, host: "api.parcelo.example", exactly: 1 },
-    { id: "register-queries", name: "POST /v1/orders/:id/checkout runs at most 20 queries", entry: { method: "POST", route: "/v1/orders/:id/checkout" }, atMost: 20 },
-    { id: "ses-calls", name: "Task emails.delivery-check calls Postwing at most 200 times", entry: { taskKind: "emails.delivery-check" }, host: "api.postwing.example", atMost: 200 },
-  ],
 });

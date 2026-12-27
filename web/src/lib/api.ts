@@ -1,5 +1,6 @@
-import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { hashKey, QueryClient, useMutation, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { useScope } from "./scope.ts";
+import { clock } from "./clock.ts";
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, gcTime: 10 * 60_000, retry: (count, error) => count < 1 && errorStatus(error) >= 500, refetchOnWindowFocus: false } },
@@ -12,21 +13,33 @@ export const errorText = (error: unknown) => (error instanceof Error ? error.mes
 type AnyFn = (options: any) => Promise<any>;
 type Input<F extends AnyFn> = NonNullable<Parameters<F>[0]> extends { data: infer D } ? D : undefined;
 type Output<F extends AnyFn> = Awaited<ReturnType<F>>;
-type Scope = { env: "PRD" | "STG" | "DEV"; from: number; to: number; services?: string };
-type Options<F extends AnyFn> = Partial<Omit<UseQueryOptions<Output<F>, Error>, "queryKey" | "queryFn">>;
+type Scope = { env: string; from: number; to: number; services?: string };
+type Options<F extends AnyFn> = Partial<Omit<UseQueryOptions<Output<F>, Error>, "queryKey" | "queryFn">> & { /** What else of the question may change while its last answer stays, because the page says of which it is. */ moves?: readonly string[] };
 
-const keyOf = (fn: AnyFn) => (fn as AnyFn & { url?: string }).url ?? fn.name;
+export const keyOf = (fn: AnyFn) => (fn as AnyFn & { url?: string }).url ?? fn.name;
 
-/** Calls a server function. Old data stays on screen while new data loads, so the page never blinks. */
-export function useFn<F extends AnyFn>(fn: F, data: Input<F>, options: Options<F> = {}) {
+/** The period, a word that is typed and how much is asked: they move in a question that is still about the same thing. */
+const MOVES = ["from", "to", "q", "text", "find", "most", "limit"];
+const aboutOf = (key: QueryKey, moves: readonly string[]) => hashKey(key.map((part) => (typeof part === "object" && part !== null && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).filter(([name]) => !moves.includes(name))) : part)));
+/** The last answer, while the next one comes. Never that of another record, environment or tab: it would be read, and acted on, under the wrong name. */
+export const lastOf = (key: QueryKey, moves: readonly string[] = []) => {
+  const all = [...MOVES, ...moves];
+  return <T>(last: T | undefined, asked: { queryKey: QueryKey } | undefined) => (asked && aboutOf(asked.queryKey, all) === aboutOf(key, all) ? last : undefined);
+};
+
+/** One question to the server: what it is about, and what stands in for its answer until it comes. */
+export const questionOf = <F extends AnyFn>(fn: F, data: Input<F>, moves?: readonly string[]) => {
+  const queryKey = [keyOf(fn), data];
+  return { queryKey, queryFn: ({ signal }: { signal: AbortSignal }): Promise<Output<F>> => fn({ data, signal }), placeholderData: lastOf(queryKey, moves) };
+};
+
+/** Calls a server function. The answer stays on screen while the period moves, so the page never blinks. */
+/** Alerts are checked twice a minute. Every page that says how one stands asks again as often, or two of them would say two figures. */
+export const CHECKED = 30_000;
+
+export function useFn<F extends AnyFn>(fn: F, data: Input<F>, { moves, ...options }: Options<F> = {}) {
   const { live } = useScope();
-  return useQuery<Output<F>, Error>({
-    queryKey: [keyOf(fn), data],
-    queryFn: ({ signal }) => fn({ data, signal }),
-    placeholderData: keepPreviousData,
-    refetchInterval: live ? 5000 : false,
-    ...options,
-  });
+  return useQuery<Output<F>, Error>({ ...questionOf(fn, data, moves), refetchInterval: live ? 5000 : false, ...options });
 }
 
 /** The same, under the global time, environment and service scope. */
@@ -35,10 +48,28 @@ export function useScoped<F extends AnyFn>(fn: F, extra: Omit<Input<F>, keyof Sc
   return useFn(fn, { ...scope.params, ...extra } as Input<F>, options);
 }
 
-export function useAct<F extends AnyFn>(fn: F) {
+/**
+ * Everything on screen is asked again. The library keeps a first answer that is still on its way, and it was read before the change: that one is dropped.
+ * Only what is on screen: a page that is being opened waits for its own answer, and would fail without it.
+ */
+export async function askAgain(client: QueryClient) {
+  await client.cancelQueries({ predicate: (one) => one.state.data === undefined && one.isActive() });
+  await client.invalidateQueries();
+}
+
+/** What was asked of the app is known here once its own events come, a few seconds later, and then how it went. */
+export const ONCE_TOLD = [7_000, 20_000];
+export function useAct<F extends AnyFn>(fn: F, /** When to look again after it was done, in ms. */ later: readonly number[] = []) {
   const client = useQueryClient();
+  const look = () => {
+    clock.acted();
+    void askAgain(client);
+  };
   return useMutation<Output<F>, Error, Input<F>>({
     mutationFn: (data) => fn({ data }),
-    onSuccess: () => void client.invalidateQueries(),
+    onSuccess: () => {
+      look();
+      for (const after of later) setTimeout(look, after);
+    },
   });
 }

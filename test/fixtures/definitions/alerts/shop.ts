@@ -1,0 +1,8 @@
+import { defineAlert } from "@vigiejs/sdk/v1";
+
+export const labels = defineAlert({ id: "labels-wait", name: "Labels wait too long", family: "Tasks", when: { source: "oldest-due", kind: "parcelo.ship" }, above: 300, window: "5m", unit: "s", condition: "Oldest parcel to ship waits more than 5 min" });
+export const receipts = defineAlert({ id: "receipts-pile-up", name: "E-mails pile up", family: "Tasks", when: { source: "metric", name: "vigie.tasks.backlog", agg: "max", attributes: { "task.kind": "receipts.email", "task.state": "due" } }, above: 100, window: "5m", condition: "More than 100 receipts wait to be sent" });
+export const checkout = defineAlert({ id: "checkout-fails", name: "Checkout fails", family: "Requests", when: { source: "request-error-rate", method: "POST", route: "/v1/orders/:id/checkout", minFailures: 2 }, above: 5, window: "10m", unit: "%", condition: "More than 5% of checkouts end in a server error over 10 min" });
+export const payments = defineAlert({ id: "payments-fail", name: "Payments fail", family: "Tasks", when: { source: "task-failure-rate", kind: "paynest.payment.ingest", minFailures: 3 }, above: 5, window: "15m", unit: "%", condition: "More than 5% of payments are not stored over 15 min" });
+export const noPayments = defineAlert({ id: "no-payments", name: "No order is paid", family: "No activity", when: { source: "absence", taskKind: "paynest.payment.ingest" }, below: 1, window: "30m", condition: "No paynest.payment.ingest for 30 min" });
+export const heap = defineAlert({ id: "heap", name: "Memory runs out", family: "Runtime", when: { source: "metric", name: "v8.heap.used", agg: "max" }, above: 410, window: "10m", unit: "MB", condition: "Heap used above 410 MB for 10 min" });

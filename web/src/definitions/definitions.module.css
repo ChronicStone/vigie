@@ -1,0 +1,6 @@
+.thing { color: inherit; text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; }
+@media (hover: hover) { .thing:hover { color: var(--k-lit); text-decoration-color: currentColor; } }
+.frame { display: block; width: 100%; border: 0; background: transparent; }
+.wide { grid-column: 1 / -1; min-width: 0; }
+.note { margin-left: 8px; color: var(--k-muted); }
+/* A cell of a list whose row is there and whose value the app has not said yet. */

@@ -8,6 +8,7 @@ test.skipIf(!process.env.CLICKHOUSE_URL)("Runtime reads CPU gauge ratios and per
     import assert from 'node:assert/strict';
     import { runtime } from './server/api/backend.ts';
     import { exec } from './server/lib/clickhouse.ts';
+    import { HERE } from './server/ingest/origin.ts';
     import { accept, flushAll } from './server/ingest/pipeline.ts';
     import { migrate } from './server/schema.ts';
 
@@ -26,7 +27,7 @@ test.skipIf(!process.env.CLICKHOUSE_URL)("Runtime reads CPU gauge ratios and per
           name: 'process.cpu.utilization', unit,
           gauge: { dataPoints: points.map((asDouble) => ({ timeUnixNano: String(at) + '000000', asDouble })) },
         })) }],
-      }] }, scope.env);
+      }] }, { ...HERE, environment: scope.env });
       await flushAll();
 
       const { series } = await runtime({ ...scope, instance: 'cpu-test' });
