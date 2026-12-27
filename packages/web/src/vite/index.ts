@@ -21,6 +21,7 @@ export type { Options } from "../plugin/settings.ts";
 /** Everything that this makes, for the build. `file/` are the files of this package. */
 const OWN = "\0vigie:";
 const PAGE = "virtual:vigie/page";
+const CHOSEN = "const route = match.route;";
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /**
@@ -139,6 +140,8 @@ function pluginOf(options: Options, nuxt?: Own) {
       const words = saidIn(code, id);
       if (nuxt && side === "server") return words ? { code: code + words, map: null } : null;
       if (side === "server" && svelte?.follows && id.includes("@sveltejs/kit/") && code.includes("import('@opentelemetry/api')")) return { code: code.replace("import('@opentelemetry/api')", `import("${OWN}svelte")`), map: null };
+      // SolidStart chooses the route of its API in a file of its own, and tells nobody.
+      if (side === "server" && id.includes("@solidjs/start/") && code.includes(CHOSEN)) return { code: code.replace(CHOSEN, `${CHOSEN} globalThis[Symbol.for("vigie.solid")]?.(route);`), map: null };
       const isEntry = side === "page" && !nuxt && isBuild() && this.getModuleInfo(id)?.isEntry;
       const taken = mentions(side).test(code)
         ? takeOver(code, this.parse(code) as Program, side, (from) => {
