@@ -31,6 +31,11 @@ const server = Bun.serve({
       await Bun.sleep(pathname.includes("slow") ? 700 : 20);
       return Response.json({ ok: true }, { status: pathname.includes("broken") ? 500 : 200 });
     }
+    // What an app or its framework loads by itself.
+    if (/^\/data\/|_payload\.json$|\.geo$/.test(pathname)) {
+      await Bun.sleep(pathname.includes("slow") ? 700 : 20);
+      return Response.json({}, { status: pathname.includes("broken") ? 500 : pathname.includes("gone") ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    }
     const name = pathname.split("/").at(-1)!;
     if (isDeployed && name.startsWith("late-")) return isDeployed === "gone" ? new Response("gone", { status: 404 }) : new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
     const file = Bun.file(join(dist, name.includes(".") ? pathname : "index.html"));
@@ -474,3 +479,67 @@ test("a page that stays out: no view, no press, no call and no problem of it, wh
   expect(got).toEqual([]);
   expect(traces).toEqual([null, null]);
 }, 40_000);
+
+const callsOf = () => got.flatMap(({ span, kind }) => (kind === "client" ? [span] : [])).toSorted();
+/** What the browser itself says that the page loaded, without its calls. */
+const filesIn = (page: Page) => page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(({ initiatorType }) => !/fetch|xml|beacon|other/.test(initiatorType)).length);
+
+test("what a framework loads ahead of a click is a file of the page and no call, and is said when it fails", async () => {
+  await builtWith({});
+  let files = 0;
+  await visit(async (page) => {
+    await page.evaluate(async () => {
+      const ahead = (path: string, headers: Record<string, string>) => fetch(path, { headers });
+      await Promise.all(["/guides/one/_payload.json?_b=1", "/_payload.json", "/guides/broken/_payload.json", "/guides/gone/_payload.json"].map((path) => fetch(path)));
+      // Next: 1 to 3 is ahead, and 4 is someone who goes there.
+      await Promise.all(["1", "2", "3", "4"].map((kind) => ahead(`/api/pages?_rsc=${kind}`, { "next-router-prefetch": kind })));
+      await ahead("/api/orders", { purpose: "prefetch" });
+      // One that the app asks for itself.
+      await fetch("/data/catalog.json");
+    });
+    files = await filesIn(page);
+  });
+  expect(callsOf()).toEqual(["GET /:id/broken/_payload.json", "GET /:id/:id/_payload.json", "GET /:id/:id", "GET /api/:id"].toSorted());
+  expect(got.filter(({ kind }) => kind === "client").map((one) => one["http.response.status_code"]).toSorted()).toEqual([200, 200, 404, 500]);
+  const [view] = said("page.viewed");
+  // Two of Nuxt, three of the App Router and one of the Pages Router.
+  expect(view).toMatchObject({ "page.files": files + 6, "calls.count": 4, "calls.failed": 1, "calls.broken": 1 });
+}, 20_000);
+
+test("quiet: a path of the site that works says nothing, by how it begins or ends, and one that fails is said", async () => {
+  await builtWith({ quiet: ["/data/", "*.geo"] });
+  let files = 0;
+  await visit(async (page) => {
+    await page.evaluate(async (far) => {
+      const old = (path: string) => new Promise((done) => {
+        const request = new XMLHttpRequest();
+        request.open("GET", path);
+        request.addEventListener("loadend", done);
+        request.send();
+      });
+      const gone = new AbortController();
+      const left = fetch("/data/slow.json", { signal: gone.signal }).catch(() => {});
+      gone.abort();
+      await Promise.all([left, fetch("/data/a.json"), old("/data/b.json"), fetch("/maps/paris.geo"), fetch("/data/gone.json"), old("/data/broken.json"), fetch(`${far}/data/c.json`), fetch("/api/data/7781")]);
+      document.querySelector("#dead")!.addEventListener("click", () => void fetch("/data/a.json"));
+      document.querySelector("#p")!.addEventListener("click", () => void fetch("/data/gone.json"));
+    }, origin.replace("localhost", "127.0.0.1"));
+    await press(page, "dead");
+    await page.waitForTimeout(1_200);
+    files = await filesIn(page);
+    await press(page, "p");
+    await page.waitForTimeout(1_200);
+    await page.evaluate(() => console.error(new Error("No map")));
+  });
+  const far = new URL(origin.replace("localhost", "127.0.0.1")).host;
+  expect(callsOf()).toEqual(["GET /:id/:id", "GET /:id/:id", "GET /:id/:id", `GET ${far}/:id/:id`, "GET /api/:id/:id"].toSorted());
+  const [view] = said("page.viewed");
+  expect(view).toMatchObject({ "page.files": files + 4, "calls.failed": 1 });
+  // A press that asked for nothing else is no trace, and is still one that did something.
+  expect(got.flatMap(({ span }) => (span?.startsWith("click ") ? [span] : []))).toEqual(["click p#p"]);
+  expect((view!["page.clicks"] as { name: string; trace?: string }[])).toEqual([expect.objectContaining({ name: 'button "Compare"' })]);
+  expect((view!["page.clicks"] as { trace?: string }[])[0]!.trace).toBeUndefined();
+  expect(said("page.click_ignored")).toEqual([]);
+  const crumbs = JSON.parse(String(said("page.failed")[0]!.breadcrumbs)) as { category: string; status?: number }[];
+  expect(crumbs.filter(({ category }) => category === "fetch").map(({ status }) => status).toSorted()).toEqual([200, 200, 404, 404, 500]);
+}, 20_000);

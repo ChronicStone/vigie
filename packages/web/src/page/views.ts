@@ -57,8 +57,9 @@ export function openViews({ acts, send, note, vitals, sample, forget }: { acts: 
   }
 
   function assets(): Fields {
-    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(({ initiatorType, startTime }) => startTime >= view.act.start && !NO_FILE.test(initiatorType));
-    const slow = files.toSorted((a, b) => b.duration - a.duration)[0];
+    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(({ initiatorType, startTime, name }) => startTime >= view.act.start && (!NO_FILE.test(initiatorType) || acts.files.has(name)));
+    // Nobody waits for what is loaded ahead.
+    const slow = files.filter(({ name }) => !acts.files.has(name)).toSorted((a, b) => b.duration - a.duration)[0];
     return { "page.files": files.length || undefined, "page.bytes": files.reduce((sum, file) => sum + file.transferSize, 0) || undefined, "page.slowestFile": slow && fileOf(slow.name), "page.slowestFileMs": slow && round(slow.duration) };
   }
 
@@ -84,7 +85,7 @@ export function openViews({ acts, send, note, vitals, sample, forget }: { acts: 
       ...device, ...facts, ...first, ...seen, ...assets(),
       "calls.count": act.calls || undefined, "calls.failed": act.failed || undefined, "calls.broken": acts.broken() || undefined, "calls.slowest": act.slow || undefined, "calls.slowestMs": act.slowest || undefined,
       // With the trace of what each one asked for: a request finds the press behind it, and its visit.
-      "page.clicks": view.clicks.length ? view.clicks.map(({ press, ...click }) => ({ ...click, trace: press.act?.trace })) : undefined,
+      "page.clicks": view.clicks.length ? view.clicks.map(({ press, ...click }) => ({ ...click, trace: press.act && acts.isSaid(press.act) ? press.act.trace : undefined })) : undefined,
     });
   }
   const about = (): Fields => ({ trace_id: view.act.trace, "route.pattern": routeOf(view), "page.view": view.id });

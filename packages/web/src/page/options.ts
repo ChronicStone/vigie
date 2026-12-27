@@ -18,6 +18,11 @@ export type PageOptions = {
   environment?: string;
   /** Other sites whose calls carry the trace. Their CORS must allow the header `traceparent`. */
   origins?: string[];
+  /**
+   * Calls to the site itself that are said only when they fail: what a path begins with, `/data/`, or what it ends with,
+   * `*.json`. For files that the app fetches by itself. Those that Nuxt and Next.js load ahead of a click are already.
+   */
+  quiet?: string[];
   consent?: Consent;
   off?: Part[];
   /**

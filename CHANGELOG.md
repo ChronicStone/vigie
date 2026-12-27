@@ -11,6 +11,7 @@
 - **Nuxt with `ssr: false` or `nuxt generate` has no server part of Vigie**, and nothing is sent while pages are drawn. `server: false` leaves it out elsewhere.
 - `texts: false` in `@vigiejs/web`: no text of a button is read, only `data-vigie` names one.
 - `addresses: 'public'`: a site that is one route, `[...slug]`, has its pages said by their path. `definePageMeta({ vigie: false })`: one page that stays out.
+- **The data that Nuxt and Next.js load ahead of a click is no longer a call**, unless it fails: each link in sight made one, and they buried yours. It counts among the files of the page. `quiet: ['/data/']` does the same for files of yours.
 - One build in several places: `vigie pages dist --env production --key vb_…` for files, `VIGIE_PAGE_URL`, `VIGIE_BROWSER_KEY`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` where a Nuxt server runs, and `changeTag` of `@vigiejs/web/tag` for a program that writes pages.
 - The title of a job can say `subject` and `key`. `vigie.test()` shows only the fields that would leave.
 - `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.

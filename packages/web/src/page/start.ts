@@ -25,7 +25,7 @@ const saidNo = () => {
 export type Written = (stack: string) => Promise<string>;
 export function start(options: PageOptions, written: Written | undefined = options.written ? askVite(options.written) : undefined) {
   const page = globalThis as typeof globalThis & { [HERE]?: object; vigie?: { consent(yes: boolean): void } };
-  const { consent = "signal", off = [], origins, sample = 1, texts = true, addresses, url, build } = options;
+  const { consent = "signal", off = [], origins, quiet, sample = 1, texts = true, addresses, url, build } = options;
   if (page[HERE] || (consent === "signal" && saidNo())) return;
   options.words?.forEach((word) => words.add(word));
   if (!texts) hideTexts();
@@ -62,7 +62,7 @@ export function start(options: PageOptions, written: Written | undefined = optio
     report({ operation: "page.failed", level: "error", message: `The page of the server was not the one of the browser${where && `, at ${where}`}`, error: { name: "HydrationMismatch", message: "The page of the server was not the one of the browser", stack, fingerprint: where ? `hydration ${views.about()["route.pattern"]} ${where}` : undefined }, "hydration.at": where || undefined });
   }
   const broke = watchErrors({ seen, report, mismatch, assets: on("assets"), errors: on("errors"), quiet: Boolean(build) });
-  if (on("calls")) watchCalls(acts, { origins, sampled, isApart });
+  if (on("calls")) watchCalls(acts, { origins, quiet, sampled, isApart });
   watchClicks({ acts, note, isApart, pressed: views.pressed, report: on("clicks") ? report : undefined });
   // After the view has said what it knows.
   addEventListener("visibilitychange", () => document.visibilityState === "hidden" && sender.flush());
