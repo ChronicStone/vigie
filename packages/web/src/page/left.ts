@@ -33,13 +33,17 @@ export type Left = {
   isTold?: boolean;
   /** The rest is there, and says everything from now on. */
   isOver?: boolean;
+  /** The page is there, or they press something: what costs a moment delays nothing of it any more. */
+  isThere?: boolean;
+  /** Calls that wait for their answer: what the app shows next may wait for one. */
+  calls: Set<object>;
   /** The one of the browser. */
   ask: typeof fetch;
 };
 
 export type Wrong = Partial<Pick<ErrorEvent & PromiseRejectionEvent, "error" | "reason" | "target" | "timeStamp">>;
 
-/** Once loaded, a page is there when no file came and nothing larger was painted for so long. What is asked for before that delays it. */
+/** Once loaded, a page is there when no file came, no call waits and nothing larger was painted for so long. What is asked for before that delays it. */
 const QUIET = 1e3;
 /** Longest wait for a page that never ends to load or is never quiet, after its HTML was read. */
 const LONGEST = 1e4;
@@ -67,7 +71,7 @@ export function openLeft(options: PageOptions, load: (failed: () => void) => voi
   const { url, key = "", service, release, environment, build, consent, sample = 1, off = [], words = [] } = options;
   // Before anything puts its own in its place.
   const ask = fetch;
-  const left: Left = { options, href: location.href, wasHidden: document.hidden, view: String(Math.random()).slice(2), route, sampled: Math.random() < sample, waits: consent === "ask", wrong: [], ask };
+  const left: Left = { options, href: location.href, wasHidden: document.hidden, view: String(Math.random()).slice(2), route, sampled: Math.random() < sample, waits: consent === "ask", wrong: [], calls: new Set(), ask };
   const hear = (event: Event) => {
     // The rest itself, which someone blocks, is no file of the app.
     if (left.isOut || (event.target as { isVigie?: boolean }).isVigie) return;
@@ -84,11 +88,14 @@ export function openLeft(options: PageOptions, load: (failed: () => void) => voi
     isAsked = true;
     paints.disconnect();
   };
-  const soon = () => (window.requestIdleCallback ?? setTimeout)(go, { timeout: 3e3 } as never);
+  const soon = () => {
+    left.isThere = true;
+    (window.requestIdleCallback ?? setTimeout)(go, { timeout: 3e3 } as never);
+  };
   const again = () => {
     clearTimeout(quiet);
     // One that comes only when someone scrolls to it is not waited for.
-    if (document.readyState === "complete") quiet = setTimeout(() => ([...document.images].some((one) => !one.complete && one.loading !== "lazy") ? again() : soon()), QUIET);
+    if (document.readyState === "complete") quiet = setTimeout(() => (left.calls.size || [...document.images].some((one) => !one.complete && one.loading !== "lazy") ? again() : soon()), QUIET);
   };
   const paints = new PerformanceObserver(again);
   paints.observe({ entryTypes: ["resource", "largest-contentful-paint"] });

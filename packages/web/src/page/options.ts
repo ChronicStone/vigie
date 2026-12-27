@@ -16,7 +16,10 @@ export type PageOptions = {
   key?: string;
   release?: string;
   environment?: string;
-  /** Other sites whose calls carry the trace. Their CORS must allow the header `traceparent`. */
+  /**
+   * Other sites whose calls carry the trace. Their CORS must allow the header `traceparent`. While the page loads, a call that
+   * the browser sends without asking them first goes without it: the header would make it ask, and the page wait.
+   */
   origins?: string[];
   /**
    * Calls to the site itself that are said only when they fail: what a path begins with, `/data/`, or what it ends with,

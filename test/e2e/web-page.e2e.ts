@@ -389,6 +389,105 @@ test("whoever serves the page may change its tag, or take it away: the page goes
   }
 }, 20_000);
 
+/** An API on another site, that lets the trace in. */
+function openFar() {
+  const asked: string[] = [];
+  const given: Record<string, string | null> = {};
+  const far = Bun.serve({
+    port: 0, hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      const allow = { "access-control-allow-origin": "*", "access-control-allow-methods": "*", "access-control-allow-headers": request.headers.get("access-control-request-headers") ?? "" };
+      if (request.method === "OPTIONS") return asked.push(pathname), new Response(null, { status: 204, headers: allow });
+      given[pathname] = request.headers.get("traceparent");
+      await Bun.sleep(pathname.includes("slow") ? 1_600 : 5);
+      return Response.json({}, { headers: allow });
+    },
+  });
+  return { far, asked, given, url: `http://127.0.0.1:${far.port}` };
+}
+/** Each way to call it, by a path that says whether a browser asks first by itself. */
+const callFar = (page: Page, far: string) => page.evaluate(async (far) => {
+  const json = "application/json";
+  const old = (path: string, method = "GET", headers: [string, string][] = [], body?: XMLHttpRequestBodyInit) => new Promise((done) => {
+    const request = new XMLHttpRequest();
+    request.open(method, far + path);
+    for (const [name, value] of headers) request.setRequestHeader(name, value);
+    request.addEventListener("loadend", done);
+    request.send(body);
+  });
+  await Promise.all([
+    fetch(`${far}/plain/address`), fetch(new URL(`${far}/plain/url`)), fetch(`${far}/plain/head`, { method: "head" }), fetch(`${far}/plain/credentials`, { credentials: "same-origin" }),
+    fetch(new Request(`${far}/plain/request`, { headers: { accept: json } })),
+    fetch(`${far}/plain/object`, { headers: { Accept: json, "Accept-Language": "fr" } }), fetch(`${far}/plain/headers`, { headers: new Headers({ accept: json }) }), fetch(`${far}/plain/list`, { headers: [["accept", json]] }),
+    // What no page may set, and the browser leaves out.
+    fetch(`${far}/plain/forbidden`, { headers: { "Accept-Encoding": "gzip" } }),
+    fetch(`${far}/plain/text`, { method: "POST", body: "{}" }), fetch(`${far}/plain/typed`, { method: "POST", body: "{}", headers: { "Content-Type": "text/plain; charset=UTF-8" } }),
+    fetch(`${far}/plain/form`, { method: "POST", body: new FormData() }), fetch(`${far}/plain/fields`, { method: "POST", body: new URLSearchParams({ a: "1" }) }),
+    fetch(new Request(`${far}/plain/request-form`, { method: "POST", body: new URLSearchParams({ a: "1" }) })),
+    old("/plain/old"), old("/plain/old-accept", "GET", [["Accept", json]]), old("/plain/old-text", "POST", [], "{}"),
+    fetch(`${far}/asks/object`, { headers: { Authorization: "Bearer a" } }), fetch(`${far}/asks/headers`, { headers: new Headers({ "X-Shop": "1" }) }), fetch(`${far}/asks/list`, { headers: [["X-Shop", "1"]] }),
+    fetch(new Request(`${far}/asks/request`, { headers: { "X-Shop": "1" } })), fetch(new Request(`${far}/asks/request-init`), { headers: { "X-Shop": "1" } }),
+    fetch(`${far}/asks/json`, { method: "POST", body: "{}", headers: { "content-type": json } }), fetch(`${far}/asks/blob`, { method: "POST", body: new Blob(["{}"], { type: json }) }),
+    fetch(`${far}/asks/put`, { method: "PUT", body: "{}" }), fetch(new Request(`${far}/asks/delete`, { method: "DELETE" })),
+    old("/asks/old", "GET", [["X-Shop", "1"]]), old("/asks/old-json", "POST", [["Content-Type", json]], "{}"), old("/asks/old-put", "PUT", [], "{}"),
+    fetch("/api/orders"),
+  ]);
+}, far);
+
+test("while the page loads, no call to another site asks for permission because of Vigie, and each is still said", async () => {
+  const { far, url, asked, given } = openFar();
+  try {
+    await builtWith({ origins: [url] });
+    // Without Vigie: what this browser asks by itself.
+    serves = { change: (html) => changeTag(html, () => undefined) };
+    await visit((page) => callFar(page, url), { atOnce: true });
+    const alone = asked.splice(0).toSorted();
+    expect(alone).toEqual(Object.keys(given).filter((path) => path.startsWith("/asks/")).toSorted());
+    serves = {};
+    await visit((page) => callFar(page, url), { atOnce: true });
+    expect(asked.splice(0).toSorted()).toEqual(alone);
+    const calls = got.filter(({ kind }) => kind === "client");
+    expect(calls).toHaveLength(Object.keys(given).length + 1);
+    const sent = new Set(calls.map((one) => `00-${one.trace_id}-${one.span_id}-01`));
+    for (const [path, trace] of Object.entries(given)) expect({ path, isLinked: trace !== null && sent.has(trace) }).toEqual({ path, isLinked: path.startsWith("/asks/") });
+    // Nobody is asked about a call to the site itself.
+    expect(sent.has(traces[0]!)).toBe(true);
+  } finally {
+    serves = {};
+    void far.stop(true);
+    await builtWith({});
+  }
+}, 30_000);
+
+test("once the page is there, or they press something, a call to another site is linked again", async () => {
+  const { far, url, asked, given } = openFar();
+  try {
+    await builtWith({ origins: [url] });
+    await visit(async (page) => {
+      // An app that opens once this has answered, long after `load`: the page is not there before.
+      await page.evaluate(async (far) => {
+        await fetch(`${far}/slow`);
+        await fetch(`${far}/then`);
+      }, url);
+      expect(asked).toEqual([]);
+      await isThere(page);
+      await page.evaluate((far) => fetch(`${far}/after`), url);
+    }, { atOnce: true });
+    expect(given).toEqual({ "/slow": null, "/then": null, "/after": expect.any(String) });
+    expect(asked.splice(0)).toEqual(["/after"]);
+    await visit(async (page) => {
+      await page.evaluate((far) => document.querySelector("#dead")!.addEventListener("click", () => void fetch(`${far}/pressed`)), url);
+      await press(page, "dead");
+      await page.waitForTimeout(100);
+    }, { atOnce: true });
+    expect(given["/pressed"]).toEqual(expect.any(String));
+  } finally {
+    void far.stop(true);
+    await builtWith({});
+  }
+}, 30_000);
+
 test("a page that allows its scripts by name: with a nonce, from its own files only, and one that refuses what is in the HTML", async () => {
   const act = async (page: Page) => {
     await press(page, "throw");

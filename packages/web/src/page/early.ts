@@ -22,6 +22,20 @@ const TRACE = "traceparent";
 /** What a framework asks its own server, to load the app again or to see that there is a new build. No code of the app does. */
 const OF_FRAMEWORK = /^\/(?:__(?!data\.json)|_nuxt\/)/;
 
+/** Some browsers send these to another site without a question before it. */
+const UNSURE = /^(?:range|save-data|device-memory|dpr|(?:viewport-)?width|rtt|downlink|ect)$/;
+/**
+ * Whether it is sure that the browser asks the other site first, whatever we do. The browser says it: a request of `no-cors`
+ * keeps only what needs no question. What an upload is watched by cannot be seen, and is taken for no.
+ */
+function asksFirst(method: string, given?: Headers, body?: unknown) {
+  const headers = new Headers(given);
+  const { type } = (body ?? {}) as Partial<Blob>;
+  if (type && !headers.has("content-type")) headers.set("content-type", type);
+  const [sent, plain] = (["cors", "no-cors"] as const).map((mode) => new Request("/", { headers, mode }).headers);
+  return !"GET HEAD POST".includes(method) || [...sent!.keys()].some((name) => !plain!.has(name) && !UNSURE.test(name));
+}
+
 /** The lines of a stack that are of code, in Chrome and in the two others. */
 const LINES = /^(?: +at [^(@]*\(?|[\w$.*/<]*@)https?:[^?#\s]+\.m?js:\d+:\d+\)?$/gm;
 export function early(left: Left) {
@@ -48,8 +62,11 @@ export function early(left: Left) {
     },
   });
 
-  /** Of a call that is followed. `give` puts the trace in it, where it goes to someone who expects one. */
-  function begins(method: string, address: string | URL, give: (header: string) => void, headers?: Headers) {
+  /**
+   * Of a call that is followed. `give` puts the trace in it, where it goes to someone who expects one. To another site, that
+   * header makes the browser ask first, one more round trip: while the page loads, only a call that asks anyway has it.
+   */
+  function begins(method: string, address: string | URL, give: (header: string) => void, headers?: Headers, body?: unknown) {
     const url = new URL(address, location.href);
     const isOwn = url.origin === location.origin;
     if (isOut || goesOut || !url.protocol.startsWith("http") || (isOwn && OF_FRAMEWORK.test(url.pathname))) return;
@@ -58,13 +75,15 @@ export function early(left: Left) {
     trace ??= said.first = said.served()[1] || hex(16);
     const call: EarlyCall = { method: method.toUpperCase(), url, headers, trace, span: hex(8) };
     keep("call", call);
-    if (left.sampled && (isOwn || origins.includes(url.origin))) give(`00-${call.trace}-${call.span}-01`);
+    if (left.sampled && (isOwn || (origins.includes(url.origin) && (left.isThere || asksFirst(call.method, headers, body))))) give(`00-${call.trace}-${call.span}-01`);
+    left.calls.add(call);
     return call;
   }
 
   function done(call: EarlyCall, status: number, why?: string) {
     if (status > 499) broken = (broken ?? 0) + 1;
     keep("done", call, status, why);
+    left.calls.delete(call);
   }
 
   page[HERE] = new Proxy(said, {
@@ -134,7 +153,7 @@ export function early(left: Left) {
           call = begins(init?.method ?? method ?? "GET", url, (header) => {
             headers.set(TRACE, header);
             init = { ...init, headers };
-          }, headers);
+          }, headers, init?.body);
       } catch {}
       const answer = fetch.call(page, input, init);
       if (call) answer.then(({ status }) => done(call, status), (error) => done(call, 0, error?.name));
@@ -143,18 +162,20 @@ export function early(left: Left) {
     const old = XMLHttpRequest.prototype;
     const { open, send, setRequestHeader } = old;
     /** What it asks, until someone gives it a trace of their own. */
-    const about = new WeakMap<XMLHttpRequest, [method: string, url: string | URL]>();
+    const about = new WeakMap<XMLHttpRequest, { method: string; url: string | URL; headers: [string, string][] }>();
     old.open = function (this: XMLHttpRequest, ...all: [string, string | URL, boolean]) {
-      about.set(this, [all[0], all[1]]);
+      about.set(this, { method: all[0], url: all[1], headers: [] });
       return open.apply(this, all);
     } as typeof open;
     old.setRequestHeader = function (name, value) {
+      setRequestHeader.call(this, name, value);
       if (name.toLowerCase() === TRACE) about.delete(this);
-      return setRequestHeader.call(this, name, value);
+      about.get(this)?.headers.push([name, value]);
     };
     old.send = function (body) {
       try {
-        const call = begins(...about.get(this)!, (header) => setRequestHeader.call(this, TRACE, header));
+        const { method, url, headers } = about.get(this)!;
+        const call = begins(method, url, (header) => setRequestHeader.call(this, TRACE, header), new Headers(headers), body);
         for (const [event, why] of [["abort", "AbortError"], ["loadend", ""]] as const) if (call) this.addEventListener(event, () => done(call, this.status, why), { once: true });
       } catch {}
       return send.call(this, body);
