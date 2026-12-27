@@ -50,7 +50,10 @@ export const looksOf = (page: Page): Promise<Looks> =>
       const { display, columnGap, whiteSpace } = getComputedStyle(element);
       if (!/flex|grid/.test(display) || parseFloat(columnGap) > 0 || /pre/.test(whiteSpace)) return false;
       const parts = [...element.childNodes].filter((node) => node.textContent);
-      return parts.some((node, i) => i > 0 && (parts[i - 1]!.textContent!.endsWith(" ") || node.textContent!.startsWith(" ")) && parts[i - 1]!.textContent!.trim() && node.textContent!.trim());
+      // One under the other, they never touch: the frames of a stack start with their own spaces, under its title.
+      const boxOf = (node: Node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
+      const beside = (a: Node, b: Node) => { const [one, other] = [boxOf(a), boxOf(b)]; return one.top < other.bottom && other.top < one.bottom; };
+      return parts.some((node, i) => i > 0 && beside(parts[i - 1]!, node) && (parts[i - 1]!.textContent!.endsWith(" ") || node.textContent!.startsWith(" ")) && parts[i - 1]!.textContent!.trim() && node.textContent!.trim());
     };
     return {
       glued: [...new Set(seen.filter(isGlued).map((element) => textOf(element)))],
