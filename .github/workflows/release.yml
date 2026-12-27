@@ -1,0 +1,117 @@
+name: Release
+
+# A tag v1.2.3 on main publishes every Vigie package to npm: `gh release create v1.2.3 --target main`.
+# npm trusts this file, in this repository, in the environment `npm`. There is no token to keep, to steal or to renew.
+# The names of this file and of the environment are written in the settings of each package on npm: they change together.
+on:
+  push:
+    tags: ["v*"]
+  # By hand, on main: an empty version of each package, which proves to npm that this workflow may publish it.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Nothing here can publish: it only reads.
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is the version, on main, and CI is green there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")" ] || { echo "::error::$GITHUB_REF_NAME is not the version in package.json"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::This commit is not on main"; exit 1; }
+          for _ in $(seq 70); do
+            state=$(gh run list --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[0] // {} | "\(.status) \(.conclusion)"')
+            case "$state" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::CI on main says: $state"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::CI on main has not ended"
+          exit 1
+
+  # What npm gets is built from this commit alone, with no cache and no right to publish.
+  pack:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: scripts/pack.sh "$RUNNER_TEMP/packages"
+      - run: scripts/check-versions.sh "$RUNNER_TEMP/packages"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that npm listens to. It runs no code of a dependency: it sends the files it was given.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+      - name: Publish, in the order in which they need one another
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          # What is not a full release is not what `npm install` gives.
+          case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+          for name in @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli vigie; do
+            # Stopped half way, run it again: it goes on with those that are not on npm yet.
+            if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
+            npm publish "./$(echo "$name" | tr -d @ | tr / -)-$version.tgz" --access public --tag "$tag"
+          done
+
+  prove:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: scripts/npm-placeholder.sh "0.0.0-setup.$GITHUB_RUN_NUMBER" @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli vigie
