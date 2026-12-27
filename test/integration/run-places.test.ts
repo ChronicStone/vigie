@@ -11,6 +11,7 @@ import { runFile } from "../../server/api/run-file.ts";
 import { runList, runsThatMatch, runTotals } from "../../server/api/runs.ts";
 import { scheduleBoard, scheduleFile } from "../../server/api/schedules.ts";
 import { wentThrough } from "../../server/api/standing.ts";
+import { taskHealth, taskKind } from "../../server/api/tasks.ts";
 import { config } from "../../server/config.ts";
 import { registry } from "../../server/extensions/index.ts";
 import { exec, insert } from "../../server/lib/clickhouse.ts";
@@ -39,6 +40,8 @@ type Happened = (id: string, where: Where) => { log?: Row; span?: Row; /** When 
 const said = (id: string, minutes: number, where: Where, attributes: Record<string, string>): Row => ({ Timestamp: iso(minutes), ServiceName: "worker", SeverityText: "info", TraceId: `t-${id}-${minutes}`, ...where, InstanceId: attributes.workerId, LogAttributes: { "task.id": id, "task.key": `order:${id}`, "workspace.accountId": `acc_${id}`, ...attributes } });
 const OUTCOME: Record<string, string> = { DONE: "succeeded", SKIP: "skipped", WAIT: "skipped" };
 const ended = (minutes: number, type: string, more: Record<string, string> = {}): Happened => (id, where) => ({ log: said(id, minutes, where, { action: "task.attempt", "task.kind": "ship", workerId: "w1", outcome: OUTCOME[type] ?? "failed", "taskOutcome.type": type, "taskOutcome.code": "X", ...more }), ...(!(GOES_ON as readonly string[]).includes(type) && { over: minutes }) });
+/** What a person did to it, as the SDK says it. */
+const byHand = (minutes: number, did: string, type: string): Happened => (id, where) => ({ log: said(id, minutes, where, { action: `task.${did}`, operation: "ship", "task.kind": "ship", outcome: "skipped", "taskOutcome.type": type, "taskOutcome.code": type }) });
 /** By a worker that said nothing else, unless it is `w1`: that one still answers. */
 const taken = (minutes: number, workerId = "gone"): Happened => (id, where) => ({ log: said(id, minutes, where, { action: "task.started", operation: "task.ship", "task.attempt": "2", workerId }) });
 const written = (minutes: number, runAt?: number): Happened => (id, where) => ({ span: { Timestamp: iso(minutes), ServiceName: "api", TraceId: `made-${id}-${minutes}`, SpanId: `${id}-${minutes}`, SpanName: "record", ...where, EventsTimestamp: [iso(minutes)], EventsName: ["task.recorded"], EventsAttributes: [{ "task.id": id, "task.kind": "ship", "task.key": `order:${id}`, "workspace.accountId": `acc_${id}`, ...(runAt !== undefined && { "task.runAt": iso(runAt) }) }] } });
@@ -233,6 +236,38 @@ describe("a job whose runs all have the same id", () => {
       expect({ ran: one!.ran.length, missed: one!.missed, state: one!.state }).toEqual({ ran: 36, missed: [], state: "" });
       const { runs } = await scheduleFile({ env, to: NOW, id: "ship" });
       expect(runs.length).toBe(14);
+      expect(one!.days.reduce((sum, day) => sum + (day?.ran ?? 0), 0)).toBe(TIMES);
+      expect(one!.days.reduce((sum, day) => sum + (day?.bad ?? 0), 0)).toBe(1);
+      expect((await taskKind({ env, from: NOW - DAY * MINUTE, to: NOW, kind: "ship" })).stats.runs).toBe(TIMES);
+    } finally {
+      delete (registry.catalog.tasks as Record<string, unknown>).ship;
+    }
+  }), 60_000);
+});
+
+/** The runs of a job with a new id each time: ten of each, however often each was tried and whatever people did to them. */
+describe.each<[string, (at: number) => Happened[], bad: number]>([
+  ["an app that never says why a try failed", (at) => [ended(at + 2, "", { outcome: "failed" }), ended(at + 1, "", { outcome: "failed" }), ended(at, "DONE")], 0],
+  ["failed, then ignored", (at) => [ended(at + 2, "FAIL"), byHand(at, "ignored", "IGNORED")], 0],
+  ["failed, put back, went through", (at) => [ended(at + 2, "FAIL"), byHand(at + 1, "requeued", "REQUEUED"), ended(at, "DONE")], 0],
+  ["failed, put back, failed again", (at) => [ended(at + 2, "FAIL"), byHand(at + 1, "requeued", "REQUEUED"), ended(at, "FAIL")], 10],
+  ["tried three times", (at) => [ended(at + 2, "RETRY", { "task.attempt": "1" }), ended(at + 1, "RETRY", { "task.attempt": "2" }), ended(at, "DONE", { "task.attempt": "3" })], 0],
+  ["cancelled before it ran", (at) => [byHand(at, "cancelled", "CANCELLED")], 0],
+])("ten runs: %s", (what, story, bad) => {
+  const env = `TEN_${what}`;
+  const TEN = Array.from({ length: 10 }, (_, i) => 5 + i * 15);
+  beforeAll(() => put(TEN.flatMap((at) => story(at).map((one) => one(`run-${at}`, { Environment: env })))));
+
+  test("they are ten in every figure", () => inside(async () => {
+    Object.assign(registry.catalog.tasks, { ship: { every: "15m" } });
+    try {
+      const period = { env, from: NOW - DAY * MINUTE, to: NOW };
+      const { schedules: [one] } = await scheduleBoard({ env, to: NOW, day: NOW - 9 * HOUR * MINUTE });
+      const { runs } = await scheduleFile({ env, to: NOW, id: "ship" });
+      expect({
+        kind: (await taskKind({ ...period, kind: "ship" })).stats.runs, health: (await taskHealth(period)).rows.find(({ kind }) => kind === "ship")!.runs,
+        marks: one!.ran.length, missed: one!.missed.length, days: one!.days.reduce((sum, day) => sum + (day?.ran ?? 0), 0), bad: one!.days.reduce((sum, day) => sum + (day?.bad ?? 0), 0), page: runs.length, badThere: runs.filter((run) => run.bad).length,
+      }).toEqual({ kind: 10, health: 10, marks: 10, missed: 0, days: 10, bad, page: 10, badThere: bad });
     } finally {
       delete (registry.catalog.tasks as Record<string, unknown>).ship;
     }

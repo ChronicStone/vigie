@@ -37,6 +37,13 @@ const logging = {
     log("info", "reserve", "beside");
     return 409;
   },
+  /** As winston gives an error of Postgres: its fields are those of the line. */
+  "/log/spread": async () => {
+    const { message, stack } = own("duplicate key value violates unique constraint");
+    const attributes = { id: "spread", stack, code: "23505", detail: "Key (name)=(Ada Lovelace) already exists.", where: "for Lovelace", parameters: ["Lovelace"], table: "people" };
+    logs.getLogger("winston").emit({ severityText: "error", body: `could not reserve ${message}`, attributes });
+    return 409;
+  },
   /** Adonis, which writes a refusal without its error. */
   "/log/words": async () => {
     await step("reserve", () => Promise.reject(own("Ada Lovelace has it too", { statusCode: 409 }))).catch((error) => log("warn", error.message, "words"));

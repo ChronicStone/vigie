@@ -9,7 +9,7 @@ import { accountName, appDb, loadPeople, readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { sourceAround } from "../lib/source.ts";
 import { opensRows } from "./app-rows.ts";
-import { actsIn, actWords, isAct } from "./acts.ts";
+import { actsIn, actWords, isAct, putBackIn } from "./acts.ts";
 import { deliveredIn, receivedIn, refusalIn, type Delivered, type Received } from "./deliveries.ts";
 import { HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 import { APPLICATION } from "./place.ts";
@@ -52,7 +52,7 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
   const isWhole = !older.length || older.some((one) => known.has(keyOf(one)));
   const before = older.filter((one) => !known.has(keyOf(one)));
   const all = [...before, ...latest];
-  const rounds = (isWhole ? [all] : [before, latest]).flatMap((some) => roundsOf(triesIn(some.filter((one) => !isAct(one))), actsIn(some)));
+  const rounds = (isWhole ? [all] : [before, latest]).flatMap((some) => roundsOf(triesIn(some.filter((one) => !isAct(one))), putBackIn(some)));
   const found = at ? rounds.findIndex((round) => round.some(({ trace, start }) => (trace ? trace === at : String(start) === at))) : -1;
   const nth = found < 0 ? rounds.length - 1 : found;
   const isLast = nth === rounds.length - 1;

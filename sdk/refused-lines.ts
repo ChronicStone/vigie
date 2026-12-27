@@ -13,12 +13,14 @@ type Texts = Record<string, unknown>;
 type Line = { body?: unknown; attributes?: Texts; exception?: unknown; context?: Around; timestamp?: unknown; observedTimestamp?: unknown };
 type Logger = { emit(line: Line): void };
 type Provider = { getDelegate?(): Provider; getLogger?(name: string): Logger };
-type Carried = { key?: string; kind: string; status?: unknown; words: string[] };
+type Carried = { key?: string; /** Its parts are the fields of the line. */ isSpread?: boolean; kind: string; status?: unknown; words: string[] };
 type Global = { context?: { active(): Around }; logs?: Provider };
 
 const LONGEST = 5_000;
 /** Of an error whose parts are the fields of the line itself. */
 const PARTS = ["stack", "message", "cause", "exception.message", "exception.stacktrace", "error.message", "error.stack"];
+/** What a store or a client of HTTP puts on its errors, with the names and the values that were asked for. */
+const DATA = ["detail", "hint", "where", "internalQuery", "query", "sql", "sqlMessage", "bindings", "parameters", "params", "config", "request", "response", "meta", "errors", "data", "body"];
 
 const openTelemetry = () => (globalThis as { [key: symbol]: unknown })[Symbol.for("opentelemetry.js.api.1")] as Global | undefined;
 /** Before 1.10 of its API, OpenTelemetry kept the logs in a place of their own. */
@@ -48,7 +50,7 @@ function carried({ body, attributes = {}, exception }: Line, statusOf: (error: u
   const found = Object.entries(attributes).flatMap(([key, value]) => (isError(value) ? [read(value, key)] : []));
   if (typeof exception === "object" && exception !== null) found.push(read(exception));
   const said = attributes["exception.message"] ?? attributes["error.message"] ?? (typeof attributes.stack === "string" ? (attributes.message ?? body) : undefined);
-  if (typeof said === "string") found.push(read({ ...attributes, message: said, type: attributes["exception.type"] ?? attributes.type }));
+  if (typeof said === "string") found.push({ ...read({ ...attributes, message: said, type: attributes["exception.type"] ?? attributes.type }), isSpread: true });
   return found;
 }
 
@@ -65,7 +67,7 @@ function without(line: Line, hidden: readonly Carried[]): Line {
   const attributes = { ...line.attributes };
   const words = hidden.flatMap((one) => one.words);
   for (const { key, kind, status } of hidden) if (key !== undefined) attributes[key] = { type: kind, ...(status !== undefined && { status }) };
-  for (const key of PARTS) delete attributes[key];
+  for (const key of hidden.some(({ isSpread }) => isSpread) ? [...PARTS, ...DATA] : PARTS) delete attributes[key];
   for (const [key, value] of Object.entries(attributes)) if (typeof value === "string" && words.some((word) => value.includes(word))) delete attributes[key];
   const [{ kind, status }] = hidden as [Carried];
   return { ...line, attributes, exception: line.exception === undefined ? undefined : { name: kind }, body: [kind, status].filter(Boolean).join(" ") };
