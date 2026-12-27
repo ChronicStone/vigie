@@ -46,7 +46,7 @@ export function linesOf({ rows }: ConsoleResult, { time, numbers, split }: Readi
   }
   const closed = Math.max(1, Math.min(length, Math.floor((to - start) / step)));
   const size = (values: (number | null)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  const all = [...held].map(([name, values]) => ({ id: name || "none", label: split ? name || "Not said" : numbers.length > 1 ? name : title, values, trouble: false, ...shapeOf(values, { start, step, closed }) }));
+  const all = [...held].map(([name, values]) => ({ id: name || "none", label: split ? name || "Not said" : numbers.length > 1 ? name : title, values, whole: counted ? size(values) : null, trouble: false, ...shapeOf(values, { start, step, closed }) }));
   const lines = split ? all.toSorted((a, b) => size(b.values) - size(a.values)).slice(0, MOST) : all;
   return { start, step, lines, more: all.length - lines.length };
 }

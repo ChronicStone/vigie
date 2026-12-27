@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { IncidentRow } from "../../server/api/incidents.ts";
 import { daysOf, firedOf, hoursOf } from "../../web/src/alerts/fired.ts";
+import { titleOver } from "../../web/src/alerts/words.ts";
 
 const HOUR = 3_600_000;
 const now = new Date(2026, 11, 27, 20, 30).getTime();
@@ -21,6 +22,12 @@ describe("one line for each alert", () => {
   test("each time, the latest first", () => {
     expect(firedOf(rows, now)[1]!.all.map(({ from }) => from)).toEqual([at(27, 7), at(24, 7)]);
   });
+});
+
+test("a name that begins with what it watches does not say it twice", () => {
+  expect(titleOver("GET /cart runs at most 20 queries", "GET /cart")).toBe("Runs at most 20 queries");
+  expect(titleOver("Cart is slow", "GET /cart")).toBe("Cart is slow");
+  expect(titleOver("mails", "mails")).toBe("mails");
 });
 
 describe("when it fired", () => {

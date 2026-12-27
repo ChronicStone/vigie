@@ -9,9 +9,9 @@ import { askOf, calledBy, choiceOnAll, firstWay, readOf, wholeNameOf } from "../
 import { useMetrics } from "../question/use.ts";
 import type { ExploreSearch } from "./search.ts";
 
-/** What an empty address asks: which route is slow, or the first thing there is. */
+/** What an empty address asks: how much each route is used, or the first thing there is. That has an answer at any hour, where the slowest of a quiet route is a few points. */
 function firstOf(metrics: readonly Metric[]): AskJson | undefined {
-  if (metrics.some(({ key }) => key === "all:requests")) return { from: "all:requests", measure: { p95: "duration" }, by: ["method", "route"] };
+  if (metrics.some(({ key }) => key === "all:requests")) return { from: "all:requests", measure: "count", by: ["method", "route"] };
   const [metric] = metrics;
   return metric && askOf({ metric, how: firstWay(metric), by: null, only: [] });
 }

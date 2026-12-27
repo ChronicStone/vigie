@@ -68,6 +68,14 @@ afterAll(async () => { if (CH) await exec(`DROP DATABASE IF EXISTS ${process.env
 describe.skipIf(!CH)("Explore", () => {
   const ask = (asked: Named) => as(() => explore({ ...hours, ...asked }, by));
 
+  test("a line says what it comes to over the period: all of them for a count, and one figure for the rest", async () => {
+    const wholes = async (show: string) => Object.fromEntries((await ask({ show, by: "route" })).lines.map(({ label, whole }) => [label, whole]));
+    expect(await wholes("requests")).toEqual({ "GET /cart": 480, "POST /checkout": 120 });
+    const slow = await wholes("requests.p95");
+    expect(slow["GET /cart"]).toBeCloseTo(40, 0);
+    expect(slow["POST /checkout"]).toBeCloseTo(3000, 0);
+    expect((await ask({ show: "requests.p95" })).lines[0]!.whole).toBe(300);
+  });
   test("offers what Vigie heard of, and nothing else", async () => {
     const heard = await as(() => metricsHere(hours, by));
     const keys = heard.metrics.map(({ key }) => key);

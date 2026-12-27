@@ -5,7 +5,7 @@ import { Seen } from "../shell/issue-line.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import css from "./alerts.module.css";
 import { daysOf, type Fired, hoursOf } from "./fired.ts";
-import { count, dayOf, hourOf, lasts, times } from "./words.ts";
+import { count, dayOf, hourOf, lasts, times, titleOver } from "./words.ts";
 
 /** As many days as the server says. */
 const DAYS = 30;
@@ -15,7 +15,7 @@ const SHORT = 14;
 const Last = ({ of: { open, last } }: { of: Fired }) => (open ? <span className={css.now}>{`For ${lasts(Date.now() - open.from)}`}</span> : ago(last));
 const alert = columnsOf<Fired>();
 export const FIRED: Columns<Fired> = [
-  alert.accessor("name", { header: "Alert", cell: ({ row: { original } }) => <Titled kind={original.kind} bad={original.open !== null} title={original.name}>{original.mono ? <Ident>{original.watches}</Ident> : <span>{original.watches}</span>}</Titled>, meta: { width: "minmax(190px, 1fr)", phone: "minmax(0, 1fr)", waits: "pair" } }),
+  alert.accessor("name", { header: "Alert", cell: ({ row: { original } }) => <Titled kind={original.kind} bad={original.open !== null} title={titleOver(original.name, original.watches)}>{original.mono ? <Ident>{original.watches}</Ident> : <span>{original.watches}</span>}</Titled>, meta: { width: "minmax(190px, 1fr)", phone: "minmax(0, 1fr)", waits: "pair" } }),
   alert.display({ id: "days", header: `${SHORT} days`, cell: ({ row: { original } }) => <MiniBars values={daysOf(original.all, Date.now(), SHORT)} bad={original.open !== null} height={22} />, meta: { width: "96px", phone: "88px", waits: "bar" } }),
   alert.accessor((one) => one.all.length, { id: "times", header: "Times", sortDescFirst: true, cell: (cell) => count(cell.getValue()), meta: { width: "72px", align: "end", phone: false } }),
   alert.accessor("lasted", { header: "In all", sortDescFirst: true, cell: (cell) => lasts(cell.getValue()), meta: { width: "112px", align: "end", phone: false } }),
