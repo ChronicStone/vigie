@@ -59,3 +59,10 @@ test("what cannot be meant is refused, and no page is touched", () => {
   expect(() => changePages(at("nowhere"), { env: "staging" })).toThrow("is not a folder");
   expect(() => pages(undefined, { env: "staging" })).toThrow("Say where the pages are");
 });
+
+test("a page in another writing changes nothing at all", () => {
+  writeFileSync(at("old.html"), Buffer.from(page("Café"), "latin1"));
+  const before = read("index.html");
+  expect(() => changePages(folder, { env: "staging" })).toThrow("not written in UTF-8");
+  expect(read("index.html")).toBe(before);
+});

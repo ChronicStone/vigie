@@ -20,6 +20,15 @@ const SMALL: Record<string, (text: Buffer) => Uint8Array> = {
   ".br": (text) => brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT, [constants.BROTLI_PARAM_SIZE_HINT]: text.length } }),
 };
 
+/** A page in another writing would come back with its accents broken. */
+function textOf(file: string) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(file));
+  } catch {
+    throw new Error(`${file} is not written in UTF-8, so nothing was changed.`);
+  }
+}
+
 function wantedOf({ url, key, env, version, origins }: Pages): PageTag {
   if (url !== undefined && !/^https?:$/.test(URL.parse(url)?.protocol ?? "")) throw new Error(`--url is the address of your Vigie, such as https://vigie.example.com. "${url}" is not one.`);
   // It is written in a page that everyone can read.
@@ -36,7 +45,7 @@ export function changePages(folder: string, asked: Pages): { changed: number; wi
   if (!asked.off && !Object.keys(wanted).length) throw new Error(`Say what to change: ${VIGIE} pages dist --env production --version 1.4.2. "${VIGIE} pages --help" lists the others.`);
   const pages = pagesIn(folder).map((file) => {
     let tags = 0;
-    const html = readFileSync(file, "utf8");
+    const html = textOf(file);
     const next = changeTag(html, (options) => {
       tags++;
       return asked.off ? undefined : { ...options, ...wanted };

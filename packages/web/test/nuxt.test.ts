@@ -50,5 +50,5 @@ test("what the server is told when it starts wins over the build, in the tag tha
   const { head } = await onServer(false, { VIGIE_PAGE_URL: "https://staging.example.com/", VIGIE_BROWSER_KEY: "vb_2", VIGIE_ENVIRONMENT: "staging", APP_VERSION: "0.0.1", VIGIE_RELEASE: "abc" });
   expect(JSON.parse(/data-options="([^"]*)"/.exec(head)![1]!.replaceAll("&quot;", '"'))).toEqual({ url: "https://staging.example.com", key: "vb_2", environment: "staging", release: "abc" });
   // A name that is set to nothing says nothing.
-  expect((await onServer(false, { VIGIE_BROWSER_KEY: "", APP_VERSION: "2" })).head).toContain("&quot;key&quot;:&quot;vb_1&quot;,&quot;release&quot;:&quot;2&quot;");
+  expect((await onServer(false, { VIGIE_BROWSER_KEY: "", APP_VERSION: "2" })).head).not.toContain("&quot;release&quot;:&quot;2&quot;");
 });

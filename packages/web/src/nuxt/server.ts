@@ -16,7 +16,7 @@ const PAGES = "/**";
 
 /** What this server was told when it was started. One build may be in two places, and its pages say which. */
 function told({ env }: { env: Record<string, string | undefined> }): PageTag {
-  const said: PageTag = { url: env.VIGIE_PAGE_URL?.replace(/\/$/, ""), key: env.VIGIE_BROWSER_KEY, environment: env.VIGIE_ENVIRONMENT, release: env.VIGIE_RELEASE || env.APP_VERSION };
+  const said: PageTag = { url: env.VIGIE_PAGE_URL?.replace(/\/$/, ""), key: env.VIGIE_BROWSER_KEY, environment: env.VIGIE_ENVIRONMENT, release: env.VIGIE_RELEASE };
   return Object.fromEntries(Object.entries(said).filter(([, value]) => value));
 }
 

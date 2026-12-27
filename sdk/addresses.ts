@@ -3,9 +3,10 @@
  * inside the app, from the events and from the steps of a trace, so that it never leaves it.
  */
 const KEPT = Symbol.for("vigie.secret-addresses");
-const USUAL = ["token", "jwt", "secret", "signature", "sig", "password", "otp", "api_?key", "(?:access|refresh|id|reset|auth)_?token"];
+const USUAL = ["token", "jwt", "secret", "signature", "sig", "password", "otp", "credential", "api[_-]?key", "(?:access|refresh|id|reset|auth|session|security|csrf)[_-]?token"];
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const inQuery = (names: readonly string[]) => new RegExp(`([?&](?:${[...USUAL, ...names.map(escaped)].join("|")})=)[^&#\\s"'\\\\]+`, "gi");
+/** Also with something in front, `client_secret` or `X-Amz-Signature`, and as the field of a form, `user[password]`. */
+const inQuery = (names: readonly string[]) => new RegExp(`([?&#](?:[\\w.%[\\]-]{0,60}(?:[_.[-]|%5B))?(?:${[...USUAL, ...names.map(escaped)].join("|")})(?:\\]|%5D)?=)[^&#\\s"'\\\\]+`, "gi");
 
 /** On the process: an app can hold this package twice, once for what follows its requests and once for a library of its own. */
 const held = globalThis as { [KEPT]?: { query: RegExp; path?: RegExp } };

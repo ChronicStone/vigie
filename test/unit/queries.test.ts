@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { secretAddresses } from "../../sdk/addresses.ts";
+import { secretAddresses, withoutSecrets } from "../../sdk/addresses.ts";
 import { hideInSpan, hideValues, withoutValues } from "../../sdk/queries.ts";
 import { redactQueries } from "../../server/lib/secrets.ts";
 
@@ -16,6 +16,12 @@ test("in a stack, also when a value has lines of its own, and the frames stay", 
 
 test("each error of a chain", () => {
   expect(withoutValues(`${FAILED}\n    at a (a.ts:1:1)\ncaused by: ${FAILED}\n    at b (b.ts:1:1)`)).not.toMatch(/Ada|1815/);
+});
+
+test("a value that begins with a space, has lines that look like a stack, or is written in JSON", () => {
+  expect(withoutValues("Failed query: select 1\nparams:  Ada")).toBe("Failed query: select 1\nparams: [REDACTED]");
+  expect(withoutValues("Failed query: select 1\nparams: we met\n  at noon, Ada\n    at a (a.ts:1:1)")).toBe("Failed query: select 1\nparams: [REDACTED]\n    at a (a.ts:1:1)");
+  expect(withoutValues(JSON.stringify({ message: FAILED, ok: true }))).toBe('{"message":"Failed query: insert into \\"people\\" (\\"name\\", \\"born\\") values ($1, $2)\\nparams: [REDACTED]","ok":true}');
 });
 
 test("a query without values stays as it is", () => {
@@ -36,6 +42,33 @@ test("a value that Postgres could not read, or MySQL has already", () => {
   expect(withoutValues('date/time field value out of range: "1815-13-40"')).toBe("date/time field value out of range: \"[REDACTED]\"");
   expect(withoutValues('value "0612345678" is out of range for type integer')).toBe("value \"[REDACTED]\" is out of range for type integer");
   expect(withoutValues("Duplicate entry 'ada@lovelace.org' for key 'people.email'")).toBe("Duplicate entry '[REDACTED]' for key 'people.email'");
+});
+
+test("what Postgres says of a row, an index or a value of another shape", () => {
+  expect(withoutValues("Key (lower(name))=(Zoe) already exists.")).toBe("Key (lower(name))=([REDACTED]) already exists.");
+  expect(withoutValues("Key (room, during)=(1, Zoe) conflicts with existing key (room, during)=(1, Ada).")).toBe("Key (room, during)=([REDACTED]) conflicts with existing key (room, during)=([REDACTED]).");
+  expect(withoutValues(`Key (note)=(${"Zoe ".repeat(1_000)}) already exists.`)).toBe("Key (note)=([REDACTED]) already exists.");
+  expect(withoutValues('invalid input syntax for type integer: "12 rue\nZoe"\n    at a (a.ts:1:1)')).toBe('invalid input syntax for type integer: "[REDACTED]"\n    at a (a.ts:1:1)');
+  expect(withoutValues('invalid input syntax for type integer: "Zo')).toBe('invalid input syntax for type integer: "[REDACTED]');
+  expect(withoutValues('malformed array literal: "Zoe"')).toBe('malformed array literal: "[REDACTED]"');
+  expect(withoutValues("Failing row contains (1, Zoe (Ada), null).")).toBe("Failing row contains ([REDACTED]).");
+  expect(withoutValues('invalid input syntax for type json, Token "Zoe" is invalid.\nJSON data, line 1: {"name":Zoe...')).toBe('invalid input syntax for type json, Token "[REDACTED]" is invalid.\nJSON data, line 1: [REDACTED]');
+});
+
+test("Knex writes the values in the query itself", () => {
+  expect(withoutValues(`insert into "people" ("name", "age") values ('Zoe', 36) - duplicate key value violates unique constraint "people_name"\n    at a (a.ts:1:1)`)).toBe(`insert into "people" ("name", "age") values (?, ?) - duplicate key value violates unique constraint "people_name"\n    at a (a.ts:1:1)`);
+  const span = { attributes: { "db.query.text": "select a - b from t limit 10" } };
+  hideInSpan(span);
+  expect(span.attributes["db.query.text"]).toBe("select a - b from t limit 10");
+});
+
+test("ordinary text stays", () => {
+  for (const text of ["The value \"12\" is fine", "key (a) = b", "Token \"next\" was read", "GET /orders?tokens=3&design=blue&page_token_count=2", "select a page from the list - or none"]) expect(withoutSecrets(withoutValues(text))).toBe(text);
+});
+
+test("a secret with something in front of its name, or in a form", () => {
+  for (const name of ["X-Amz-Signature", "client_secret", "X-Amz-Security-Token", "session_token", "user[password]", "user%5Bpassword%5D", "accessToken"]) expect(withoutSecrets(`https://a.test/x?${name}=abc&page=2`)).toBe(`https://a.test/x?${name}=[REDACTED]&page=2`);
+  expect(withoutSecrets("https://a.test/#access_token=abc")).toBe("https://a.test/#access_token=[REDACTED]");
 });
 
 test("a step says its address without what opens a door", () => {
@@ -74,9 +107,18 @@ test("a long text is read once", () => {
   const long = `Failed query: ${"select a, ".repeat(20_000)}`.repeat(4);
   const began = performance.now();
   withoutValues(long);
+  withoutValues("Failed query: ".repeat(40_000));
+  withoutValues("Failed query: \nparams: a".repeat(40_000));
+  withoutValues(`Failed query: \nparams: a${"\n  at ".repeat(80_000)}`);
   withoutValues("Key (".repeat(100_000));
+  withoutValues("Key (a)=(b\n".repeat(60_000));
+  withoutValues('invalid input syntax for type a: "b\n'.repeat(30_000));
+  withoutValues('value "a\n'.repeat(80_000) + "out of range");
+  withoutValues("Failing row contains (a\n".repeat(30_000));
+  withoutValues(`insert into a ${" - ".repeat(150_000)}`);
+  withoutSecrets("?a_".repeat(200_000) + "=");
   withoutValues('invalid input syntax for type date: "'.repeat(40_000));
   withoutValues("Duplicate entry '".repeat(80_000));
   withoutValues('value "'.repeat(80_000) + "out of range");
-  expect(performance.now() - began).toBeLessThan(400);
+  expect(performance.now() - began).toBeLessThan(1_000);
 });
