@@ -93,9 +93,9 @@ jobs:
           # What is not a full release is not what `npm install` gives.
           case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
           # Nor is a fix of an older version, once a newer one is out.
-          newest=$(printf '%s\n' "$version" "$(npm view vigie dist-tags.latest)" | sort -V | tail -1)
+          newest=$(printf '%s\n' "$version" "$(npm view @vigiejs/cli dist-tags.latest)" | sort -V | tail -1)
           [ "$tag" = next ] || [ "$newest" = "$version" ] || tag=previous
-          for name in @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli vigie; do
+          for name in @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli; do
             # Stopped half way, run it again: it goes on with those that are not on npm yet.
             if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
             npm publish "./$(echo "$name" | tr -d @ | tr / -)-$version.tgz" --access public --tag "$tag"
@@ -117,4 +117,4 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: scripts/npm-placeholder.sh "0.0.0-setup.$GITHUB_RUN_NUMBER" @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli vigie
+      - run: scripts/npm-placeholder.sh "0.0.0-setup.$GITHUB_RUN_NUMBER" @vigiejs/sdk @vigiejs/adonis @vigiejs/nestjs @vigiejs/web @vigiejs/cli
