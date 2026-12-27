@@ -5,7 +5,10 @@
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
 .legend b { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.legend button { position: relative; display: flex; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+.legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+/* On a phone one name can be wider than the chart. Its figure stays whole. */
+.legend button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.legend button > b { flex: none; }
 .legend button[aria-pressed="true"] { color: var(--k-lit); }
 .legend button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: currentColor; }
 @media (hover: hover) { .legend button:hover { color: var(--k-lit); } }

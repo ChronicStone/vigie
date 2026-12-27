@@ -241,7 +241,8 @@ export function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, 
   const write = (value: number | null) => written(value, told.means);
   if (data.shape === "one") return <><Kept title={title} as={{ is: "one" }} /><Figures label={title} figures={[{ id: "one", label: title, value: write(data.value) }]} /></>;
   if (data.shape === "time") {
-    const adds = !told.means.kind || (told.means.kind !== "duration" && told.means.unit !== "%");
+    // A level, such as memory, is what it is at each moment: an hour of it is no more than a minute of it.
+    const adds = !told.means.kind || (told.means.kind !== "duration" && told.means.kind !== "reading" && told.means.unit !== "%");
     const start = data.series[0]?.points[0]?.at ?? from;
     const highest = Math.max(...data.series.flatMap(({ points }) => points.map(({ value }) => value ?? 0)));
     const names = data.series.slice(0, 8).map(({ by }) => labelOf(by, told.fields) || title);

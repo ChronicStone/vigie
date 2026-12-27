@@ -333,7 +333,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
           <button key={one.id} type="button" style={legendStyle(one.tone, kind)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
             {!one.sum && <i />}
-            <Read>{one.label}</Read>
+            <span><Read>{one.label}</Read></span>
             <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>
           </button>
         ))}
