@@ -53,13 +53,13 @@ async function built(options: Options | null, more: InlineConfig = {}) {
   return { says: says.filter((line) => line.includes("vigie:")), files, read: (name: RegExp) => readFileSync(join(outDir, "assets", files.find((file) => name.test(file))!), "utf8"), html: readFileSync(join(outDir, "index.html"), "utf8") };
 }
 
-test("the browser part is a file of its own, before the app, and everything it says of itself is in the page", async () => {
+test("what must be there first is in the page, before the app, and says where the rest is", async () => {
   const { html, files, says } = await built({ url: `${URL_HERE}/`, key: "vk_page", release: "abc", maps: false });
-  const [, options] = /<script id="vigie" data-options="([^"]+)" defer src="\/assets\/vigie-[\da-f]{8}\.js"><\/script>/.exec(html)!;
+  const [, options] = /<script id="vigie" data-options="([^"]+)" data-src="\/assets\/vigie-[\da-f]{8}\.js">(?!<).+?<\/script>/s.exec(html)!;
   expect(JSON.parse(options!.replaceAll("&quot;", '"'))).toEqual({ service: "shop", url: URL_HERE, key: "vk_page", release: "abc", environment: "production", build: expect.any(String), words: ["assets", "root"] });
   expect(html.indexOf('id="vigie"')).toBeLessThan(html.indexOf('type="module"'));
   expect(files.filter((name) => name.endsWith(".map"))).toEqual([]);
-  expect(says).toEqual([expect.stringMatching(/^vigie: shop · React · \d\.\d kB$/)]);
+  expect(says).toEqual([expect.stringMatching(/^vigie: shop · React · \d+\.\d kB once the page is there$/)]);
 });
 
 test("the maps are sent without the code, none is published, and they lead to the line", async () => {

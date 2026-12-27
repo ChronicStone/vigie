@@ -13,7 +13,7 @@ const sent: Record<string, unknown>[] = [];
 const all = globalThis as Record<symbol, unknown>;
 const OPEN = Symbol.for("vigie.server");
 all[OPEN] = { url: "", send: (fields: Record<string, unknown>) => sent.push(fields), flush: async () => {} };
-await mock.module("#vigie", () => ({ default: { service: "shop-web", url: "" } }));
+await mock.module("#vigie-server", () => ({ default: { service: "shop-web", url: "" } }));
 const { default: plugin } = await import("../src/nuxt/server.ts");
 const hooks: Record<string, (said: never) => void> = {};
 plugin({ hooks: { hook: (name: string, run: (said: never) => void) => (hooks[name] = run) } } as never);

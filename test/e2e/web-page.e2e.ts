@@ -1,10 +1,11 @@
-/** The browser part of @vigiejs/web in a real browser (BROWSER=webkit and BROWSER=firefox for the two others), on a small app built with it: what leaves the page, and what never does. */
+/** The browser part of @vigiejs/web in a real browser (BROWSER=webkit and BROWSER=firefox for the two others, LATE=1500 for the file that comes so late that all of it happens before), on a small app built with it: what leaves the page, and what never does. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, type BrowserContextOptions, type Page } from "playwright-core";
 import { ENGINE, launch } from "./browser.ts";
-import { build } from "vite";
+import { build, type InlineConfig } from "vite";
+import { changeTag } from "../../packages/web/build/server/tag.js";
 import { type Options, vigie } from "../../packages/web/build/vite/index.js";
 
 type Said = Record<string, unknown> & { operation?: string; span?: string };
@@ -13,8 +14,12 @@ let got: Said[] = [];
 let bodies = "";
 let traces: (string | null)[] = [];
 let dist = "";
+/** How long the file that comes after the page is on its way. */
+let lateBy = Number(process.env.LATE ?? 0);
 /** After a deploy, the files of the build before are not there any more. */
 let isDeployed: false | "gone" | "page" = false;
+/** What whoever serves the pages does to them. */
+let serves: { change?: (html: string) => string; policy?: string } = {};
 const TYPES: Record<string, string> = { js: "text/javascript", html: "text/html" };
 const server = Bun.serve({
   port: 0, hostname: "127.0.0.1",
@@ -36,9 +41,12 @@ const server = Bun.serve({
       await Bun.sleep(pathname.includes("slow") ? 700 : 20);
       return Response.json({}, { status: pathname.includes("broken") ? 500 : pathname.includes("gone") ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
     }
+    if (pathname === "/never.png") return new Promise<Response>(() => {});
     const name = pathname.split("/").at(-1)!;
     if (isDeployed && name.startsWith("late-")) return isDeployed === "gone" ? new Response("gone", { status: 404 }) : new Response("<!doctype html>", { headers: { "content-type": "text/html" } });
+    if (name.startsWith("vigie-")) await (lateBy === Infinity ? new Promise(() => {}) : Bun.sleep(lateBy));
     const file = Bun.file(join(dist, name.includes(".") ? pathname : "index.html"));
+    if (!name.includes(".")) return new Response(serves.change?.(await file.text()) ?? file, { headers: { "content-type": "text/html", ...(serves.policy && { "content-security-policy": serves.policy }) } });
     return (await file.exists()) ? new Response(file, { headers: { "content-type": TYPES[name.split(".").at(-1)!] ?? "text/html" } }) : new Response("no", { status: 404 });
   },
 });
@@ -59,26 +67,33 @@ on("more", () => import("./late.js"));
 on("order", () => { event.preventDefault(); history.pushState({}, "", "/orders/7781?email=lea@acme.example"); show("<h1>Order</h1>"); fetch("/api/broken/7781"); });
 `;
 
-async function builtWith(options: Options) {
+async function builtWith(options: Options, more: InlineConfig = {}) {
   dist = join(root, `dist-${Bun.randomUUIDv7()}`);
-  await build({ root, configFile: false, logLevel: "silent", build: { outDir: dist, minify: false }, plugins: [vigie({ url: origin, maps: false, ...options })] });
+  await build({ root, configFile: false, logLevel: "silent", build: { outDir: dist, minify: false }, plugins: [vigie({ url: origin, maps: false, ...options })], ...more });
 }
 /** Opens the app, does something, leaves, and gives what was said. */
-async function visit(act: (page: Page) => Promise<void>, about: BrowserContextOptions & { before?: () => void; query?: string; referer?: string } = {}) {
-  const { before, query = "email=lea@acme.example", referer, ...options } = about;
+async function visit(act: (page: Page) => Promise<void>, about: BrowserContextOptions & { before?: () => void; query?: string; referer?: string; /** While the page still loads, so that what it asks for is of its load. */ atOnce?: boolean } = {}) {
+  const { atOnce, before, query = "email=lea@acme.example", referer, ...options } = about;
   [got, bodies, traces, isDeployed] = [[], "", [], false];
   const context = await browser.newContext(options);
   const page = await context.newPage();
   if (before) await page.addInitScript(before);
   await page.goto(`${origin}/basket?${query}#top`, { referer });
   await page.waitForTimeout(100);
+  if (!lateBy && !atOnce) await isThere(page);
   await act(page);
+  if (lateBy !== Infinity) await isThere(page);
   await page.goto("about:blank");
   await Bun.sleep(300);
   if (process.env.SHOW) console.log(JSON.stringify(got, null, 1));
   await context.close();
   return got;
 }
+/** What comes once the page is there has come, or this page is not followed. */
+const isThere = (page: Page) => page.waitForFunction(() => {
+  const said = (globalThis as { [name: symbol]: unknown[] | undefined })[Symbol.for("vigie.page")];
+  return !said || Object.hasOwn(said, "push") && !said.length;
+}, undefined, { timeout: 5_000 });
 const said = (operation: string) => got.filter((one) => one.operation === operation);
 const press = (page: Page, id: string) => page.click(`#${id}`);
 
@@ -107,7 +122,8 @@ test("a view, what was pressed in it, and one trace from the button to the serve
     await page.waitForTimeout(200);
   });
   const [basket, order] = said("page.viewed");
-  expect(basket).toMatchObject({ service: "shop", "route.pattern": "/basket", "page.how": "load", "page.device": "computer", "page.rendered": "browser", "vitals.lcpElement": "main > h1", "page.clicks": [{ name: 'button "Pay #.#"', testId: "pay" }, { name: "link to /orders/:id" }] });
+  // A browser keeps when the largest was painted, and forgets which it was once that is gone.
+  expect(basket).toMatchObject({ service: "shop", "route.pattern": "/basket", "page.how": "load", "page.device": "computer", "page.rendered": "browser", ...(!lateBy && { "vitals.lcpElement": "main > h1" }), "page.clicks": [{ name: 'button "Pay #.#"', testId: "pay" }, { name: "link to /orders/:id" }] });
   // One that cannot see a move does not say that nothing moved.
   expect("vitals.cls" in basket!).toBe(seesMoves);
   expect(basket).not.toHaveProperty("calls.count");
@@ -123,6 +139,287 @@ test("a view, what was pressed in it, and one trace from the button to the serve
   expect(traces[0]).toBe(`00-${String(call.trace_id)}-${String(call.span_id)}-01`);
   expect(Number(call.time)).toBeGreaterThan(Date.now() - 60_000);
 }, 20_000);
+
+test("what happened before the file was there is said as if it had been: errors, presses, calls and their traces, and another page", async () => {
+  lateBy = 2_500;
+  try {
+    await visit(async (page) => {
+      await press(page, "pay");
+      await page.waitForTimeout(1_100);
+      await press(page, "throw");
+      await press(page, "reject");
+      await page.evaluate(() => console.error("Saved badly", new RangeError("No stock")));
+      await press(page, "order");
+      await page.waitForTimeout(100);
+      expect(got).toEqual([]);
+    });
+  } finally {
+    lateBy = 0;
+  }
+  const [basket, order] = said("page.viewed");
+  expect(said("page.viewed")).toHaveLength(2);
+  // Of buttons that are gone since, with the page they were on.
+  expect(basket).toMatchObject({ "route.pattern": "/basket", "page.how": "load", "page.clicks": [{ name: 'button "Pay #.#"' }, { name: 'button "Break"' }, { name: 'button "Reject"' }, { name: "link to /orders/:id" }] });
+  expect(order).toMatchObject({ "route.pattern": "/orders/:id", "page.how": "navigation", "page.from": "/basket", "calls.failed": 1 });
+  // They were over long before the file came.
+  expect(basket!["page.stayedMs"]).toBeWithin(1_100, 2_400);
+  expect((order!.time as number) - (basket!.time as number)).toBeWithin(1_100, 2_400);
+  // The trace that the server was given is the one that is sent, with the press before it.
+  const [paid, refused] = got.filter(({ kind }) => kind === "client");
+  expect(traces).toEqual([paid, refused].map((one) => `00-${one!.trace_id}-${one!.span_id}-01`));
+  expect(got.find(({ span_id }) => span_id === paid!.parent_id)).toMatchObject({ span: expect.stringMatching(/^click /), trace_id: paid!.trace_id });
+  expect(refused!.trace_id).toBe(order!.trace_id!);
+  expect(said("page.failed").map(({ error, "route.pattern": where }) => [(error as { name: string }).name, where]).toSorted()).toEqual([["Error", "/basket"], ["RangeError", "/basket"], ["TypeError", "/basket"]]);
+  expect(String(said("page.failed")[0]!.breadcrumbs)).toContain("/api/orders/:id/pay");
+  expect(bodies).not.toMatch(/lea@|\bLea\b|4242424242|acme/);
+}, 20_000);
+
+/** The file is on its way for so long, while this goes on. */
+async function late<Out>(by: number, run: () => Promise<Out>) {
+  lateBy = by;
+  try {
+    return await run();
+  } finally {
+    lateBy = 0;
+  }
+}
+/** They look at another tab, or come back. */
+const look = (page: Page, away: boolean) => page.evaluate((away) => {
+  if (away) Object.defineProperty(document, "hidden", { value: true, configurable: true });
+  else delete (document as { hidden?: boolean }).hidden;
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+}, away);
+const breaks = async (page: Page) => {
+  await press(page, "throw");
+  await page.evaluate(() => fetch("/api/broken/7781"));
+  await page.waitForTimeout(100);
+};
+const FROM = { query: "email=lea@acme.example&utm_source=letter", referer: "https://www.pinterest.com/pin/7781" };
+
+test("a button of a row that is gone before the file is there never leaves with its text", async () => {
+  await late(1_500, () => visit(async (page) => {
+    await page.evaluate(() => document.querySelector("main")!.insertAdjacentHTML("beforeend", '<table><tr><td><button id="row">Pay Lea</button></td></tr></table><button id="plain">Pay all</button>'));
+    await press(page, "row");
+    await press(page, "plain");
+    await page.evaluate(() => document.querySelectorAll("#row,#plain").forEach((one) => one.remove()));
+  }));
+  expect((said("page.viewed")[0]!["page.clicks"] as { name: string }[]).map(({ name }) => name)).toEqual(['button "Pay all"']);
+  expect(bodies).not.toMatch(/\bLea\b/);
+}, 20_000);
+
+test("someone who leaves before the file is there is counted once, with where they came from, what broke and the figures of the load", async () => {
+  await visit(breaks, FROM);
+  const [whole] = said("page.viewed");
+  const [broke] = said("page.failed");
+  await late(Infinity, () => visit(breaks, FROM));
+  expect(said("page.viewed")).toHaveLength(1);
+  const [view] = said("page.viewed");
+  const same = ["service", "release", "environment", "route.pattern", "page.how", "page.referrer", "page.source", "page.device", "page.language", "page.zone", "calls.broken"];
+  expect(Object.fromEntries(same.map((name) => [name, view![name]]))).toEqual(Object.fromEntries(same.map((name) => [name, whole![name]])));
+  for (const name of ["vitals.ttfb", "vitals.fcp", "vitals.lcp"].filter((name) => whole![name] !== undefined)) expect([name, view![name]]).toEqual([name, expect.any(Number)]);
+  expect(view!["page.stayedMs"]).toBeWithin(150, 3_000);
+  // The same places in the code, by which Vigie knows a problem. Its words stay here: what hides a name in them has not come.
+  expect(said("page.failed")).toHaveLength(1);
+  const { stack, ...error } = said("page.failed")[0]!.error as { stack: string };
+  expect(error).toEqual({ name: "TypeError", message: "TypeError" } as never);
+  const places = (stack: string) => stack.split("\n").filter((line) => line.includes("http://localhost")).map((line) => line.replace(/index-[\w-]+/g, "").trim());
+  expect(places(stack)).toEqual(places((broke!.error as { stack: string }).stack));
+  expect(bodies).not.toMatch(/No total/);
+  expect(said("page.failed")[0]!["page.view"]).toBe(view!["page.view"]!);
+  expect(bodies).not.toMatch(/lea@|\bLea\b|7781|acme/);
+}, 20_000);
+
+test("who comes back finds the file there: the same view, and nothing twice", async () => {
+  await late(1_200, () => visit(async (page) => {
+    await breaks(page);
+    await look(page, true);
+    await look(page, false);
+    await isThere(page);
+    expect(said("page.viewed")).toHaveLength(1);
+    await press(page, "reject");
+    await page.waitForTimeout(100);
+  }));
+  expect(said("page.viewed")).toHaveLength(1);
+  expect(said("page.failed").map(({ error }) => (error as { name: string }).name)).toEqual(["TypeError", "Error"]);
+  expect(new Set([...said("page.viewed"), ...said("page.failed"), ...said("page.resumed")].map((one) => one["page.view"])).size).toBe(1);
+}, 20_000);
+
+test("who leaves early has the same rights: consent, a refusal, the share of the visits, and a page that stays out", async () => {
+  const askedNot = () => Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
+  await late(Infinity, async () => {
+    expect(await visit(breaks, { before: askedNot })).toEqual([]);
+    await builtWith({ consent: "ask" });
+    expect(await visit(breaks)).toEqual([]);
+    const says = (yes: boolean) => async (page: Page) => {
+      await page.evaluate((yes) => (globalThis as unknown as { vigie: { consent(yes: boolean): void } }).vigie.consent(yes), yes);
+      await breaks(page);
+    };
+    expect(await visit(says(false))).toEqual([]);
+    expect((await visit(says(true))).map(({ operation }) => operation)).toEqual(["page.viewed", "page.failed"]);
+    // Problems are always sent.
+    await builtWith({ sample: 0 });
+    expect((await visit(breaks)).map(({ operation }) => operation)).toEqual(["page.failed"]);
+    await builtWith({ off: ["errors"] });
+    expect((await visit(breaks)).map(({ operation }) => operation)).toEqual(["page.viewed"]);
+    // Its router says which page stays out, and until then nothing is said of any.
+    await site({});
+    expect((await visit((page) => go(page, "act"))).map((one) => one["route.pattern"])).toEqual(["/:slug(.*)*"]);
+    await visit((page) => go(page, "guide", "exam", "act"));
+    expect(bodies).not.toMatch(/exam|7781/);
+    // Of the pages after the first, nobody knows before the file is there.
+    expect(said("page.viewed").map((one) => one["route.pattern"])).toEqual(["/:slug(.*)*"]);
+    await site({ addresses: "public" });
+    expect((await visit((page) => go(page, "act"))).map((one) => one["route.pattern"])).toEqual(["/basket"]);
+  });
+  await builtWith({});
+}, 60_000);
+
+test("an app whose own file is gone: whoever leaves is counted, and the problem is said", async () => {
+  const js = new Bun.Glob("assets/index-*.js").scanSync(dist).next().value as string;
+  await Bun.$`mv ${join(dist, js)} ${join(dist, "away")}`;
+  try {
+    await late(Infinity, () => visit(async () => {}));
+    expect(got.map(({ operation, message }) => [operation, message])).toEqual([["page.viewed", undefined], ["page.asset_failed", "FileNotLoaded"]]);
+    await visit((page) => page.waitForTimeout(1_800));
+    expect(said("page.viewed")).toHaveLength(1);
+    expect(said("page.asset_failed")).toMatchObject([{ "asset.name": "/assets/index.js", "asset.kind": "script" }]);
+  } finally {
+    await Bun.$`mv ${join(dist, "away")} ${join(dist, js)}`;
+  }
+}, 20_000);
+
+test("a page that never ends to load does not keep the file away for ever, and neither does the first press wait", async () => {
+  const opened = async (act: (page: Page) => Promise<unknown>) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.body.append(Object.assign(new Image(), { src: "/never.png" }))));
+    await page.goto(`${origin}/basket`, { waitUntil: "domcontentloaded" });
+    const from = Date.now();
+    await Promise.all([page.waitForRequest(/vigie-/, { timeout: 14_000 }), act(page)]);
+    const took = Date.now() - from;
+    await context.close();
+    await Bun.sleep(200);
+    return took;
+  };
+  const [alone, pressed] = await Promise.all([opened(async () => {}), opened((page) => press(page, "dead"))]);
+  expect(alone).toBeWithin(9_500, 13_500);
+  expect(pressed).toBeLessThan(3_500);
+}, 30_000);
+
+test("the figures are those of who watched from the start, whenever the file comes", async () => {
+  // What the browser says to an observer that is there first.
+  const watches = () => {
+    const seen = { lcp: 0, fcp: 0, cls: 0, inp: 0 };
+    Object.assign(globalThis, { seen });
+    const on = (type: string, each: (entry: PerformanceEntry & { value: number; interactionId: number }) => void) => { try { new PerformanceObserver((list) => list.getEntries().forEach((entry) => each(entry as never))).observe({ type, buffered: true, durationThreshold: 16 } as never); } catch {} };
+    on("largest-contentful-paint", ({ startTime }) => void (seen.lcp = startTime));
+    on("paint", ({ name, startTime }) => void (name === "first-contentful-paint" && (seen.fcp = startTime)));
+    on("layout-shift", ({ value }) => void (seen.cls += value));
+    on("event", ({ interactionId, duration }) => void (interactionId && (seen.inp = Math.max(seen.inp, duration))));
+  };
+  for (const by of [0, 2_000]) {
+    let seen: Record<string, number> = {};
+    await late(by, () => visit(async (page) => {
+      await page.evaluate(async () => {
+        const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+        await wait(200);
+        document.body.prepend(Object.assign(document.createElement("div"), { style: "height:120px" }));
+        await wait(200);
+        document.querySelector("main")!.insertAdjacentHTML("beforeend", `<p style="font-size:60px">${"A long text that is the largest thing here. ".repeat(12)}</p>`);
+        document.querySelector("#dead")!.addEventListener("click", () => { for (const end = performance.now() + 130; performance.now() < end; ); });
+        await wait(200);
+      });
+      await press(page, "dead");
+      await page.waitForTimeout(500);
+      seen = await page.evaluate(() => (globalThis as unknown as { seen: Record<string, number> }).seen);
+    }, { before: watches }));
+    const [view] = said("page.viewed");
+    for (const name of ["lcp", "fcp"].filter((name) => seen[name])) expect(view![`vitals.${name}`]).toBeCloseTo(seen[name]!, 0);
+    if (seen.cls) expect(view!["vitals.cls"]).toBeCloseTo(seen.cls, 3);
+    if (seen.inp) expect(view!["vitals.inp"]).toBe(seen.inp);
+    if (ENGINE === "chrome") expect(Object.values(seen).every(Boolean)).toBe(true);
+  }
+}, 20_000);
+
+test("the file is asked for once the page is loaded, and nothing of the page waits for it", async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.route("**/slow.png", async (route) => { await Bun.sleep(600); await route.fulfill({ status: 200, contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACw=", "base64") }); });
+  const asked: string[] = [];
+  page.on("request", (request) => void asked.push(new URL(request.url()).pathname));
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.body.append(Object.assign(new Image(), { src: "/slow.png" }))));
+  await page.goto(`${origin}/basket`, { waitUntil: "load" });
+  expect(asked.filter((path) => path.includes("vigie-"))).toEqual([]);
+  await isThere(page);
+  const { loaded, began } = await page.evaluate(() => ({ loaded: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).loadEventEnd, began: performance.getEntriesByType("resource").find(({ name }) => name.includes("/vigie-"))!.startTime }));
+  expect(loaded).toBeGreaterThan(550);
+  expect(began).toBeGreaterThanOrEqual(loaded);
+  // An app that asks for its largest picture by itself, long after `load`: the page is there when that is.
+  const other = await context.newPage();
+  await other.route("**/slow.png", async (route) => { await Bun.sleep(800); await route.fulfill({ status: 200, contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACw=", "base64") }); });
+  await other.addInitScript(() => addEventListener("load", () => setTimeout(() => document.body.append(Object.assign(new Image(), { src: "/slow.png" })), 700)));
+  await other.goto(`${origin}/basket`, { waitUntil: "load" });
+  await isThere(other);
+  const ends = await other.evaluate(() => { const find = (name: string) => performance.getEntriesByType("resource").find((one) => one.name.includes(name)) as PerformanceResourceTiming; return { picture: find("slow.png").responseEnd, file: find("/vigie-").startTime }; });
+  expect(ends.file).toBeGreaterThanOrEqual(ends.picture);
+  await context.close();
+  await Bun.sleep(300);
+}, 20_000);
+
+test("whoever serves the page may change its tag, or take it away: the page goes by that, and never by the build", async () => {
+  const asked: string[] = [];
+  const act = async (page: Page) => {
+    page.on("request", (request) => void asked.push(request.url()));
+    await breaks(page);
+    await page.waitForTimeout(1_500);
+  };
+  try {
+    serves = { change: (html) => changeTag(html, (options) => ({ ...options, environment: "staging", release: "r2" })) };
+    await visit(act);
+    expect(got.length).toBeGreaterThan(2);
+    expect(new Set(got.map((one) => `${one.environment} ${one.release}`))).toEqual(new Set(["staging r2"]));
+    serves = { change: (html) => changeTag(html, () => undefined) };
+    asked.length = 0;
+    expect(await visit(act)).toEqual([]);
+    expect(asked.filter((url) => /vigie|v1\/events/.test(url))).toEqual([]);
+    // Its calls work, with no trace that nobody would follow.
+    expect(traces).toEqual([null]);
+  } finally {
+    serves = {};
+  }
+}, 20_000);
+
+test("a page that allows its scripts by name: with a nonce, from its own files only, and one that refuses what is in the HTML", async () => {
+  const act = async (page: Page) => {
+    await press(page, "throw");
+    await page.waitForTimeout(100);
+  };
+  const operations = () => got.map(({ operation }) => operation).filter(Boolean).toSorted();
+  const SENDS = "connect-src 'self'; script-src";
+  try {
+    serves = { policy: `${SENDS} 'self' 'nonce-n1'` };
+    await builtWith({}, { html: { cspNonce: "n1" } });
+    await visit(act);
+    expect(operations()).toEqual(["page.failed", "page.viewed"]);
+    serves = { policy: `${SENDS} 'self'` };
+    await builtWith({ inline: false });
+    await visit(act);
+    expect(operations()).toEqual(["page.failed", "page.viewed"]);
+    // Left early, it is counted as any other.
+    await late(Infinity, () => visit(act));
+    expect(operations()).toEqual(["page.failed", "page.viewed"]);
+    // Refused, it says nothing and the app is as without it.
+    await builtWith({});
+    await visit(async (page) => {
+      await press(page, "pay");
+      await page.waitForFunction(() => document.querySelector("#p")!.textContent === "1");
+    });
+    expect(got).toEqual([]);
+  } finally {
+    serves = {};
+    await builtWith({});
+  }
+}, 40_000);
 
 test("how long they stayed, where they came from, and what they came with", async () => {
   const about = { locale: "fr-CH", timezoneId: "Europe/Zurich", referer: "https://www.pinterest.com/pin/7781?user=lea", query: `utm_source=letter&utm_medium=lea%40acme.example&utm_campaign=${"december ".repeat(9)}&utm_term=lamps&token=SECRET` };
@@ -481,8 +778,8 @@ test("a page that stays out: no view, no press, no call and no problem of it, wh
 }, 40_000);
 
 const callsOf = () => got.flatMap(({ span, kind }) => (kind === "client" ? [span] : [])).toSorted();
-/** What the browser itself says that the page loaded, without its calls. */
-const filesIn = (page: Page) => page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(({ initiatorType }) => !/fetch|xml|beacon|other/.test(initiatorType)).length);
+/** What the browser itself says that the page loaded, without its calls and without Vigie. */
+const filesIn = (page: Page) => page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(({ initiatorType, name }) => !/fetch|xml|beacon|other/.test(initiatorType) && !name.includes("/vigie-")).length);
 
 test("what a framework loads ahead of a click is a file of the page and no call, and is said when it fails", async () => {
   await builtWith({});
@@ -498,7 +795,7 @@ test("what a framework loads ahead of a click is a file of the page and no call,
       await fetch("/data/catalog.json");
     });
     files = await filesIn(page);
-  });
+  }, { atOnce: true });
   expect(callsOf()).toEqual(["GET /:id/broken/_payload.json", "GET /:id/:id/_payload.json", "GET /:id/:id", "GET /api/:id"].toSorted());
   expect(got.filter(({ kind }) => kind === "client").map((one) => one["http.response.status_code"]).toSorted()).toEqual([200, 200, 404, 500]);
   const [view] = said("page.viewed");
@@ -534,7 +831,7 @@ test("quiet: a path of the site that works says nothing, by how it begins or end
     await press(page, "p");
     await page.waitForTimeout(1_200);
     await page.evaluate(() => console.error(new Error("No map")));
-  });
+  }, { atOnce: true });
   const far = new URL(origin.replace("localhost", "127.0.0.1")).host;
   expect(callsOf()).toEqual(["GET /:id/:id", "GET /:id/:id", "GET /:id/:id", `GET ${far}/:id/:id`, "GET /api/:id/:id"].toSorted());
   const [view] = said("page.viewed");

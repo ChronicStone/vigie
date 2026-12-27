@@ -9,8 +9,9 @@ const page = (tag: string) => `<!doctype html><head><script>if (1 < 2) document.
 const toStaging = (options: object) => ({ ...options, environment: "staging", key: "vb_2" });
 
 test.each([
-  ["as Vite writes it", `<script id="vigie" data-options="${escaped}" defer src="/assets/vigie-1.js"></script>`],
-  ["as Nuxt writes it", `<script id="vigie" data-options="${escaped.replaceAll("'", "&#39;")}" src="/_nuxt/vigie-1.js" defer></script>`],
+  ["as Vite writes it", `<script id="vigie" data-options="${escaped}" data-src="/assets/vigie-1.js">(function(){let a=1<2})();</script>`],
+  ["as Nuxt writes it", `<script nonce="n1" id="vigie" data-route="/orders/:id" data-options="${escaped.replaceAll("'", "&#39;")}" data-src="/_nuxt/vigie-1.js">(function(){})();</script>`],
+  ["as 2.0.1 wrote it", `<script id="vigie" data-options="${escaped}" defer src="/assets/vigie-1.js"></script>`],
   ["without quotes, by something that makes a page small", `<script defer src=/assets/vigie-1.js id=vigie data-options='${written.replaceAll("&", "&amp;").replaceAll("'", "&#39;")}'></script>`],
 ])("a tag %s keeps all that is not changed", (_, tag) => {
   const seen: object[] = [];
