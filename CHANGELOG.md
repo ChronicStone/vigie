@@ -6,6 +6,8 @@
 - **Incidents has one line for each alert.** One that fires every hour was two hundred lines of the same words. It is now one: on which days it fired, how many times and for how long in all. Beside it are the hours at which it fires, for thirty days, and each time with what was done.
 - **An alert says what it watches under its name**, and says it once.
 - **Explore opens on how much each route is used.** It opened on the slowest requests of each route, which is a few points where there is little traffic. And each line has a figure for the whole period.
+- **Machines that a release put away stand behind their number**, "6 stopped", under those that run.
+- **A visit across midnight is counted to its end.** When its second half arrived hours late, a flow of visits said that it stopped at the last page before midnight.
 
 ## 2.0.2
 
