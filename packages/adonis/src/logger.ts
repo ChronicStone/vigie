@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { initLogger, type DrainContext, type WideEvent } from 'evlog'
 import { createOTLPDrain, type OTLPConfig } from 'evlog/otlp'
 import { createDrainPipeline, type PipelineDrainFn } from 'evlog/pipeline'
-import { formatEventSummary, getRedactConfig, redactEvent } from 'evlog/toolkit'
+import { formatEventSummary, getRedactConfig, redactEvent, resolveRedactConfig } from 'evlog/toolkit'
 import { briefly, hideValues, secretAddresses, sendInParts, unseen, writeBigints } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './define_config.js'
 import { joined } from './runs.js'
@@ -25,6 +25,12 @@ export function sendUnprinted(fields: Record<string, unknown>) {
   const redact = getRedactConfig()
   const event = { ...where, timestamp: new Date().toISOString(), level: 'info', ...fields } as WideEvent
   unprinted?.({ event: (redact ? redactEvent(event, redact) : event) as WideEvent })
+}
+
+/** What an error says in a trace, masked as it is in an event. */
+export function maskError(text: string) {
+  const redact = getRedactConfig() ?? resolveRedactConfig(true)
+  return redact ? (redactEvent({ error: { name: 'Error', message: text } }, redact) as { error: { message: string } }).error.message : text
 }
 
 /** The line a person reads in the log list: the app's own message, else "GET /users 200 in 12ms". */

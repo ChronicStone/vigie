@@ -1,6 +1,8 @@
 import type { AuditableLogger } from 'evlog'
-import { hideInSpan, quietly } from '@vigiejs/sdk/app'
+import { followErrors, hideInSpan, quietly } from '@vigiejs/sdk/app'
 import { executionStorage } from './execution.js'
+import { maskError } from './logger.js'
+import { statusOf } from './status.js'
 
 /** What this needs of a span of OpenTelemetry, whichever version the app has. */
 type Told = { attributes: Record<string, unknown>; duration: [number, number] }
@@ -19,12 +21,13 @@ const statementOf = ({ attributes }: Told) => {
 
 /**
  * For `spanProcessors` in config/otel.ts. Each request and each run then says how many queries it made, how long they took
- * and the one it repeated most, which is how a query in a loop shows. It also takes the values out of the errors of a
- * database, and the secrets out of the addresses, before a step leaves the app.
+ * and the one it repeated most, which is how a query in a loop shows. Before a step leaves the app, it also takes out what
+ * a refusal said to its caller, the values in the errors of a database, and the secrets in the addresses.
  */
 export function followQueries() {
   const asked = new WeakMap<object, AuditableLogger>()
   const tallies = new WeakMap<AuditableLogger, Tally>()
+  const errors = followErrors({ statusOf, mask: maskError })
 
   function count(span: Told, log: AuditableLogger) {
     const statement = statementOf(span)
@@ -44,11 +47,13 @@ export function followQueries() {
 
   return {
     /** A driver may answer outside of what asked, so whose query it is, is noted as it begins. */
-    onStart(span: object) {
+    onStart(span: object, around?: object) {
+      errors.onStart(span, around)
       const log = isDatabase(span as Told) ? (executionStorage.getStore() as AuditableLogger | undefined) : undefined
       if (log) asked.set(span, log)
     },
     onEnd(span: object) {
+      errors.onEnd(span)
       quietly(() => {
         const told = span as Told
         hideInSpan(told)

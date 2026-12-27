@@ -14,6 +14,7 @@ export { actFor, canPress, PRESS, type Press, type PressAct, type Pressed, type 
 export { briefly, quietly, unseen, writeBigints } from "./quietly.ts";
 export { secretAddresses } from "./addresses.ts";
 export { hideInSpan, hideValues, withoutValues } from "./queries.ts";
+export { batchOptions, followErrors } from "./refusals.ts";
 export { carrier, closed, connectApp, type Emit, opened } from "./adapter.ts";
 export { exportInParts, sendInParts } from "./in-parts.ts";
 export { type Started } from "./start.ts";

@@ -13,9 +13,11 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
 import { NodeSDK } from '@opentelemetry/sdk-node'
+import { BatchSpanProcessor, type SpanProcessor } from '@opentelemetry/sdk-trace'
 import { resolveConfig } from './config.js'
-import { BESIDE, deepStacks, exportInParts, giveWay, hideInSpan, type Instrumentation, isFollowed, isOurs, lettingThrough, readOwnFiles, secretAddresses, stacksInOwnFiles, stopFollowing } from '@vigiejs/sdk/app'
+import { batchOptions, BESIDE, deepStacks, exportInParts, followErrors, giveWay, hideInSpan, type Instrumentation, isFollowed, isOurs, lettingThrough, readOwnFiles, secretAddresses, stacksInOwnFiles, stopFollowing } from '@vigiejs/sdk/app'
 import { connections, sendBeforeLeaving } from './leaving.js'
+import { maskError } from './logger.js'
 
 const config = resolveConfig()
 secretAddresses({ paths: config.secretPaths, names: config.secretQuery })
@@ -33,6 +35,12 @@ function saysOwnFiles(exporter: OTLPTraceExporter) {
     send(spans, done)
   }
   return exporter
+}
+
+/** What Nest answers an error with: an exception of its own says it, and so does one of Express. */
+const statusOf = (error: unknown) => {
+  const { getStatus, statusCode } = error as { getStatus?: unknown; statusCode?: unknown }
+  return typeof getStatus === 'function' ? Number(getStatus.call(error)) : statusCode
 }
 
 /** A malformed VIGIE_URL turns tracing off with a warning; it never stops the app from starting. */
@@ -90,7 +98,10 @@ if (vigieUrl && !process.env.VIGIE_TRACES_OFF) {
     stopFollowing(instrumentations, { metrics: meters })
     leave = () => meters.shutdown()
   } else {
-    const sdk = new NodeSDK({ resource, traceExporter: saysOwnFiles(exportInParts(new OTLPTraceExporter({ url: `${base}/v1/traces`, headers, httpAgentOptions }))), metricReaders, instrumentations: [instrumentations as never] })
+    const exporter = saysOwnFiles(exportInParts(new OTLPTraceExporter({ url: `${base}/v1/traces`, headers, httpAgentOptions })))
+    const errors: SpanProcessor = { ...followErrors({ statusOf, mask: maskError }), forceFlush: async () => {}, shutdown: async () => {} }
+    const spanProcessors = [errors, new BatchSpanProcessor({ exporter, ...batchOptions() })]
+    const sdk = new NodeSDK({ resource, spanProcessors, metricReaders, instrumentations: [instrumentations as never] })
     sdk.start()
     leave = () => sdk.shutdown()
     const ours = metrics.getMeterProvider()
