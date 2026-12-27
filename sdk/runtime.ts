@@ -25,6 +25,8 @@ export type Runtime = {
   emit(told: Told, fields: Wire, raw: object, time: number): void;
   begin(told: Told, raw: object, time: number): Begun;
   measure(told: Told, fields: Wire, raw: object, time: number): void;
+  /** Written by `connect` when it has ended. */
+  over?: boolean;
 };
 /** What is true around the code that runs. An adapter fills it from its request or its job. */
 export type Ambient = {
@@ -90,19 +92,21 @@ export const quietly = (run: () => void) => { try { run(); } catch (error) { say
 export function connect(runtime: Runtime, fresh = false): () => void {
   const all = shared();
   if (fresh) all.held.length = all.lost = 0;
+  const before = all.runtime;
   all.runtime = runtime;
   const me = { protocol: PROTOCOL, version: runtime.version };
   everyone().connected.push(me);
   for (const send of all.held.splice(0)) quietly(() => send(runtime));
   if (all.lost) say(`${all.lost} events came before the start and did not fit in the ${MOST} that wait.`);
   all.lost = 0;
-  return () => { if (all.runtime === runtime) all.runtime = undefined; everyone().connected.splice(everyone().connected.indexOf(me), 1); };
+  // A test takes the place of the app that runs, and gives it back.
+  return () => { runtime.over = true; if (all.runtime === runtime) all.runtime = before?.over ? undefined : before; everyone().connected.splice(everyone().connected.indexOf(me), 1); };
 }
 
 /** Somebody is connected, and not with this agreement. */
 function cannotTalk(id: string): boolean {
-  const other = everyone().connected[0];
-  if (other) say(`${id} was not sent. It is defined with @vigiejs/sdk ${VERSION}, and this app connects with ${other.version}: they cannot talk. Keep one version: npm ls @vigiejs/sdk`, "error");
+  const other = everyone().connected.find(({ protocol }) => protocol !== PROTOCOL);
+  if (other) say(`${id} was not sent. It is defined with @vigiejs/sdk ${VERSION}, and this app connects with ${other.version}. Keep one: npm ls @vigiejs/sdk`, "error");
   return Boolean(other);
 }
 let patience: ReturnType<typeof setTimeout> | undefined;

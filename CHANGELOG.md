@@ -14,6 +14,8 @@
 - One build in several places: `vigie pages dist --env production --key vb_…` for files, `VIGIE_PAGE_URL`, `VIGIE_BROWSER_KEY`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` where a Nuxt server runs, and `changeTag` of `@vigiejs/web/tag` for a program that writes pages.
 - The title of a job can say `subject` and `key`. `vigie.test()` shows only the fields that would leave.
 - `followQueries()` of `@vigiejs/adonis`, in `config/otel.ts`: each request and each job says how many queries it made, how long they took, and the one it repeats.
+- **A wrong `VIGIE_ANSWERS` no longer keeps the app from starting.** It says so in the log, and answers nobody.
+- `vigie.test()` gives the app its connection back when it ends.
 - `getActiveLogger()` of `@vigiejs/adonis`: the event going on, or nothing, for code that a script runs too.
 
 ## 2.0.1, 27 December 2026
