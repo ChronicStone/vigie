@@ -12,8 +12,10 @@ import { join } from "node:path";
 import { BESIDE, followImports, type Instrumentation, lettingThrough, stopFollowing } from "./beside.ts";
 import { readEnv } from "./env.ts";
 import { deepStacks, stacksInOwnFiles } from "./files.ts";
-import { type Base, honoOnBun, honoOnNode } from "./hono.ts";
+import { elysia } from "./elysia.ts";
+import { hono } from "./hono.ts";
 import { exportInParts } from "./in-parts.ts";
+import { type Base, onBun, onNode } from "./modules.ts";
 import { giveWay, isFollowed, isOurs } from "./place.ts";
 import { briefly } from "./quietly.ts";
 import { batchOptions, followErrors } from "./refusals.ts";
@@ -171,7 +173,7 @@ function follow(url: string, resource: object): Provider | undefined {
     return { shutdown: () => Promise.all([meters.shutdown(), loggers.shutdown()]).then(() => {}) };
   }
   if (!process.versions.bun) {
-    instrumentations.push(honoOnNode(instrumentation.InstrumentationBase, api));
+    instrumentations.push(onNode(instrumentation.InstrumentationBase, hono, api), onNode(instrumentation.InstrumentationBase, elysia, api));
     followImports(instrumentations, hook);
   }
   // An answer from 400 to 499 is between the app and its caller, also where Express, Fastify or a library writes the error down.
@@ -186,7 +188,8 @@ function follow(url: string, resource: object): Provider | undefined {
     void ours.traces?.shutdown().catch(() => {});
   });
   followBun(api);
-  honoOnBun(api);
+  onBun(hono, api);
+  onBun(elysia, api);
   followFastify(api);
   return sdk;
 }

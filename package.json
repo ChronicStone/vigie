@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/cli",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "description": "Self-hosted telemetry for Node apps: logs, traces, tasks, alerts, a status page and MCP, on OpenTelemetry and ClickHouse.",
   "bin": {
@@ -80,6 +80,7 @@
     "@vitejs/plugin-react": "6.2.1",
     "axe-core": "4.14.1",
     "cookie-es": "^3.1.1",
+    "elysia": "1.4.34",
     "express": "^5.3.0",
     "hono": "5.0.6",
     "oxlint": "1.99.0",
