@@ -1,30 +1,29 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content'
-
-const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
+const { tabs, here } = useDocs()
 const route = useRoute()
 const menu = useState('menu', () => false)
-const ICONS = { try: 'run', connect: 'provider', run: 'service', secure: 'person', define: 'file', operate: 'traces', agents: 'agent', reference: 'settings', upgrade: 'release' } as const
-const iconOf = (path: string) => ICONS[path.split('/')[2] as keyof typeof ICONS] ?? 'file'
-const holds = (group: ContentNavigationItem) => route.path.startsWith(`${group.path}/`)
+/** On a phone another tab is looked into without leaving the page. */
+const looked = ref<string>()
+watch([menu, () => route.path], () => { looked.value = undefined })
+const shown = computed(() => tabs.value.find(({ path }) => path === looked.value) ?? here.value)
+const linksOf = (pages: { title: string; path: string }[]) => pages.map(({ title, path }) => ({ to: path, text: title, here: route.path === path }))
 
 // The page you are on is always in sight in the list.
 const list = useTemplateRef('list')
-const reveal = () => nextTick(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }))
+const reveal = () => nextTick(() => list.value?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' }))
 onMounted(reveal)
 watch(() => route.path, reveal)
+// Under an open menu the page stays where it is.
+watchEffect(() => { if (import.meta.client) document.documentElement.toggleAttribute('data-menu', menu.value) })
 </script>
 
 <template>
   <div class="sheet">
     <nav id="pages" ref="list" class="pages" :class="{ open: menu }" aria-label="Pages">
-      <details v-for="group in navigation" :key="group.path" :open="holds(group)">
-        <summary><Pixel :name="iconOf(group.path)" />{{ group.title }}</summary>
-        <ul>
-          <li v-for="page in group.children" :key="page.path"><NuxtLink :to="page.path" :aria-current="route.path === page.path ? 'page' : undefined">{{ page.title }}</NuxtLink></li>
-        </ul>
-      </details>
+      <div class="tabs"><button v-for="tab in tabs" :key="tab.path" type="button" :aria-current="tab === shown ? 'true' : undefined" @click="looked = tab.path">{{ tab.title }}</button></div>
+      <PageLinks v-for="group in shown?.groups" :key="group.title" :title="group.title" :links="linksOf(group.pages)" />
     </nav>
     <slot />
   </div>
 </template>
+

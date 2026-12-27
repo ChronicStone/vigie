@@ -11,7 +11,7 @@ useHead({ htmlAttrs: { lang: 'en' } })
 useSeoMeta({ title: () => `${title.value} · Vigie`, robots: 'noindex' })
 
 const docs: keyof PageCollections = 'docs'
-const { data: navigation } = await useAsyncData('navigation', () => queryCollectionNavigation(docs), { transform: (data) => transformNavigation(data, false) })
+const { data: navigation } = await useAsyncData('navigation', () => queryCollectionNavigation(docs, ['group']), { transform: (data) => transformNavigation(data, false) })
 const { data: files } = useLazyAsyncData('search', () => queryCollectionSearchSections(docs), { server: false })
 provide('navigation', navigation)
 const { open: searching } = useContentSearch()
@@ -33,7 +33,7 @@ const beam = Array.from({ length: Math.floor((WIDE - 34) / 2) * Math.floor(HIGH 
       <div>
         <h1>{{ title }}</h1>
         <p>{{ lost ? 'Pages moved with version 2. Search for yours, or start from the beginning.' : 'Load it again. If it stays like this, the rest of the documentation still works.' }}</p>
-        <div class="acts"><button class="b first" type="button" @click="searching = true">Search</button><a class="b" href="/docs/install/local">Run the local demo</a></div>
+        <div class="acts"><button class="b first" type="button" @click="searching = true">Search</button><a class="b" href="/docs/start/quickstart">Quickstart</a></div>
       </div>
       <svg class="px" :viewBox="`0 0 ${WIDE} ${HIGH}`" aria-hidden="true">
         <path class="far" :d="`M0 49.4h${WIDE}v.2H0z`" />

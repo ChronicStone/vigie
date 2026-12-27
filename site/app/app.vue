@@ -7,7 +7,7 @@ useHead({ htmlAttrs: { lang: 'en' }, link: [{ rel: 'preload', href: '/fonts/host
 useSeoMeta({ titleTemplate: seo.titleTemplate, title: seo.title, description: seo.description, ogSiteName: 'Vigie', ogImage: 'https://vigie.chronicstone.dev/og.png', twitterCard: 'summary_large_image' })
 
 const docs: keyof PageCollections = 'docs'
-const { data: navigation } = await useAsyncData('navigation', () => queryCollectionNavigation(docs), { transform: (data) => transformNavigation(data, false) })
+const { data: navigation } = await useAsyncData('navigation', () => queryCollectionNavigation(docs, ['group']), { transform: (data) => transformNavigation(data, false) })
 const { data: files } = useLazyAsyncData('search', () => queryCollectionSearchSections(docs), { server: false })
 provide('navigation', navigation)
 </script>
