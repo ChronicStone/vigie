@@ -117,7 +117,7 @@ function pluginOf(options: Options, nuxt?: Own) {
     load(id) {
       if (!id.startsWith(OWN)) return null;
       const name = id.slice(OWN.length);
-      if (name === "svelte") return `import "${OWN}server";\n${svelte?.hasApi ? `import "${OWN}file/server/svelte.js";\nexport * from "@opentelemetry/api";` : `export * from "${OWN}file/server/svelte.js";`}`;
+      if (name === "svelte") return `import "${OWN}server";\n${svelte?.hasApi ? `export * from "@opentelemetry/api";\nexport { trace } from "${OWN}file/server/svelte.js";` : `export * from "${OWN}file/server/svelte.js";`}`;
       if (name === "page" && hasHtml) return isBuild() ? `import "${OWN}file/page/${settings.inline ? "bundled" : "strict"}.js";` : "";
       if (name === "page") {
         const [file, start, options] = svelte ? ["named", "startNamed", { ...told(), routes: svelte.routes }] : ["start", "start", forPage()];

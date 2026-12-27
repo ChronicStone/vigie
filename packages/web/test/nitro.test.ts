@@ -49,6 +49,8 @@ test("a request that OpenTelemetry follows has its route and what was thrown, an
   const said: unknown[] = [];
   const attributes: Record<string, unknown> = {};
   const span = { kind: 1, attributes, spanContext: () => ({ traceId: "t1", spanId: "s1" }), updateName: (name: string) => said.push(name), setAttribute: (name: string, value: unknown) => void (attributes[name] = value), recordException: ({ message }: Error) => said.push(message) };
+  const OURS = Symbol.for("vigie.follows");
+  all[OURS] = true;
   const [there, follows] = [all[API], (over: object) => void (all[API] = { trace: {}, context: { active: () => ({ getValue: () => ({ ...span, ...over }) }) } })];
   const ask = (path: string, inner?: string) => {
     said.splice(0);
@@ -62,15 +64,28 @@ test("a request that OpenTelemetry follows has its route and what was thrown, an
     follows({});
     const one = ask("/api/orders/:id", "/api/prices/:id");
     failed(one, new Error("No basket"));
-    nameOther(one);
-    nameOther(one);
+    nameOther(one, 500);
+    nameOther(one, 500);
     expect([said, attributes, one.trace, one.parent]).toEqual([["GET /api/orders/:id", "No basket"], { "http.route": "/api/orders/:id" }, "t1", "s1"]);
     // It knew its route already, or it is not of a request.
-    nameOther(ask("/api/orders/:order"));
+    nameOther(ask("/api/orders/:order"), 200);
     follows({ kind: 0, attributes: {} });
-    nameOther(ask("/api/orders/:order"));
+    nameOther(ask("/api/orders/:order"), 200);
     expect(said).toEqual([]);
+    // The app caught it, and answered well.
+    follows({ attributes: {} });
+    const caught = ask("/api/orders/:order");
+    failed(caught, new Error("No price"));
+    expect([nameOther(caught, 200), said]).toEqual([true, ["GET /api/orders/:order"]]);
+    // The one of the app is not ours to write on, and does not tell Vigie what was thrown.
+    all[OURS] = false;
+    const theirs = ask("/api/orders/:order");
+    failed(theirs, new Error("No basket"));
+    expect([nameOther(theirs, 500), said]).toEqual([false, []]);
+    tell(theirs, 500);
+    expect(sent.at(-1)!.error).toMatchObject({ message: "No basket" });
   } finally {
+    delete all[OURS];
     all[API] = there;
   }
 });

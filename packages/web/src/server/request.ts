@@ -1,6 +1,7 @@
 import { type AsyncLocalStorage } from "node:async_hooks";
 import { cleaned, cleanedStack, pageAt, shapeOf, words } from "../known.ts";
 import { builtin } from "./runtime.ts";
+import { isOurs } from "./place.ts";
 import { type Fields, sender } from "./send.ts";
 
 /** One answer that is being made: its trace, its stages, and what went wrong in it. Told once, when its last byte left. */
@@ -19,6 +20,8 @@ export type Answering = {
   /** A page was rendered in it, or found already made. */
   isPage?: boolean;
   isFile?: boolean;
+  /** The app made it now, also when nobody saw it render. */
+  isMade?: boolean;
   /** Who tells it: the one who sees its last byte. */
   taken?: boolean;
   /** OpenTelemetry has a request for it already, so this is only what the page adds. */
@@ -86,17 +89,20 @@ const SERVER = 1;
  * Who follows the requests of Node knows no route of a framework that it has not heard of. Said while its span is open.
  * True when that one now says all there is to say of a request that is no page.
  */
-export function nameOther(one: Answering) {
+export function nameOther(one: Answering, status: number) {
   const { other, method } = one;
   one.other = undefined;
-  if (other?.kind !== SERVER) return false;
+  // One of the app is for its own Vigie, or for another: it stays as the app made it.
+  if (other?.kind !== SERVER || !isOurs()) return false;
+  const said = other.attributes?.["http.route"];
+  if (typeof said === "string") one.route ??= said;
   const { route } = placeOf(one);
-  if (route && !other.attributes?.["http.route"]) {
+  if (route && !said) {
     other.updateName(`${method} ${route}`);
     other.setAttribute("http.route", route);
   }
-  // Of a page, it is said with the page.
-  if (one.error && !one.isPage) other.recordException(one.error);
+  // Of a page, it is said with the page. One that the app caught, and answered well after, is no failure of the request.
+  if (one.error && !one.isPage && status > 499) other.recordException(one.error);
   return !one.isPage;
 }
 
@@ -182,7 +188,7 @@ function placeOf(one: Answering) {
 export function tell(one: Answering, status: number) {
   if (one.told) return;
   one.told = true;
-  if (nameOther(one)) return;
+  if (nameOther(one, status)) return;
   const to = now();
   const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
   const { route, path } = placeOf(one);

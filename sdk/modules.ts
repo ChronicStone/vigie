@@ -1,4 +1,6 @@
 /** A library whose class is given with a little more: on Node.js as OpenTelemetry does it, on Bun as Bun lets who comes first. */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { type Instrumentation } from "./beside.ts";
 import { VERSION } from "./runtime.ts";
 import { type Api } from "./servers.ts";
@@ -28,8 +30,18 @@ export function onNode<Exports extends object>(base: Base, { name, versions, fol
 }
 
 type Builder = { module(name: string, does: () => Promise<{ exports: object; loader: "object" }>): void };
-type Bun = { plugin(plugin: { name: string; setup(build: Builder): void }): void; resolveSync(name: string, from: string): string };
-export function onBun<Exports extends object>({ name, follow }: Library<Exports>, api: Api) {
+type Bun = { semver: { satisfies(version: string, range: string): boolean }; plugin(plugin: { name: string; setup(build: Builder): void }): void; resolveSync(name: string, from: string): string };
+/** The version of the package that this file is of. */
+function versionAt(path: string, name: string): string {
+  for (let folder = dirname(path); folder !== dirname(folder); folder = dirname(folder)) {
+    try {
+      const about = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { name?: string; version?: string };
+      if (about.name === name) return about.version ?? "";
+    } catch {}
+  }
+  return "";
+}
+export function onBun<Exports extends object>({ name, versions, follow }: Library<Exports>, api: Api) {
   const bun = (globalThis as { Bun?: Bun }).Bun;
   if (!bun) return;
   let path: string;
@@ -38,6 +50,8 @@ export function onBun<Exports extends object>({ name, follow }: Library<Exports>
   } catch {
     return;
   }
+  // One that comes before its release counts as that release.
+  if (!bun.semver.satisfies(versionAt(path, name).replace(/-.*/, ""), versions)) return;
   bun.plugin({
     name: `vigie:${name}`,
     setup: (build) =>

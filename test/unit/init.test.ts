@@ -86,7 +86,10 @@ test("a script starts it first, and what is no start of the app stays", () => {
   expect(inScript("tsc && node dist/index.js")).toBe("tsc && node --import @vigiejs/sdk/register dist/index.js");
   expect(inScript("tsx watch src/index.ts")).toBe("tsx watch --import @vigiejs/sdk/register src/index.ts");
   expect(inScript("bun run --hot src/index.ts")).toBe("bun run --preload @vigiejs/sdk/register --hot src/index.ts");
-  for (const other of ["bun run build", "bun run --filter ./apps/* dev", "vite", "bun test", "node --import @vigiejs/sdk/register server.js"]) expect(inScript(other)).toBe(other);
+  expect(inScript("node scripts/migrate.js && node .output/server/index.mjs")).toBe("node scripts/migrate.js && node --import @vigiejs/sdk/register .output/server/index.mjs");
+  expect(inScript("node build")).toBe("node --import @vigiejs/sdk/register build");
+  expect(inScript("bun server.ts")).toBe("bun --preload @vigiejs/sdk/register server.ts");
+  for (const other of ["node scripts/icons.js && nuxt dev", "node --version", "bun install && vite", "bun run build", "bun run --filter ./apps/* dev", "vite", "bun test", "node --import @vigiejs/sdk/register server.js"]) expect(inScript(other)).toBe(other);
 });
 
 /** A Vigie on a server, where somebody says yes at once. */

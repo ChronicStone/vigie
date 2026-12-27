@@ -1,5 +1,5 @@
 import { type IncomingMessage, type OutgoingHttpHeader, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
-import { type Answering, begin, enter, isFollowed, mayBeKept, nameOther, now, once, round, tell, traceHeader } from "./request.ts";
+import { type Answering, begin, enter, isFollowed, join, mayBeKept, nameOther, now, once, round, tell, traceHeader } from "./request.ts";
 import { builtin } from "./runtime.ts";
 
 type Served = { request: IncomingMessage; response: ServerResponse };
@@ -25,6 +25,8 @@ export function listenToNode() {
     // The last moment for a header, and the first when it is known what the answer is.
     response.writeHead = function (this: ServerResponse, status: number, ...rest: unknown[]) {
       try {
+        // A span around this request that nothing met before: SvelteKit says what it does to that one alone.
+        if (!one.taken) join(one);
         const given = (rest.at(-1) ?? {}) as OutgoingHttpHeaders | OutgoingHttpHeader[];
         const says = (name: string) => String((Array.isArray(given) ? undefined : (given[name] ?? given[name.replace(/(^|-)\w/g, (letter) => letter.toUpperCase())])) ?? this.getHeader(name) ?? "");
         const type = says("content-type");
@@ -32,11 +34,11 @@ export function listenToNode() {
         if (type.includes("text/html")) {
           one.facts["ssr.firstByteMs"] = round(now() - one.start);
           // Nobody rendered it now: it was made before, for someone else or by the build.
-          if (!one.isPage) one.facts["ssr.cache"] = "hit";
+          if (!one.isPage && !one.isMade) one.facts["ssr.cache"] = "hit";
           one.isPage = true;
           if (!mayBeKept(says("cache-control"))) this.appendHeader("server-timing", traceHeader(one));
         }
-        if (!one.isFile) nameOther(one);
+        if (!one.isFile) nameOther(one, status);
       } catch {}
       return (writeHead as (...args: unknown[]) => ServerResponse).call(this, status, ...rest);
     } as typeof writeHead;

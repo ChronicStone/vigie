@@ -2,13 +2,15 @@
 
 ## 2.2.0
 
-- **Elysia is followed, on Bun and on Node.** Each request has its route, what it asked of the database and what it called. A failure says its error, where Elysia answered 500 without a word, and an answer that is always the same is counted too. Your app answers as it did.
+- **Elysia is followed, on Bun and on Node, from 1.2 on.** Each request has its route, what it asked of the database and what it called. A failure says its error, where Elysia answered 500 without a word. Your app answers as it did. An answer that is always the same, as `.get("/", "ok")`, is given by Bun itself and is not counted.
 - **A full-stack app shows its queries.** Nuxt, Next.js, SvelteKit, TanStack Start and SolidStart start with one module more, `node --import @vigiejs/sdk/register`, and one trace goes from the click to the page, to its API and to the SQL. `vigie init` sets it when the app has a database driver. TanStack Start and SolidStart pack that driver into one file, where nothing could follow it: with the SDK in the app, it now stays beside it.
 - **The requests of a full-stack app keep their name beside the SDK.** With both, a request of Nuxt was `GET` alone, without its route and without its error.
 - **Next.js and SvelteKit are seen with `@opentelemetry/api` 1.10.** That version takes no part in one that says it is older. With it in the app, `@vigiejs/web` saw no request of the server.
+- **Queries and pages of SvelteKit are one trace.** Beside an OpenTelemetry, a page was a second request in a trace of its own, without its route and its loaders.
+- **`vigie init` changes the program that is your app.** Of `node migrate.js && node server.js` it took the first one, and `node build` it left to you.
 - **The API routes of SolidStart have a name.**
 - **In Hono, an error in an app inside another is said once.** It was on the request twice.
-- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, on its jobs and on its events, and on nothing else.
+- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`.
 - **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
 
 ## 2.1.0

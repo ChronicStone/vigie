@@ -135,17 +135,22 @@ function shop(Made: typeof Elysia) {
     // It hears the routes that come after it, and not this one.
     .onError(({ error }) => new Response(`Sorry: ${(error as Error).message}`, { status: 503 }))
     .get("/late", () => { throw new RangeError("Too late"); });
-  return new Made().get("/", "always the same").use(tills).get("/teapot", () => status(418, "tea")).get("/refused", () => { throw Object.assign(new Error("Already paid"), { status: 409 }); })
-    .get("/typed", ({ query }) => query.n, { query: t.Object({ n: t.Numeric() }) }).all("/any/*", ({ params }) => params["*"]);
+  return new Made({ precompile: true }).get("/", "always the same").use(tills).get("/teapot", () => status(418, "tea")).get("/refused", () => { throw Object.assign(new Error("Already paid"), { status: 409 }); })
+    .get("/typed", ({ query }) => query.n, { query: t.Object({ n: t.Numeric() }) }).all("/any/*", ({ params }) => params["*"])
+    .post("/webhook", async ({ request }) => `${request.bodyUsed} ${await request.text()}`)
+    .use(async (app) => app.get("/slow", () => { throw new RangeError("Too slow"); }))
+    .mount("/shelf", new Made().get("/:id", () => { throw new RangeError("No shelf"); }));
 }
-const asked = ["/", "/tills", "/tills/t_1", "/tills/broken", "/tills/late", "/teapot", "/refused", "/typed", "/typed?n=4", "/any/a/b", "/elsewhere"];
+const asked = ["/", "/tills", "/tills/t_1", "/tills/broken", "/tills/late", "/teapot", "/refused", "/typed", "/typed?n=4", "/any/a/b", "/elsewhere", "/webhook", "/slow", "/shelf/s_1"];
 
 test("Elysia says its routes and what was thrown, and answers as it did", async () => {
   const [app, bare] = [shop(followedElysia(Elysia as never, api) as unknown as typeof Elysia), shop(Elysia)];
   const answer = async (from: { handle(request: Request): Promise<Response> }, path: string) => {
-    const response = await from.handle(new Request(`http://shop.test${path}`));
+    const response = await from.handle(new Request(`http://shop.test${path}`, path === "/webhook" ? { method: "POST", headers: { "content-type": "application/json" }, body: '{"paid":true}' } : undefined));
     return { status: response.status, body: await response.text() };
   };
+  // What joins it is there a moment later.
+  await Promise.all([app.modules, bare.modules]);
   const told: Record<string, unknown> = {};
   for (const path of asked) {
     const span = api.trace.getTracer("").startSpan("GET", {}, {});
@@ -159,9 +164,24 @@ test("Elysia says its routes and what was thrown, and answers as it did", async 
     "/": "GET /", "/tills": "GET /tills", "/tills/t_1": "GET /tills/:id",
     "/tills/broken": ["GET /tills/broken", "This till is on fire"], "/tills/late": ["GET /tills/late", "Too late"],
     "/teapot": "GET /teapot", "/refused": "GET /refused", "/typed": "GET /typed", "/typed?n=4": "GET /typed", "/any/a/b": "GET /any/*",
+    "/webhook": "POST /webhook", "/slow": ["GET /slow", "Too slow"], "/shelf/s_1": ["GET /shelf/:id", "No shelf"],
     // Nothing answered this one.
     "/elsewhere": "GET",
   });
+  // An app that waits for the body as it came, to check who signed it.
+  expect(await answer(app, "/webhook")).toEqual({ status: 200, body: 'false {"paid":true}' });
+});
+
+test("on Bun, an answer of Elysia that is always the same stays the one of Bun", async () => {
+  const Followed = followedElysia(Elysia as never, api) as unknown as typeof Elysia;
+  const get = async (Made: typeof Elysia) => {
+    const app = new Made().get("/", new Response("always", { headers: { "x-shop": "1" } })).listen({ port: 0, hostname: "127.0.0.1" });
+    const { status, headers } = await fetch(app.server!.url);
+    await app.stop(true);
+    headers.delete("date");
+    return [status, Object.fromEntries(headers)];
+  };
+  expect(await get(Followed)).toEqual(await get(Elysia));
 });
 
 test("once something else follows the app, a Bun server is left to it", async () => {

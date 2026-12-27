@@ -110,10 +110,11 @@ describe.skipIf(!process.env.CLICKHOUSE_URL).each(["read from the events", "writ
       line(90, "a", { operation: "signed.up", "user.id": "u1" }), line(80, "b", { operation: "signed.up", "user.id": "u2" }), line(70, "c", { operation: "invited", "user.id": "u2" }),
     ];
     // A week where three in four open a post, and two hours where nearly nobody does. The first of the week began before midnight,
-    // alone in its day, and went on after it: nothing more is heard of that day, and what is known of it changes.
-    const midnight = (now - (Math.floor(now / 1440 / MINUTE) - 6) * 1440 * MINUTE) / MINUTE + 0.5;
+    // alone in its day, and went on after it: nothing more is heard of that day, and what is known of it changes. The clock is put
+    // an hour on below, which is the next day for the last hour of one.
+    const midnight = (now - (Math.floor((now / MINUTE + 61) / 1440) - 6) * 1440 * MINUTE) / MINUTE + 0.5;
     for (let i = 0; i < 400; i++) {
-      const [ago, opens] = i < 319 ? [300 + i * 26, i % 4 !== 0] : i === 319 ? [midnight, true] : [70 + (i - 320), i % 20 === 0];
+      const [ago, opens] = i < 319 ? [300 + i * 25, i % 4 !== 0] : i === 319 ? [midnight, true] : [70 + (i - 320), i % 20 === 0];
       lines.push(page(ago, `m${i}`, "/posts", `m${i}`), ...(opens ? [page(ago - 1, `n${i}`, "/posts/:id", `m${i}`)] : []));
     }
     if (how === "read from the events") return void (await insert("logs", lines.join("\n")));

@@ -90,7 +90,8 @@ function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => stri
 const FIRST = "--import @vigiejs/sdk/register";
 /** Their own part follows pages and routes, and no query. How each starts what it built, with the SDK in it. */
 const BUILT: Record<string, string> = {
-  "Next.js": `NODE_OPTIONS="${FIRST}" next start`,
+  // Windows has no way to set a variable for one command alone.
+  "Next.js": process.platform === "win32" ? `node ${FIRST} node_modules/next/dist/bin/next start` : `NODE_OPTIONS="${FIRST}" next start`,
   SvelteKit: `node ${FIRST} build/index.js`,
   ...Object.fromEntries(["Nuxt", "TanStack Start", "SolidStart"].map((name) => [name, `node ${FIRST} .output/server/index.mjs`])),
 };
@@ -134,7 +135,8 @@ function startsWithUs({ folder }: App, built?: string) {
   const next = changed.reduce((text, script) => text.replace(`${JSON.stringify(scripts[script])}`, () => JSON.stringify(inScript(scripts[script]!))), source);
   if (next !== source) writeFileSync(path, next);
   const ready = ["start", "dev"].filter((script) => scripts[script] && inScript(scripts[script]).includes("@vigiejs/sdk/register"));
-  if (ready.length) ok(`${ready.map((script) => `"${script}"`).join(" and ")} in package.json ${ready.length > 1 ? "start" : "starts"} it first`);
+  // Of an app that is built, "dev" is the server of its framework: only "start" is what runs.
+  if (built ? ready.includes("start") : ready.length) ok(`${ready.map((script) => `"${script}"`).join(" and ")} in package.json ${ready.length > 1 ? "start" : "starts"} it first`);
   else if (built) left("To see its queries too, start what you built with one module more:", built);
   else left("I could not tell how this app starts. Start it with one module more:", `node ${FIRST} server.js`);
 }

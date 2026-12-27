@@ -14,6 +14,8 @@ test.each([["sdk/place.ts", "packages/web/src/server/place.ts"], ["sdk/parts.ts"
 
 test("one that registers later is not refused, and has what was asked of ours before", () => {
   const said = spyOn(console, "warn").mockImplementation(() => {});
+  // Since 1.10 of `@opentelemetry/api`, what counts or logs leaves a place whose version nobody may write.
+  (globalThis as Record<symbol, unknown>)[API] = Object.defineProperty({}, "version", { value: "1.10.0", enumerable: true });
   const told: string[] = [];
   expect(followSpans({ request: () => undefined, stage: ({ name }) => void told.push(name) })).toBe(true);
   // A framework asks for its tracer as it starts, and keeps it.
