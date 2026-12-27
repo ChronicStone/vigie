@@ -133,6 +133,10 @@ test("cards: only real ones, also next to a date", () => {
   expect(redactValue("note", "4242 4242 4242 4242 12/27")).toBe("[CARD] 12/27");
   expect(redactValue("note", "378282246310005 or 5555-5555-5555-4444")).toBe("[CARD] or [CARD]");
   expect(redactValue("paid", "4242424242424242")).toBe("[CARD]");
+  // An id made of digits alone is still an id, also beside a card.
+  const id = "019a3000-0000-7000-8000-000000000001";
+  expect(redactValue("url.path", `/v1/test-centers/${id}/groups`)).toBe(`/v1/test-centers/${id}/groups`);
+  expect(redactValue("note", `${id} 4242 4242 4242 4242 ${id}`)).toBe(`${id} [CARD] ${id}`);
   for (const text of ["4242 4242 4242 4241", "ratio 0.4242424242424242"]) expect(redactValue("note", text)).toBe(text);
   const times = Array.from({ length: 1000 }, (_, i) => String(1_734_567_890_000 + i));
   expect(times.filter((time) => redactValue("note", time) !== time)).toEqual([]);
