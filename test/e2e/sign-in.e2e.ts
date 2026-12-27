@@ -43,9 +43,16 @@ async function setUp(page: Page, password: string) {
   return said;
 }
 
-test("a stranger is asked to sign in, and what was asked for opens after", async () => {
-  await ada.goto("/logs");
-  await ada.waitForURL(/\/login\?next=/);
+test("a stranger is asked to sign in, and the app is never drawn first", async () => {
+  const stranger = await vigie.open();
+  // Kept beside the page: opening the sign-in page anew would forget it.
+  await stranger.addInitScript(() => new MutationObserver(() => { if (document.querySelector("#main")) sessionStorage.setItem("drew", "the app"); }).observe(document, { childList: true, subtree: true }));
+  await stranger.goto("/logs?level=error");
+  await stranger.getByRole("heading").first().waitFor();
+  await stranger.waitForURL(/\/login\?/);
+  expect(new URL(stranger.url()).searchParams.get("next")).toBe("/logs?level=error");
+  expect(await stranger.evaluate(() => sessionStorage.getItem("drew"))).toBeNull();
+  await stranger.close();
 });
 
 test("only the setup code makes the first owner", async () => {

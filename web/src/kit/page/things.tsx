@@ -59,7 +59,7 @@ const WHY = [
   { title: "Not from these services", node: <None one="run" why={{ is: "services", names: ["orders-worker"], onClear: () => {} }} /> },
   { title: "Not in this period", node: <None one="run" why={{ is: "period", last: "24 Dec, 09:07", onGo: () => {} }} /> },
   { title: "All is well", node: <None why={{ is: "calm", says: "No open issue" }} /> },
-  { title: "Never", node: <None one="order" why={{ is: "never", from: "Prod", how: <CopyLine lang="ts">{"log.set({ order: { id: order.id } })"}</CopyLine> }} /> },
+  { title: "Never", node: <None one="order" why={{ is: "never", how: <CopyLine lang="ts">{"log.set({ order: { id: order.id } })"}</CopyLine> }} /> },
   { title: "Not for me", node: <None one="customer" why={{ is: "closed", ask: "Inès Rochebrune" }} /> },
 ];
 /** Why there is nothing, and a form: empty, refused, working. */

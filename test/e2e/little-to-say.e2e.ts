@@ -149,3 +149,24 @@ test("an app that only sends events of its own has them on Home, and is not aske
   await shoot("own-events");
   expect(complaintsOf(page)).toEqual([]);
 });
+
+test("an empty page is dark, with what is missing in the middle of it, and a search keeps it lit", async () => {
+  const where = async () => page.evaluate(() => {
+    const [veil, panel] = [document.querySelector<HTMLElement>("[data-nothing]")!, document.querySelector<HTMLElement>("[data-nothing] > section")!];
+    const [around, box] = [veil.getBoundingClientRect(), panel.getBoundingClientRect()];
+    const main = document.querySelector("#main")!.getBoundingClientRect();
+    return { off: [box.left + box.width / 2 - (around.left + around.width / 2), box.top + box.height / 2 - (around.top + around.height / 2)].map(Math.round), inside: box.left >= main.left && box.right <= main.right && box.bottom <= innerHeight, veil: getComputedStyle(veil).backgroundColor, covers: [Math.round(around.left - main.left), Math.round(around.right - main.right), Math.round(around.bottom - innerHeight)] };
+  });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/web?${new URLSearchParams({ project: "atelier", env: ENVIRONMENT })}`);
+    await page.getByRole("heading", { name: /^No site connected/ }).waitFor();
+    expect(await where()).toMatchObject({ off: [0, 0], inside: true, covers: [0, 0, 0] });
+    expect((await where()).veil).not.toBe("rgba(0, 0, 0, 0)");
+    await shoot(`empty-${viewport.width}`);
+    await page.goto(`/logs?${new URLSearchParams({ project: "default", env: ENVIRONMENT, q: "zzzzzz" })}`);
+    await page.getByRole("heading", { name: /^Nothing matches/ }).waitFor();
+    expect(await where()).toMatchObject({ inside: true, veil: "rgba(0, 0, 0, 0)" });
+  }
+  expect(complaintsOf(page)).toEqual([]);
+});

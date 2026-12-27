@@ -3,3 +3,6 @@
 .top { padding-top: 16px; }
 /* Its queue and its customer, under or after its name. */
 .facts { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); min-width: 0; }
+/* How a run went, when it did not simply go well. */
+.how { overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
+.how[data-bad] { color: var(--k-bad-ink); }

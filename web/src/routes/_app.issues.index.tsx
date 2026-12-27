@@ -6,17 +6,18 @@ import { issueListFn, issuePageFn } from "@web/fns/issues.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { Go, useOpen, useZoom } from "@web/lib/go.tsx";
-import { count, times } from "@web/lib/say.ts";
+import { ago, count, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { HandOver, MoreActs, NextStep, useIssueActs } from "../issues/act.tsx";
 import { Cause, Customers, type Of, Place, Releases } from "../issues/blocks.tsx";
 import css from "../issues/issues.module.css";
 import { PriorityHead, PriorityMark, RANK } from "../issues/priority.tsx";
-import { columnsIn, LETTER, squeezed, widthsIn, type Column } from "../issues/room.ts";
+import { IssueLine, Seen } from "../shell/issue-line.tsx";
+import { columnsIn, squeezed, type Column } from "../issues/room.ts";
 import { FIRST, planOf } from "../issues/plan.ts";
 import { Nothing } from "../shell/nothing.tsx";
-import { Answer, Avatar, Bar, Block, ButtonLink, Chart, ChartGroup, type Columns, columnsOf, Field, Hidden, Hole, Measure, MiniBars, Named, Note, Read, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Answer, Avatar, Bar, Block, ButtonLink, Chart, ChartGroup, type Columns, columnsOf, Field, Hole, Measure, MiniBars, Note, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { readKept, writeKept } from "../shell/keep.ts";
 import { KeptSearches } from "../shell/kept.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -32,8 +33,6 @@ const search = z.object({
 const FROM_V1: Record<string, "expected" | "fixed"> = { resolved: "fixed", archived: "expected", muted: "expected" };
 export const Route = createFileRoute("/_app/issues/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: IssuesPage });
 
-/** The path tells routes apart, and it fits: the method is on the issue. */
-const pathOf = (where: string) => where.replace(/^[A-Z]+ (?=\/)/, "");
 /** `twin`: another row has the same title in the same place. Only their services tell them apart. */
 type Row = IssueRow & { twin: boolean };
 function withTwins(rows: readonly IssueRow[]): Row[] {
@@ -42,24 +41,22 @@ function withTwins(rows: readonly IssueRow[]): Row[] {
 }
 const row = columnsOf<Row>();
 const COLUMNS: Columns<Row> = [
-  row.accessor("title", { id: "title", header: "Issue", cell: ({ row: { original } }) => <Named kind={original.kind} bad={original.state !== null}><span className={css.title}><span title={original.title}><Read as="error">{original.title}</Read></span>{original.twin && <small><Read>{original.service}</Read></small>}</span>{original.state && <Hidden>{`, ${original.state}`}</Hidden>}</Named>, meta: { phone: "minmax(0, 1fr)", waits: "name" } }),
-  row.accessor(({ where }) => pathOf(where), { id: "where", header: "Where", meta: { phone: false, waits: "name" } }),
-  row.accessor((one) => one.trend.join(), { id: "trend", header: "Trend", enableSorting: false, cell: ({ row: { original } }) => <span className={css.trend}><MiniBars values={squeezed(original.trend)} bad={original.state !== null} /></span>, meta: { phone: false, waits: "bar" } }),
+  row.accessor("title", { id: "title", header: "Issue", cell: ({ row: { original } }) => <IssueLine of={original} twin={original.twin} />, meta: { phone: "minmax(0, 1fr)", waits: "pair" } }),
+  row.accessor((one) => one.trend.join(), { id: "trend", header: "Trend", enableSorting: false, cell: ({ row: { original } }) => original.n > 0 && <span className={css.trend}><MiniBars values={squeezed(original.trend)} bad={original.state !== null} /></span>, meta: { phone: false, waits: "bar" } }),
   row.accessor((one) => (one.priority ? RANK[one.priority] : 0), { id: "priority", header: ({ column }) => <PriorityHead sorted={column.getIsSorted() !== false} />, sortDescFirst: true, cell: ({ row: { original } }) => original.priority && <PriorityMark priority={original.priority} />, meta: { phone: false } }),
-  row.accessor("n", { id: "n", header: "Errors", cell: (cell) => count(cell.getValue()), meta: { align: "end" } }),
-  row.accessor("customers", { id: "customers", header: "Customers", cell: (cell) => count(cell.getValue()), meta: { align: "end", phone: false } }),
+  row.accessor("n", { id: "n", header: "Errors", cell: (cell) => cell.getValue() > 0 && count(cell.getValue()), meta: { align: "end" } }),
+  row.accessor("customers", { id: "customers", header: "Customers", cell: (cell) => cell.getValue() > 0 && count(cell.getValue()), meta: { align: "end", phone: false } }),
+  row.accessor("last", { id: "last", header: "Last seen", sortDescFirst: true, cell: (cell) => <span className={css.quiet}>{ago(cell.getValue())}</span>, meta: { align: "end" } }),
   row.accessor((one) => one.assignee ?? "", { id: "who", header: "", cell: ({ row: { original } }) => original.assignee && <Avatar name={original.assignee} />, meta: { align: "end", phone: false } }),
 ];
+/** On a phone: how many over when, as on Home, and the title has the room. */
+const LAST_AND_HOW_MANY: Columns<Row>[number] = row.accessor("last", { id: "last", header: "Last seen", sortDescFirst: true, cell: ({ row: { original: { last, n } } }) => <Seen last={last} n={n} />, meta: { align: "end" } });
 /** While nobody has one, and nobody gave one a priority, there is no column for it. */
 const columnsFor = (rows: readonly Row[]) => COLUMNS.filter(({ id }) => (id === "who" ? rows.some(({ assignee }) => assignee) : id !== "priority" || rows.some(({ priority }) => priority)));
-/** What stands beside a title in its cell: the edge, the icon, the space after it. */
-const ICON = 56;
-/** The two sides of a cell, and what a long name takes to be ready to be cut. */
-const SIDES = 31;
 /** What is kept of this list under a name. */
 const KEPT = ["q", "view"] as const;
 /** The columns of a list nobody has seen yet. */
-const BEFORE: Partial<Record<Column, number>> = { title: 320, where: 180, trend: 58, n: 62, customers: 96 };
+const BEFORE: Partial<Record<Column, number>> = { title: 300, trend: 58, n: 62, customers: 88, last: 120 };
 const NONE = { open: "No open issue", expected: "Nothing is called expected", fixed: "Nothing fixed yet" } as const;
 
 function IssuesPage() {
@@ -72,25 +69,24 @@ function IssuesPage() {
   const { data } = asked;
   const rows = useMemo(() => data && withTwins(data.rows), [data]);
   const list = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<{ wide: number; place: Element | null }>({ wide: Infinity, place: null });
+  const [room, setRoom] = useState(0);
   useEffect(() => {
     // The list itself has no box of its own.
     const side = list.current?.parentElement;
-    const watched = new ResizeObserver(() => side && setRoom({ wide: side.clientWidth, place: side }));
+    const watched = new ResizeObserver(() => side && setRoom(side.clientWidth));
     if (side) watched.observe(side);
     return () => watched.disconnect();
   }, []);
   const widths = useMemo(() => {
-    if (!room.place || !rows) return undefined;
+    if (!room || !rows) return undefined;
     const signs = (of: (row: Row) => number) => rows.reduce((most, one) => Math.max(most, count(of(one)).length), 0);
-    const titles = widthsIn(room.place, rows.map(({ title, twin, service }) => (twin ? `${title}  ${service}` : title))).map((width) => width + ICON);
-    return columnsIn(columnsFor(rows).map(({ id }) => id as Column), room.wide, { titles, places: rows.map(({ where }) => Math.ceil(pathOf(where).length * LETTER) + SIDES), errors: signs(({ n }) => n), customers: signs(({ customers }) => customers) });
+    return columnsIn(columnsFor(rows).map(({ id }) => id as Column), room, { errors: signs(({ n }) => n), customers: signs(({ customers }) => customers) });
   }, [rows, room]);
   // The next wait has the columns of this list.
   const drawn = usePlan("issues", widths, BEFORE);
   const columns = useMemo(() => COLUMNS.flatMap((column) => {
     const width = drawn[column.id as Column];
-    return width === undefined ? [] : [{ ...column, meta: { ...column.meta, width: column.id === "title" ? `minmax(${width}px, 1.4fr)` : column.id === "where" ? `minmax(${width}px, 1fr)` : `${width}px` } }];
+    return width === undefined ? [] : [{ ...(column.id === "last" && drawn.n === undefined ? LAST_AND_HOW_MANY : column), meta: { ...column.meta, width: column.id === "title" ? `minmax(${width}px, 1fr)` : `${width}px` } }];
   }), [drawn]);
   const here = rows?.find(({ fp }) => fp === at)?.fp ?? rows?.[0]?.fp;
   const enter = () => here && openPage({ is: "issue", id: here });
@@ -104,12 +100,12 @@ function IssuesPage() {
           key={view}
           of={asked}
           label="Issues"
+          pair
           columns={columns}
           rows={rows}
           rowId={(one) => one.fp}
           selected={here}
           onSelect={(fp) => { set({ at: fp }); setOpen(true); }}
-          isBad={(one) => one.state !== null}
           empty={wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : <Nothing one="issue" part="event" kind="issue" calm={NONE[view]} />}
         />{data && data.counts[view] > data.rows.length && <Note>{`The latest ${count(data.rows.length)} of ${count(data.counts[view])}`}</Note>}</div>
     </Split></div>

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { RunFile, RunStep, Try } from "@server/api/run-file.ts";
+import type { Round, RunFile, RunStep, Try } from "@server/api/run-file.ts";
 import * as say from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Go } from "@web/lib/go.tsx";
-import { BeatLine, Block, Button, ButtonLink, columnsOf, Hole, Ident, Jam, Level, Line, Lines, LogLine, Read, Table, Timeline, type Columns, type Kind, type TimelineStep } from "../kit/index.ts";
+import { BeatLine, Block, Button, ButtonLink, columnsOf, Compared, Hole, Ident, Jam, Level, Line, Lines, LogLine, Read, Table, Timeline, type Columns, type Kind, type TimelineStep } from "../kit/index.ts";
 import css from "./run.module.css";
-import { isOver } from "./words.ts";
+import { endedAt, isOver } from "./words.ts";
 
 const FEW = 12;
 const MINUTE = 60_000;
@@ -90,8 +90,31 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   }));
   if (silent) lanes.push({ id: "silent", name: "Silent", kind: "worker", bad: true, start: reached, took: whole - reached, figure: say.since(one.start + reached, run.now) });
   return (
-    <Block kind="steps" title={title ?? "Steps"} meta={title ? undefined : `try ${one.n}`} actions={open}>
+    <Block kind="steps" title={title ?? "Steps"} meta={title || run.tries.length < 2 ? undefined : `try ${one.n}`} actions={open}>
       <Timeline label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} hours={{ from: say.clock(one.start, "second"), to: ended ? say.length(lasted) : silent ? `usually ${say.length(run.usual.took)}` : "Now" }} />
+    </Block>
+  );
+}
+
+const STATE: Partial<Record<Round["state"], string>> = { FAILED: "Failed", HELD: "Blocked", RUNNING: "Running", SKIPPED: "Nothing to do", CANCELLED: "Cancelled" };
+const lastedOf = ({ start, ended }: Round, now: number) => (ended || now) - start;
+const round = columnsOf<Round>();
+/** The runs of a job that keeps its id, the last one first. The one that is open is the row that is lit: a press opens another. */
+export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (trace: string) => void }) {
+  const { rounds, now = 0, pace = 0 } = run ?? {};
+  const at = rounds?.findIndex(({ trace }) => trace === picked) ?? 0;
+  const [all, setAll] = useState(false);
+  const whole = all || at >= FEW;
+  const shown = whole ? rounds : rounds?.slice(0, FEW);
+  const longest = Math.max(1, ...(shown ?? []).map((one) => lastedOf(one, now)));
+  const columns: Columns<Round> = [
+    round.accessor("start", { header: "Started", enableSorting: false, cell: (cell) => <Read>{endedAt(cell.getValue())}</Read>, meta: { width: "minmax(92px, max-content)", waits: "word" } }),
+    round.accessor("state", { header: "", enableSorting: false, cell: ({ row: { original: { state, tries } } }) => <span className={css.how} data-bad={state === "FAILED" || state === "HELD" || undefined}>{[STATE[state], tries > 1 && say.times(tries, "try", "tries")].filter(Boolean).join(", ")}</span>, meta: { width: "minmax(0, 1fr)", waits: "nothing" } }),
+    round.accessor((one) => lastedOf(one, now), { id: "took", header: "Took", enableSorting: false, cell: ({ row: { original } }) => <Compared share={lastedOf(original, now) / longest} bad={original.state === "FAILED"}>{say.length(lastedOf(original, now))}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
+  ];
+  return (
+    <Block kind="clock" title="Runs" meta={run && !pace && say.count(rounds!.length)} actions={rounds && rounds.length > FEW && at < FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
+      <Table label="Runs of this job" fit bare columns={columns} rows={shown} rowId={({ trace }) => trace} selected={picked} onSelect={onPick} isBad={({ state }) => state === "FAILED" || state === "HELD"} empty="No run" />
     </Block>
   );
 }

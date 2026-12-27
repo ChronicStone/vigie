@@ -113,7 +113,10 @@ const DOTTED = /^((?:[\p{L}\p{N}_$-]+[.:])*[\p{L}\p{N}_$-]+)([.:])([\p{L}\p{N}_$
 const ERROR = /^((?:[A-Z][\w$]*(?:Error|Exception|Fault|Timeout)|Error|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+))(: )(.*)$/s;
 /** The type of an error by itself, as a list of them says it. */
 const FAULT = /^[A-Z][a-z][\w$]*(?:Error|Exception|Fault)$/;
-const QUOTED = /('[^']*'|"[^"]*"|`[^`]*`)/;
+const QUOTED = /('[^']*'|"[^"]*"|`[^`]*`|<[^<>\s]+>)/;
+/** What failed, by its code, wherever a message says it: `ECONNRESET`, `CARD_DECLINED`, `DNSException`. */
+const CODED = /((?<![\w./-])(?:E[A-Z\d]{4,}|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+|[A-Z][A-Za-z\d]*[a-z](?:Error|Exception|Fault))(?![\w./-]))/;
+const COUNTED = /((?<![\w.:/@-])\d+(?:[.,]\d+)*(?![\w:/@-]|\.\w))/;
 
 /** `request_id`, `durationMs`, `CARD_DECLINED`: only code is written so. An iPhone and an eBay are brands. */
 const WORD = /^(?:[a-z][a-z\d]*(?:_[a-z\d]+)+|[a-z]{2,}[a-z\d]*(?:[A-Z][a-z\d]+)+|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+)$/;
@@ -130,11 +133,13 @@ function readJob(text: string): Piece[] | null {
   return family ? joined([{ text: family, ink: "job-family" }, { text: dot, ink: "job-mark" }, { text: name, ink: "job-name" }, { text: called, ink: "job-mark" }]) : null;
 }
 
+/** `after 30000 ms`, `status 502`: a number between plain words. */
+const counted = (piece: Piece): Piece[] => (piece.ink ? [piece] : piece.text.split(COUNTED).map((text, i): Piece => (i % 2 ? { text, ink: (/^[45]\d\d$/.test(text) && statusInk(text)) || "code-number" } : { text })));
 /** `TypeError: Cannot read 'total' of undefined`: its type is what is wrong, what stands between quotes is a value. */
 function readError(text: string): Piece[] | null {
   if (FAULT.test(text) || (WORD.test(text) && /^[A-Z]/.test(text))) return [{ text, ink: "error" }];
   const [, type = "", mark = "", says = text] = ERROR.exec(text) ?? [];
-  const pieces = joined([{ text: type, ink: "error" }, { text: mark, ink: "code-mark" }, ...says.split(QUOTED).flatMap((part, i): Piece[] => (i % 2 ? [{ text: part, ink: "code-string" }] : (readSentence(part) ?? [{ text: part }])))]);
+  const pieces = joined([{ text: type, ink: "error" }, { text: mark, ink: "code-mark" }, ...says.split(QUOTED).flatMap((part, i): Piece[] => (i % 2 ? [{ text: part, ink: "code-string" }] : part.split(CODED).flatMap((words, k): Piece[] => (k % 2 ? [{ text: words, ink: "error" }] : (readSentence(words) ?? [{ text: words }]).flatMap(counted)))))]);
   return pieces.some(({ ink }) => ink) ? pieces : null;
 }
 
@@ -145,7 +150,7 @@ export function readSentence(text: string): Piece[] | null {
   return parts.length < 2 ? null : joined(parts.flatMap((part, i): Piece[] => (i % 2 ? (readName(part) ?? [{ text: part }]) : [{ text: part }])));
 }
 /** Words with a name of code among them: only the name is in mono. */
-export const isSentence = (pieces: readonly Piece[], of?: NameOf) => of !== "error" && pieces.some(({ ink }) => ink) && pieces.some(({ ink, text }) => !ink && /\p{L}/u.test(text));
+export const isSentence = (pieces: readonly Piece[]) => pieces.some(({ ink }) => ink) && pieces.some(({ ink, text }) => !ink && /\p{L}/u.test(text));
 
 /**
  * The name of something in code, in its parts: what it does, what leads to it, what varies, and the word that tells it from its neighbours.

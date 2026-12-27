@@ -1,3 +1,4 @@
+import { paceOf, roundsOf } from "../answers/rounds.ts";
 import { heartbeatSchedules } from "./heartbeats.ts";
 import { LATE_SECONDS, slots, type RunState } from "./app-runs.ts";
 import { openRuns } from "./open-runs.ts";
@@ -162,7 +163,7 @@ export async function taskRun(id: string, env: string) {
     // Queued and scheduled tasks have no attempt yet: only the app's table knows them.
     const row = appDb() && env === config.mainEnvironment ? (await readOnly<{ kind: string; key: string; state: RunState; accountId: string | null; runAt: string }>(`SELECT id, kind, key, state, "accountId", "runAt" FROM task WHERE id::text = $1 LIMIT 1`, [id], 3000).catch(() => []))[0] : undefined;
     if (!row) throw new HttpError(404, "No try of this job is left in telemetry.");
-    return { id, kind: row.kind, key: row.key, state: row.state.toLowerCase(), passed: false, runAt: new Date(row.runAt).getTime(), attempts: [], acts: [] as Act[], spans: [], logs: [], accountId: identity("account", row.accountId ?? "", config.mainEnvironment), createdBy: "", causedBy: "", producer: null, related: [], definition: registry.catalog.tasks[row.kind] ?? null, actionsEnabled: actionsEnabled() };
+    return { id, kind: row.kind, key: row.key, state: row.state.toLowerCase(), passed: false, runAt: new Date(row.runAt).getTime(), attempts: [], rounds: [], pace: 0, acts: [] as Act[], spans: [], logs: [], accountId: identity("account", row.accountId ?? "", config.mainEnvironment), createdBy: "", causedBy: "", producer: null, related: [], definition: registry.catalog.tasks[row.kind] ?? null, actionsEnabled: actionsEnabled() };
   }
   // A task that repeats forever would ask for hundreds of traces: the latest runs and anything that went wrong tell the story.
   const worth = attempts.filter((a, index) => index >= attempts.length - 30 || a.outcome === "failed");
@@ -172,6 +173,9 @@ export async function taskRun(id: string, env: string) {
   const others = await query<{ id: string; kind: string }>("SELECT TaskId AS id, any(TaskKind) AS kind FROM logs WHERE Kind = 'task' AND Environment = {env:String} AND LogAttributes['task.key'] = {key:String} AND TaskId != {id:String} GROUP BY TaskId ORDER BY max(Timestamp) DESC LIMIT 20", { params: { key, id, env } });
   const stands = await standing({ env, to: Date.now() }, [id, ...others.map((other) => other.id)]);
   const stateOf = (run: string) => stands.get(run)?.state ?? "done";
+  const acts = actsIn(said.map(({ end, attrs }) => ({ at: end, attrs })));
+  // Every wake of a schedule may have this one id: what is told is the last run, and how many there were.
+  const rounds = roundsOf(attempts.map((a) => ({ n: Number(a.attrs["task.attempt"] ?? 1), start: a.end - a.duration, ended: a.end, failed: a.outcome === "failed", type: a.attrs["taskOutcome.type"] ?? "", said: a })), acts);
   return {
     id,
     kind,
@@ -179,9 +183,12 @@ export async function taskRun(id: string, env: string) {
     state: stateOf(id),
     /** Its queue went on without it, and it never ended. */
     passed: stands.get(id)?.passed ?? false,
-    acts: actsIn(said.map(({ end, attrs }) => ({ at: end, attrs }))),
+    acts,
+    /** The runs that have this id, this one with them. */
+    rounds: rounds.map((round) => ({ at: round[0]!.start, trace: round.at(-1)!.said.traceId, event: round.at(-1)!.said.eventId, outcome: round.at(-1)!.said.outcome, took: round.at(-1)!.ended - round[0]!.start, tries: round.length })),
+    pace: paceOf(rounds.map(([one]) => one!.start)),
     runAt: 0,
-    attempts: attempts.map((a) => ({ eventId: a.eventId, traceId: a.traceId, end: a.end, start: a.end - a.duration, duration: a.duration, outcome: a.outcome, number: Number(a.attrs["task.attempt"] ?? 1), run: Number(a.attrs["task.run"] ?? 0), type: a.attrs["taskOutcome.type"] ?? "", code: a.attrs["taskOutcome.code"] ?? "", worker: a.attrs.workerId ?? "", reason: a.attrs["taskOutcome.reason"] ?? a.attrs.reason ?? "", message: a.attrs["error.message"] ?? "", fields: a.attrs, why: a.attrs.why ?? a.attrs["error.why"] ?? "", fix: a.attrs.fix ?? a.attrs["error.fix"] ?? "", waitMs: Number(a.attrs["task.waitMs"] ?? 0), service: a.service })),
+    attempts: rounds.at(-1)!.map(({ said: a }) => ({ eventId: a.eventId, traceId: a.traceId, end: a.end, start: a.end - a.duration, duration: a.duration, outcome: a.outcome, number: Number(a.attrs["task.attempt"] ?? 1), run: Number(a.attrs["task.run"] ?? 0), type: a.attrs["taskOutcome.type"] ?? "", code: a.attrs["taskOutcome.code"] ?? "", worker: a.attrs.workerId ?? "", reason: a.attrs["taskOutcome.reason"] ?? a.attrs.reason ?? "", message: a.attrs["error.message"] ?? "", fields: a.attrs, why: a.attrs.why ?? a.attrs["error.why"] ?? "", fix: a.attrs.fix ?? a.attrs["error.fix"] ?? "", waitMs: Number(a.attrs["task.waitMs"] ?? 0), service: a.service })),
     spans,
     logs,
     accountId: last.attrs["workspace.accountId"] ?? last.attrs["account.id"] ?? "",

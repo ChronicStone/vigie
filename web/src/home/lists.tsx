@@ -6,7 +6,8 @@ import { issueListFn } from "@web/fns/issues.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { change, count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, MiniBars, Read, Table, Tabs, Trend } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, MiniBars, Table, Tabs, Trend } from "../kit/index.ts";
+import { IssueLine, Seen } from "../shell/issue-line.tsx";
 import { shortSql } from "../services/sql.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { useShellData } from "../shell/data.ts";
@@ -73,10 +74,13 @@ export function Slowest({ list, against, onList, route, onRoute, onService }: { 
 
 const issue = columnsOf<IssueRow>();
 const hot = (one: IssueRow) => one.state !== null;
+/** As tall as the list of the slowest beside it: two lines each. */
+const MOST_ISSUES = 5;
 const ISSUES: Columns<IssueRow> = [
-  issue.accessor("title", { header: "Issue", enableSorting: false, cell: (cell) => <Read as="error">{cell.getValue()}</Read>, meta: { width: "minmax(140px, 1fr)" } }),
-  issue.accessor((one) => one.trend.join(), { id: "trend", header: "", enableSorting: false, cell: ({ row: { original } }) => <MiniBars values={original.trend} bad={hot(original)} />, meta: { width: "104px", align: "end", phone: false, waits: "bar" } }),
-  issue.accessor("n", { header: "Errors", enableSorting: false, cell: (cell) => count(cell.getValue(), "short"), meta: { width: "72px", align: "end" } }),
+  issue.accessor("title", { header: "Issue", enableSorting: false, cell: ({ row: { original } }) => <IssueLine of={original} />, meta: { width: "minmax(140px, 1fr)", waits: "pair" } }),
+  // What did not happen in this period has no bars and no figure.
+  issue.accessor((one) => one.trend.join(), { id: "trend", header: "", enableSorting: false, cell: ({ row: { original } }) => original.n > 0 && <MiniBars values={original.trend} bad={hot(original)} />, meta: { width: "104px", align: "end", phone: false, waits: "bar" } }),
+  issue.accessor("last", { header: "Last seen", enableSorting: false, cell: ({ row: { original: { last, n } } }) => <Seen last={last} n={n} />, meta: { width: "116px", align: "end", waits: "pair" } }),
 ];
 type Which = "open" | "new" | "mine";
 const SAID: Record<Which, string> = { open: "Open issues", new: "New issues", mine: "My issues" };
@@ -89,7 +93,7 @@ export function Issues() {
   const me = useShellData().data?.me?.name;
   const rows = asked.data?.rows;
   const lists: Record<Which, IssueRow[] | undefined> = { open: rows, new: rows?.filter(({ state }) => state === "New"), mine: rows?.filter(({ assignee }) => me !== undefined && assignee === me) };
-  const table = <Table key={which} fit most={MOST} label={SAID[which]} columns={ISSUES} rows={lists[which]} rowId={(one) => one.fp} onOpen={(fp) => go(toOf({ is: "issue", id: fp }).to)} empty={NONE[which]} />;
+  const table = <Table key={which} fit pair most={MOST_ISSUES} label={SAID[which]} columns={ISSUES} rows={lists[which]} rowId={(one) => one.fp} onOpen={(fp) => go(toOf({ is: "issue", id: fp }).to)} empty={NONE[which]} />;
   return (
     <Block
       span={5}

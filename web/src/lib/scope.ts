@@ -12,6 +12,8 @@ export type Environment = { key: Env; label: string; first?: number | null };
 
 /** Those of the project on screen that this person may read. Known before the first query. */
 let known: Environment[] = [{ key: "PRD", label: "Prod" }];
+/** What was never connected: "No site connected", and where when there are several places to connect one. */
+export const notConnected = (what: string, env: string) => `No ${what} connected${known.length > 1 ? ` in ${envLabel(env)}` : ""}`;
 export const environments = () => known;
 export const envLabel = (env: Env) => known.find(({ key }) => key === env)?.label ?? env;
 export function setEnvironments(list: Environment[]) {

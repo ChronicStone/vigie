@@ -1,6 +1,6 @@
 import type { VisitOnly, WebOverview } from "@server/api/web-types.ts";
 import * as say from "@web/lib/say.ts";
-import { envLabel, useScope } from "@web/lib/scope.ts";
+import { notConnected, useScope } from "@web/lib/scope.ts";
 import { useEffect, type ReactNode } from "react";
 import { Bar, Block, Button, ButtonLink, Chip, Code, CopyButton, Empty, State } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
@@ -30,7 +30,8 @@ export function NoVisit({ of, only, onAll, behind }: { of: Pick<WebOverview, "la
   const { last, here } = of;
   if (factsOf(only).length) return <Empty {...said} action={<Button onClick={onAll}>Show all</Button>}>No visit like this</Empty>;
   if (services && !last) return <Empty {...said} action={<Button onClick={() => step({ svc: undefined })}>All sites</Button>}>{`No visit on ${services.replaceAll(",", ", ")}`}</Empty>;
-  if (!last) return <Empty {...said} note={here ? `${say.times(here, "person", "people")} on a first page` : undefined} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>{`No visit from ${envLabel(env)} yet`}</Empty>;
+  if (!last && here) return <Empty {...said} note={`${say.times(here, "person", "people")} on a first page`}>No visit yet</Empty>;
+  if (!last) return <Empty {...said} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>{notConnected("site", env)}</Empty>;
   const when = say.at(last.at, "full");
   return <Empty {...said} note={`Last one ${when}, on ${last.page}`} action={<Button onClick={() => step({ range: undefined, from: last.at - HALF, to: last.at + HALF })}>{`Go to ${when}`}</Button>}>No visit in this period</Empty>;
 }

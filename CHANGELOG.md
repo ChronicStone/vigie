@@ -12,6 +12,10 @@
 - **A visit that ends before that is counted.** On a slow phone, 2.0.1 did not know of someone who left in the first moments. One small call now says the page, where they came from, how long they stayed, the first figures and what failed.
 - **A tag that you change or take away stays so.** Nuxt wrote the one of the build again when the page came to life. It is now in the HTML only.
 - `inline: false`: for a page whose Content Security Policy refuses any script in its HTML.
+- **An empty page is one clear thing.** It goes dark, and in its middle is what is missing, drawn, with the button that brings it. The block used to sit at the top, off centre, on a page as bright as a full one.
+- **A list of issues says what broke, where and when.** Two lines each: the words of the error with its codes, numbers and values in their colours, then the job or the route, and when it was last seen. One that did not happen in the period no longer shows a 0 and an empty chart. The name of an operation, `tasks.run`, is no longer taken for the error: its code and the reason of your app are.
+- **The page of a run is about one run.** A schedule that keeps one id for ever showed its last 200 runs as 200 tries. The page now has the tries of the run you opened, its own steps and its own lines, and the others stand beside it with how often they come. A trace, a line and an issue open their own run.
+- **Signing in comes first.** Someone who was not signed in saw the empty app for a moment before the sign-in page.
 - **What someone chose in a list stays in the page.** The button that opens a list shows the choice as its text, and a press sent it. It now says its place only.
 - **Your server no longer gives `traceparent` to everyone it calls** while it renders a page: only to its own host, private addresses and your `origins`, as the page does.
 - **A build with an address and no browser key sends nothing**, and says why. Each page made a call that was refused.

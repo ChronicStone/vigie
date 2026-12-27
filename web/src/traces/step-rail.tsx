@@ -98,7 +98,7 @@ export function StepToCome() {
 /** The other traces and pages this step belongs to. */
 function elsewhere(trace: TracePage, step: Step): ReactNode {
   const to = (id: string, words: string) => <ButtonLink render={<Go {...toOf({ is: "trace", id })} />}>{words}</ButtonLink>;
-  if (step.run) return <>{step.run.trace && to(step.run.trace, "Open its trace")}<ButtonLink kind={step.run.trace ? "quiet" : "secondary"} render={<Go {...toOf({ is: "run", id: step.run.id })} />}>Open run</ButtonLink></>;
+  if (step.run) return <>{step.run.trace && to(step.run.trace, "Open its trace")}<ButtonLink kind={step.run.trace ? "quiet" : "secondary"} render={<Go {...toOf({ is: "run", id: step.run.id, trace: step.run.trace })} />}>Open run</ButtonLink></>;
   if (step.id === "waited" && trace.producer) return to(trace.producer.trace, "Open what queued it");
   return undefined;
 }

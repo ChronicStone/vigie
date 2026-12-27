@@ -71,7 +71,7 @@ export async function openRun(id: string, call: Call): Promise<Opened> {
     fix: last?.fix,
     when: filled({ first: attempts[0] && iso(attempts[0].start), last: last && iso(last.start), took: last && lasting(last.duration), planned: run.runAt ? iso(run.runAt) : undefined }),
     who: filled({ startedBy: who.person(run.createdBy), account: who.account(run.accountId) }),
-    facts: filled({ tries: attempts.length || undefined, worker: last?.worker, follows: run.subject?.id ? `${run.subject.type} ${run.subject.id}` : undefined }),
+    facts: filled({ tries: attempts.length || undefined, ...(run.rounds.length > 1 && { runsWithThisId: run.rounds.length, every: run.pace ? lasting(run.pace) : undefined }), worker: last?.worker, follows: run.subject?.id ? `${run.subject.type} ${run.subject.id}` : undefined }),
     connected: [
       link("last try", "trace", last?.traceId),
       link("started in", "trace", run.producer?.traceId, run.producer?.name),
@@ -82,6 +82,8 @@ export async function openRun(id: string, call: Call): Promise<Opened> {
     ],
     parts: {
       tries: () => ({ data: attempts.map((attempt) => filled({ ...(attempt.traceId ? ref("trace", attempt.traceId) : ref("log", attempt.eventId)), try: attempt.number, at: iso(attempt.start), state: attempt.outcome, why: attempt.why || attempt.message || attempt.reason || attempt.code || (attempt.outcome === "failed" ? "No cause recorded" : undefined), worker: attempt.worker, took: lasting(attempt.duration), waitedBefore: attempt.waitMs ? lasting(attempt.waitMs) : undefined })) }),
+      // A schedule may keep one id for ever: each wake is a run, and the page above tells the last one.
+      ...(run.rounds.length > 1 && { runs: () => ({ data: (run.rounds as Exclude<typeof run.rounds, never[]>).toReversed().map((one) => filled({ ...(one.trace ? ref("trace", one.trace) : ref("log", one.event)), at: iso(one.at), state: one.outcome, took: lasting(one.took), tries: one.tries > 1 ? one.tries : undefined })) }) }),
       fields: () => fieldsPart(last?.fields ?? {}),
       logs: () => ({ data: run.logs.map((log) => ({ at: iso(log.t), level: log.level, says: log.body })), nothing: run.logs.length ? undefined : { because: "none", says: "Its tries wrote no log line." } }),
     },

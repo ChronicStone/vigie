@@ -4,6 +4,7 @@ import type { Project } from "@web/lib/project.ts";
 export interface Session {
   projects?: Project[];
   mode?: "local" | "server";
+  actor?: { name: string } | null;
   /** Signed in, and nobody has given access yet. */
   ask?: unknown;
   twoFactorBy?: number | null;
