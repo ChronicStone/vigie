@@ -161,10 +161,11 @@ describe("what slides", () => {
     await page.getByRole("button", { name: /^Period, / }).click();
     await page.getByRole("menuitem", { name: "Last 15 minutes" }).click();
     await page.waitForURL("**range=15m*");
-    await page.waitForLoadState("networkidle");
-    // Nothing may have been called for 15 minutes: the page then is shorter than that, and stands at its end.
-    const most = await page.locator("main").evaluate((main) => main.scrollHeight - main.clientHeight);
-    const now = await top();
+    // The answers of the period before stay until the new ones are there, and the page may get shorter with them.
+    await page.waitForFunction(() => !document.querySelector("main [aria-busy=true]:not([inert] *)"));
+    await page.waitForTimeout(500);
+    // Nothing may have been called for 15 minutes: the page then is shorter than that, and stands at its end. Both are read at once.
+    const { most, now } = await page.locator("main").evaluate((main) => ({ most: main.scrollHeight - main.clientHeight, now: main.scrollTop }));
     if (now !== Math.min(150, most)) console.log(page.url(), await page.evaluate(() => (window as any).slid));
     expect(now).toBe(Math.min(150, most));
   });
