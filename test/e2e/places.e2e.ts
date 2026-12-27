@@ -157,7 +157,9 @@ describe("what slides", () => {
     await page.getByRole("menuitem", { name: "Last 15 minutes" }).click();
     await page.waitForURL("**range=15m*");
     await page.waitForLoadState("networkidle");
-    expect(await top()).toBe(150);
+    // Nothing may have been called for 15 minutes: the page then is shorter than that, and stands at its end.
+    const most = await page.locator("main").evaluate((main) => main.scrollHeight - main.clientHeight);
+    expect(await top()).toBe(Math.min(150, most));
   });
   test("a name slid out of sight comes back in the bar of a phone", async () => {
     await open();
