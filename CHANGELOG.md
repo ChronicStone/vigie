@@ -1,8 +1,14 @@
 # Changes
 
-## 2.0.2
+## 2.1.0
 
 - **Vigie shows your server.** CPU, memory, load, disks and network of each machine, and what each container uses, are in a dashboard named **Server**. It is there as soon as they arrive: [two files and one command](https://vigie.chronicstone.dev/docs/install/server) start the standard OpenTelemetry Collector, with Docker and Swarm or without.
+- **Incidents has one line for each alert.** One that fires every hour was two hundred lines of the same words. It is now one: on which days it fired, how many times and for how long in all. Beside it are the hours at which it fires, for thirty days, and each time with what was done.
+- **An alert says what it watches under its name**, and says it once.
+- **Explore opens on how much each route is used.** It opened on the slowest requests of each route, which is a few points where there is little traffic. And each line has a figure for the whole period.
+
+## 2.0.2
+
 - **What was in a query stays in your app.** An error of Drizzle, Knex, Lucid, Postgres or MySQL says the names and dates that were in the query. They are taken out before the error leaves, in Adonis and NestJS, and once more when Vigie receives it.
 - **The secret of an address stays in your app, in traces too.** `secretPaths` masked it in logs and not in the steps of a trace. The value of `?token=`, `?client_secret=` or `?X-Amz-Signature=` is always masked, and `secretQuery` adds names of yours. In Adonis it takes `followQueries()` in `config/otel.ts`.
 - **What a refusal says stays between your app and its caller.** "This number already belongs to Ada Lovelace" was sent with the request it answered. A request that is refused now says its code, and which fields were wrong. An error of your app, 500 and above, keeps its message.
