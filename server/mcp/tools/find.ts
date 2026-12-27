@@ -16,7 +16,7 @@ import { filled } from "../envelope.ts";
 import { nothing, type Source } from "../heard.ts";
 import { hostOf } from "../hosts.ts";
 import { ref } from "../ids.ts";
-import { isLiveRoute, LEFT_OUT, LIVE_LOG, LIVE_ROUTE } from "../live.ts";
+import { isLiveRoute, LEFT_OUT, LIVE_LOG, LIVE_ROUTE, MOST_LIVE } from "../live.ts";
 import { visitFlows } from "../../api/visits.ts";
 import { processesNow } from "../processes-now.ts";
 import { DAY, iso } from "../period.ts";
@@ -128,12 +128,14 @@ const FINDERS: Record<What, (asked: Asked, call: Call) => Promise<Result>> = {
     // They last the longest: taken away after the others were picked, they would leave none.
     const [{ rows, next }, kept] = await Promise.all([
       traceList({ ...scopeIn(call), q: free, limit: call.limit, ...(slowest && { sort: "duration", only: `NOT ${live}` }) }),
-      slowest ? traceList({ ...scopeIn(call), q: free, limit: 500, only: live }) : { rows: [] },
+      slowest ? traceList({ ...scopeIn(call), q: free, limit: MOST_LIVE, only: live }) : { rows: [] },
     ]);
+    const left = kept.rows.length ? [LEFT_OUT(kept.rows.length, MOST_LIVE)] : [];
+    if (!rows.length && left.length) return { data: [], notes: left };
     if (!rows.length) return empty("traces", "traces", { ...asked, search: { words: [], filters: [] } }, call);
     return {
       data: rows.map((row) => filled({ ...ref("trace", row.id), at: iso(row.t), says: row.taskKind || (row.route ? `${row.method} ${row.route}` : row.root), status: row.status || undefined, took: lasting(row.duration), steps: row.spans, errors: row.errors || undefined })),
-      notes: [...(kept.rows.length ? [LEFT_OUT(kept.rows.length)] : []), ...(next ? ["There are more. Raise limit, or ask for a shorter period."] : [])],
+      notes: [...left, ...(next ? ["There are more. Raise limit, or ask for a shorter period."] : [])],
     };
   },
 
@@ -253,12 +255,14 @@ const FINDERS: Record<What, (asked: Asked, call: Call) => Promise<Result>> = {
     const named = rows.filter(({ method, route }) => matches(`${method} ${route}`));
     const live = asked.sort === "slowest" ? named.filter(({ route }) => isLiveRoute(route)) : [];
     const found = named.filter((row) => !live.includes(row));
+    const notes = live.length ? [`Left out, because they keep a connection open on purpose and are not slow: ${asNames(live.map(({ method, route }) => `${method} ${route}`))}.`] : undefined;
+    if (!found.length && notes) return { data: [], notes };
     if (!found.length) return empty("requests", "routes", asked, call);
     const sorted = found.toSorted((a, b) => (asked.sort === "slowest" ? b.p95 - a.p95 : b.count - a.count));
     return {
       data: sorted.slice(0, call.limit).map((row) => filled({ ...ref("route", `${row.method} ${row.route}`), says: `${row.method} ${row.route}`, requests: row.count, failed: Math.round((row.errors / 100) * row.count) || undefined, average: lasting(row.avg), averageBefore: row.prevCount ? lasting(row.prevAvg) : undefined, slowest5pc: lasting(row.p95) })),
       more: Math.max(0, sorted.length - call.limit),
-      notes: live.length ? [`Left out, because they keep a connection open on purpose and are not slow: ${asNames(live.map(({ method, route }) => `${method} ${route}`))}.`] : undefined,
+      notes,
     };
   },
 
@@ -293,9 +297,11 @@ async function events(what: "requests" | "logs", asked: Asked, call: Call): Prom
     ),
     slowest ? query<{ n: number }>(`SELECT count() AS n FROM logs WHERE ${[...conditions, LIVE_LOG].join(" AND ")}`, { params }) : [],
   ]);
+  const left = live[0]?.n ?? 0;
+  const notes = left ? [LEFT_OUT(left)] : undefined;
+  if (!rows.length && notes) return { data: [], notes };
   if (!rows.length) return empty(what, what, asked, call);
   const who = await peopleFor(call);
-  const left = live[0]?.n ?? 0;
   return {
     data: rows.map((row) => {
       const failed = row.status >= 500 || row.outcome === "failed" || ["error", "fatal"].includes(row.level);
@@ -315,7 +321,7 @@ async function events(what: "requests" | "logs", asked: Asked, call: Call): Prom
       });
     }),
     more: more(rows),
-    notes: left ? [LEFT_OUT(left)] : undefined,
+    notes,
   };
 }
 

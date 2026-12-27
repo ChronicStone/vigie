@@ -148,5 +148,10 @@ describe.skipIf(!CH)("the slowest traces, as an agent asks for them", () => {
     const { data, notes } = await find({ what: "traces", sort: "slowest", query: "" }, at);
     expect(data.map(({ says }) => says)).toEqual(["GET /v1/reports", "GET /v1/cart"]);
     expect(notes).toEqual(["3 connections kept open on purpose, such as live screens, are left out: they are not slow."]);
+
+    const only = await find({ what: "traces", sort: "slowest", query: "/v1/screens" }, at);
+    expect(only).not.toHaveProperty("nothing");
+    expect(only).toMatchObject({ data: [], notes: ["1 connection kept open on purpose, such as a live screen, is left out: it is not slow."] });
+    expect((await find({ what: "traces", query: "/v1/screens" }, at)).data).toHaveLength(1);
   });
 });
