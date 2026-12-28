@@ -186,7 +186,7 @@ export function WaitsBlock({ run, holds }: { run?: RunFile; /** One run has the 
   const { name, why, kind, since: at, run: holder } = run?.waitsFor ?? {};
   return (
     <Block kind={kind ?? "worker"} tone={run && "bad"} title={name ?? <Hole w={72} />} link={kind === "worker" ? <Go {...toOf({ is: "worker", name: name! })} /> : undefined} footer={holder ? <ButtonLink render={<Go {...toOf({ is: "run", id: holder })} />}>Open run</ButtonLink> : !run && holds && <Hole w={132} as="control" />}>
-      <div className={css.top}>{run ? <Jam waiting={run.waiting + 1} kind={kind!} name={name!} why={`${why} ${say.since(at!, run.now)}`} /> : <Jam />}</div>
+      {run ? <Jam waiting={run.waiting + 1} kind={kind!} name={name!} why={`${why} ${say.since(at!, run.now)}`} /> : <Jam />}
     </Block>
   );
 }

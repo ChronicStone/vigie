@@ -99,7 +99,7 @@ export function StepAround({ step, place, now }: { step?: StepFile; place: Aroun
       actions={!step ? place.acts > 0 && <Hole w={96} as="control" /> : mayHand ? <RunButton id={blocker!.run!} about={step.label} verb="requeue" on={{ job: job as string, stands: "held" }} kind="primary">Hand over</RunButton> : first && <ButtonLink render={<Go {...toOf(first.of)} />}>{first.says}</ButtonLink>}
       more={others.length > 0 && <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${place.label}`} />}>{others.map(({ says, of }) => <MenuItem key={says} onSelect={() => open(of)}>{says}</MenuItem>)}</Menu>}
     >
-      {place.jam ? <div className={css.top}>{stuck ? <Jam waiting={step!.waits.some(({ state }) => state === "held") ? step!.waiting - 1 : step!.waiting} kind={blocker!.kind} name={blocker!.name} why={blocker!.why} opens={whoIs(blocker!)} /> : <Jam />}</div> : null}
+      {place.jam ? stuck ? <Jam waiting={step!.waits.some(({ state }) => state === "held") ? step!.waiting - 1 : step!.waiting} kind={blocker!.kind} name={blocker!.name} why={blocker!.why} opens={whoIs(blocker!)} /> : <Jam /> : null}
       <Measure value={step && say.count(step.waiting || step.failed)} label={step && !step.waiting && step.failed ? "failed here" : stuck ? "stuck" : "waiting"} aside={stuck && step!.oldest ? `oldest ${say.since(0, step!.oldest)}` : undefined} />
       {step ? <Pairs rows={factsOf(step)} /> : <Pairs waiting={place.facts} />}
       {place.causes > 0 && <Lines label="What they died of" waiting={step ? false : place.causes}>{step?.causes.map(({ why, count }, nth) => <Line key={why} nth={nth} name={why ? <Ident>{why}</Ident> : "No reason given"} figure={say.count(count)} />)}</Lines>}

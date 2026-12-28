@@ -68,7 +68,7 @@ function Stands({ held, drop }: Pick<ReachedStep, "held" | "drop">) {
   return (
     <span className={css.stands} data-bad={bad || undefined}>
       <span><b>{says}</b>{why && <span title={why}>{why}</span>}{since && <em>{since}</em>}</span>
-      <Squares most={waiting + failed > FITS ? BESIDE : FITS} of={[...Array.from({ length: failed }, () => "bad" as const), ...Array.from({ length: waiting }, () => (bad ? "stopped" as const : "held" as const))]} says={says} />
+      <Squares many={waiting + failed} most={waiting + failed > FITS ? BESIDE : FITS} of={[...Array.from({ length: Math.min(failed, FITS) }, () => "bad" as const), ...Array.from({ length: Math.min(waiting, FITS) }, () => (bad ? "stopped" as const : "held" as const))]} says={says} />
     </span>
   );
 }

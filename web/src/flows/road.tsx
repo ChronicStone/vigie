@@ -10,7 +10,6 @@ import { linesOf, linesOfError, RunError, useRun, useRunHead } from "../jobs/run
 import { LogsBlock, StepsBlock } from "../jobs/tries.tsx";
 import { Block, ButtonLink, Code, type Figure, Hole, Ident, Jam, Name, Pairs, Tag, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import css from "./flows.module.css";
 import { kindOf } from "./seen.ts";
 
 const THERE = { held: "Blocked", waiting: "Waiting", missing: "Waiting", running: "Running", failed: "Failed", scheduled: "Planned" } as const;
@@ -111,7 +110,7 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
         meta={stuck?.meta}
         {...(step ? head : plan.run && { actions: <Hole w={84} as="control" /> })}
       >
-        {plan.jam && <div className={css.top}>{blocker ? <Jam waiting={(road?.behind ?? 0) + (step?.state === "held" ? 0 : 1)} kind={blocker.kind} name={blocker.name} why={blocker.why} opens={whoIs(blocker)} /> : <Jam />}</div>}
+        {plan.jam && (blocker ? <Jam waiting={(road?.behind ?? 0) + (step?.state === "held" ? 0 : 1)} kind={blocker.kind} name={blocker.name} why={blocker.why} opens={whoIs(blocker)} /> : <Jam />)}
         {isKnown ? <Pairs rows={facts} /> : <Pairs waiting={plan.facts} />}
       </Block>
       {plan.error > 0 && (run ? <RunError run={run} /> : <RunError waiting={plan.error} />)}

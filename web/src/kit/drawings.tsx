@@ -11,13 +11,12 @@ import { Ground } from "./chart/ground.tsx";
 import { hueOf } from "./chart/marks.tsx";
 import css from "./drawings.module.css";
 import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
-import { Hidden } from "./kit.tsx";
 import { asOf, statusInk } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
 import { withUnit } from "./unit.tsx";
 
-const MOST = 24;
+const TO_COME = Array.from({ length: 8 }, () => "off" as const);
 /** So many go on the next line together. */
 const LINE = 8;
 type State = "good" | "bad" | "held" | "stopped" | "off";
@@ -33,18 +32,14 @@ function Pips({ of, goesOn }: { of: readonly State[]; /** Others follow it. */ g
   );
 }
 
-/** A queue that does not move: what waits, one square each, and who blocks its end. Without a name it is not known yet: its channel, and an empty end. */
+/** A queue that does not move: who is in its way and why, then one square for each that waits. Without a name it is not known yet. */
 export function Jam({ waiting, kind, name, why, opens }: { waiting: number; /** What it waits for. */ kind: Kind; name: string; /** "silent", "429, too fast" */ why: string; /** Who it is, where the page is not its own. */ opens?: Subject } | { waiting?: undefined; kind?: undefined; name?: undefined; why?: undefined; opens?: undefined }) {
-  const place = useRef<HTMLDivElement>(null);
-  const known = onPage("jam");
-  useEffect(() => { if (name !== undefined) keepTime(known, (place.current!.lastElementChild as HTMLElement).offsetWidth); }, [known, name, why]);
-  if (name === undefined) return <div key="waiting" data-piece="jam" className={css.jam} data-calm="" aria-hidden="true"><span className={css.lane} /><span className={css.end}><Hole w={(lastTime(known) ?? 156) - 24} /></span></div>;
-  const who = <><PixelIcon kind={kind} bad /><b>{nameIn(name)}</b><small>{why}</small></>;
+  if (name === undefined) return <div data-piece="jam" className={css.jam} data-wait="" aria-hidden="true"><span><Hole w={156} /></span><Pips of={TO_COME} /></div>;
+  const says = `${count(waiting)} waiting`;
   return (
-    <div ref={place} data-piece="jam" className={css.jam}>
-      <Hidden>{`${waiting} waiting for ${name}: ${why}`}</Hidden>
-      <span className={css.lane} aria-hidden="true"><Pips of={Array.from({ length: Math.min(waiting, MOST) }, () => "bad")} /></span>
-      {opens ? <Go {...toOf(opens)} className={css.end}>{who}</Go> : <span className={css.end} aria-hidden="true">{who}</span>}
+    <div data-piece="jam" className={css.jam}>
+      <span><PixelIcon kind={kind} bad />{opens ? <Go {...toOf(opens)}>{nameIn(name)}</Go> : <b>{nameIn(name)}</b>}<span title={why}>{why}</span><em>{says}</em></span>
+      <Squares many={waiting} of={Array.from({ length: Math.min(waiting, 48) }, () => "stopped" as const)} says={`${says} for ${name}: ${why}`} />
     </div>
   );
 }
@@ -267,9 +262,9 @@ export function LimitMark({ kind, isOn }: { kind: "value" | "kept" | "each" | "u
 }
 
 /** One square for one thing: eight slots, seven days, three tries of five. good: it is there or it went well. off: it is not. held: it waits. stopped: it waits, and nothing moves. Red only for what is wrong now. More than `most`: the first of them, and "+376". Where they have no room on one line they go on the next. */
-export function Squares({ of, says, isSaid, most = MOST * 2 }: { of: readonly (boolean | State)[]; most?: number; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
+export function Squares({ of, says, isSaid, most = 48, many = of.length }: { of: readonly (boolean | State)[]; most?: number; /** How many there are, when `of` is only the first of them. */ many?: number; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
   const all = of.map((one) => (one === true ? "good" : one === false ? "off" : one));
-  const over = Math.max(0, all.length - most);
+  const over = Math.max(0, many - most);
   const shown = all.slice(0, most);
   return <span className={css.squares} role="img" aria-label={says} title={says}><span>{Array.from({ length: Math.ceil(shown.length / LINE) }, (_, i) => <Pips key={i} of={shown.slice(i * LINE, (i + 1) * LINE)} goesOn={(i + 1) * LINE < shown.length} />)}</span>{isSaid ? says : over > 0 && `+${count(over)}`}</span>;
 }

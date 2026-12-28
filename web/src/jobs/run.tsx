@@ -79,7 +79,7 @@ function Opening({ run }: { run: RunFile }) {
   if (last && !last.ended) return <Measure {...say.read(say.since(last.start, run.now))} label={`on ${last.worker}`} aside={usual} />;
   if (run.held) return <Measure {...say.read(say.since(run.held.since, run.now))} label="nobody took it" />;
   if (last) return <Measure {...say.read(say.length(last.ended - last.start))} label={last.worker} aside={usual} />;
-  if (run.waitsFor) return <div className={css.top}><Jam waiting={1} {...run.waitsFor} opens={whoIs(run.waitsFor)} /></div>;
+  if (run.waitsFor) return <Jam waiting={1} {...run.waitsFor} opens={whoIs(run.waitsFor)} />;
   return run.recorded ? <Measure {...say.read(say.since(Math.max(run.recorded.at, run.recorded.later), run.now))} label="waiting" aside={run.usual.waited ? `usually ${say.length(run.usual.waited)}` : undefined} /> : null;
 }
 
@@ -123,7 +123,7 @@ function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onC
         {...(nth !== undefined && head)}
         {...(nth === undefined && { actions: <Back onClose={onClose} />, footer: <><RunActs run={run} first /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></> })}
       >
-        {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <div className={css.top}><Jam /></div> : <TriesLine few={FEW} />}
+        {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <Jam /> : <TriesLine few={FEW} />}
       </Block>
       {run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />}
       {nth === undefined && (run ? <Asked run={run} /> : <Asked waiting={plan} />)}
