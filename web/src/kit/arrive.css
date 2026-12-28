@@ -23,7 +23,8 @@
 [data-wire] { position: absolute; height: 3px; pointer-events: none; }
 /* The light of the wait, once on a page: a column of dots that goes from left to right over the place of what comes, behind its lit pixel. */
 [data-light] { position: absolute; z-index: 1; overflow: hidden; contain: strict; container-type: size; pointer-events: none; }
-[data-light] > i { position: absolute; inset: 0 auto 0 -64px; width: 64px; --ink: var(--k-blue); animation: k-runs 1600ms steps(var(--steps, 60)) infinite; }
+[data-light] > i { position: absolute; inset: 0 auto 0 -64px; width: 64px; --ink: var(--k-blue); }
+[data-light][data-seen] > i { animation: k-runs 1600ms steps(var(--steps, 60)) infinite; }
 [data-light] > i::before { content: ""; position: absolute; inset: 0; mask-image: linear-gradient(90deg, transparent, #000); }
 [data-light] > i::after { content: ""; position: absolute; right: -1px; bottom: 0; width: 5px; height: 5px; background: var(--k-lit); }
 [data-light] > b { position: absolute; top: 50%; left: 50%; padding: 4px 12px; background: var(--k-ground); color: var(--k-text-2); font-weight: var(--k-weight-plain); translate: -50% -50%; white-space: nowrap; }
@@ -61,5 +62,5 @@
 @media (prefers-reduced-motion: reduce) {
   [data-wait] { animation-duration: 0s; }
   [data-light] > i { transform: translateX(55cqw); }
-  [data-light] > i, [data-slides], :is([data-arrives], [data-arrives] *)[data-comes] { animation: none; }
+  [data-light][data-seen] > i, [data-slides], :is([data-arrives], [data-arrives] *)[data-comes] { animation: none; }
 }

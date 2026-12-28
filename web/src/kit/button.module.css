@@ -36,6 +36,8 @@
 .button[data-working]:not([data-icon]) > [role="img"] { position: absolute; }
 .button[data-working]:not([data-icon], [data-square]) > :not([role="img"]) { opacity: 0; }
 .caret { display: flex; margin-left: auto; color: var(--k-muted); }
+/* The bar of a phone with a long period: the words come before the arrows. */
+[data-bare] .caret { display: none; }
 .key { display: flex; }
 .button[data-kind="primary"] .key > * { color: inherit; }
 

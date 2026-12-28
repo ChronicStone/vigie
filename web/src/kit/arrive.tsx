@@ -77,6 +77,7 @@ export function Hole({ w, as }: { w: number | string; as?: "figure" | "bar" | /*
   return <i data-hole={as ?? ""} data-square={as === "control" && typeof w === "number" && w <= 32 ? "" : undefined} data-wait="" style={{ width: w }} aria-hidden="true" />;
 }
 
+const isInSight = (node: HTMLElement) => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight && bottom > 0; };
 /** Where the light of the wait may stand, and what each place is told. */
 const places = new Map<HTMLElement, { rank: number; tell: (isLit: boolean) => void }>();
 let lit: HTMLElement | undefined;
@@ -87,7 +88,7 @@ function chooseLight() {
   isChoosing = true;
   queueMicrotask(() => {
     isChoosing = false;
-    const all = [...places].map(([node, { rank }]) => ({ node, rank: rank + (node.getBoundingClientRect().top < innerHeight ? 0 : 20) }));
+    const all = [...places].map(([node, { rank }]) => ({ node, rank: rank + (isInSight(node) ? 0 : 20) }));
     const best = all.toSorted((a, b) => a.rank - b.rank || (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1))[0]?.node;
     if (best === lit) return;
     if (lit) places.get(lit)?.tell(false);
@@ -110,6 +111,8 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
     chooseLight();
     return () => { places.delete(node); if (lit === node) lit = undefined; chooseLight(); };
   }, [rank, isAway, rests]);
+  // Slid away, another place that is in sight has it. When none is, it stands still.
+  useEffect(() => (isLit ? watch(place.current!, (seen) => { place.current?.toggleAttribute("data-seen", seen); if (!seen) chooseLight(); }) : undefined), [isLit]);
   useLayoutEffect(() => {
     // What is of one block alone is said by it, lit or not.
     if (!isLit || !tell || !trouble || !(trouble.away || isPage)) return;

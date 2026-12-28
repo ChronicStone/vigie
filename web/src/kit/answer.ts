@@ -56,9 +56,24 @@ export const Awaited = createContext<Wait>({});
 /** How a block is told that it has nothing to show: its header says so. null outside a block. */
 export const Tell = createContext<((trouble: Trouble | null) => void) | null>(null);
 
-/** Everything that did not come. One press asks for all of it. */
-const missing = new Set<() => unknown>();
-export const askAll = () => { for (const ask of missing) ask(); };
-export function useMissing(isMissing: boolean, ask: () => unknown) {
-  useEffect(() => { if (!isMissing) return; missing.add(ask); return () => void missing.delete(ask); }, [isMissing, ask]);
+/** Every question on screen, and how to ask again the ones that did not come. */
+const asked = new Map<string, (() => unknown) | null>();
+const waits = new Set<() => void>();
+/** One press asks for all of it. */
+export const askAll = () => { for (const ask of new Set(asked.values())) ask?.(); };
+/** A page where nothing at all came: it is one fact, and not one for each block. */
+const isNothing = () => asked.size > 1 && [...asked.values()].every((ask) => ask !== null);
+let nothing = false;
+function put(id: string, ask: (() => unknown) | null | undefined) {
+  if (ask === undefined) asked.delete(id);
+  else asked.set(id, ask);
+  if (nothing === (nothing = isNothing())) return;
+  for (const read of waits) read();
+}
+/** Tells whether this one came, and says whether nothing did. */
+export function useMissing(isMissing: boolean, ask: () => unknown): boolean {
+  const id = useId();
+  useEffect(() => { put(id, isMissing ? ask : null); }, [id, isMissing, ask]);
+  useEffect(() => () => put(id, undefined), [id]);
+  return useSyncExternalStore((read) => { waits.add(read); return () => void waits.delete(read); }, () => nothing, () => false);
 }

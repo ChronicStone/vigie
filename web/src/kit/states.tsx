@@ -49,9 +49,9 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
   // Asking again changes neither: it is not there, or not for this person.
   const isNo = phase === "failed" && [403, 404].includes(statusOf(error));
   const isMissing = (phase === "unreachable" || phase === "failed") && !isNo;
-  useMissing(isMissing, of.refetch);
+  const isNothing = useMissing(isMissing, of.refetch);
   const says = saidOf(error);
-  const isAway = error === null || error instanceof TypeError || statusOf(error) === 503;
+  const isAway = isNothing || error === null || error instanceof TypeError || statusOf(error) === 503;
   const trouble = useMemo<Trouble | null>(() => (isMissing ? { away: isAway, says, working: asks, retry: askAll } : null), [isMissing, isAway, says, asks]);
   // Outside a block there is no header to say it in: it is said over what waits.
   const above = use(Tell);

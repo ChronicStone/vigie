@@ -19,10 +19,12 @@ declare module "@tanstack/react-router" {
 const NONE: readonly Tool[] = [];
 /** Under this the bar keeps the search and the period, and the rest goes to its More menu. Its own room, not the window: Ask Vigie takes a part of it. */
 const SHORT = 950;
+/** More than --k-bar, less than two. */
+const ONE_LINE = 72;
 
 /** Where a page stands when it is not in the list its place opens with. */
 interface Up { label: string; to: string }
-interface Slots { /** After every tool: where the one More menu stands when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ shares: boolean; setShares: (shares: boolean) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
+interface Slots { /** After every tool: where the one More menu stands when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
 interface Rest { tools: readonly Tool[]; services: readonly string[] }
 const Bar = createContext<Slots | null>(null);
 
@@ -44,9 +46,9 @@ export function BarSlots({ children }: { children: (setTools: (element: HTMLElem
   const [rest, setRest] = useState<Rest | null>(null);
   const [short, setShort] = useState(false);
   const [folds, setFolds] = useState(false);
-  const [shares, setShares] = useState(false);
+  const [copies, setCopies] = useState<(() => void) | null>(null);
   const [only, setOnly] = useState<readonly string[] | null>(null);
-  return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, tabs, setTabs, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, shares, setShares, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
+  return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, tabs, setTabs, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, copies, setCopies, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
 }
 
 /** The page is about one thing: this is its name, in the top bar and in the browser's tab. */
@@ -90,13 +92,16 @@ export function BarName({ name, children }: { name: string; children: ReactNode 
   return here ? createPortal(children, here) : null;
 }
 
-/** A page that can be frozen copies its link itself. */
-export function useOwnLink() {
-  const setShares = use(Bar)?.setShares;
+/** A page that can be frozen copies its link itself: with its own button, and from the More menu where the bar has no room for one. */
+export function OwnLink({ onPress, children }: { onPress: () => void; children: string }) {
+  const setCopies = use(Bar)?.setCopies;
+  const press = useRef(onPress);
+  useLayoutEffect(() => { press.current = onPress; });
   useLayoutEffect(() => {
-    setShares?.(true);
-    return () => setShares?.(false);
-  }, [setShares]);
+    setCopies?.(() => () => press.current());
+    return () => setCopies?.(null);
+  }, [setCopies]);
+  return <span className={css.wide}><Button onClick={onPress}>{children}</Button></span>;
 }
 
 /** The services a page has something to say of, when they are not all of them: the menu of the bar offers no other. */
@@ -167,7 +172,7 @@ export function BarTabs({ children }: { children: ReactNode }) {
 }
 
 export function TopBar({ services: all, setTools, onMenu }: { services: readonly string[]; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
-  const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only } = use(Bar) ?? {};
+  const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
   /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. */
@@ -176,13 +181,15 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
     if (!row) return;
     const is = (name: "short" | "folds" | "bare", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
     const { paddingLeft, paddingRight } = getComputedStyle(row);
+    // Where the pages of a place have a line of their own the row can break: then they stand lower than one bar.
+    const isOver = () => row.scrollWidth > row.clientWidth || [...row.querySelectorAll<HTMLElement>(`:scope > :is(.${css.tabs}, .${css.page})`)].some((line) => line.offsetTop > ONE_LINE);
     is("bare", false);
     const small = is("short", row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) <= SHORT);
     is("folds", small);
-    const over = is("folds", small || row.scrollWidth > row.clientWidth);
+    const over = is("folds", small || isOver());
     setFolds?.(over);
-    setShort?.(is("short", small || row.scrollWidth > row.clientWidth));
-    is("bare", row.scrollWidth > row.clientWidth);
+    setShort?.(is("short", small || isOver()));
+    is("bare", isOver());
   }, [setFolds, setShort]);
   useLayoutEffect(() => {
     if (!bar.current) return;
@@ -201,7 +208,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
   useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, env, custom, from, to, chosen]);
   // What the figures are read in ends the bar, at the same place on every page. Without a period the buttons of the page do.
   const ends = [
-    <span key="own" className={css.own}>{hasLink && <span className={css.wide}><CopyLink /></span>}<span className={css.own} ref={setTools} /></span>,
+    <span key="own" className={css.own}>{hasLink && !copies && <span className={css.wide}><CopyLink /></span>}<span className={css.own} ref={setTools} /></span>,
     <span key="read in" className={css.own}><EnvironmentHere /><Tools tools={alone ? NONE : tools} services={services} merged={menus > 0} /></span>,
   ];
   return (
@@ -278,9 +285,9 @@ const hasRest = ({ tools, services }: Rest, custom: boolean) => tools.some((tool
 /** Every page about one thing can be sent to someone. A new one is not there yet. */
 function useHasLink() {
   const path = useLocation({ select: (location) => location.pathname });
-  const { shares = false, alone = false, name, drawn } = use(Bar) ?? {};
+  const { copies, alone = false, name, drawn } = use(Bar) ?? {};
   // It comes with the page, which says its name, and not with the press: for an image it would stand among the tools of the page before, then slide.
-  return !shares && !alone && Boolean(name) && !drawn && Boolean(whereIs(path)?.one) && !/\/(new|connect)$/.test(path);
+  return !alone && (Boolean(copies) || Boolean(name) && !drawn && Boolean(whereIs(path)?.one) && !/\/(new|connect)$/.test(path));
 }
 function CopyLink() {
   const [said, copy] = useCopied();
@@ -290,6 +297,7 @@ function CopyLink() {
 /** What the bar has no room for, in a menu. */
 function RestItems({ tools, services }: Rest) {
   const hasLink = useHasLink();
+  const copies = use(Bar)?.copies;
   const scope = useScope();
   const set = useSetScope();
   const step = useStep();
@@ -298,7 +306,7 @@ function RestItems({ tools, services }: Rest) {
   const some = chosen.length > 0 || (has("services") && services.length > 1);
   return (
     <>
-      {hasLink && <MenuItem onSelect={() => copyText(location.href)}>Copy link</MenuItem>}
+      {hasLink && <MenuItem onSelect={() => (copies ? copies() : copyText(location.href))}>Copy link</MenuItem>}
       {has("period") && scope.custom && <MenuItem onSelect={() => step({ from: undefined, to: undefined })}>Reset zoom</MenuItem>}
       {has("live") && <MenuCheck on={scope.live} onChange={(on) => set({ live: on || undefined })}>Live</MenuCheck>}
       {some && <>{has("live") && <MenuLine />}<ServiceItems services={services} /></>}
@@ -324,6 +332,7 @@ function Tools({ tools, services, merged }: Rest & { /** The page's own menu has
   const step = useStep();
   const set = useSetScope();
   const chosen = chosenOf(scope.services);
+  const hasLink = useHasLink();
   const has = (tool: Tool) => tools.includes(tool);
   // A page that does not offer the choice still says when one is on: it came with the link.
   const some = chosen.length > 0 || (has("services") && services.length > 1);
@@ -344,7 +353,7 @@ function Tools({ tools, services, merged }: Rest & { /** The page's own menu has
           onChange={(range) => { if (range in RANGES) rememberRange(range); step({ range, from: undefined, to: undefined }); }}
         />
       )}
-      {!merged && (chosen.length > 0 || hasRest({ tools, services }, scope.custom)) && <span className={css.narrow}><Menu align="end" trigger={<IconButton icon="more" label="More" />}><RestItems {...{ tools, services }} /></Menu></span>}
+      {!merged && (hasLink || chosen.length > 0 || hasRest({ tools, services }, scope.custom)) && <span className={css.narrow}><Menu align="end" trigger={<IconButton icon="more" label="More" />}><RestItems {...{ tools, services }} /></Menu></span>}
     </>
   );
 }

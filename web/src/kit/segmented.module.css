@@ -25,11 +25,15 @@
   .option[data-checked] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
 }
 
-.usual { display: none; }
+/* The row says them. Twice as strong as what gives an item of a menu its place. */
+@media (min-width: 601px) {
+  .usual.usual { display: none; }
+}
 @media (max-width: 600px) {
   .option { padding: 0 8px; }
   .track[data-period] > .group { display: none; }
   .track[data-period] > .option { padding-right: 4px; color: var(--k-text); }
-  .usual { display: revert; }
   .whole { display: none; }
+  [data-bare] .track[data-period] > .option { padding: 0 8px; }
+  [data-bare] .track[data-period] > .option > svg { display: none; }
 }
