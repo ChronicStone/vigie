@@ -4,9 +4,8 @@ import type { Step } from "@server/answers/trace-steps.ts";
 import { lastSaid } from "../../../server/lib/said.ts";
 import { count, length, money, often } from "@web/lib/say.ts";
 import { lanesOf, tookOf } from "@web/lib/steps.ts";
-import { Pairs, Timeline, Wire, type TimelineStep } from "../kit/index.ts";
-import { standing } from "./reading.ts";
-import css from "./trace.module.css";
+import { Among, Pairs, Timeline, type TimelineStep } from "../kit/index.ts";
+import { among } from "./reading.ts";
 
 const MOST = 8;
 /** What a step shows for itself, by its name: what a wait keeps of it. */
@@ -24,26 +23,14 @@ export function Proof({ step, inside, onSelect }: { step: Step; inside: readonly
     case "talk": return <Pairs rows={talkOf(step.attrs)} />;
     case "many": return <Many step={step} />;
     case "parts": return <Timeline label="Inside it" steps={lanesOf(inside.filter((one) => !one.missing && !one.run).slice(0, MOST), step.start)} whole={Math.max(1, step.duration)} format={length} onPick={onSelect} />;
-    case "standing": return <Standing spread={step.usual!.spread} mine={tookOf(step)} />;
+    case "standing": return <Among value={tookOf(step)} {...among(step.usual!.spread)} format={length} label={`This one took ${length(tookOf(step))}, among ${step.usual!.spread.length} others`} />;
     case null: return null;
   }
 }
 export function ProofToCome({ shown }: { shown: Shown }) {
   if (shown === "parts" || shown === "many") return <Timeline waiting label={shown === "parts" ? "Inside it" : "How many times"} />;
   if (shown === "talk") return <Pairs waiting={["Asked", "Said"]} />;
-  return shown && <div className={css.standing}><Wire /></div>;
-}
-
-/** Each time the others took, in a column, and this one alone in white. */
-function Standing({ spread, mine }: { spread: readonly number[]; mine: number }) {
-  const { bars, mine: at } = standing(spread, mine);
-  const [most, wide] = [Math.max(...bars, 1), 440 / bars.length];
-  return (
-    <svg className={css.standing} viewBox="0 0 440 84" preserveAspectRatio="none" role="img" aria-label={`This one took ${length(mine)}, among ${spread.length} others`}>
-      {bars.map((n, i) => { const tall = i === at ? 56 : n ? Math.max(2, Math.sqrt(n / most) * 52) : 0; return tall > 0 && <rect key={i} x={i * wide} y={84 - tall} width={wide - 1} height={tall} fill={i === at ? "var(--k-lit)" : "var(--k-blue-dim)"} />; })}
-      <text x={(at + 0.5) * wide} y={20} textAnchor={at > bars.length * 0.82 ? "end" : at < bars.length * 0.14 ? "start" : "middle"}>this one</text>
-    </svg>
-  );
+  return shown && <Among waiting />;
 }
 
 /** One call for each thing, against the one call that did it before: both on the time they took, without the pauses. */

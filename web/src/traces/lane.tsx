@@ -3,18 +3,21 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type C
 import type { Step } from "@server/answers/trace-steps.ts";
 import { count, length as said, often } from "@web/lib/say.ts";
 import { iconOf, shadeOf, tookOf } from "@web/lib/steps.ts";
-import { Hidden, asStep, Ends, Hole, PixelIcon, Read } from "../kit/index.ts";
+import { Hidden, asStep, Ends, Hole, Read } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { ticksOf, tickLabel } from "./reading.ts";
 import css from "./trace.module.css";
 
 const hueOf = (step: Pick<Step, "kind">) => `var(--k-step-${shadeOf(step.kind)})`;
-/** A step stands 20 px inside what holds it, and 12 px from the third level on, where the names need the room. Beyond nine levels it keeps its place. */
-const insideOf = (depth: number) => { const deep = Math.min(depth, 9); return Math.min(deep, 3) * 20 + Math.max(0, deep - 3) * 12; };
-/** Of one letter of a name, and of all that stands beside it. */
-const [LETTER, BESIDE] = [7.6, 58];
+/** A step stands 16 px inside what holds it, as the rails of trace.module.css. Beyond nine levels it keeps its place, and the names their room. */
+const deepOf = (depth: number) => Math.min(depth, 9);
+/** Of a level, of one letter of a name, and of all that stands beside it. */
+const [INSIDE, LETTER, BESIDE] = [16, 7.6, 36];
 /** What the longest name needs, so that the bars take the rest. */
-const needOf = (steps: readonly Step[]) => Math.ceil(steps.reduce((most, step) => Math.max(most, insideOf(step.depth) + step.name.length * LETTER + (step.calls.length ? 72 : 0)), 0) + BESIDE);
+const needOf = (steps: readonly Step[]) => Math.ceil(steps.reduce((most, step) => Math.max(most, deepOf(step.depth) * INSIDE + step.name.length * LETTER + (step.calls.length ? 72 : 0)), 0) + BESIDE);
+
+/** What stays over the rows while they scroll: the tools and the hours. */
+const HEAD = 84;
 
 export type Zoom = readonly [from: number, to: number];
 export interface LaneHandle { focus: () => void }
@@ -23,13 +26,13 @@ export interface LaneHandle { focus: () => void }
  * Every step on the time of the trace, from two to thousands. Drag to look closer, press twice to see it all again.
  * One stop for the Tab key: up and down move, left and right fold and unfold.
  */
-export function Lane({ ref, steps, parents, logs, whole, zoom, onZoom, selected, onSelect, shut, onFold, tools, empty }: {
+export function Lane({ ref, steps, parents, logs, zoom, onZoom, selected, onSelect, shut, onFold, tools, empty }: {
   ref?: Ref<LaneHandle>; steps: readonly Step[]; /** Ids of steps that hold others. */ parents: ReadonlyMap<string, number>; /** When a warning or an error was logged, by step. */ logs: ReadonlyMap<string, readonly number[]>;
-  whole: number; zoom: Zoom; onZoom: (zoom: Zoom | null) => void; selected: string | null; onSelect: (id: string | null) => void; shut: ReadonlySet<string>; onFold: (id: string, shut: boolean) => void;
+  zoom: Zoom; onZoom: (zoom: Zoom | null) => void; selected: string | null; onSelect: (id: string | null) => void; shut: ReadonlySet<string>; onFold: (id: string, shut: boolean) => void;
   tools: ReactNode; empty: string;
 }) {
   // Of a row, as in trace.module.css: a name and its bar share it, or stand one above the other.
-  const height = useNarrow() ? 52 : 36;
+  const height = useNarrow() ? 52 : 30;
   const scroller = useRef<HTMLDivElement>(null);
   const tree = useRef<HTMLDivElement>(null);
   const axis = useRef<HTMLDivElement>(null);
@@ -47,7 +50,7 @@ export function Lane({ ref, steps, parents, logs, whole, zoom, onZoom, selected,
     return () => seen.disconnect();
   }, []);
 
-  const virtual = useVirtualizer({ count: steps.length, getScrollElement: () => scroller.current, estimateSize: () => height, overscan: 14, getItemKey: (i) => steps[i]!.id, scrollPaddingStart: 76 });
+  const virtual = useVirtualizer({ count: steps.length, getScrollElement: () => scroller.current, estimateSize: () => height, overscan: 14, getItemKey: (i) => steps[i]!.id, scrollPaddingStart: HEAD });
   useEffect(() => virtual.measure(), [virtual, height]);
   const at = steps.findIndex((step) => step.id === selected);
   // Brings the step a link names into view, once.
@@ -93,7 +96,7 @@ export function Lane({ ref, steps, parents, logs, whole, zoom, onZoom, selected,
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     const here = steps[at];
-    const page = Math.max(1, Math.floor((scroller.current!.clientHeight - 76) / height) - 2);
+    const page = Math.max(1, Math.floor((scroller.current!.clientHeight - HEAD) / height) - 2);
     const keys: Record<string, () => void> = {
       ArrowDown: () => go(at + 1), ArrowUp: () => go(at - 1), j: () => go(at + 1), k: () => go(at - 1), PageDown: () => go(at + page), PageUp: () => go(at - page), Home: () => go(0), End: () => go(steps.length - 1),
       ArrowLeft: () => { if (!here) return; if (parents.has(here.id) && !shut.has(here.id)) onFold(here.id, true); else if (here.parent) go(steps.findIndex(({ id }) => id === here.parent)); },
@@ -119,7 +122,7 @@ export function Lane({ ref, steps, parents, logs, whole, zoom, onZoom, selected,
       <div ref={tree} className={css.rows} role="tree" aria-label="Steps" tabIndex={0} aria-activedescendant={at < 0 ? undefined : `step-${steps[at]!.id}`} onKeyDown={onKeyDown} style={{ height: tall }} onPointerDown={(event) => { dragged.current = false; if (within(event) && event.button === 0) { from.current = timeAt(event.clientX); event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={drop} onDoubleClick={() => onZoom(null)}
         onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); const step = steps[Math.floor((event.clientY - box.top) / height)]; if (step) press(step, event.clientX < lane().left); }}>
         <div style={{ translate: `0 ${top}px` }}>
-          {virtual.getVirtualItems().map(({ index, key }) => { const step = steps[index]!; return <Row key={key} step={step} a={a} z={z} room={room} on={index === at} hot={step.bad || step.own > whole * 0.06} inside={parents.get(step.id) ?? 0} shut={shut.has(step.id)} logs={logs.get(step.id)} />; })}
+          {virtual.getVirtualItems().map(({ index, key }) => { const step = steps[index]!; return <Row key={key} step={step} a={a} z={z} room={room} on={index === at} inside={parents.get(step.id) ?? 0} shut={shut.has(step.id)} logs={logs.get(step.id)} />; })}
         </div>
         <div ref={cursor} className={css.cursor} hidden><b /></div>
         <div ref={picked} className={css.picked} hidden />
@@ -143,10 +146,7 @@ function besideOf(step: Step, word: string, left: number, right: number, room: n
   return null;
 }
 
-/** A line down from each step that holds this one. */
-const Levels = ({ depth }: { depth: number }) => Array.from({ length: Math.min(depth, 9) }, (_, i) => <s key={i} style={{ "--at": `${insideOf(i)}px` } as CSSProperties} />);
-
-const Row = memo(function Row({ step, a, z, room, on, hot, inside, shut, logs }: { step: Step; a: number; z: number; room: number; on: boolean; hot: boolean; inside: number; shut: boolean; logs: readonly number[] | undefined }) {
+const Row = memo(function Row({ step, a, z, room, on, inside, shut, logs }: { step: Step; a: number; z: number; room: number; on: boolean; inside: number; shut: boolean; logs: readonly number[] | undefined }) {
   const x = (time: number) => ((time - a) / (z - a)) * 100;
   const [left, right] = [x(step.start), x(step.start + step.duration)];
   const out = right < 0 || left > 100;
@@ -159,12 +159,10 @@ const Row = memo(function Row({ step, a, z, room, on, hot, inside, shut, logs }:
     : calls.length ? calls.map(([start, took]) => ({ from: x(start), long: (took / (z - a)) * 100 }))
     : [{ from: Math.max(0, left), long: Math.min(100, right) - Math.max(0, left), open: waits }];
   return (
-    <div id={`step-${step.id}`} className={css.row} role="treeitem" aria-level={step.depth + 1} aria-selected={on} aria-expanded={inside ? !shut : undefined} data-hot={hot || undefined} data-bad={step.bad || step.run?.state === "failed" || undefined} data-missing={step.missing || (step.run && step.run.state !== "failed") || undefined} data-holds={(inside > 0 && !shut) || undefined} style={{ "--hue": hueOf(step), "--inside": `${insideOf(step.depth)}px`, "--depth": Math.min(step.depth, 9) } as CSSProperties}>
+    <div id={`step-${step.id}`} className={css.row} role="treeitem" aria-level={step.depth + 1} aria-selected={on} aria-expanded={inside ? !shut : undefined} data-bad={step.bad || step.run?.state === "failed" ? (step.carried ? "carried" : "") : undefined} data-missing={step.missing || (step.run && step.run.state !== "failed") || undefined} style={{ "--hue": hueOf(step), "--depth": deepOf(step.depth) } as CSSProperties}>
       <span className={css.name}>
-        <Levels depth={step.depth} />
-        <PixelIcon kind={iconOf(step)} size={12.6} plain />
         <span title={step.name} data-line=""><Ends as={asStep(iconOf(step))}>{step.name}</Ends></span>
-        {step.calls.length > 0 && <> <small>{often(step.calls.length)}</small></>}
+        {step.calls.length > 0 && <> <small data-many="">{often(step.calls.length)}</small></>}
         {shut && <> <small>{`${count(inside)} inside`}</small></>}
       </span>{" "}
       <span className={css.track}>
@@ -182,7 +180,7 @@ export type RowToCome = { depth: number; name: number };
 export const rowsToCome = (steps: readonly Step[]): RowToCome[] => steps.slice(0, 40).map((step) => ({ depth: Math.min(step.depth, 9), name: Math.min(48, step.name.length) }));
 /** The rows of the last trace, before those of this one: names to come, and lanes that are empty. */
 export function LaneToCome({ rows, tools }: { rows: readonly RowToCome[]; tools: ReactNode }) {
-  const need = Math.ceil(rows.reduce((most, { depth, name }) => Math.max(most, insideOf(depth) + name * LETTER), 0) + BESIDE);
+  const need = Math.ceil(rows.reduce((most, { depth, name }) => Math.max(most, depth * INSIDE + name * LETTER), 0) + BESIDE);
   return (
     <div className={css.lane} aria-busy="true" style={{ "--need": `${need}px` } as CSSProperties}>
       <div className={css.fixed}>
@@ -191,9 +189,9 @@ export function LaneToCome({ rows, tools }: { rows: readonly RowToCome[]; tools:
       </div>
       <div className={css.rows} aria-hidden="true">
         {rows.map(({ depth, name }, i) => (
-          <div key={i} className={css.row} data-wait="" style={{ "--inside": `${insideOf(depth)}px`, "--depth": depth } as CSSProperties}>
-            <span className={css.name}><Levels depth={depth} /><Hole w={12} /><Hole w={Math.round(name * 5.4)} /></span>
-            <span className={css.track} data-empty="" />
+          <div key={i} className={css.row} data-wait="" style={{ "--depth": depth } as CSSProperties}>
+            <span className={css.name}><Hole w={Math.round(name * 5.4)} /></span>
+            <span className={css.track} />
             <span className={css.took}><Hole w={40} /></span>
           </div>
         ))}
@@ -209,7 +207,15 @@ export function Overview({ steps, whole, zoom, onZoom }: { /** None: they are to
   const shape = useMemo(() => {
     const leaves = steps.filter((step) => step.own > 0 && !step.missing && !step.run);
     const every = Math.ceil(leaves.length / 600);
-    return leaves.filter((step, i) => step.bad || i % every === 0).map((step, i) => <rect key={step.id} x={(step.start / whole) * 1000} width={Math.max(1.5, (step.duration / whole) * 1000)} y={4 + ((i * 3) % 20)} height={2} fill={step.bad ? "var(--k-bad)" : hueOf(step)} />);
+    const drawn = leaves.filter((step, i) => step.bad || i % every === 0);
+    const lines = new Map<string, string>();
+    // One under the other, in the order they ran: the shape of the rows below.
+    drawn.forEach((step, i) => {
+      const from = (step.start / whole) * 1000;
+      const hue = step.bad ? `var(--k-bad${step.carried ? "-dim" : ""})` : hueOf(step);
+      lines.set(hue, `${lines.get(hue) ?? ""}M${Math.round(from)} ${Math.round(12 + (i / Math.max(1, drawn.length - 1)) * 76)}h${Math.max(3, Math.round((step.duration / whole) * 1000))}`);
+    });
+    return [...lines].map(([hue, line]) => <path key={hue} d={line} stroke={hue} />);
   }, [steps, whole]);
   const time = (event: PointerEvent) => { const { left, width } = box.current!.getBoundingClientRect(); return Math.min(1, Math.max(0, (event.clientX - left) / width)) * whole; };
   const [a, z] = zoom;
@@ -223,7 +229,7 @@ export function Overview({ steps, whole, zoom, onZoom }: { /** None: they are to
   };
   return (
     <div ref={box} className={css.overview} role="img" aria-label="The whole trace" onPointerDown={(event) => { from.current = time(event); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={drop} onDoubleClick={() => onZoom(null)}>
-      <svg viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true">{shape}</svg>
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">{shape}</svg>
       {closer && <b style={{ left: `${(a / whole) * 100}%`, width: `${((z - a) / whole) * 100}%` }} />}
     </div>
   );

@@ -106,7 +106,7 @@ function TracesPage() {
   const order = <Segmented label="Which first" options={ORDERS} value={sort ?? "new"} onChange={(next) => step({ sort: next === "new" ? undefined : next, trace: undefined })} />;
   return (
     <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
-      <Field of={field.data} from={seen.from} to={seen.to} box={box} here={here} onBox={surround} onDot={near} />
+      <Field of={field.data} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} />
       <Block list title="Traces">
         <Bar end={<>{narrow && order}<KeptSearches scope="traces" kind="traces" now={writeKept({ q, sort })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(kept) => { const { sort: by, q: words } = readKept(kept, KEPT); step({ q: words, sort: by === "slow" || by === "failed" ? by : undefined, box: undefined, trace: undefined }); }} /></>}>
           <QueryField label="Find traces" hint="route:/checkout  took:>1s  failed" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />

@@ -10,7 +10,7 @@ export { CopyButton, CopyLine, copyText, toClipboard, useCopied } from "./copy.t
 export { Crumbs, type Crumb } from "./crumbs.tsx";
 export { Confirm, Dialog } from "./dialog.tsx";
 export { asOf, asStep } from "./names.ts";
-export { BeatLine, Beats, DayHours, DayStrip, Feed, FeedItem, Jam, LimitMark, Meter, Named, Pairs, Rank, RunBars, Squares, type BeatRow } from "./drawings.tsx";
+export { Among, BeatLine, Beats, DayHours, DayStrip, Feed, FeedItem, Jam, LimitMark, Meter, Named, Pairs, Rank, RunBars, Squares, type BeatRow } from "./drawings.tsx";
 export { Editor } from "./editor.tsx";
 export { EnvironmentSwitch } from "./environment.tsx";
 export { Live } from "./live.tsx";

@@ -1,16 +1,18 @@
 /* ---- Every trace by when it began and how long it took ---- */
-.field { position: relative; flex: none; height: 220px; overflow: hidden; border-bottom: 1px solid var(--k-line); cursor: crosshair; touch-action: pan-y; user-select: none; }
+.field { position: relative; flex: none; height: 240px; overflow: hidden; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); cursor: crosshair; touch-action: pan-y; user-select: none; }
 .field svg { display: block; }
-.field path { fill: var(--k-blue-dim); }
-.field path[data-dense="0"] { opacity: 0.5; }
-.field path[data-dense="1"] { opacity: 0.68; }
-.field path[data-dense="2"] { opacity: 0.84; }
+.field path { fill: var(--k-blue); }
+.field path[data-dense="0"] { opacity: 0.4; }
+.field path[data-dense="1"] { opacity: 0.6; }
+.field path[data-dense="2"] { opacity: 0.8; }
 .field path[data-bad] { fill: var(--k-bad); }
-.field path[data-line] { stroke: var(--k-hair); }
-.field rect { fill: none; stroke: var(--k-lit); stroke-width: 1.5; }
-.field text { fill: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / 1 var(--k-sans); paint-order: stroke; stroke: var(--k-ground); stroke-width: 4px; }
+.field path[data-line] { fill: none; stroke: var(--k-grid); }
+.field :is(rect, path[data-stem]) { fill: none; stroke: var(--k-lit); stroke-width: 2; }
+.field text { fill: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / 1 var(--k-sans); }
+.field text[data-now] { fill: var(--k-lit); }
+.field text[data-here] { fill: var(--k-lit); paint-order: stroke; stroke: var(--k-ground); stroke-width: 4px; }
 .box { position: absolute; background: color-mix(in oklab, var(--k-blue) 14%, transparent); box-shadow: 0 0 0 1px var(--k-blue); pointer-events: none; }
 .box[data-drawing]:not([data-on]) { display: none; }
-@media (max-width: 600px) { .field { height: 170px; } }
+@media (max-width: 600px) { .field { height: 200px; } }
 
 @media (forced-colors: active) { .field path { forced-color-adjust: none; } }

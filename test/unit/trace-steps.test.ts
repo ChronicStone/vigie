@@ -1,7 +1,7 @@
 /** What a trace says about itself, from its spans and from the others like it. Everything here is invented. */
 import { describe, expect, test } from "bun:test";
 import { type Sample, stepsOf, type StepSpan } from "../../server/answers/trace-steps.ts";
-import { atOnce, diffOf, mainStep, pathOf, sharesOf, shownSteps, standing, tickLabel, ticksOf } from "../../web/src/traces/reading.ts";
+import { among, atOnce, diffOf, mainStep, pathOf, sharesOf, shownSteps, tickLabel, ticksOf } from "../../web/src/traces/reading.ts";
 import { tookOf } from "../../web/src/lib/steps.ts";
 
 const span = (id: string, parent: string, start: number, duration: number, more: Partial<StepSpan> = {}): StepSpan => ({ id, parent, name: id, kind: "Internal", service: "shop-api", version: "r2", start, duration, status: "Unset", message: "", attrs: {}, statement: "", hash: "0", peer: "", httpStatus: 0, taskKind: "", ...more });
@@ -85,7 +85,11 @@ describe("read by a person", () => {
     expect(ticksOf([0, 319], 160).ticks).toEqual([0, 200]);
     expect([0, 20, 1500, 60_000, 90_000].map((at) => tickLabel(at, 500))).toEqual(["0", "20 ms", "1.5 s", "1 min", "1 min 30 s"]);
   });
-  test("this one stands apart from the others", () => expect(standing([10, 11, 12, 11], 100, 10)).toEqual({ bars: [1, 3, 0, 0, 0, 0, 0, 0, 0, 0], mine: 9 }));
+  test("what the others took: half of them, all but one in twenty, and the longest", () => {
+    expect(among([12, 10, 90, 11])).toEqual({ p50: 11, p95: 90, most: 90 });
+    expect(among(Array.from({ length: 100 }, (_, i) => 100 - i))).toEqual({ p50: 50, p95: 95, most: 100 });
+    expect(among([])).toEqual({ p50: 0, p95: 0, most: 0 });
+  });
   test("one question for all, only when one value tells them apart", () => {
     expect(atOnce("SELECT * FROM account WHERE id = $1 LIMIT 1")).toBe("SELECT * FROM account WHERE id = ANY($1)");
     expect(atOnce("SELECT * FROM price WHERE product_id = $1 AND list_id = $2")).toBeNull();

@@ -74,13 +74,11 @@ export function tickLabel(at: number, step: number) {
   return `${Math.round((at / ms) * least) / least} ${unit}`;
 }
 
-/** Where this one stands among the others: how many took how long, and in which column it falls itself. */
-export function standing(spread: readonly number[], mine: number, columns = 48) {
-  const most = Math.max(mine, ...spread) * 1.06 || 1;
-  const bars = Array<number>(columns).fill(0);
-  const at = (ms: number) => Math.min(columns - 1, Math.floor((ms / most) * columns));
-  for (const ms of spread) bars[at(ms)]!++;
-  return { bars, mine: at(mine) };
+/** What half of the others stay under, and all but one in twenty, and the longest of all. */
+export function among(spread: readonly number[]) {
+  const sorted = spread.toSorted((a, b) => a - b);
+  const at = (part: number) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * part) - 1)] ?? 0;
+  return { p50: at(0.5), p95: at(0.95), most: sorted.at(-1) ?? 0 };
 }
 
 /** One statement for all of them instead of one for each: only when a single value tells them apart. */

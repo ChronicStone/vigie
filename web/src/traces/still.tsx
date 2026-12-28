@@ -35,7 +35,7 @@ export function StillTrace({ trace }: { trace: TracePage | undefined }) {
 
 function ToCome({ plan: { job, tag, facts, figures, rows, step } }: { plan: Plan }) {
   const slim = useSlim();
-  const top = <><ObjectHeader kind={job ? "queue" : "traces"} mono={!job} tag={tag && <Hole w={76} as="tag" />}><Hole w={facts} /></ObjectHeader>{figures.length > 0 && <Figures label="Where the time went" waiting figures={figures} />}</>;
+  const top = <ObjectHeader kind={job ? "queue" : "traces"} mono={!job} tag={tag && <Hole w={76} as="tag" />} facts={figures.length > 0 && <Figures label="Where the time went" waiting figures={figures} />}><Hole w={facts} /></ObjectHeader>;
   const rail = step && !slim && (
     <>
       <Block kind="steps" title={<Hole w={180} />} tag={step.tag && <Hole w={38} as="tag" />}><Measure /><ProofToCome shown={step.proof} /></Block>
@@ -58,12 +58,7 @@ function There({ trace }: { trace: TracePage }) {
   const shown = useMemo(() => shownSteps(steps, { shut, text: "", kind: null, only: null }), [steps, shut]);
   const step = steps.find(({ id }) => id === picked) ?? (picked === undefined && !slim ? mainStep(steps) : undefined);
   const figures = figuresOf(trace);
-  const top = (
-    <>
-      <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={failed ? <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag> : undefined}>{factsOf(trace)}</ObjectHeader>
-      {figures.length > 0 && <Figures label="Where the time went" figures={figures} />}
-    </>
-  );
+  const top = <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={failed ? <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag> : undefined} facts={figures.length > 0 && <Figures label="Where the time went" figures={figures} />}>{factsOf(trace)}</ObjectHeader>;
   const [cause, sql, fields] = step ? [causeOf(trace, step), sqlOf(step), fieldsOf(step)] : [[], "", ""];
   const rail = step && (
     <>
@@ -81,7 +76,7 @@ function There({ trace }: { trace: TracePage }) {
       {!slim && top}
       <Split label="This step" open={slim && step !== undefined} onClose={() => setPicked(null)} rail={rail ?? null}>
         {slim && top}
-        <Lane steps={shown} parents={parents} logs={NO_LOGS} whole={whole} zoom={zoom ?? [0, whole]} onZoom={setZoom} selected={step?.id ?? null} onSelect={setPicked} shut={shut} onFold={(id, fold) => setShut((now) => { const next = new Set(now); if (fold) next.add(id); else next.delete(id); return next; })} tools={null} empty="No step was recorded" />
+        <Lane steps={shown} parents={parents} logs={NO_LOGS} zoom={zoom ?? [0, whole]} onZoom={setZoom} selected={step?.id ?? null} onSelect={setPicked} shut={shut} onFold={(id, fold) => setShut((now) => { const next = new Set(now); if (fold) next.add(id); else next.delete(id); return next; })} tools={null} empty="No step was recorded" />
       </Split>
     </>
   );

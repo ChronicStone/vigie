@@ -2,7 +2,8 @@ import { Fragment, useEffect, useId, useRef, type CSSProperties, type ReactNode 
 import { Go } from "../lib/go.tsx";
 import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
-import { block, stack } from "./blocks.ts";
+import { block, blocksOf, stack } from "./blocks.ts";
+import blocks from "./blocks.module.css";
 import { clock } from "./chart/format.ts";
 import { Ground } from "./chart/ground.tsx";
 import css from "./drawings.module.css";
@@ -12,6 +13,7 @@ import { asOf, statusInk } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
 import { Avatar } from "./tag.tsx";
+import { withUnit } from "./unit.tsx";
 
 const MOST = 24;
 type State = "good" | "bad" | "held" | "off";
@@ -222,6 +224,22 @@ export function Meter({ value, of, limit, usual, under, bad, aligned, label }: {
       {usual !== undefined && <i data-usual="" style={{ left: `round(${at(usual)}, var(--cell))` }} />}
       {limit !== undefined && <i style={{ left: `round(${at(limit)}, var(--cell))` }} />}
     </span>
+  );
+}
+
+type AmongProps = { waiting?: undefined; value: number; p50: number; p95: number; most: number; format: (value: number) => string; /** The same in words, for who cannot see it. */ label: string };
+/** This one among the others: lit up to where half of them end, dim up to where nearly all do, and a mark where this one ends. */
+export function Among(props: AmongProps | { waiting: true }) {
+  if (props.waiting) return <div className={css.among}><span /><Hole w="100%" as="bar" /><p>{["p50", "p95", "max"].map((name) => <span key={name}>{name} <Hole w={32} /></span>)}</p></div>;
+  const { value, p50, p95, most, format, label } = props;
+  const whole = Math.max(value, most) || 1;
+  const at = `${(value / whole) * 100}%`;
+  return (
+    <div className={css.among} role="img" aria-label={label}>
+      <span style={{ left: at, translate: `-${at}` }}>this one</span>
+      <i className={blocks.blocks} style={blocksOf([{ to: p50 / whole, hue: "var(--k-blue)" }, { to: p95 / whole, hue: "var(--k-blue-dim)" }])}><u style={{ left: at }} /></i>
+      <p>{([["p50", p50], ["p95", p95], ["max", most]] as const).map(([name, took]) => <span key={name}>{name} <b>{withUnit(format(took))}</b></span>)}</p>
+    </div>
   );
 }
 
