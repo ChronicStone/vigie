@@ -6,6 +6,9 @@ a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .tag[data-tone="warn"] { background: var(--k-warn-tag); color: var(--k-warn-ink); }
 .tag[data-tone="good"] { background: var(--k-ok-tag); color: var(--k-ok-ink); }
 .tag[data-tone="new"] { background: var(--k-blue-tag); color: var(--k-blue-ink); }
+/* The name of a thing is read before what is said of it. */
+.tag:has(> svg) { gap: 8px; }
+.tag[data-tone="quiet"]:has(> svg) { color: var(--k-lit); }
 
 .state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
 .state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); forced-color-adjust: none; }

@@ -43,17 +43,17 @@ export function Trend({ values }: { values: Values }) {
 }
 
 /** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. */
-export function MiniBars({ values, bad = false, height = 18, waiting }: { values: readonly number[]; bad?: boolean; height?: number; waiting?: false } | { /** How many moments are to come. */ waiting: number; values?: undefined; bad?: boolean; height?: number }) {
+export function MiniBars({ values, bad = false, quiet = false, counts = false, height = 18, waiting }: { values: readonly number[]; bad?: boolean; /** It is over: in grey. */ quiet?: boolean; /** One block is one of them, for as long as they have room: once is not as high as ten times. */ counts?: boolean; height?: number; waiting?: false } | { /** How many moments are to come. */ waiting: number; values?: undefined; bad?: boolean; quiet?: boolean; counts?: boolean; height?: number }) {
   const place = useRef<HTMLSpanElement>(null);
   useArrival(place, { waiting: Boolean(waiting) });
   if (values === undefined) return <span ref={place} className={css.mini} data-wait="" style={{ height }} aria-hidden="true"><Bars values={Array.from({ length: waiting }, () => 0)} height={height} /></span>;
-  return <span ref={place} className={css.mini} style={{ height }} aria-hidden="true"><Bars values={values} bad={bad} height={height} /></span>;
+  return <span ref={place} className={css.mini} style={{ height }} aria-hidden="true"><Bars values={values} bad={bad} quiet={quiet} counts={counts} height={height} /></span>;
 }
 
-function Bars({ values, bad, height }: { values: readonly number[]; bad?: boolean; height: number }) {
-  const top = Math.max(...values) || 1;
+function Bars({ values, bad, quiet, counts, height }: { values: readonly number[]; bad?: boolean; quiet?: boolean; counts?: boolean; height: number }) {
+  const top = Math.max(...values, counts ? Math.floor((height + 1) / 4) : 0) || 1;
   return (
-    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} width={values.length * 5 - 1} height={height}>
+    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} data-quiet={quiet || undefined} width={values.length * 5 - 1} height={height}>
       <path data-none="" d={values.map((value, i) => (value === 0 ? block(i * 5, height - 2, 4, 2) : "")).join("")} />
       <path d={values.map((value, i) => stack(i * 5, height, value === 0 ? 0 : Math.max(1, Math.round((value / top) * Math.floor((height + 1) / 4))))).join("")} />
     </svg>

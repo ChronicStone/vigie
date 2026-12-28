@@ -3,5 +3,5 @@
 .what, .where { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
 .what > b { overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .where { gap: 8px; color: var(--k-text-2); font-size: var(--k-text-small); }
-.where > :nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where > :nth-child(2), .where > :first-child:not(svg) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where > small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }

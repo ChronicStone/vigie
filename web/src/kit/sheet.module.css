@@ -33,6 +33,8 @@
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 
 .head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+/* One figure needs no band over it. */
+.block[data-plain][data-plain] > .head { height: calc(var(--k-block-head) + 4px); padding-top: 8px; border-bottom: 0; background: none; }
 /* A drawer over its end leaves its search and its chips in sight. */
 .block[data-list] > :is(.head, .bar) { padding-right: calc(var(--k-over, 0px) + var(--k-around)); }
 /* Its menu comes over the end of it, and what is there ends where every header does. A finger has no pointer to bring it: it keeps its place. */

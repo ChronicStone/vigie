@@ -198,7 +198,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         {bands.length > 0 && !isPast && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
       {peak && leads && <Summit peak={peak} layout={layout} />}
-      {peak && said && ticks.length > 0 && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
+      {peak && said && (low || ticks.length > 0) && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
       {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
       {isPast && shown === null && ticks.length > 0 && <Furthest {...{ wrong, buckets, layout, format, isMin }} view={frame.view} />}
