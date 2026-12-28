@@ -15,8 +15,8 @@ export function figuresOf(run: RunFile, within: number): Figure[] {
   const lasts = within ? `${say.length(within)} at most` : usually(usual.took);
   const since = recorded ? Math.max(recorded.at, recorded.later) : run.began || now;
   /** Its last word, when it went wrong: the first thing that is read. */
-  const why: Figure | false = last?.failed === true && { id: "why", label: run.failure ? `Refused by ${run.failure.name}` : "Error", value: spoken(last.code) || "Failed", note: `${say.count(tries.length)}${run.of ? ` of ${say.count(Math.max(run.of, tries.length))}` : ""} ${tries.length === 1 && !run.of ? "try" : "tries"}`, tone: "bad" };
-  const tried: Figure = { id: "tries", label: tries.length === 1 ? "Try" : "Tries", value: say.count(tries.length), note: run.of ? `of ${say.count(Math.max(run.of, tries.length))}` : undefined };
+  const why: Figure | false = last?.failed === true && { id: "why", label: run.failure ? `Refused by ${run.failure.name}` : "Error", value: spoken(last.code) || "Failed", note: `${say.count(tries.length)}${run.of ? ` of ${say.count(Math.max(run.of, tries.length))}` : ""} ${run.of ? "tries" : say.noun(tries.length, "try", "tries")}`, tone: "bad" };
+  const tried: Figure = { id: "tries", label: say.noun(tries.length, "Try", "Tries"), value: say.count(tries.length), note: run.of ? `of ${say.count(Math.max(run.of, tries.length))}` : undefined };
   const before: Figure | false = Boolean(recorded && first) && { id: "before", label: "Waited before", ...took(Math.max(0, first!.start - since)), note: usually(usual.waited) };
   // Where they are listed, their block says how many.
   const others: Figure | false = run.waiting > 0 && !["behind", "also"].includes(othersOf(run)) && { id: "others", label: "Also waiting", value: say.count(run.waiting), unit: run.noun || undefined };
