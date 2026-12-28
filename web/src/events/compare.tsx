@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
 import type { EventCompare, EventSide } from "@server/api/events.ts";
-import { eventCompareFn, eventSidesFn } from "@web/fns/events.ts";
-import { useFn } from "@web/lib/api.ts";
-import { Go, useGo } from "@web/lib/go.tsx";
+import { eventCompareFn, eventRowsFn, eventSidesFn } from "@web/fns/events.ts";
+import { useFn, useScoped } from "@web/lib/api.ts";
+import { Go, useGo, useStep } from "@web/lib/go.tsx";
 import { useHeld } from "@web/lib/held.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
-import { Answer, Block, Button, ChartGroup, type Columns, columnsOf, Crumbs, Dialog, type Dotted, Empty, Ident, Legend, Meter, Parts, Percent, Recorded, Scatter, Sheet, Table, Tabs, usePlan, Within } from "../kit/index.ts";
+import { Answer, Block, Button, ChartGroup, type Columns, columnsOf, Crumbs, Dialog, type Dotted, Ident, Legend, Meter, Parts, Percent, Recorded, Scatter, Sheet, Table, Tabs, usePlan, Within } from "../kit/index.ts";
 import { BarName } from "../shell/bar.tsx";
+import { since } from "../shell/nothing.tsx";
 import { QueryField } from "../shell/query-field.tsx";
 import css from "./compare.module.css";
 import { withKind } from "./list.tsx";
-import { amount, isTime, kindName, labelOf, saysOf, traitSaid } from "./words.ts";
+import { amount, isTime, kindName, labelOf, noneOf, saysOf, traitSaid } from "./words.ts";
 
 type Row = EventCompare["rows"][number];
 type Asked = { q?: string; vs?: string; on?: string };
@@ -24,46 +25,74 @@ function saidOf(q: string) {
   return sign === "=" || sign === ":" ? saysOf(field, value) : `${labelOf(field)} ${sign} ${amount(field, Number(value))}`;
 }
 
+const [MINUTE, HALF, DAY] = [60_000, 30 * 60_000, 86_400_000];
+type Span = ReturnType<typeof useHeld>["seen"];
+/** What there is to compare in a period, and the two sides that are asked for, or the first there are. */
+function useCompared(seen: Span, { kind, q, vs }: Asked & { kind: string }, enabled = true) {
+  const once = { refetchInterval: false, staleTime: 60_000 } as const;
+  const sides = useFn(eventSidesFn, { ...seen, q: withKind(kind, q ?? "") }, { ...once, enabled });
+  const mine = q ?? sides.data?.[0]?.q;
+  const found = useFn(eventCompareFn, { ...seen, q: withKind(kind, mine ?? ""), ...(vs !== undefined && { against: { q: withKind(kind, vs) } }) }, { ...once, enabled: enabled && mine !== undefined, moves: [] });
+  const isNone = q === undefined ? sides.data?.length === 0 : found.data !== undefined && found.data.inside + found.data.others === 0;
+  return { sides, mine, found, isNone };
+}
+/** Nothing in this period: when the last one was, and what the day that ends with the period says, or the day of the last one. */
+function useBack(seen: Span, asks: Asked & { kind: string }, isNone: boolean) {
+  const [now] = useState(() => Date.now());
+  const month = { from: now - 30 * DAY, to: now };
+  const newest = useScoped(eventRowsFn, { q: withKind(asks.kind, ""), columns: [], limit: 1, ...month }, { enabled: isNone, refetchInterval: false, staleTime: Infinity });
+  const last = newest.data?.rows[0]?.t;
+  const to = last && (last < seen.to - DAY || last > seen.to) ? last + MINUTE : seen.to;
+  // A minute less: the last good answer of a page is looked for by its length, and this is never one of a period.
+  const day = { ...seen, from: to - DAY + MINUTE, to };
+  const was = useCompared(day, asks, isNone && last !== undefined);
+  return { last, day, was, isHere: last !== undefined && last >= seen.from && last <= seen.to, isLooking: isNone && [newest, was.sides, was.found].some(({ isLoading }) => isLoading) };
+}
+
 /** What the slow ones share that the others do not: each of them a dot, then the fields, the widest gap first. */
 export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: string; step: (patch: Asked) => void; set: (patch: Asked) => void }) {
   const go = useGo();
+  const zoom = useStep();
   const scope = useScope();
   const { seen } = useHeld(kind);
   const [asking, setAsking] = useState(false);
-  const sides = useFn(eventSidesFn, { ...seen, q: withKind(kind, q ?? "") }, { refetchInterval: false, staleTime: 60_000 });
-  const mine = q ?? sides.data?.[0]?.q;
-  const found = useFn(eventCompareFn, { ...seen, q: withKind(kind, mine ?? ""), ...(vs !== undefined && { against: { q: withKind(kind, vs) } }) }, { enabled: mine !== undefined, refetchInterval: false, staleTime: 60_000, moves: [] });
+  const asks = { kind, q, vs };
+  const here = useCompared(seen, asks);
+  const back = useBack(seen, asks, here.isNone);
+  const isPast = here.isNone && back.was.found.data !== undefined && !back.was.isNone;
+  const { sides, mine, found } = isPast ? back.was : here;
   const known = sides.data?.find((one) => one.q === mine);
   const name = known ? nameOf(known) : mine === undefined ? "Slow" : saidOf(mine);
   const tabs = [...(known || mine === undefined ? [] : [{ value: mine, label: name, count: found.data?.inside }]), ...(sides.data ?? []).map((one) => ({ value: one.q, label: nameOf(one), count: one.events }))];
   const kinds = kindName(kind);
-  const period = [scope.custom ? scope.from : seen.from, scope.custom ? scope.to : seen.to] as const;
+  const asked = [scope.custom ? scope.from : seen.from, scope.custom ? scope.to : seen.to] as const;
+  const period = isPast ? [back.day.from, back.day.to] as const : asked;
   const plan = usePlan("compare", sides.data && { tabs: tabs.map(({ label }) => label) }, { tabs: ["Slow", "Failed"] });
-  const none = sides.data !== undefined && mine === undefined;
-  const asked = mine === undefined ? { ...found, data: undefined, error: sides.error, isFetching: true } : found;
+  const isWaiting = back.isLooking || (mine === undefined && !here.isNone);
   const others = vs === undefined ? "Others" : saidOf(vs);
-  const of = found.data;
-  const rows = useMemo(() => of && [...of.rows, ...of.split], [of]);
+  const of = isWaiting ? undefined : found.data;
+  /** Why there is nothing to say of them now. */
+  const none = isWaiting ? undefined
+    : here.isNone && !back.isHere ? { says: noneOf(kind), note: back.last && `Last one ${since(back.last)}`, way: back.last && <Button onClick={() => zoom({ range: undefined, from: back.last! - HALF, to: back.last! + HALF })}>{`Go to ${since(back.last)}`}</Button> }
+    : here.isNone ? { says: "Too few to compare" }
+    : of?.few ? { says: "Too few to compare", note: `${say.count(of.inside)} ${name.toLowerCase()}, ${say.count(of.others)} ${others.toLowerCase()}` } : undefined;
+  const rows = of && [...of.rows, ...of.split];
   const at = Math.max(0, rows?.findIndex(({ search }) => search === on) ?? 0);
   const row = rows?.[at];
-  const columns = useMemo(() => columnsFor(name, others), [name, others]);
+  const columns = columnsFor(name, others);
   const narrowed = [mine, row?.search].filter(Boolean).join(" ");
-  const choose = <Button onClick={() => setAsking(true)}>Other groups</Button>;
   return (
     <>
       <BarName name={`Compare ${kinds.toLowerCase()}`}><Crumbs up={[{ label: kinds, render: <Go to="/logs" search={{ kind, q }} /> }]}>Compare</Crumbs></BarName>
       {asking && <Groups first={mine ?? ""} second={vs ?? ""} onClose={() => setAsking(false)} onDone={(first, second) => { step({ q: first, vs: second, on: undefined }); setAsking(false); }} />}
       <Sheet fills><Parts>
-        {none ? <Block kind="chart" title="Groups" actions={choose} fills><Empty>Nothing to compare</Empty></Block> : (
-          <Block fills title="Groups" actions={choose} tabs={tabs.length > 0 && mine !== undefined ? <Tabs label="Groups" tabs={tabs} value={mine} onChange={(next) => step({ q: next, vs: undefined, on: undefined })} /> : <Tabs label="Groups" waiting tabs={plan.tabs.map((label, nth) => ({ value: String(nth), label }))} value="0" onChange={() => {}} />}>
-            <Answer of={asked} waiting={<Drawn period={period} />}>{(data) => (data.few ? <Empty note={`${say.count(data.inside)} ${name.toLowerCase()}, ${say.count(data.others)} ${others.toLowerCase()}`}>Too few to compare</Empty> : <Drawn of={data} {...{ name, others, period, row, at }} now={!scope.custom} />)}</Answer>
-          </Block>
-        )}
-        {!none && !of?.few && (
-          <Block title="What they share" actions={row && <><Button onClick={() => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: withKind(kind, narrowed) }, window: "10m" } })}>Alert me</Button><Button kind="primary" onClick={() => go("/logs", { kind, q: narrowed })}>{`Show ${say.count(row.has)}`}</Button></>}>
-            <Table label="What they share" bars of={asked} columns={columns} rows={rows} rowId={({ search }) => search} selected={row?.search ?? null} group={of?.rows.length && of.split.length ? (one) => (of.split.includes(one) ? "Always" : "Often") : undefined} onSelect={(search) => set({ on: search })} fit empty={of ? `Nothing in ${say.count(of.fields)} fields` : ""} />
-          </Block>
-        )}
+        <Block fills title="Groups" actions={<Button onClick={() => setAsking(true)}>Other groups</Button>} tabs={isWaiting ? <Tabs label="Groups" waiting tabs={plan.tabs.map((label, nth) => ({ value: String(nth), label }))} value="0" onChange={() => {}} /> : <Tabs label="Groups" tabs={tabs.length ? tabs : [{ value: "", label: "Slow", count: 0 }]} value={mine ?? ""} onChange={(next) => step({ q: next || undefined, vs: undefined, on: undefined })} />}>
+          {mine === undefined && !isWaiting ? <Drawn of={null} period={period} now={!scope.custom} />
+            : <Answer of={{ ...found, data: of, error: sides.error ?? found.error }} waiting={<Drawn period={period} />}>{(data) => <Drawn of={data} {...{ name, others, period, row, at }} framed={isPast && asked[1] > period[0] && asked[0] < period[1] ? asked : undefined} over={isPast ? `${scope.custom ? "" : "last "}24 h` : undefined} now={!scope.custom && period[1] === asked[1]} />}</Answer>}
+        </Block>
+        <Block title={none?.says ?? "What they share"} meta={none?.note || undefined} actions={none ? none.way : row && <><Button onClick={() => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: withKind(kind, narrowed) }, window: "10m" } })}>Alert me</Button><Button kind="primary" onClick={() => go("/logs", { kind, q: narrowed })}>{`Show ${say.count(row.has)}`}</Button></>}>
+          {(!none || rows?.length) && <Table label="What they share" bars of={{ ...found, data: of }} columns={columns} rows={rows} rowId={({ search }) => search} selected={row?.search ?? null} group={of?.rows.length && of.split.length ? (one) => (of.split.includes(one) ? "Always" : "Often") : undefined} onSelect={(search) => set({ on: search })} fit empty={of ? `Nothing in ${say.count(of.fields)} fields` : ""} />}
+        </Block>
       </Parts></Sheet>
     </>
   );
@@ -72,17 +101,17 @@ export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: st
 /** Whether an event has what a line of the table says. */
 const has = (bits: number, nth: number) => Math.floor(bits / 2 ** nth) % 2 === 1;
 /** Each of them where it stands: those that carry the line that is on, the others that were asked for, and all the rest. */
-function Drawn({ of, name = "", others = "", row, at = 0, period, now }: { of?: EventCompare; name?: string; others?: string; row?: Row; at?: number; period: readonly [number, number]; now?: boolean }) {
-  const { field } = usePlan("compared", of && { field: of.drawn?.field ?? null }, { field: "took" });
+function Drawn({ of, name = "", others = "", row, at = 0, period, framed, over, now }: { /** null: there is none. */ of?: EventCompare | null; name?: string; others?: string; row?: Row; at?: number; period: readonly [number, number]; framed?: readonly [number, number]; /** How long it is, where it is not the period that was asked. */ over?: string; now?: boolean }) {
+  const { field } = usePlan("compared", of ? { field: of.drawn?.field ?? null } : undefined, { field: "took" });
   const dots = useMemo(() => of?.drawn?.dots.map(([t, value, asked, bits]): Dotted => [t, value, asked && row && has(bits, at) ? 2 : asked]), [of, row, at]);
   const releases = useMemo(() => of?.drawn?.releases.map(({ t, version }) => ({ at: t, label: shortRelease(version) })), [of]);
   if (field === null) return null;
   const many = row?.has ?? 0;
-  const legend = of && [row && { id: "with", label: `${row.field} ${traitSaid(row)}`, says: say.count(many) }, { id: "other", label: row ? `Other ${name.toLowerCase()}` : name, as: "other" as const, says: say.count(of.inside - many) }, { id: "rest", label: others, as: "rest" as const, says: say.count(of.others) }].filter((one) => one !== undefined);
+  const legend = of && !of.few && [row && { id: "with", label: `${row.field} ${traitSaid(row)}`, says: say.count(many) }, { id: "other", label: row ? `Other ${name.toLowerCase()}` : name, as: "other" as const, says: say.count(of.inside - many) }, { id: "rest", label: others, as: "rest" as const, says: say.count(of.others) }].filter((one) => one !== undefined);
   return (
     <ChartGroup period={period} events={releases} now={now ? period[1] : undefined}>
-      <Within title={labelOf(field)} actions={legend && <Legend of={legend} />}>
-        <Scatter title={of ? `${labelOf(field)}, ${name} and ${others}` : labelOf(field)} dots={dots} limit={of?.drawn?.limit ?? undefined} format={(value) => amount(field, value)} waiting={!of} />
+      <Within title={[labelOf(field), over].filter(Boolean).join(", ")} actions={legend && <Legend of={legend} />}>
+        <Scatter title={of ? `${labelOf(field)}, ${name} and ${others}` : labelOf(field)} dots={dots} limit={of?.drawn?.limit ?? undefined} format={(value) => amount(field, value)} framed={framed} waiting={of === undefined} />
       </Within>
     </ChartGroup>
   );

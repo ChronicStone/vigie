@@ -40,6 +40,9 @@ export function kindName(kind: string, all: readonly string[] = []): string {
 }
 /** "render", for the fields an event has beside its groups. */
 export const oneOf = (kind: string) => spaced(kind.split(".").at(-1)!);
+const ONE = new Map([["task", "run"], ["page.viewed", "page view"], ["page.failed", "page error"]]);
+/** "No request in this period". What keeps its whole name, and what is said by what was done, has no word for one of them. */
+export const noneOf = (kind: string) => `${ONE.has(kind) ? `No ${ONE.get(kind)!}` : kindName(kind) === kind || /(ed|ing)$/.test(kind) ? "None" : `No ${oneOf(kind)}`} in this period`;
 
 
 const RELEASE = /(^|[._])(version|release)$/i;

@@ -4,7 +4,8 @@ import { sizeOf } from "./chart.tsx";
 import css from "./chart.module.css";
 import { compactTick } from "./format.ts";
 import { useChartGroup } from "./group.tsx";
-import { EventName, layOut, NUMBER, Scale, type Size } from "./marks.tsx";
+import { EventName, Framed, layOut, NUMBER, Scale, type Size } from "./marks.tsx";
+import type { Span } from "./scale.ts";
 
 /** One thing where it stands: when, how much, and what it is of. 2: what is read. 1: like it, without what is read. 0: all the others. */
 export type Dotted = readonly [at: number, value: number, of: 0 | 1 | 2];
@@ -23,7 +24,7 @@ function reachOf(dots: readonly Dotted[], limit: number) {
 }
 
 /** Thousands of things, each a dot at its moment and its height, on the squares of one grid: where two fall on one, the one that is read is seen. What they were chosen by is a line across, its value in the scale. */
-export function Scatter({ title, dots = NONE, limit, format = compactTick, waiting = false }: { title: string; dots?: readonly Dotted[]; limit?: number; format?: (value: number) => string; waiting?: boolean }) {
+export function Scatter({ title, dots = NONE, limit, format = compactTick, framed, waiting = false }: { title: string; dots?: readonly Dotted[]; limit?: number; format?: (value: number) => string; /** The period that was asked, where the drawing is of a longer one. */ framed?: Span; waiting?: boolean }) {
   const { clock, events, now } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
   const plot = useRef<HTMLDivElement>(null);
@@ -54,6 +55,7 @@ export function Scatter({ title, dots = NONE, limit, format = compactTick, waiti
               {scale.events.map(({ event }) => <path key={`${event.at}${event.label}`} className={css.came} d={`M${Math.round(scale.x(event.at)) + 0.5} 4V${scale.base}`} />)}
               <g data-comes="">{drawn(dots, scale, limit === undefined || at === null ? null : [limit, at]).map((d, of) => <path key={of} className={css.dotted} data-of={of} d={d} />)}</g>
               {at !== null && <><path className={css.limit} d={`M${scale.left} ${at + 0.5}H${scale.right}`} /><text className={css.strong} x={scale.left - 8} y={at + 4} textAnchor="end">{said}</text></>}
+              {framed && <Framed layout={scale} of={framed} />}
               {scale.events.map(({ event, place }) => <EventName key={`${event.at}${event.label}`} {...{ event, place }} x={scale.x(event.at)} y={14 + place.row * 20} />)}
             </>
           )}
