@@ -12,9 +12,9 @@ const DAY = 86_400_000;
  * `part`: what the list is made of, as in its `<Nothing>`. `isEmpty`: the period has none, before anything is looked for in it.
  * `days`: how far back, for a list that is looked through: what one looks for is rarer than the rest.
  */
-export function useBefore<F extends AnyFn>(fn: F, extra: Extra<F>, { part, isEmpty, days = 1 }: { part: Part; isEmpty: boolean; days?: number }) {
+export function useBefore<F extends AnyFn>(fn: F, extra: Extra<F>, { part, entity, isEmpty, days = 1 }: { part: Part; /** Which kind of thing. */ entity?: string; isEmpty: boolean; days?: number }) {
   const { services, from } = useScope();
-  const newest = useScoped(lastOfFn, { part }, { enabled: isEmpty && !services, refetchInterval: false });
+  const newest = useScoped(lastOfFn, { part, entity }, { enabled: isEmpty && !services, refetchInterval: false });
   const last = newest.data?.last ?? 0;
   const to = last && last < from ? last + MINUTE : from;
   // A minute more: the last good answer of a page is looked for by its length, and this is never one of a period.

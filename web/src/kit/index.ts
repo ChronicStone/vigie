@@ -15,6 +15,7 @@ export { asOf, asStep } from "./names.ts";
 export { Among, BeatLine, Beats, ByHour, DayHours, DayStrip, Feed, FeedItem, Jam, LimitMark, Rank, RunBars, type BeatRow } from "./drawings.tsx";
 export { Meter, Squares } from "./meter.tsx";
 export { Named } from "./named.tsx";
+export { Pages, PagesToCome } from "./pages.tsx";
 export { Pairs } from "./pairs.tsx";
 export { Editor } from "./editor.tsx";
 export type { Before } from "./table.tsx";
