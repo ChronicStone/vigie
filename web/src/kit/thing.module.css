@@ -57,6 +57,7 @@
 .who > i { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
 .who > span { margin-left: 4px; }
 
+.holders { display: flex; align-items: center; box-sizing: border-box; height: 46px; margin-top: auto; padding: 0 var(--k-edge); border-top: 1px solid var(--k-line); color: var(--k-muted); font-size: var(--k-text-small); }
 
 .tiles { display: grid; grid-template-columns: repeat(6, 48px); justify-content: space-between; flex: 1 0 auto; align-content: center; min-height: 116px; padding: 0 var(--k-edge); }
 /* How many there are, over who they are. */
@@ -93,6 +94,18 @@
 .rights > [data-none] { color: var(--k-muted); }
 .rights dd { display: flex; margin: 0; }
 
+.lines { --k-tick: 100px; margin: 0; padding: 0; list-style: none; }
+.lines > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticks, 14px); align-items: center; column-gap: var(--k-lane); box-sizing: border-box; min-height: var(--k-row); padding: 8px var(--k-edge); color: var(--k-muted); }
+.lines > li + li { border-top: 1px solid var(--k-hair); }
+.lines > [data-held] { color: var(--k-lit); }
+.lines > .heads { min-height: var(--k-row-head); color: var(--k-text-2); font-size: var(--k-text-small); text-align: end; }
+.heads > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick { display: flex; justify-content: flex-end; }
+.tick > svg { margin-right: -2px; fill: var(--k-blue); }
+.tick > i { width: 9px; height: 2px; background: var(--k-unlit); }
+/* The whole line is pressed, and its box stands where the ticks do. */
+.lines label { grid-column: 1 / span 2; box-sizing: border-box; margin-block: -8px; padding-block: 8px; flex-direction: row-reverse; justify-content: space-between; align-items: center; color: inherit; }
+.lines label > :first-child { top: 0; }
 
 .setting { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--k-row-setting); padding: 0 var(--k-beside) 0 var(--k-edge); }
 .setting[data-snug] { min-height: var(--k-row-set); }
@@ -114,6 +127,7 @@
 
 @media (max-width: 600px) {
   /* What is said of it goes under its name, whole. */
+  .lines { --k-tick: 72px; }
   .setting:has(> small:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-content: center; padding-block: 8px; }
   .setting > small:not(:empty) { grid-row: 2; font-size: var(--k-text-small); line-height: var(--k-lead-small); white-space: normal; }
   .setting > small:not(:empty) + .value { grid-area: 1 / 2 / span 2; }

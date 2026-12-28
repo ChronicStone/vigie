@@ -13,7 +13,8 @@ export const groupOf = ({ id, level }: Pick<Right, "id" | "level">): (typeof GRO
 export const RIGHTS = Object.entries(PERMISSIONS).map(([id, { level, says }]): Right => ({ id: id as Permission, level, says, needs: [], forMachines: false }));
 
 export const isForKeys = ({ permissions }: Pick<Role, "permissions">) => permissions.every((right) => right === "telemetry:send");
-export const heldBy = (role: Role) => (isForKeys(role) ? "Keys only" : role.people ? counted(role.people, "person", "people") : "Nobody");
+/** Who has it, in words: "2 people", "3 keys". */
+export const heldBy = (role: Role, keys: number) => (isForKeys(role) ? (keys ? counted(keys, "key") : "No key") : role.people ? counted(role.people, "person", "people") : "Nobody");
 
 /** The owners choose the owners, and only a machine sends telemetry: no role made here can. A role on projects cannot act on the whole organisation. */
 export const isOffered = (right: Pick<Right, "id" | "forMachines">, level: Role["level"]) => right.id !== "owners:manage" && !right.forMachines && (level !== "project" || isProjectPermission(right.id));

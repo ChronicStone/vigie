@@ -3,9 +3,11 @@ import { Fragment, useRef, useState, type CSSProperties, type ReactElement, type
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import { nameIn } from "./ident.tsx";
+import { Icon } from "./icon.tsx";
 import { Hidden } from "./kit.tsx";
 import { Menu } from "./menu.tsx";
 import { type Kind, PixelIcon, PixelMore } from "./pixel.tsx";
+import { Checkbox } from "./switch.tsx";
 import css from "./thing.module.css";
 
 /** soon: it ends soon, or something is missing. wrong: it does not work now. quiet: it is not in use. */
@@ -95,6 +97,10 @@ export function Who({ names, most = 5 }: { names: readonly string[]; most?: numb
   return <span className={css.who} role="img" aria-label={names.join(", ")}>{names.slice(0, most).map((name) => <i key={name} title={name}>{initials(name)}</i>)}{names.length > most && <span title={names.slice(most).join(", ")}>{`+${names.length - most}`}</span>}</span>;
 }
 
+/** At the foot of a block: who has it, or in words that nobody does. */
+export function HeldBy({ names, children }: { names?: readonly string[] | null; children: ReactNode }) {
+  return <div className={css.holders}>{names?.length ? <Who names={names} most={7} /> : children}</div>;
+}
 
 /** People as tiles, in a line of six: those who lack something stand out, and the last ones. `more`: how many are not shown, and the way to them. */
 export function Tiles({ label, people, more }: { label: string; /** Undefined while it waits: as many as the last time. */ people: readonly { id: string; name: string; /** late: it is asked of them. */ lacks?: "late" | "still"; open: ReactElement }[] | undefined; more?: ReactElement }) {
@@ -144,6 +150,29 @@ export function RightCells({ families, small }: { families: readonly { name: str
         return <div key={name} data-none={held === 0 || undefined}><dt>{name}</dt><dd title={`${held} of ${has.length}`}><Hidden>{`${held} of ${has.length}`}</Hidden><svg width={most * (size[0] + 2) - 2} height={10} aria-hidden="true"><path d={cells(has.length, size, (i) => !has[i])} data-off="" /><path d={cells(has.length, size, (i) => has[i]!)} /></svg></dd></div>;
       })}
     </dl>
+  );
+}
+
+export interface RightLine {
+  id: string;
+  says: string;
+  /** For each role that is shown, whether it has it. Undefined while it waits. */
+  has: readonly boolean[] | undefined;
+  /** It can be given to the first one here, and taken back. */
+  onChange?: (on: boolean) => void;
+}
+/** The rights of one family in words, each with a tick where it is held. `roles`: two that are compared, whose names are then over their ticks. */
+export function RightLines({ label, roles, rows, working }: { label: string; roles?: readonly string[]; rows: readonly RightLine[]; working?: boolean }) {
+  return (
+    <ul className={css.lines} aria-label={label} style={{ "--ticks": roles && `repeat(${roles.length}, var(--k-tick))` } as CSSProperties}>
+      {roles && <li className={css.heads} aria-hidden="true"><span />{roles.map((name) => <span key={name} title={name}>{name}</span>)}</li>}
+      {rows.map(({ id, says, has, onChange }) => (
+        <li key={id} data-held={has?.[0] || undefined}>
+          {onChange && has ? <Checkbox on={has[0] === true} disabled={working} onChange={onChange}>{says}</Checkbox> : <span>{says}</span>}
+          {(has ?? [undefined]).slice(onChange ? 1 : 0).map((held, i) => <span key={i} className={css.tick}>{held === undefined ? <Hole w={14} as="figure" /> : held ? <Icon name="check" size={18} /> : <i />}{held !== undefined && <Hidden>{`${roles ? `${roles.at(onChange ? i + 1 : i)}: ` : ""}${held ? "Yes" : "No"}`}</Hidden>}</span>)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
