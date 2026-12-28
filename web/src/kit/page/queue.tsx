@@ -17,7 +17,7 @@ const COLUMNS: Columns<Mail> = [
 ];
 const waits = columnsOf<{ id: string; waiting: number }>();
 const QUEUES = ["order.confirm.email", "invoice.send", "parcel.label", "stock.sync"].map((id, i) => ({ id, waiting: [212, 14, 3, 0][i]! }));
-const NARROW: Columns<(typeof QUEUES)[number]> = [waits.accessor("id", { header: "Queue", cell: ({ row: { original: { id, waiting } } }) => <TwoLines name={<Ident>{id}</Ident>} figure="28 min" bad={waiting > 100} under={`${waiting} waiting`} aside={<Squares of={Array.from({ length: Math.min(18, waiting) }, () => (waiting > 100 ? "bad" : "held"))} says={`${waiting} waiting`} />} />, meta: { width: "minmax(0, 1fr)", waits: "pair" } })];
+const NARROW: Columns<(typeof QUEUES)[number]> = [waits.accessor("id", { header: "Queue", cell: ({ row: { original: { id, waiting } } }) => <TwoLines name={<Ident>{id}</Ident>} figure="28 min" bad={waiting > 100} under={`${waiting} waiting`} aside={waiting > 0 && <Squares of={Array.from({ length: Math.min(18, waiting) }, () => (waiting > 100 ? "bad" : "held"))} says={`${waiting} waiting`} />} />, meta: { width: "minmax(0, 1fr)", waits: "pair" } })];
 /** A list that chooses what is read beside it. */
 export function Led() {
   const [chosen, choose] = useState<string>();
