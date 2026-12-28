@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { saveRulesFn, tryRulesFn } from "../fns/settings.ts";
-import { Answer, Button, Card, Field, Hole, Opens, Part, Read, Select, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Card, Field, Hole, Opens, Read, Select, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { useScope } from "../lib/scope.ts";
 import { useDo } from "./again.tsx";
@@ -42,11 +42,11 @@ export function Hidden({ data }: { data: Data | undefined }) {
   const close = () => { setOpened(null); save.reset(); };
   return (
     <>
-      <Part title="Hidden" act={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
+      <Block kind="hidden" title="Hidden" actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
         <Card>{!all ? <ToCome n={plan.rules} mark={null} side={40} state={72} /> : all.map(({ id, name, mono, from, acts }) => <Opens key={id} name={mono ? <span className={css.code}>{name}</span> : name} side={FROM[from]} state={acts === null ? undefined : `${acts.toLocaleString("en-GB")} hidden`} onOpen={() => setOpened(id)} />)}</Card>
         {hidden?.broken && <p className={form.refused} role="alert">{hidden.broken}</p>}
-      </Part>
-      {plan.examples > 0 && <Part title="Written like this"><Card>{!all ? Array.from({ length: plan.examples }, (_, i) => <div key={i} className={css.line}><code><Hole w={i % 2 ? "58%" : "74%"} /></code><s><Hole w={104} /></s></div>) : examples.map((line) => <Line key={line.before} {...line} />)}</Card></Part>}
+      </Block>
+      {plan.examples > 0 && <Block kind="message" title="Written like this"><Card>{!all ? Array.from({ length: plan.examples }, (_, i) => <div key={i} className={css.line}><code><Hole w={i % 2 ? "58%" : "74%"} /></code><s><Hole w={104} /></s></div>) : examples.map((line) => <Line key={line.before} {...line} />)}</Card></Block>}
       {hidden && adds && <NewRule rules={hidden.rules} onClose={() => setAdds(false)} />}
       {rule && (
         <ReadDialog title={rule.name} onClose={close} wrong={save.wrong} actions={<>{rule.from === "here" && <Button working={save.working} onClick={() => save.run(rule.without!, close)}>Remove</Button>}<Button kind="primary" onClick={close}>Done</Button></>}>

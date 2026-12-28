@@ -69,7 +69,7 @@ export const HABITS: { id: string; /** What is there. */ says: string; /** What 
   { id: "raw", says: "a <button> or a drawing of its own", use: "<Button>, <Line onPress>, or a drawing of the kit", of: "code", count: seen(/<(button|svg|input|select|textarea|table)\b/g) },
   { id: "pointer", says: "a gesture of its own", use: "<Chart onZoom>, <Table> or <Lines>", of: "code", count: seen(/\bonPointer\w+=|\bonKeyDown=/g) },
   { id: "copy", says: "a copy of its own", use: "<CopyButton>", of: "code", count: seen(/navigator\.clipboard/g) },
-  { id: "sentence", says: "a title that is a sentence", use: "the name of the thing, one to three words, and its state in a <Tag>", of: "code", count: seen(/<(?:Block|Part|Card|Figures|Head)\b[^<]*?\btitle="(?:[^"\s]+\s+){3,}[^"]*"|\bheader: "(?:[^"\s]+\s+){3,}[^"]*"/g) },
+  { id: "sentence", says: "a title that is a sentence", use: "the name of the thing, one to three words, and its state in a <Tag>", of: "code", count: seen(/<(?:Block|Card|Figures|Head)\b[^<]*?\btitle="(?:[^"\s]+\s+){3,}[^"]*"|\bheader: "(?:[^"\s]+\s+){3,}[^"]*"/g) },
   { id: "asleep", says: "a main button that does not answer", use: "a press that says what is missing; `working` while it is sent", of: "code", count: seen(/<Button\b[^<]*?kind="primary"[^<]*?\bdisabled=\{(?![^}]*(?:isPending|working))/g) },
   { id: "layer", says: "something taken from a floor above, or from another area", use: "the kit or the lib: what two areas share goes down", of: "code", count: strays },
 ];

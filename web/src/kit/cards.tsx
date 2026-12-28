@@ -1,57 +1,40 @@
 import { useRender } from "@base-ui/react/use-render";
-import { use, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Awaited, Tell, type Trouble } from "./answer.ts";
+import { useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import css from "./cards.module.css";
+import type { Tone } from "./chart/chart.tsx";
+import { toneStyle } from "./chart/marks.tsx";
+import { Meter } from "./drawings.tsx";
 import { nameIn } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { Menu } from "./menu.tsx";
-import { PixelArrow, PixelMore } from "./pixel.tsx";
+import { PixelMore } from "./pixel.tsx";
 import { Place } from "./place.ts";
 import { useRefusal } from "./refusal.ts";
 import { InTrouble } from "./states.tsx";
+import { Amount, isAmount } from "./unit.tsx";
 
-/** The parts of a page of Settings, one under the other. */
-export function Parts({ children }: { children: ReactNode }) {
-  return <div className={css.parts}>{children}</div>;
-}
+/** A figure with its unit, or a name. */
+const said = (shown: ReactNode) => (typeof shown === "string" && isAmount(shown) ? <Amount>{shown}</Amount> : nameIn(shown));
 
-/** One part, a block: its title, how many are wrong, the way to add one, and its card. */
-export function Part({ title, count, side, wrong, act, tools, children }: { /** A Hole while it waits, like its count and its side. */ title: string | ReactElement; count?: number | ReactElement; /** One fact beside the title. */ side?: string | ReactElement; /** A Button of the kind "wrong". */ wrong?: ReactNode; /** A Button. */ act?: ReactNode; /** <Tools> in place of the header, for a list that is searched. The title is then only said. */ tools?: ReactNode; children: ReactNode }) {
-  const [missing, tell] = useState<Trouble | null>(null);
-  const [refusal, place] = useRefusal();
-  const trouble = missing ?? refusal;
-  const { isPage } = use(Awaited);
-  return (
-    <section ref={place} data-piece="part" className={css.part} aria-label={typeof title === "string" ? title : undefined}>
-      {tools}
-      {trouble ? <Place value="block"><InTrouble of={trouble} title={title} /></Place> : !tools && <header className={css.title}><h2>{title}</h2>{count !== undefined && <span>{typeof count === "number" ? count.toLocaleString("en-GB") : count}</span>}{side && <span>{side}</span>}<i />{wrong}{act}</header>}
-      <Tell value={tell}><Place value="block">{children}{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
-    </section>
-  );
-}
-
-/** Holds one kind of row: values, or things that open. Never both. */
+/** The rows of a block of Settings: what is set, and what opens. */
 export function Card({ children }: { children: ReactNode }) {
   return <div data-piece="card" className={css.card}>{children}</div>;
 }
 
+/** How much of its room a thing takes: its bar, what there is now at one end and the whole at the other. */
+type Fill = { value?: number; of?: number; /** Of its series in the chart beside it. The row has its square. */ tone?: Tone; bad?: boolean; /** Each says its figure: "609 MB now", "1.3 GB when full". Undefined while they wait. */ now?: string; whole?: string };
 /** A name, and the one control that changes it, always at the end. */
-export function Value({ name, side, wide, children }: { /** A Hole while it waits. */ name: string | ReactElement; side?: ReactNode; /** Its values are longer than a word or two. */ wide?: boolean; children: ReactNode }) {
-  return <div className={css.value} data-wide={wide || undefined}><span className={css.words}><span className={css.name}>{name}</span>{side !== undefined && <span className={css.side}>{side}</span>}</span><span className={css.control}>{children}</span></div>;
+export function Value({ mark, name, side, wide, fill, children }: { /** Under both, over the whole row. */ fill?: Fill; mark?: ReactNode; /** A Hole while it waits. */ name: string | ReactElement; side?: ReactNode; /** Its values are longer than a word or two. */ wide?: boolean; children: ReactNode }) {
+  return <div className={css.value} data-wide={wide || undefined} data-fill={fill && ""}>{fill?.tone ? <i className={css.square} style={toneStyle(fill.tone)} /> : mark !== undefined && <span className={css.mark}>{mark}</span>}<span className={css.words}><span className={css.name}>{name}</span>{side !== undefined && <span className={css.side}>{side}</span>}</span><span className={css.control}>{children}</span>{fill && <span className={css.fill}>{fill.value === undefined ? <Hole as="bar" w="100%" /> : <Meter value={fill.value} of={fill.of} tone={fill.tone} bad={fill.bad} label={fill.now ?? ""} />}<span>{fill.now === undefined ? <Hole w={72} /> : <Amount>{fill.now}</Amount>}</span><span>{fill.whole === undefined ? <Hole w={96} /> : <Amount>{fill.whole}</Amount>}</span></span>}</div>;
 }
 
-type Tone = "quiet" | "lit" | "bad";
-/** Something that opens: what it is, its state in a word, the arrow. On, off, edit, test and remove are inside. `render`: the router's link, for what has a page of its own. */
-export function Opens({ mark, time, name, side, state, tone = "quiet", render, onOpen }: { mark?: ReactNode; /** When it happened, in place of a mark. */ time?: ReactNode; /** Undefined while it waits: what is known of the row stands, and nothing opens. */ name?: ReactNode; side?: ReactNode; state?: ReactNode; tone?: Tone; render?: ReactElement; onOpen?: () => void }) {
-  const inside = <>{time !== undefined && <time className={css.time}>{time}</time>}{mark !== undefined && <span className={css.mark}>{mark}</span>}<span className={css.words}><span className={css.name}>{name === undefined ? <Hole w={128} /> : nameIn(name)}</span>{side !== undefined && <span className={css.side}>{nameIn(side)}</span>}</span><span className={css.state} data-tone={tone}>{state}</span><span className={css.arrow}><PixelArrow /></span></>;
+type Says = "quiet" | "lit" | "warn" | "bad";
+/** Something that opens: what it is, and its state in a word. On, off, edit, test and remove are inside. `render`: the router's link, for what has a page of its own. */
+export function Opens({ mark, time, name, side, state, tone = "quiet", render, onOpen }: { mark?: ReactNode; /** When it happened, in place of a mark. */ time?: ReactNode; /** Undefined while it waits: what is known of the row stands, and nothing opens. */ name?: ReactNode; side?: ReactNode; state?: ReactNode; tone?: Says; render?: ReactElement; onOpen?: () => void }) {
+  const inside = <>{time !== undefined && <time className={css.time}>{time}</time>}{mark !== undefined && <span className={css.mark}>{mark}</span>}<span className={css.words}><span className={css.name}>{name === undefined ? <Hole w={128} /> : nameIn(name)}</span>{side !== undefined && <span className={css.side}>{nameIn(side)}</span>}</span><span className={css.state} data-tone={tone}>{said(state)}</span></>;
   return useRender({ render: name === undefined ? <div data-wait="" aria-hidden="true" /> : (render ?? <button type="button" onClick={onOpen} />), props: { className: css.opens, children: inside } });
-}
-
-/** What a card says when there is nothing to put in it. */
-export function Nothing({ children, action }: { /** A Hole while it waits. */ children: string | ReactElement; action?: ReactNode }) {
-  return <div data-piece="card" className={css.card}><div className={css.nothing}><span>{children}</span>{action}</div></div>;
 }
 
 export interface Column<T> {
@@ -79,10 +62,10 @@ const isUnder = <T,>({ slim }: Column<T>) => slim === "under";
 const PAGE = 50;
 
 /**
- * A table in a card. A choice in it is words and a caret. The whole row opens its thing: `open` gives the button or the link, which holds the first cell.
+ * A table in a card. A choice in it is words and a caret. The whole row opens its thing: `open` gives what a press does, or the link, and the first cell holds it.
  * Its columns give way to the width of the card, not of the window.
  */
-export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stood = false, size = "row", bare = false, most = PAGE }: { label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; size?: "row" | "face" | "check"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
+export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stood = false, size = "row", bare = false, most = PAGE }: { label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; size?: "row" | "face" | "check"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
   const [whole, setWhole] = useState(false);
   const table = useRef<HTMLDivElement>(null);
   useArrival(table, { waiting: rows === undefined });
@@ -102,7 +85,7 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
         ))}
         {shown?.map((row, nth) => (
           <div key={rowId(row)} role="row" className={css.row} data-comes={stood ? undefined : ""} style={{ "--turn": Math.min(nth, 10) } as CSSProperties} data-asks={asks?.(row) || undefined}>
-            {columns.map((column, index) => <span key={column.head} role="cell" {...hides(column)}>{index === 0 && open ? <Whole render={open(row)}>{nameIn(column.cell(row))}</Whole> : nameIn(column.cell(row))}</span>)}
+            {columns.map((column, index) => <span key={column.head} role="cell" {...hides(column)}>{index === 0 && open ? <Whole render={open(row)}>{nameIn(column.cell(row))}</Whole> : said(column.cell(row))}</span>)}
           </div>
         ))}
       </div>
@@ -111,8 +94,8 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
   );
 }
 /** The first cell, whose button or link lies under the whole row. One that opens nothing is as high as its neighbours. */
-function Whole({ render, children }: { render: ReactElement | undefined; children: ReactNode }) {
-  return useRender({ render: render ?? <span />, props: { className: render ? css.whole : css.still, children } });
+function Whole({ render, children }: { render: ReactElement | (() => void) | undefined; children: ReactNode }) {
+  return useRender({ render: typeof render === "function" ? <button type="button" onClick={render} /> : (render ?? <span />), props: { className: render ? css.whole : css.still, children } });
 }
 
 /** Who it is: two letters in a round, a name, and a line under it. */
@@ -121,14 +104,16 @@ export function Face({ name, under, asks }: { /** Undefined while it waits. */ n
 }
 const lettersOf = (name: string) => name.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
 
-/** The one thing a page is about, and at the end what is done to it as a whole. */
-export function Head({ face, name, under, children }: { /** Its two letters. */ face?: boolean; /** Undefined while it waits. */ name: string | undefined; under?: ReactNode; children?: ReactNode }) {
-  return <header data-piece="head" className={css.head}>{face && <i aria-hidden="true">{name && lettersOf(name)}</i>}<div><h2>{name === undefined ? <Hole w={168} /> : nameIn(name)}</h2>{under !== undefined && <p>{nameIn(under)}</p>}</div>{children && <span>{children}</span>}</header>;
-}
-
-/** What is searched and chosen over a table, and the white button at the end. */
-export function Tools({ children, end }: { children?: ReactNode; end?: ReactNode }) {
-  return <div className={css.tools}>{children}{end}</div>;
+/** The top of a page about a person, in one block: their letters, their name, what is done to the account as a whole, then its first rows. */
+export function Head({ name, under, actions, children }: { /** Undefined while it waits. */ name: string | undefined; under?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  const [refusal, place] = useRefusal();
+  return (
+    <section ref={place} data-piece="head" className={css.head} aria-label={name}>
+      {refusal && <Place value="block"><InTrouble of={refusal} /></Place>}
+      <header><i aria-hidden="true">{name && lettersOf(name)}</i><div><h2>{name === undefined ? <Hole w={168} /> : nameIn(name)}</h2>{under !== undefined && <p>{nameIn(under)}</p>}</div>{actions && <span>{actions}</span>}</header>
+      {children}
+    </section>
+  );
 }
 
 /** What is done to one thing as a whole. The children are MenuItems. */

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { chooseRepositoryFn, disconnectGithubFn, type githubFn, githubRepositoriesFn } from "../fns/github.ts";
-import { Answer, Button, ButtonLink, Confirm, Field, Hole, MenuItem, Nothing, Select } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Confirm, Empty, Field, Hole, MenuItem, Select } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { namedProject } from "../lib/project.ts";
 import { useDo } from "./again.tsx";
@@ -84,7 +84,7 @@ export function RepositoryDialog({ github: { app, mayChange, mayConnect }, conne
 export function LastSaid({ last: { number, at, address, says }, onClose }: { last: NonNullable<Connected["last"]>; onClose: () => void }) {
   return (
     <ReadDialog title={`On #${number}, ${inWords(at)}`} onClose={onClose} actions={<ButtonLink kind="primary" render={<a href={address} target="_blank" rel="noreferrer" />}>Open on GitHub</ButtonLink>}>
-      {says ? <Comment>{says}</Comment> : <Nothing>Only a check, no comment</Nothing>}
+      {says ? <Comment>{says}</Comment> : <Empty>Only a check, no comment</Empty>}
     </ReadDialog>
   );
 }

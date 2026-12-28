@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SharedRow } from "@server/api/snapshots.ts";
 import { endShareFn, snapshotsFn } from "../fns/sharing.ts";
-import { Answer, Button, Card, Confirm, CopyButton, Hole, MenuItem, Nothing, Opens, Part, PixelIcon, usePlan, type Kind } from "../kit/index.ts";
+import { Answer, Block, Button, Card, Confirm, CopyButton, Empty, Hole, MenuItem, Opens, PixelIcon, usePlan, type Kind } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { useDo } from "./again.tsx";
 import { Facts, ReadDialog, Shown } from "./form.tsx";
@@ -18,12 +18,12 @@ export function SharedCopies() {
   const [opened, setOpened] = useState<string | null>(null);
   const copy = asked.data?.find(({ id }) => id === opened);
   return (
-    <Part title="Shared copies" count={n ? (asked.data ? n : <Hole w={8} />) : undefined}>
+    <Block kind="browser" title="Shared copies" meta={n ? (asked.data ? n : <Hole w={8} />) : undefined}>
       <Answer of={asked} waiting={<CardToCome n={n} side={120} state={72} />}>
-        {(rows) => (rows.length ? <Card>{rows.map((row) => <Opens key={row.id} mark={<PixelIcon kind={DRAWN[row.kind]} size={18} plain />} name={row.title} side={forWhom(row)} state={`${left(row.ends)} left`} onOpen={() => setOpened(row.id)} />)}</Card> : <Nothing>No link opens a copy</Nothing>)}
+        {(rows) => (rows.length ? <Card>{rows.map((row) => <Opens key={row.id} mark={<PixelIcon kind={DRAWN[row.kind]} size={18} plain />} name={row.title} side={forWhom(row)} state={`${left(row.ends)} left`} onOpen={() => setOpened(row.id)} />)}</Card> : <Empty>No link opens a copy</Empty>)}
       </Answer>
       {copy && <Copy copy={copy} onClose={() => setOpened(null)} />}
-    </Part>
+    </Block>
   );
 }
 

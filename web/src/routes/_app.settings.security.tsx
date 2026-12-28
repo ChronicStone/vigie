@@ -4,7 +4,7 @@ import { z } from "@web/lib/search.ts";
 import type { OrgPolicy } from "@server/access/store.ts";
 import { changeAgentRulesFn, securityPageFn } from "../fns/settings.ts";
 import { changeSignInRulesFn } from "../fns/sign-in.ts";
-import { Answer, Button, ButtonLink, Card, Hole, Opens, Part, Parts, PixelIcon, Rows, Select, usePlan, Value, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Card, Hole, Opens, Parts, PixelIcon, Rows, Select, Value, usePlan, type Column } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { Go } from "../lib/go.tsx";
@@ -57,7 +57,7 @@ function SignIn({ data, plan }: Asked) {
   const google = data?.companies.find(({ isGoogle }) => isGoogle);
   const fixed = data?.fixed;
   return (
-    <Part title="Sign-in" act={<Button onClick={() => setAdds("choose")}>Add a company</Button>}>
+    <Block kind="lock" title="Sign-in" actions={<Button onClick={() => setAdds("choose")}>Add a company</Button>}>
       <Card>
         {fixed && <Opens mark={markOf("oidc")} name={fixed.name} side="Set on the server" state={counted(fixed.people, "person", "people")} onOpen={() => setOpened("fixed")} />}
         {!data ? <ToCome n={plan.companies} side={104} state={64} /> : data.companies.map((one) => <Opens key={one.id} mark={markOf(providerOf(one))} name={one.name} side={one.domains.join(", ")} {...stateOf(one)} onOpen={() => show(one.id)} />)}
@@ -69,7 +69,7 @@ function SignIn({ data, plan }: Asked) {
       {data && company && <CompanyDialog key={company.id} company={company} data={data} failed={why ?? error} onClose={() => show(undefined)} />}
       {data && opened === "password" && <Password data={data} onClose={close} />}
       {fixed && opened === "fixed" && <FixedCompany fixed={fixed} onClose={close} />}
-    </Part>
+    </Block>
   );
 }
 
@@ -99,14 +99,14 @@ function lengths(days: readonly number[], now: number | null, none?: string) {
 function TwoFactor({ data, plan }: Asked) {
   const change = useDo(changeSignInRulesFn);
   return (
-    <Part title="Two-factor" wrong={plan.missing && data && <ButtonLink kind="wrong" render={<Go to="/settings/people" search={{ only: "no-two-factor" }} />}>{`${count(data.missing)} missing`}</ButtonLink>}>
+    <Block kind="device" title="Two-factor" actions={plan.missing && data && <ButtonLink kind="wrong" render={<Go to="/settings/people" search={{ only: "no-two-factor" }} />}>{`${count(data.missing)} missing`}</ButtonLink>}>
       <Card>
         <Value name="Required for">{!data ? <Choice /> : <Select label="Two-factor is required for" hideLabel options={[{ value: "optional", label: "Nobody" }, { value: "admins", label: "Admins" }, { value: "everyone", label: "Everyone" }]} value={data.rules.twoFactor} onChange={(twoFactor) => change.run({ twoFactor })} disabled={change.working} />}</Value>
         {plan.grace && <Value name="Time to set it up">{!data ? <Choice /> : <Select label="Time to set it up" hideLabel options={lengths([0, 7, 14, 30], data.rules.twoFactorGraceDays)} value={String(data.rules.twoFactorGraceDays)} onChange={(days) => change.run({ twoFactorGraceDays: Number(days) })} disabled={change.working} />}</Value>}
       </Card>
       {change.wrong && <p className={css.refused} role="alert">{change.wrong}</p>}
       {change.again}
-    </Part>
+    </Block>
   );
 }
 
@@ -118,7 +118,7 @@ interface Limit { name: string; /** Undefined while it waits. */ n?: number; to?
 
 /** Everything that opens a door, and how long it does. */
 function Limits({ data, plan }: Asked) {
-  return <Part title="Limits">{data ? <Kept data={data} /> : <Rows label="Limits" columns={LIMITS} rows={LINES.map(({ name, to, may }): Limit => ({ name, to, may: may && <Chosen w={88} />, ends: (name !== "Shared copies" || plan.sharing) && <Chosen w={56} /> }))} rowId={({ name }) => name} />}</Part>;
+  return <Block kind="clock" title="Limits">{data ? <Kept data={data} /> : <Rows label="Limits" columns={LIMITS} rows={LINES.map(({ name, to, may }): Limit => ({ name, to, may: may && <Chosen w={88} />, ends: (name !== "Shared copies" || plan.sharing) && <Chosen w={56} /> }))} rowId={({ name }) => name} />}</Block>;
 }
 /** What opens a door, and where each is looked at. */
 const LINES = [{ name: "Sessions" }, { name: "Agents", to: "/settings/agents", may: true }, { name: "Shared copies", to: "/settings/privacy", may: true }, { name: "Keys", to: "/settings/keys" }];

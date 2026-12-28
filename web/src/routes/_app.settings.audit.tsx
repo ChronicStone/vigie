@@ -4,7 +4,7 @@ import { useDeferredValue, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import type { AuditLine } from "@server/api/audit-page.ts";
 import { auditListFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Field, Hole, Nothing, Part, Parts, PixelIcon, Rows, Select, Tools, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Bar, Block, Button, ButtonLink, Empty, EmptyToCome, Field, Hole, Parts, PixelIcon, Rows, Select, usePlan, type Column } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { lastOf } from "../lib/api.ts";
 import { useScope } from "../lib/scope.ts";
@@ -62,19 +62,19 @@ function AuditPage() {
   const row = { bare: true, size: "check", most: Infinity, columns: COLUMNS, rowId: ({ line: { id } }: Lines) => String(id) } as const;
   return (
     <Parts>
-      <Tools end={<ButtonLink render={<a href={`/api/audit?${exported}`} download />}>Export</ButtonLink>}>
-        <span className={form.find}><Field label="Find an action, a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
-        <span className={form.team}><Select label="What" hideLabel options={[{ value: EVERY, label: "Everything" }, { value: "access", label: "Access" }, { value: "changes", label: "Changes" }, { value: "refused", label: first?.refused ? `Refused ${first.refused.toLocaleString("en-GB")}` : "Refused" }]} value={is ?? EVERY} onChange={(next) => step({ is: (next || undefined) as Search["is"] })} /></span>
-        <span className={form.team}><Select label="Who" hideLabel options={[{ value: EVERY, label: "Anyone" }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} value={who ?? EVERY} onChange={(next) => step({ who: next || undefined })} /></span>
-        <span className={form.team}><Select label="When" hideLabel options={days && !TIMES.some(({ value }) => value === String(days)) ? [...TIMES, { value: String(days), label: `${days} days` }] : TIMES} value={String(days ?? EVERY)} onChange={(next) => step({ days: next ? Number(next) : undefined })} /></span>
-      </Tools>
-      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={<div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <Part key={i} title={<Hole w={56} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></Part>) : <Nothing><Hole w={136} /></Nothing>}</div>}>
+      <Bar end={<ButtonLink render={<a href={`/api/audit?${exported}`} download />}>Export</ButtonLink>}>
+        <Field label="Find an action, a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+        <Select label="What" hideLabel options={[{ value: EVERY, label: "Everything" }, { value: "access", label: "Access" }, { value: "changes", label: "Changes" }, { value: "refused", label: first?.refused ? `Refused ${first.refused.toLocaleString("en-GB")}` : "Refused" }]} value={is ?? EVERY} onChange={(next) => step({ is: (next || undefined) as Search["is"] })} />
+        <Select label="Who" hideLabel options={[{ value: EVERY, label: "Anyone" }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} value={who ?? EVERY} onChange={(next) => step({ who: next || undefined })} />
+        <Select label="When" hideLabel options={days && !TIMES.some(({ value }) => value === String(days)) ? [...TIMES, { value: String(days), label: `${days} days` }] : TIMES} value={String(days ?? EVERY)} onChange={(next) => step({ days: next ? Number(next) : undefined })} />
+      </Bar>
+      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={<div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <Block key={i} title={<Hole w={56} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></Block>) : <EmptyToCome />}</div>}>
         {(rows) => (
           <div className={form.days}>
             {byDay(rows).map(({ day, lines }) => (
-              <Part key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => <button type="button" onClick={() => step({ line: id })} />} /></Part>
+              <Block key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></Block>
             ))}
-            {!rows.length && <Nothing>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
+            {!rows.length && <Empty>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Empty>}
             {asked.hasNextPage && <div className={form.older}><Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button></div>}
           </div>
         )}

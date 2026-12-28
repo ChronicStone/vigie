@@ -1,15 +1,6 @@
-.parts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
-.part { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
-
-.title { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-in) var(--k-beside); min-width: 0; height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.title h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
-.title > span { color: var(--k-muted); }
-.title > i { flex: 1; }
-
-.card { container: card / inline-size; overflow: clip; min-width: 0; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
-/* The part is its block. */
-.part > .card { border: 0; border-radius: 0; }
-.part > .card + .card { border-top: 1px solid var(--k-line); }
+/* Its block cuts the corners. */
+.card { container: card / inline-size; min-width: 0; }
+.card + .card { border-top: 1px solid var(--k-line); }
 .value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
 :is(.value, .opens) { position: relative; }
 :is(.value, .opens) + :is(.value, .opens)::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--k-hair); }
@@ -17,26 +8,29 @@
 .name { min-width: 0; color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
 .side { min-width: 0; color: var(--k-muted); font-weight: var(--k-weight-plain); overflow-wrap: break-word; }
 
-.value { padding: 0 var(--k-beside) 0 var(--k-edge); }
-.control { flex: none; width: 168px; margin: 8px 0 8px auto; }
+.control { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 12px; margin: 8px 0 8px auto; color: var(--k-muted); }
+/* The choices of a block have one width, so that their words are on one line. */
+.control:has([aria-haspopup], [data-hole="control"]) { width: 152px; }
 .value[data-wide] .control { width: 200px; }
-.control button:not([role="switch"]) { width: 100%; }
-/* It stands under the arrows of what opens. */
-.value .control:has([role="switch"]) { width: auto; margin-right: var(--k-beside); }
-/* A value that cannot be chosen here is words, on the same edge as the words of a choice. */
-.control > span { display: block; padding: 0 12px; color: var(--k-muted); }
+.control:has([aria-haspopup], [data-hole="control"]) > * { flex: 1; min-width: 0; }
+.control [aria-haspopup] { width: 100%; }
+/* What it takes of its room, under its name and its control. */
+.value[data-fill] { flex-wrap: wrap; row-gap: 0; padding-block: 8px 16px; }
+.value[data-fill] .words { min-width: 0; }
+.value[data-fill] .control { width: 116px; }
+.square { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); forced-color-adjust: none; }
+.fill { display: flex; flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; color: var(--k-text); }
+.fill > :first-child { flex: 1 0 100%; }
 
 .opens { margin: 0; border: 0; border-radius: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; }
 :is(button, a).opens { cursor: pointer; }
-.mark { display: grid; flex: none; place-items: center; width: 20px; color: var(--k-text); }
+.mark { display: grid; flex: none; place-items: center; width: 20px; color: var(--k-muted); }
 .time { flex: none; width: 56px; color: var(--k-muted); }
 .words { display: flex; flex: 1 1 0; flex-wrap: wrap; column-gap: 12px; min-width: 45%; padding: 8px 0; }
-.state { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--k-muted); text-align: right; }
+.state { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--k-text-2); text-align: right; }
 .state[data-tone="lit"] { color: var(--k-text); }
+.state[data-tone="warn"] { color: var(--k-warn-ink); }
 .state[data-tone="bad"] { color: var(--k-bad-ink); }
-.arrow { display: flex; flex: none; color: var(--k-faint); }
-
-.nothing { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--k-row-tall); padding: 8px var(--k-beside) 8px var(--k-edge); color: var(--k-muted); }
 
 .table { position: relative; display: grid; }
 .heads, .row { display: grid; grid-template-columns: var(--wide); align-items: center; padding: 0 var(--k-edge); }
@@ -64,7 +58,6 @@
 .whole::after { content: ""; position: absolute; inset: 0; }
 .whole:focus-visible::after, .opens:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 .row:last-child .whole:focus-visible::after, .opens:last-child:focus-visible { border-radius: 0 0 var(--k-radius-block) var(--k-radius-block); }
-.opens:first-child:focus-visible { border-top-left-radius: var(--k-radius-block); border-top-right-radius: var(--k-radius-block); }
 @media (hover: hover) {
   .opens:not([data-wait]):hover, .row:has(.whole):hover { background: var(--k-hover); }
   .row[data-asks]:hover { background: var(--k-selected); }
@@ -72,23 +65,19 @@
 .more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
 .face { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.face > i, .head > i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
+.face > i, .head i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
 .face > span { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
 .face b { color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
 .face small { color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); overflow-wrap: anywhere; }
 
-.head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
-.head > i { width: 48px; height: 48px; font-size: var(--k-text-body); }
-.head > div { flex: 1 1 160px; min-width: 0; }
-.head h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: break-word; }
-.head p a { display: inline-flex; align-items: center; min-height: 32px; margin: -8px 0; }
+.head { overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.head > header { --k-control: var(--k-control-in); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: var(--k-edge); }
+.head > header:not(:last-child) { border-bottom: 1px solid var(--k-line); }
+.head i { width: 48px; height: 48px; font-size: var(--k-text-object); }
+.head div { flex: 1 1 160px; min-width: 0; }
+.head h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); overflow-wrap: break-word; }
 .head p { margin: 0; color: var(--k-muted); overflow-wrap: break-word; }
-.head > span { display: flex; flex-wrap: wrap; gap: 8px; }
-
-/* The bar of a list, or a block of its own over several. */
-.tools { --k-control: var(--k-control-in); display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-in); min-width: 0; min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.parts > .tools { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
-.tools > :has(input:not([type="radio"])) { flex: 1 1 200px; }
+.head > header > span { display: flex; flex-wrap: wrap; gap: var(--k-in); }
 
 @container card (max-width: 800px) {
   .heads, .row { grid-template-columns: var(--mid); }
@@ -101,18 +90,18 @@
   .heads > [data-under] { display: none; }
   .row > [data-under] { grid-row: 2; grid-column: 1 / -1; margin-top: -8px; padding-right: 0; padding-bottom: 8px; }
   .row > [data-under]:empty { display: none; }
+  /* A choice is as high there as a word. */
+  .row > [data-under] [aria-haspopup] { margin-block: calc((var(--k-lead) - var(--k-control)) / 2); }
   :is(.heads, .row) > [data-mid]:not([data-slim]) { display: block; }
-  .control, .value[data-wide] .control { width: 164px; }
+  .value[data-wide] .control { width: 164px; }
   /* A line of what happened: when, what, and under it to whom. */
   .opens:has(> .time) { flex-wrap: wrap; row-gap: 0; }
   .opens:has(> .time) > .words { flex: 1 1 40%; padding-bottom: 0; }
-  .opens:has(> .time) > .state { flex: 0 0 100%; order: 1; box-sizing: border-box; padding: 0 20px 8px 70px; text-align: left; }
+  .opens:has(> .time) > .state { flex: 0 0 100%; order: 1; box-sizing: border-box; padding: 0 0 8px 70px; text-align: left; }
 }
 @media (max-width: 600px) {
   .face > i { display: none; }
-  .tools > :has(input:not([type="radio"])) { flex: 1 1 100%; }
 }
-@media (forced-colors: active) { .card { border: 1px solid; } }
 
 .dots { display: grid; flex: none; place-items: center; width: var(--k-control); height: var(--k-control); margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-muted); cursor: pointer; }
 .dots:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }

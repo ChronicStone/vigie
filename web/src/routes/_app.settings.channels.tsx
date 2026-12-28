@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ChannelRow } from "@server/api/channels-page.ts";
 import { channelsPageFn, tellWithFn } from "../fns/settings.ts";
-import { Answer, Button, Card, Checkbox, Hidden, Hole, Nothing, Opens, Part, Parts, Rows, Select, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, Card, Checkbox, Empty, Hidden, Hole, Opens, Parts, Rows, Select, usePlan, type Column } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { count } from "../lib/say.ts";
 import { useFn } from "../lib/api.ts";
@@ -46,9 +46,9 @@ function Page({ data }: { data: Channels | undefined }) {
   const add = () => setOpen("");
   return (
     <Parts>
-      <Part title="Channels" act={<Button onClick={add}>Add a channel</Button>}>
-        {!channels ? <CardToCome n={plan.channels + more} side={40} state={88} /> : channels.length + more ? <Card>{channels.map((one) => <Opens key={one.id} mark={markOf(one)} name={one.name} side={kindOf(one)} {...stateOf(one, canMail)} onOpen={() => setOpen(one.id)} />)}{bots}</Card> : <Nothing>Alerts go nowhere yet</Nothing>}
-      </Part>
+      <Block kind="message" title="Channels" actions={<Button onClick={add}>Add a channel</Button>}>
+        {!channels ? <CardToCome n={plan.channels + more} side={40} state={88} /> : channels.length + more ? <Card>{channels.map((one) => <Opens key={one.id} mark={markOf(one)} name={one.name} side={kindOf(one)} {...stateOf(one, canMail)} onOpen={() => setOpen(one.id)} />)}{bots}</Card> : <Empty>Alerts go nowhere yet</Empty>}
+      </Block>
       {plan.channels > 0 && plan.alerts > 0 && <Tells channels={channels ?? Array.from({ length: plan.channels }, (_, i) => ({ name: `Channel ${i + 1}` }))} alerts={alerts} />}
       {open === "" && <NewChannel canMail={canMail} onClose={() => setOpen(null)} />}
       {channel && <ChannelDialog key={channel.id} channel={channel} canMail={canMail} onClose={() => setOpen(null)} />}
@@ -84,10 +84,10 @@ function Tells({ channels, alerts }: { channels: readonly { name: string }[]; al
     })),
   ];
   return (
-    <Part title="Alerts" count={alerts ? alerts.length : <Hole w={16} />}>
+    <Block kind="bell" title="Alerts" meta={alerts ? alerts.length : <Hole w={16} />}>
       <Rows label="Who hears what" size="check" columns={columns} rows={alerts} rowId={({ id }) => id} open={({ id }) => <Go to={`/alerts/${encodeURIComponent(id)}`} />} />
       {save.wrong && <p className={form.refused} role="alert">{save.wrong}</p>}
       {save.again}
-    </Part>
+    </Block>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { turned } from "../access/right-list.tsx";
 import { deleteRoleFn, editRoleFn } from "../fns/people.ts";
 import { rolesPageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Checkbox, Confirm, Head, Hidden, Hole, Icon, Nothing, Part, Parts, Rows, Select, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Checkbox, Confirm, Empty, Hidden, Hole, Icon, ObjectHeader, Parts, Rows, Select, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { useDo } from "../settings/again.tsx";
@@ -21,7 +21,7 @@ function RolePage() {
     <Answer of={asked} waiting={<Page key={id} id={id} />}>
       {(data) => {
         const role = data.roles.find((one) => one.id === id);
-        return role ? <Page key={id} id={id} role={role} data={data} /> : <Nothing action={<ButtonLink render={<Go to="/settings/roles" />}>Roles</ButtonLink>}>This role is gone</Nothing>;
+        return role ? <Page key={id} id={id} role={role} data={data} /> : <Empty action={<ButtonLink render={<Go to="/settings/roles" />}>Roles</ButtonLink>}>This role is gone</Empty>;
       }}
     </Answer>
   );
@@ -47,15 +47,15 @@ function Page({ id, role, data }: { id: string } & ({ role: Role; data: Roles } 
   return (
     <Parts>
       {role && <PageName>{role.name}</PageName>}
-      <Head name={role?.name} under={!role ? <Hole w={72} /> : isForKeys(role) ? "Keys only" : <Go className={form.link} to="/settings/people" search={{ role: role.id }}>{heldBy(role)}</Go>}>
-        <span className={form.team}><Select label="Compare with" hideLabel options={[{ value: ALONE, label: "Compare" }, ...(data?.roles ?? []).filter((one) => one.id !== id).map((one) => ({ value: one.id, label: one.name }))]} value={beside} onChange={setBeside} /></span>
+      <ObjectHeader kind="roles" as="text" name={role?.name} actions={<>
+        <Select label="Compare with" hideLabel options={[{ value: ALONE, label: "Compare" }, ...(data?.roles ?? []).filter((one) => one.id !== id).map((one) => ({ value: one.id, label: one.name }))]} value={beside} onChange={setBeside} />
         {!(role && isForKeys(role)) && <Button onClick={() => setOpened("copy")}>Copy</Button>}
         {role?.canChange && <><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}
-      </Head>
+      </>}>{!role ? <Hole w={72} /> : isForKeys(role) ? "Keys only" : <Go className={form.link} to="/settings/people" search={{ role: role.id }}>{heldBy(role)}</Go>}</ObjectHeader>
       {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
       {GROUPS.map((group) => {
         const rights = (data?.rights ?? RIGHTS).filter((right) => groupOf(right) === group);
-        return <Part key={group} title={group} side={role ? `${rights.filter((right) => has(role, right)).length} of ${rights.length}` : <Hole w={40} />}><Rows label={`${group}, ${role?.name ?? "one role"}`} size="check" bare={!other} columns={columns} rows={rights} rowId={(right) => right.id} /></Part>;
+        return <Block key={group} kind="roles" title={group} meta={role ? `${rights.filter((right) => has(role, right)).length} of ${rights.length}` : <Hole w={40} />}><Rows label={`${group}, ${role?.name ?? "one role"}`} size="check" bare={!other} columns={columns} rows={rights} rowId={(right) => right.id} /></Block>;
       })}
       {role && opened === "name" && <RenameRole role={role} onClose={close} />}
       {role && opened === "copy" && <NewRole data={data} from={role} onClose={close} onMade={(made) => go(`/settings/roles/${made}`)} />}

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { deleteTeamFn, nameTeamFn, setTeamMemberFn } from "../fns/people.ts";
 import { peoplePageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Checkbox, type Column, Confirm, Dots, Face, Field, Head, Hole, MenuItem, Nothing, Part, Parts, Read, Rows, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Checkbox, Confirm, Dots, Empty, EmptyToCome, Face, Field, Hole, MenuItem, ObjectHeader, Parts, Read, Rows, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { AccessCard } from "../settings/access-card.tsx";
@@ -22,7 +22,7 @@ function TeamPage() {
     <Answer of={asked} waiting={<Page key={id} id={id} />}>
       {(data) => {
         const team = data.teams.find((one) => one.id === id);
-        return team ? <Page key={id} id={id} team={team} data={data} /> : <Nothing action={<ButtonLink render={<Go to="/settings/people" />}>People</ButtonLink>}>This team is gone</Nothing>;
+        return team ? <Page key={id} id={id} team={team} data={data} /> : <Empty action={<ButtonLink render={<Go to="/settings/people" />}>People</ButtonLink>}>This team is gone</Empty>;
       }}
     </Answer>
   );
@@ -45,12 +45,12 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
   return (
     <Parts>
       {team && <PageName>{team.name}</PageName>}
-      <Head name={team?.name} under={team ? `Team, ${counted(team.people.length, "person", "people")}` : <Hole w={96} />}><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></Head>
+      <ObjectHeader kind="people" as="text" name={team?.name} actions={<><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}>{team ? counted(team.people.length, "person", "people") : <Hole w={56} />}</ObjectHeader>
       <AccessCard to={{ team: id }} held={team?.access} data={data} />
-      <Part title="People" count={team ? team.people.length : <Hole w={8} />} act={<Button onClick={() => setOpened("people")}>Add people</Button>}>
-        {n ? <Rows label="People of this team" size="face" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : <Nothing>{team ? "Nobody yet" : <Hole w={72} />}</Nothing>}
+      <Block kind="person" title="People" actions={<Button onClick={() => setOpened("people")}>Add people</Button>}>
+        {n ? <Rows label="People of this team" size="face" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : team ? <Empty>Nobody yet</Empty> : <EmptyToCome />}
         {member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>}
-      </Part>
+      </Block>
       {team && opened === "name" && <Rename team={team} onClose={close} />}
       {team && opened === "people" && <Members team={team} people={data.people} onClose={close} />}
       {team && <Confirm open={opened === "delete"} onOpenChange={(open) => { if (!open) close(); drop.reset(); }} title={`Delete ${team.name}?`} action="Delete" keep="Keep" working={drop.working} onConfirm={() => drop.run({ id }, () => go("/settings/people"))}>{drop.wrong || `${counted(team.people.length, "person loses", "people lose")} what this team gives. Their own access stays.`}</Confirm>}

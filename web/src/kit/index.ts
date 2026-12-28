@@ -1,7 +1,7 @@
 export { AGAINST, type Against } from "./against.ts";
 export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } from "./arrive.tsx";
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
-export { Card, Dots, Face, Head, Nothing, Opens, Part, Parts, Rows, Tools, Value, type Column } from "./cards.tsx";
+export { Card, Dots, Face, Head, Opens, Rows, Value, type Column } from "./cards.tsx";
 export { Chart, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, type Span as TimeSpan, type Values } from "./chart/index.ts";
 export { Chip } from "./chip.tsx";
 export { Chips } from "./chips.tsx";
@@ -40,7 +40,7 @@ export { sqlLines } from "./reading.ts";
 export { Segmented } from "./segmented.tsx";
 export { Select, type Option } from "./select.tsx";
 export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx";
-export { Bar, Block, Measure, ObjectHeader, Pad, Sheet, type BlockProps, type Span } from "./sheet.tsx";
+export { Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, type BlockProps, type Span } from "./sheet.tsx";
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
 export { Answer, Empty, EmptyToCome, Failed, None, Note, Room, StateBand, Unmatched, type Asked, type Why } from "./states.tsx";

@@ -55,11 +55,6 @@
   --k-data-6: light-dark(#0e7490, #7dd3fc);
   --k-data-7: light-dark(#9499a6, #525560);
   --k-data-8: var(--k-blue-dim);
-  /* What fills the disk, side by side. */
-  --k-kept-traces: var(--k-blue);
-  --k-kept-logs: var(--k-data-6);
-  --k-kept-metrics: var(--k-blue-dim);
-  --k-kept-totals: var(--k-data-7);
   /* The steps of a trace. The broken one is bad. */
   --k-step-code: var(--k-data-7);
   --k-step-database: var(--k-blue);

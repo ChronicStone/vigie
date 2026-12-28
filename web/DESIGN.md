@@ -43,7 +43,7 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 | **Console** | Queues, workers | Queues on the left, their work on the right, acts that say what came of them | Temporal, Trigger.dev |
 | **Canvas** | The map | From edge to edge | |
 | **Workbench** | Explore, an alert, a trigger, a chart of a dashboard | The question on top, in one order everywhere; the answer changes as you choose | Hex, Axiom |
-| **Form** | Settings | Parts one under the other, one control per row | Vercel, Linear |
+| **Form** | Settings | Blocks side by side, one control per row | Vercel, Linear |
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | --- | --- | --- | --- |
 | **Separate blocks, 12 px apart**, and as far from the side of the page. On a phone 8 | Each thing is seen whole at once, and the eye finds where it ends | `Sheet`, `Split`, `Parts`: `--k-between` | `kit-tokens`: a radius, a space. The rest by eye |
 | **No box in a box.** A chart, a table, a piece of code goes to the edges of its block, and the block cuts its corners | A second frame costs 40 px and says nothing | `Block`, and `Pad` for words alone | By eye |
-| **A header of 48 px, its buttons of 30 at 9 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`, `Tools`: `--k-around` | `kit-tokens`: only the steps |
+| **A header of 48 px, its buttons of 30 at 9 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`: `--k-around` | `kit-tokens`: only the steps |
 | **Tabs are cells of the header**, from its first pixel to its line, in the place of the icon and the name | They cut the block they are in, and nothing else | `Block tabs`, `Tabs` | By eye |
 | **The top of a page about one thing is one block**: its name and what can be done, its facts, then its pages as cells | What stays true on every page of it is over them, and the top bar only says where it is | `ObjectHeader` with `facts` and `tabs` |
 | **A list fills the window and scrolls inside its block**: its search, its tabs and the heads of its columns stay | One never loses what the figures are, nor the way to find | `Block list` with a `Table` | `places`: what slides |
@@ -72,7 +72,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | **One left edge and one right edge in a block** | The eye goes down one line. An edge 3 px off reads as a mistake | `--k-edge`, held by `Block`, `Table`, `Lines`, `Pairs`. A first cell under another keeps it too | `kit-tokens`: only the steps 1 2 4 8 12 16 20 24 |
 | **Air**, and no block that is empty for half its height | An empty half is the wrong block, or the wrong neighbour | `Sheet`: a row is as high as its highest block | By eye |
 | **One white button on a screen**, for the next move | Two of them are a question put to the reader | `Button kind="primary"` | `looks`: two main buttons |
-| **Settings is of the same material**: parts one under the other, a name and what it is set to | One comes to change one thing, not to watch, but it is the same tool | `Part`, `Card`, `Rows` | By eye |
+| **Settings is of the same material**: the same blocks on the same sheet, a name and what it is set to in each row. What is chosen holds at once, so no block has a Save | One comes to change one thing, not to watch, but it is the same tool | `Block`, `Parts span`, `Card`, `Rows` | By eye |
 | **A place without room is laid as on a phone**, whatever the window: a list beside a rail, figures beside a list | The window is wide and the column is not: two rows fell on one another, a note was cut | `Table` (tight), `Figures`, `Reached`: they ask the room they have | `looks` at 1100 and 768 |
 
 ## 4. Type
@@ -172,8 +172,8 @@ On light: the same hue, dark enough for 4.5 to 1.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| **One control per row**, always at the same place. A card holds one kind of row: values, a `Select` each; or things that open, their state in a word and an arrow | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value` | By eye |
-| On, off, test, edit, remove are inside what opens; adding is in the title of the part | A row says what it is, and its page does the rest | `Opens`, `Part` | By eye |
+| **One control per row**, always at the same place. A row is a value with its control, or a thing that opens with its state in a word. What fills up has its bar under it: `Value fill` | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value` | By eye |
+| On, off, test, edit, remove are inside what opens; adding is in the header of the block | A row says what it is, and its page does the rest | `Opens`, `Block actions` | By eye |
 | A list, or several lists in one block, are cut by `Tabs` in its header, a view in a bar by `Segmented` | Two looks for two things, and never two for one | `Tabs`, `Segmented` | `kit-only`: raw |
 | A limit is set where it is seen, an order by hand | A number in a field does not say how often it would have fired | `Chart limit.onMove`, `Order` | `kit-things.e2e` |
 | **A question is one line of cells**: "Show: Requests", "Only: All", "Split by: Route". A cell opens what sets it | It is read as the sentence it is, over the drawing that answers it | `Question`, `Asks`, `QuestionPart` | `kit-things.e2e` |
@@ -252,7 +252,7 @@ One word per thing, the same in the menu, the address, the code, the command lin
 | --- | --- | --- | --- |
 | One word per thing | Process, flow and funnel were one thing with three names, and three pages | `test/unit/words.ts` | `words.test` reads every string |
 | Figures, lengths, dates and "one or many" are written one way | "41.3%" and "41 %" on one screen are two sources | `lib/say.ts` | `say.test`. `kit-only`: format, plural |
-| An empty place says what would be there, and gives the line to copy | A bare "No data" is the first thing a newcomer sees | `Empty`, `Nothing`, `None` | `little-to-say.e2e` |
+| An empty place says what would be there, and gives the line to copy | A bare "No data" is the first thing a newcomer sees | `Empty`, `None` | `little-to-say.e2e` |
 | **What is empty, or did not come, is one line**: the state in two or three words, one fact that is still true, the way out at the end. Alone on a page it is a block of its own, in a block it is its header | A sentence in the middle of nothing is a hole in the page, and three of them side by side are three holes | `StateBand`, `Empty`, `None`, `InTrouble` | `little-to-say.e2e`: at the top of the page, one line, nothing over it |
 | What is said is what is missing first: "No site connected", never "No visit yet" when there is no site | Counting the visits of a site that was never connected means nothing | `notConnected` | `little-to-say.e2e` |
 | A search that finds nothing says it in the list, and all around it stays | It comes and goes while somebody types | `Unmatched` | `little-to-say.e2e` |

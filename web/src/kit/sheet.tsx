@@ -21,6 +21,11 @@ export function Sheet({ children }: { children: ReactNode }) {
   return <div className={css.sheet}>{children}</div>;
 }
 
+/** Blocks one under the other, each as high as what it says: a page of Settings, or with a `span` one side of a sheet. */
+export function Parts({ span, children }: { span?: Span; children: ReactNode }) {
+  return <div className={css.parts} data-span={span}>{children}</div>;
+}
+
 const Aside = createContext<HTMLElement | null>(null);
 /** The right side of the header, where a chart puts its legend. null outside a block. */
 export const useBlockAside = () => use(Aside);

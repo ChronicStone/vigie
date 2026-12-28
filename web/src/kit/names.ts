@@ -170,8 +170,8 @@ export function readName(text: string, of?: NameOf): Piece[] | null {
   if (operation) return joined([{ text: operation, ink: "sql-keyword" }, { text: space }, { text: table, ink: "sql-table" }]);
   const [, command = "", then = "", key = ""] = CACHED.exec(text) || (of === "cache" && ASKS.exec(text)) || [];
   if (command && (of === "cache" || (key.includes(":") && !/:\d+$/.test(key)))) return joined([{ text: command, ink: "cache-command" }, { text: then }, ...readKey(key)]);
-  // What a company answered, and how it calls it: `429 THROTTLED`.
-  const [, answered = "", apart = "", why = ""] = /^([1-5]\d\d)( )([A-Z][A-Z\d_]+)$/.exec(text) ?? [];
+  // What a company answered, and how it calls it: `429 THROTTLED`. `550 KB` is a size.
+  const [, answered = "", apart = "", why = ""] = /^([1-5]\d\d)( )(?![KMGT]B$)([A-Z][A-Z\d_]+)$/.exec(text) ?? [];
   if (answered) return [{ text: answered, ink: statusInk(answered) }, { text: apart }, { text: why, ink: "job-name" }];
   // A line of .env, as a shell reads it.
   const [, variable = "", held = ""] = /^([A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(=.*)$/.exec(text) ?? [];

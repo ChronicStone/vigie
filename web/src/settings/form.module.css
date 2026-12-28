@@ -37,16 +37,13 @@
 @media (hover: hover) { .link:hover { color: var(--k-text); text-decoration: underline; text-underline-offset: 3px; } }
 .more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
-.find { min-width: 0; }
-.team { flex: 0 1 auto; min-width: 130px; }
-.team button { width: 100%; }
-@media (max-width: 600px) { .find { flex: 1 1 100%; } .team { flex: 1; } }
+.late { color: var(--k-warn-ink); }
 .bad { color: var(--k-bad-ink); }
 .lit { color: var(--k-text); }
 .strong { color: var(--k-text); font-weight: var(--k-weight-strong); }
 .asks { color: var(--k-blue-ink); }
 /* What a column says where there is room for it. */
-.onPhone { display: none; color: var(--k-bad-ink); font-style: normal; }
+.onPhone { display: none; color: var(--k-warn-ink); font-style: normal; }
 @container card (max-width: 480px) { .onPhone { display: block; } }
 
 .checks { display: grid; }
@@ -71,7 +68,7 @@
 .quiet { color: var(--k-muted); }
 .wrongly { margin-left: 8px; color: var(--k-muted); font-style: normal; }
 .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.who > svg { flex: none; }
+.who > svg { flex: none; color: var(--k-muted); }
 
 /* A few lines to paste, on the ground of what is read. */
 .shown > .code { display: block; padding: 0; overflow: hidden; }

@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { rolesPageFn } from "../fns/settings.ts";
-import { Answer, Button, Card, Opens, Part, Parts, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Card, Opens, Parts, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { NewRole } from "../settings/role-dialogs.tsx";
@@ -24,9 +24,9 @@ function RolesPage() {
   const { n } = usePlan("roles", asked.data && { n: asked.data.roles.length }, { n: 6 });
   const page = (data?: Roles) => (
     <Parts>
-      <Part title="Roles" act={<Button onClick={() => setAdds(true)}>Add a role</Button>}>
+      <Block kind="roles" title="Roles" actions={<Button onClick={() => setAdds(true)}>Add a role</Button>}>
         {!data ? <CardToCome n={n} mark={null} side={44} state={64} /> : <Card>{data.roles.map((role) => <Opens key={role.id} name={role.name} side={`${role.permissions.length} of ${data.rights.length} rights`} state={heldBy(role)} render={<Go to={`/settings/roles/${role.id}`} />} />)}</Card>}
-      </Part>
+      </Block>
       {data && adds && <NewRole data={data} onClose={() => setAdds(false)} onMade={(id) => go(`/settings/roles/${id}`)} />}
     </Parts>
   );

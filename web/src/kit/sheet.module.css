@@ -1,15 +1,17 @@
 .sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--k-between); }
 
+.parts { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
+
 /* ---- Block ---- */
 /* Everything in it goes to its edges, so it is what cuts the corners. */
 .block { position: relative; display: flex; flex: none; flex-direction: column; grid-column: 1 / -1; min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
-.block[data-span="3"] { grid-column: span 3; }
-.block[data-span="4"] { grid-column: span 4; }
-.block[data-span="5"] { grid-column: span 5; }
-.block[data-span="6"] { grid-column: span 6; }
-.block[data-span="7"] { grid-column: span 7; }
-.block[data-span="8"] { grid-column: span 8; }
-.block[data-span="9"] { grid-column: span 9; }
+:is(.block, .parts)[data-span="3"] { grid-column: span 3; }
+:is(.block, .parts)[data-span="4"] { grid-column: span 4; }
+:is(.block, .parts)[data-span="5"] { grid-column: span 5; }
+:is(.block, .parts)[data-span="6"] { grid-column: span 6; }
+:is(.block, .parts)[data-span="7"] { grid-column: span 7; }
+:is(.block, .parts)[data-span="8"] { grid-column: span 8; }
+:is(.block, .parts)[data-span="9"] { grid-column: span 9; }
 /* A list: its bar opens it, its rows scroll under their names, and it takes the height there is. */
 .block[data-list] { flex: 1; min-height: 0; }
 .block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
@@ -105,8 +107,8 @@
 .grip { display: flex; flex: none; justify-content: flex-end; padding: 4px 8px; }
 
 @media (max-width: 1180px) {
-  .block[data-span="3"] { grid-column: span 6; }
-  .block:is([data-span="4"], [data-span="5"], [data-span="7"], [data-span="8"], [data-span="9"]) { grid-column: 1 / -1; }
+  :is(.block, .parts)[data-span="3"] { grid-column: span 6; }
+  :is(.block, .parts):is([data-span="4"], [data-span="5"], [data-span="7"], [data-span="8"], [data-span="9"]) { grid-column: 1 / -1; }
 }
 /* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
 @media (min-width: 861px) and (max-width: 1180px) {
@@ -119,10 +121,10 @@
   .handle { display: none; }
 }
 @media (max-width: 860px) {
-  .block[data-span="6"] { grid-column: 1 / -1; }
+  :is(.block, .parts)[data-span="6"] { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
-  .block[data-span] { grid-column: 1 / -1; }
+  :is(.block, .parts)[data-span] { grid-column: 1 / -1; }
   .block[data-first] { order: -1; }
   /* What does not fit beside the name goes under it. */
   .head:has(> .actions) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
@@ -151,11 +153,10 @@
   .object .actions:has(> .owner) { flex-wrap: wrap; row-gap: 12px; }
   .owner { flex: 1 0 100%; padding: 0; white-space: nowrap; }
   .bar { padding-block: var(--k-around); }
-  .bar > :first-child:has(input:not([type="radio"])) { flex: 1 1 100%; max-width: none; }
-  .bar > * { max-width: 100%; }
-  /* A list and a choice take a row each, what goes at its end shares the last one. Chips and words stand side by side. */
-  .bar > :is([role="radiogroup"], div:has(> [role="combobox"])) { flex: 1 1 100%; }
-  .bar .actions { flex: 1 1 100%; }
+  /* The search, a filter and what is done share one row. What has no room there fills the next one. A choice laid out takes its own. */
+  .bar > * { flex: 1 1 auto; max-width: 100%; }
+  .bar > :first-child:has(input:not([type="radio"])) { flex: 999 1 120px; max-width: none; }
+  .bar > [role="radiogroup"] { flex: 1 1 100%; }
   .bar .actions > :is([role="radiogroup"], button, a, div:has(> [role="combobox"])):not([data-square]) { flex: 1 1 auto; }
   .bar [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .footer > :is(button, a, [data-hole="control"]) { flex: 1 1 40%; }

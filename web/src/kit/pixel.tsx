@@ -64,7 +64,5 @@ export function PixelIcon({ kind, size = 14.4, plain = false, head = false, bad 
 const small = { "aria-hidden": true, fill: "currentColor", style: { flex: "none" } } as const;
 /** It opens a list. */
 export const PixelCaret = () => <svg {...small} width="8" height="5" viewBox="0 0 8 5"><path d="M0 0h2v1H0zM6 0h2v1H6zM1 1h2v1H1zM5 1h2v1H5zM2 2h4v1H2zM3 3h2v1H3z" /></svg>;
-/** It opens the thing itself. */
-export const PixelArrow = () => <svg {...small} width="6" height="10" viewBox="0 0 5 8"><path d="M0 0h1v1h1v1h1v1h1v2H3v1H2v1H1v1H0V6h1V5h1V3H1V2H0z" /></svg>;
 export const PixelMore = () => <svg {...small} width="14" height="3" viewBox="0 0 14 3"><path d="M0 0h3v3H0zM5.5 0h3v3h-3zM11 0h3v3h-3z" /></svg>;
 export const PixelCross = ({ size = 13.5 }: { size?: number }) => <svg {...small} width={size} height={size} viewBox="0 0 9 9"><path d="M0 0h1v1h1v1h1v1h1v1h1V3h1V2h1V1h1V0h1v1H8v1H7v1H6v1H5v1h1v1h1v1h1v1h1v1H8V8H7V7H6V6H5V5H4v1H3v1H2v1H1v1H0V8h1V7h1V6h1V5h1V4H3V3H2V2H1V1H0z" /></svg>;

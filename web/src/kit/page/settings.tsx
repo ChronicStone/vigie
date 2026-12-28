@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Button, Card, Chips, Dots, Editor, Face, Field, Head, Hole, Line, Lines, MenuItem, Nothing, Opens, Pad, Part, Parts, PixelIcon, Rows, Segmented, Select, Sheet, Switch, Tag, Tools, Value, type Column } from "../index.ts";
+import { Bar, Block, Button, Card, Chips, Dots, Editor, Empty, Face, Field, Head, Hole, Line, Lines, MenuItem, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Sheet, Switch, Value, type Column } from "../index.ts";
 
 type Person = { id: string; name: string; address: string; role: string; seen: string; isNew?: boolean };
 const PEOPLE: Person[] = [
@@ -28,10 +28,11 @@ export function Settings() {
   return (
     <>
       <Parts>
-        <Part title="People" tools={<Tools end={<Button kind="primary">Invite</Button>}><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /><Field label="Find a person" hideLabel icon="search" placeholder="Find a person" /></Tools>}>
-          {shown === "none" ? <Nothing action={<Button>Invite</Button>}>Nobody else yet</Nothing> : <Rows label="People" columns={COLUMNS} rows={waits ? undefined : PEOPLE} rowId={({ id }) => id} open={() => <button type="button" />} asks={({ isNew }) => Boolean(isNew)} size="face" />}
-        </Part>
-        <Part title="Sign in" count={3} side="for everyone" act={<Button>Add one</Button>}>
+        <Block list title="People">
+          <Bar end={<Button kind="primary">Invite</Button>}><Field label="Find a person" hideLabel icon="search" placeholder="Find a person" /><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /></Bar>
+          {shown === "none" ? <Empty kind="people" action={<Button>Invite</Button>}>Nobody else yet</Empty> : <Rows label="People" columns={COLUMNS} rows={waits ? undefined : PEOPLE} rowId={({ id }) => id} open={() => () => {}} asks={({ isNew }) => Boolean(isNew)} size="face" />}
+        </Block>
+        <Block kind="lock" title="Sign in" actions={<Button>Add one</Button>}>
           <Card>
             <Value name={waits ? <Hole w={120} /> : "New people are"} side="until somebody says another"><Select label="Role" hideLabel options={ROLES} value={role} onChange={setRole} /></Value>
             <Value name="Tell the owners when somebody signs in from a place where nobody was before"><Switch hideLabel on={on} onChange={setOn}>Tell the owners</Switch></Value>
@@ -41,11 +42,15 @@ export function Settings() {
             <Opens mark={<PixelIcon kind="key" plain />} name={waits ? undefined : "Directory of Manufacture d'instruments de précision"} state="Refused since 24 Dec" tone="bad" />
             <Opens time="14:32" name={waits ? undefined : "Inès Rochebrune changed the role of Yuna Park"} state="Owner" />
           </Card>
-        </Part>
-        <Part title="Keys"><Nothing action={<Button>New key</Button>}>No key yet</Nothing></Part>
+        </Block>
+        <Block kind="key" title="Keys"><Empty kind="key" action={<Button>New key</Button>}>No key yet</Empty></Block>
+        <Block kind="clock" title="Kept"><Card>
+          <Value name="Traces" side="17.3 MB a day" fill={waits ? { tone: 1 } : { value: 609, of: 609, tone: 1, now: "609 MB now", whole: "609 MB when full" }}><Select label="Kept for" hideLabel options={[{ value: "30", label: "30 days" }]} value="30" onChange={() => {}} /></Value>
+          <Value name="Totals" side="3.3 MB a day" fill={waits ? { tone: 7 } : { value: 148, of: 1331, tone: 7, now: "148 MB now", whole: "1.3 GB when full" }}><Select label="Kept for" hideLabel options={[{ value: "400", label: "400 days" }]} value="400" onChange={() => {}} /></Value>
+        </Card></Block>
       </Parts>
       <Sheet>
-        <Block span={4} title="Somebody"><Pad><Head face name={waits ? undefined : PEOPLE[1]!.name} under={PEOPLE[1]!.address}><Tag tone="quiet">Owner</Tag></Head></Pad></Block>
+        <Parts span={4}><Head name={waits ? undefined : PEOPLE[1]!.name} under={PEOPLE[1]!.address} actions={<Button>Rename</Button>}><Card><Value name="Role"><b>Owner</b></Value></Card></Head></Parts>
         <Block span={4} kind="queue" title="Queues">
           <Lines headed={{ tone: "bad", count: 2, note: "worst 41 min" }} label="Blocked"><Line name="receipts.email" figure="14" bad onPress={() => {}} /><Line name="tallio.customer.sync" figure="2" bad onPress={() => {}} isOn /></Lines>
           <Lines headed={{ tone: "new", count: 11 }} label="Active"><Line name="paynest.payment.ingest" figure="170 ms" onPress={() => {}} /></Lines>

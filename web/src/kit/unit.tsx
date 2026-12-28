@@ -11,9 +11,10 @@ export const withUnit = (value: ReactNode, unit?: string): ReactNode => (unit ? 
 
 /** "25 Dec" is a day, not a figure. */
 const DAY = /[ \u00a0](?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\b/;
-const AMOUNT = /^[<>~+\u2212×-]?\d[\d.,]*(?:[%KMBT](?![\p{L}]))?×?(?:[ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*)?(?:[ \u00a0]\d[\d.,]*[ \u00a0]\p{L}+)*(?:[ \u00a0]ago)?)?$/u;
+const AMOUNT = /^[<>~+\u2212×-]?\d[\d.,]*(?:[%KMBT](?![\p{L}]))?×?(?:[ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*){0,2}(?:[ \u00a0]\d[\d.,]*[ \u00a0]\p{L}+)*(?:[ \u00a0]ago)?)?$/u;
 /** Its numbers, and at every second place its words. null: it is no amount. */
 const partsOf = (text: string) => (!AMOUNT.test(text) || DAY.test(text) || !/\p{L}{2}|[ \u00a0]\p{L}/u.test(text) ? null : text.split(/([ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*)*)/u));
+export const isAmount = (text: string) => partsOf(text) !== null;
 /** A figure written with its unit, "1 min 35 s", "4 h ago": the numbers are read, the words step back. Anything else is left as it is. */
 export function Amount({ children }: { children: string }) {
   return partsOf(children)?.map((part, i) => (i % 2 ? <span key={i} className={css.unit}>{part}</span> : part)) ?? children;

@@ -4,7 +4,7 @@ import type { AgentRow } from "@server/api/agents-page.ts";
 import type { Approval } from "@server/state/approvals.ts";
 import { approvalsWaitingFn } from "../fns/approvals.ts";
 import { agentsPageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Card, Face, Hole, Nothing, Part, Parts, PixelIcon, Rows, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Card, Empty, EmptyToCome, Face, Hole, Parts, PixelIcon, Rows, usePlan, type Column } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { Go } from "../lib/go.tsx";
@@ -48,9 +48,9 @@ function Page({ data }: { data: Agents | undefined }) {
   return (
     <Parts>
       <Waiting projects={projects} />
-      <Part title="Agents" act={plan.canConnect && <Button onClick={() => step({ connect: true })}>Connect an agent</Button>}>
-        {(agents ?? plan).length ? <Rows label="Connected agents" columns={columns} rows={agents} waiting={plan.length} rowId={({ id }) => id} open={({ id }) => <button type="button" onClick={() => step({ agent: id })} />} /> : <Nothing>{!agents ? <Hole w={152} /> : canConnect ? "No agent is connected" : why}</Nothing>}
-      </Part>
+      <Block kind="agent" title="Agents" actions={plan.canConnect && <Button onClick={() => step({ connect: true })}>Connect an agent</Button>}>
+        {(agents ?? plan).length ? <Rows label="Connected agents" columns={columns} rows={agents} waiting={plan.length} rowId={({ id }) => id} open={({ id }) => () => step({ agent: id })} /> : !agents ? <EmptyToCome /> : <Empty>{canConnect ? "No agent is connected" : why}</Empty>}
+      </Block>
       <Started />
       {here && <AgentDialog agent={here} where={whereOf(here, projects)} onClose={() => step({ agent: undefined })} />}
       {data && connect && canConnect && <ConnectAgent url={data.url} onClose={() => step({ connect: undefined })} />}
@@ -63,7 +63,7 @@ function Started() {
   const { isMine, started } = useStarted();
   const { n } = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 });
   if (!isMine) return null;
-  return <Part title="Started by Vigie" act={<ButtonLink render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>}>{!started ? <CardToCome n={n} mark={MARK} side={40} state={64} /> : started.length ? <Card>{started.map(startedRow)}</Card> : <Nothing>Vigie starts no agent</Nothing>}</Part>;
+  return <Block kind="antenna" title="Started by Vigie" actions={<ButtonLink render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>}>{!started ? <CardToCome n={n} mark={MARK} side={40} state={64} /> : started.length ? <Card>{started.map(startedRow)}</Card> : <Empty>Vigie starts no agent</Empty>}</Block>;
 }
 
 /** What this person's own agents want to change, and may not without a yes. */
@@ -77,7 +77,7 @@ function Waiting({ projects }: { projects: readonly Project[] }) {
     { head: "Left", width: "96px", slim: false, cell: ({ expires }) => `${left(expires)} left` },
     { head: "Answer", isBare: true, width: "76px", align: "end", cell: ({ id }) => <ButtonLink render={<Go to={`/approvals/${id}`} />}>Answer</ButtonLink>, waits: <Hole w="100%" as="control" /> },
   ];
-  return <Part title="Waiting for an answer" count={data ? n : <Hole w={8} />}><Rows label="Waiting for an answer" bare size="face" columns={columns} rows={data} rowId={({ id }) => id} asks={() => true} open={({ id }) => <Go to={`/approvals/${id}`} />} /></Part>;
+  return <Block kind="message" title="Waiting for an answer" meta={data ? n : <Hole w={8} />}><Rows label="Waiting for an answer" bare size="face" columns={columns} rows={data} rowId={({ id }) => id} asks={() => true} open={({ id }) => <Go to={`/approvals/${id}`} />} /></Block>;
 }
 
 const labelOf = (projects: readonly Project[], project: string, environment: string) => projects.find(({ id }) => id === project)?.environments.find(({ key }) => key === environment)?.label ?? environment;

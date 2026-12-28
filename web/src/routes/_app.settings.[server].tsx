@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Card, Chart, ChartGroup, Hole, Ident, Meter, Opens, Part, Parts, Rows, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Card, Chart, ChartGroup, Hole, Ident, Meter, Opens, Parts, Rows, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { count, rate, size } from "../lib/say.ts";
 import { Facts, Give, ReadDialog } from "../settings/form.tsx";
@@ -30,7 +30,7 @@ const planOf = ({ store, room, backup, broken, waiting, refused, lastEventAt }: 
 });
 function Page({ data }: { data?: Server }) {
   const { toFix, isBackedUp, ...plan } = usePlan("server", data && planOf(data), FIRST);
-  return <Parts>{toFix.length > 0 && (data ? <ToFix data={data} /> : <Part title="To fix"><Card>{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></Part>)}<Events data={data} {...plan} />{plan.refused && <Refused rows={data?.refused} />}<Room data={data} /><Running data={data} />{isBackedUp && <Backup data={data} />}</Parts>;
+  return <Parts>{toFix.length > 0 && (data ? <ToFix data={data} /> : <Block kind="alert" title="To fix"><Card>{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></Block>)}<Events data={data} {...plan} />{plan.refused && <Refused rows={data?.refused} />}<Room data={data} /><Running data={data} />{isBackedUp && <Backup data={data} />}</Parts>;
 }
 
 const PLACES: Record<Server["broken"]["secrets"][number]["kind"], { side: string; to: string }> = {
@@ -50,7 +50,7 @@ function ToFix({ data }: { data: Server }) {
   return (
     // The line above every page says the same of the store: here is enough.
     <div data-away={store !== "there" || undefined}>
-      <Part title="To fix">
+      <Block kind="alert" title="To fix">
         <Card>
           {store !== "there" && <Opens name="ClickHouse" state={store === "away" ? "Does not answer" : "Busy"} tone="bad" onOpen={() => setOpened("store")} />}
           {disk && <Opens name={DISKS.vigie} state={`${Math.floor((disk.size.used / disk.size.of) * 100)}% full`} tone="bad" onOpen={() => setOpened("disk")} />}
@@ -69,7 +69,7 @@ function ToFix({ data }: { data: Server }) {
             {mode === "local" ? <Give label="Start it again">vigie up</Give> : <><Give label="What it says">docker compose -f deploy/compose.yml logs --tail 50 clickhouse</Give><Give label="Start it again">docker compose -f deploy/compose.yml restart clickhouse</Give></>}
           </ReadDialog>
         )}
-      </Part>
+      </Block>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean;
   // Away, with nothing sent since: there is nothing to say of them.
   if (data && !waiting && !arrived) return null;
   return (
-    <Part title="Events">
+    <Block kind="chart" title="Events">
       <Card>
         {!data && isFilling && <div className={css.disk}><p><Hole w={168} /></p>{METER}</div>}
         {waiting && (
@@ -102,7 +102,7 @@ function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean;
           </>
         )}
       </Card>
-    </Part>
+    </Block>
   );
 }
 
@@ -117,7 +117,7 @@ const REFUSED: Column<Refusal>[] = [
 ];
 /** What ClickHouse will never take. The events themselves are in that file, on the server. */
 function Refused({ rows }: { rows: Refusal[] | undefined }) {
-  return <Part title="Refused" side="refused.ndjson"><Rows label="Refused by ClickHouse" columns={REFUSED} rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} /></Part>;
+  return <Block kind="issue" title="Refused" meta="refused.ndjson"><Rows label="Refused by ClickHouse" columns={REFUSED} rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} /></Block>;
 }
 
 type Size = { used: number; of: number };
@@ -137,7 +137,7 @@ const ROOM: Column<Place>[] = [
   { head: "Now", width: "170px", mid: "136px", align: "end", cell: (one) => <span className={css.now}><span className={one.tight ? form.bad : form.lit}>{size(one.size.used)}</span>{` of ${size(one.size.of)}`}</span> },
 ];
 function Room({ data }: { data?: Server }) {
-  return <Part title="Room"><Rows label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} /></Part>;
+  return <Block kind="database" title="Room"><Rows label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} /></Block>;
 }
 
 type Program = { name: string; version: string; since: number };
@@ -148,7 +148,7 @@ const RUNNING: Column<Program>[] = [
 ];
 function Running({ data }: { data?: Server }) {
   const rows = data && [{ name: "Vigie", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", ...data.runs.store }] : [])];
-  return <Part title="Running"><Rows label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></Part>;
+  return <Block kind="run" title="Running"><Rows label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></Block>;
 }
 
 const BACKED_UP = "Accounts, alerts, settings";
@@ -156,10 +156,10 @@ const COMMAND = { local: "vigie backup", server: "docker compose -f deploy/compo
 function Backup({ data }: { data?: Server }) {
   const [opened, setOpened] = useState(false);
   return (
-    <Part title="Backup">
+    <Block kind="lock" title="Backup">
       <Card><Opens name={BACKED_UP} state={data && (data.backup.last === null ? "None yet" : seen(data.backup.last))} onOpen={() => data && setOpened(true)} /></Card>
       {opened && data && <BackupDialog data={data} onClose={() => setOpened(false)} />}
-    </Part>
+    </Block>
   );
 }
 function BackupDialog({ data: { backup: { last, folder }, mode }, onClose }: { data: Server; onClose: () => void }) {

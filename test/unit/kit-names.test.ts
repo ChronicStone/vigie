@@ -73,6 +73,8 @@ describe("the others", () => {
     ["CARD_DECLINED: 'insufficient_funds' from api.paynest.example", undefined, "CARD_DECLINED<error>|: <code-mark>|'insufficient_funds'<code-string>| from |api.<host-part>|paynest.example<host-name>"],
     ["request to https://hooks.tallio.example/v3 failed", "error", "request to |https://hooks.<host-part>|tallio.example<host-name>|/<path-part>|v3<path-name>| failed"],
     ["429 POSTWING_THROTTLED", undefined, "429<status-refused>| |POSTWING_THROTTLED<job-name>"],
+    // A size, not a status and its reason.
+    ["282 KB", undefined, null],
     ["version:1ed5c2dc route:/v1/orders/:id", undefined, "version:1ed5c2dc route:|/v1/orders/<path-part>|:id<path-param>"],
     ["Total of total_cents, by customerId", undefined, "Total of |total_cents<job-name>|, by |customerId<job-name>"],
     ["SELECT cart_line", "sql", "select from<sql-keyword>| |cart_line<sql-table>"],
