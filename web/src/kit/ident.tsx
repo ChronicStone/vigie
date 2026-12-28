@@ -38,6 +38,13 @@ export function Read({ as, marks, wraps, children }: { /** Its place has two lin
   return <span className={css.read} {...face(pieces)}>{parts}{inked(rest)}</span>;
 }
 
+/** The name of a field that was recorded, beside its value or over a column of them: grey and in mono, so that the value is what is read. */
+export const FieldName = ({ children }: { children: string }) => <span data-field="" className={css.field}>{children}</span>;
+/** `vitals.ttfb`, `requestId`: no title that somebody wrote is one word with a dot or a capital in it. */
+const FIELD = /^[a-z][a-z\d]*(?:[._][\w-]+|[A-Z]\w*)+$/;
+/** The head of a column: words, or the field it holds. */
+export const headIn = (said: string): ReactNode => (FIELD.test(said) ? <FieldName>{said}</FieldName> : said);
+
 /** What a piece of the kit was given to show. Text that is a name of code is read as one, words and drawings stay as they are: so no page has to think of it. */
 export const nameIn = (shown: ReactNode, as?: NameOf): ReactNode => (typeof shown === "string" ? <Read key="name" as={as}>{shown}</Read> : shown);
 

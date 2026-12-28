@@ -34,7 +34,7 @@ export { Lives } from "./lives.tsx";
 export { Sketch, type SketchAxis, type SketchOf } from "./sketch.tsx";
 export { Figures, toCome, type Figure, type FigureToCome, type Reading } from "./figures.tsx";
 export { FormDialog } from "./form-dialog.tsx";
-export { Ends, Ident, nameWidth, Read, Recorded } from "./ident.tsx";
+export { asField, Ends, Ident, nameWidth, Read, Recorded } from "./ident.tsx";
 export { Icon, type IconName } from "./icon.tsx";
 export { Kbd } from "./kbd.tsx";
 export { Cells, HourMap, MonthDates, type CellOf, type DayOf } from "./cells.tsx";

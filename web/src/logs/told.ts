@@ -23,7 +23,7 @@ export function factsOf({ kind, taskKind, status, duration, t, method, route, at
     status > 0 && { label: "Status", value: String(status), as: "status" as const, note: ANSWERS[status], field: ["status", String(status)] as const },
     duration > 0 && { label: "Took", value: say.length(duration), note: usual === null ? undefined : `usually ${say.length(usual)}`, tone: usual !== null && isFar(duration, usual) ? ("warn" as const) : undefined },
     isJob && tried && { label: "Try", value: tried, note: next > t ? `next ${say.clock(next)}` : undefined, field: ["task.attempt", tried] as const },
-    !isJob && who && { label: who.field === "user.id" ? "Person" : "Customer", value: who.name, field: [who.field, who.id] as const },
+    !isJob && who && { label: who.field === "user.id" ? "Person" : "Customer", value: who.name, as: who.name === who.id ? ("name" as const) : undefined, field: [who.field, who.id] as const },
     same && { label: SAME[same.as], value: say.count(same.n), note: same.as === "error" ? `since ${say.day(same.since)}` : `in ${same.hours < 24 ? say.times(same.hours, "hour") : say.times(same.hours / 24, "day")}` },
   ].filter((fact) => Boolean(fact)).slice(0, 4) as Fact[];
 }

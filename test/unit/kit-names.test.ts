@@ -4,7 +4,7 @@ import { kept, readerOf } from "../../web/src/kit/highlighter.ts";
 import { asOf, cutAt, langOf, readName, said, statusInk, type NameOf } from "../../web/src/kit/names.ts";
 import { endOf } from "../../web/src/kit/ident.tsx";
 import { shapeOf } from "../../web/src/kit/name.tsx";
-import { readLog, readSearch } from "../../web/src/kit/log.ts";
+import { readLog, readSearch, readShape } from "../../web/src/kit/log.ts";
 import { readStatement, written, type Piece } from "../../web/src/kit/reading.ts";
 
 /** `POST writes|/v1/orders/ quiet|:id varies|/checkout lit` */
@@ -154,6 +154,17 @@ test("no character is added or lost, wherever it is cut", () => {
     for (let at = 0; at <= text.length; at++) expect(cutAt(pieces, at).map((side) => side.map((piece) => piece.text).join(""))).toEqual([text.slice(0, at), text.slice(at)]);
   }
 });
+
+describe("what many lines have in common is read as the lines themselves, and its blanks by their names", () => {
+  test.each([
+    ["mail.<id> failed", "mail<job-family>|.<job-mark>|id<log-varies>| failed"],
+    ["dropped in v7.<n>", "dropped in |v7.<release-version>|n<log-varies>"],
+    ["GET /v1/orders/<id> in <num> ms", "GET<http-get>| |/v1/orders/<path-part>|id<log-varies>| in |num<log-varies>| ms"],
+    ["<any> paid by {who}", "*<log-varies>| paid by |who<log-varies>"],
+    ["no blank here", "no blank here"],
+  ])("%s", (shape, wanted) => expect(told(readShape(shape))).toBe(wanted));
+});
+test("a file in a sentence is a name", () => expect(told(readName("Changed in src/main.ts")!)).toBe("Changed in |src/<code-comment>|main.ts<code-file>"));
 
 test("a log line reads its route as a list does", () => expect(told(readLog("POST /v1/orders/:id/pay 402"))).toStartWith("POST<http-post>| |/v1/orders/<path-part>|:id<path-param>|/pay<path-name>| |402<status-refused>"));
 

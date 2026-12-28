@@ -6,6 +6,7 @@ import { breaking, CodeLine } from "./code.tsx";
 import css from "./field-row.module.css";
 import { GroupBand } from "./group.tsx";
 import { Read } from "./ident.tsx";
+import { methodInk } from "./names.ts";
 import { useOneStop } from "./stop.ts";
 
 /** What can be done with one value. */
@@ -41,7 +42,7 @@ export function FieldRows({ groups, folded, onFold, ...deeds }: { groups: readon
 }
 export const FieldRowsToCome = ({ groups }: { groups: readonly { name: string; of: readonly string[] }[] }) => (
   <div data-piece="fields" className={css.fields} aria-busy="true">
-    {groups.map(({ name, of }) => <section key={name}><GroupBand name={name} isOpen onPress={() => {}} /><ul>{of.map((one, i) => <li key={one} className={css.row}><span className={css.name}>{one}</span><span className={css.value}><Hole w={64 + ((i * 37) % 90)} /></span></li>)}</ul></section>)}
+    {groups.map(({ name, of }) => <section key={name}><GroupBand name={name} isOpen onPress={() => {}} /><ul>{of.map((one, i) => <li key={one} className={css.row}><span className={css.name} data-field="">{one}</span><span className={css.value}><Hole w={64 + ((i * 37) % 90)} /></span></li>)}</ul></section>)}
   </div>
 );
 
@@ -58,7 +59,7 @@ function FieldRow({ name, value, usually, onOnly, onWithout, onCopy, pageOf, isO
       onPointerEnter={({ pointerType }) => pointerType === "mouse" && setPointed(true)} onPointerLeave={({ pointerType, currentTarget }) => pointerType === "mouse" && !currentTarget.contains(document.activeElement) && setPointed(false)}
       onFocus={() => setPointed(true)} onBlur={({ relatedTarget, currentTarget }: FocusEvent<HTMLLIElement>) => !currentTarget.contains(relatedTarget) && setPointed(false)}
       onClick={({ target, currentTarget }) => (target === currentTarget || (target as HTMLElement).className === css.name) && setPointed(true)}>
-      <span className={css.name} title={name}>{name}</span>
+      <span className={css.name} data-field="" title={name}>{name}</span>
       <span className={css.value}>
         <button ref={says} type="button" data-press="" data-whole={isWhole || undefined} aria-pressed={isOn(name, value)} onClick={() => onOnly(name, value)}>{writtenAs(name, value)}</button>
         {usually !== undefined && <small>usually {usually}</small>}
@@ -81,14 +82,19 @@ const STATUS = /^(?:http\.)?(?:response\.)?status(?:_code|Code)?$/;
 const WHEN = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)$/;
 /** An id, a code or a year is no amount, though it is made of figures. */
 const NO_AMOUNT = /(?:id|code|status|port|pid|year|version|number|phone|zip|key|began|at)$/i;
-/** A statement, a payload and a route keep their inks, and so does what went wrong. Any other value is white. */
+/** A method, a route, an address, and a release that says so itself. */
+const NAME = /^(?:[A-Z]{3,7} )?\/[\w:./*-]*$|^https?:\/\/\S+$|^v?\d+\.\d+\.\d+(?:[-+]\S+)?$/;
+/** The release of the app, and not that of a browser, `162.0`, which stays white. */
+const RELEASE = /^(?:(?:service|app|deployment)\.)?(?:version|release)$/;
+/** A statement, a payload and what is read at a glance keep their inks, a method, a route, an address, an answer, a release, and so does what went wrong. Any other value is white. */
 function writtenAs(name: string, value: string): ReactNode {
   if (SQL.test(name) && /\s/.test(value)) return <Read as="sql" wraps>{value}</Read>;
   if (/^(?:error|exception)\.(?:name|type)$/.test(name)) return <span data-wrong="">{breaking(value)}</span>;
   if (STATUS.test(name)) return <Read as="status">{value}</Read>;
   if (name === "reason") return <span data-reason="">{breaking(value)}</span>;
   if (/^[[{]/.test(value)) return <CodeLine lang="json">{value}</CodeLine>;
-  if (/^(?:[A-Z]{3,7} )?\/[\w:./*-]*$/.test(value)) return <Read wraps>{value}</Read>;
+  if (NAME.test(value) || methodInk(value)) return <Read wraps>{value}</Read>;
+  if (RELEASE.test(name)) return <Read as="release" wraps>{value}</Read>;
   if (WHEN.test(value)) return `${day(Date.parse(value))} ${clock(Date.parse(value), "thousandth")}`;
   if (/^\d+$/.test(value) && /(?:\.size|bytes)$/i.test(name)) return size(Number(value));
   if (/^\d{4,7}$/.test(value) && !NO_AMOUNT.test(name)) return count(Number(value));

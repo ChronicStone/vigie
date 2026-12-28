@@ -30,8 +30,8 @@ export function BrokeAt({ frames, code, onCopy }: { /** The nearest first. Left 
     </section>
   );
 }
-function File({ of: { file, line }, wraps }: { of: Frame; wraps?: boolean }) {
+function File({ of: { file, line, own }, wraps }: { of: Frame; wraps?: boolean }) {
   const at = file.lastIndexOf("/") + 1;
   // Its last folder tells it from another file of that name. The whole path is under the pointer, and in the frames.
-  return <code title={`${file}:${line}`}><span>{wraps ? breaking(file.slice(0, at)) : file.slice(file.lastIndexOf("/", at - 2) + 1, at)}</span><b>{file.slice(at)}</b>{line > 0 && <>:<i>{line}</i></>}</code>;
+  return <code title={`${file}:${line}`}><span>{wraps ? breaking(file.slice(0, at)) : file.slice(file.lastIndexOf("/", at - 2) + 1, at)}</span><b data-ink={own ? "code-file" : undefined}>{file.slice(at)}</b>{line > 0 && <>:<i>{line}</i></>}</code>;
 }

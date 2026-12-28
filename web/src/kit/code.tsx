@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Hole } from "./arrive.tsx";
 import css from "./reading.module.css";
 import { readerOf, type Lang, type Reader } from "./highlighter.ts";
-import { readLog } from "./log.ts";
+import { readLog, readShape, valued } from "./log.ts";
 import { levelInk, readSentence } from "./names.ts";
 import { readDeclared, readStack, readStatement, written, type Piece } from "./reading.ts";
 
@@ -129,10 +129,11 @@ function marked(text: string, [word]: readonly string[]): ReactNode {
 }
 
 /** The words of a line, then in what is left and quieter as many of its fields as fit whole: `order=order_7816`. */
-export const Beside = ({ of, also, children }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[]; children: ReactNode }) => <span className={css.beside}>{children}{[...of.map(([name, value]) => `${name}=${/\s/.test(value) ? `"${value}"` : value}`), ...also].map((one, i) => <span key={i}>{one}</span>)}</span>;
+export const Beside = ({ of, also, children }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[]; children: ReactNode }) => <span className={css.beside}>{children}{of.map(([name, value]) => <span key={name}>{name}={/\s/.test(value) ? `"${value}"` : inked(valued(name, value).map(quiet))}</span>)}{also.map((one) => <span key={one}>{one}</span>)}</span>;
+/** Beside the words of a line, only a name of code has its inks: a route, an address, an answer. */
+const quiet = (piece: Piece): Piece => (piece.ink?.startsWith("log-") ? { text: piece.text } : piece);
 
-const BLANK = /(<\w+>|\{\w+\})/;
 /** The shape of many lines: what changes from one to the next stands in orange, by its name. */
 export function LogShape({ children }: { children: string }) {
-  return <code className={`${css.inline} ${css.shape}`} data-read="" title={children}>{readLog(children).flatMap((piece, i) => written(piece).split(BLANK).map((part, j) => part && <span key={`${i} ${j}`} data-ink={j % 2 ? "log-varies" : piece.ink}>{j % 2 ? (part === "<any>" ? "*" : part.slice(1, -1)) : part}</span>))}</code>;
+  return <code className={`${css.inline} ${css.shape}`} data-read="" title={children}>{inked(readShape(children))}</code>;
 }

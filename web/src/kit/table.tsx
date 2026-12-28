@@ -6,7 +6,7 @@ import { type Fresh, LIT } from "./arriving.ts";
 import { Awaited } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Bars } from "./bars.tsx";
-import { Line } from "./ident.tsx";
+import { headIn, Line } from "./ident.tsx";
 import { OneLine } from "./lines.tsx";
 import { GroupBand, type GroupHead } from "./group.tsx";
 import { Icon } from "./icon.tsx";
@@ -310,6 +310,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
           {heads.map((head, column) => {
             const sorted = head.column.getIsSorted();
             const { header } = head.column.columnDef;
+            const said = typeof header === "string" ? headIn(header) : <table.FlexRender header={head} />;
             // A head that is only heard is no place to stop at with the Tab key.
             const sortable = !bare && head.column.getCanSort() && header !== "";
             return (
@@ -317,16 +318,16 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
                 {column === 0 && picks && <PickAll of={picks} />}
                 {sortable ? (
                   <button type="button" className={css.sort} data-sorted={sorted || undefined} onClick={head.column.getToggleSortingHandler()}>
-                    <table.FlexRender header={head} />
+                    {said}
                     {sorted && <Icon name="chevron" size={12} />}
                   </button>
                 ) : bare && header !== "" ? (
-                  <Hidden><table.FlexRender header={head} /></Hidden>
+                  <Hidden>{said}</Hidden>
                 ) : header === "" ? (
                   // Nothing is written over a drawing or a tag. Who cannot see it hears what the column is.
                   <Hidden>{`${head.column.id.charAt(0).toUpperCase()}${head.column.id.slice(1)}`}</Hidden>
                 ) : (
-                  <table.FlexRender header={head} />
+                  said
                 )}
               </div>
             );

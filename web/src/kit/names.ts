@@ -143,7 +143,7 @@ function readError(text: string): Piece[] | null {
   return pieces.some(({ ink }) => ink) ? pieces : null;
 }
 
-const NAMED = /(?:(?<![\w./:@-])|(?<=\w:)(?=\/[a-z:*{[]))([a-z][a-z\d+.-]*:\/\/[^\s,;"]*[^\s,;".)]|(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?\/[a-z:*{[][^\s,;"]*|[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+|[a-z][a-z\d]*(?:_[a-z\d]+)+|[a-z]{2,}(?:[A-Z][a-z\d]+)+|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(?![\w@/-])/g;
+const NAMED = /(?:(?<![\w./:@-])|(?<=\w:)(?=\/[a-z:*{[]))([a-z][a-z\d+.-]*:\/\/[^\s,;"]*[^\s,;".)]|(?:[\w.-]+\/)+[\w-][\w.-]*\.(?:[cm]?[jt]sx?|vue|py|go|rb|php|css|html|json|ya?ml|sql)(?::\d+)*|(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?\/[a-z:*{[][^\s,;"]*|[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+|[a-z][a-z\d]*(?:_[a-z\d]+)+|[a-z]{2,}(?:[A-Z][a-z\d]+)+|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(?![\w@/-])/g;
 /** `parcelo.ship calls Parcelo exactly once`: a sentence stays in words, and the names of code in it are read. */
 export function readSentence(text: string): Piece[] | null {
   const parts = text.split(NAMED);

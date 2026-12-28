@@ -143,6 +143,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 - **Always in mono**, in a list, a trace, a rail, a title: that is half of the cue.
 - **A statement is in small letters**, `select from cart_line`, and reads the same in a list, a trace, a title and in full.
 - **For words of code only.** Bars, buttons, links and icons stay blue, and coral stays for what is wrong. A DELETE is white, and never on a coral ground.
+- **A recorded field has its own look**, in the drawer of a line, on a chip and over a column: its name in grey, its value in white, both in mono, what went wrong in coral, why it was refused in amber. A method, a route, an address, a statement, an answer and a release keep their inks there. `FieldRows` and `FieldName`, asserted by `reading.ts`.
 - **An id, a commit, a trace** are in mono and in no ink: they have no parts to tell apart. An e-mail is a person's.
 - **One word alone is a name of code when it is written as one**: `request_id`, `durationMs`, `STRIPE_KEY`. A plain word, and a name like GitHub, is not.
 - **What people wrote stays in the ink of words**: a person, an alert, a step called "Pay".

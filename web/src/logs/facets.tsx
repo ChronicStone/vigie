@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Blank, Facet, LogFacets } from "@server/api/log-page.ts";
 import { count } from "@web/lib/say.ts";
 import { labelOf, valueSaid } from "./words.ts";
-import { Level, Narrow, Ticks, usePlan, type Tick } from "../kit/index.ts";
+import { asField, Level, Narrow, Ticks, usePlan, type Tick } from "../kit/index.ts";
 
 /** What stands in a blank of the open shape, by the word before it: "attempt" 1, 2, 3. How long it took is drawn elsewhere. */
 interface Behind { pattern: string; blanks: readonly Blank[]; on: readonly string[]; onPress: (value: string) => void }
@@ -36,7 +36,7 @@ export function Facets({ of, kinds, partings, behind, on, isOn, onPress }: { of:
       {behind && listsOf(behind).map(({ key, title, rows }) => <Ticks key={key} title={title} rows={rows} on={behind.on} onPress={behind.onPress} />)}
       {kinds ? <Kinds rows={kinds} on={on.kind} onPress={(value) => onPress("kind", value)} /> : has.events > 0 && <Ticks title="Event" waiting={has.events} />}
       {of ? <Ticks title="Level" rows={levelsOf(of.levels, on.level)} on={on.level} onPress={(value) => onPress("level", value)} /> : <Ticks title="Level" on={on.level} waiting={3} />}
-      {partings?.map(({ field, values }) => values ? <Ticks key={field} title={labelOf(field)} rows={values.map(({ value, lines }) => ({ id: value, name: valueSaid(field, value), figure: many(lines) }))} on={values.filter(({ value }) => isOn(field, value)).map(({ value }) => value)} onPress={(value) => onPress(field, value)} /> : <Ticks key={field} title={labelOf(field)} waiting />)}
+      {partings?.map(({ field, values }) => values ? <Ticks key={field} title={labelOf(field)} rows={values.map(({ value, lines }) => ({ id: value, name: valueSaid(field, value), as: asField(field), figure: many(lines) }))} on={values.filter(({ value }) => isOn(field, value)).map(({ value }) => value)} onPress={(value) => onPress(field, value)} /> : <Ticks key={field} title={labelOf(field)} waiting />)}
       {partings && LISTS.map(([field, title, list]) => of ? <Ticks key={field} title={title} rows={withTicked(of[list], on[field]).map(({ value, lines }) => ({ id: value, name: value, as: field === "version" ? "release" : undefined, figure: many(lines) }))} on={on[field]} onPress={(value) => onPress(field, value)} /> : has[list] && <Ticks key={field} title={title} on={on[field]} waiting />)}
     </Narrow>
   );
