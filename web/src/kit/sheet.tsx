@@ -69,11 +69,13 @@ export interface BlockProps {
   asks?: boolean;
   /** A list that takes the height there is and scrolls inside: a <Bar>, its <Tabs> or a header with something at its end open it, a <Table> fills it. Without such a header, or a `kind`, its title is only said. */
   list?: boolean;
+  /** In a rail, it takes the height the others leave: its chart or its runs grow with it, so that the column ends where the list does. */
+  fills?: boolean;
   children?: ReactNode;
 }
 
 /** One part of the sheet, of a column or of a rail: a header that names it, then its content, tables and drawings to its edges. */
-export function Block({ span, kind, tone, title, tabs, link, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, children }: BlockProps) {
+export function Block({ span, kind, tone, title, tabs, link, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, fills, children }: BlockProps) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   const named = typeof title === "string" ? title : undefined;
@@ -87,7 +89,7 @@ export function Block({ span, kind, tone, title, tabs, link, opens, tag, meta, u
   const bad = tone === "bad";
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
-    <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
+    <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-fills={fills || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
       {(!list || kind || tabs || actions) && <header className={css.head} data-opens={opens || undefined} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}

@@ -54,9 +54,11 @@
 .scale i:first-child { justify-content: flex-start; }
 .scale i:last-child { justify-content: flex-end; }
 
-.runs { padding: 16px var(--k-edge); }
-.runs p { display: flex; justify-content: space-between; margin: 8px 0 0; color: var(--k-muted); font-size: var(--k-text-small); }
-.bars { position: relative; display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--k-axis); }
+.runs { display: flex; flex: 1; flex-direction: column; padding: 16px var(--k-edge); }
+.runs p { display: flex; flex: none; justify-content: space-between; margin: 8px 0 0; color: var(--k-muted); font-size: var(--k-text-small); }
+.runs p > [data-bad] { color: var(--k-bad-ink); }
+.bars { position: relative; flex: 1; border-bottom: 1px solid var(--k-axis); }
+.bars > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .bars [data-top] { fill: var(--c); }
 .bars [data-missed] { fill: none; stroke: var(--k-bad); stroke-dasharray: 3 3; }
 

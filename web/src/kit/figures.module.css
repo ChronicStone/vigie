@@ -32,6 +32,8 @@ button.figure { cursor: pointer; }
 .figures:not([data-cards]) .label { flex: 1 0 100%; color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
 .figures:not([data-cards]) b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .figures:not([data-cards]) em:empty { display: none; }
+/* Beside an amount, an hour or a name is a word of the block. */
+[data-piece="block"] .figures:not([data-cards]) > [data-word] b { font-size: var(--k-text-body); line-height: var(--k-lead-name); letter-spacing: 0; }
 
 /* One has a drawing after it: it takes the room of two or three, and what is said in words that of one and a half. */
 .figures:not([data-cards]):has(> [data-wide]) { display: flex; }
@@ -77,6 +79,11 @@ button.figure { cursor: pointer; }
   .figures:not([data-cards]):has(> [data-wide]) { display: grid; }
   .figures:not([data-cards]) > [data-wide] { grid-column: 1 / -1; }
   .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
+/* One amount and two hours have room beside each other in a rail. */
+@container figures (340px < width <= 560px) {
+  .figures[data-figures="3"]:has(> [data-word] + [data-word]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figures[data-figures="3"]:has(> [data-word] + [data-word]) > .figure:last-child:nth-child(odd) { grid-column: auto; }
 }
 /* A column beside a chart: they share its height. */
 @container figures (width <= 300px) {

@@ -18,6 +18,9 @@
 /* A list: its bar opens it, its rows scroll under their names, and it takes the height there is. */
 .block[data-list] { flex: 1; min-height: 0; }
 .block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
+/* It grows with its drawing, and is never less than what it says. */
+.block[data-fills] { flex: 1 0 auto; }
+.block[data-fills] > .within:has(+ :not(.footer)) { flex: none; }
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 

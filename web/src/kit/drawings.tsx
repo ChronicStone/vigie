@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Go } from "../lib/go.tsx";
 import { count } from "../lib/say.ts";
 import { type Subject, toOf } from "../lib/subject.ts";
@@ -128,6 +128,7 @@ export function DayStrip({ runs, now, missed = [] }: { runs: readonly number[]; 
   const [ran, ahead] = [runs.filter((minute) => now === undefined || minute <= now), runs.filter((minute) => now !== undefined && minute > now)];
   // From the one that did not come until one did.
   const until = (minute: number) => runs.find((one) => one > minute && (now === undefined || one <= now)) ?? now ?? DAY;
+  const [tall, setTall] = useState(height);
   return (
     <svg className={css.day} viewBox={`0 0 ${DAY} 24`} preserveAspectRatio="none" role="img" aria-label={`${runs.length} runs in the day${missed.length ? `, ${missed.length} missed` : ""}`}>
       <path data-is="foot" d={`M0 17H${DAY}`} />
@@ -149,24 +150,30 @@ export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: {
   const share = Math.min(8, 80 / Math.max(1, runs.length));
   const place = useRef<HTMLDivElement>(null);
   useArrival(place, { waiting });
-  if (format === undefined) return <div ref={place} data-piece="runs" className={css.runs} aria-hidden="true"><div className={css.bars} style={{ height }}><Wire /></div><p key="waiting"><span><Hole w={40} /></span><span><Hole w={40} /></span></p></div>;
+  // It is as high as its place: in a block that takes what is left, the runs do too.
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(([entry]) => setTall(Math.floor(entry!.contentRect.height)));
+    watch.observe(place.current!.firstElementChild!);
+    return () => watch.disconnect();
+  }, [waiting]);
+  if (format === undefined) return <div ref={place} data-piece="runs" className={css.runs} aria-hidden="true"><div className={css.bars} style={{ minHeight: height }}><Wire /></div><p key="waiting"><span><Hole w={40} /></span><span><Hole w={40} /></span></p></div>;
   return (
     <div ref={place} data-piece="runs" className={css.runs}>
-      <svg className={css.bars} data-comes="up" style={{ height }} role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
-        {[false, true].map((bad) => <g key={String(bad)} style={tinted(bad)}><Ground id={`${id}${bad}`} base={height} /></g>)}
+      <div className={css.bars} style={{ minHeight: height }}><svg data-comes="up" role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
+        {[false, true].map((bad) => <g key={String(bad)} style={tinted(bad)}><Ground id={`${id}${bad}`} base={tall} /></g>)}
         {runs.map((run, i) => {
-          const tall = run.took === null ? height - 1 : Math.max(2, Math.round((run.took / top) * height));
+          const high = run.took === null ? tall - 1 : Math.max(2, Math.round((run.took / top) * tall));
           const x = `${i * Math.min(10, (100 - share) / Math.max(1, runs.length - 1))}%`;
           const wide = `${share}%`;
           return (
             <g key={run.id} style={tinted(run.bad)}>
               <title>{run.took === null ? "Did not run" : format(run.took)}</title>
-              {run.took === null ? <rect data-missed="" x={x} y={1} width={wide} height={tall} /> : <><rect x={x} y={height - tall} width={wide} height={tall} fill={`url(#${id}${run.bad ?? false})`} /><rect data-top="" x={x} y={height - tall} width={wide} height={2} /></>}
+              {run.took === null ? <rect data-missed="" x={x} y={1} width={wide} height={high} /> : <><rect x={x} y={tall - high} width={wide} height={high} fill={`url(#${id}${run.bad ?? false})`} /><rect data-top="" x={x} y={tall - high} width={wide} height={2} /></>}
             </g>
           );
         })}
-      </svg>
-      <p><span>{from}</span><span>{to}</span></p>
+      </svg></div>
+      <p><span>{from}</span><span data-bad={runs.at(-1)?.took === null || undefined}>{to}</span></p>
     </div>
   );
 }
