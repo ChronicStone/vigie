@@ -61,7 +61,7 @@ export const COLUMNS: Columns<Row> = [
 function Small({ of }: { of: Row }) {
   return (
     <span className={css.small}>
-      <span className={css.said}><Rest of={of}><IssueLine bare of={of} twin={of.twin} under={of.group === "new" ? "New" : undefined} /></Rest><span className={css.when}>{seen(of.last)}<span><b>{count(of.n, "short")}</b> {noun(of.n, "error")}</span></span></span>
+      <span className={css.said}><Rest of={of}><IssueLine bare of={of} twin={of.twin} under={of.group === "new" ? "New" : undefined} /></Rest><span className={css.when}>{seen(of.last)}<span><b>{count(of.n, "short")}</b> {noun(of.n, "event")}</span></span></span>
       <span className={css.on}><Fix of={of} /><MiniBars counts height={20} values={of.trend} quiet={of.group === "quiet"} /></span>
     </span>
   );

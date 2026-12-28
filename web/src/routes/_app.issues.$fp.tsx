@@ -7,10 +7,11 @@ import { homeNeedsFn } from "@web/fns/home.ts";
 import { issueMakeupFn, issuePageFn } from "@web/fns/issues.ts";
 import { sessionsFn } from "@web/fns/triggers.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { useFn } from "@web/lib/api.ts";
+import { errorStatus, useFn } from "@web/lib/api.ts";
 import { monthTo } from "@web/lib/attempts.ts";
 import { useNow } from "@web/lib/clock.ts";
 import { at, count, times, upperFirst } from "@web/lib/say.ts";
+import { Go } from "@web/lib/go.tsx";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { type Asked, HandOver, MoreActs, NextStep, useIssueActs } from "../issues/act.tsx";
@@ -53,6 +54,7 @@ function IssueFile() {
   const issue = told.data || told.error ? asked.data : undefined;
   const need = useFn(homeNeedsFn, { ...params, from: now - LATELY, to: now }, { enabled: issue?.kind === "queue" && issue.view === "open" }).data?.needs.find(({ about, title, value }) => about === "queue" && title === issue?.work && value);
   const file = <File key={fp} issue={issue} makeup={makeup} told={told.data} held={need && { n: need.value!, says: upperFirst(need.label ?? "waiting"), to: { to: need.to } }} />;
+  if (asked.error && errorStatus(asked.error) === 404) return <><PageName>{fp}</PageName><Empty action={<ButtonLink render={<Go to="/issues" />}>All issues</ButtonLink>}>This issue does not exist here</Empty></>;
   return <Answer of={{ ...asked, data: issue }} waiting={file}>{() => file}</Answer>;
 }
 

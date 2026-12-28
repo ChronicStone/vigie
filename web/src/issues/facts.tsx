@@ -10,8 +10,8 @@ import { beganWith } from "./brief.ts";
 
 /** Work that waits behind it: how much, of what, and where it is read. */
 export type Held = { n: number; says: string; to: Address };
-/** As many squares as the end of its cell has room for. */
-const ROOM = 12;
+/** As many squares as the end of its cell has room for on one line, on a page of 1000 px and after three digits. */
+const ROOM = 8;
 const squares = (n: number, tone: "bad" | "good", says: string) => <Squares of={Array<typeof tone>(cellsOf([n], ROOM)(n)).fill(tone)} says={says} />;
 
 /** Where it broke, how often, since when, and what it holds up. `seen` is not in what was shared before it was kept. */
