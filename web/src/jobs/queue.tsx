@@ -7,7 +7,7 @@ import { Go, useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
-import { ButtonLink, Chart, type ChartEvent, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, MenuItem, Named, ObjectHeader, Tag, ThingMenu, usePlan, Within } from "../kit/index.ts";
+import { Amount, ButtonLink, Chart, type ChartEvent, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, MenuItem, Named, ObjectHeader, Tag, ThingMenu, usePlan, Within } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { RunButton, useCanAct } from "../shell/act.tsx";
 import { RunsOfQueue } from "./few.tsx";
@@ -67,7 +67,7 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
           </>
         }
       >
-        {queue && <>{oldest ? <span>Oldest <b>{say.since(0, oldest)}</b></span> : null}<span><b>{say.count(queue.finished)}</b> finished in {lasts}</span></>}
+        {queue && <>{oldest ? <span>Oldest <b><Amount>{say.since(0, oldest)}</Amount></b></span> : null}<span><b>{say.count(queue.finished)}</b> finished in {lasts}</span></>}
       </ObjectHeader>
       <RunsOfQueue kind={kind} isChosen={isChosen} isStuck={stuck} asked={totals} state={state} onState={onState} />
     </>

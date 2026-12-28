@@ -42,7 +42,7 @@ export function Small() {
         <Block span={6} kind="chart" title="Spread"><div className={css.few}><Heat title="Spread" start={NOW - HOUR} step={MINUTE} limits={LIMITS} moments={CLOUD} usual={110} slow={2400} format={(value) => (value === null ? "" : ms(value))} formatTick={msTick} /></div></Block>
         <Block span={6} kind="chart" title="Spread, to come"><div className={css.few}><Heat waiting title="Spread to come" /></div></Block>
         <Block span={6} kind="bell" title="API available"><Target title="API available" start={day} step={HOUR / 2} values={REACHED} goal={99.9} isLeast sides={["Above target", "Below target"]} format={(value) => `${value.toFixed(2)}%`} most={100} isNow mark={{ at: day + 18 * HOUR, label: "Fired 08:43" }} height={260} /></Block>
-        <Block span={6} kind="bell" title="To come"><Target waiting title="Goal to come" height={260} /></Block>
+        <Block span={6} kind="bell" title="To come"><Target waiting title="Limit to come" height={260} /></Block>
         <Block span={6} kind="worker" title="Workers"><Lives lives={HELD} came={[{ name: "8d1e07b2", at: day + 9 * HOUR }]} from={day} to={NOW} /></Block>
         <Block span={6} kind="worker" title="Workers, to come"><Lives lives={undefined} from={day} to={NOW} /></Block>
         <Block span={3} title="Ticker"><Ticker name="Response time, 95th of a hundred, all the routes" value="409 ms" note="+12%" values={UP} bad /></Block>
