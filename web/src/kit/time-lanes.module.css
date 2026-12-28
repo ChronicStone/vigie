@@ -37,7 +37,7 @@
 .track > i > s { width: 0; height: 24px; }
 /* A unit steps back into its bar, as it does into the ground elsewhere. On a colour of a light page there is no room to: it is only thinner. */
 .track > i > b { --k-unit: color-mix(in srgb, currentColor 76%, var(--drawn)); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
-.lane:not([data-kind="code"]) .track > i:not([data-look="longest"]) > b { --k-unit: light-dark(currentColor, color-mix(in srgb, currentColor 76%, var(--drawn))); }
+.track > i:not([data-look="longest"]) > b { --k-unit: light-dark(currentColor, color-mix(in srgb, currentColor 76%, var(--drawn))); }
 .track > i > em { flex: 1 0 auto; margin-right: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
 /* On a colour a name has one ink, that of the words beside it. */
 .track > i > em [data-ink][data-ink] { color: inherit; }
