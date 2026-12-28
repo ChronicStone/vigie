@@ -39,18 +39,31 @@ button.figure { cursor: pointer; }
 :is([data-piece="block"], [data-piece="object"]) .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
 :is([data-piece="block"], [data-piece="object"]) .figures[data-cards] em { padding-right: var(--k-edge); }
 
-@container figures (max-width: 948px) {
-  .figures:is([data-figures="5"], [data-figures="6"]) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .figures[data-figures="5"] .figure:last-child { grid-column: span 2; }
+/* One line while they fit on it, all as wide. Then lines that are all full: five are three and two, seven four and three. */
+@container figures (560px < width <= 760px) {
+  .figures[data-figures="5"] { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .figures[data-figures="5"] > .figure { grid-column: span 2; }
+  .figures[data-figures="5"] > .figure:nth-child(n + 4) { grid-column: span 3; }
 }
-@container figures (max-width: 1100px) {
-  .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .figures[data-figures="7"] .figure:last-child { grid-column: span 2; }
+@container figures (560px < width <= 948px) {
+  .figures[data-figures="6"] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@container figures (max-width: 560px) {
+@container figures (560px < width <= 1240px) {
+  .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .figures[data-figures="7"] > .figure { grid-column: span 3; }
+  .figures[data-figures="7"] > .figure:nth-child(n + 5) { grid-column: span 4; }
+  .figures[data-figures="8"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container figures (300px < width <= 560px) {
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figures .figure b { white-space: normal; }
   .figures .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* A column beside a chart: they share its height. */
+@container figures (width <= 300px) {
+  .figures[data-figures] { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; }
+  .figures[data-cards] > .figure { grid-template-rows: auto auto auto 1fr; }
+  .figures[data-cards] .trend { display: flex; flex-direction: column; justify-content: flex-end; }
 }
 /* A narrow card: the note goes under its figure, whole, and the others keep the same line empty. */
 @container (max-width: 182px) { .figures[data-cards][data-noted] em { grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; } }
