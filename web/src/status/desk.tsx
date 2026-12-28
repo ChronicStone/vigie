@@ -8,6 +8,7 @@ import { Block, Button, ButtonLink, Checkbox, Feed, FeedItem, Field, FormDialog,
 import { useNarrow } from "../kit/media.ts";
 import { Go } from "@web/lib/go.tsx";
 import css from "./status.module.css";
+import { type Buttons, buttonsOf, hasMenu } from "./plan.ts";
 import { lasted, opening, SAID } from "./words.ts";
 import { refused } from "../shell/refused.ts";
 
@@ -99,22 +100,36 @@ export function ToldBefore({ past, now, waiting = 0 }: { past?: StatusDesk["mode
   );
 }
 
+/** The room of its buttons, before it is known what they lead to. */
+export function PageButtonsWait({ of }: { of: Buttons }) {
+  const narrow = useNarrow();
+  return (
+    <>
+      {of.isPublic && <span className={css.wide}><Hole w={79} as="control" /></span>}
+      <Hole w={narrow ? 56 : 114} as="control" />
+      {!of.isPublic && of.publishes && <span className={css.wide}><Hole w={107} as="control" /></span>}
+      {hasMenu(of, narrow) && <Hole w="var(--k-control)" as="control" />}
+    </>
+  );
+}
+
 /** What is about the whole page: who may open it, what it shows, its name. */
 export function PageButtons({ desk, page, save }: { desk: StatusDesk; page: StatusDesk["page"]; save: (page: StatusConfig) => void }) {
   const publish = useAct(setStatusPageFn);
   const [asks, setAsks] = useState<"name" | "write" | null>(null);
   const [said, copy] = useCopied();
   const narrow = useNarrow();
-  const { isPublic, may, code } = desk;
+  const { may } = desk;
+  const buttons = buttonsOf(desk);
+  const { isPublic, publishes } = buttons;
   const address = new URL(desk.path, location.origin).toString();
-  const mayPublish = may.set || (code !== null && !code.decidesPublic);
   const show = (part: "history" | "uptime" | "past") => (on: boolean) => save({ ...page, show: { ...page.show, [part]: on } });
   return (
     <>
       {isPublic && <span className={css.wide}><Button icon={said === "Copied" ? "check" : undefined} onClick={() => copy(address)}>{said || "Copy link"}</Button></span>}
       <ButtonLink render={<a href={desk.path} target="_blank" rel="noreferrer" />}>Open<span className={css.wide}>{" the page"}</span></ButtonLink>
-      {!isPublic && mayPublish && <span className={css.wide}><Button working={publish.isPending} onClick={() => publish.mutate({ public: true }, told)}>Make it public</Button></span>}
-      {(may.write || may.set || (mayPublish && (isPublic || narrow))) && <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
+      {!isPublic && publishes && <span className={css.wide}><Button working={publish.isPending} onClick={() => publish.mutate({ public: true }, told)}>Make it public</Button></span>}
+      {hasMenu(buttons, narrow) && <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
         {may.write && <MenuItem onSelect={() => setAsks("write")}>Write to customers</MenuItem>}
         {may.set && (
           <>
@@ -127,7 +142,7 @@ export function PageButtons({ desk, page, save }: { desk: StatusDesk; page: Stat
             <MenuChoice label="Goes back" options={[{ value: "30", label: "30 days" }, { value: "60", label: "60 days" }, { value: "90", label: "90 days" }]} value={String(page.days)} onChange={(days) => save({ ...page, days: Number(days) as 30 | 60 | 90 })} />
           </>
         )}
-        {mayPublish && (isPublic || narrow) && <><MenuLine /><MenuItem onSelect={() => publish.mutate({ public: !isPublic }, told)}>{isPublic ? "Make it private" : "Make it public"}</MenuItem></>}
+        {publishes && (isPublic || narrow) && <><MenuLine /><MenuItem onSelect={() => publish.mutate({ public: !isPublic }, told)}>{isPublic ? "Make it private" : "Make it public"}</MenuItem></>}
       </Menu>}
       {asks === "name" && <Name page={page} title={desk.model.title} save={save} onClose={() => setAsks(null)} />}
       {asks === "write" && <Write parts={desk.model.components} onClose={() => setAsks(null)} />}

@@ -6,7 +6,7 @@ import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
 import { Answer, Block, Parts as Column, Sheet, Tag, usePlan } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { refused } from "../shell/refused.ts";
-import { NotTold, NotToldWaits, PageButtons, ToldAlready, ToldBefore, ToldWaits } from "../status/desk.tsx";
+import { NotTold, NotToldWaits, PageButtons, PageButtonsWait, ToldAlready, ToldBefore, ToldWaits } from "../status/desk.tsx";
 import { Brief, pastOf } from "../status/page.tsx";
 import { Parts } from "../status/parts.tsx";
 import { FIRST, planOf } from "../status/plan.ts";
@@ -47,7 +47,7 @@ function Desk({ desk }: { desk?: StatusDesk }) {
   const parts = desk && page ? <Parts desk={desk} parts={page.components} save={(components) => save({ ...page, components })} /> : <Parts waiting={plan.parts} />;
   return (
     <>
-      {desk && page && <BarTools><PageButtons desk={desk} page={page} save={save} /></BarTools>}
+      <BarTools>{desk && page ? <PageButtons desk={desk} page={page} save={save} /> : <PageButtonsWait of={plan.buttons} />}</BarTools>
       {/* What is wrong comes first. When nothing is, what the page is made of does. */}
       <Sheet fills>
         {!isTelling && parts}

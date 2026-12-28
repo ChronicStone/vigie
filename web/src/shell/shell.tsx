@@ -2,8 +2,8 @@ import { Outlet, useLocation, useMatches, useRouter, useSearch } from "@tanstack
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { errorStatus } from "@web/lib/api.ts";
 import { projectHere, strangerIn } from "@web/lib/project.ts";
-import { environments, type RootSearch } from "@web/lib/scope.ts";
-import { Button, Empty, Kit } from "../kit/index.ts";
+import { environments, type RootSearch, useScope } from "@web/lib/scope.ts";
+import { Button, Empty, Kit, usePlan } from "../kit/index.ts";
 import { usePopups } from "../kit/later.ts";
 import { Place } from "../kit/place.ts";
 import { BarSlots, TopBar } from "./bar.tsx";
@@ -41,7 +41,10 @@ function Frame() {
   const [asking, setAsking] = useState(false);
   // What was typed in the search, when there was something. Once opened, what was said stays while the panel is closed.
   const [asked, setAsked] = useState<{ question?: string }>();
+  const { env } = useScope();
   const shell = useShellData();
+  // Known from the last time: the menu of the bar has its place before they come.
+  const services = usePlan(`services ${env}`, shell.data?.services, NO_SERVICES);
   const drawn = usePopups() !== null;
   const path = useLocation({ select: (location) => location.pathname });
   const find = useCallback(() => { setMenuOn(null); setFinding((open) => !open); }, []);
@@ -77,7 +80,7 @@ function Frame() {
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
           <div className={css.page}>
-            <TopBar services={shell.data?.services ?? NO_SERVICES} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
+            <TopBar services={services} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
               {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "settings" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>

@@ -80,7 +80,7 @@ function follow(node: HTMLElement, course: Course) {
 /** An empty place, as wide as what will fill it. */
 export function Hole({ w, as }: { w: number | string; as?: "figure" | "bar" | /** A Tag. */ "tag" | /** A button. */ "control" }) {
   // A button that is only a drawing keeps its size where the others share a line.
-  return <i data-hole={as ?? ""} data-square={as === "control" && typeof w === "number" && w <= 32 ? "" : undefined} data-wait="" style={{ width: w }} aria-hidden="true" />;
+  return <i data-hole={as ?? ""} data-square={as === "control" && (w === "var(--k-control)" || (typeof w === "number" && w <= 32)) ? "" : undefined} data-wait="" style={{ width: w }} aria-hidden="true" />;
 }
 
 /** How long each word is: what the wait of a sentence keeps of it. */
