@@ -4,7 +4,7 @@ import { declareIncidentFn, postStatusUpdateFn, setStatusPageFn } from "@web/fns
 import { errorText, useAct } from "@web/lib/api.ts";
 import { at as when, clock, figure, lowerFirst } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Block, Button, ButtonLink, Checkbox, Feed, FeedItem, Field, FormDialog, Hole, IconButton, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Segmented, Tag, useCopied } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Checkbox, Feed, FeedItem, Field, FormDialog, Hole, IconButton, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Segmented, type Span, Tag, useCopied } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Go } from "@web/lib/go.tsx";
 import css from "./status.module.css";
@@ -25,7 +25,7 @@ const measured = ({ alert, error, since }: Untold, now: number) => {
 const IMPACT = { down: "critical", failing: "major", disturbed: "major", late: "minor", slow: "minor", maintenance: "maintenance" } as const satisfies Record<Untold["trouble"], Impact>;
 
 /** It is wrong, and customers only see a red word. */
-export function NotTold({ one, now, first, may }: { one: Untold; now: number; first: boolean; may: boolean }) {
+export function NotTold({ span, one, now, first, may }: { span?: Span; one: Untold; now: number; first: boolean; may: boolean }) {
   const [text, setText] = useState(() => opening(one, clock(one.since)));
   // On a phone the whole message is read before it leaves.
   const narrow = useNarrow();
@@ -35,19 +35,19 @@ export function NotTold({ one, now, first, may }: { one: Untold; now: number; fi
     declare.mutate({ title: `${one.name}: ${SAID[one.trouble].toLowerCase()}`, impact: IMPACT[one.trouble], monitors: [one.key], state: "investigating", message: text, ...(one.fired !== null && { firedId: one.fired }), ...(one.outage !== null && { outageId: one.outage }) }, told);
   };
   return (
-    <Block kind={one.alert?.kind ?? "service"} tone="bad" title={one.name} link={one.fired === null ? undefined : <Go {...toOf({ is: "incident", id: String(one.fired) })} />} tag={<Tag>No message yet</Tag>} meta={<span className={css.wide}>{measured(one, now)}</span>}>
+    <Block span={span} kind={one.alert?.kind ?? "service"} tone="bad" title={one.name} link={one.fired === null ? undefined : <Go {...toOf({ is: "incident", id: String(one.fired) })} />} tag={<Tag>No message yet</Tag>} meta={<span className={css.wide}>{measured(one, now)}</span>}>
       {may && <form className={css.say} onSubmit={(event) => { event.preventDefault(); publish(); }}><span className={css.write}><Field label={`What customers read about ${one.name}`} hideLabel lines={narrow ? 3 : undefined} value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} /></span><Button type="submit" kind={first ? "primary" : "secondary"} working={declare.isPending}>Publish</Button></form>}
     </Block>
   );
 }
 /** One is to come: the same frame. */
-export const NotToldWaits = () => <Block kind="service" title={<Hole w={96} />} tag={<Hole w={96} as="tag" />}><div className={css.say}><span className={css.write}><Hole w="100%" as="control" /></span><Hole w={72} as="control" /></div></Block>;
-export const ToldWaits = ({ messages }: { messages: number }) => <Block kind="message" title={<Hole w={72} />} meta={<Hole w={84} />} actions={<Button disabled>It works again</Button>} ruled footer={<div className={css.more}><span className={css.write}><Hole w="100%" as="control" /></span><Hole w={72} as="control" /></div>}><Feed waiting={messages} /></Block>;
+export const NotToldWaits = ({ span }: { span?: Span }) => <Block span={span} kind="service" title={<Hole w={96} />} tag={<Hole w={96} as="tag" />}><div className={css.say}><span className={css.write}><Hole w="100%" as="control" /></span><Hole w={72} as="control" /></div></Block>;
+export const ToldWaits = ({ span, messages }: { span?: Span; messages: number }) => <Block span={span} kind="message" title={<Hole w={72} />} meta={<Hole w={84} />} actions={<Button disabled>It works again</Button>} ruled footer={<div className={css.more}><span className={css.write}><Hole w="100%" as="control" /></span><Hole w={72} as="control" /></div>}><Feed waiting={messages} /></Block>;
 
 const OVER = "It works again.";
 type Told = StatusDesk["told"][number];
 /** What customers were told, and the next words. */
-export function ToldAlready({ one, now, may }: { one: Told; now: number; may: boolean }) {
+export function ToldAlready({ span, one, trouble, now, may }: { span?: Span; one: Told; /** What is still wrong with what it is about. */ trouble: Untold["trouble"] | null; now: number; may: boolean }) {
   const [text, setText] = useState("");
   const post = useAct(postStatusUpdateFn);
   const say = (state: UpdateState, message: string) => message.trim() && post.mutate({ incidentId: one.id, state, message }, { ...told, onSuccess: () => setText("") });
@@ -55,9 +55,12 @@ export function ToldAlready({ one, now, may }: { one: Told; now: number; may: bo
   const first = one.updates.at(-1);
   return (
     <Block
+      span={span}
       kind="message"
+      tone={trouble && trouble !== "maintenance" ? "bad" : undefined}
       title={one.parts.join(", ") || one.title}
-      meta={first && `told at ${clock(first.at)}`}
+      tag={trouble && <Tag tone={trouble === "maintenance" ? "quiet" : undefined}>{SAID[trouble]}</Tag>}
+      meta={first && `told ${when(first.at, "short", now)}`}
       actions={may && <Button working={post.isPending} onClick={() => say("resolved", text.trim() || OVER)}>It works again</Button>}
       ruled
       footer={may && <form className={css.more} onSubmit={(event) => { event.preventDefault(); add(); }}><span className={css.write}><Field label={`Say more about ${one.parts.join(", ") || one.title}`} hideLabel placeholder="Say more" value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} /></span><Button type="submit" working={post.isPending}>Publish</Button></form>}

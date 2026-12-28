@@ -1,66 +1,72 @@
-/* The page customers read, framed once: beside its settings, or alone in the middle of the screen. */
+/* The page customers read, alone in the middle of the screen: its name on the canvas, then its blocks. */
 .alone { height: 100%; overflow: auto; }
-.alone > main { max-width: 720px; margin: 0 auto; padding: min(9vh, 72px) 0 48px; }
-.page { border: 1px solid var(--k-line); background: var(--k-ground); }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--k-block-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-muted); }
-.head > :first-child { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.alone > main { max-width: 880px; margin: 0 auto; padding: min(7vh, 56px) 0 48px; }
+.page { display: grid; gap: var(--k-between); --k-row-tall: 64px; }
+.sheet { overflow: hidden; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--k-block-head); padding: 0 calc(var(--k-edge) + 1px); color: var(--k-muted); }
+.head > h1 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); overflow-wrap: anywhere; }
 
-.now { display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.now[data-bad] { background: var(--k-bad-head); }
+.now { display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px var(--k-edge); background: var(--k-head); }
+.now:not(:last-child) { border-bottom: 1px solid var(--k-line); }
+.now[data-bad] { border-color: var(--k-bad-line); background: var(--k-bad-head); }
 .now > svg { flex: none; }
 .now > strong { min-width: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); text-wrap: pretty; }
 .now > time { margin-left: auto; color: var(--k-muted); }
-.about { margin: 0; padding: 16px var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text-2); }
+.about { margin: 0; padding: 16px var(--k-edge); color: var(--k-text-2); overflow-wrap: anywhere; }
+.about:not(:last-child) { border-bottom: 1px solid var(--k-line); }
 
-.told { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr); gap: 20px; padding: 16px var(--k-edge); border-bottom: 1px solid var(--k-line); }
-.told > b { overflow-wrap: anywhere; color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.posts { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.posts > li { display: grid; grid-template-columns: 52px minmax(0, 1fr); color: var(--k-muted); }
-.posts > li:first-child { color: var(--k-text); }
+/* When and what was said stand on the columns of the parts and their days. */
+.posts > li, .part { --first: 22%; }
+.posts { display: grid; gap: 16px; margin: 0; padding: 20px var(--k-edge); list-style: none; }
+.posts > li { display: grid; grid-template-columns: var(--first) minmax(0, 1fr); gap: 20px; }
+.posts > li:first-child > p { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .posts p { margin: 0; overflow-wrap: anywhere; }
 .posts time { color: var(--k-muted); }
+.line { display: block; }
 
-.parts > h2, .before > h2 { display: flex; align-items: center; min-height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
-.part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 100px; align-items: center; gap: 20px; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
-.part[data-uptime] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 60px 100px; }
+.of, .parts > h2 { display: flex; align-items: center; min-height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+section + section > .of, .parts + .parts { border-top: 1px solid var(--k-line); }
+.part { display: grid; grid-template-columns: var(--first) minmax(0, 1fr) 100px; align-items: center; gap: 20px; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
+.part[data-uptime] { grid-template-columns: var(--first) minmax(0, 1fr) 60px 100px; }
 .part + .part { border-top: 1px solid var(--k-line); }
 .part > b { overflow-wrap: anywhere; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .part > :last-child { justify-self: end; }
+.part[data-scale] { min-height: 32px; }
+.part[data-scale] > .scale { grid-column: 2; justify-self: stretch; }
 .uptime { color: var(--k-muted); text-align: end; }
-.days { display: block; width: 100%; height: 20px; fill: var(--k-blue-dim); }
-span.days { display: grid; align-items: center; }
-.line { display: block; }
-.days [data-day="bad"] { fill: var(--k-text-2); }
-.days [data-day="now"] { fill: var(--k-bad); }
-.days [data-day="unknown"] { fill: var(--k-track); }
 
-.before { border-top: 1px solid var(--k-line); }
+.days { display: block; width: 100%; height: 27px; fill: var(--k-blue); shape-rendering: crispEdges; }
+.days [data-between] { fill: var(--k-ground); }
+span.days { display: grid; align-items: center; }
+.days [data-day="bad"] { fill: var(--k-bad-dim); }
+.days [data-day="now"] { fill: var(--k-bad); }
+.days [data-day="unknown"] { fill: var(--k-unlit); }
+.scale { display: flex; justify-content: space-between; color: var(--k-muted); font-size: var(--k-text-small); }
+.scale > b { color: var(--k-lit); font-weight: var(--k-weight-plain); }
+
 .before summary { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: var(--k-row); padding: 8px var(--k-edge); }
-.before details + details { border-top: 1px solid var(--k-line); }
 .before summary { cursor: pointer; list-style: none; }
+.before details + details { border-top: 1px solid var(--k-line); }
 .before summary::-webkit-details-marker { display: none; }
 .before summary:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .before summary:hover { background: var(--k-hover); } }
-.before :is(time, em) { color: var(--k-muted); font-style: normal; }
-.before span { color: var(--k-text-2); overflow-wrap: anywhere; }
-.before .told { grid-template-columns: minmax(0, 1fr); border: 0; padding-top: 4px; }
-.before .posts > li:first-child { color: var(--k-text-2); }
+.before summary :is(time, em) { color: var(--k-muted); font-style: normal; }
+.before summary span { color: var(--k-text-2); overflow-wrap: anywhere; }
 
 /* ---- Its settings ---- */
-/* The page beside its settings needs the width of a page. */
-.desk { --k-rail: 520px; display: contents; }
-.beside { padding: var(--k-edge); }
-.beside .part { grid-template-columns: 110px minmax(0, 1fr) 96px; gap: 16px; }
-.beside .part[data-uptime] { grid-template-columns: 110px minmax(0, 1fr) 56px 96px; }
+.brief ul { display: grid; gap: 8px; margin: 0; padding: 16px var(--k-edge); list-style: none; }
+.brief li { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--k-text-2); }
+.brief li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .say { display: flex; flex-wrap: wrap; gap: var(--k-gap); padding: 16px var(--k-edge); }
 .touches { display: grid; gap: 12px; }
 .wide { display: contents; }
 .more { display: flex; flex: 1; gap: var(--k-gap); }
 .write { flex: 1; min-width: 200px; }
 /* One set of columns for the heads and for each row, after its grip. */
-.heads, .row { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) 104px 28px; align-items: center; gap: var(--k-gap); min-width: 0; }
+.heads, .row { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.4fr) 104px 28px; align-items: center; gap: var(--k-gap); min-width: 0; }
 .heads { flex: none; height: var(--k-row-head); padding: 0 var(--k-edge) 0 44px; border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-small); }
-:is(.heads, .row) > :nth-child(3) { justify-self: end; }
+:is(.heads, .row) > :nth-child(4) { justify-self: end; }
+.heads[data-foot] { border-width: 1px 0 0; border-top-style: solid; border-top-color: var(--k-line); background: transparent; }
 .row > [data-none] { color: var(--k-muted); }
 /* A name is read before it is changed: its field shows under the pointer. */
 .name { --k-well-edge: none; margin-left: -12px; }
@@ -75,17 +81,16 @@ span.days { display: grid; align-items: center; }
   :is(.say, .more) > * { flex: 1 1 100%; }
   /* The message is read whole before it leaves: three lines, and its wait as many. */
   .say .write > [data-hole] { height: 88px; }
-  .alone > main { padding: 0; }
-  .alone .page { border-width: 0 0 1px; }
-  .part, .beside .part { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 12px var(--k-edge); }
-  .part[data-uptime], .beside .part[data-uptime] { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .told { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .part > .days { grid-row: 2; grid-column: 1 / -1; margin-top: 8px; }
+  .alone > main { padding: 8px 8px 32px; }
+  .part { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 12px var(--k-edge); }
+  .part[data-uptime] { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .part > :is(.days, .scale), .part[data-scale] > .scale { grid-row: 2; grid-column: 1 / -1; margin-top: 8px; }
+  .part[data-scale] { padding-block: 0 8px; }
   .part > span:empty { display: none; }
-  .beside { padding: 0; }
-  .beside .page { border: 0; }
+  .posts > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .row { grid-template-columns: minmax(0, 1fr) auto 28px; gap: 8px var(--k-gap); padding-block: 8px; }
   .row > :nth-child(2) { grid-row: 2; grid-column: 1 / 3; }
+  .row > :nth-child(3) { display: none; }
   .heads { display: none; }
 }
 @media (forced-colors: active) { .days { forced-color-adjust: none; } }
