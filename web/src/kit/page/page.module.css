@@ -23,3 +23,6 @@
 .figure { display: grid; grid-template-columns: minmax(48%, 1fr) minmax(min-content, 214px); align-items: center; gap: 16px; height: var(--k-row); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
 .figure > span { overflow: hidden; }
 .narrowed { display: flex; height: 480px; }
+.cases { margin: 0; padding: 0; list-style: none; }
+.cases > li { padding: 8px var(--k-edge); }
+.few { display: flex; flex-direction: column; height: 240px; }

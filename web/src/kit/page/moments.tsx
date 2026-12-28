@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Among, Amount, Answer, Attempts, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, CopyButton, Feed, FeedItem, Figures, FlowWaits, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, OneLine, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, TwoSides, Within, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
+import { Among, Amount, Answer, Attempts, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, CopyButton, Feed, FeedItem, Figures, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, OneLine, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, Within, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, HOUR, MINUTE, ms, msTick, NOW, random, START, tail } from "./world.ts";
 
@@ -60,7 +60,6 @@ const MOMENTS: Moment[] = [
   { id: "cells", kind: "person", title: "Here, by day and by hour", waits: <Pad><Cells waiting={7} /></Pad>, there: <Pad><Cells cells={PRESENT.slice(0, 7)} says="4 days of 7" /><br /><Cells cells={PRESENT} says="13 hours of 24, trouble in 2" /></Pad> },
   { id: "drawn", kind: "provider", title: "Bars across a row", waits: <Table fit bare pair="drawn" label="Providers" columns={PROVIDERS} rows={undefined} rowId={(one) => one.name} empty="" />, there: <Table fit bare pair="drawn" label="Providers" columns={PROVIDERS} rows={ASKS} rowId={(one) => one.name} selected="Parcelo" onSelect={() => {}} empty="No provider" /> },
   { id: "sides", kind: "release", title: "Before, since", waits: <Table fit bare label="Releases" columns={RELEASES} rows={undefined} rowId={(one) => one.id} empty="" />, there: <Table fit bare label="Releases" columns={RELEASES} rows={OUT} rowId={(one) => one.id} selected="4a8459e" onSelect={() => {}} empty="No release" /> },
-  { id: "two-sides", kind: "traces", title: "Two sides", waits: <TwoSides narrow={<><Measure /><Pairs waiting={["Requests", "Failed"]} /></>}><Chart waiting title="Time of a route" height={180} /></TwoSides>, there: <TwoSides narrow={<><Measure bad value={485} unit="ms" label="p95" aside={<>was <strong>114</strong></>} /><Pairs rows={[["Requests", "1,204"], ["Failed", "0.4%"]]} /></>}><Chart {...at} title="Time of a route" height={180} combine="max" format={ms} formatTick={msTick} series={TIME} /></TwoSides> },
   { id: "hour-map", kind: "person", title: "Asks", waits: <HourMap waiting={7} />, there: <HourMap days={ASKED} /> },
   { id: "feed", kind: "clock", title: "What happened", waits: <Feed waiting={3} />, there: <Feed><FeedItem at="14:02" tone="bad">14 orders waiting</FeedItem><FeedItem at="13:21" tone="bad">worker-2 stopped</FeedItem><FeedItem at="13:20">Version 4.12.0</FeedItem></Feed> },
 ];
@@ -93,7 +92,6 @@ export function Moments() {
           <Block key={`${one.id} plays`} span={4} kind={one.kind} title={one.title} actions={<Button kind="quiet" onClick={() => play([one.id])}>Play</Button>}><div className={css.moment} data-moment={`${one.id} plays`}><Played key={turns[one.id] ?? 0} one={one} turn={turns[one.id] ?? 0} /></div></Block>,
           <Block key={`${one.id} there`} span={4} kind={one.kind} title={one.title}><div className={css.moment} data-moment={`${one.id} there`}>{one.there}</div></Block>,
         ])}
-        <Block kind="service" title="Map" meta="waiting"><FlowWaits columns={[{ title: "Callers", rows: 1 }, { title: "Services", rows: 3 }, { title: "Queues", rows: 2 }, { title: "Called", rows: 3 }]} height={260} /></Block>
       </Sheet>
     </ChartGroup>
   );

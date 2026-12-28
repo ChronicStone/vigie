@@ -10,9 +10,9 @@ import { GROUPS, HEADS } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { STANDING } from "../alerts/standing.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { Bar, Block, ButtonLink, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
+import { Bar, Block, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
 import { BarNew, BarTools } from "../shell/bar.tsx";
-import { Go, useGo } from "../shell/go.tsx";
+import { useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 
 const KINDS = { value: "Over a value", kept: "Kept over time", each: "In each request", address: "Addresses" } as const;

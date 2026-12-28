@@ -119,11 +119,6 @@ export function Within({ title, meta, actions, children }: { title: string; /** 
   );
 }
 
-/** In one block, two sides with a line between them: on the narrow one a figure at the top and its facts at the foot, on the other the drawing of it. `end`: the narrow one is on the right. On a small screen it goes first either way. */
-export function TwoSides({ narrow, end, children }: { narrow: ReactNode; end?: boolean; children: ReactNode }) {
-  return <div className={css.sides} data-end={end || undefined}><div>{narrow}</div><div>{children}</div></div>;
-}
-
 function Named({ link, children }: { link: ReactElement; children: ReactNode }) {
   return useRender({ render: link, props: { className: css.link, children } });
 }
