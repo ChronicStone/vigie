@@ -62,9 +62,9 @@ export function rememberRange(range: Range) {
 
 const rangeOf = ({ range }: RootSearch): Range => range ?? storedRange() ?? "1h";
 const isCustom = ({ from, to }: RootSearch) => Boolean(from && to);
-/** Before each page, and at each change of its address. */
-export function followPeriod(search: RootSearch) {
-  clock.setPace(isCustom(search) ? null : RANGES[rangeOf(search)], Boolean(search.live));
+/** Before each page, and at each change of its address. One with an end of its own stands still, where the page reads it. */
+export function followPeriod(search: RootSearch, hasPeriod: boolean) {
+  clock.setPace(hasPeriod && isCustom(search) ? null : RANGES[rangeOf(search)], Boolean(search.live));
   clock.wake();
 }
 
@@ -80,6 +80,13 @@ export function useScope() {
   const services = search.svc ?? "";
   const params = useMemo(() => ({ env, from, to, services: services || undefined }), [env, from, to, services]);
   return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params };
+}
+
+/** What a page without a period reads: this moment. The address keeps the period of the page before, for whoever goes back to it. */
+export function usePresent() {
+  const { env } = useScope();
+  const to = useNow();
+  return { env, from: to - RANGES["1h"], to };
 }
 
 export function useSetScope() {

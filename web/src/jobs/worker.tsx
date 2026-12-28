@@ -1,9 +1,9 @@
 import type { WorkerDay, WorkerFile, WorkerRow } from "@server/api/workers.ts";
 import { workerDayFn, workerFileFn } from "@web/fns/jobs.ts";
-import { useFn, useScoped } from "@web/lib/api.ts";
+import { useFn } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Amount, Answer, Beats, Block, ButtonLink, Chart, ChartGroup, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, Line, Lines, Lives, Named, Read, Table, Tag, usePlan } from "../kit/index.ts";
 import { RunButton } from "../shell/act.tsx";
@@ -11,7 +11,7 @@ import css from "./list.module.css";
 
 /** The machine speaks in MB. */
 export const memoryOf = (mb: number) => say.figure(mb, "MB");
-const useWorker = (name: string | undefined) => useScoped(workerFileFn, { name: name ?? "" }, { enabled: name !== undefined });
+const useWorker = (name: string | undefined) => useFn(workerFileFn, { ...usePresent(), name: name ?? "" }, { enabled: name !== undefined });
 
 /** How many runs it did in each of its queues on one hour. One it holds without a word is a line up to now. */
 function lanesOf({ lanes, from, step, to }: WorkerFile) {
@@ -42,7 +42,7 @@ export function WorkerQueues({ name, now }: { name?: string; now: number }) {
 
 /** Who was there today, and the releases that changed them. */
 export function WorkersToday({ to }: { to: number }) {
-  const { env } = useScope();
+  const { env } = usePresent();
   const day = new Date(to).setHours(0, 0, 0, 0);
   const asked = useFn(workerDayFn, { env, to, day });
   const block = (file?: WorkerDay) => (

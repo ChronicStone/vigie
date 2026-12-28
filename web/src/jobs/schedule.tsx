@@ -3,7 +3,7 @@ import { scheduleFileFn } from "@web/fns/jobs.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Amount, Answer, Block, ButtonLink, Code, Feed, FeedItem, type Figure, Figures, type FigureToCome, Hole, Line, Lines, Named, Read, RunBars, Tag, usePlan } from "../kit/index.ts";
 import css from "./list.module.css";
@@ -38,7 +38,7 @@ const barsOf = (schedule: Schedule, { runs }: ScheduleFile) => [
 
 /** One schedule: how late or how soon it is, who should have started it, its last runs. What its row says is there at once. Without it, the same blocks wait. */
 export function ScheduleRail({ schedule, now, day }: { schedule?: Schedule; now: number; day: number }) {
-  const { env, to } = useScope();
+  const { env, to } = usePresent();
   const asked = useFn(scheduleFileFn, { env, to, id: schedule?.id ?? "" }, { enabled: schedule !== undefined });
   const late = schedule?.state === "late";
   const heartbeat = schedule?.heartbeat ?? false;

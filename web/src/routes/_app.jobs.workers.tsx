@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { workerBoardFn } from "@web/fns/jobs.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { useScoped } from "@web/lib/api.ts";
+import { useFn } from "@web/lib/api.ts";
 import { z } from "@web/lib/search.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { typed } from "@web/lib/words.ts";
 import { WorkerQueues, WorkerRail, WorkersToday } from "../jobs/worker.tsx";
 import { Workers } from "../jobs/workers.tsx";
@@ -19,15 +19,15 @@ type Board = Awaited<ReturnType<typeof workerBoardFn>>;
 
 function WorkersPage() {
   const { at: { q = "", w }, step, set } = useAddress(Route);
-  const { to } = useScope();
+  const present = usePresent();
   const [text, type] = useTyped(q, "w");
   const slim = useSlim();
   const [open, setOpen] = useState(w !== undefined);
-  const asked = useScoped(workerBoardFn, {});
+  const asked = useFn(workerBoardFn, present);
   const page = (board?: Board) => {
     const rows = board?.workers.filter(({ name }) => name.toLowerCase().includes(q.trim().toLowerCase()));
     const one = rows?.find(({ name }) => name === w) ?? rows?.[0];
-    const now = board?.to ?? to;
+    const now = board?.to ?? present.to;
     const none = rows !== undefined && !one;
     return (
       <Split label="This worker" open={open && one !== undefined} onClose={() => setOpen(false)} rail={none ? null : <WorkerRail key={one?.name} worker={one} now={now} />}>

@@ -5,7 +5,7 @@ import { scheduleBoardFn } from "@web/fns/jobs.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useFn } from "@web/lib/api.ts";
 import { z } from "@web/lib/search.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { typed } from "@web/lib/words.ts";
 import { NewHeartbeatRail } from "../jobs/heartbeat.tsx";
 import { ScheduleRail } from "../jobs/schedule.tsx";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/jobs/schedules")({ validateSearch: s
 
 function SchedulesPage() {
   const { at: { q = "", at, over }, step, set } = useAddress(Route);
-  const { env, to } = useScope();
+  const { env, to } = usePresent();
   const [text, setText] = useTyped(q, "at");
   const day = new Date(to).setHours(0, 0, 0, 0);
   const [slim, narrow] = [useSlim(), useNarrow()];

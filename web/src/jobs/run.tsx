@@ -4,7 +4,7 @@ import { runFileFn } from "@web/fns/jobs.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { toOf, whoIs } from "@web/lib/subject.ts";
 import { Answer, Block, type BlockProps, ButtonLink, Code, Figures, Hole, IconButton, Ident, Line, Lines, Menu, MenuItem, Named, Pad, Stack, Tag, usePlan, Within } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
@@ -19,7 +19,7 @@ import css from "./run.module.css";
 
 /** Without an id nothing is asked, and it waits. */
 export const useRun = (id: string | undefined, /** The trace of one of its tries, for a job whose runs all have this id. */ at?: string) => {
-  const { env, to } = useScope();
+  const { env, to } = usePresent();
   return useFn(runFileFn, { env, id: id ?? "", to, ...(at && { at }) }, { enabled: id !== undefined, moves: ["at"] });
 };
 
