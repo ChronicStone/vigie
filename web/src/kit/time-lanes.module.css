@@ -33,6 +33,8 @@
 .track > i > s { width: 0; height: 24px; }
 .track > i > b { font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
 .track > i > em { flex: 1 0 auto; margin-right: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
+/* On a colour a name has one ink, that of the words beside it. */
+.track > i > em [data-ink][data-ink] { color: inherit; }
 /* A paler bar is too light for white words on a light page. */
 .track > i:is([data-look="75"], [data-look="55"]) { color: light-dark(var(--k-lit), var(--k-canvas)); }
 /* An edge around each, so that the shortest is still seen. */
