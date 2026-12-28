@@ -145,6 +145,8 @@ export const month = (time: number, now = Date.now()) => `${LONG[new Date(time).
 const isToday = (time: number, now: number) => new Date(time).toDateString() === new Date(now).toDateString();
 /** When, as short as it can be: 13:05 today, 24 Dec before. `full` where there is room or the day matters: 24 Dec, 13:05. */
 export const at = (time: number, how: "short" | "full" = "short", now = Date.now()) => (isToday(time, now) ? clock(time) : how === "short" ? day(time, now) : `${day(time, now)}, ${clock(time)}`);
+/** "18:52:30", and its day when that is not today: "27 Dec 18:52:30". */
+export const moment = (time: number, to: "second" | "thousandth", now = Date.now()) => `${isToday(time, now) ? "" : `${day(time, now)} `}${clock(time, to)}`;
 /** 3 min ago, 2 h ago, Yesterday, 24 Dec. */
 export function ago(time: number | null | undefined, now = Date.now()): string {
   if (!time) return "Never";

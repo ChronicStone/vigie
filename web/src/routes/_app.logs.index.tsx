@@ -26,6 +26,7 @@ import { QueryField } from "../shell/query-field.tsx";
 import { useTail } from "../logs/use-tail.ts";
 import { Volume } from "../logs/volume.tsx";
 import { useShellData } from "../shell/data.ts";
+import { useBefore } from "../shell/before.ts";
 import { KeptSearches } from "../shell/kept.tsx";
 import { Nothing } from "../shell/nothing.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -59,7 +60,6 @@ function LogsPage() {
   return kind ? <EventList key={kind} {...{ kind, q, event, by, cols, level, step, set }} /> : <LinesPage />;
 }
 
-const WEEK = 7 * 86_400_000;
 const FOLDED = "log filters folded";
 const dayOf = ({ t }: LogListRow) => day(t);
 const listOf = (text: string | undefined) => (text ? text.split(",").filter(Boolean) : []);
@@ -97,12 +97,12 @@ function LinesPage() {
   const all = useMemo(() => data && joined(data.pages.flatMap((page) => page.rows), live), [live, data]);
   const { rows: found, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: scope.live, isReading });
   // Nothing like it in this period: the page shows all of the period around it, and the last ones of the week before.
-  const lone = found?.length === 0 && !lines.isPlaceholderData && Boolean(q || level || pattern) && view !== "patterns";
-  const earlier = useFn(logLinesFn, { ...held, ...asked, from: held.from - WEEK, to: held.from, limit: 100 }, { enabled: lone, refetchInterval: false });
-  const before = lone && earlier.data?.rows.length ? earlier.data.rows : undefined;
+  const isEmpty = found?.length === 0 && !lines.isPlaceholderData && view !== "patterns";
+  const past = useBefore(logLinesFn, { ...asked, limit: 100 }, { part: "event", isEmpty, days: 7 });
+  const before = past?.data.rows.length ? { rows: past.data.rows, says: past.says } : undefined;
   const dated = before !== undefined;
-  const rows = before ?? found;
-  const around = lone ? {} : asked;
+  const rows = before?.rows ?? found;
+  const around = isEmpty ? {} : asked;
   // A link to a line that is not among the first ones: the list goes to where it was written.
   const [sought, setSought] = useState(event);
   const isHere = rows?.some(({ id }) => id === sought);
@@ -158,12 +158,12 @@ function LinesPage() {
   const narrowed = Boolean(q || level || pattern);
   // Its ticks say it where they can be seen.
   const levels = folded || drawn || !wide ? on.level : [];
-  const empty = narrowed ? <Unmatched text={q} last={before && sayTime(before[0]!.t, "full")} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
+  const empty = narrowed ? <Unmatched text={q} last={before && sayTime(before.rows[0]!.t, "full")} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
   const alertOn = (line: LogListRow) => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: line.route ? termOf("route", line.route) : line.taskKind ? termOf("task.kind", line.taskKind) : withWord("", lineOf(line)), ...(line.level !== "info" && { level: line.level }) }, window: "10m" } });
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
   return (
     <>
-      {!(volume.data?.never) && <Volume of={volume.data} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
+      {!(volume.data?.never) && <Volume of={volume} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
         <Narrowed by={!folded && !drawn && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} on={on} onPress={only} onKind={(value) => step({ kind: value, q: undefined, event: undefined, view: undefined, pattern: undefined })} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
           <Block list title="Lines" tabs={<Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} />}
             actions={<>
@@ -186,10 +186,9 @@ function LinesPage() {
               {levels.map((one) => <Chip key={one} onRemove={() => only("level", one)}>{one}</Chip>)}
               {chips.map((term) => <Chip key={term} of={saidOf(term).of} onRemove={() => step({ q: wordsOf(q).filter((word) => word !== term).join(" ") || undefined })}>{saidOf(term).value}</Chip>)}
             </Bar>}
-            {before && empty}
             {view === "patterns"
               ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
-              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dated ? undefined : dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
+              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={found} before={before} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dated ? undefined : dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
           </Block>
         </Narrowed>
       <EntryDrawer row={drawn} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} onAlert={alertOn} {...deeds} />

@@ -42,7 +42,7 @@ export function EntryDrawer({ row, onClose, onStep, ...deeds }: { /** Left out: 
   const open = (subject: Subject) => { const { to, search } = toOf(subject); go(to, search); };
   const main = event ? mainOf(event) : plan.main;
   return (
-    <Over label="This line" of={row?.id ?? null} onClose={onClose} tone={row && isError(row) ? "bad" : undefined} title={row && <time dateTime={new Date(row.t).toISOString()}>{say.clock(row.t, "thousandth")}</time>} tag={row && <Level>{LEVEL[row.level] ?? row.level}</Level>}
+    <Over label="This line" of={row?.id ?? null} onClose={onClose} tone={row && isError(row) ? "bad" : undefined} title={row && <time dateTime={new Date(row.t).toISOString()}>{say.moment(row.t, "thousandth")}</time>} tag={row && <Level>{LEVEL[row.level] ?? row.level}</Level>}
       main={!main ? undefined : !event ? <Hole w={main === "issue" ? 92 : 94} as="control" /> : <ButtonLink kind="primary" render={<Go {...(main === "issue" ? toOf({ is: "issue", id: event.fingerprint }) : toTrace(event))} />}>{main === "issue" ? "Open issue" : "Open trace"}</ButtonLink>}
       actions={<>
         <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label="More" />}>

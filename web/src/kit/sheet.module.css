@@ -58,6 +58,8 @@
 .aside { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; min-width: 0; margin-left: auto; padding-right: calc(var(--k-edge) - var(--k-around)); }
 /* What waits takes the room it had: what is beside it does not move when it comes. */
 :is(.head > .aside, .head > .actions, .top > .actions):has([data-wait]) { width: var(--last, auto); }
+/* Its title is only said: the legend stands in its place. */
+.head > svg + .aside { margin-left: 0; }
 .aside:empty, .block[data-more-in] > .head > .aside { padding: 0; }
 .actions { display: flex; flex: none; align-items: center; gap: var(--k-in); }
 /* Words at the end of a header stop where the content does: a fact, and a link to the page of it. */
@@ -226,7 +228,7 @@
   .owner { flex: 1 0 100%; padding: 0; white-space: nowrap; }
   .bar { padding-block: var(--k-around); }
   /* The search, a filter and what is done share one row. What has no room there fills the next one. A choice laid out takes its own. */
-  .bar > * { flex: 1 1 auto; max-width: 100%; }
+  .bar > :not([data-piece="chip"]) { flex: 1 1 auto; max-width: 100%; }
   .bar > :first-child:has(input:not([type="radio"])) { flex: 999 1 120px; max-width: none; }
   .bar > [role="radiogroup"] { flex: 1 1 100%; }
   .bar .actions > :is([role="radiogroup"], button, a, div:has(> [role="combobox"])):not([data-square]) { flex: 1 1 auto; }

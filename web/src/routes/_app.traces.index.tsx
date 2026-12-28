@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "@web/lib/search.ts";
-import type { TraceBox, TraceIs } from "@server/api/trace-list.ts";
+import type { TraceBox, TraceField, TraceIs } from "@server/api/trace-list.ts";
 import { traceApartFn, traceFieldFn, traceLinesFn, traceNearFn } from "@web/fns/traces.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { lastOf, useFn } from "@web/lib/api.ts";
@@ -12,9 +12,10 @@ import { useHeld, useStill, withNewest } from "@web/lib/held.ts";
 import { toggled } from "@web/lib/query.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Block, Button, Legend, Segmented, Split, Table, type TableHandle, Tabs, Unmatched, useArriving, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Legend, Segmented, Split, Table, type TableHandle, Tabs, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { FAMILY, shadeOf } from "@web/lib/steps.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
+import { useBefore } from "../shell/before.ts";
 import { readKept, writeKept } from "../shell/keep.ts";
 import { KeptSearches } from "../shell/kept.tsx";
 import { Nothing } from "../shell/nothing.tsx";
@@ -45,12 +46,13 @@ const search = z
 export const Route = createFileRoute("/_app/traces/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: TracesPage });
 
 const DAY = 86_400_000;
-const WEEK = 7 * DAY;
 /** What is kept of this list under a name. A part drawn on the picture belongs to its moment. */
 const KEPT = ["q", "sort", "is"] as const;
 const LOUD = ["failed"];
 const ORDERS = [{ value: "new", label: "Newest" }, { value: "slow", label: "Slowest" }, { value: "failed", label: "Failed" }] as const;
 const KINDS = [["request", "Requests"], ["job", "Jobs"], ["all", "All"]] as const;
+/** What each is counted by, to know when the last one was. */
+const PART = { request: "request", job: "run", all: "trace" } as const;
 const kindOf = (one: string | undefined): TraceIs | "all" => (one === "request" || one === "job" ? one : "all");
 const orderOf = (one: string | undefined): "new" | "slow" | "failed" => (one === "slow" || one === "failed" ? one : "new");
 /** One kept before the two had a name is of all of them, the newest first. */
@@ -97,14 +99,14 @@ function TracesPage() {
   const { rows: found, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: follows, isReading: isAway });
 
   // Nothing like it in this period: the page shows all of the period around it, and those of the week before.
-  const lone = data?.pages[0]?.rows.length === 0 && !lines.isPlaceholderData && Boolean(q || by === "failed") && !box;
-  const week = { ...held, ...wanted, from: held.from - WEEK, to: held.from };
-  const earlier = useFn(traceLinesFn, { ...week, limit: 100 }, { enabled: lone, refetchInterval: false });
-  const latest = useFn(traceLinesFn, { ...week, slowest: false, limit: 1 }, { enabled: lone, refetchInterval: false }).data?.rows[0];
-  const whole = useFn(traceFieldFn, seen, { enabled: lone, refetchInterval: false }).data;
-  const before = lone && earlier.data?.rows.length ? earlier.data.rows : undefined;
-  const rows = before ?? found;
-  const drawnField = (lone && whole) || field.data;
+  const isEmpty = data?.pages[0]?.rows.length === 0 && !lines.isPlaceholderData && !box;
+  const past = useBefore(traceLinesFn, { ...asked, limit: 100 }, { part: PART[shown], isEmpty, days: 7 });
+  const latest = past?.data.rows[0];
+  const before = useMemo(() => past && { rows: by === "slow" ? past.data.rows.toSorted((a, b) => b.duration - a.duration) : past.data.rows, says: past.says }, [past?.data, past?.says, by]);
+  const rows = before?.rows ?? found;
+  const isNarrowed = Boolean(q || by === "failed");
+  const whole = useFn(traceFieldFn, seen, { enabled: isEmpty && isNarrowed, refetchInterval: false });
+  const pictured = isEmpty && isNarrowed && whole.data ? whole : field;
 
   // The dot that was pressed: its row may be far down the list.
   const [dot, setDot] = useState<{ id: string; t: number; duration: number } | null>(null);
@@ -130,26 +132,25 @@ function TracesPage() {
   }, [drawn, trace, slim, set]);
 
   if (field.data?.never) return <Nothing one="trace" part="trace" kind="traces" />;
-  const none = q || is || by === "failed" || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one="trace" part="trace" kind="traces" />;
+  const none = isNarrowed || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one={is ?? "trace"} part={PART[shown]} kind="traces" />;
+  const picture = (of?: TraceField) => <><FieldFacts of={of?.sums[shown]} /><Field of={of} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} /></>;
   const rail = box ? <ApartRail of={apart} box={box} onOnly={filter} onClose={slim ? undefined : close} /> : trace !== undefined ? <TraceRail id={trace} onOnly={filter} onClose={slim ? undefined : close} /> : null;
   const orderBy = (next: string) => step({ sort: orderOf(next), trace: undefined });
   return (
     <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
       <Block
         title="Traces"
-        tabs={<Tabs label="Traces" waiting={!drawnField} tabs={KINDS.map(([value, label]) => ({ value, label, count: drawnField?.sums[value].traces }))} value={shown} onChange={(next) => step({ is: kindOf(next), box: undefined, trace: undefined })} />}
+        tabs={<Tabs label="Traces" waiting={!pictured.data} tabs={KINDS.map(([value, label]) => ({ value, label, count: pictured.data?.sums[value].traces }))} value={shown} onChange={(next) => step({ is: kindOf(next), box: undefined, trace: undefined })} />}
         actions={<>
           <QueryField label="Find traces" hint="Search traces" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
           <Segmented label="Which first" options={ORDERS} value={by} onChange={orderBy} />
           <KeptSearches scope="traces" kind="traces" now={q || only || sort ? writeKept({ q, sort: by, is: shown }) : ""} read={(kept) => writeKept(keptOf(kept))} onPick={(kept) => step({ ...keptOf(kept), box: undefined, trace: undefined })} />
         </>}
       >
-        <FieldFacts of={drawnField?.sums[shown]} />
-        <Field of={drawnField} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} />
+        <Answer of={pictured} waiting={picture()}>{picture}</Answer>
       </Block>
       <Block list title={ORDERS.find(({ value }) => value === by)!.label} actions={<>{waits > 0 && <Button onClick={() => list.current?.top()}>{`${say.count(waits)} new`}</Button>}{!narrow && rows?.length !== 0 && <Legend of={kinds.map((kind) => ({ id: kind, label: FAMILY[kind], as: shadeOf(kind) }))} />}</>}>
-        {before && none}
-        <Table low ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: by === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} fresh={fresh} onAway={setAway} empty={none} />
+        <Table low ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={found} before={before} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: by === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} fresh={fresh} onAway={setAway} empty={none} />
       </Block>
     </Split>
   );

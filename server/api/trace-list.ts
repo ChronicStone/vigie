@@ -116,9 +116,11 @@ export type TraceLine = {
   /** What it was about, as the team says it. */
   says?: string;
 };
+/** The method has a column of its own: a name that begins with it says the rest. */
+const nameOf = ({ route, method, name, path }: Begun) => route || (method && name === method && path) || (method && name.startsWith(`${method} `) ? name.slice(method.length + 1) : name.replace(/^task /, ""));
 const lineOf = (row: Begun, why: string, { spent, spans }: Inside, says: string): TraceLine => ({
   ...(says && { says }),
-  id: row.id, t: row.t, duration: row.duration, method: row.method, name: row.route || (row.method && row.name === row.method && row.path) || row.name.replace(/^task /, ""), job: Boolean(row.task), bad: Boolean(row.bad), why: row.bad ? why : "",
+  id: row.id, t: row.t, duration: row.duration, method: row.method, name: nameOf(row), job: Boolean(row.task), bad: Boolean(row.bad), why: row.bad ? why : "",
   customer: row.account ? { id: row.account, name: accountName(row.account) || row.account } : null, service: row.service, host: row.host, release: row.release, parts: partsOf(row.duration, spent), spans,
 });
 

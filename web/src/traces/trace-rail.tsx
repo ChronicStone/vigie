@@ -50,7 +50,7 @@ function Whole({ trace, plan, onOnly, onClose }: { trace?: TracePage; plan: Plan
   return (
     <>
       <Block kind="traces" title={name ? <Ident>{name}</Ident> : <Hole w={180} />} tag={trace ? trace.failed && <Tag>{shortened(broke!, name!.length)}</Tag> : plan.tag && <Hole w={38} as="tag" />} actions={<>{trace ? <ButtonLink render={<Go {...toOf({ is: "trace", id: trace.id })} />}>Open trace</ButtonLink> : <Hole w={88} as="control" />}{onClose && <IconButton kind="quiet" icon="close" label="Close" onClick={onClose} />}</>}>
-        {trace ? <Measure {...say.read(say.length(trace.took || trace.lasted))} label={`at ${say.clock(trace.at, "second")}`} aside={usual} /> : <Measure />}
+        {trace ? <Measure {...say.read(say.length(trace.took || trace.lasted))} label={`at ${say.moment(trace.at, "second")}`} aside={usual} /> : <Measure />}
         {trace ? steps!.length > 0 && <Timeline label="Where its time went" steps={steps!} whole={Math.max(1, trace.lasted)} format={say.length} onPick={(span) => go(toOf({ is: "trace", id: trace.id }).to, { span })} /> : <Timeline waiting label="Where its time went" />}
       </Block>
       {(cause ?? plan.cause).length > 0 && <Block kind="issue" title="Cause" actions={trace?.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}>{cause ? <Pairs rows={cause} /> : <Pairs waiting={plan.cause} />}</Block>}

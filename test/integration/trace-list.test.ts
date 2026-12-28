@@ -79,7 +79,7 @@ describe.skipIf(!CH)("the traces page", () => {
     const at = { ...window, env: "KINDS" };
     const one = (trace: string, name: string, ms: number, attrs: Record<string, string>) => span({ trace, id: "a", name, at: NOW - 1_800_000, ms, attrs }).replace("'PRD'", "'KINDS'");
     await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[
-      one("quick", "GET /v1/cart", 40, call("GET", "/v1/cart", "200", "cus_1")), one("gone", "GET /v1/cart", 40, call("GET", "/v1/cart", "404", "cus_1")), one("mail", "task receipts.email", 900, { "task.kind": "receipts.email" }), one("page", "load /basket", 2000, {}),
+      one("quick", "GET /v1/cart", 40, call("GET", "/v1/cart", "200", "cus_1")), one("gone", "GET /v1/cart", 40, call("GET", "", "404", "cus_1")), one("mail", "task receipts.email", 900, { "task.kind": "receipts.email" }), one("page", "load /basket", 2000, {}),
     ].join(", ")}`);
     const { sums, cells } = await traceField(at);
     expect(sums.all).toMatchObject({ traces: 4, failed: 0, refused: 1 });
@@ -87,7 +87,8 @@ describe.skipIf(!CH)("the traces page", () => {
     expect(sums.job).toMatchObject({ traces: 1, refused: 0, p50: 900 });
     expect([cells.request, cells.job, cells.other].map((some) => some.reduce((sum, [, , traces]) => sum + traces, 0))).toEqual([2, 1, 1]);
     expect((await traceLines({ ...at, is: "job" })).rows.map(({ id }) => id)).toEqual(["mail"]);
-    expect((await traceLines({ ...at, is: "request" })).rows).toHaveLength(2);
+    // One that has no route is named after its span, without the method, which is said beside it.
+    expect((await traceLines({ ...at, is: "request" })).rows.map(({ method, name }) => [method, name])).toEqual([["GET", "/v1/cart"], ["GET", "/v1/cart"]]);
   });
 
   test("reads what is typed", async () => {

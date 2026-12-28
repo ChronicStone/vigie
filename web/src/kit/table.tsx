@@ -54,7 +54,7 @@ const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
 
 /** The last rows known, before the period that has none. `says`: "Before 17:13". */
-export interface Before<T> { rows: T[]; says: string; /** Opens one of them, where it was. */ onOpen?: (id: string) => void }
+export interface Before<T> { rows: T[]; says: string; /** Opens one of them, where it was. Left out, a press does what it does in the list. */ onOpen?: (id: string) => void }
 
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void; /** To the row you are on, when it is out of sight. */ here: () => void }
 
@@ -134,7 +134,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const rows = past ? past.rows : found;
   const says = past?.says;
   const group = useMemo(() => (says === undefined ? groupOf : () => says), [says, groupOf]);
-  const [shownRow, onSelect, onOpen, isBad, picks, onEnd] = past ? ([null, undefined, past.onOpen, undefined, undefined, undefined] as const) : ([chosen, select, enter, wrong, picking, more] as const);
+  const [shownRow, onSelect, onOpen, isBad, picks, onEnd] = past ? ([past.onOpen ? null : chosen, past.onOpen ? undefined : select, past.onOpen ?? enter, undefined, undefined, undefined] as const) : ([chosen, select, enter, wrong, picking, more] as const);
   const base = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const [sorting, setSorting] = useState<SortingState>(defaultSort ? [{ id: defaultSort.column, desc: defaultSort.desc }] : []);
