@@ -7,8 +7,10 @@ import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useNarrow } from "./media.ts";
 import { Page } from "./page-head.ts";
 import { Place } from "./place.ts";
-import { Hole, keepTime, lastTime, onPage, useSameRoom } from "./arrive.tsx";
+import { Awaited, Tell, type Trouble } from "./answer.ts";
+import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
+import { InTrouble } from "./states.tsx";
 import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
@@ -67,12 +69,15 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const named = typeof title === "string" ? title : undefined;
   useSameRoom(aside, named, `aside of ${kind}`);
   useSameRoom(ends, named, `actions of ${kind}`);
+  // Nothing came for it: its header says so. Its tabs stay, and what is wrong is said under them.
+  const [trouble, tell] = useState<Trouble | null>(null);
+  const { isPage } = use(Awaited);
   const bad = tone === "bad";
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
     <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      {(!list || tabs) && <header className={css.head}>
-        {kind && <PixelIcon kind={kind} head bad={bad} />}
+      {(!list || tabs) && <header className={css.head} hidden={trouble !== null && !tabs}>
+        {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
         {meta !== undefined && <span className={css.meta}>{nameIn(meta)}</span>}
@@ -80,7 +85,8 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
         {actions && <span ref={setEnds} className={css.actions}>{actions}</span>}
         {more && <Hushed>{more}</Hushed>}
       </header>}
-      <Place value="block"><Aside value={aside}>{children}</Aside></Place>
+      {trouble && <Place value="block"><InTrouble of={trouble} title={named} /></Place>}
+      <Tell value={tell}><Place value="block"><Aside value={aside}>{children}</Aside>{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
       {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
     </section>
   );
