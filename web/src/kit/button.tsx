@@ -27,13 +27,13 @@ type Press = Omit<Base.Props, "className" | "style" | "focusableWhenDisabled"> &
   shortcut?: string;
 };
 
-function Frame({ kind = "secondary", working = false, disabled = false, shortcut, ...rest }: Press & { "data-square"?: true; "data-icon"?: "" }) {
+function Frame({ kind = "secondary", working = false, disabled = false, shortcut, ...rest }: Press & { "data-square"?: true; "data-icon"?: ""; "data-folds"?: true }) {
   return <Base type="button" {...rest} className={css.button} disabled={disabled || working} focusableWhenDisabled data-kind={kind} data-working={working || undefined} data-shortcut={shortcut} aria-keyshortcuts={shortcut && spoken(shortcut)} />;
 }
 
-export function Button({ icon, caret = false, children, ...press }: Press & { icon?: IconName; /** It opens a menu or a list. */ caret?: boolean }) {
+export function Button({ icon, caret = false, folds = false, children, ...press }: Press & { icon?: IconName; /** It opens a menu or a list. */ caret?: boolean; /** Where the band it is in has no room for its words, it is a square with its icon. They are still read aloud. */ folds?: boolean }) {
   return (
-    <Frame {...press} data-icon={icon && ""}>
+    <Frame {...press} data-icon={icon && ""} data-folds={folds || undefined}>
       {press.working ? <Working /> : icon && <Icon name={icon} size={16} />}
       <span className={css.label}>{children}</span>
       {caret && <span className={css.caret}>{press.kind === "quiet" ? <PixelCaret /> : <Icon name="chevron" size={12} />}</span>}

@@ -39,6 +39,10 @@
 /* The bar of a phone with a long period: the words come before the arrows. */
 [data-bare] .caret { display: none; }
 .key { display: flex; }
+@container band (max-width: 320px) {
+  .button[data-folds] { width: var(--k-control); padding: 0; }
+  .button[data-folds] > .label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
 .button[data-kind="primary"] .key > * { color: inherit; }
 
 @media (hover: hover) {
