@@ -43,7 +43,7 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 | **Console** | Queues, workers | Queues on the left, their work on the right, acts that say what came of them | Temporal, Trigger.dev |
 | **Canvas** | The map | From edge to edge | |
 | **Workbench** | Explore, an alert, a trigger, a chart of a dashboard | The question on top, in one order everywhere; the answer changes as you choose | Hex, Axiom |
-| **Form** | Settings | A second menu inside the page, flat cards, one control per row | Vercel, Linear |
+| **Form** | Settings | Parts one under the other, one control per row | Vercel, Linear |
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
@@ -55,25 +55,33 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 
 ## 3. The surface
 
+A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corners of 5, 12 px from one to the next. By day the canvas is grey and the blocks are white. Nothing is lit, sunken or shaded; only what floats has a shadow.
+
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| **Ruled blocks.** Two blocks share one line of 1 px. Square corners, no shadow, no card that floats | One surface cut by lines reads as an instrument, a pile of cards as a template | `Sheet`, `Block` | `kit-tokens`: a radius. The rest by eye |
-| **No box in a box.** A chart, a picture, a table, a piece of code touches the lines of its block | A second frame costs 40 px and says nothing | `Block`, and `Pad` for words alone | By eye |
-| **No added line.** No thick edge on a block, no bar beside the chosen row. Chosen is a ground that touches the lines | Each line must separate two things. A thick one looks like an alarm | `Table selected`, `Line isOn` | `kit-tokens`: a bar at an edge. `kit-only`: chosen |
-| **Depth means "press me" or "fill me in"**: raised for a button, sunken for a field, nothing else | When everything is raised, nothing looks pressable; flat, a field looks like a word | `Button`, `Field`, `Select` | `kit-only`: button |
+| **Separate blocks, 12 px apart**, and as far from the side of the page. On a phone 8 | Each thing is seen whole at once, and the eye finds where it ends | `Sheet`, `Split`, `Parts`: `--k-between` | `kit-tokens`: a radius, a space. The rest by eye |
+| **No box in a box.** A chart, a table, a piece of code goes to the edges of its block, and the block cuts its corners | A second frame costs 40 px and says nothing | `Block`, and `Pad` for words alone | By eye |
+| **A header of 48 px, its buttons of 30 at 9 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`, `Tools`: `--k-around` | `kit-tokens`: only the steps |
+| **Tabs are cells of the header**, from its first pixel to its line, in the place of the icon and the name | They cut the block they are in, and nothing else | `Block tabs`, `Tabs` | By eye |
+| **The top of a page about one thing is one block**: its name and what can be done, its facts, then its pages as cells | What stays true on every page of it is over them, and the top bar only says where it is | `ObjectHeader` with `facts` and `tabs` |
+| **A list fills the window and scrolls inside its block**: its search, its tabs and the heads of its columns stay | One never loses what the figures are, nor the way to find | `Block list` with a `Table` | `places`: what slides |
+| **A group of rows has a head**: a square, a name, how many, one fact at most, and it folds | "Active 3" says at once what forty rows do not | `Table group`, `Lines headed`: `GroupHead` | `kit-things.e2e` |
+| **Hovered and chosen are two grounds**, and neither has a bar at its side | A thick line looks like an alarm, and one ground for both hides which one is open | `Table selected`, `Line isOn`: `--k-hover`, `--k-selected` | `kit-tokens`: a bar at an edge. `kit-only`: chosen |
+| **What is wrong is said by its block**: the header is washed in coral, and the buttons on it keep an edge alone | One looks at the block before one reads its words. A whole block in coral cannot be read | `Block tone="bad"`, `ObjectHeader tone="bad"` | By eye |
+| **What is pressed has an edge**, what is filled in has the darkest ground | Flat, a button without one is a word | `Button`, `Field`, `Select` | `kit-only`: button |
 | **One left edge and one right edge in a block** | The eye goes down one line. An edge 3 px off reads as a mistake | `--k-edge`, held by `Block`, `Table`, `Lines`, `Pairs`. A first cell under another keeps it too | `kit-tokens`: only the steps 1 2 4 8 12 16 20 24 |
 | **Air**, and no block that is empty for half its height | An empty half is the wrong block, or the wrong neighbour | `Sheet`: a row is as high as its highest block | By eye |
 | **One white button on a screen**, for the next move | Two of them are a question put to the reader | `Button kind="primary"` | `looks`: two main buttons |
-| **Settings is flat and classic**: its own menu inside the page, cards on a slightly lighter ground, no gradient, no bevel | One comes to change one thing, not to watch. Drawn as a dashboard it was a mess | `[data-flat]`, `Card`, `Part`, `Rows` | By eye |
+| **Settings is of the same material**: parts one under the other, a name and what it is set to | One comes to change one thing, not to watch, but it is the same tool | `Part`, `Card`, `Rows` | By eye |
 | **A place without room is laid as on a phone**, whatever the window: a list beside a rail, figures beside a list | The window is wide and the column is not: two rows fell on one another, a note was cut | `Table` (tight), `Figures`, `Reached`: they ask the room they have | `looks` at 1100 and 768 |
 
 ## 4. Type
 
-Four sizes, no fifth: small 13, body 14, name 18, figure 22. Only a key of the keyboard is 11, and the field of a phone 16. Weight and colour make the order, not size. `--k-text-*`.
+Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for the heads of columns, tags and axes. Then one size for one thing: a dialog 16, the thing a page is about 18, a page with one thing on it 22, a figure 26. Only the letters of a face are 11, and the field of a phone 16. Weight and colour make the order, not size: 600 for a name, 500 for a row, 400 for the rest. `--k-text-*`.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| Four sizes, two faces | Every other size was a page that wanted to shout | `tokens.css` | `kit-tokens`, `looks`: size, fonts |
+| No other size, two faces | Every other size was a page that wanted to shout | `tokens.css` | `kit-tokens`, `looks`: size, fonts |
 | Mono is for what a machine reads: code, a route, a statement, a job, an id, a version, wherever it stands. Never a person, a service, a label | The face alone says "this is code" | `Read`, `Ident`, `Name`, `Code` | `kit-only`: mono. `looks` |
 | **Nothing is cut that has room.** A figure never, a name only when its line is full | "usr_lina_pe…" beside 200 px of nothing says that nobody looked | `Table` gives the room to the names, `Reached` and `Pairs` to the longest one | `places`: cut |
 | **A name of code is cut before its last letters**, a statement at its end | `/v1/orders/…/checkout` is told by its end. A statement is told by how it begins: cut in the middle, it reads as nothing | `Ident`, `Ends` | `places`: cut |
@@ -88,43 +96,47 @@ Four sizes, no fifth: small 13, body 14, name 18, figure 22. Only a key of the k
 
 | Colour | Means | Never |
 | --- | --- | --- |
-| **Blue** | It works, it is data, you chose it | A kind of thing: the shape of the icon says the kind |
-| **Soft red** | Wrong now | Decoration, a button, a deletion that went well |
-| **White** | The one thing to look at | Everything |
+| **Blue** | It is data, you chose it, it can be followed | A kind of thing: the shape of the icon says the kind |
+| **Coral** | Wrong now | Decoration, a button, a deletion that went well |
+| **Amber** | Late, or soon wrong | A category |
+| **Green** | It is well, it is live, said as one state | Every row that is fine |
+| **White** | The one thing to look at: the next move, the longest bar, the limit | Everything |
 | **Greys** | Three levels: words, second words, quiet words | A word that must be read, in the faintest one |
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| No other hue in the interface, none for a category | With a colour for each kind, the red one no longer stands out | `PixelIcon` says the kind by its shape | `kit-tokens`: one blue, one soft red. `looks`: hue |
-| Red is soft, and only for what is wrong now | A vivid red shouts all day, and then it is not seen | `tone="bad"`, `tinted` | `kit-tokens`, `looks`: hue |
-| A word in blue is darker than a drawing in blue, by day | The blue of the icons is 4.2 to 1 on the grey of Settings, and a word needs 4.5 | `--k-blue-ink`, `Button kind="act"` | `reading-themes`, `kit-tokens`: words in the blue of drawings |
+| No other hue in the interface, none for a category. The series of a chart have theirs, and the words of code | With a colour for each kind, the coral one no longer stands out | `PixelIcon` says the kind by its shape | `kit-tokens`: one blue, one coral. `looks`: hue |
+| Coral is only for what is wrong now | One that shouts all day is not seen the day it matters | `tone="bad"`, `tinted` | `kit-tokens`, `looks`: hue |
+| Five words for a state, the same everywhere: `bad`, `warn`, `good`, `new`, `quiet` | A state that is amber in a list and coral in a header is two states | `Tag`, `State`, `GroupHead` | The types |
+| A word in a colour is not of the colour of drawings: by day it is darker | The blue of the icons is 4.2 to 1 on a grey, and a word needs 4.5 | `--k-blue-ink`, `--k-bad-ink`, `--k-ok-ink`, `--k-warn-ink` | `reading-themes`, `kit-tokens`: words in the blue of drawings |
 | A colour is never the only signal | One man in twelve does not see it | `State`, `Tag`, `Level`: the word is always there | By eye |
 | Every word can be read: 4.5 to 1 | Quiet is not faint | `tokens.css` | `reading-themes`, `looks`: faint |
 
 ### Reading: each kind of code has its own theme
 
-**Locked on 26 December 2026.** Highlighting is a visual cue. People already know these themes, from Postman, DataGrip and VS Code: they tell a statement from a payload, and a GET from a DELETE, before they read a word. So each kind has the theme people know it in, and no kind borrows the ink of another.
+**Set with the material on 28 December 2026.** Highlighting is a visual cue: it tells a statement from a payload, and a GET from a DELETE, before a word is read. One set of inks, each always for the same part of code, so that what is learned in a list holds in a trace.
 
-| Kind | As in | Its words, on dark |
-| --- | --- | --- |
-| **HTTP method** | Postman | GET `6BDD9A` · POST `FFE47E` · PUT `74AEF6` · PATCH `C0A8E1` · DELETE `F79A8E` · HEAD, OPTIONS `C4C4C4` |
-| **Path** | | what leads there `C4C4C4` · what varies `F0A875` · the last word `FFFFFF` |
-| **Status code** | | 2xx `6BDD9A` · 3xx `74AEF6` · 4xx `FFCF70` · 5xx `FF8A98` |
-| **Level of a log** | | error `FF8A98` · warn `FFCF70` · info `74AEF6` · debug, trace `8A8A8A` |
-| **SQL** | DataGrip | keyword `E0936A` · table `F0C674` · column `E4E4E4` · function `56A8F5` · string `7FBF7F` · number, parameter `6FB8D9` · operator `9A9A9A` |
-| **JSON** | VS Code | key `9CDCFE` · string `CE9178` · number `B5CEA8` · true, false, null `569CD6` · marks `8A8A8A` |
-| **Code, a stack, a call to a company** | VS Code | function `DCDCAA` · type `4EC9B0` · keyword `C586C0` · string `CE9178` · number, line `B5CEA8` · file `FFFFFF` · folder `8A8A8A` |
-| **Cache** | | command `E59AD0` · key `EDEDED` · what varies `E59AD0` |
-| **Shell** | | command `98C379` · option `61AFEF` · the rest `EDEDED` |
-| **Job, queue, event, field** | | family `8FC1FF` · last word `FFFFFF` |
-| **Host** | | what stands before `8A8A8A` · domain `FFFFFF` |
-| **A figure in a line of log** | | `B5CEA8` |
+| Kind | Its words, on dark |
+| --- | --- |
+| **HTTP method** | GET `3DDC97` · POST `F5B84C` · PUT `58AFFF` · PATCH `C084FC` · DELETE `FFFFFF` · HEAD, OPTIONS `A1A1AA` |
+| **Path** | what leads there `909199` · what varies `5FE3F0` · the last word `FFFFFF` |
+| **Status code** | 2xx `3DDC97` · 3xx `58AFFF` · 4xx `F5B84C` · 5xx `FF8597` |
+| **Level of a log** | error `FF8597` · warn `F5B84C` · info `7DD3FC` · debug, trace `909199` |
+| **SQL** | keyword `F472B6` · table `7DD3FC` · column `F4F4F5` · function `C084FC` · string `4ADE80` · number, parameter `FBBF24` · operator `A1A1AA` |
+| **JSON** | key `7DD3FC` · string `4ADE80` · number `FBBF24` · true, false, null `C084FC` · marks `909199` |
+| **Code, a stack** | keyword `F472B6` · function `C084FC` · type `5FE3F0` · name `7DD3FC` · string `4ADE80` · number, line `FBBF24` · file `FFFFFF` · folder `909199` |
+| **A call to a company** | the company `FFFFFF` · what it was asked `C084FC` |
+| **Cache** | command, what varies `7DD3FC` · key `F4F4F5` |
+| **Shell** | command `4ADE80` · option `7DD3FC` · the rest `E4E4E7` |
+| **Job, queue, event, field** | family `7DD3FC` · last word `FFFFFF` |
+| **Host** | what stands before `909199` · domain `FFFFFF` |
+| **A figure in a line of log** | `FBBF24` |
 
 On light: the same hue, dark enough for 4.5 to 1.
 
 - **Always in mono**, in a list, a trace, a rail, a title: that is half of the cue.
 - **A statement is in small letters**, `select from cart_line`, and reads the same in a list, a trace, a title and in full.
-- **For words of code only.** Charts, bars, buttons, links, icons and grounds stay blue, and red stays for what is wrong. A DELETE is never on a red ground.
+- **For words of code only.** Bars, buttons, links and icons stay blue, and coral stays for what is wrong. A DELETE is white, and never on a coral ground.
 - **An id, a commit, a trace** are in mono and in no ink: they have no parts to tell apart. An e-mail is a person's.
 - **One word alone is a name of code when it is written as one**: `request_id`, `durationMs`, `STRIPE_KEY`. A plain word, and a name like GitHub, is not.
 - **What people wrote stays in the ink of words**: a person, an alert, a step called "Pay".
@@ -133,7 +145,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| Each kind in the theme people know | An invented palette says nothing. A known one is read before the words | `reading.module.css`, `highlighter.ts` | `reading-themes`: the table, value by value |
+| One ink for one part of code, on every page | A second palette would have to be learned again | `reading.module.css`, `highlighter.ts` | `reading-themes`: the table, value by value |
 | Every list of queries has the inks of SQL, on one line as in full | One row in eighteen in colour looks like an alarm | `Name of={{ is: "query" }}`, `CodeLine` | `looks`: a word of code in plain ink |
 | Every word of code, wherever it is: a menu, a dialog, a panel, a field that is typed in | One that is left out looks like a mistake | `Read`, `Pick`, `Amount` | `code.e2e`: every address, all it opens, with the hardest data, on both grounds |
 | A page never inks | A route in two colours on two pages would say two things | `nameIn` in every piece | `kit-tokens`: no page inks. `kit-only`: plain names |
@@ -163,11 +175,13 @@ On light: the same hue, dark enough for 4.5 to 1.
 | On, off, test, edit, remove are inside what opens; adding is in the title of the part | A row says what it is, and its page does the rest | `Opens`, `Part` | By eye |
 | A list, or several lists in one block, are cut by `Tabs` in its header, a view in a bar by `Segmented` | Two looks for two things, and never two for one | `Tabs`, `Segmented` | `kit-only`: raw |
 | A limit is set where it is seen, an order by hand | A number in a field does not say how often it would have fired | `Chart limit.onMove`, `Order` | `kit-things.e2e` |
+| **A question is one line of cells**: "Show: Requests", "Only: All", "Split by: Route". A cell opens what sets it | It is read as the sentence it is, over the drawing that answers it | `Question`, `Asks`, `QuestionPart` | `kit-things.e2e` |
+| **An icon is nine squares by nine**, for what a thing is as for what is done. Only the caret of a list is a line | One hand drew them all | `PixelIcon`, `Icon` | `kit-only`: raw |
 | In a table a choice is words and a caret | Ten boxes in a column are a wall | `Pick`, `Select` in a `Table` | By eye |
 | A menu offers only what has an answer: on a page about visitors, the services that have some | One picks a service and gets an empty page: the menu said it was there | `BarServices` | By eye |
 | **A form is a dialog**: labels above the fields, Cancel and one white button | It is a short stop, and the page behind says where one comes back | `FormDialog` | `kit-things.e2e` |
 | **The main button always answers**: it says what is missing, it is never asleep | A grey button does not say why | `FormDialog`, `Button working` | `kit-only`: asleep. `kit-things.e2e` |
-| Controls side by side have one height | A bar of three heights looks unfinished before one has read it | `--k-control` | By eye |
+| Controls side by side have one height: 32 in the top bar, 30 in the header of a block | A bar of three heights looks unfinished before one has read it | `--k-control`, `--k-control-in` | By eye |
 | Everything can be done from the keyboard; a list is one stop for Tab | Twenty rows are not twenty stops | `Table`, `Lines`, `Ticks`, `useOneStop` | `kit-things.e2e` |
 | What is copied says "Copied" where it was pressed | A toast at the other end of the screen is not seen | `CopyButton`, `useCopied`; `copyText` from a menu, which is gone | `kit-only`: copy |
 | **A phone gets the same things, never fewer**, in one column. A second line takes what had no room, a rail comes up from the bottom | What was hidden is what one needed at 3 in the morning | `Table` `phone: "under"`, `Split`, `Bar` | `looks`, `places` and `little-to-say.e2e` at 375 |
