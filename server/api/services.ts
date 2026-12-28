@@ -299,20 +299,23 @@ export function linesOf(all: readonly Line[]): Line[] {
   return [drawn("Highest", (at) => at.at(-1)!), drawn("Middle", (at) => at[Math.floor(at.length / 2)]!)];
 }
 
+/** A machine and what it did: how many in all, and in each step. */
+export type Worked = Machine & { did: number; series: (number | null)[] };
+
 export async function servicePage(input: ScopeInput & { name: string }) {
   const clock = clockOf(input, 90);
   const { from, to } = clock.scope;
   const params = { ...paramsOf(clock), service: input.name, names: NAMES, late: dt(lateOf(clock.scope)), before: dt(from - (to - from)) };
-  const few = FEW_OF(clock);
-  const [rows, [before], machines, gauges, busy, waits, { methods }, [took], releases] = await Promise.all([
-    query<Counted & { p95: number }>(`SELECT {service:String} AS service, ${SLOT("Timestamp")} AS slot, ${COUNTS}, ${LATE_COUNTS}, quantileTDigestIf(0.95)(DurationMs, Kind IN ('request', 'task')) AS p95 FROM logs WHERE ${IN(clock)} GROUP BY slot`, { params }),
+  const [rows, [before], machines, did, gauges, busy, waits, { methods }, [took], releases] = await Promise.all([
+    query<Counted & { p95: number; last: number }>(`SELECT {service:String} AS service, ${MS("max(Timestamp)")} AS last, ${SLOT("Timestamp")} AS slot, ${COUNTS}, ${LATE_COUNTS}, quantileTDigestIf(0.95)(DurationMs, Kind IN ('request', 'task')) AS p95 FROM logs WHERE ${IN(clock)} GROUP BY slot`, { params }),
     query<Omit<Counted, "service" | "slot"> & { first: number; p95: number }>(`SELECT ${MS("min(Timestamp)")} AS first, ${COUNTS}, quantileTDigestIf(0.95)(DurationMs, Kind IN ('request', 'task')) AS p95 FROM logs WHERE Timestamp >= toDateTime64({before:String}, 3) AND Timestamp < toDateTime64({from:String}, 3) AND Environment = {env:String} AND ServiceName = {service:String}`, { params }),
     machinesOf({ ...clock.scope, from: input.from, services: [] }, input.name),
+    query<{ machine: string; slot: number } & Pick<Counted, Work>>(`SELECT InstanceId AS machine, ${SLOT("Timestamp")} AS slot, countIf(Kind = 'request') AS calls, countIf(${JOB_DONE}) AS jobs, count() AS events FROM logs WHERE ${IN(clock)} AND InstanceId != '' GROUP BY machine, slot`, { params }),
     query<{ name: string; machine: string; slot: number; value: number }>(`SELECT name, machine, slot, avg(value) AS value FROM (SELECT MetricName AS name, ${MACHINE} AS machine, TimeUnix AS at, ${SLOT("TimeUnix")} AS slot, sum(${IN_UNITS}) AS value FROM metrics_gauge WHERE ${where(clock.scope, "TimeUnix")} AND ServiceName = {service:String} AND MetricName IN {names:Array(String)} AND machine != '' AND ${USED} GROUP BY name, machine, at, slot) GROUP BY name, machine, slot`, { params }),
-    query<{ entry: string; job: number; took: number; whole: number }>(`SELECT if(Kind = 'task', toString(TaskKind), concat(Method, ' ', if(Route = '', 'no route', Route))) AS entry, Kind = 'task' AS job, sum(DurationMs) AS took, sum(took) OVER () AS whole FROM logs WHERE ${IN(clock)} AND Kind IN ('request', 'task') GROUP BY entry, job ORDER BY took DESC LIMIT 5`, { params }),
-    query<{ kind: "database" | "provider" | "cache"; name: string; took: number }>(`SELECT ${PART} AS kind, if(kind = 'provider', toString(PeerHost), SpanAttributes['db.system']) AS name, sum(Duration) / 1e6 AS took FROM spans WHERE ${IN(clock)} AND TraceId IN (${few}) AND kind != '' GROUP BY kind, name ORDER BY took DESC LIMIT 5`, { params }),
+    query<{ entry: string; job: number; took: number }>(`SELECT if(Kind = 'task', toString(TaskKind), concat(Method, ' ', if(Route = '', 'no route', Route))) AS entry, Kind = 'task' AS job, sum(DurationMs) AS took FROM logs WHERE ${IN(clock)} AND Kind IN ('request', 'task') GROUP BY entry, job ORDER BY took DESC LIMIT 6`, { params }),
+    query<{ kind: "database" | "provider" | "cache"; name: string; took: number }>(`SELECT ${PART} AS kind, if(kind = 'provider', toString(PeerHost), SpanAttributes['db.system']) AS name, sum(Duration) / 1e6 AS took FROM spans WHERE ${IN(clock)} AND kind != '' GROUP BY kind, name ORDER BY took DESC LIMIT 5`, { params }),
     methodsOf(clock, input.name),
-    query<{ took: number; p95: number }>(`SELECT (SELECT sum(Duration) / 1e6 FROM spans WHERE ${IN(clock)} AND ${ENTRY} AND TraceId IN (${few})) AS took, quantileTDigestIf(0.95)(DurationMs, Kind IN ('request', 'task')) AS p95 FROM logs WHERE ${IN(clock)}`, { params }),
+    query<{ p95: number }>(`SELECT quantileTDigestIf(0.95)(DurationMs, Kind IN ('request', 'task')) AS p95 FROM logs WHERE ${IN(clock)}`, { params }),
     latestReleases(input.env, input.name, from),
   ]);
   if (!rows.length && !machines.length) throw new HttpError(404, "This service said nothing in this period.");
@@ -331,7 +334,13 @@ export async function servicePage(input: ScopeInput & { name: string }) {
     }),
   ) as Record<Gauge, Line[]>;
   const each = (gauge: Gauge) => Map.groupBy(gauges.filter(({ name }) => gaugeOf(name) === gauge), ({ machine }) => machine).values().map((of) => line(clock, of, (row) => row.value, null)).toArray();
-  const all = took?.took || 1;
+  const byMachine = Map.groupBy(did, ({ machine }) => machine);
+  // Before it came and after it stopped it did not do nothing: it was not there.
+  const worked = machines.map((one): Worked => {
+    const own = byMachine.get(one.name) ?? [];
+    const [begins, ends] = [Math.min(...own.map(({ slot }) => Number(slot))), one.holds || one.stopped ? Math.floor((one.last - clock.start) / clock.step) : Infinity];
+    return { ...one, did: sumOf(own, work), series: line(clock, own, (row) => row[work], 0).map((value, slot) => (slot < begins || slot > ends ? null : value)) };
+  });
   return {
     name: input.name,
     work,
@@ -346,13 +355,15 @@ export async function servicePage(input: ScopeInput & { name: string }) {
     lines,
     climbs: each("heap").some(climbs),
     lags: each("loop").some(lags),
-    machines,
+    machines: worked,
+    /** The last time it said anything. */
+    last: Math.max(...rows.map(({ last }) => last), ...machines.map(({ last }) => last)),
     releases,
     fault: serviceFault(total, machines),
     failing: failingOf(total) !== null,
-    version: machines.filter(({ stopped }) => !stopped).toSorted((a, b) => b.since - a.since)[0]?.version ?? "",
-    busy: busy.map(({ entry, job, took, whole }) => ({ entry, job: Boolean(job), share: took / (whole || 1) })),
-    waits: waits.map(({ kind, name, took }) => ({ kind, id: name, name: kind === "provider" ? (registry.catalog.providers[name] ?? name) : engineName(name), share: took / all })),
+    version: machines.filter(({ stopped }) => !stopped).toSorted((a, b) => b.since - a.since)[0]?.version ?? releases.shown.find(({ now }) => now)?.version ?? "",
+    busy: busy.map(({ entry, job, took }) => ({ entry, job: Boolean(job), took })),
+    waits: waits.map(({ kind, name, took }) => ({ kind, id: name, name: kind === "provider" ? (registry.catalog.providers[name] ?? name) : engineName(name), took })),
     code: methods.filter(({ own }) => own).toSorted((a, b) => b.own! - a.own!).slice(0, 5).map(({ name, share }) => ({ name, share })),
   };
 }

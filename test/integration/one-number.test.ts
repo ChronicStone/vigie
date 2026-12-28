@@ -104,6 +104,7 @@ describe.skipIf(!CH)("one fact is one number", () => {
     Home: async (asked) => (await homeFigures(asked)).totals.requests,
     "Services": async (asked) => Math.round((await serviceBoard(asked)).services.find(({ name }) => name === "shop-api")!.perMinute * minutes(asked)),
     "a service": async (asked) => Math.round((await servicePage({ ...asked, name: "shop-api" })).perMinute * minutes(asked)),
+    "its machines": async (asked) => sum((await servicePage({ ...asked, name: "shop-api" })).machines.map(({ did }) => did)),
     Routes: async (asked) => { const { rows, unknown } = await routeList(asked); return sum(rows.map(({ calls }) => calls)) + unknown; },
     Logs: lines([{ field: "kind", op: "is", values: ["request"] }]),
     "a dashboard": tile("overview", "w0"),

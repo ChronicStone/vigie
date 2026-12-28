@@ -1,5 +1,5 @@
 import type { Machine, ServiceFault, Work } from "@server/api/services.ts";
-import { useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { useGo } from "@web/lib/go.tsx";
 import { at, count, figure, length, share, since, times } from "@web/lib/say.ts";
 import { type Address, toOf, type Subject } from "@web/lib/subject.ts";
@@ -16,7 +16,8 @@ export const cpuOf = (percent: number) => share(percent / 100, "short");
 /** Whole rows: one, two or three blocks in each. */
 export const spanOf = (nth: number, all: number) => (all < 2 ? 12 : all === 2 || all === 4 || (all === 5 && nth < 2) ? 6 : 4);
 
-export const ServiceTag = ({ fault, now }: { fault: ServiceFault; now: number }) => <Tag>{fault.kind === "silent" ? `${fault.machine} silent ${since(fault.since, now)}` : `${share(fault.share)} of ${fault.of} fail`}</Tag>;
+/** `link`: to the machine that is silent. */
+export const ServiceTag = ({ fault, now, link }: { fault: ServiceFault; now: number; link?: ReactElement }) => <Tag link={link}>{fault.kind === "silent" ? `${fault.machine} silent ${since(fault.since, now)}` : `${share(fault.share)} of ${fault.of} fail`}</Tag>;
 /** How wide that is, for the next wait. */
 export const tagWide = (fault: ServiceFault | null) => (!fault ? 0 : fault.kind === "silent" ? Math.round((fault.machine.length + 18) * 6.2) : 128);
 /** The machine that stopped with work in its hands. */
@@ -30,7 +31,7 @@ type Does = ReadonlyMap<string, Work>;
 export const kindOf = (work: Work | undefined) => (work === "jobs" ? "worker" : "service");
 const idOf = ({ service, name }: Machine) => `${service}/${name}`;
 /** One that takes jobs has a page. The events of another are what there is of it. */
-const pageOf = (one: Machine, does: Does): Address => (does.get(one.service) === "jobs" ? toOf(workerOf(one.name)) : { to: "/logs", search: { q: `instance:${one.name}` } });
+export const pageOf = (one: Pick<Machine, "service" | "name">, does: Does): Address => (does.get(one.service) === "jobs" ? toOf(workerOf(one.name)) : { to: "/logs", search: { q: `instance:${one.name}` } });
 function useMachine(machines: readonly Machine[] | undefined, does: Does) {
   const go = useGo();
   return (id: string) => { const one = machines?.find((each) => idOf(each) === id); if (one) { const { to, search } = pageOf(one, does); go(to, search); } };
@@ -54,19 +55,20 @@ const columnsFor = (does: Does, said: Said): Columns<Machine> => [
   machine.accessor((one) => (one.holds || one.stopped ? one.last : one.since), { id: "since", header: "Since", cell: (cell) => at(cell.getValue()), meta: { width: "80px", align: "end" } }),
 ];
 /** The machines there are. Those a release put away stand behind their number, and one that held a job when it went is not among them. `said`: which columns have something in them. */
-export function Machines({ machines, does, said, span }: { machines: Machine[] | undefined; does: Does; said: Said; span?: 12 }) {
+export function Machines({ machines, does, said, span, drawn }: { machines: Machine[] | undefined; does: Does; said: Said; span?: 12; /** The few there are, each drawn, in place of their rows. The stopped ones are rows. */ drawn?: ReactNode }) {
   const open = useMachine(machines, does);
   const [all, setAll] = useState(false);
   const there = machines?.filter(({ stopped }) => !stopped);
   const away = machines && there ? machines.length - there.length : 0;
   const folds = away > 0 && there!.length > 0;
   const shown = folds && !all ? there : machines;
+  const isDrawn = drawn !== undefined && !all;
   return (
-    <Block span={span} kind="worker" title="Machines" meta={shown && count(shown.length)} actions={<>
+    <Block span={span} kind="worker" title="Machines" fills={isDrawn} meta={shown && count(shown.length)} actions={<>
       {folds && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : `${count(away)} stopped`}</Button>}
-      {said.release && <span><Ident as="release">{said.release}</Ident></span>}
+      {!isDrawn && said.release && <span><Ident as="release">{said.release}</Ident></span>}
     </>}>
-      <Table label={said.service ? "Machines" : "Machines of this service"} fit columns={columnsFor(does, { ...said, ...(shown && { state: shown.some(({ holds, stopped }) => holds > 0 || stopped) }) })} rows={shown} rowId={idOf} onOpen={open} empty="" />
+      {isDrawn ? drawn : <Table label={said.service ? "Machines" : "Machines of this service"} fit columns={columnsFor(does, { ...said, ...(shown && { state: shown.some(({ holds, stopped }) => holds > 0 || stopped) }) })} rows={shown} rowId={idOf} onOpen={open} empty="" />}
     </Block>
   );
 }
