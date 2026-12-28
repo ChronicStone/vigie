@@ -133,7 +133,8 @@ function LogsPage() {
   const blanks = useFn(logBlanksFn, { ...seen, ...(level && { level }), pattern: pattern ?? "" }, { refetchInterval: false, enabled: pattern !== undefined });
 
   const words = useMemo(() => plainWords(q), [q]);
-  const told = usePlan(`log columns ${kind ?? ""}`, rows?.length ? toldBy(rows) : undefined, { service: 12, shared: "", status: true, took: true });
+  // The lines of before stay until the others come, and their columns do not: an event with a number of its own has seldom an answer or a time beside it.
+  const told = usePlan(`log columns ${kind ?? ""}`, rows?.length && !lines.isPlaceholderData ? toldBy(rows) : undefined, its.fields.length ? { service: 0, shared: "", status: false, took: false } : { service: 12, shared: "", status: true, took: true });
   const [first] = data?.pages ?? [];
   const also = usePlan(`log fields ${kind ?? ""}`, useMemo(() => alsoOf(its.fields, before?.rows ?? first?.rows), [its.fields, before?.rows, first]), NO_FIELDS);
   const narrow = useNarrow();
