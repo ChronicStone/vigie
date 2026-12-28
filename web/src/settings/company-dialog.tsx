@@ -30,7 +30,7 @@ export function ChooseProvider({ onChoose, onClose }: { onChoose: (provider: Pro
 const EMPTY = "Fill this in";
 const HOUR = 3_600_000;
 /** How long a try counts. Written in server/access/company.ts. */
-const isProven = ({ provenAt }: Company) => provenAt !== null && Date.now() - provenAt < HOUR;
+export const isProven = ({ provenAt }: Company) => provenAt !== null && Date.now() - provenAt < HOUR;
 
 /** Goes to the company and comes back here. The account of whoever tries is connected on the way. */
 function useTry() {
@@ -217,5 +217,5 @@ function Accounts({ company }: { company: Company }) {
 
 /** The company that the server's own settings name. */
 export function FixedCompany({ fixed, onClose }: { fixed: NonNullable<Security["fixed"]>; onClose: () => void }) {
-  return <ReadDialog title={fixed.name} mark={markOf("oidc")} onClose={onClose} ><Facts rows={[["Provider", new URL(fixed.issuer).host], ["People", fixed.people], ["Set on the server", <code key="env">VIGIE_OIDC_ISSUER</code>]]} /></ReadDialog>;
+  return <ReadDialog title={fixed.name} mark={markOf("oidc")} onClose={onClose} ><Facts rows={[["Provider", new URL(fixed.issuer).host], ["People", fixed.who.length], ["Set on the server", <code key="env">VIGIE_OIDC_ISSUER</code>]]} /></ReadDialog>;
 }
