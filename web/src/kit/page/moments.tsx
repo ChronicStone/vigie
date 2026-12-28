@@ -28,7 +28,7 @@ const BEATS = Array.from({ length: 48 }, (_, i) => random(i, 9));
 
 const MOMENTS: Moment[] = [
   { id: "figures", kind: "boards", title: "Figures", waits: <Figures waiting label="Shop" figures={FIGURES.map(({ id, label }) => ({ id, label, trend: true }))} />, there: <Figures label="Shop" figures={FIGURES} /> },
-  { id: "chart", kind: "chart", title: "Response time, p95", waits: <Chart waiting title="Response time, p95" height={180} />, there: <Chart {...at} title="Response time, p95" height={180} combine="max" format={ms} formatTick={msTick} series={TIME} /> },
+  { id: "chart", kind: "chart", title: "Response time", waits: <Chart waiting title="Response time" height={180} />, there: <Chart {...at} title="Response time" height={180} combine="max" format={ms} formatTick={msTick} series={TIME} /> },
   { id: "bars", kind: "run", title: "Jobs", waits: <Chart waiting title="Jobs" kind="bars" height={150} series={MANY} />, there: <Chart {...at} title="Jobs" kind="bars" height={150} series={MANY} /> },
   { id: "table", kind: "traces", title: "Routes", waits: <Table fit bare label="Routes" columns={ROUTES} rows={undefined} rowId={(one) => one.path} empty="" />, there: <Table fit bare label="Routes" columns={ROUTES} rows={CALLS} rowId={(one) => one.path} empty="No route" /> },
   { id: "timeline", kind: "traces", title: "Trace", waits: <Timeline waiting label="Trace" />, there: <Timeline label="Trace" steps={STEPS} whole={409} format={ms} /> },

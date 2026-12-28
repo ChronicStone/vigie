@@ -152,7 +152,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const numbered = `numbers ${title}`;
   const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
   const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
-  useEffect(() => { if (taken > NUMBER || (taken && lastTime(numbered))) keepTime(numbered, taken); }, [numbered, taken]);
+  // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
+  useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
 
   const figure = useRef<HTMLElement>(null);
   const main = Math.max(0, series.findIndex((_, i) => isDrawn(i)));
