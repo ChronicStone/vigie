@@ -5,10 +5,10 @@ import { sharedPageFn } from "@web/fns/sharing.ts";
 import { errorStatus, errorText } from "@web/lib/api.ts";
 import { clock, day } from "@web/lib/say.ts";
 import { Ashore } from "../access/ashore.tsx";
+import { Lamp } from "../access/lamp.tsx";
 import { Button, ButtonLink, Hole, Kit } from "../kit/index.ts";
 import { Frozen } from "../sharing/frozen.tsx";
 import css from "../sharing/sharing.module.css";
-import { Mark } from "../shell/mark.tsx";
 import { useTheme } from "../shell/theme.ts";
 
 /** A page as it was when someone shared it. It stands on its own: whoever opens it may have no account here. */
@@ -31,10 +31,7 @@ function SharedPage() {
   return (
     <Kit theme={theme}>
       <div className={css.page}>
-        <header className={css.bar}>
-          <Mark />
-          {!data ? <b><Hole w={168} /></b> : <><b>{`As it was on ${on(data.at)}`}</b>{data.live && <span>{`Shared by ${data.live.by}`}</span>}<span className={css.end}>{`Ends ${on(data.ends)}`}</span></>}
-        </header>
+        <Lamp title={data ? `As it was on ${on(data.at)}` : <Hole w={280} as="figure" />}>{data ? <>{data.live && <b>{`Shared by ${data.live.by}`}</b>}<span>{`Ends ${on(data.ends)}`}</span></> : <Hole w={210} />}</Lamp>
         <main className={css.body}>
           {data ? <Frozen page={data.page} title={data.title} span={[data.from, data.to]} /> : <Frozen />}
         </main>

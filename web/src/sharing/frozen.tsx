@@ -20,7 +20,7 @@ function Drawn({ page, title, span }: { page?: Shared; title?: string; span?: Sp
     case "trace": return <StillTrace trace={page?.kind === "trace" ? page.content : undefined} />;
     case "chart": return <><ObjectHeader kind="chart" name={title} />{page?.kind === "chart" ? <Graph title={title!} content={page.content} span={span!} /> : <Sheet><Block span={12} kind="chart" title={<Hole w={112} />}><Chart title="Chart" height={260} waiting series={ONE} /></Block></Sheet>}</>;
     case "dashboard": return <><ObjectHeader kind="boards" name={title} />{board ? <StillSheet {...board} /> : <ToCome plan={sheet} still />}</>;
-    default: return <StillIssue content={page?.kind === "issue" ? page.content : undefined} />;
+    default: return <StillIssue content={page?.kind === "issue" ? page.content : undefined} period={span ?? NEVER} />;
   }
 }
 const ONE = [{ id: "one", label: "", tone: 1 }] as const;

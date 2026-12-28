@@ -140,6 +140,32 @@ export function paintFirst(to: CanvasRenderingContext2D, { width, height, level 
   }
   // What the water gives back of it.
   for (let row = 0; row < 5; row++) for (let at = row - 5; at <= 5 - row; at += 2) { to.globalAlpha = 0.5 - row * 0.09; to.fillRect(width / 2 + at * GRID - 2, level + 14 + row * GRID, 4, 4); }
+  paintTower(to, { width, level, x, pixel }, ink, shade);
+}
+
+/** The lamp over what someone shared, at the end of the page under it: its light goes over the words, and off the screen. */
+export function paintOver(to: CanvasRenderingContext2D, { width, height, level, edge }: Shore, { ink, isLight }: Inks, light: string) {
+  const isSmall = width < 700;
+  const [pixel, reach, at] = isSmall ? [2, 130, edge - 28] : [3, 620, edge - 85];
+  const lamp = level - (TOWER.length - 7) * pixel;
+  to.clearRect(0, 0, width, height);
+  to.fillStyle = light;
+  for (let away = 10 * pixel; away < reach; away += FINE) {
+    const open = 4 * pixel + away * 0.09;
+    for (let row = Math.ceil(-open / FINE); row * FINE <= open; row++) for (const side of [-1, 1]) {
+      // It is whole in its middle, and frays on both sides.
+      if (Math.abs(row) * FINE > open - 3 * FINE && (row + Math.round(away / FINE)) % 2) continue;
+      to.globalAlpha = 1 - away / reach;
+      to.fillRect(at + side * away - 1.5, lamp + row * FINE - 1.5, 3, 3);
+    }
+  }
+  paintTower(to, { width, level, x: Math.round(at - 13.5 * pixel), pixel }, ink, isLight ? LIGHT : DARK);
+}
+const FINE = 6;
+
+/** The lighthouse on the dotted line of the water. */
+function paintTower(to: CanvasRenderingContext2D, { width, level, x, pixel }: { width: number; level: number; x: number; pixel: number }, ink: string, shade: typeof DARK) {
+  const y = level - TOWER.length * pixel;
   to.fillStyle = ink;
   to.globalAlpha = shade.r;
   for (let at = 0; at < width; at += 6) to.fillRect(at, level, 3, 3);

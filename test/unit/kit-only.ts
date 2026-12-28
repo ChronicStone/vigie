@@ -80,6 +80,7 @@ const isOut = (file: string) => file.startsWith("kit/page/") || file === "routeT
 const DRAWINGS: Record<string, string> = {
   "map/block.tsx": "the blocks of the map", "map/stage.tsx": "the canvas they stand on, moved by the hand", "map/coming.tsx": "the same boxes, waiting", "events/dots.tsx": "one mark for each event",
   "traces/lane.tsx": "the steps of a trace on its time", "traces/field.tsx": "the traces of a period, one dot each", "traces/proof.tsx": "one step among all the times it ran",
+  "access/lamp.module.css": "what was shared, in the light of the lamp",
   "map/map.module.css": "the blocks of the map, and the canvas they stand on", "traces/trace.module.css": "the steps of a trace on its time",
   "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand",
 };

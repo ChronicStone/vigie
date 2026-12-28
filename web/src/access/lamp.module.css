@@ -1,0 +1,13 @@
+.top { position: relative; flex: none; height: 150px; }
+/* Its inks are read by the drawing. */
+.top > canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0 solid var(--k-line); outline: 0 solid var(--k-ground); accent-color: var(--k-blue); color: var(--k-lit); }
+.top > div { position: relative; width: min(var(--wide), 100% - 32px); margin: 0 auto; padding-top: 46px; }
+.top h1 { margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); }
+.top p { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 2px 0 0; color: var(--k-muted); }
+.top b { color: var(--k-text); font-weight: var(--k-weight-plain); }
+@media (max-width: 600px) {
+  .top { height: 104px; }
+  .top > div { width: calc(100% - 48px); padding-top: 34px; }
+  .top h1 { font-size: var(--k-text-object); }
+  .top p { gap: 0 16px; padding-right: 64px; }
+}

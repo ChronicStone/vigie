@@ -40,6 +40,9 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
 .under > p { margin: 0; padding: 4px var(--k-edge) 0; }
 .under > dl { padding-block: 8px 12px; }
+/* How much of it there is goes with its line. */
+.under:has(> [role="meter"]) { padding: 0 var(--k-edge) 12px; background: none; }
+.under > [role="meter"] { display: block; width: 100%; }
 
 /* The name takes what it needs, the note gives way first. The figure stands on the last edge, alone or not. */
 .name { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -57,6 +60,7 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 :is(.state, .note) + .figure { min-width: 56px; }
 /* A drawing whose length says something keeps it while the name is whole. */
 .figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
+.figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .state + .figure { margin-left: 0; }
 .control { --k-control: var(--k-control-in); display: flex; flex: none; gap: 4px; margin-left: auto; }
 /* The dots of a menu stand on the edge, not their target. */

@@ -4,7 +4,7 @@ import type { IssuePage } from "@server/api/issues.ts";
 import { useOpen, Go } from "@web/lib/go.tsx";
 import { at, count, share as percent, times } from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Name, Pairs, Read, Squares, Stack, Table } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Line, Lines, Meter, Name, Pairs, Read, Recorded, Squares, Stack, Table } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { useAddedLinks } from "../kit/slot.tsx";
 import type { IssueActs } from "./act.tsx";
@@ -88,17 +88,15 @@ export function Releases({ issue, plan }: Of) {
   );
 }
 
-type Shared = IssuePage["common"][number];
-const shared = columnsOf<Shared>();
-const SHARED: Columns<Shared> = [
-  shared.accessor("field", { header: "Field", enableSorting: false, meta: { width: "minmax(110px, 3fr)" } }),
-  shared.accessor("value", { header: "Value", enableSorting: false, meta: { width: "minmax(80px, 2fr)", waits: "word" } }),
-  shared.accessor("share", { header: "Errors", enableSorting: false, cell: (cell) => percent(cell.getValue()), meta: { width: "68px", align: "end" } }),
-  shared.accessor("usual", { header: "Others", enableSorting: false, cell: (cell) => percent(cell.getValue()), meta: { width: "76px", align: "end" } }),
-];
 export function Common({ issue, plan }: Of) {
   if (issue ? !issue.common.length : !plan.common) return null;
-  return <Block kind="logs" title="What they share"><Table label="Fields the errors share, against the same work that went well" fit columns={SHARED} rows={issue?.common} rowId={(row) => `${row.field} ${row.value}`} empty="" /></Block>;
+  return (
+    <Block kind="logs" title="Common attributes" meta="vs all runs">
+      <Lines label="Fields the errors share, against the same work that went well" waiting={issue ? undefined : 2}>
+        {issue?.common.map(({ field, value, share, usual }) => <Line key={`${field} ${value}`} name={<span><Ident>{field}</Ident> <Recorded name={field}>{value}</Recorded></span>} figure={<><b>{percent(share)}</b> {`vs ${percent(usual)}`}</>} under={<Meter value={share} of={1} usual={usual} label={`${percent(share)} of the errors, ${percent(usual)} of the others`} />} />)}
+      </Lines>
+    </Block>
+  );
 }
 
 type Customer = IssuePage["customers"][number];
