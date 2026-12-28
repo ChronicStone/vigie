@@ -196,7 +196,7 @@
   /* Widths. */
   --k-side: 220px;
   --k-side-icons: 60px;
-  --k-rail: 440px;
+  --k-rail: 400px;
   --k-list: 344px;
 
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */

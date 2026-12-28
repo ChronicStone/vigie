@@ -40,6 +40,7 @@
 .day path { vector-effect: non-scaling-stroke; }
 .day [data-is="foot"] { stroke: var(--k-unlit); stroke-width: 2px; stroke-dasharray: 3 3; }
 .day [data-is="band"] { stroke-width: 12px; }
+.day [data-fine] { stroke-width: 2px; shape-rendering: crispEdges; }
 .day [data-ahead] { stroke: var(--k-unlit); }
 .day [data-is="missed"] { stroke: var(--k-bad); }
 .day [data-is="now"] { stroke: var(--k-axis); stroke-width: 1px; }

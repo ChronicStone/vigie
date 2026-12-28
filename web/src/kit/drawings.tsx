@@ -108,15 +108,19 @@ const DAY = 24 * 60;
 export function DayStrip({ runs, now, missed = [] }: { runs: readonly number[]; /** Left out for another day than today. */ now?: number; missed?: readonly number[] }) {
   // More than one run every ten minutes is a band, not marks.
   const dense = runs.length > 144;
+  // So many that three pixels each would make a band of them too.
+  const fine = runs.length > 48;
   const marks = (minutes: readonly number[]) => minutes.map((minute) => `M${minute} 6V18`).join("");
   const [ran, ahead] = [runs.filter((minute) => now === undefined || minute <= now), runs.filter((minute) => now !== undefined && minute > now)];
+  // Of several that did not come one after the other, the first is the mark and the others are its line.
+  const first = missed.filter((minute) => !missed.some((before) => before < minute && !runs.some((run) => run > before && run < minute)));
   // From the one that did not come until one did.
   const until = (minute: number) => runs.find((one) => one > minute && (now === undefined || one <= now)) ?? now ?? DAY;
   return (
     <svg className={css.day} viewBox={`0 0 ${DAY} 24`} preserveAspectRatio="none" role="img" aria-label={`${runs.length} runs in the day${missed.length ? `, ${missed.length} missed` : ""}`}>
       <path data-is="foot" d={`M0 17H${DAY}`} />
-      {dense ? <path data-is="band" d={`M${runs[0]!} 12H${now ?? DAY}`} /> : <><path d={marks(ran)} /><path data-ahead="" d={marks(ahead)} /></>}
-      {missed.length > 0 && <><path data-is="late" d={missed.map((minute) => `M${minute} 12H${until(minute)}`).join("")} /><path data-is="missed" d={missed.map((minute) => `M${minute} 4V20`).join("")} /></>}
+      {dense ? <path data-is="band" d={`M${runs[0]!} 12H${now ?? DAY}`} /> : <><path data-fine={fine || undefined} d={marks(ran)} />{!fine && <path data-ahead="" d={marks(ahead)} />}</>}
+      {missed.length > 0 && <><path data-is="late" d={first.map((minute) => `M${minute} 12H${until(minute)}`).join("")} /><path data-is="missed" d={first.map((minute) => `M${minute} 4V20`).join("")} /></>}
       {now !== undefined && <path data-is="now" d={`M${now} 0V24`} />}
     </svg>
   );
