@@ -6,11 +6,11 @@ import { Hole, keepTime, lastTime, markOf, onPage, useArrival, whenNear, Wire } 
 import { Hidden } from "../kit.tsx";
 import { readName } from "../names.ts";
 import { useBlockAside } from "../sheet.tsx";
-import { bucketAt, bucketize, highest, touching, untilOver, type Combine, type Values } from "./buckets.ts";
+import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { useChartGroup } from "./group.tsx";
-import { courseOf, layOut, Marks, NUMBER, Scale, toneStyle, type Layout, type Size } from "./marks.tsx";
+import { courseOf, layOut, Marks, NUMBER, Scale, stacked, toneStyle, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
 
 /** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. warn: to be seen, and not a failure. bad: what went wrong. Never a colour, always a meaning. */
@@ -29,6 +29,8 @@ export interface ChartSeries {
   aside?: boolean;
   /** The parts are all of it, so nothing is drawn in its tone: its figure stands without a mark. */
   sum?: boolean;
+  /** Beside bars: how many there are, not how many came. A line over them, on their scale: what waits, over what went through. */
+  level?: boolean;
 }
 
 export interface ChartProps {
@@ -46,6 +48,10 @@ export interface ChartProps {
   step: number;
   /** How several values become one mark when there is no room for each. */
   combine?: Combine;
+  /** bars: no series is the whole. They are parts of it, the first on the ground. */
+  parts?: boolean;
+  /** bars: how long each one is, when the page says it: "Runs per hour". */
+  every?: number;
   /** The same hours of another day, on the same steps: one line, the whole for a count. `name` says which day. */
   before?: { name: string; values: Values };
   format?: (value: number) => string;
@@ -93,7 +99,7 @@ export function Chart(props: ChartProps | ChartToCome) {
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
-  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, axes = true, names = false, quiet = false, limit, wrong, tens = false, onOpen } = props;
+  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
   const { clock, events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
@@ -129,9 +135,10 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
 
   // Several lines over each other need more of it, a bare one under a figure less.
   const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 ? ROOM.line : ROOM[kind];
-  const length = bucketSize(step, (room * (frame.to[1] - frame.to[0])) / Math.max(80, size?.width ?? 600));
+  const length = every || bucketSize(step, (room * (frame.to[1] - frame.to[0])) / Math.max(80, size?.width ?? 600));
   const buckets = useMemo(() => {
     const all = bucketize(adds ? series.map((one) => one.values) : untilOver(series.map((one) => one.values), start, step, combine, now), start, step, length, combine);
+    levelled(all, series, start, step);
     if (combine === "sum" && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
     // A line through a sum that misses some of its points would fall at the edge. A bar says it is incomplete instead.
     return combine === "sum" && !adds ? { ...all, values: all.values.map((values) => values.map((value, i) => (all.partial[i] ? null : value))) } : all;
@@ -142,7 +149,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const isDrawn = (i: number) => !series[i]?.aside || shown === i;
   const top = (span: Span) => {
     const on = touching(buckets, span);
-    const tall = buckets.values.filter((_, i) => isDrawn(i));
+    const seen = buckets.values.map((values, i) => (isDrawn(i) ? values : []));
+    const tall = parts ? stacked(seen, series) : seen;
     return Math.max(highest(tall, on), past ? highest(past.values, on) : 0, (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
   };
   // Orders cannot be cut, dollars can.
@@ -197,7 +205,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         show(points.current[i], seen, seen ? { x: Math.round(middle) - 4, y: Math.round(y(value)) - 4 } : null);
         const known = values.slice(first, last + 1).filter((one) => one != null);
         const figure = figures.current[i];
-        const said = !on && series[i]!.whole !== undefined ? read(series[i]!.whole) : on || combine !== "sum" ? read(value) : known.length ? format(known.reduce((sum, one) => sum + one, 0)) : "No data";
+        const said = !on && series[i]!.whole !== undefined ? read(series[i]!.whole) : on || combine !== "sum" || series[i]!.level ? read(value) : known.length ? format(known.reduce((sum, one) => sum + one, 0)) : "No data";
         if (figure) writeAmount(figure, said);
         whole.push(`${series[i]!.label} ${said}`);
       });
@@ -331,7 +339,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       {series.map((one, i) =>
         !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
           <button key={one.id} type="button" style={toneStyle(one.tone)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
-            {!one.sum && <i />}
+            {!one.sum && <i data-level={one.level || undefined} />}
             <span><Read>{one.label}</Read></span>
             <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>
           </button>
@@ -349,7 +357,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
@@ -421,6 +429,9 @@ function put(tip: HTMLElement, part: string, text: string, seen = true) {
   if (part !== "time") node.closest("p")!.hidden = part !== "event" && !seen;
 }
 
+/** What waits at the end of an hour, and not what waited in each of its minutes put together. */
+const levelled = (all: Buckets, series: readonly ChartSeries[], start: number, step: number) => series.forEach((one, i) => { if (one.level) all.values[i] = bucketize([one.values], start, step, all.size, "last").values[0]!; });
+
 /** `font` in one word is empty where digits have one width, so it is put together. */
 const sizeOf = (node: HTMLElement, width: number, height: number): Size => { const style = getComputedStyle(node); return { width, height, font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, edge: Number.parseFloat(style.getPropertyValue("--k-edge")) || 20 }; };
 const Empty = ({ w }: { w?: number }) => <span data-wait=""><Hole w={w || 36} /></span>;
@@ -433,6 +444,7 @@ function Table({ title, series, before, start, step, combine, format, span }: Pi
     const size = bucketSize(step, (span[1] - span[0]) / ROWS);
     const lists = [...series.map((one) => one.values), ...(before ? [before.values] : [])];
     const buckets = bucketize(lists, start, step, size, combine);
+    levelled(buckets, series, start, step);
     const [first, last] = touching(buckets, span);
     return (
       <Hidden>

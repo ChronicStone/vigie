@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { bucketAt, bucketize, highest, touching, untilOver } from "@web/kit/chart/buckets.ts";
 import { compact, moment } from "@web/kit/chart/format.ts";
 import { placeLabels } from "@web/kit/chart/labels.ts";
-import { layOut, peakOf } from "@web/kit/chart/marks.tsx";
+import { layOut, peakOf, stacked } from "@web/kit/chart/marks.tsx";
 import { runs, stepped, under } from "@web/kit/chart/path.ts";
 import { bucketSize, cleanTop, DAY, timeTicks } from "@web/kit/chart/scale.ts";
 
@@ -21,6 +21,12 @@ test("two marks of an axis never say the same", () => {
   const said = (highest: number, formatTick: (value: number) => string) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, room: 28, whole: false, events: [], formatTick, highest: [highest, highest] }).ticks.map(({ label }) => label);
   expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0 s", null, null, null, "1 s"]);
   expect(said(12, String)).toEqual(["0", null, "7.5", null, "15"]);
+});
+
+test("the parts of a bar make its height together, what waits is a line over them, and one that is hidden leaves the scale", () => {
+  const series = [{ level: true }, {}, {}];
+  expect(stacked([[null, 13], [2, null], [3, 4]], series)).toEqual([[null, 13], [5, 4]]);
+  expect(stacked([[], [], [3, 4]], series)).toEqual([[], [3, 4]]);
 });
 
 describe("the top of the axis", () => {

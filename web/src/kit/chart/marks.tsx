@@ -82,7 +82,7 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
 }
 export type Layout = ReturnType<typeof layOut>;
 
-interface MarksProps extends Pick<ChartProps, "limit" | "wrong"> {
+interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts"> {
   format: (value: number) => string;
   id: string;
   kind: NonNullable<ChartProps["kind"]>;
@@ -131,7 +131,7 @@ export function peakOf(values: readonly (number | null)[], [first, last]: readon
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts }: MarksProps) {
   const { left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
@@ -155,7 +155,8 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
       })}
       <g clipPath={`url(#${id}clip)`}><g data-comes={kind === "bars" ? "up" : undefined} style={{ "--base": `${base}px` } as CSSProperties}>
         {past && <path className={css.before} d={runs(Array.from({ length: Math.max(0, end - first + 1) }, (_, i) => beforeAt(first + i))).map((run) => stepped(run, wide)).join("")} />}
-        <Series {...{ id, series, buckets, layout, shown }} range={[first, end]} />
+        <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
+        {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only format={format} range={[first, end]} />}
         {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - 1} y={Math.round(y(peak.value)) - 1} width={Math.max(4, Math.round(wide) + 2)} height={base - Math.round(y(peak.value)) + 1} />}
         {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
@@ -192,12 +193,20 @@ export function courseOf(values: readonly (number | null)[], buckets: Buckets, {
   return all;
 }
 
-interface SeriesProps extends Pick<MarksProps, "id" | "series" | "buckets" | "layout" | "shown"> {
+interface SeriesProps extends Pick<MarksProps, "id" | "series" | "buckets" | "layout" | "shown" | "parts"> {
   range: [first: number, last: number];
 }
 
-/** Durations, levels, queues: a line. */
-function Levels({ id, series, buckets, layout, shown, range: [first, last] }: SeriesProps) {
+/** The parts of a bar stand one over the other, a level stands alone. */
+export const stacked = (values: Buckets["values"], series: readonly Pick<ChartSeries, "level">[]) => {
+  const parts = values.filter((_, i) => !series[i]!.level);
+  return [...values.filter((_, i) => series[i]!.level), Array.from({ length: Math.max(0, ...parts.map(({ length }) => length)) }, (_, at) => parts.reduce((sum, one) => sum + (one[at] ?? 0), 0))];
+};
+/** The room of "39 waiting" at the end of its line. */
+const WORDS = 110;
+
+/** Durations, levels, queues: a line. `only`: over bars, those that are one, each with how many there are now. */
+function Levels({ id, series, buckets, layout, shown, only, format = String, range: [first, last] }: SeriesProps & { only?: boolean; format?: (value: number) => string }) {
   const { base, x, y } = layout;
   const width = x(buckets.size) - x(0);
   // One mark past each edge, so a line leaves the plot instead of stopping in it.
@@ -205,11 +214,14 @@ function Levels({ id, series, buckets, layout, shown, range: [first, last] }: Se
   const to = Math.min(buckets.count - 1, last + 1);
   return series.map((one, i) => {
     // Nothing went wrong: a line in the red along the ground would say that something did.
-    if (one.tone === "bad" && !buckets.values[i]!.some(Boolean)) return null;
+    if ((only && !one.level) || (one.tone === "bad" && !buckets.values[i]!.some(Boolean))) return null;
     const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, n): Point | null => {
       const value = buckets.values[i]![from + n];
       return value == null ? null : [x(buckets.origin + (from + n) * buckets.size), y(value)];
     });
+    const end = buckets.values[i]!.slice(from, to + 1).findLast((value) => value !== null);
+    // Its words stand clear of the bars that end beside them.
+    const high = only ? Math.max(0, ...stacked(buckets.values, series).at(-1)!.slice(-Math.ceil(WORDS / width)).map(Number)) : 0;
     const parts = runs(points).map((run) => ({ run, path: stepped(run, width) }));
     return (
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
@@ -220,6 +232,7 @@ function Levels({ id, series, buckets, layout, shown, range: [first, last] }: Se
           </>
         )}
         <path className={css.line} d={parts.map(({ path }) => path).join("")} />
+        {only && end && <text className={css.name} data-bad={one.tone === "bad" || undefined} x={layout.right - layout.edge} y={y(Math.max(end, high)) - 8} textAnchor="end">{`${format(end)} ${one.label.toLowerCase()}`}</text>}
       </g>
     );
   });
@@ -256,19 +269,21 @@ function Counts({ id, series, buckets, layout, shown, range: [first, last] }: Se
 }
 
 /** One bar for each length of time: its parts from the ground up, then what remains of the whole. One path for each series, however many bars there are. */
-function Bars({ series, buckets, layout, shown, range: [first, last] }: SeriesProps) {
+function Bars({ series, buckets, layout, shown, parts, range: [first, last] }: SeriesProps) {
   const { base, x, y } = layout;
   const wide = x(buckets.size) - x(0);
   const drawn = series.map(() => ["", ""]);
+  const stood = [...series.keys()].filter((i) => !series[i]!.level);
+  const order = parts ? stood : stood.slice(1).concat(0);
   for (let index = first; index <= last; index++) {
-    const whole = buckets.values[0]![index];
+    const whole = parts ? Infinity : buckets.values[0]![index];
     if (whole == null) continue;
     const from = Math.round(x(buckets.origin + index * buckets.size));
     const width = Math.max(2, Math.round(x(buckets.origin + (index + 1) * buckets.size)) - from - (wide < 8 ? 1 : 2));
     let foot = base;
     let left = whole;
-    for (const i of [...series.keys()].slice(1).concat(0)) {
-      const value = i === 0 ? left : Math.min(left, buckets.values[i]![index] ?? 0);
+    for (const i of order) {
+      const value = i === 0 && !parts ? left : Math.min(left, buckets.values[i]![index] ?? 0);
       left -= value;
       if (value <= 0) continue;
       const height = Math.max(2, Math.round(base - y(value)));
