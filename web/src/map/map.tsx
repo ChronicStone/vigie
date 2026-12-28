@@ -1,230 +1,139 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import type { TrafficMap } from "@server/api/map.ts";
 import type { Way } from "@server/api/map-ways.ts";
 import { mapWaysFn, routeWayFn, thingWayFn, trafficMapFn } from "@web/fns/map.ts";
 import { useScoped } from "@web/lib/api.ts";
-import { useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Answer, asStep, Button, Ends, IconButton, Menu, MenuItem, MenuLine, nameWidth, PixelIcon, Read, Split, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Hole, Menu, MenuItem, MenuLine, Read, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { BarTools } from "../shell/bar.tsx";
 import { Nothing } from "../shell/nothing.tsx";
+import { Troubles } from "./block.tsx";
+import type { View } from "./camera.ts";
+import { type City, cityOf } from "./city.ts";
 import { Coming, laidOf, type Laid } from "./coming.tsx";
-import { flowOf, pathOf, sheetOf, type Band, type Flow, type Row, type Sheet } from "./flow.ts";
+import { FindPlace } from "./find.tsx";
 import css from "./map.module.css";
-import { Lists } from "./phone.tsx";
-import { AboutPlace, AboutWay, NotSeen, PlaceToCome } from "./rail.tsx";
-import { type Inks, Ribbons, type Trip } from "./ribbons.ts";
+import { type Plan, planOf } from "./plan.ts";
+import { AboutPlace, AboutWay, NotSeen, PlaceToCome, type Seen } from "./sheet.tsx";
+import { MapStage, type Stage } from "./stage.tsx";
 import { lasts, titleOf } from "./words.ts";
 
 /** Where the reader is, all of it in the address. */
 export interface Where {
-  /** The service that is open, when there are several. */
-  in?: string;
-  /** What the rail is about: a place of the map. */
+  /** What is read beside the map: a place of it. */
   pick?: string;
   /** "shop-api GET /v1/orders" */
   way?: string;
   /** "order:order_7781" */
   thing?: string;
+  /** Where they left the canvas: "x,y,zoom". */
+  at?: string;
 }
-type Step = (patch: Where) => void;
+type Step = (patch: Where, how?: "replace") => void;
+const SHEET = 296;
 
 export function MapPage({ where, step }: { where: Where; step: Step }) {
-  const phone = useNarrow();
   const asked = useScoped(trafficMapFn, {});
-  const now = useScope().to;
   const close = () => step(where.pick ? { pick: undefined } : { way: undefined, thing: undefined });
-  const followed = where.way ? routeOf(where.way).title : where.thing ? titleOf(where.thing) : null;
-  const waits = (
-    <Split label={LABEL} rail={where.pick ? <PlaceToCome id={where.pick} onClose={close} /> : followed ? <AboutWay title={followed} isRoute={Boolean(where.way)} now={now} onClose={close} /> : null} open={false} onClose={close}>
-      <div className={css.room} data-phone={phone || undefined}>{phone ? <Lists onPick={() => {}} /> : <Coming />}</div>
-    </Split>
-  );
-  return (
-    <div className={css.page}>
-      <BarTools><Follow followed={followed} now={now} onFollow={(next) => step({ way: undefined, thing: undefined, pick: undefined, ...next })} /></BarTools>
-      <Answer of={asked} waiting={waits}>{(map) => (map.places.length ? <Loaded map={map} where={where} step={step} onClose={close} phone={phone} /> : <Nothing one="request" part="request" kind="service" waiting={<Coming still />} />)}</Answer>
-    </div>
-  );
+  const waits = <Frame sheet={where.pick && <PlaceToCome id={where.pick} onClose={close} />} tag={<Hole w={88} as="tag" />}><Coming /></Frame>;
+  return <Answer of={asked} waiting={waits}>{(map) => (map.places.length ? <Loaded map={map} where={where} step={step} onClose={close} /> : <Nothing one="request" part="request" kind="service" waiting={<Coming still />} />)}</Answer>;
 }
-const LABEL = "What is followed";
+
+/** The one block of the page: the unit of all its figures is said in its header, once. */
+const Frame = ({ tag, actions, sheet, children }: { tag?: ReactNode; actions?: ReactNode; sheet?: ReactNode; children: ReactNode }) => (
+  <Block list kind="steps" title="Calls a minute" tag={tag} actions={actions}><div className={css.page}>{children}{sheet && <aside className={css.sheet} aria-label="Beside the map">{sheet}</aside>}</div></Block>
+);
+
 /** "shop-api GET /v1/orders" */
 function routeOf(way: string) {
   const [service = "", method = "", ...rest] = way.split(" ");
   const route = rest.join(" ");
   return { service, method, route, title: `${method} ${route}` };
 }
+const viewIn = (at?: string): View | null => { const [x, y, z] = (at ?? "").split(",").map(Number); return x !== undefined && y !== undefined && z ? { x, y, z } : null; };
 
-/* ---- The sheet: boxes that React writes, ribbons that a canvas draws. ---- */
-
-/** In the face it is drawn in: a name of code is wider than words. */
-const measured = () => {
-  const pen = document.createElement("canvas").getContext("2d")!;
-  pen.font = "500 14px 'Host Grotesk Variable', system-ui, sans-serif";
-  return (text: string) => nameWidth(text) ?? pen.measureText(text).width;
-};
-
-/** The room the drawing has: the rail and the window change it. */
-function useRoom() {
-  const room = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const measure = useCallback(() => {
-    const { clientWidth: width = 0, clientHeight: height = 0 } = room.current ?? {};
-    setSize((was) => (was.width === width && was.height === height ? was : { width, height }));
-  }, []);
-  useLayoutEffect(measure);
-  useEffect(() => {
-    const seen = new ResizeObserver(measure);
-    seen.observe(room.current!);
-    void document.fonts.load("500 14px 'Host Grotesk Variable'").then(() => setSize((was) => ({ ...was })));
-    return () => seen.disconnect();
-  }, [measure]);
-  return [room, size] as const;
+/** The road of one block: who calls it, what it leans on, and through a worker only what is about it. */
+export function roadOf({ ties, blockOf }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {
+  const block = blockOf.get(id) ?? id;
+  const lit = new Set([block]);
+  const holds = (one: string) => blockOf.get(one) ?? one;
+  const isHand = (one: string) => one.startsWith("worker:");
+  const isQueue = (one: string) => one.startsWith("queue");
+  /** The queues that ask this of whoever works on them. */
+  const asks = new Set(map.through.filter(({ to }) => holds(to) === block).map(({ queue }) => holds(queue)));
+  const wanted = new Set(map.through.filter(({ queue }) => (isQueue(id) && id !== block ? queue === id : holds(queue) === block)).map(({ to }) => holds(to)));
+  const seen = new Set<string>();
+  const take = (from: string, to: string) => { lit.add(from).add(to); seen.add(`${from}>${to}`); };
+  for (const { from, to } of ties) {
+    if (to === block) { take(from, to); if (isHand(from) && !isQueue(block)) for (const one of ties) if (one.to === from && asks.has(one.from)) take(one.from, from); }
+    if (from === block) { take(from, to); if (isHand(to) && isQueue(block)) for (const one of ties) if (one.from === to && wanted.has(one.to)) take(to, one.to); }
+  }
+  // What went wrong has its own wire beside what still passes: that one tells it.
+  const wrong = new Set(wires.filter(({ tone, from, to }) => tone === "bad" && seen.has(`${from}>${to}`)).map(({ from, to }) => `${from}>${to}`));
+  for (const { id: wire, from, to, tone } of wires) {
+    const ends = (from === "called" || to === "shared") && [...seen].some((one) => { const [a = "", b = ""] = one.split(">"); return (from === "called" ? b === to && a.startsWith("caller") : a === from && !b.startsWith("worker")); });
+    if (ends || (seen.has(`${from}>${to}`) && (tone !== "blue" || !wrong.has(`${from}>${to}`)))) lit.add(wire);
+  }
+  return lit;
 }
 
-function Drawing({ sheet, held, trip, onPick, onLeave, onClose }: { sheet: Sheet; /** What stays lit. */ held: ReadonlySet<string> | null; trip: Trip | null; onPick: (row: Row | Band) => void; onLeave: () => void; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [bands, squares] = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null)];
-  const drawn = useRef<Ribbons | null>(null);
-  const pointed = useRef<string | null>(null);
-  const look = useCallback(() => {
-    const id = pointed.current;
-    const lit = id && sheet.rows.has(id) ? pathOf(sheet, id) : id ? pathOfBand(sheet, id) : held;
-    drawn.current?.light(lit);
-    for (const one of box.current?.querySelectorAll<HTMLElement>("[data-row]") ?? []) one.toggleAttribute("data-dim", lit !== null && !lit.has(one.dataset.row!));
-  }, [sheet, held]);
-
-  useEffect(() => {
-    const inks = [...box.current!.querySelectorAll<HTMLElement>("[data-paint]")];
-    let read: Inks | null = null;
-    const inkOf = (paint: keyof Inks) => { const one = inks.find(({ dataset }) => dataset.paint === paint); return one ? getComputedStyle(one).color : ""; };
-    const ribbons = new Ribbons(bands.current!, squares.current!, () => (read ??= { blue: inkOf("blue"), red: inkOf("red"), lit: inkOf("lit") }));
-    drawn.current = ribbons;
-    // The canvas knows no variable: when the theme changes the inks are read again.
-    const seen = new MutationObserver(() => { read = null; ribbons.recolour(); });
-    seen.observe(document.documentElement, { attributes: true });
-    const kit = box.current!.closest("[data-kit]");
-    if (kit) seen.observe(kit, { attributes: true });
-    return () => { seen.disconnect(); ribbons.destroy(); drawn.current = null; };
-  }, [bands, squares]);
-  useLayoutEffect(() => drawn.current?.show(sheet), [sheet]);
-  useEffect(() => { drawn.current?.show(sheet); look(); }, [sheet, look]);
-  useEffect(() => drawn.current?.follow(trip), [trip]);
-
-  const point = (target: EventTarget) => {
-    const id = target instanceof Element ? (target.closest<HTMLElement>("[data-row]")?.dataset.row ?? null) : null;
-    if (id === pointed.current) return;
-    pointed.current = id;
-    look();
-  };
-  /* The arrows: up and down in a column, across along the ribbons. */
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === "Escape") { (event.target as HTMLElement).blur(); return onLeave(); }
-    const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[event.key];
-    if (!way) return;
-    event.preventDefault();
-    const here = sheet.rows.get((event.target as HTMLElement).dataset.row ?? "");
-    const all = [...sheet.rows.values()];
-    const middle = (row: Row) => row.y + row.h / 2;
-    const next = !here ? all.find(({ column }) => column === 1)
-      : way[1] ? all.filter((row) => row.column === here.column && (middle(row) - middle(here)) * way[1]! > 1).toSorted((a, b) => Math.abs(middle(a) - middle(here)) - Math.abs(middle(b) - middle(here)))[0]
-      : (sheet.ribbons.filter((one) => (way[0]! > 0 ? one.from : one.to) === here.id).toSorted((a, b) => Number(b.bad) - Number(a.bad) || b.rate - a.rate).map((one) => sheet.rows.get(way[0]! > 0 ? one.to : one.from)!)[0]
-        ?? all.filter(({ column }) => (column - here.column) * way[0]! > 0).toSorted((a, b) => Math.abs(a.column - here.column) - Math.abs(b.column - here.column) || Math.abs(middle(a) - middle(here)) - Math.abs(middle(b) - middle(here)))[0]);
-    if (next) box.current!.querySelector<HTMLElement>(`[data-row="${CSS.escape(next.id)}"]`)?.focus();
-  };
-  return (
-    <div ref={box} className={css.sheet} role="group" aria-label="Map" style={{ width: sheet.width }} onPointerMove={(event) => point(event.target)} onPointerLeave={() => point(box.current!)} onFocus={(event) => { if (event.target.matches(":focus-visible")) point(event.target); }} onBlur={() => point(box.current!)} onKeyDown={move} onClick={(event: MouseEvent<HTMLDivElement>) => { if (event.target === event.currentTarget) onLeave(); }}>
-      <canvas ref={bands} /><canvas ref={squares} />
-      {(["blue", "red", "lit"] as const).map((ink) => <i key={ink} data-paint={ink} hidden />)}
-      {sheet.bands.map((band) => (
-        <div key={band.id} className={css.band} data-alone={band.title === undefined || undefined} style={{ left: band.x, top: band.y, width: band.w }}>
-          {band.title !== undefined && (
-            <header>
-              <button type="button" data-row={band.id === "queues" || band.id === "code" ? undefined : band.id} onClick={() => onPick(band)}><PixelIcon kind={band.icon} /><b>{band.title}</b><i>{band.aside}</i></button>
-              {band.closes && <IconButton kind="quiet" icon="close" label="All services" onClick={onClose} />}
-            </header>
-          )}
-          {band.rows.map((row) => (
-            <button key={row.id} type="button" className={css.row} data-row={row.id} data-bad={row.bad || undefined} aria-label={`${row.name} ${row.figure}`} style={{ height: row.h }} onClick={() => onPick(row)}>
-              {band.title === undefined && <PixelIcon kind={band.icon} bad={row.bad} />}{row.cut ? <span title={row.name} data-line=""><Ends as={asStep(band.icon)}>{row.name}</Ends></span> : <span><Read as={asStep(band.icon)}>{row.name}</Read></span>}{" "}<i>{row.figure}</i>
-            </button>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-/** All the rows of a store, and all that reads them. */
-const pathOfBand = (sheet: Sheet, id: string) => new Set([id, ...(sheet.bands.find((band) => band.id === id)?.rows ?? []).flatMap((row) => [...pathOf(sheet, row.id)])]);
-
-/** What is followed, as ribbons: those between the rows it stopped at, in the order it came to them. */
-export function tripOf(way: Way, flow: Flow, sheet: Sheet): { lit: Set<string>; trip: Trip } {
-  const seats = new Map<string, number>();
-  const seat = (id: string, at: number) => { const row = sheet.rowOf.get(id); if (row && !seats.has(row)) seats.set(row, at); };
-  for (const { service, route } of way.asked) { const module = flow.map.routes.find((one) => one.service === service && one.route === route)?.module; if (module) seat(flow.seat(module) ?? module, -1); }
-  for (const stop of way.stops) seat(stop.id, stop.at);
-  // A worker says which service it is of, not which process: the one that works on the queues of this.
-  for (const { from, to } of sheet.ribbons) if (seats.has(from) && sheet.rows.get(from)?.column === 2 && sheet.rows.get(to)?.column === 3) seat(sheet.rows.get(to)!.holds[0]!, (seats.get(from) ?? 0) + 0.5);
-  const hops = sheet.ribbons.filter(({ from, to }) => seats.has(from) && seats.has(to)).toSorted((a, b) => seats.get(a.to)! - seats.get(b.to)! || a.x0 - b.x0);
-  return { lit: new Set([...seats.keys(), ...hops.map(({ id }) => id)]), trip: { hops: hops.map(({ id }) => id), stuck: Boolean(way.trouble) } };
+/** What is followed: the blocks it stopped at, and the wires between them. */
+export function wayOf(way: Way, { blockOf }: City, { wires }: Plan): Set<string> {
+  const lit = new Set([...way.asked.map(({ service }) => `service:${service}`), ...way.stops.map(({ id }) => id)].map((id) => blockOf.get(id.startsWith("class:") ? `service:${id.slice(6).split("/")[0]}` : id)).filter((id) => id !== undefined));
+  for (const { id, from, to } of wires) if (lit.has(from) && lit.has(to)) lit.add(id);
+  return lit;
 }
 
-function Loaded({ map, where, step, onClose, phone }: { map: TrafficMap; where: Where; step: Step; onClose: () => void; phone: boolean }) {
-  const go = useGo();
+function Loaded({ map, where, step, onClose }: { map: TrafficMap; where: Where; step: Step; onClose: () => void }) {
   const { to: now, env } = useScope();
-  const [room, size] = useRoom();
-  const flow = useMemo(() => flowOf(map, where.in), [map, where.in]);
-  const measure = useMemo(() => measured(), []);
-  const sheet = useMemo(() => (size.width && !phone ? sheetOf(flow, { ...size, measure }) : null), [flow, size, phone, measure]);
-  usePlan<Laid | undefined>(`map ${env}`, sheet ? laidOf(sheet, size.width) : undefined, undefined);
+  const narrow = useNarrow();
+  const stage = useRef<Stage>(null);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const seen = useMemo((): Seen => ({ map, places: new Map(map.places.map((place) => [place.id, place])) }), [map]);
+  const city = useMemo(() => cityOf(map, open), [map, open]);
+  const plan = useMemo(() => planOf(city), [city]);
+  usePlan<Laid | undefined>(`map ${env}`, laidOf(city, plan), undefined);
 
   const { service, method, route } = routeOf(where.way ?? "");
   const routeWay = useScoped(routeWayFn, { service, method, route }, { enabled: Boolean(where.way), refetchInterval: false });
   const thingWay = useScoped(thingWayFn, { thing: where.thing ?? "" }, { enabled: Boolean(where.thing), refetchInterval: false });
   const asked = where.way ? routeWay : where.thing ? thingWay : null;
   const way = asked?.data ?? null;
+  const pick = seen.places.get(where.pick ?? "");
+  const lit = useMemo(() => (pick && city.blockOf.has(pick.id) ? roadOf(city, plan, map, pick.id) : way ? wayOf(way, city, plan) : null), [pick, city, plan, map, way]);
 
-  const pick = where.pick && flow.places.has(where.pick) ? flow.places.get(where.pick)! : null;
-  const followed = useMemo(() => (way && sheet ? tripOf(way, flow, sheet) : null), [way, flow, sheet]);
-  const held = useMemo(() => {
-    if (!sheet) return null;
-    if (pick) { const row = sheet.rowOf.get(pick.id); return row ? (sheet.rows.has(row) ? pathOf(sheet, row) : pathOfBand(sheet, row)) : null; }
-    return followed?.lit ?? null;
-  }, [sheet, pick, followed]);
+  const troubles = useMemo(() => map.places.filter(({ id, trouble }) => trouble && city.blockOf.has(id)).map(({ id }) => id), [map, city]);
+  /** The first street where something is wrong, before what they all share. */
+  const wrong = [...plan.boxes.keys()].find((id) => { const block = city.blocks.get(id)!; return !plan.shared.some(({ column }) => column.block.id === id) && (block.bad || block.rows.some(({ bad }) => bad)); });
+  const busiest = city.streets.find((one) => one.service)?.service?.id ?? [...city.blocks.keys()][0] ?? null;
+  // Where it opens is decided once: the same trouble tomorrow is not another beginning.
+  const [first] = useState(() => viewIn(where.at) ?? city.blockOf.get(where.pick ?? "") ?? wrong ?? city.blockOf.get(troubles[0] ?? "") ?? busiest);
+  const turn = useRef(-1);
+  const next = () => { turn.current = (turn.current + 1) % troubles.length; const id = troubles[turn.current]!; stage.current?.to(city.blockOf.get(id)!); step({ pick: id }); };
 
-  // Beside the rail a wide drawing slides: what was picked stays in sight.
-  const picked = pick && sheet?.rows.get(sheet.rowOf.get(pick.id) ?? "");
-  const [left, right] = picked ? [picked.x, picked.x + picked.w] : [0, 0];
-  useEffect(() => {
-    const box = room.current;
-    if (right && box) box.scrollLeft = Math.min(left - 12, Math.max(box.scrollLeft, right + 12 - box.clientWidth));
-  }, [left, right, size.width, room]);
-
-  const select = (id: string) => step({ pick: id === where.pick ? undefined : id });
-  const press = (one: Row | Band) => {
-    if ("rows" in one) return one.id === "queues" ? go("/jobs") : one.id === "code" ? (flow.service ? select(flow.service.id) : go("/services/list")) : select(one.id);
-    if (one.list) return go(...listOf(one.list));
-    if (flow.places.get(one.id)?.kind === "service" && flow.several && one.id !== flow.service?.id) return step({ in: one.id, pick: undefined });
-    select(one.id);
+  const select = useCallback((id: string) => step({ pick: id, way: undefined, thing: undefined }), [step]);
+  const press = (id: string) => {
+    if (seen.places.has(id)) return id === where.pick ? onClose() : select(id);
+    // What is folded has its lines there.
+    const block = city.blocks.get(id);
+    if (block && id.startsWith("more:")) setOpen(new Set([...open, id]));
   };
   const title = where.way ? `${method} ${route}` : titleOf(where.thing ?? "");
   const about = { title, isRoute: Boolean(where.way), now, onClose };
-  const rail = pick ? <AboutPlace key={pick.id} flow={flow} place={pick} now={now} onPick={select} onClose={onClose} />
-    : asked ? <Answer of={asked} waiting={<AboutWay {...about} />}>{(found) => (found ? <AboutWay way={found} {...about} onPick={(id) => flow.places.has(id) && select(id)} /> : <NotSeen name={title} onClose={onClose} />)}</Answer>
-    : null;
+  const sheet = pick ? <AboutPlace key={pick.id} seen={seen} place={pick} now={now} onPick={(id) => { select(id); stage.current?.to(city.blockOf.get(id) ?? id); }} onClose={onClose} />
+    : asked && <Answer of={asked} waiting={<AboutWay {...about} />}>{(found) => (found ? <AboutWay way={found} {...about} onPick={(id) => seen.places.has(id) && select(id)} /> : <NotSeen name={title} onClose={onClose} />)}</Answer>;
+  const followed = where.way || where.thing ? title : null;
   return (
-    <Split label={pick?.name ?? LABEL} rail={rail} open={rail !== null} onClose={onClose}>
-      <div ref={room} className={css.room} data-phone={phone || undefined}>
-        {phone ? <Lists flow={flow} onPick={select} /> : sheet && <Drawing sheet={sheet} held={held} trip={pick ? null : (followed?.trip ?? null)} onPick={press} onLeave={() => { if (where.pick || way) onClose(); }} onClose={() => step({ in: undefined, pick: undefined })} />}
-      </div>
-    </Split>
+    <Frame
+      tag={troubles.length > 0 && <Troubles many={troubles.length} onNext={next} />}
+      actions={<><FindPlace city={city} onFind={(id) => { select(id); stage.current?.to(city.blockOf.get(id)!); }} /><Follow followed={followed} now={now} onFollow={(to) => step({ way: undefined, thing: undefined, pick: undefined, ...to })} /></>}
+      sheet={sheet}
+    >
+      <MapStage ref={stage} city={city} plan={plan} chosen={pick?.id} lit={lit} first={first} covered={sheet && !narrow ? SHEET : 0} onPick={press} onMore={(id) => setOpen(new Set([...open, id]))} onLeave={() => { if (pick || followed) onClose(); }} onView={({ x, y, z }) => step({ at: `${Math.round(x)},${Math.round(y)},${Math.round(z * 100) / 100}` }, "replace")} />
+    </Frame>
   );
 }
-
-const listOf = (address: string): [string, Record<string, string>?] => { const [to = "", query] = address.split("?"); return query ? [to, Object.fromEntries(new URLSearchParams(query))] : [to]; };
 
 /** What can be followed: first what waits now, then the routes. */
 function Follow({ followed, now, onFollow }: { followed: string | null; now: number; onFollow: (next: Pick<Where, "way" | "thing">) => void }) {
@@ -232,7 +141,7 @@ function Follow({ followed, now, onFollow }: { followed: string | null; now: num
   if (followed) return <Button icon="close" onClick={() => onFollow({})}><Read>{followed}</Read></Button>;
   if (ways.data && !ways.data.things.length && !ways.data.routes.length) return null;
   return (
-    <Menu align="end" trigger={<Button caret>Follow a request</Button>}>
+    <Menu align="end" trigger={<Button>Follow a request</Button>}>
       {ways.data?.things.map((one) => <MenuItem key={one.thing} aside={`${one.held ? "blocked" : "waits"} ${lasts(one.at, now)}`} onSelect={() => onFollow({ thing: one.thing })}>{titleOf(one.thing)}</MenuItem>)}
       {Boolean(ways.data?.things.length && ways.data.routes.length) && <MenuLine />}
       {ways.data?.routes.map((one) => <MenuItem key={`${one.service} ${one.method} ${one.route}`} aside={say.length(one.p95)} onSelect={() => onFollow({ way: `${one.service} ${one.method} ${one.route}` })}><Read>{`${one.method} ${one.route}`}</Read></MenuItem>)}
