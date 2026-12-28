@@ -120,13 +120,13 @@ const SESSION = sessionColumns("all");
 function Sessions({ span: wide, rows, total, hasAgent, mayConnect }: { span: 8 | 12; rows: SessionRow[] | undefined; total: number; hasAgent: boolean; mayConnect: boolean }) {
   const go = useGo();
   const [most, setMost] = useState(MOST);
-  const plan = usePlan("sessions", rows && { none: rows.length === 0, connects: !hasAgent && mayConnect }, { none: true, connects: true });
+  const plan = usePlan("sessions", rows && { none: rows.length === 0, connects: !hasAgent && mayConnect }, { none: false, connects: false });
   const more = Math.min(rows?.length ?? 0, most + MOST) - most;
   const table = (some?: SessionRow[]) => <Table fit label="Sessions" columns={SESSION} rows={some} most={most} rowId={({ id }) => id} onOpen={some && ((id) => go(pageOf(some.find((each) => each.id === id)!)))} empty="" />;
   const connect = plan.connects && (rows ? <ButtonLink render={<Go to="/alerts/triggers/connect" />}>Connect an agent</ButtonLink> : <Hole w={128} as="control" />);
   return (
     <Block span={wide} kind="agent" title="Sessions" actions={rows && <span className={css.did}><b>{total}</b></span>} footer={more > 0 ? <Button onClick={() => setMost(most + MOST)}>{`${more} more`}</Button> : undefined} ruled>
-      {plan.none ? <Empty kind={hasAgent ? "clock" : "agent"} action={connect} behind={table()}>{!rows ? "\u00a0" : hasAgent ? "No session yet" : "No agent yet"}</Empty> : table(rows)}
+      {plan.none ? <Empty kind={hasAgent ? "clock" : "agent"} action={connect}>{!rows ? "\u00a0" : hasAgent ? "No session yet" : "No agent yet"}</Empty> : table(rows)}
     </Block>
   );
 }
