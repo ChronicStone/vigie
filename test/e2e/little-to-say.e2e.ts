@@ -82,20 +82,35 @@ test("an alert that waits for more events than ever came says so on its page", a
   expect(complaintsOf(page)).toEqual([]);
 });
 
-test("a first line that comes while Home is looking is on Home, which never says there is nothing in a period it is in", async () => {
+const print = (project: string, ago = "0 SECOND") => vigie.sql(`INSERT INTO logs (Timestamp, Project, ServiceName, Environment, SeverityText, Body, LogAttributes) VALUES (now64() - INTERVAL ${ago}, '${project}', 'till', '${ENVIRONMENT}', 'info', '', map('operation', 'ticket.printed'))`);
+/** The block waits under this name too: its figure is what came. */
+const oneEvent = () => page.getByRole("region", { name: "Events" }).getByText("1", { exact: true }).first().waitFor({ timeout: 25_000 });
+
+test("the first line of all takes the place of the one that connects an app, with nothing pressed", async () => {
+  await createProject(page, "Booth");
+  await home("booth");
+  await page.locator("main").getByText("No app connected").waitFor();
+  await print("booth");
+  await oneEvent();
+  expect(await page.locator("main").innerText()).not.toMatch(/No app connected|Nothing in this period/);
+  expect(complaintsOf(page)).toEqual([]);
+});
+
+test("a line that comes while Home is looking is on Home, which never says there is nothing in a period it is in", async () => {
   await createProject(page, "Kiosk");
-  const send = () => vigie.sql(`INSERT INTO logs (Timestamp, Project, ServiceName, Environment, SeverityText, Body, LogAttributes) VALUES (now64(), 'kiosk', 'till', '${ENVIRONMENT}', 'info', '', map('operation', 'ticket.printed'))`);
+  // An app that sent something once: Home is drawn, and finds nothing in its period.
+  await print("kiosk", "3 DAY");
   // The figures are read, and only then the line comes: when the last one came is asked after it.
   let isSent = false;
   await page.route(/\/_serverFn\//, async (route) => {
     const first = await route.fetch();
     if (isSent || !(await first.text()).includes('"sends"')) return route.fulfill({ response: first });
     isSent = true;
-    await send();
+    await print("kiosk");
     return route.fulfill({ response: await route.fetch() });
   });
   await home("kiosk");
-  await page.getByRole("region", { name: "Events" }).waitFor({ timeout: 25_000 }).catch(() => {});
+  await oneEvent().catch(() => {});
   const says = await page.locator("main").innerText();
   // One may be on its way still: what comes of it is not looked at.
   await page.unrouteAll({ behavior: "ignoreErrors" });
