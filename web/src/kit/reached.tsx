@@ -6,7 +6,7 @@ import { Squares } from "./meter.tsx";
 import { type Kind, PixelIcon } from "./pixel.tsx";
 import css from "./reached.module.css";
 import { useOneStop } from "./stop.ts";
-import { withUnit } from "./unit.tsx";
+import { Amount, withUnit } from "./unit.tsx";
 
 export interface ReachedStep {
   id: string;
@@ -48,8 +48,8 @@ type Steps = {
 /** Seven days, until it is known how many. */
 const TO_COME = [0, 0, 0, 0, 0, 0, 0];
 const HIGH = { lanes: 28, rows: 5, fan: 7 };
-/** One line of squares under a lane, and the same with "+11,984" after them. */
-const [FITS, BESIDE] = [20, 14];
+/** One line of squares under a lane. Where it is narrower fewer are seen: how many there are is said over them. */
+const FITS = 20;
 
 function Days({ values }: { values: readonly number[] }) {
   const top = Math.max(...values);
@@ -70,8 +70,8 @@ function Stands({ held, drop, reached }: Pick<ReachedStep, "held" | "drop" | "re
   return (
     <span className={css.stands} data-bad={bad || undefined}>
       <span><b>{says}</b>{why && <span>{why}</span>}</span>
-      <Squares many={waiting + failed} most={waiting + failed > FITS ? BESIDE : FITS} of={[...Array.from({ length: Math.min(failed, FITS) }, () => "bad" as const), ...Array.from({ length: Math.min(waiting, FITS) }, () => (bad ? "stopped" as const : "held" as const))]} says={says} />
-      {since && <em>{since}</em>}
+      <Squares most={FITS} of={[...Array.from({ length: Math.min(failed, FITS) }, () => "bad" as const), ...Array.from({ length: Math.min(waiting, FITS) }, () => (bad ? "stopped" as const : "held" as const))]} says={says} />
+      {since && <em><Amount>{since}</Amount></em>}
     </span>
   );
 }

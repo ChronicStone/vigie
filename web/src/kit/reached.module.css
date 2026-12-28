@@ -34,6 +34,9 @@
 .stands > span:first-child:not([role]) { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; white-space: nowrap; }
 .stands > span > span { min-width: 0; white-space: normal; }
 .stands b { color: var(--k-text); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+/* Whole squares, on one line. */
+.stands > [role="img"] > span { flex-wrap: nowrap; width: round(down, 100% + 3px, 10px); overflow: hidden; }
+.stands svg { flex: none; }
 .stands em { align-self: center; color: var(--k-text); font-style: normal; }
 .stands[data-bad] b, .stands[data-bad][data-calm] { color: var(--k-bad-ink); }
 .stands[data-calm] { display: flex; align-items: center; gap: 8px; }
