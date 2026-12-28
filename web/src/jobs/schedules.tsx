@@ -2,7 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import type { DayRuns, Schedule } from "@server/api/schedules.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { type Asked, Block, columnsOf, type Columns, DayHours, DayStrip, type GroupHead, Read, Squares, Table, usePlan } from "../kit/index.ts";
+import { type Asked, Block, columnsOf, type Columns, DayHours, DayStrip, Ends, type GroupHead, Squares, Table, usePlan } from "../kit/index.ts";
 import css from "./list.module.css";
 import { nextAt, whenOf } from "./schedule.tsx";
 
@@ -39,11 +39,13 @@ function Weeks({ days }: { days: readonly DayRuns[] }) {
 /** As wide as the longest of these, so that the days get all that is left. */
 const widthOf = (texts: readonly string[], letter: number, around: number, most: number) => Math.min(most, Math.ceil(Math.max(5, ...texts.map(({ length }) => length)) * letter) + around);
 type Widths = { name: number; when: number; next: number };
-const FIRST: Widths = { name: 300, when: 128, next: 104 };
+const FIRST: Widths = { name: 228, when: 124, next: 100 };
+/** The day is what is read here: a name longer than this keeps its two ends. */
+const LONGEST = 228;
 
 const row = columnsOf<Schedule>();
 const columnsFor = ({ name, when, next }: Widths, now: number, day: number, weeks: boolean): Columns<Schedule> => [
-  row.accessor("name", { header: "Schedule", enableSorting: false, cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: `minmax(196px, ${name}px)`, phone: "minmax(0, 1fr)", waits: "name" } }),
+  row.accessor("name", { header: "Schedule", enableSorting: false, cell: (cell) => <Ends>{cell.getValue()}</Ends>, meta: { width: `minmax(176px, ${name}px)`, phone: "minmax(0, 1fr)", waits: "name" } }),
   row.accessor(whenOf, { id: "when", header: "Runs", enableSorting: false, cell: (cell) => <span className={css.quiet}>{cell.getValue()}</span>, meta: { width: `${when}px`, phone: false } }),
   weeks
     ? row.accessor((one) => one.days.length, { id: "days", header: `${say.day(day - 13 * DAY)} to today`, enableSorting: false, cell: ({ row: { original } }) => <Weeks days={original.days} />, meta: { width: "minmax(136px, 1fr)", phone: false, waits: "bar" } })
@@ -54,7 +56,7 @@ const columnsFor = ({ name, when, next }: Widths, now: number, day: number, week
 /** What starts on a clock, what is late first: its day, or its two weeks. Without rows, as many wait as last time, in the same columns. */
 export function Schedules({ asked, rows, now, day, weeks, selected, onSelect, empty, children }: { /** What stands over the list. */ children: ReactNode; asked: Asked<unknown>; rows?: Schedule[]; now: number; day: number; weeks: boolean; selected?: string; onSelect: (id: string) => void; empty: ReactNode }) {
   const open = useOpen();
-  const { name, when, next } = usePlan("schedules", rows?.length ? { name: widthOf(rows.map((one) => one.name), 7.9, 34, 390), when: widthOf(rows.map(whenOf), 7.1, 34, 220), next: widthOf(rows.map((one) => nextOf(one, day)), 7.3, 36, 180) } : undefined, FIRST);
+  const { name, when, next } = usePlan("schedules", rows?.length ? { name: widthOf(rows.map((one) => one.name), 7.9, 30, LONGEST), when: widthOf(rows.map(whenOf), 7.7, 28, 220), next: widthOf(rows.map((one) => nextOf(one, day)), 7.3, 36, 180) } : undefined, FIRST);
   const columns = useMemo(() => columnsFor({ name, when, next }, now, day, weeks), [name, when, next, now, day, weeks]);
-  return <Block list title="Schedules">{children}<Table tall label="Schedules" of={asked} columns={columns} rows={rows} rowId={({ id }) => id} selected={selected} onSelect={onSelect} onOpen={(id) => { if (!id.startsWith("beat:")) open({ is: "job", name: id }); }} group={groupOf} heads={HEADS} empty={empty} /></Block>;
+  return <Block list title="Schedules">{children}<Table label="Schedules" of={asked} columns={columns} rows={rows} rowId={({ id }) => id} selected={selected} onSelect={onSelect} onOpen={(id) => { if (!id.startsWith("beat:")) open({ is: "job", name: id }); }} group={groupOf} heads={HEADS} empty={empty} /></Block>;
 }

@@ -40,7 +40,7 @@ function SchedulesPage() {
           weeks={over === "weeks"}
           selected={isNew || slim ? undefined : one?.id}
           onSelect={show}
-          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="clock">Nothing starts on a clock yet</Empty>}
+          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : undefined}
         >
           <Bar end={<>{!narrow && <Segmented label="Over" value={over ?? "day"} onChange={(next) => step({ over: next === "weeks" ? "weeks" : undefined })} options={[{ value: "day", label: "Today" }, { value: "weeks", label: "2 weeks" }]} />}<Button onClick={() => show("new")}>New heartbeat</Button></>}>
             <Field label="Find a schedule" hideLabel icon="search" type="search" placeholder="Find a schedule" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
@@ -49,5 +49,9 @@ function SchedulesPage() {
       </Split>
     );
   };
-  return <Answer of={asked} waiting={page()}>{({ schedules }) => page(schedules)}</Answer>;
+  return (
+    <Answer of={asked} waiting={page()}>
+      {({ schedules }) => (schedules.length || open ? page(schedules) : <Empty kind="clock" behind={page()}>Nothing starts on a clock yet</Empty>)}
+    </Answer>
+  );
 }
