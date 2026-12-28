@@ -4,7 +4,7 @@ import { count, figure, length, rate, share, size } from "@web/lib/say.ts";
 import type { Subject } from "@web/lib/subject.ts";
 import { Block, Code, columnsOf, CopyButton, Hole, Ident, Meter, Name, sqlLines, Table, Tag, type Columns } from "../kit/index.ts";
 import { Lines, linesOf } from "./route.tsx";
-import { shortSql, tidySql } from "./sql.ts";
+import { shortSql, sqlWithin, tidySql } from "./sql.ts";
 
 /** 1.4 ms and 38.7 s: under ten, the digit after the point is half of the answer. */
 export const ran = (ms: number) => (ms >= 1 && ms < 9.95 ? `${count(ms)} ms` : length(ms));
@@ -34,15 +34,17 @@ function said(fault: StatementFault) {
 export const statementWrong = (fault: StatementFault | null) => fault?.kind === "failing" || fault?.kind === "queries";
 export const StatementTag = ({ fault }: { fault: StatementFault | null }) => (fault ? <Tag tone={statementWrong(fault) ? "bad" : "quiet"}>{said(fault)}</Tag> : null);
 
+/** How much of a statement its row has room for, on its own and beside a tag. */
+const LETTERS = { row: 47, tagged: 38, phone: 24 };
 const one = columnsOf<StatementRow>();
 /** `faults`: a phone has room for one figure, and this list is about what is wrong. */
 export const statementColumns = (top: number, narrow = false, faults = false): Columns<StatementRow> => [
-  one.accessor("statement", { header: "Query", enableSorting: false, cell: ({ row: { original } }) => <Name of={queryOf(original)} plain bare after={original.fault && !narrow ? <StatementTag fault={original.fault} /> : undefined} />, meta: { width: "minmax(240px, 1fr)", phone: "minmax(180px, 1fr)" } }),
-  one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "86px", align: "end", phone: false } }),
-  ...(narrow && faults ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "116px" } })] : []),
-  one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "78px", align: "end", phone: faults ? false : "84px" } }),
-  one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "minmax(80px, 150px)", phone: false, waits: "bar" } }),
-  one.accessor("share", { header: "DB time", cell: (cell) => <strong>{share(cell.getValue())}</strong>, meta: { width: "88px", align: "end", phone: false } }),
+  one.accessor("statement", { header: "Query", enableSorting: false, cell: ({ row: { original } }) => <Name of={{ ...queryOf(original), name: sqlWithin(original.statement, narrow ? LETTERS.phone : original.fault ? LETTERS.tagged : LETTERS.row) }} plain bare after={original.fault && !narrow ? <StatementTag fault={original.fault} /> : undefined} />, meta: { width: "minmax(240px, 1fr)", phone: "minmax(180px, 1fr)" } }),
+  one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "80px", align: "end", phone: false } }),
+  ...(narrow && faults ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "128px" } })] : []),
+  one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "80px", align: "end", phone: faults ? false : "84px" } }),
+  one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "104px", phone: false, waits: "bar" } }),
+  one.accessor("share", { header: "DB time", cell: (cell) => <strong>{share(cell.getValue())}</strong>, meta: { width: "76px", align: "end", phone: false } }),
 ];
 
 /** How long each block about a statement is: what a wait draws. */

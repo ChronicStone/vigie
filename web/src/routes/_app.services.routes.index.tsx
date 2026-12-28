@@ -33,7 +33,7 @@ function columnsFor(rows: readonly RouteRow[], by: string, narrow: boolean): Col
     row.accessor("calls", { header: "Requests", cell: (cell) => <strong>{count(cell.getValue())}</strong>, meta: { width: "104px", align: "end", phone: busy ? "104px" : false, roomy: !busy } }),
     row.accessor("failed", { header: "Failed", cell: ({ row: { original: { failed, fault } } }) => (failed ? <State tone={fault?.kind === "failing" ? "bad" : undefined}>{share(failed)}</State> : "0%"), meta: { width: "94px", align: "end", quiet: true, phone: false, roomy: busy } }),
     row.accessor((one) => one.p95, { id: "took", header: "", enableSorting: false, cell: ({ row: { original: { p95 } } }) => <Meter value={p95} of={most} label="p95" />, meta: { width: "192px", phone: false, waits: "bar" } }),
-    ...(troubled ? [row.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, p95 } } }) => (fault ? <Fault fault={fault} /> : length(p95)), meta: { align: "end", phone: "112px" } })] : []),
+    ...(troubled ? [row.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, p95 } } }) => (fault ? <Fault fault={fault} /> : length(p95)), meta: { align: "end", phone: "128px" } })] : []),
     row.accessor("p95", { header: "p95", cell: (cell) => <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "94px", align: "end", phone: troubled || busy ? false : "84px" } }),
   ];
 }

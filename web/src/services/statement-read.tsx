@@ -7,7 +7,7 @@ import { Go, useOpen } from "@web/lib/go.tsx";
 import { at, clock, length, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Among, Amount, Answer, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, CopyButton, Hole, Ident, Table, usePlan, Within, type Columns } from "../kit/index.ts";
+import { Among, Amount, Answer, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, CopyButton, Hole, Icon, Ident, Table, usePlan, Within, type Columns } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { titleOfStatement } from "./sql.ts";
 import { queryOf, ran, readable, StatementTag, statementWrong } from "./statement.tsx";
@@ -62,7 +62,8 @@ function Read({ row, page }: { row: StatementRow | undefined; page?: StatementPa
 }
 
 function Latency({ page, height }: { page: StatementPage | undefined; /** A short statement leaves it more. */ height: number }) {
-  const drawn = { title: "Time of one call", kind: "steps", quiet: true, height } as const;
+  // Its last step goes on to now: a step may be a day, and its average is true before it is over.
+  const drawn = { title: "Time of one call", kind: "steps", combine: "last", quiet: true, height } as const;
   const { from, to, custom } = useScope();
   const now = custom ? undefined : to;
   const by = page && averaged({ start: page.start, step: page.step, values: page.series.each, many: page.series.calls });
@@ -79,9 +80,10 @@ function Latency({ page, height }: { page: StatementPage | undefined; /** A shor
 const When = ({ time }: { time: number }) => (at(time).includes(":") ? clock(time, "second") : at(time, "full"));
 const run = columnsOf<StatementRun>();
 const RUNS: Columns<StatementRun> = [
-  run.accessor("trace", { header: "Trace", enableSorting: false, cell: (cell) => <Ident>{cell.getValue().slice(0, 8)}</Ident>, meta: { width: "minmax(84px, 1fr)", waits: "word" } }),
-  run.accessor("at", { header: "At", enableSorting: false, cell: (cell) => <When time={cell.getValue()} />, meta: { width: "132px", quiet: true, waits: "word" } }),
+  run.accessor("trace", { header: "Trace", enableSorting: false, cell: (cell) => <Ident>{cell.getValue().slice(0, 8)}</Ident>, meta: { width: "104px", waits: "word", opens: true } }),
+  run.accessor("at", { header: "At", enableSorting: false, cell: (cell) => <When time={cell.getValue()} />, meta: { width: "minmax(84px, 1fr)", quiet: true, waits: "word" } }),
   run.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => <strong><Amount>{ran(cell.getValue())}</Amount></strong>, meta: { width: "92px", align: "end" } }),
+  run.display({ id: "open", header: "", cell: () => <Icon name="chevron" size={12} />, meta: { width: "44px", align: "end", waits: "nothing", opens: true } }),
 ];
 /** It takes what is left of the block, and goes on under its edge. */
 function Traces({ runs, fit }: { runs: readonly StatementRun[] | undefined; fit: boolean }) {
