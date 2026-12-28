@@ -16,6 +16,9 @@ export const RELEASES: readonly [version: string, ago: number, title: string, by
   ["3f0b96e1", 531, "Parcels leave from the closest shop", TOM],
 ];
 
+/** The same inside ClickHouse, for the rows that are made there. `at`: a column. */
+export const releaseSql = (at: string, now: number) => `multiIf(${RELEASES.slice(0, -1).map(([version, ago]) => `${at} >= toDateTime(${Math.ceil((now - ago * HOUR) / 1000)}), '${version}'`).join(", ")}, '${RELEASES.at(-1)![0]}')`;
+
 /** The one that was out at a moment, and when it went out. `now`: when the demo was filled. */
 export function releaseAt(at: number, now: number) {
   const [version, ago] = RELEASES.find(([, ago]) => now - at <= ago * HOUR) ?? RELEASES.at(-1)!;

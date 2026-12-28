@@ -17,7 +17,7 @@ COPY server server
 COPY cli cli
 COPY web web
 COPY definitions definitions
-COPY demo/shop/vigie demo/shop/vigie
+COPY demo/shop demo/shop
 RUN bun run build && bun run build:binary
 
 FROM alpine:3.23

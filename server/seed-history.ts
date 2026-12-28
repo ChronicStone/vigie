@@ -1,4 +1,5 @@
 import { seedReleases } from "./seed-releases.ts";
+import { releaseSql } from "./seed-versions.ts";
 import { seedBoards } from "./seed-boards.ts";
 import { seedSending } from "./seed-sending.ts";
 import type { AlertRule } from "../sdk/v1.ts";
@@ -61,9 +62,9 @@ const refused = (at: number, minutes: number, times: number, method: string, rou
   `INSERT INTO logs (Timestamp, EventId, TraceId, SeverityText, SeverityNumber, ServiceName, Environment, Body, LogAttributes) WITH number % 30 < ${times} AND number < ${minutes * 30} AS failed
     SELECT toDateTime64(${sql(at)}, 9) + toIntervalSecond(number * 2), lower(hex(sipHash64(${at}, number))), lower(hex(sipHash128(${at}, number))), if(failed, 'error', 'info'), if(failed, 17, 9), 'shop-api', '${environment}', concat('${method} ${route} ', if(failed, '500', '200'), ' in 210ms'),
       map('outcome', if(failed, 'failed', 'success'), 'durationMs', '210', 'status', if(failed, '500', '200'), 'method', '${method}', 'route.pattern', '${route}') FROM numbers(${(minutes + 15) * 30})`;
-/** Those that went well on every other day, a few an hour: without them, nothing would say that a month was calm. */
+/** Those that went well on every other day, a few an hour: without them, nothing would say that a month was calm. Each says its release, or an error could not be set against those before it. */
 const calm = (now: number, method: string, route: string, environment: string) =>
-  `INSERT INTO logs (Timestamp, EventId, TraceId, SeverityText, SeverityNumber, ServiceName, Environment, Body, LogAttributes) SELECT toDateTime64(${sql(now - 31 * DAY)}, 9) + toIntervalSecond(number * 450 + sipHash64(number) % 300), lower(hex(sipHash64('calm', number))), lower(hex(sipHash128('calm', number))), 'info', 9, 'shop-api', '${environment}', '${method} ${route} 200 in 210ms',
+  `INSERT INTO logs (Timestamp, EventId, TraceId, SeverityText, SeverityNumber, ServiceName, Environment, ServiceVersion, Body, LogAttributes) SELECT toDateTime64(${sql(now - 31 * DAY)}, 9) + toIntervalSecond(number * 450 + sipHash64(number) % 300) AS at, lower(hex(sipHash64('calm', number))), lower(hex(sipHash128('calm', number))), 'info', 9, 'shop-api', '${environment}', ${releaseSql("at", now)}, '${method} ${route} 200 in 210ms',
     map('outcome', 'success', 'durationMs', '210', 'status', '200', 'method', '${method}', 'route.pattern', '${route}') FROM numbers(${30 * 24 * 8})`;
 /** A level that rises, or stands, for a while. */
 const level = (at: number, minutes: number, value: string, metric: string, unit: string, attributes: Record<string, string>, environment: string, service = "shop-worker") =>
