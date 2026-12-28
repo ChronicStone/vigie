@@ -18,6 +18,7 @@
 .two { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .two > span { display: flex; align-items: center; justify-content: space-between; gap: var(--k-gap); min-width: 0; }
 .two > span + span { color: var(--k-muted); font-size: var(--k-text-small); }
+.two > span + span > [role="meter"]:only-child { flex: 1; }
 .two[data-bad] > span + span { color: var(--k-bad-ink); }
 .two b { flex: none; color: var(--k-text-2); font-weight: inherit; }
 

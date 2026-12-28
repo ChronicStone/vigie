@@ -5,6 +5,7 @@ import { Read } from "./ident.tsx";
 import { tinted } from "./pixel.tsx";
 import { StepArea } from "./step.tsx";
 import css from "./ticker.module.css";
+import { Amount } from "./unit.tsx";
 
 /** One figure over its curve: its name, how much, how it moved, in the room of a tile. `value` left out: it waits, and its name may be known. */
 export function Ticker({ name, title = name, value, note, says, values, bad, room, more }: {
@@ -30,7 +31,7 @@ export function Ticker({ name, title = name, value, note, says, values, bad, roo
   return (
     <div data-piece="ticker" data-more-in="" className={css.ticker} data-room={room || undefined} data-bad={bad || undefined} aria-busy={value === undefined || undefined} style={tinted(bad)}>
       {head}
-      <b>{value ?? <Hole w={72} as="figure" />}</b>
+      <b>{value === undefined ? <Hole w={72} as="figure" /> : <Amount>{value}</Amount>}</b>
       <em title={note}>{note}</em>
       <span className={css.curve}>{value === undefined ? <StepArea waiting height={60} /> : values && values.length > 1 && <StepArea values={values} height={60} />}</span>
     </div>
