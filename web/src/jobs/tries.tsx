@@ -8,6 +8,8 @@ import css from "./run.module.css";
 import { endedAt, isOver } from "./words.ts";
 
 const FEW = 12;
+/** How wide a letter beside a title is, more or less. */
+const LETTER = 6.6;
 
 /** The status when the provider gave one, or else the short word of the app. */
 const answerOf = (run: RunFile, one: Try) => {
@@ -78,11 +80,13 @@ const MADE: Record<RunStep["kind"], { kind: Kind; as?: TimelineStep["as"] }> = {
 /** What one try did, on its own time. A try that never ended is drawn on the time it usually takes. */
 export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string; /** Beside something else than its run: whose steps they are. */ title?: string }) {
   const [found, one] = [run?.steps[trace], run?.tries.find((each) => each.trace === trace)];
+  const silent = found !== undefined && !found.ended && run?.state !== "RUNNING";
+  const meta = title || !run || !found || !one ? "" : [found.ended ? say.length(found.lasted) : "", one.worker, silent && run.usual.took ? `usually ${say.length(run.usual.took)}` : ""].filter(Boolean).join(", ");
+  const { said } = usePlan("steps of a run", found && one && { said: meta.length }, { said: 8 });
   if (run && (!found || !one)) return null;
   const open = one && <ButtonLink render={<Go {...toOf({ is: "trace", id: trace })} />}>Open trace</ButtonLink>;
-  if (!run || !found || !one) return <Block kind="traces" title={title ?? <Hole w={96} />}><Timeline waiting ruled label="Steps" /></Block>;
+  if (!run || !found || !one) return <Block kind="traces" title={title ?? <Hole w={64} />} meta={!title && said > 0 && <Hole w={Math.round(said * LETTER)} />} actions={<Hole w={96} as="control" />}><Timeline waiting ruled label="Steps" /></Block>;
   const { steps, more, ended, lasted } = found;
-  const silent = !ended && run.state !== "RUNNING";
   const reached = Math.max(0, ...steps.map((step) => step.start + step.duration));
   const whole = (ended ? lasted : Math.max(reached * 1.1, run.usual.took)) || 1;
   const lanes = steps.map((step): TimelineStep => ({
@@ -92,7 +96,7 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   }));
   if (silent) lanes.push({ id: "silent", name: "Silent", kind: "worker", bad: true, start: reached, took: whole - reached, figure: say.since(one.start + reached, run.now) });
   return (
-    <Block kind="traces" title={title ?? endedAt(one.start)} meta={title ? undefined : [ended ? say.length(lasted) : "", one.worker, silent && run.usual.took ? `usually ${say.length(run.usual.took)}` : ""].filter(Boolean).join(", ")} actions={open}>
+    <Block kind="traces" title={title ?? endedAt(one.start)} meta={meta || undefined} actions={open}>
       <Timeline ruled label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} />
     </Block>
   );

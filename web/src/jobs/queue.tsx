@@ -17,9 +17,9 @@ import { endedAt, isStuck, stateOf } from "./words.ts";
 const opens = (of: Subject, label = "Open") => <ButtonLink render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
 const sum = (values: readonly (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
-type Plan = { state: number; acts: number; facts: number };
+type Plan = { state: number; /** How many letters say how it goes. */ said: number; acts: number; facts: number };
 /** The first of the list needs a person more often than not: who is in its way, and the alert that rings for it. */
-const FIRST: Plan = { state: 0, acts: 0, facts: 2 };
+const FIRST: Plan = { state: 0, said: 18, acts: 0, facts: 2 };
 const HEIGHT = 264;
 /** Whoever is in the way, and what comes next. What else there is to open is in the menu. */
 const FACTS = 2;
@@ -40,13 +40,14 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
   const facts = all?.slice(0, FACTS);
   const [go, canAct] = [useGo(), useCanAct()];
   const stuck = file !== undefined && isStuck(file.queue);
-  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: actsOn(file.queue, canAct), facts: facts.length }, FIRST);
-  const series = useMemo(() => file && seriesOf(file), [file]);
   const { queue, start = 0, step = MINUTE, again = [] } = file ?? {};
   const oldest = queue && (queue.held?.oldest ?? queue.oldest);
   const long = params.to - params.from;
-  const [every, each] = everyOf(long, narrow);
   const lasts = say.length(Math.round(long / MINUTE) * MINUTE);
+  const goes = queue ? [...(oldest ? [`Oldest ${say.since(0, oldest)}`] : []), `${say.count(queue.finished)} finished in ${lasts}`] : [];
+  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, said: goes.join("  ").length, acts: actsOn(file.queue, canAct), facts: facts.length }, FIRST);
+  const series = useMemo(() => file && seriesOf(file), [file]);
+  const [every, each] = everyOf(long, narrow);
   return (
     <>
       <ObjectHeader
@@ -67,7 +68,7 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
           </>
         }
       >
-        {queue && <>{oldest ? <span>Oldest <b><Amount>{say.since(0, oldest)}</Amount></b></span> : null}<span><b>{say.count(queue.finished)}</b> finished in {lasts}</span></>}
+        {queue ? <>{oldest ? <span>Oldest <b><Amount>{say.since(0, oldest)}</Amount></b></span> : null}<span><b>{say.count(queue.finished)}</b> finished in {lasts}</span></> : <Hole w={Math.round(plan.said * LETTER)} />}
       </ObjectHeader>
       <RunsOfQueue kind={kind} isChosen={isChosen} isStuck={stuck} asked={totals} state={state} onState={onState} />
     </>
