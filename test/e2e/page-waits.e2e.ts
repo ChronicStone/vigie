@@ -171,8 +171,8 @@ test("what somebody typed and opened while a page waited is there when its answe
   await settled(page);
   held = [];
   await page.reload();
-  // It is in the bar, over the page.
-  const find = page.getByRole("searchbox", { name: "Find a person" });
+  // It is in the bar, over the page. By its label: behind a dialog it has no role any more.
+  const find = page.getByLabel("Find a person");
   await find.fill("ada");
   await page.getByRole("button", { name: "Add a team" }).click();
   await page.getByRole("dialog").getByRole("textbox").first().fill("Night shift");
