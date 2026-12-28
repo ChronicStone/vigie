@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { roundTimes } from "../lib/bars.ts";
 import { Go } from "../lib/go.tsx";
 import type { Address } from "../lib/subject.ts";
-import { Hole, keepTime, lastTime, Light, useArrival } from "./arrive.tsx";
+import { Hole, Light, useArrival, usePlan } from "./arrive.tsx";
 import { block } from "./blocks.ts";
 import { nameIn } from "./ident.tsx";
 import { usePopups } from "./later.ts";
@@ -36,7 +36,7 @@ const THIN = 1 / 100;
 /** How far from a bar a hand still takes it, in pixels. */
 const NEAR = 6;
 /** Lanes that wait on a first visit: the code, its database, its cache and a provider. After it, as many as last time. */
-const FIRST = 4;
+const FIRST = { lanes: 4, more: false };
 
 /** What one call waited for, on one scale of time: a lane for each thing, however often it was asked, the longest first, and one for the code between. The longest call of all is white, and one that failed is in the red. A press opens its trace on that call. */
 export function TimeLanes(props: Props) {
@@ -45,12 +45,9 @@ export function TimeLanes(props: Props) {
   const of = there?.of;
   useArrival(place, { waiting: !there });
   const keys = useOneStop(place);
-  const known = `time lanes ${props.label}`;
-  const rows = of ? of.lanes.length + (of.more ? 1 : 0) : undefined;
-  useEffect(() => { if (rows) keepTime(known, rows); }, [known, rows]);
+  const last = usePlan(`lanes ${props.label}`, of ? { lanes: of.lanes.length, more: of.more > 0 } : undefined, FIRST);
   // One that is gone keeps the height of the others, so that a list over it never moves.
-  const last = lastTime(known) ?? FIRST;
-  if (there && !of) return <div className={css.gone} style={{ "--rows": last } as CSSProperties}><Empty kind="traces">Trace not kept any more</Empty></div>;
+  if (there && !of) return <div className={css.gone} style={{ "--rows": last.lanes + (last.more ? 1 : 0) } as CSSProperties}><Empty kind="traces">Trace not kept any more</Empty></div>;
   const ticks = of ? roundTimes(of.lasted) : [];
   const at = (time: number) => `${(time / (of?.lasted || 1)) * 100}%`;
   return (
@@ -62,10 +59,10 @@ export function TimeLanes(props: Props) {
       </div>
       <div className={css.body}>
         <span className={css.lines} aria-hidden="true">{ticks.map(({ at: time }) => <u key={time} style={{ left: at(time) }} />)}{!there && <Light rank={1} />}</span>
-        {of ? of.lanes.map((lane) => <OneLane key={lane.id} lane={lane} whole={of.lasted} {...there!} />) : Array.from({ length: last }, (_, i) => (
+        {of ? of.lanes.map((lane) => <OneLane key={lane.id} lane={lane} whole={of.lasted} {...there!} />) : Array.from({ length: last.lanes }, (_, i) => (
           <div key={i} className={css.lane} data-wait="" aria-hidden="true"><span className={css.name}><Hole w={12} /><Hole w={[62, 88, 74, 54][i % 4]!} /></span><span className={css.track} /><b className={css.took}><Hole w={44} /></b></div>
         ))}
-        {of && of.more > 0 && <div className={css.rest}><span className={css.name}><small>{of.more} more</small></span></div>}
+        {last.more && <div className={css.rest}><span className={css.name}><small>{of ? `${of.more} more` : <Hole w={48} />}</small></span></div>}
       </div>
     </div>
   );
