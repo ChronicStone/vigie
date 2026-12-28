@@ -86,7 +86,7 @@ function planOf(page: ReleasePage): Plan {
 const BEFORE = { name: "Hour before" };
 /** The time of a request, two minutes by two: the hour since it went out over the hour before. */
 function Since({ page, under }: { page: ReleasePage | undefined; /** How many rows stand under it: with them, the foot of the page is on the first screen. */ under: number }) {
-  const drawn = { title: "Time of a request", kind: "steps", height: Math.max(180, 320 - 52 * Math.max(0, under - 1)) } as const;
+  const drawn = { title: "Time of a request", kind: "steps", height: Math.max(150, 288 - 52 * Math.max(0, under - 1)) } as const;
   if (!page) return <ChartGroup period={[0, HOUR]}><Chart waiting {...drawn} before={BEFORE} series={[{ id: "since", label: "Hour since", tone: 1 }]} /></ChartGroup>;
   const { series: { p95 }, start, step, after } = page;
   const half = Math.round(HOUR / step);

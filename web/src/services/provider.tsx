@@ -13,8 +13,8 @@ const isDown = ({ asked, refused }: Trouble) => refused * 2 >= asked;
 /** It said no, or it did not answer: two troubles, two words. */
 export const TroubleTag = ({ trouble }: { trouble: Trouble | null }) => (trouble ? <Tag tone="bad">{`${trouble.status !== 0 && trouble.status < 500 ? "Refuses" : isDown(trouble) ? "Down" : "Failing"} since ${at(trouble.since)}`}</Tag> : null);
 
-/** One square for each that waits, as many in a row as the narrowest place of the block has room for. More than four rows say nothing more: the figure does. */
-const [ROW, ROWS] = [28, 4];
+/** One square for each that waits, as many in a row as the narrowest place of the block has room for. More than three rows say nothing more: the figure does. */
+const [ROW, ROWS] = [28, 3];
 const rowsOf = (many: number) => Array.from({ length: Math.min(ROWS, Math.ceil(many / ROW)) }, (_, i) => Math.min(ROW, many - i * ROW));
 
 const jobOf = (id: string) => ({ is: "job", name: id }) satisfies Subject;
