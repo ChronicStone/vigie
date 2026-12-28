@@ -7,7 +7,8 @@ import type { Address } from "@web/lib/subject.ts";
 import { Answer, Block, DeedMenu, Hole, type Kind, PixelIcon, Tag } from "../kit/index.ts";
 import { Figure, useDrawn } from "../question/drawn.tsx";
 import css from "./board.module.css";
-import { Body, BodyToCome, kindOf } from "./body.tsx";
+import { Body, BodyToCome } from "./body.tsx";
+import { kindOf } from "./kind.ts";
 
 /** The same question in Explore. Its period is the one of the page. */
 export function exploreOf(tile: Tile): { to: string; search: Record<string, unknown> } | null {

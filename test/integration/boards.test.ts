@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { localAccess, personAccess } from "../../server/access/can.ts";
 import { reading } from "../../server/access/reading.ts";
-import { board, boardPicture } from "../../server/api/boards.ts";
+import { board, boardGlance } from "../../server/api/boards.ts";
 import { dashboard, saveDashboard } from "../../server/api/dashboards.ts";
 import type { Actor } from "../../server/api/http.ts";
 import { metricsHere } from "../../server/boards/catalog.ts";
@@ -109,8 +109,8 @@ describe.skipIf(!CH)("a dashboard", () => {
     expect(read[0]).toMatchObject({ says: "Requests", drawnAs: "lines", rows: expect.any(Array) });
     expect(read[0]).not.toHaveProperty("sql");
     expect(read[1]).toMatchObject({ says: "New", sql: expect.stringContaining("SELECT"), value: expect.any(Number) });
-    const small = await as(() => boardPicture({ id: `/dashboards/${id}`, env: "PRD" }, by));
-    expect(small.bands.map(({ tiles }) => tiles.map(({ as: look }) => look))).toEqual([["lines"], ["number"]]);
+    // In the list: its first figure, and its first chart over time.
+    expect(await as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by))).toMatchObject({ figures: [{ title: "New", value: expect.any(Number) }], main: { is: "curve", values: expect.any(Array) } });
   });
 
   test("runs no SQL that nobody wrote down, for someone who may not write any", async () => {

@@ -157,7 +157,7 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
   const [drawn, all, level, past] = await Promise.all([
     answer({ ...ask, over, ...(fields.length && { top }) }, bounds),
     stacked ? answer({ ...ask, by: undefined, top: undefined, over }, bounds) : undefined,
-    adds || points ? undefined : answer({ ...ask, ...(fields.length && { top }) }, bounds),
+    adds ? undefined : answer({ ...ask, ...(fields.length && { top }) }, bounds),
     against && !fields.length && !points ? answer({ ...ask, over }, earlier(bounds, BACK[against])) : undefined,
   ]);
   if (drawn.state !== "measured") return { ...told, drawing: absent(drawn) };

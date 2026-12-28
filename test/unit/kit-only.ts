@@ -81,7 +81,7 @@ const DRAWINGS: Record<string, string> = {
   "map/map.tsx": "the boxes of the map", "map/coming.tsx": "the same boxes, waiting", "events/dots.tsx": "one mark for each event", "services/around.tsx": "what failed on each side of a release",
   "traces/lane.tsx": "the steps of a trace on its time", "traces/field.tsx": "the traces of a period, one dot each", "traces/proof.tsx": "one step among all the times it ran",
   "map/map.module.css": "the boxes of the map, and the traffic between them", "traces/trace.module.css": "the steps of a trace on its time",
-  "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand", "boards/small.tsx": "a dashboard, small",
+  "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand",
 };
 const PLACED = new Set(["style", "raw", "pointer"]);
 /** And the sheet of one says how its boxes look: under the pointer, chosen, reached by the keyboard. */

@@ -11,7 +11,6 @@
  "hover": {
   "access/connect.module.css": 1,
   "ask/panel.module.css": 1,
-  "boards/list.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 1,
   "triggers/triggers.module.css": 1
@@ -23,7 +22,6 @@
  "focus": {
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
-  "boards/list.module.css": 1,
   "customers/customers.module.css": 1,
   "settings/form.module.css": 3,
   "shell/bar.module.css": 1,
@@ -82,7 +80,6 @@
   "access/door.module.css": 1,
   "ask/panel.module.css": 2,
   "boards/builder.module.css": 3,
-  "boards/list.module.css": 1,
   "settings/storage.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
@@ -94,11 +91,9 @@
   "shell/bar.module.css": 1
  },
  "moves": {
-  "ask/panel.module.css": 1,
-  "boards/list.module.css": 1
+  "ask/panel.module.css": 1
  },
  "format": {
-  "boards/small.tsx": 1,
   "routes/_app.settings.audit.tsx": 1,
   "settings/hidden.tsx": 4,
   "settings/left-out.tsx": 1,

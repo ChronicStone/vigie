@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Tile } from "../../../server/boards/board.ts";
 import { PixelIcon } from "../kit/index.ts";
-import { kindOf } from "./body.tsx";
+import { kindOf } from "./kind.ts";
 import css from "./builder.module.css";
 
 /** One change to one chart: its name on a line of its own, what was done under it, and one thing at the end. Every row is as tall. */

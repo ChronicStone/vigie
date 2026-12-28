@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { board, boardList, boardPicture, boardTile } from "@server/api/boards.ts";
+import { board, boardGlance, boardList, boardTile } from "@server/api/boards.ts";
 import { type BoardFile, copyTo, copyToEdit, emptyThere, exported, imported } from "@server/api/board-files.ts";
 import { saveDashboard } from "@server/api/dashboards.ts";
 import { changeDraft, draftOf, dropDraft, saveDraft, useVersion, versionOf, versionsOf } from "@server/api/drafts.ts";
@@ -22,7 +22,7 @@ const period = z.enum(["15m", "1h", "6h", "24h", "7d", "30d"]);
 
 export const boardListFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => boardList(context.actor));
 export const boardFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ id: z.string() })).handler(({ data, context }) => board(data.id, context.actor));
-export const boardPictureFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ id: z.string().max(400), env: z.string() })).handler(({ data, context }) => boardPicture(data, context.actor));
+export const boardGlanceFn = createServerFn().middleware([may("telemetry:read")]).validator(scoped({ id: z.string().max(400) })).handler(({ data, context }) => boardGlance(data, context.actor));
 export const boardTileFn = createServerFn({ method: "POST" }).middleware([may("telemetry:read")]).validator(scoped({ tile })).handler(({ data, context }) => boardTile(data, context.actor));
 export const metricsFn = createServerFn({ method: "POST" }).middleware([may("telemetry:read")]).validator(scoped({ q: z.string().max(200).optional(), keys: z.array(z.string().max(400)).max(200).optional() })).handler(({ data, context }) => metricsHere(data, context.actor));
 export const saveBoardFn = createServerFn({ method: "POST" }).middleware([may("dashboards:write")]).validator(z.object({ id: z.string().optional(), title: z.string().max(200), board: sheet.optional(), period: period.optional() })).handler(({ data, context }) => saveDashboard(data, context.actor));

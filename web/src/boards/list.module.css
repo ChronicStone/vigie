@@ -1,39 +1,13 @@
-/* Each dashboard is its own drawing, small. */
-.list { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
-.board { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--k-ground); color: var(--k-text); text-decoration: none; }
-/* The cross belongs to the one under it and to its right. */
-.board:last-child:nth-child(3n + 1) { box-shadow: 1px 0 var(--k-line); }
-.rest { background: var(--k-ground); }
-.head { display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.head b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-overflow: ellipsis; white-space: nowrap; }
-.head small { flex: none; margin-left: auto; color: var(--k-muted); font-size: var(--k-text-body); }
-.board:focus-visible { z-index: 4; outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { .board:hover { background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-ground); } .board:hover .picture > div > div { background: transparent; } }
-
-.picture { display: flex; flex-direction: column; height: 196px; overflow: hidden; }
-.picture > div { position: relative; flex: 1 1 0; min-height: 0; }
-.picture > div + div { border-top: 1px solid var(--k-line); }
-.picture > div > div { position: absolute; box-sizing: border-box; padding-top: 8px; }
-.picture > div > div:not([data-left]) { border-left: 1px solid var(--k-line); }
-.picture > div > div:not([data-top]) { border-top: 1px solid var(--k-line); }
-.picture > div svg { display: block; width: 100%; height: 100%; }
-.bar { fill: var(--c, var(--k-blue)); fill-opacity: 0.85; }
-.bar[data-quiet] { fill-opacity: 0.35; }
-.broken { fill: var(--k-bad); }
-.cell { fill: var(--k-blue); }
-.area { fill: var(--soft); }
-.line { fill: none; stroke: var(--c); vector-effect: non-scaling-stroke; }
-.rest path, path.rest { fill: none; stroke: var(--dim, var(--k-line)); vector-effect: non-scaling-stroke; }
-.zero path { fill: none; stroke: var(--k-faint); stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
-/* A chart without its figures: the marks that wait. */
-.picture[data-waits] svg { animation: waits 1.6s ease-in-out infinite alternate; }
-.place rect { fill: var(--k-track); }
-.place path { fill: none; stroke: var(--k-track); vector-effect: non-scaling-stroke; }
-@keyframes waits { from { opacity: 1; } to { opacity: 0.4; } }
-@media (prefers-reduced-motion: reduce) { .picture[data-waits] svg { animation: none; } }
-
-@media (max-width: 1180px) {
-  .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .board::after { display: none; }
-}
-@media (max-width: 600px) { .list { grid-template-columns: minmax(0, 1fr); } }
+/* A dashboard in the list: its name is the link, and the whole block is pressed. */
+.card { display: flex; flex-direction: column; height: 172px; }
+section:has(> .card) h2 a::after { content: ""; position: absolute; inset: 0; }
+@media (hover: hover) { section:has(> .card):has(a):hover { border-color: var(--k-axis); } }
+/* A figure is there with its whole name, or it is not: what has no room falls under the edge. */
+.figures { display: flex; flex: none; flex-wrap: wrap; height: 68px; margin-right: var(--k-edge); overflow: hidden; }
+.figures > p { flex-wrap: nowrap; max-width: 100%; padding-right: 0; }
+.drawn { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.drawn ul { margin: 0; padding: 0 var(--k-edge) 12px; list-style: none; }
+.drawn li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--k-pad); height: 22px; }
+.drawn li > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The block is red for one of its figures, and this is the curve of another. */
+.drawn[data-calm] { --c: var(--k-blue); --dim: var(--k-blue-dim); --soft: var(--k-blue-soft); }

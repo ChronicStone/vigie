@@ -4,7 +4,7 @@ import type { Board, Tile } from "../../../server/boards/board.ts";
 import { draw, equally, fitTo, gapIn, HIGH, PHONE, type Rect, type Sheet, stacked } from "../../../server/boards/sheet.ts";
 import { ChartGroup, type Kind } from "../kit/index.ts";
 import css from "./board.module.css";
-import { kindOf } from "./body.tsx";
+import { kindOf } from "./kind.ts";
 import { Asked, Still, TileToCome } from "./tile.tsx";
 
 export const at = ({ x, y }: { x: number; y: number }, more: CSSProperties = {}): CSSProperties => ({ transform: `translate(${x}px, ${y}px)`, ...more });
