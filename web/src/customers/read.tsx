@@ -70,13 +70,13 @@ export function Asked({ of: file, few }: { of?: CustomerFile; few?: boolean }) {
         <Table label="What they asked" of={calls} fit columns={CALLS} rows={calls.data?.slice(0, most)} rowId={({ id }) => id} onOpen={(id) => { const one = calls.data?.find((each) => each.id === id); if (one) go(one.to); }} empty={NOTHING[which]} />
       </Block>
       <Parts span={4}>
-        <Most title="Comes with" kind="browser" rows={file?.comes} />
-        <Most title="Asks for" kind="traces" rows={file?.asks.slice(0, FEW - Math.max(1, file.comes.length))} />
+        <Most title="Comes with" kind="browser" awaits={3} rows={file?.comes} />
+        <Most title="Asks for" kind="traces" awaits={5} rows={file?.asks.slice(0, FEW - Math.max(1, file.comes.length))} />
       </Parts>
     </Sheet>
   );
 }
 const COUNT = [{ label: "Requests", width: 56 }];
-function Most({ title, kind, rows }: { title: string; kind: Kind; rows?: readonly { name: string; n: number }[] }) {
-  return <Block kind={kind} title={title}><Ranks label={title} heads={COUNT} rows={rows?.map(({ name, n }) => ({ id: name, name, share: n, figures: [say.count(n)] }))} /></Block>;
+function Most({ title, kind, awaits, rows }: { title: string; kind: Kind; awaits: number; rows?: readonly { name: string; n: number }[] }) {
+  return <Block kind={kind} title={title}><Ranks label={title} awaits={awaits} heads={COUNT} rows={rows?.map(({ name, n }) => ({ id: name, name, share: n, figures: [say.count(n)] }))} /></Block>;
 }

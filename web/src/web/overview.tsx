@@ -118,7 +118,7 @@ function Split({ span, kind, tabs: all, data, end = null, few = FIRST_ROWS, only
   const heads: RankHead[] = [{ label: "Visits", width: 60 }, ...(end === null ? [] : [{ label: end, width: Math.min(120, Math.max(58, 16 + end.length * 8)) }])];
   return (
     <Block span={span} kind={kind} title={label} tabs={all.length > 1 ? <Tabs label={label} tabs={all.map((one) => ({ value: one.fact, label: one.label }))} value={fact} onChange={setAt} /> : undefined} actions={many > few && <Button kind="act" onClick={() => setOpen(isWhole ? null : fact)}>{isWhole ? `First ${few}` : `All ${count(many)}`}</Button>}>
-      <Ranks key={fact} label={label} whole heads={heads} rows={rows} on={only?.[fact] === undefined ? undefined : `=${only[fact]}`} onPress={(id) => onOnly(fact, only?.[fact] === id.slice(1) ? undefined : id.slice(1))} menu={(id) => <ThingMenu of={{ is: "visits", fact, value: id.slice(1), name: "" }} onOnly={() => onOnly(fact, id.slice(1))} />} empty={fact === "campaign" ? "No campaign in this period" : undefined} />
+      <Ranks key={fact} label={label} whole awaits={few} heads={heads} rows={rows} on={only?.[fact] === undefined ? undefined : `=${only[fact]}`} onPress={(id) => onOnly(fact, only?.[fact] === id.slice(1) ? undefined : id.slice(1))} menu={(id) => <ThingMenu of={{ is: "visits", fact, value: id.slice(1), name: "" }} onOnly={() => onOnly(fact, id.slice(1))} />} empty={fact === "campaign" ? "No campaign in this period" : undefined} />
     </Block>
   );
 }
