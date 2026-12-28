@@ -19,8 +19,8 @@ import { Amount, isAmount } from "./unit.tsx";
 const said = (shown: ReactNode, bad?: boolean) => (typeof shown === "string" && isAmount(shown) ? <Amount bad={bad}>{shown}</Amount> : nameIn(shown));
 
 /** The rows of a block of Settings: what is set, and what opens. */
-export function Card({ children }: { children: ReactNode }) {
-  return <div data-piece="card" className={css.card}>{children}</div>;
+export function Card({ size, children }: { /** Each of its rows is one line, a thing and its fact. */ size?: "fact"; children: ReactNode }) {
+  return <div data-piece="card" className={css.card} data-size={size}>{children}</div>;
 }
 
 /** How much of its room a thing takes: its bar, what there is now at one end and the whole at the other. */
@@ -68,7 +68,7 @@ const PAGE = 50;
  * A table in a card. A choice in it is words and a caret. The whole row opens its thing: `open` gives what a press does, or the link, and the first cell holds it.
  * Its columns give way to the width of the card, not of the window.
  */
-export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, band, stood = false, size = "row", bare = false, most = PAGE, first = 3 }: { /** How many rows the very first wait has, when nothing is known of the last time. */ first?: number; label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; /** The name of the group a row is in: a band stands over the first of each. */ band?: (row: T) => string | undefined; /** `check`: forty of them, each a line of words. `choice`: it holds choices laid out. `line`: one of thirty, read across a grid whose heads stay in sight. */ size?: "row" | "check" | "choice" | "line"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
+export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, band, stood = false, size = "row", bare = false, most = PAGE, first = 3 }: { /** How many rows the very first wait has, when nothing is known of the last time. */ first?: number; label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; /** The name of the group a row is in: a band stands over the first of each. */ band?: (row: T) => string | undefined; /** `check`: forty of them, each a line of words. `choice`: it holds choices laid out. `name`: a name and a word or two, among other blocks. `fact`: a thing and its facts, each read for itself. `line`: one of thirty, read across a grid whose heads stay in sight. */ size?: "row" | "check" | "choice" | "name" | "fact" | "line"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
   const [whole, setWhole] = useState(false);
   const table = useRef<HTMLDivElement>(null);
   useArrival(table, { waiting: rows === undefined });

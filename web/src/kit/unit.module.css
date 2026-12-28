@@ -1,5 +1,5 @@
 /* The figure is what is read: its unit steps back, except where the figure itself is in the red. */
-.unit:is(span) { color: var(--k-muted); font-weight: var(--k-weight-plain); }
+.unit:is(span) { color: var(--k-unit, var(--k-muted)); font-weight: var(--k-weight-plain); }
 [data-red] .unit:is(span) { color: inherit; }
 .bad { color: var(--k-bad-ink); }
 /* After a large figure it is a small word. */

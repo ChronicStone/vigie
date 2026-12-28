@@ -5,7 +5,7 @@
 .pips [data-is="stopped"] { stroke: var(--k-bad); }
 .pips [data-is="off"] { stroke: var(--k-unlit); }
 
-.squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-muted); vertical-align: middle; white-space: nowrap; }
+.squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-unit, var(--k-muted)); vertical-align: middle; white-space: nowrap; }
 .squares > span { display: flex; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
 
 /* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */

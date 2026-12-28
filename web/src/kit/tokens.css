@@ -184,6 +184,8 @@
   /* A row of Settings: what is set, what opens, a person. The second holds choices laid out side by side. */
   --k-row-set: 54px;
   --k-row-choice: 60px;
+  /* A thing and its facts, on one line. */
+  --k-row-fact: 48px;
   /* Holds a bar, on the line of its words. */
   --k-row-bar: 44px;
   /* Of a list with other blocks under it, on one screen. */
