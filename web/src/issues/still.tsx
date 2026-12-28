@@ -12,12 +12,12 @@ export function StillIssue({ content: { issue, occurrence } = {}, period }: { co
   // "5 min ago" would go on counting: a copy says the hour.
   const figures = issue && factsOf(issue).map((fact) => (fact.id === "last" && issue.seen ? { ...fact, value: at(issue.seen.last, "full") } : fact));
   const state = issue && stateOf(issue);
-  const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures) }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, { ...FIRST, told: TOLD, kind: "queue" as const });
+  const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures), session: null }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, { ...FIRST, told: TOLD, kind: "queue" as const });
   const of: IssueOf = issue ? { issue } : { plan };
   const kind = issue?.kind ?? plan.kind;
   return (
     <>
-      <ObjectHeader kind={kind} tone={issue?.state ? "bad" : undefined} name={issue?.title} tag={issue ? state : plan.tag && <Hole w={56} as="tag" />} facts={<Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />}>{issue ? issue.work : <Hole w={160} />}</ObjectHeader>
+      <ObjectHeader kind={kind} tone={issue?.state ? "bad" : undefined} name={issue?.title} tag={issue ? state : plan.tag && <Hole w={56} as="tag" />} facts={<Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />} />
       <Sheet>
         <Parts span={8}>
           {/* A copy made before its hours were kept has what was drawn. */}

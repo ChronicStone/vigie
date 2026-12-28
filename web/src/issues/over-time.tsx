@@ -1,5 +1,4 @@
 import type { IssuePage } from "@server/api/issues.ts";
-import { useScope } from "@web/lib/scope.ts";
 import { Block, Chart, ChartGroup, type Span } from "../kit/index.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
 
@@ -24,19 +23,14 @@ export function barsOf({ start, step, series, hours }: Pick<IssuePage, "start" |
   return { start: first, values };
 }
 
-/** In the period on screen. */
-export function OverTime({ issue }: { issue: IssuePage | undefined }) {
-  const { from, to } = useScope();
-  return <ErrorsOver issue={issue} period={[from, to]} />;
-}
 /** When it happened, with the releases that came in between. */
-export function ErrorsOver({ issue, period: [from, to], span, height = 150 }: { issue: Pick<IssuePage, "start" | "step" | "series" | "hours" | "releases"> | undefined; period: readonly [from: number, to: number]; span?: Span; height?: number }) {
+export function ErrorsOver({ issue, period: [from, to], says, span, fills, height = 150 }: { /** It is as high as what stands beside it. */ fills?: boolean; /** Which period, where the page has no choice of it. */ says?: string; issue: Pick<IssuePage, "start" | "step" | "series" | "hours" | "releases"> | undefined; period: readonly [from: number, to: number]; span?: Span; height?: number }) {
   const { per, size } = barOf(to - from);
   const drawn = { title: "Errors", kind: "count", every: size, height, names: "all", quiet: true } as const;
   const line = { id: "errors", label: "Errors", tone: 1 } as const;
   const { start, values } = issue ? barsOf(issue, from, to, size) : { start: from, values: [] };
   return (
-    <Block span={span} kind="issue" title={`Errors per ${per}`}>
+    <Block span={span} fills={fills} kind="chart" title={`Errors per ${per}`} meta={says}>
       <ChartGroup period={issue ? [start, start + values.length * size] : [from, to]} events={issue?.releases.filter(({ at }) => at >= from).toSorted((a, b) => a.at - b.at).map(({ version, at }) => ({ at, label: shortRelease(version) }))}>
         <Chart {...drawn} {...(issue ? { start, step: size, series: [{ ...line, values }] } : { waiting: true, series: [line] })} />
       </ChartGroup>

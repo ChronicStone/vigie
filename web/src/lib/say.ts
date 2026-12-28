@@ -167,4 +167,5 @@ export const country = (code: string) => named(countries, code);
 export const language = (code: string) => named(tongues, code);
 const named = (names: Intl.DisplayNames, code: string) => { try { return names.of(code) ?? code; } catch { return code; } };
 /** In the middle of a sentence. "API": a name in capitals keeps them. */
+export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const lowerFirst = (text: string) => (/^[A-Z][^A-Z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);

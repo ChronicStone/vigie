@@ -3,10 +3,11 @@ import type { Breadcrumb } from "@server/ingest/sentry/convert.ts";
 import { issueOccurrenceFn } from "@web/fns/issues.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
-import { at as when, length } from "@web/lib/say.ts";
+import { at as when, clock, length } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, Button, ButtonLink, Code, Hole, type Kind, Line, Lines, Named, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
+import { manyOf } from "../services/call.tsx";
+import { Answer, Block, Button, ButtonLink, Code, type Kind, Line, Lines, Named, TimeLanes, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
 
 type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
 /** What the last one had, for the next that waits. */
@@ -24,7 +25,7 @@ export function useTold(issue: IssuePage | undefined, one: Latest | undefined) {
 }
 
 /** What led to it, one time: what the person did, then the steps of the work. What the app recorded is among the occurrences. */
-export function Before({ issue, one, beside }: { issue: IssuePage | undefined; one: Latest | undefined; /** The list it was picked from is there, and says when and for whom. */ beside?: boolean }) {
+export function Before({ issue, one, isBeside = false }: { issue: IssuePage | undefined; one: Latest | undefined; /** Beside the list it is one of, which says whose it was. */ isBeside?: boolean }) {
   const { asked, plan } = useTold(issue, one);
   const head = usePlan<Head>("occurrence head", one && { isRun: Boolean(one.task), hasTrace: Boolean(one.trace) }, { isRun: false, hasTrace: true });
   if (issue && !one) return null;
@@ -33,18 +34,31 @@ export function Before({ issue, one, beside }: { issue: IssuePage | undefined; o
     <Block
       kind="run"
       title="Before it broke"
-      meta={beside ? undefined : one ? metaOf(one) : <Hole w={148} />}
+      meta={isBeside ? undefined : one?.customer}
       actions={
         <>
-          {!one && head.isRun && <Button disabled>Open run</Button>}
-          {!one && head.hasTrace && <Button disabled>Open trace</Button>}
-          {one?.task && <ButtonLink render={<Go {...toOf({ is: "run", id: one.task, trace: one.trace })} />}>Open run</ButtonLink>}
-          {one?.trace && <ButtonLink render={<Go {...toOf({ is: "trace", id: one.trace })} />}>Open trace</ButtonLink>}
+          {!one && head.isRun && <Button kind="quiet" disabled>Open run</Button>}
+          {!one && head.hasTrace && <Button kind="quiet" disabled>Open trace</Button>}
+          {one?.task && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "run", id: one.task, trace: one.trace })} />}>Open run</ButtonLink>}
+          {one?.trace && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: one.trace })} />}>Open trace</ButtonLink>}
         </>
       }
     >
-      <Answer of={asked} waiting={<Told plan={{ ...plan, names: [] }} />}>{(told) => <Told of={{ ...told, attributes: {} }} at={one!.at} />}</Answer>
+      <Answer of={asked} waiting={<>{plan.before && <Lines label="Just before" waiting />}{plan.steps && <TimeLanes waiting label={ONE} />}</>}>{(told) => <Led of={told} one={one!} />}</Answer>
     </Block>
+  );
+}
+const ONE = "One time";
+/** What the person did, then what the work waited for, on one clock: what broke is the last lane, in the red. */
+function Led({ of: { before = [], lanes, steps }, one }: { of: OneTime; one: Latest }) {
+  const isKnown = lanes?.lanes.some(({ bad }) => bad);
+  // Nothing it asked failed: its own code did.
+  const told = lanes && { ...lanes, lanes: lanes.lanes.map((lane) => (lane.kind === "code" && !isKnown && steps[0]?.failed ? { ...lane, bad: true, bars: lane.bars.map((bar, i) => ({ ...bar, bad: i === lane.bars.length - 1 })) } : lane)).toSorted((a, b) => Number(a.bad) - Number(b.bad)) };
+  return (
+    <>
+      {before.length > 0 && <Lines label="Just before">{before.map((did, i) => <Did key={i} did={did} at={one.at} />)}</Lines>}
+      {steps.length > 0 && <TimeLanes label={ONE} of={told} format={length} many={manyOf} open={(step) => ({ to: toOf({ is: "trace", id: one.trace }).to, search: { span: step } })} about={when(one.at).includes(":") ? clock(one.at, "second") : when(one.at, "full")} />}
+    </>
   );
 }
 export const metaOf = ({ at, customer }: Latest) => [when(at, "full"), customer].filter(Boolean).join(", ");

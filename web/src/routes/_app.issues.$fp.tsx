@@ -1,29 +1,32 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { IssueMakeup } from "@server/api/grouping.ts";
 import type { IssuePage } from "@server/api/issues.ts";
+import { homeNeedsFn } from "@web/fns/home.ts";
 import { issueMakeupFn, issuePageFn } from "@web/fns/issues.ts";
 import { sessionsFn } from "@web/fns/triggers.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { useFn, useScoped } from "@web/lib/api.ts";
-import { at, count, times } from "@web/lib/say.ts";
+import { useFn } from "@web/lib/api.ts";
+import { monthTo } from "@web/lib/attempts.ts";
+import { useNow } from "@web/lib/clock.ts";
+import { at, count, times, upperFirst } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { type Asked, HandOver, MoreActs, NextStep, useIssueActs } from "../issues/act.tsx";
-import { Asks, Fix, Session } from "../issues/agent.tsx";
-import { Cause, causeOf, Common, Customers, History, type Of, Place, Releases, Where } from "../issues/blocks.tsx";
-import { factsOf, stateOf } from "../issues/facts.tsx";
+import { Asks, Changes, Session, sessionPlanOf, SessionToCome } from "../issues/agent.tsx";
+import { Common, Customers, History, type Of, Place, Releases, releasesOf } from "../issues/blocks.tsx";
+import { factsOf, type Held, isActive, stateOf } from "../issues/facts.tsx";
 import { Handling } from "../issues/handling.tsx";
 import { Before } from "../issues/occurrence.tsx";
 import { Occurrences, Record } from "../issues/occurrences.tsx";
-import { OverTime } from "../issues/over-time.tsx";
+import { ErrorsOver } from "../issues/over-time.tsx";
 import { FIRST, planOf } from "../issues/plan.ts";
 import { Group } from "../issues/group.tsx";
 import { PRIORITIES } from "../issues/priority.tsx";
-import { Answer, Avatar, Block, ButtonLink, Chart, ChartGroup, Empty, Figures, Hole, Measure, ObjectHeader, Split, Tabs, Tag, toCome, usePlan } from "../kit/index.ts";
+import { Answer, Avatar, Block, ButtonLink, Chart, ChartGroup, Empty, Figures, Hole, Measure, ObjectHeader, Parts, Sheet, Split, Tabs, Tag, toCome, usePlan } from "../kit/index.ts";
 import { Team } from "../shell/team.tsx";
-import { Screen } from "../kit/slot.tsx";
+import { useScreen } from "../kit/slot.tsx";
 import { ShareButton } from "../sharing/share.tsx";
 import { BarTools, PageName } from "../shell/bar.tsx";
 
@@ -32,28 +35,36 @@ const search = z.object({
   /** The occurrence that is read. Left out, the last one. */
   one: z.string().optional().catch(undefined),
 });
-export const Route = createFileRoute("/_app/issues/$fp")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: IssueFile });
+export const Route = createFileRoute("/_app/issues/$fp")({ validateSearch: search, staticData: { tools: ["live"] }, component: IssueFile });
+
+/** An issue is read over a month: one of last week is no less open today. */
+const DAYS = "30 days";
+const LATELY = 6 * 3_600_000;
 
 /** All that is known of it is asked at once, so that the page comes in one piece. */
 function IssueFile() {
   const { fp } = Route.useParams();
-  const asked = useScoped(issuePageFn, { fp });
-  const makeup = useScoped(issueMakeupFn, { fp }).data;
+  const { params } = useScope();
+  const now = useNow();
+  const month = { ...params, ...monthTo(now), fp };
+  const asked = useFn(issuePageFn, month);
+  const makeup = useFn(issueMakeupFn, month).data;
   const told = useFn(sessionsFn, { issue: fp }, { refetchInterval: 5_000 });
   const issue = told.data || told.error ? asked.data : undefined;
-  const file = <File key={fp} issue={issue} makeup={makeup} told={told.data} />;
+  const need = useFn(homeNeedsFn, { ...params, from: now - LATELY, to: now }, { enabled: issue?.kind === "queue" && issue.view === "open" }).data?.needs.find(({ about, title, value }) => about === "queue" && title === issue?.work && value);
+  const file = <File key={fp} issue={issue} makeup={makeup} told={told.data} held={need && { n: need.value!, says: upperFirst(need.label ?? "waiting"), to: { to: need.to } }} />;
   return <Answer of={{ ...asked, data: issue }} waiting={file}>{() => file}</Answer>;
 }
 
 type Told = Awaited<ReturnType<typeof sessionsFn>>;
-function File({ issue, makeup, told: { session, asks: questions } = NOBODY }: { issue: IssuePage | undefined; makeup: IssueMakeup | undefined; told: Told | undefined }) {
+function File({ issue, makeup, held, told: { session, asks: questions } = NOBODY }: { issue: IssuePage | undefined; makeup: IssueMakeup | undefined; held: Held | undefined; told: Told | undefined }) {
   const { at: { tab = "overview", one }, step, set } = useAddress(Route);
   const [asks, setAsks] = useState<Asked | null>(null);
   const [isOver, setOver] = useState(false);
   const acts = useIssueActs(issue);
-  const figures = issue && factsOf(issue);
+  const figures = issue && factsOf(issue, held);
   const state = issue && stateOf(issue);
-  const plan = usePlan("issue", issue && figures && planOf(issue, { tag: Boolean(state ?? issue.priority), figures: toCome(figures) }), FIRST);
+  const plan = usePlan("issue", issue && figures && planOf(issue, { tag: Boolean(state ?? issue.priority), figures: toCome(figures), session: session && sessionPlanOf(session, questions.filter((each) => each.session?.id === session.id).length) }), FIRST);
   const of: Of = issue ? { issue } : { plan };
   const mayChange = issue?.mayChange ?? true;
   const pick = (key: string) => { (one ? set : step)({ one: key }); setOver(true); };
@@ -63,35 +74,52 @@ function File({ issue, makeup, told: { session, asks: questions } = NOBODY }: { 
     <>
       {issue && <><PageName kind="issue">{issue.fp}</PageName><BarTools><ShareButton page={{ kind: "issue", fp: issue.fp }} what="this issue" /></BarTools></>}
       <ObjectHeader
-        kind={issue?.kind ?? "issue"}
-        tone={issue?.state ? "bad" : undefined}
+        kind="issue"
+        tone={issue && (issue.state || isActive(issue)) ? "bad" : undefined}
         name={issue?.title}
         tag={issue ? <>{state}{issue.priority && <Tag tone="quiet">{`${PRIORITIES[issue.priority]} priority`}</Tag>}<Team error={issue.name} job={issue.work} route={issue.work.split(" ")} /></> : plan.tag && <Hole w={56} as="tag" />}
         owner={issue ? issue.assignee && <><Avatar name={issue.assignee} />{issue.assignee}</> : plan.owner && <Hole w={96} />}
         menu={issue ? mayChange && <MoreActs issue={issue} acts={acts} makeup={makeup} asks={asks} setAsks={setAsks} /> : "waits"}
-        actions={issue ? <>{review ? null : <HandOver issue={issue} acts={acts} />}{mayChange && <NextStep issue={issue} acts={acts} kind={review ? "secondary" : "primary"} />}{review && <ButtonLink kind="primary" render={<a href={review.url} target="_blank" rel="noreferrer" />}>{`Review #${review.pull}`}</ButtonLink>}</> : <><Hole w={146} as="control" /><Hole w={78} as="control" /></>}
+        actions={issue ? <>{review ? null : <HandOver issue={issue} acts={acts} />}{mayChange && <NextStep issue={issue} acts={acts} kind={review ? "secondary" : "primary"} />}{review && <ButtonLink kind="primary" render={<a href={review.url} target="_blank" rel="noreferrer" />}>{`Review PR #${review.pull}`}</ButtonLink>}</> : <><Hole w={146} as="control" /><Hole w={78} as="control" /></>}
         facts={<Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />}
         tabs={<Tabs label="Of this issue" waiting={!issue} tabs={[{ value: "overview", label: "Overview" }, { value: "occurrences", label: "Occurrences", count: issue?.errors }, { value: "activity", label: "Activity" }, { value: "record", label: "JSON" }]} value={tab} onChange={(next) => step({ tab: next === "overview" ? undefined : next, one: next === "occurrences" || next === "record" ? one : undefined })} />}
-      >
-        {issue ? <Where issue={issue} /> : <Hole w={160} />}
-      </ObjectHeader>
+      />
       {tab === "occurrences" && <Occurrences issue={issue} picked={one} onPick={pick} open={isOver} onClose={() => setOver(false)} />}
       {tab === "record" && <Record issue={issue} picked={one} onPick={pick} />}
-      {tab === "activity" && <Split label="Around this issue" rail={<>{issue && session && <Session issue={issue} session={session} />}<Handling issue={issue} acts={acts} onAsk={setAsks} /></>}><History {...of} acts={acts} /></Split>}
-      {tab === "overview" && (
-        <Screen
-          of={{ screen: "issue", id: issue?.fp ?? "", name: issue?.name ?? "" }}
-          label="Around this issue"
-          links="cause"
-          blocks={{ agent: session?.fix && <Fix agent={session.agent} fix={session.fix} />, asks: questions.length > 0 && questions.map((each) => <Asks key={each.id} asked={each} />), proof: issue ? issue.proof && <Proof issue={issue} proof={issue.proof} /> : plan.proof && <Proof />, cause: (issue ? causeOf(issue).length > 0 : plan.cause.length > 0) && <Cause {...of} />, place: <Place {...of} />, occurrence: <Before issue={issue} one={issue?.latest[0]} />, group: <Group makeup={makeup} /> }}
-          // What happened to it has a tab of its own. Its name stays, since definitions can say it.
-          rail={{ session: issue && session && <Session issue={issue} session={session} />, errors: <OverTime issue={issue} />, releases: <Releases {...of} />, common: <Common {...of} />, customers: <Customers {...of} />, timeline: null }}
-        />
-      )}
+      {tab === "activity" && <Split label="Around this issue" rail={<>{issue && session && <Session issue={issue} session={session} asks={[]} />}<Handling issue={issue} acts={acts} onAsk={setAsks} /></>}><History {...of} acts={acts} /></Split>}
+      {tab === "overview" && <Overview of={of} makeup={makeup} session={session} asks={questions} />}
     </>
   );
 }
 const NOBODY: Told = { session: null, asks: [], agents: [] };
+
+type Pieces = Record<string, ReactNode>;
+/** What stands over the fold ends on one line: where it broke and what led there, beside how often, what the errors share and who is on it. The rest is under it. */
+function Overview({ of, makeup, session, asks }: { of: Of; makeup: IssueMakeup | undefined; session: Told["session"]; asks: Told["asks"] }) {
+  const { issue, plan } = of;
+  const { from, to } = monthTo(useNow());
+  const isProved = issue ? issue.proof !== null : plan.proof;
+  const mine = asks.filter((each) => each.session?.id === session?.id);
+  const others = asks.filter((each) => !mine.includes(each));
+  const on = issue ? session && <Session issue={issue} session={session} asks={mine} /> : plan.session && <SessionToCome {...plan.session} />;
+  const errors = <ErrorsOver issue={issue} period={[from, to]} says={DAYS} fills />;
+  const releases = (issue ? releasesOf(issue) : plan.releases) && <Releases {...of} />;
+  const common = (issue ? issue.common.length > 0 : plan.common) && <Common {...of} />;
+  const customers = (issue ? issue.customers.length > 0 : plan.customers) && <Customers {...of} />;
+  const left: Pieces = { asks: others.length > 0 && others.map((each) => <Asks key={each.id} asked={each} />), proof: isProved && (issue ? <Proof issue={issue} proof={issue.proof!} /> : <Proof />), place: <Place {...of} />, occurrence: <Before issue={issue} one={issue?.latest[0]} /> };
+  const right: Pieces = { ...(isProved ? { releases } : { errors }), common, session: on };
+  const under: Pieces = { agent: session?.fix && <Changes agent={session.agent} fix={session.fix} />, group: <Group makeup={makeup} />, ...(!isProved && { releases }) };
+  // What happened to it has a tab of its own, and why it broke stands over the stack. Their names stay, since definitions can say them.
+  const { main, beside } = useScreen({ screen: "issue", id: issue?.fp ?? "", name: issue?.name ?? "" }, { links: "place", blocks: { ...left, ...under, cause: null }, rail: { ...right, customers, ...(isProved && { errors }), timeline: null } });
+  const [over, next] = [Object.keys(left).length, Object.keys(right).length];
+  return (
+    <>
+      {/* As high as what they say, and the window has no part in it. */}
+      <div><Sheet fills><Parts span={7}>{main.slice(0, over)}</Parts><Parts span={5}>{beside.slice(0, next)}</Parts></Sheet></div>
+      <Sheet><Parts span={7}>{main.slice(over)}</Parts><Parts span={5}>{beside.slice(next)}</Parts></Sheet>
+    </>
+  );
+}
 
 /** That it is fixed is not a word but a count: how often it should have failed since, and how often it did. */
 function Proof({ issue, proof }: { issue: IssuePage; proof: NonNullable<IssuePage["proof"]> } | { issue?: undefined; proof?: undefined }) {

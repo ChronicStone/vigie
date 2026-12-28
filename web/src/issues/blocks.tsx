@@ -18,50 +18,50 @@ export type Of = { issue: IssuePage; plan?: undefined } | { issue?: undefined; p
 
 /** What Vigie was told about it, by the name of each fact. */
 export const causeOf = ({ why, fix }: Pick<IssuePage, "why" | "fix">) => [Boolean(why) && (["Why", why] as const), Boolean(fix) && (["What to do", fix] as const)].filter((fact) => fact !== false);
-/** A block named Cause, never a sentence in a heading. */
-export function Cause({ issue, plan }: Of) {
-  const links = useAddedLinks();
-  if (!issue) return plan.cause.length > 0 && <Block kind="issue" title="Cause"><Pairs waiting={plan.cause} /></Block>;
-  const facts = causeOf(issue);
-  if (!facts.length) return null;
-  return <Block kind="issue" title="Cause" footer={links} actions={issue.link && <ButtonLink render={<a href={issue.link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}><Pairs rows={facts} /></Block>;
-}
-
-const own = (stack: string) => stack.split("\n").filter((line, i) => i === 0 || !/node_modules|node:/.test(line));
-/** Whether Vigie can read the code, and on how many lines it is shown. */
-export const placeOf = (issue: IssuePage) => ({ source: issue.source !== null, lines: issue.source?.lines.length || (issue.stack ? issue.stack.split("\n").length : 0), frames: issue.source !== null && framesOf(issue.stack).length > 0 });
-
-/** The line that failed when Vigie can read the code, the stack otherwise. */
-export function Place({ issue, plan }: Of) {
-  const narrow = useNarrow();
-  if (!issue) {
-    const { source, frames, lines } = plan.place;
-    return lines > 0 && <Block kind="file" title={source ? <Hole w={150} /> : "Stack"}><Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />{frames && <Frames />}</Block>;
-  }
-  const { source, stack } = issue;
-  if (!source) return stack ? <Block kind="file" title="Stack"><Stack>{stack}</Stack></Block> : null;
-  const { lines } = source;
-  const frames = framesOf(stack);
-  return (
-    <Block kind="file" title={<Ident>{`${narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
-      <Code lang="ts" from={lines[0]?.n} hit={source.line}>{lines.map(({ text }) => text).join("\n")}</Code>
-      {frames.length > 0 && <Frames rows={frames} />}
-    </Block>
-  );
-}
 
 type Frame = { name: string; path: string };
-/** What called the line above it, in your own code. */
-const framesOf = (stack: string) => own(stack).slice(2, 10).flatMap((line): Frame[] => {
+/** What ran when it broke, in your own code: the line that failed first, then what called it. */
+export const framesOf = (stack: string) => stack.split("\n").slice(1).filter((line) => !/node_modules|node:/.test(line)).slice(0, 10).flatMap((line): Frame[] => {
   const found = line.trim().match(/^at (?:(.*?) \()?([^()]+?)\)?$/);
   return found ? [{ name: found[1] ?? "", path: found[2]! }] : [];
 });
-const frame = columnsOf<Frame>();
-const FRAMES: Columns<Frame> = [
-  frame.accessor("name", { header: "Function", meta: { width: "minmax(120px, 1fr)" } }),
-  frame.accessor("path", { header: "File", meta: { width: "minmax(180px, 2fr)", waits: "name" } }),
-];
-const Frames = ({ rows }: { rows?: Frame[] }) => <Table label="What called it" bare fit columns={FRAMES} rows={rows} rowId={(one) => `${one.name} ${one.path}`} empty="" />;
+/** Whether Vigie can read the code, on how many lines it is shown, and how many frames stand under it. */
+export function placeOf({ source, stack }: IssuePage) {
+  const frames = framesOf(stack).length;
+  if (source) return { source: true, lines: source.lines.length, frames: Math.max(0, frames - 1) };
+  return { source: false, lines: frames || !stack ? 0 : stack.split("\n").length, frames };
+}
+
+/** What one opens an issue for: why, where the project says it, then the line that failed with the code around it, and what called it. */
+export function Place({ issue, plan }: Of) {
+  const links = useAddedLinks();
+  const narrow = useNarrow();
+  const [all, setAll] = useState(false);
+  if (!issue) {
+    const { cause, place: { source, frames, lines } } = plan;
+    return cause.length + frames + lines > 0 && <Block kind="file" title="Stack">{cause.length > 0 && <Pairs waiting={cause} />}{lines > 0 && <Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />}{frames > 0 && <Lines label="What called it" waiting={frames} />}</Block>;
+  }
+  const { source, stack, link } = issue;
+  const facts = causeOf(issue);
+  const frames = framesOf(stack);
+  if (!facts.length && !stack && !source && !links) return null;
+  const isWhole = all || (!source && !frames.length);
+  return (
+    <Block kind="file" title={stack || source ? "Stack" : "Cause"} footer={links} actions={
+      <>
+        {source && <Ident>{`${nameOfFile(source.path)}:${source.line}`}</Ident>}
+        {stack && frames.length > 0 && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Own frames" : "All frames"}</Button>}
+        {link && <ButtonLink kind="quiet" render={<a href={link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}
+        {source?.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}
+      </>
+    }>
+      {facts.length > 0 && <Pairs rows={facts} />}
+      {source && <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code>}
+      {isWhole ? stack && <Stack>{stack}</Stack> : frames.length > (source ? 1 : 0) && <div className={source ? css.frames : undefined}><Lines label="What called it">{frames.slice(source ? 1 : 0).map(({ name, path }, i) => <Line key={`${i} ${path}`} name={<Ident>{name || nameOfFile(path)}</Ident>} figure={<Ident>{narrow ? nameOfFile(path) : path}</Ident>} />)}</Lines></div>}
+    </Block>
+  );
+}
+const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 type Release = IssuePage["releases"][number];
 /** A page only sends its errors: how often it works is not known, nor for what it is merged with. */

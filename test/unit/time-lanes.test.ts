@@ -17,6 +17,13 @@ test("one lane for each thing it waited for, the longest first, and one for the 
   expect(all.lanes.flatMap(({ bars }) => bars).filter(({ longest }) => longest)).toHaveLength(1);
 });
 
+test("what failed has its lane, however short it was beside the others", () => {
+  const all = lanes(root(1_000), ...["a", "b", "c", "d", "e"].map((peer, i) => s3(i * 100, 90, "Get", { peer })), s3(600, 3, "Get", { peer: "f", status: "Error" }));
+  expect(all.lanes).toHaveLength(4);
+  expect(all.lanes.map(({ name, bad }) => [name, bad])).toContainEqual(["f", true]);
+  expect([all.more, all.lanes.at(-1)!.name]).toEqual([3, "f"]);
+});
+
 test("one name for many calls only when all of them did the same", () => {
   const mail = select(26, 10, { statement: "insert into mail (id) values ($1)" });
   const names = (...of: LaneSpan[]) => lanes(root(100), ...of).lanes.find(({ name }) => name === "Postgres")!.bars.map(({ name }) => name);

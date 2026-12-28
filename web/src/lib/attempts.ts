@@ -7,7 +7,9 @@ export const FEW = 8;
 const MOST = 32;
 const middle = (values: readonly number[]) => values.toSorted((a, b) => a - b)[values.length >> 1]!;
 /** Midnight where the reader is. A day of 23 or 25 hours is one day. */
-export const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+/** Thirty days, today with them: the month an issue is read over. One of last week is no less open today. */
+export const monthTo = (now: number) => ({ from: midnight(now) - 29 * 86_400_000, to: now });
 const dayOf = (at: number) => { const date = new Date(at); return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY); };
 
 export type Placed<T> = { rows: { label: string; cells: (T | null)[] }[]; /** Under the columns: at which one, and its word. */ heads: { at: number; label: string }[] };

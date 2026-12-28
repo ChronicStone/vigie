@@ -59,7 +59,8 @@ export function lanesOf(spans: readonly LaneSpan[], names: LaneNames): TimeLanes
   const own = betweenOf(all, lasted).map(([at, took]): Called => ({ step: root.id, at, took, name: "", bad: false }));
   if (own.length) told.push({ id: "code", kind: "code", name: root.service, times: 0, took: own.reduce((sum, { took }) => sum + took, 0), bad: false, bars: togetherOf(own, lasted) });
   told.sort((a, b) => b.took - a.took);
-  const kept = told.length > MOST ? told.slice(0, MOST - 1) : told;
+  // What failed is never among those that are left out.
+  const kept = told.length > MOST ? told.toSorted((a, b) => Number(b.bad) - Number(a.bad)).slice(0, MOST - 1).sort((a, b) => b.took - a.took) : told;
   return { lasted, lanes: kept, more: told.length - kept.length };
 }
 

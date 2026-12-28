@@ -8,7 +8,7 @@ import { useFn } from "@web/lib/api.ts";
 import { useNow } from "@web/lib/clock.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { midnight } from "@web/lib/attempts.ts";
+import { monthTo } from "@web/lib/attempts.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import { ago, count } from "@web/lib/say.ts";
 import css from "../issues/issues.module.css";
@@ -52,8 +52,6 @@ const groupOf = ({ group }: Row) => (group ? GROUPS[group] : "");
 const dayOf = ({ last }: Row) => { const said = ago(last); return / ago$|^now$/.test(said) ? "Last 24 hours" : said; };
 
 type Open = Awaited<ReturnType<typeof issueList>>["open"];
-/** What stands beside the list looks at a month: an issue of last week is no less open today. */
-const monthTo = (now: number) => ({ from: midnight(now) - 29 * 86_400_000, to: now });
 /** What is stuck is stuck now. */
 const LATELY = 6 * 3_600_000;
 

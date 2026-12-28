@@ -41,7 +41,7 @@ export function Occurrences({ open, onClose, ...props }: Props & { /** On a smal
   const { asked, plan } = useTold(props.issue, read);
   const rail: ReactNode = props.issue && !read ? null : (
     <>
-      <Before issue={props.issue} one={read} beside />
+      <Before issue={props.issue} one={read} isBeside />
       <Answer of={asked} waiting={<FieldsToCome names={plan.names} />}>{({ attributes }) => <RecordedFields of={Object.entries(attributes)} onField={(name, value) => go(read!.event ? "/logs" : "/traces", { q: toggled("", name, value) })} />}</Answer>
     </>
   );

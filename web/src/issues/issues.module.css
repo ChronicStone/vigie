@@ -32,3 +32,9 @@
 .when b { color: var(--k-text); font-weight: var(--k-weight-strong); }
 .on { align-items: end; font-size: var(--k-text-small); }
 @media (max-width: 600px) { .find { flex: 1 1 200px; margin-right: calc(-1 * var(--k-edge)); margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); } }
+/* What it holds up, up to the edge of its cell, and that it is read elsewhere. */
+.held { display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--k-muted); }
+.held > svg { flex: none; rotate: -90deg; }
+@media (hover: hover) { .held:hover { color: var(--k-lit); } }
+/* Under the code: what called it. */
+.frames { border-top: 1px solid var(--k-line); }
