@@ -9,7 +9,7 @@ import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { typed } from "@web/lib/words.ts";
-import { Answer, Block, Chart, ChartGroup, columnsOf, Hole, Measure, Named, Sheet, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Amount, Answer, Block, Chart, ChartGroup, columnsOf, Hole, Measure, Named, Sheet, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
 import { heldBy, kindOf, lostOf, Machines, type Said, saidOf, serviceOf, ServiceTag, spanOf, tagWide } from "../services/service.tsx";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
@@ -85,11 +85,11 @@ function Service({ one, board, tag, span }: { /** Left out while it is on its wa
   const lost = lostOf(one?.fault);
   return (
     <Block
-      span={span} kind={kindOf(one?.work)} tone={one?.fault ? "bad" : undefined} title={one?.name ?? <Hole w={104} />} link={one && <Go {...toOf(serviceOf(one.name))} />}
+      span={span} kind={kindOf(one?.work)} tone={one?.fault ? "bad" : undefined} title={one?.name ?? <Hole w={104} />} opens={Boolean(one)} link={one && <Go {...toOf(serviceOf(one.name))} />}
       tag={one?.fault ? <ServiceTag fault={one.fault} now={board!.now} /> : tag > 0 && <Hole w={tag} as="tag" />}
     >
-      {one ? <Measure value={rate(one.perMinute)} label={`${WORK[one.work]} a minute`} aside={lost ? heldBy(lost) : one.p95 !== null && `p95 ${length(one.p95)}`} /> : <Measure />}
-      <Pulse name={one ? `${WORK[one.work]} a minute` : ""} of={one && board && { values: one.series, start: board.start, step: board.step }} height={200} />
+      {one ? <Measure value={rate(one.perMinute)} label={`${WORK[one.work]}/min`} aside={lost ? <strong>{heldBy(lost)}</strong> : one.p95 !== null && <>p95 <strong><Amount>{length(one.p95)}</Amount></strong></>} /> : <Measure />}
+      <Pulse name={one ? `${WORK[one.work]} a minute` : ""} of={one && board && { values: one.series, start: board.start, step: board.step }} height={208} />
     </Block>
   );
 }
@@ -98,12 +98,12 @@ function Store({ one, board, span }: { one: Sorted["stores"][number] | undefined
   if (!one || !board) return <Block span={span} kind="database" title={<Hole w={72} />}><Measure /><Pulse name="" height={128} /></Block>;
   const { pool, found, stores, shared } = board;
   const isCache = one.kind === "cache";
-  const label = isCache ? "reads a minute" : "queries a minute";
-  const aside = isCache ? found !== null && `${share(found)} found` : pool && stores.filter(({ kind }) => kind === "database").length === 1 && `${count(pool.used)} of ${times(pool.open, "connection")}`;
+  const work = isCache ? "reads" : "queries";
+  const aside = isCache ? found !== null && <><strong>{share(found)}</strong> found</> : pool && stores.filter(({ kind }) => kind === "database").length === 1 && <><strong>{count(pool.used)}</strong> of {times(pool.open, "connection")}</>;
   return (
-    <Block span={span} kind={isCache ? "cache" : "database"} title={one.name} link={<Go {...(isCache ? toOf({ is: "dashboard", id: "cache" }) : { to: "/services/database" })} />}>
-      <Measure value={rate(one.perMinute)} label={label} aside={aside} />
-      <Pulse name={label} of={{ values: one.series, ...shared }} height={128} />
+    <Block span={span} kind={isCache ? "cache" : "database"} title={one.name} opens link={<Go {...(isCache ? toOf({ is: "dashboard", id: "cache" }) : { to: "/services/database" })} />}>
+      <Measure value={rate(one.perMinute)} label={`${work}/min`} aside={aside} />
+      <Pulse name={`${work} a minute`} of={{ values: one.series, ...shared }} height={128} />
     </Block>
   );
 }

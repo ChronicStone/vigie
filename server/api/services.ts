@@ -124,16 +124,18 @@ export type Work = ReturnType<typeof workOf>;
 /** Every service with its machines, the troubled ones first, and the databases and caches they share. */
 export async function serviceBoard(input: ScopeInput) {
   const clock = clockOf(input, 72);
-  // Calls to a store are counted by five minutes: only the whole ones of the period are drawn.
-  const wide = Math.max(FIVE, clock.step);
+  // Calls to a store are counted by five minutes, from the first whole one of the period. They are drawn over the width of half a page: the step that still fills, which is left out, must not show as a hole at its end.
+  const fine = clockOf(input, 288);
+  const wide = Math.max(FIVE, fine.step);
   const first = Math.ceil(clock.scope.from / FIVE) * FIVE;
-  const full = Math.max(1, Math.floor((clock.scope.to - first) / wide));
-  const params = { ...paramsOf(clock), late: dt(lateOf(clock.scope)), first: dt(first), wide };
+  const begin = wide === fine.step ? fine.start : first;
+  const steps = { ...fine, start: begin, step: wide, full: Math.max(1, Math.floor((clock.scope.to - begin) / wide)) };
+  const params = { ...paramsOf(clock), late: dt(lateOf(clock.scope)), first: dt(first), begin: dt(begin), wide };
   const [rows, times, machines, shared, [pool], [found]] = await Promise.all([
     query<Counted>(`SELECT ServiceName AS service, ${SLOT("Timestamp")} AS slot, ${COUNTS}, ${LATE_COUNTS} FROM logs WHERE ${where(clock.scope)} GROUP BY service, slot`, { params }),
     query<{ service: string; p95: number }>(`SELECT ServiceName AS service, ${P95} AS p95 FROM req_1m WHERE Minute >= toStartOfMinute(toDateTime64({from:String}, 3)) AND Minute < toDateTime64({to:String}, 3) AND Environment = {env:String} GROUP BY service`, { params }),
     machinesOf({ ...clock.scope, from: input.from }),
-    query<{ system: string; kind: "database" | "cache"; slot: number; calls: number }>(`SELECT Callee AS system, CalleeKind AS kind, intDiv(toUnixTimestamp(Bucket) - toUnixTimestamp(toDateTime64({first:String}, 3)), {wide:Int64} / 1000) AS slot, sum(Calls) AS calls FROM edges_5m WHERE Bucket >= toDateTime64({first:String}, 3) AND Bucket < toDateTime64({to:String}, 3) AND Environment = {env:String}${clock.scope.services.length ? " AND Caller IN {services:Array(String)}" : ""} AND CalleeKind IN ('database', 'cache') GROUP BY system, kind, slot`, { params }),
+    query<{ system: string; kind: "database" | "cache"; slot: number; calls: number }>(`SELECT Callee AS system, CalleeKind AS kind, intDiv(toUnixTimestamp(Bucket) - toUnixTimestamp(toDateTime64({begin:String}, 3)), {wide:Int64} / 1000) AS slot, sum(Calls) AS calls FROM edges_5m WHERE Bucket >= toDateTime64({first:String}, 3) AND Bucket < toDateTime64({to:String}, 3) AND Environment = {env:String}${clock.scope.services.length ? " AND Caller IN {services:Array(String)}" : ""} AND CalleeKind IN ('database', 'cache') GROUP BY system, kind, slot`, { params }),
     query<{ used: number; open: number }>(`SELECT sum(used) AS used, sum(open) AS open FROM (SELECT ${MACHINE} AS machine, argMaxIf(Value, TimeUnix, Attributes['state'] = 'used') AS used, used + argMaxIf(Value, TimeUnix, Attributes['state'] = 'idle') AS open FROM metrics_gauge WHERE ${where(clock.scope, "TimeUnix")} AND TimeUnix >= toDateTime64({now:String}, 3) AND MetricName = 'db.client.connection.count' GROUP BY machine)`, { params: { ...params, now: dt(clock.scope.to - 5 * MINUTE) } }),
     query<{ hit: number; asked: number }>(`SELECT countIf(SpanAttributes['cache.hit'] = 'true') AS hit, countIf(SpanAttributes['cache.hit'] != '') AS asked FROM spans WHERE ${where(clock.scope)} AND ${LATE} AND ${IS_CACHE}`, { params }),
   ]);
@@ -145,9 +147,8 @@ export async function serviceBoard(input: ScopeInput) {
     return { name, work, perMinute: sumOf(of, work) / minutesOf(clock.scope), p95: total.calls ? (times.find(({ service }) => service === name)?.p95 ?? null) : null, series: counted, machines: own, fault: serviceFault(total, own) };
   });
   const stores = [...Map.groupBy(shared, ({ system }) => system)].map(([system, of]) => {
-    const at = new Map(of.map((row) => [Number(row.slot), row.calls]));
     const kind = of[0]!.kind;
-    return { system, kind, name: engineName(system), perMinute: sumOf(of, "calls") / Math.max(1, (clock.scope.to - first) / MINUTE), series: Array.from({ length: full }, (_, i) => at.get(i) ?? 0) };
+    return { system, kind, name: engineName(system), perMinute: sumOf(of, "calls") / Math.max(1, (clock.scope.to - first) / MINUTE), series: line(steps, of, ({ calls }) => calls, 0) };
   });
   return {
     services: services.toSorted((a, b) => Number(Boolean(b.fault)) - Number(Boolean(a.fault)) || b.perMinute - a.perMinute),
@@ -158,7 +159,7 @@ export async function serviceBoard(input: ScopeInput) {
     start: clock.start,
     step: clock.step,
     /** Of the calls to a store. */
-    shared: { start: first, step: wide },
+    shared: { start: begin, step: wide },
     now: clock.scope.to,
   };
 }

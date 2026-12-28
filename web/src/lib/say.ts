@@ -22,6 +22,8 @@ const pluralOf = (one: string) => (/[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}
 export const noun = (n: number, one: string, many = pluralOf(one)) => (n === 1 ? one : many);
 /** 1 run, 3 runs, 12,345 queries. */
 export const times = (n: number, one: string, many = pluralOf(one)) => `${count(n)} ${noun(n, one, many)}`;
+/** What was asked of a store, a provider or a queue: 31 queries, 4 calls, 1 job. */
+export const asked = (n: number, kind: string) => times(n, kind === "database" ? "query" : kind === "queue" ? "job" : "call");
 /** once, 3 times. */
 export const often = (n: number) => (n === 1 ? "once" : `${count(n)} times`);
 

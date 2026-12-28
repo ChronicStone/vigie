@@ -3,10 +3,9 @@ import type { Breadcrumb } from "@server/ingest/sentry/convert.ts";
 import { issueOccurrenceFn } from "@web/fns/issues.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
-import { at as when, clock, length } from "@web/lib/say.ts";
+import { asked as many, at as when, clock, length } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { manyOf } from "../services/call.tsx";
 import { Answer, Block, Button, ButtonLink, Code, type Kind, Line, Lines, Named, TimeLanes, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
 
 type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
@@ -57,7 +56,7 @@ function Led({ of: { before = [], lanes, steps }, one }: { of: OneTime; one: Lat
   return (
     <>
       {before.length > 0 && <Lines label="Just before">{before.map((did, i) => <Did key={i} did={did} at={one.at} />)}</Lines>}
-      {steps.length > 0 && <TimeLanes label={ONE} of={told} format={length} many={manyOf} open={(step) => ({ to: toOf({ is: "trace", id: one.trace }).to, search: { span: step } })} about={when(one.at).includes(":") ? clock(one.at, "second") : when(one.at, "full")} />}
+      {steps.length > 0 && <TimeLanes label={ONE} of={told} format={length} many={many} open={(step) => ({ to: toOf({ is: "trace", id: one.trace }).to, search: { span: step } })} about={when(one.at).includes(":") ? clock(one.at, "second") : when(one.at, "full")} />}
     </>
   );
 }
