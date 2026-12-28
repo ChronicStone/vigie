@@ -39,12 +39,13 @@ export const StatementTag = ({ fault, within }: { fault: StatementFault | null; 
 /** How much of a statement its row has room for, on its own and beside a tag. */
 const LETTERS = { row: 47, tagged: 38, phone: 24 };
 const one = columnsOf<StatementRow>();
-/** `faults`: a phone has room for one figure, and this list is about what is wrong. */
-export const statementColumns = (top: number, narrow = false, faults = false): Columns<StatementRow> => [
+/** On a phone there is room for one figure. `faults`: this list is about what is wrong, so a fault takes its place. "under": every row has a second line, with its fault and how often it runs. */
+export const statementColumns = (top: number, narrow = false, faults: boolean | "under" = false): Columns<StatementRow> => [
   one.accessor("statement", { header: "Query", enableSorting: false, cell: ({ row: { original } }) => <Name of={{ ...queryOf(original), name: sqlWithin(original.statement, narrow ? LETTERS.phone : original.fault ? LETTERS.tagged : LETTERS.row) }} plain bare after={original.fault && !narrow ? <StatementTag fault={original.fault} /> : undefined} />, meta: { width: "minmax(240px, 1fr)", phone: "minmax(180px, 1fr)" } }),
   one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "80px", align: "end", phone: false } }),
-  ...(narrow && faults ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "128px" } })] : []),
-  one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "80px", align: "end", phone: faults ? false : "84px" } }),
+  ...(narrow && faults === "under" ? [one.display({ id: "under", header: "", cell: ({ row: { original: { fault, perMinute } } }) => <>{fault && <><StatementTag fault={fault} /> </>}{`${rate(perMinute)} /min`}</>, meta: { width: "1fr", phone: "under", quiet: true, waits: "word" } })] : []),
+  ...(narrow && faults === true ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "128px" } })] : []),
+  one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "80px", align: "end", phone: faults === true ? false : "84px" } }),
   one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "104px", phone: false, waits: "bar" } }),
   one.accessor("share", { header: "DB time", cell: (cell) => <strong>{share(cell.getValue())}</strong>, meta: { width: "76px", align: "end", phone: false } }),
 ];

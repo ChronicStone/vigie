@@ -86,6 +86,16 @@ export type RunsOrder = "slow" | "failed" | "latest" | "rows";
 const ORDER: Record<RunsOrder, { of?: string; by: string }> = { slow: { by: "took DESC" }, failed: { of: "AND StatusCode = 'Error'", by: "at DESC" }, latest: { by: "at DESC" }, rows: { by: "rows DESC, took DESC" } };
 /** Enough calls to say who asks. A busy statement is read on a share of its traces, and counted back. */
 const ENOUGH = 40_000;
+const partOf = (calls: number) => { const some = Math.max(1, Math.ceil(calls / ENOUGH)); return some > 1 ? `AND cityHash64(TraceId) % ${some} = 0` : ""; };
+/** Who runs what `mine` keeps of the spans, the most first: its part of all the calls, and how many times one request does. `calls`: how many there are. */
+export function askersOf(scope: Scope, mine: string, calls: number, params: NonNullable<Parameters<typeof query>[1]>["params"]) {
+  const some = partOf(calls);
+  return query<{ entry: string; job: number; part: number; times: number }>(
+    `SELECT l.entry AS entry, l.job AS job, sum(s.n) / sum(sum(s.n)) OVER () AS part, quantileExact(0.5)(s.n) AS times FROM (SELECT TraceId, count() AS n FROM spans WHERE ${mine} ${some} GROUP BY TraceId) AS s
+     INNER JOIN (SELECT TraceId, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${where(scope)} AND ${ENTRY_LOGS} ${some} AND TraceId IN (SELECT TraceId FROM spans WHERE ${mine} ${some}) GROUP BY TraceId) AS l ON s.TraceId = l.TraceId GROUP BY entry, job ORDER BY part DESC LIMIT 20`,
+    { params },
+  );
+}
 /** So many requests are listed, each by the first of its calls: one that runs it thirty times would fill the list alone. */
 const LISTED = 50;
 
@@ -105,15 +115,10 @@ export async function statementPage(input: ScopeInput & { hash: string; runs?: R
     query<{ t: number; calls: number; failed: number; each: number; p95: number; share: number }>(`SELECT ${bucketOf("Minute")} AS t, sumIf(Calls, ${ONE}) AS calls, sumIf(Errors, ${ONE}) AS failed, sumIf(Duration, ${ONE}) / greatest(calls, 1) AS each, quantilesTDigestMergeIf(0.5, 0.95)(Quantiles, ${ONE})[2] AS p95, sumIf(Duration, ${ONE}) / greatest(sum(Duration), 0.001) AS share FROM query_1m WHERE ${minuteWhere(scope)} GROUP BY t`, { params }),
   ]);
   if (!all?.calls) throw new HttpError(404, "This query did not run in this period.");
-  const some = Math.max(1, Math.ceil(all.calls / ENOUGH));
-  const asked = some > 1 ? `AND cityHash64(TraceId) % ${some} = 0` : "";
+  const asked = partOf(all.calls);
   const [versions, callers, runs, places, [spread], rows, [failure], [long]] = await Promise.all([
     query<Side & { version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at, count() AS calls, countIf(StatusCode = 'Error') AS failed, quantileTDigest(0.95)(Duration) / 1e6 AS p95, count() / uniq(TraceId) AS queries FROM spans WHERE ${MINE} AND ServiceVersion != '' GROUP BY version ORDER BY at DESC LIMIT 10`, { params }),
-    query<{ entry: string; job: number; part: number; times: number }>(
-      `SELECT l.entry AS entry, l.job AS job, sum(s.n) / sum(sum(s.n)) OVER () AS part, quantileExact(0.5)(s.n) AS times FROM (SELECT TraceId, count() AS n FROM spans WHERE ${MINE} ${asked} GROUP BY TraceId) AS s
-       INNER JOIN (SELECT TraceId, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${where(scope)} AND ${ENTRY_LOGS} ${asked} AND TraceId IN (SELECT TraceId FROM spans WHERE ${MINE} ${asked}) GROUP BY TraceId) AS l ON s.TraceId = l.TraceId GROUP BY entry, job ORDER BY part DESC LIMIT 20`,
-      { params },
-    ),
+    askersOf(scope, MINE, all.calls, params),
     query<{ trace: string; at: number; took: number; failed: number; rows: number }>(`SELECT * FROM (SELECT TraceId AS trace, ${MS("Timestamp")} AS at, Duration / 1e6 AS took, StatusCode = 'Error' AS failed, toUInt64OrZero(SpanAttributes['db.response.returned_rows']) AS rows FROM spans WHERE ${MINE} ${ORDER[runsOf].of ?? ""} ORDER BY ${ORDER[runsOf].by} LIMIT ${LISTED * 100}) ORDER BY ${ORDER[runsOf].by} LIMIT 1 BY trace LIMIT ${LISTED}`, { params }),
     query<Place & { n: number }>(
       `SELECT if(SpanAttributes['code.file.path'] != '', SpanAttributes['code.file.path'], SpanAttributes['code.filepath']) AS path, toUInt32OrZero(if(SpanAttributes['code.line.number'] != '', SpanAttributes['code.line.number'], SpanAttributes['code.lineno'])) AS line,
