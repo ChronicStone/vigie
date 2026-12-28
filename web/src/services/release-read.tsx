@@ -48,7 +48,7 @@ export function ReleaseRead({ version, isChosen }: { /** Left out while the list
     );
   };
   // On a phone the list is not beside it.
-  if (slim && asked.error && errorStatus(asked.error) === 404) return <Empty action={<ButtonLink render={<Go to="/services/releases" />}>All releases</ButtonLink>}>This release does not exist here</Empty>;
+  if (slim && asked.error && errorStatus(asked.error) === 404) return <Empty action={<ButtonLink render={<Go to="/services/releases" />}>All releases</ButtonLink>}>This release does not exist</Empty>;
   return <Answer of={asked} waiting={file()}>{(page) => <>{isChosen && <PageName>{page.version}</PageName>}{file(page)}</>}</Answer>;
 }
 
