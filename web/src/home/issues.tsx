@@ -22,7 +22,7 @@ export function Issues({ still = false }: { /** Nothing will come, and it only s
   const asked = useScoped(issueListFn, {}, { enabled: !still });
   const me = useShellData().data?.me?.name;
   const rows = asked.data?.rows;
-  const lists = { inbox: rows?.filter(({ state }) => state !== null) ?? [], mine: rows?.filter(({ assignee }) => me !== undefined && assignee === me) ?? [], open: rows ?? [] };
+  const lists = { inbox: rows?.filter(({ group }) => group !== "quiet") ?? [], mine: rows?.filter(({ assignee }) => me !== undefined && assignee === me) ?? [], open: rows ?? [] };
   const which = picked ?? (lists.inbox.length >= MOST ? "inbox" : "open");
   const shown = lists[which].slice(0, MOST);
   const counts = asked.data && { inbox: lists.inbox.length, mine: lists.mine.length || undefined, open: asked.data.counts.open };

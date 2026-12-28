@@ -1,0 +1,29 @@
+/* Four blocks as wide as what they say, on one line, and all as high as two lines under a name. */
+.top { display: grid; flex: none; grid-template-columns: 189fr 502fr 204fr 276fr; gap: var(--k-between); }
+.top > section { grid-column: auto; height: 116px; }
+/* A figure and what it counts, over as many squares. */
+.one { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; min-width: 0; margin: 0; padding: 0 var(--k-edge); }
+.one > b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
+.one > span { overflow: hidden; color: var(--k-text-2); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.one > span > strong { margin-right: 4px; color: var(--k-bad-ink); font-weight: var(--k-weight-plain); }
+.one > i { grid-column: 1 / -1; min-height: 8px; }
+.one a, .fixes a { color: inherit; text-decoration: none; }
+@media (hover: hover) { :is(.one, .fixes) a:hover { color: var(--k-lit); } }
+.three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; min-width: 0; }
+.three > :not(:last-child) { padding-right: 0; }
+.fixes { display: grid; gap: 8px; margin: 0; padding: 0 var(--k-edge); list-style: none; }
+.fixes > li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fixes b { flex: 1; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.fixes span { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
+/* The curve ends on the edge of its block, and its figure stands over the days before it rose. */
+.errors { position: relative; flex: 1; }
+.errors > figure { position: absolute; inset: auto 0 0; }
+.errors[data-early] > .one { justify-content: end; }
+.errors > .one { position: relative; z-index: 1; pointer-events: none; }
+
+@media (max-width: 1180px) { .top { grid-template-columns: 1fr 2fr; } }
+.strip { display: flex; flex: none; height: var(--k-row); margin: 0; border-bottom: 1px solid var(--k-line); color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.strip > span { display: flex; align-items: center; gap: 8px; padding: 0 var(--k-edge); }
+.strip > :last-child { flex: 1; justify-content: space-between; border-left: 1px solid var(--k-line); }
+.strip b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.strip strong { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }

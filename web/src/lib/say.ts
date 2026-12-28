@@ -155,6 +155,8 @@ export function ago(time: number | null | undefined, now = Date.now()): string {
   if (gone >= DAY) return gone < 2 * DAY ? "Yesterday" : day(time, now);
   return `${gone < 59_500 ? `${Math.round(gone / 1000)} s` : gone < 3_570_000 ? `${Math.round(gone / 60_000)} min` : `${Math.round(gone / 3_600_000)} h`} ago`;
 }
+/** The same where the head of its column says that it is past: "10 min", "2 h", "Yesterday". */
+export const seen = (time: number, now = Date.now()) => ago(time, now).replace(/ ago$/, "");
 /** in 12 s, in 41 min, in 1 h 20 min. */
 export const ahead = (time: number, now = Date.now()) => (time - now <= 5000 ? "now" : `in ${time - now < 60_000 ? `${Math.round((time - now) / 1000)} s` : length(Math.round((time - now) / 60_000) * 60_000)}`);
 

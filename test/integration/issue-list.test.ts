@@ -47,9 +47,9 @@ beforeEach(async () => {
 });
 
 describe.skipIf(!CH)("the Issues list", () => {
-  test("what began today comes first, then what failed today, then the rest; what still happens is over what hit more", async () => {
+  test("what goes on comes first, then what began today, then the rest; what still happens is over what hit more", async () => {
     const { rows } = await list();
-    expect(rows.map(({ title, group }) => [title, group])).toEqual([["FreshError", "new"], ["StillError", "active"], ["OldError", "active"], ["QuietError", "quiet"]]);
+    expect(rows.map(({ title, group }) => [title, group])).toEqual([["StillError", "active"], ["OldError", "active"], ["FreshError", "new"], ["QuietError", "quiet"]]);
   });
   test("a customer that met several of them is one, and a search changes the list but not what is open", async () => {
     const { open, counts, rows } = await list({ q: "quieterror" });
@@ -73,5 +73,21 @@ describe.skipIf(!CH)("the Issues list", () => {
     const on = Object.fromEntries(rows.map(({ title, agent }) => [title, agent && [agent.word, agent.pull]]));
     expect(on).toEqual({ FreshError: null, QuietError: null, OldError: ["Fix ready", 41], StillError: ["Working", undefined] });
     expect(open.fixes).toEqual({ ready: 1, running: 1 });
+    expect(open.waits).toEqual({ pull: 41, url: "https://github.com/shop/api/pull/41" });
+  });
+  test("all that is open is counted by day, and by whether someone has it", async () => {
+    await flushAll();
+    updateIssue({ fp: fpOf("OldError"), assignee: actor.name }, actor);
+    const { open, rows } = await list();
+    expect(open.taken).toBe(1);
+    expect(open.errors).toHaveLength(rows[0]!.trend.length);
+    expect(open.errors.reduce((sum, n) => sum + n, 0)).toBe(rows.reduce((sum, { n }) => sum + n, 0));
+  });
+  test("a month that ends today has one bar a day", async () => {
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const { open, rows } = await list({ from: midnight - 29 * 24 * HOUR });
+    expect([open.start, open.step]).toEqual([midnight - 29 * 24 * HOUR, 24 * HOUR]);
+    const today = rows.find(({ title }) => title === "FreshError")!.trend;
+    expect(today.slice(new Date(now - 0.1 * HOUR).getDate() === new Date().getDate() ? 29 : 28)[0]).toBe(1);
   });
 });

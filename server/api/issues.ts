@@ -28,7 +28,8 @@ import { type SpanRow, readTrace } from "./traces.ts";
 export type IssueView = "open" | "mine" | "expected" | "fixed";
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-const BARS = 16;
+/** One for each day of the thirty the list looks at. */
+const BARS = 30;
 const MOST = 500;
 
 const TIME = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp < toDateTime64({to:String}, 3) AND Environment = {env:String}";
@@ -91,8 +92,8 @@ export function stateOf({ back, first, bars }: { back: boolean; first: number; b
 }
 
 const mayChange = (env: string, actor?: Actor) => actor !== undefined && can(actor.access, "issues:write", { project: projectHere() ?? DEFAULT_PROJECT, environment: env });
-/** Where an open issue stands in the list: what began today, what else failed today, and the rest. */
-const GROUPS = ["new", "active", "quiet"] as const;
+/** Where an open issue stands in the list: what goes on hurting, what began today, and the rest. */
+const GROUPS = ["active", "new", "quiet"] as const;
 const groupOf = (state: ReturnType<typeof stateOf>, last: number, now: number): (typeof GROUPS)[number] => (state === "New" ? "new" : state !== null || last >= now - DAY ? "active" : "quiet");
 
 /** The last agent on each issue, and what came of it. */
@@ -118,7 +119,9 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
   const all = readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE environment = ? ORDER BY last_seen DESC LIMIT 20000").all(env).filter((issue) => !services.length || services.includes(issue.service));
   const isWanted = (issue: IssueDb) => !wanted || `${issue.name} ${issue.message} ${issue.entry} ${issue.assignee ?? ""}`.toLowerCase().includes(wanted);
   const params = { from: dt(from), to: dt(to), env };
-  const slot = Math.max(1, Math.round((to - from) / BARS));
+  // Thirty days are thirty days, today with them: each bar is one, and has its date.
+  const isMonth = to - from > (BARS - 1) * DAY && to - from <= BARS * DAY;
+  const slot = isMonth ? DAY : Math.max(1, Math.round((to - from) / BARS));
   const [seen, bars] = await Promise.all([
     query<Seen>(`SELECT Fingerprint AS fp, ${TIMES} AS n, uniqExactIf(Customer, Customer != '') AS customers, ${MS("max(Timestamp)")} AS last FROM ${hits} GROUP BY fp`, { params }),
     query<{ fp: string; slot: number; n: number }>(`SELECT Fingerprint AS fp, least(${BARS - 1}, intDiv(${MS("Timestamp")} - {start:Int64}, {slot:Int64})) AS slot, ${TIMES} AS n FROM ${hits} GROUP BY fp, slot`, { params: { ...params, start: from, slot } }),
@@ -158,6 +161,7 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
   const groups = { new: 0, active: 0, quiet: 0 };
   /** What agents do about the open ones: a fix that waits for someone, and work that goes on. */
   const fixes = { ready: 0, running: 0 };
+  let waits: { pull: number; url: string | undefined } | null = null;
   const errors = Array<number>(BARS).fill(0);
   for (const { issue, at, isMine, group, agent, trend } of read) {
     if (isWanted(issue)) {
@@ -167,7 +171,10 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
     if (!group) continue;
     groups[group]++;
     if (agent?.isOpen) fixes.running++;
-    else if (agent?.pull) fixes.ready++;
+    else if (agent?.pull) {
+      fixes.ready++;
+      waits ??= { pull: agent.pull, url: agent.url };
+    }
     trend.forEach((n, i) => { errors[i]! += n; });
   }
   const view = input.view ?? "open";
@@ -178,7 +185,7 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
   const rankOf = ({ group }: (typeof rows)[number]) => (group ? GROUPS.indexOf(group) : 0);
   const isStill = ({ last }: (typeof rows)[number]) => Number(last >= now - HOUR);
   rows.sort((a, b) => rankOf(a) - rankOf(b) || isStill(b) - isStill(a) || b.customers - a.customers || b.n - a.n || b.last - a.last);
-  return { counts, open: { groups, fixes, errors, customers: reached?.customers ?? 0 }, mayChange: mayChange(env, actor), total: rows.length, rows: rows.slice(0, MOST) };
+  return { counts, open: { groups, fixes, waits, taken: read.filter(({ issue, group }) => group && issue.assignee).length, errors, start: from, step: slot, customers: reached?.customers ?? 0 }, mayChange: mayChange(env, actor), total: rows.length, rows: rows.slice(0, MOST) };
 }
 export type IssueRow = Awaited<ReturnType<typeof issueList>>["rows"][number];
 
