@@ -7,6 +7,7 @@ import { type Moment, seenLately, type Told } from "../definitions/one.ts";
 import { withShipped } from "../definitions/shipped.ts";
 import { definitionsOf, EDITING } from "../definitions/store.ts";
 import { briefsOf, kindsSeen, entityOf, thing } from "../definitions/things.ts";
+import { waysOf } from "../definitions/ways.ts";
 import { heldOf, unfinished, type Unfinished } from "../definitions/unfinished.ts";
 import { milliseconds } from "../query/time.ts";
 import { type Actor } from "./http.ts";
@@ -35,7 +36,7 @@ export async function layouts(actor: Actor) {
       routes: shows(manifest.routes),
       errors: shows(manifest.errors),
       known: { jobs: known(manifest.jobs), routes: known(manifest.routes), errors: known(manifest.errors) },
-      entities: Object.fromEntries(Object.entries(manifest.entities).map(([name, { title, ids, show, load, facts }]) => [name, { title, ids, show, load: Boolean(load), facts: Object.entries(facts ?? {}).map(([label, fact]) => { const kind = "kind" in fact ? fact.kind : kindsSeen(project, name)[label]; return { label, ...(kind && { kind }) }; }) }])),
+      entities: Object.fromEntries(Object.entries(manifest.entities).map(([name, { title, ids, show, load, facts }]) => [name, { title, ids, show, load: Boolean(load), walks: waysOf(manifest, name, "").length > 0, facts: Object.entries(facts ?? {}).map(([label, fact]) => { const kind = "kind" in fact ? fact.kind : kindsSeen(project, name)[label]; return { label, ...(kind && { kind }) }; }) }])),
       dashboards: Object.fromEntries(Object.entries(manifest.dashboards).map(([name, { title, group, period, show }]) => [name, { title, group, period, show }])),
       signals: Object.fromEntries(Object.entries(manifest.signals).map(([name, { title }]) => [name, { title }])),
       components: Object.fromEntries(Object.entries(manifest.components).map(([name, { script }]) => [name, Bun.hash(script).toString(36)])),

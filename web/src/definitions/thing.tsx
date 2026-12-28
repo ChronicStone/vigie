@@ -17,12 +17,18 @@ import { useScreen } from "../kit/slot.tsx";
 import css from "./definitions.module.css";
 import { Thing } from "./named.tsx";
 import { isWho, shortOf, spoken } from "./order.ts";
+import { type Layouts, useLayouts } from "@web/lib/definitions.ts";
 import { written } from "@web/lib/write.ts";
 
 type File = { thing: ThingPage | null; road: RoadFile | null };
 /** What the wait keeps of such things: which blocks they have, and how long each is. */
 type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
-const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: ["", "", "", "", ""].map((label, i) => ({ id: String(i), label })), flow: "", at: "", error: false, facts: [], described: true, says: false };
+const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", at: "", error: false, facts: [], described: true, says: false };
+/** The first of its kind that is opened waits for what the project says of them all: its facts, and whether they go through a flow. */
+const firstOf = (kind: Layouts["entities"][string] | undefined): Plan => {
+  const many = kind ? Math.min(MOST, kind.facts.length) : 2;
+  return { ...FIRST, figures: many < 2 ? [] : Array.from({ length: many }, (_, i) => ({ id: String(i), label: "" })), ...((kind?.walks ?? true) && { flow: "any", facts: ["Started", "Took", "Release"] }) };
+};
 const MOST = 5;
 /** Longer than that it is read among the facts. */
 const LONG = 28;
@@ -72,7 +78,8 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
   const { thing, road } = file ?? {};
   const slim = useSlim();
   const open = useOpen();
-  const plan = usePlan(`one ${of}`, file && planOf(file, picked), FIRST);
+  const { layouts: { entities }, known: isTold } = useLayouts();
+  const plan = usePlan(`one ${of}`, file && planOf(file, picked), isTold ? firstOf(entities[of]) : FIRST);
   useAskAgain(Boolean(thing?.problem));
   const name = thing?.name ?? road?.name;
   const { figures, rest } = file ? saidOf(file) : { figures: [], rest: [] };
@@ -113,8 +120,10 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
         </>}
         facts={plan.figures.length > 0 && (file ? <Figures label={of} figures={figures} /> : <Figures waiting label={of} figures={plan.figures} />)}
       />
-      {main.filter(isStrip)}
-      <Split label="Around it" rail={beside.length ? <Sheet fills><Parts>{beside}</Parts></Sheet> : null}><Sheet fills><Parts>{main.filter((node) => !isStrip(node))}</Parts></Sheet></Split>
+      {plan !== FIRST && <>
+        {main.filter(isStrip)}
+        <Split label="Around it" rail={beside.length ? <Sheet fills><Parts>{beside}</Parts></Sheet> : null}><Sheet fills><Parts>{main.filter((node) => !isStrip(node))}</Parts></Sheet></Split>
+      </>}
     </>
   );
 }

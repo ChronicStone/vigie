@@ -19,7 +19,7 @@ export type Layouts = {
   routes: Shows;
   errors: Shows;
   known: Readonly<Record<"jobs" | "routes" | "errors", Readonly<Record<string, { owner?: string; /** Milliseconds. */ within?: number }>>>>;
-  entities: Readonly<Record<string, { title?: string; ids: readonly IdJson[]; show?: readonly BlockJson[]; load: boolean; facts: readonly { label: string; kind?: FieldJson["kind"] }[] }>>;
+  entities: Readonly<Record<string, { title?: string; ids: readonly IdJson[]; show?: readonly BlockJson[]; load: boolean; /** It goes through a flow. */ walks: boolean; facts: readonly { label: string; kind?: FieldJson["kind"] }[] }>>;
   dashboards: Readonly<Record<string, { title?: string; group?: string; period?: PeriodJson; show: readonly BlockJson[] }>>;
   signals: Readonly<Record<string, { title?: string }>>;
   /** A mark that changes with what the component is. */
