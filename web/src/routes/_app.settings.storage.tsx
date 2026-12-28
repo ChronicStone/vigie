@@ -4,6 +4,7 @@ import { editRetentionFn } from "../fns/retention.ts";
 import { dataPageFn } from "../fns/settings.ts";
 import { Answer, Block, ChartAfter, ChartGroup, Confirm, DiskSquares, Filled, Hole, Measure, Pad, Parts, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { size } from "../lib/say.ts";
 import { useDo } from "../settings/again.tsx";
 import type { Data } from "../settings/data.ts";
@@ -40,7 +41,7 @@ function Kept({ disk }: { disk: Data["disk"] | undefined }) {
   const chart = { title: "Kept, by day", kind: "count", quiet: true, inset: true, height: 195 } as const;
   const { start = 0, step = DAY, kinds } = disk?.days ?? {};
   const all = kinds?.traces.map((_, day) => ORDER.reduce((sum, kind) => sum + kinds[kind][day]!, 0));
-  const now = Date.now();
+  const now = useNow();
   // Counted in the unit of the largest day, so that the lines of the axis stand on round numbers of it.
   const unit = 1024 ** Math.floor(Math.log(Math.max(1, ...(all ?? []))) / Math.log(1024));
   const inUnits = (values: readonly number[]) => values.map((bytes) => bytes / unit);

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, ChartAfter, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Read, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { count, rate, size } from "../lib/say.ts";
 import { Facts, Give, ReadDialog } from "../settings/form.tsx";
@@ -89,10 +90,11 @@ const LAST_DAY: [number, number] = [Date.now() - 86_400_000, Date.now()];
 function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean; isFilling: boolean }) {
   const { waiting, arrived, lastEventAt } = data ?? {};
   const end = arrived ? arrived.start + arrived.values.length * arrived.step : LAST_DAY[1];
+  const now = useNow();
   const chart = { title: "Events a minute", kind: "count", combine: "mean", quiet: true, inset: true, height: 152 } as const;
   return (
     <Block fills kind="chart" title="Events" meta="Last 24 h">
-      {(data ? waiting : isFilling) && <Filled tall bad={Boolean(waiting)} figure={waiting ? count(waiting.rows) : undefined} label={waiting ? `waiting since ${when(waiting.since)}` : undefined} aside={waiting?.fullIn == null ? undefined : untilFull(Date.now() + waiting.fullIn)} part={waiting?.part} />}
+      {(data ? waiting : isFilling) && <Filled tall bad={Boolean(waiting)} figure={waiting ? count(waiting.rows) : undefined} label={waiting ? `waiting since ${when(waiting.since)}` : undefined} aside={waiting?.fullIn == null ? undefined : untilFull(now + waiting.fullIn)} part={waiting?.part} />}
       {(!data || arrived) && (
         <>
           <Measure small value={arrived && rate(arrived.perMinute)} label="a minute now" aside={!isQuiet ? undefined : data ? <strong>{`Last one ${seen(lastEventAt!)}`}</strong> : <Hole w={124} />} />
