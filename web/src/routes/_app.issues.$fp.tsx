@@ -53,10 +53,10 @@ function File({ issue, makeup, told: { session, asks } = NOBODY }: { issue: Issu
         owner={issue ? issue.assignee && <><Avatar name={issue.assignee} />{issue.assignee}</> : plan.owner && <Hole w={96} />}
         menu={issue ? <MoreActs issue={issue} acts={acts} makeup={makeup} /> : "waits"}
         actions={issue ? <>{review ? null : <HandOver issue={issue} acts={acts} />}<NextStep issue={issue} acts={acts} kind={review ? "secondary" : "primary"} />{review && <ButtonLink kind="primary" render={<a href={review.url} target="_blank" rel="noreferrer" />}>{`Review #${review.pull}`}</ButtonLink>}</> : <><Hole w={146} as="control" /><Hole w={78} as="control" /></>}
+        facts={<Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />}
       >
         {issue ? <Where issue={issue} /> : <Hole w={160} />}
       </ObjectHeader>
-      <Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />
       <Screen
         of={{ screen: "issue", id: issue?.fp ?? "", name: issue?.name ?? "" }}
         label="Around this issue"

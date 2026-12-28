@@ -85,10 +85,10 @@ export function ThingFile({ file, of, id: asked, up, picked, onPick }: { file?: 
         mono={file && (!thing || name === id)}
         tag={!file ? plan.tag && <Hole w={104} as="tag" /> : road ? <RoadTag road={road} /> : held ? <Tag>{held.state === "held" ? `Blocked${held.worker ? ` by ${held.worker}` : ""}, ${say.since(0, held.for)}` : `Waiting ${say.since(0, held.for)}`}</Tag> : issues.length ? <Tag>{say.times(issues.length, "issue")}</Tag> : undefined}
         actions={!file ? plan.link && <Hole w={128} as="control" /> : link && <ButtonLink render={<a href={link} target="_blank" rel="noreferrer" />}>Open in your app</ButtonLink>}
+        facts={plan.figures.length > 0 && (file ? <Figures label={of} figures={figures} /> : <Figures waiting label={of} figures={plan.figures} />)}
       >
         {!file ? <Hole w={180} /> : words.length ? words.map((fact, i) => <Fragment key={fact.label}>{i > 0 && ", "}<span title={fact.label}>{fact.thing && !fact.hidden ? <Thing {...fact.thing} /> : whose && !fact.hidden && fact.value === road?.customer ? whose : shown(fact)}</span></Fragment>) : whose || road?.customer || (thing && name !== id && id)}
       </ObjectHeader>
-      {plan.figures.length > 0 && (file ? <Figures label={of} figures={figures} /> : <Figures waiting label={of} figures={plan.figures} />)}
       <Screen
         of={{ screen: "entity", id, name: thing?.entity }}
         label="Around it"

@@ -66,10 +66,10 @@ function Customer({ of, id, file }: { of: Of; id: string; file?: CustomerFile })
   return (
     <>
       <PageName>{file?.name ?? id}</PageName>
-      <ObjectHeader kind="person" tone={plan.tag && file ? "bad" : undefined} name={file?.name} mono={file && file.name === file.id} tag={plan.tag && (file ? <Tag>{saysOf(stuck)}</Tag> : <Hole w={96} as="tag" />)} menu={<More of={of} id={id} file={file} />} actions={plan.mail && (file ? <ButtonLink render={<a href={`mailto:${file.email}`} />}>Write</ButtonLink> : <Hole w={56} as="control" />)}>
+      <ObjectHeader kind="person" tone={plan.tag && file ? "bad" : undefined} name={file?.name} mono={file && file.name === file.id} tag={plan.tag && (file ? <Tag>{saysOf(stuck)}</Tag> : <Hole w={96} as="tag" />)} menu={<More of={of} id={id} file={file} />} actions={plan.mail && (file ? <ButtonLink render={<a href={`mailto:${file.email}`} />}>Write</ButtonLink> : <Hole w={56} as="control" />)}
+        facts={file ? <Figures label="This customer" figures={figuresOf(file)} /> : <Figures waiting label="This customer" figures={plan.figures} />}>
         {plan.under && (file ? underOf(file) : <Hole w={150} />)}
       </ObjectHeader>
-      {file ? <Figures label="This customer" figures={figuresOf(file)} /> : <Figures waiting label="This customer" figures={plan.figures} />}
       {/* Under a thumb what is wrong comes first, and the story, which has no end, last. */}
       <Split label="About them" rail={<>{!slim && wrong}<Facts of={file} title={of === "accounts" ? "Account" : "Person"} plan={plan} /></>}>
         {slim && wrong}

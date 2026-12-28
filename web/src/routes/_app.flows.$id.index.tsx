@@ -17,7 +17,7 @@ import { ofThings, ofVisitFile } from "../flows/seen.ts";
 import { type Around, aroundOf, loudOf, StepAround, WhoWaits } from "../flows/waits.tsx";
 import { Answer, type Asked, Block, ButtonLink, Code, Figures, type FigureToCome, Hole, Ident, ObjectHeader, Reached, Split, Tabs, Tag, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
-import { BarTabs, BarTools, PageName } from "../shell/bar.tsx";
+import { BarTools, PageName } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 
 const search = z.object({ q: typed, /** The step the page is about. */ at: z.string().optional().catch(undefined), view: z.enum(["code"]).optional().catch(undefined) });
@@ -70,7 +70,6 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
   return (
     <>
       <PageName>{plan.title || id}</PageName>
-      {plan.code && <BarTabs><Tabs label="This flow" tabs={[{ value: "steps", label: "Steps" }, { value: "code", label: "Code" }]} value={view ?? "steps"} onChange={(next) => step({ view: next === "code" ? "code" : undefined })} /></BarTabs>}
       {!view && !plan.visits && <BarTools><Find what={what} q={q} /></BarTools>}
       <ObjectHeader
         kind="steps"
@@ -78,10 +77,11 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
         name={seen?.title ?? (plan.title || undefined)}
         tag={seen ? seen.tag && <Tag tone={seen.tag.bad ? "bad" : "quiet"}>{seen.tag.says}</Tag> : plan.tag && <Hole w={112} as="tag" />}
         actions={file ? <>{rule && <ButtonLink render={<Go to="/alerts/new" search={rule} />}>Alert me</ButtonLink>}{issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink>}</> : Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={84} as="control" />)}
+        facts={seen ? <Figures label={`Figures of ${plan.title}`} figures={seen.figures} /> : <Figures waiting label={`Figures of ${plan.title}`} figures={plan.figures} />}
+        tabs={plan.code && <Tabs label="This flow" tabs={[{ value: "steps", label: "Steps" }, { value: "code", label: "Code" }]} value={view ?? "steps"} onChange={(next) => step({ view: next === "code" ? "code" : undefined })} />}
       >
         {visits?.within ? `within ${say.length(visits.within)}` : undefined}
       </ObjectHeader>
-      {seen ? <Figures label={`Figures of ${plan.title}`} figures={seen.figures} /> : <Figures waiting label={`Figures of ${plan.title}`} figures={plan.figures} />}
       {view === "code" ? code && <Block kind="file" title={<Ident>{code.path}</Ident>}><Code lang="ts" from={code.from}>{code.lines.join("\n")}</Code></Block> : (
         <>
           <div className={css.whole}><Reached label="Steps" tall={120} steps={seen?.steps} waiting={plan.steps.every(Boolean) ? plan.steps : plan.steps.length} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} /></div>

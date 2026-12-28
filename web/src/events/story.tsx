@@ -43,10 +43,10 @@ function Whole({ of, plan, limit, rail, onOnly, onNext, onClose }: { of?: EventS
           {of ? <CopyButton text={of.json}>Copy JSON</CopyButton> : <Hole w={96} as="control" />}
           <Button disabled={!onNext} onClick={onNext}>Next</Button>
           {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
-        </>}>
+        </>}
+        facts={of ? of.main && <Figures label="Where its time went" figures={figuresOf(of)} /> : plan.figures.length > 0 && <Figures label="Where its time went" waiting figures={plan.figures} />}>
         {of ? <span className={css.facts}>{factsOf(of, rail).map((fact) => <span key={fact}>{fact}</span>)}</span> : <Hole w={plan.facts} />}
       </ObjectHeader>
-      {of ? of.main && <Figures label="Where its time went" figures={figuresOf(of)} /> : plan.figures.length > 0 && <Figures label="Where its time went" waiting figures={plan.figures} />}
       <Sheet>
         {(cause ?? plan.cause).length > 0 && <Block kind="issue" title="Cause" actions={link && <a href={/^https?:\/\//i.test(link) ? link : `https://${link}`} target="_blank" rel="noreferrer"><Recorded name="url">{link}</Recorded></a>}>{cause ? <Pairs rows={cause} /> : <Pairs waiting={plan.cause} />}</Block>}
         {(of ? of.spent !== null : plan.stages) && <Block kind="traces" title="Steps"><Stages of={of?.spent ?? undefined} over={over} /></Block>}

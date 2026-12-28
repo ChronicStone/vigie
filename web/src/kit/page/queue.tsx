@@ -47,8 +47,8 @@ export function Queue() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <ObjectHeader kind="queue" tone="bad" name="order.confirm.email" tag={<Tag>Refused by Postwing, 28 min</Tag>} menu={<IconButton icon="more" label="More" />} actions={<><Button>Slow down to 20/min</Button><Button kind="primary">Hold the queue</Button></>} />
-      <Figures label="This queue" figures={FIGURES} value={figure} onChange={setFigure} />
+      <ObjectHeader kind="queue" tone="bad" name="order.confirm.email" tag={<Tag>Refused by Postwing, 28 min</Tag>} menu={<IconButton icon="more" label="More" />} actions={<><Button>Slow down to 20/min</Button><Button kind="primary">Hold the queue</Button></>}
+        facts={<Figures label="This queue" figures={FIGURES} value={figure} onChange={setFigure} />} />
       <div className={css.split}>
         <Split
           label="Around this queue"

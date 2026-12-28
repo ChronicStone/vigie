@@ -12,15 +12,13 @@
 .block[data-span="9"] { grid-column: span 9; }
 /* A list: its bar opens it, its rows scroll under their names, and it takes the height there is. */
 .block[data-list] { flex: 1; min-height: 0; }
-.block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 
 .head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .block[data-more-in] > .head { position: relative; padding-right: 40px; }
 /* What is wrong washes its header, and what is pressed on it is an edge alone. */
-.block[data-tone="bad"] > .head, .object[data-tone="bad"] { --tag: var(--k-bad-tag); --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
-.head[hidden] { display: none; }
+.block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --tag: var(--k-bad-tag); --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
 /* A header alone: its block, its rail or the next block draws the line. */
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
@@ -31,7 +29,7 @@
 .meta { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .aside { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; min-width: 0; margin-left: auto; padding-right: calc(var(--k-edge) - var(--k-around)); }
 /* What waits takes the room it had: what is beside it does not move when it comes. */
-:is(.head > .aside, .head > .actions, .object > .actions):has([data-wait]) { width: var(--last, auto); }
+:is(.head > .aside, .head > .actions, .top > .actions):has([data-wait]) { width: var(--last, auto); }
 .aside:empty, .block[data-more-in] > .head > .aside { padding: 0; }
 .actions { display: flex; flex: none; align-items: center; gap: var(--k-in); }
 /* Words at the end of a header stop where the content does: a fact, and a link to the page of it. */
@@ -60,11 +58,9 @@
 .block > [data-edge] { order: 1; }
 
 /* ---- The thing the page is about ---- */
-.object { display: flex; flex: none; align-items: center; gap: 12px; min-height: calc(var(--k-object) + 1px); padding: 12px 12px 12px var(--k-edge); border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
-/* Its facts are in the same block. Those with a curve are blocks of their own. */
-.object:has(+ * > [data-piece="figures"]:not([data-cards])) { border-bottom: 0; border-bottom-right-radius: 0; border-bottom-left-radius: 0; }
-.object + :has(> [data-piece="figures"]:not([data-cards])) { margin-top: calc(-1 * var(--k-between)); }
-.object + * > [data-piece="figures"]:not([data-cards]) { border-top-left-radius: 0; border-top-right-radius: 0; }
+.object { flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.top { display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px 12px 12px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.top:last-child { border-bottom: 0; }
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .object h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
@@ -72,6 +68,11 @@
 .object h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
+/* Its pages, under what stays true on all of them. */
+.object > [role="tablist"] { height: var(--k-row); }
+.object > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.object > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+.top + * + [role="tablist"] { border-top: 1px solid var(--k-line); }
 .owner { display: flex; align-items: center; min-height: 24px; gap: var(--k-gap); padding-right: 8px; color: var(--k-text-2); }
 
 .bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
@@ -131,10 +132,10 @@
   .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin-right: calc(-1 * var(--k-around)); }
   .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
   .head > .actions { flex: 0 1 auto; margin-left: auto; }
-  .object { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
-  .object > svg { align-self: flex-start; margin-top: 4px; }
+  .top { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
+  .top > svg { align-self: flex-start; margin-top: 4px; }
   /* The same room over the name, between it and its buttons, and under them. A line of text has 5 px of its own over its letters. */
-  .object:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; }
+  .top:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; }
   .object .actions { flex: 1 0 100%; margin: 0; }
   .object .actions > :is(button, a, [data-hole="control"]):not([data-square]) { flex: 1 1 0; }
   .object .actions:has(> .owner) { flex-wrap: wrap; row-gap: 12px; }

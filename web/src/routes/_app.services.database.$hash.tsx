@@ -46,8 +46,8 @@ function OneStatement() {
     const common = { label: "This query", value: about, onChange: (next: string) => step({ about: next === "each" ? undefined : (next as About) }) };
     return (
       <ChartGroup key={hash} period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
-        <ObjectHeader kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} name={one && titleOfStatement(one)} mono tag={one ? <StatementTag fault={one.fault} /> : plan.tag && <Hole w={48} />} actions={one ? <Act one={one} /> : plan.act > 0 && <Hole w={plan.act} as="control" />} />
-        {one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}
+        <ObjectHeader kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} name={one && titleOfStatement(one)} mono tag={one ? <StatementTag fault={one.fault} /> : plan.tag && <Hole w={48} />} actions={one ? <Act one={one} /> : plan.act > 0 && <Hole w={plan.act} as="control" />}
+          facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />} />
         <Split label="Around this query" rail={<Beside one={one} plan={plan} />}>
           <Block kind="chart" title={DRAWN[about]}><Plot one={one} about={about} alone={plan.alone} /></Block>
           <Block kind="traces" title={TITLE[about]}><Runs one={one} about={about} rows={plan.rows} /></Block>

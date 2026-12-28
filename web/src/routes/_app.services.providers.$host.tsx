@@ -48,8 +48,8 @@ function OneProvider() {
     const common = { label: "This provider", value: about, onChange: (next: string) => step({ about: next === "asked" ? undefined : (next as About), show: undefined }) };
     return (
       <ChartGroup key={host} period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
-        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={one?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : plan.tag && <Hole w={128} as="tag" />} menu={<More host={host} one={one} />} actions={<Held one={one} waits={plan.held} />}>{one ? one.name !== one.host && one.host : plan.host && <Hole w={120} />}</ObjectHeader>
-        {one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}
+        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={one?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : plan.tag && <Hole w={128} as="tag" />} menu={<More host={host} one={one} />} actions={<Held one={one} waits={plan.held} />}
+          facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}>{one ? one.name !== one.host && one.host : plan.host && <Hole w={120} />}</ObjectHeader>
         <Split label="Around this provider" rail={<Beside one={one} plan={plan} />}>
           <Block kind="chart" title={DRAWN[about]}><Plot one={one} about={about} isFailing={plan.isFailing} /></Block>
           <Block kind="provider" title="Calls" tabs={<Tabs label="Calls" waiting={!one} value={show ?? "calls"} onChange={(next) => step({ show: next === "kinds" ? next : undefined })} tabs={[{ value: "calls", label: LISTED[about] }, { value: "kinds", label: "By kind", count: one?.kinds.length }]} />}>

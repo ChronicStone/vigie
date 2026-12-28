@@ -52,8 +52,8 @@ function One() {
             <ButtonLink render={<Go to="/web/visits" search={{ only: { page } }} />}>Visits</ButtonLink>
             {its ? issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue.fp })} />}>Open issue</ButtonLink> : plan.act && <Hole w={96} as="control" />}
           </>}
+          facts={its ? <Figures {...common} figures={figuresOf(its)} /> : <Figures {...common} waiting figures={plan.figures} />}
         >{service}</ObjectHeader>
-        {its ? <Figures {...common} figures={figuresOf(its)} /> : <Figures {...common} waiting figures={plan.figures} />}
         <Split label="Around this page" rail={<PartBlocks parts={its ? partsOf(its, about) : (plan.parts[about] ?? [])} />}>
           <Block kind="chart" title={NAMES[about]}><Plot page={its} about={about} /></Block>
           {plan.load && <Load page={its} />}

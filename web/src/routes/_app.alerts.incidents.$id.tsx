@@ -27,8 +27,7 @@ function Waiting() {
   const plan = useIncidentPlan(undefined);
   return (
     <>
-      <ObjectHeader kind={plan.kind} tag={<Hole w={112} as="tag" />} owner={plan.owner && <Hole w={96} as="tag" />} menu="waits" actions={<>{Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={i ? 58 : 136} as="control" />)}</>} />
-      <Figures waiting label="This incident" figures={plan.figures} />
+      <ObjectHeader kind={plan.kind} tag={<Hole w={112} as="tag" />} owner={plan.owner && <Hole w={96} as="tag" />} menu="waits" actions={<>{Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={i ? 58 : 136} as="control" />)}</>} facts={<Figures waiting label="This incident" figures={plan.figures} />} />
       <Around plan={plan} />
     </>
   );
@@ -69,10 +68,10 @@ function Incident({ incident }: { incident: IncidentPage }) {
             {ongoing && !owner && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
           </>
         }
+        facts={<Figures label="This incident" figures={figuresOf(incident)} />}
       >
         {incident.quietUntil ? `quiet until ${hourOf(incident.quietUntil)}` : ongoing ? undefined : `${dayOf(incident.from)}, ${hourOf(incident.from)}`}
       </ObjectHeader>
-      <Figures label="This incident" figures={figuresOf(incident)} />
       <Around plan={plan} incident={incident} acts={acts} />
       {writes && <Write incident={incident} onClose={() => setWrites(false)} />}
     </>

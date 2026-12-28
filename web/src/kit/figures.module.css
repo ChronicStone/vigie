@@ -33,11 +33,11 @@ button.figure { cursor: pointer; }
 .figures:not([data-cards]) b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .figures:not([data-cards]) em:empty { display: none; }
 
-/* In a block already, only the lines between them are left. */
-[data-piece="block"] .figures[data-figures] { gap: 1px; border: 0; border-radius: 0; background: var(--k-line); }
-[data-piece="block"] .figures > .figure { border: 0; border-radius: 0; }
-[data-piece="block"] .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
-[data-piece="block"] .figures[data-cards] em { padding-right: var(--k-edge); }
+/* In a block already, or in the header of a thing, only the lines between them are left. */
+:is([data-piece="block"], [data-piece="object"]) .figures[data-figures] { gap: 1px; border: 0; border-radius: 0; background: var(--k-line); }
+:is([data-piece="block"], [data-piece="object"]) .figures > .figure { border: 0; border-radius: 0; }
+:is([data-piece="block"], [data-piece="object"]) .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
+:is([data-piece="block"], [data-piece="object"]) .figures[data-cards] em { padding-right: var(--k-edge); }
 
 @container figures (max-width: 948px) {
   .figures:is([data-figures="5"], [data-figures="6"]) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }

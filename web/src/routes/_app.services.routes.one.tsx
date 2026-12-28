@@ -53,8 +53,8 @@ function OneRoute() {
     const common = { label: "This route", value: about, onChange: (next: string) => step({ about: next === "p95" ? undefined : (next as About) }) };
     return (
       <ChartGroup key={nameOf(of)} period={[from, to]} events={releases} now={live ? to : undefined} onZoom={zoom}>
-        <ObjectHeader kind="service" tone={isWrong(fault) ? "bad" : undefined} name={nameOf(of)} mono tag={page ? <><Fault fault={fault} />{within > 0 && !isWrong(fault) && page.p95 > within && <Tag>Slow</Tag>}<Team route={named} /></> : plan.tag && <Hole w={80} as="tag" />} menu={<ThingMenu of={of} isOpen kind="secondary" />} actions={page ? <Act route={page} /> : plan.act && <Hole w={96} as="control" />} />
-        {page ? <Figures {...common} figures={figuresOf(page, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}
+        <ObjectHeader kind="service" tone={isWrong(fault) ? "bad" : undefined} name={nameOf(of)} mono tag={page ? <><Fault fault={fault} />{within > 0 && !isWrong(fault) && page.p95 > within && <Tag>Slow</Tag>}<Team route={named} /></> : plan.tag && <Hole w={80} as="tag" />} menu={<ThingMenu of={of} isOpen kind="secondary" />} actions={page ? <Act route={page} /> : plan.act && <Hole w={96} as="control" />}
+          facts={page ? <Figures {...common} figures={figuresOf(page, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />} />
         <Split label="Around this route" rail={<Around route={page} plan={plan} />}>
           <Block kind="chart" title={DRAWN[about]}><Plot route={page} about={about} within={within} waits={plan.waits} /></Block>
           <Block kind="traces" title={TITLE[about]} actions={<ButtonLink render={<Go to="/traces" search={{ q: route }} />}>All requests</ButtonLink>}>

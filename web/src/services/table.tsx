@@ -1,4 +1,5 @@
 import type { TablePage } from "@server/api/tables.ts";
+import type { ReactNode } from "react";
 import { useOpen } from "@web/lib/go.tsx";
 import { pace } from "@web/lib/rate.ts";
 import { count, often, share } from "@web/lib/say.ts";
@@ -55,27 +56,34 @@ const planOf = (page: TablePage, period: readonly [number, number]): Plan => ({
   figures: toCome(figuresOf(page, period)), tag: worstOf(page) !== undefined, columns: page.about !== null || page.away, links: Boolean(page.about?.links.length), indexes: Boolean(page.about?.indexes.length), ruled: Boolean(page.about?.indexes.some(({ note }) => note)),
 });
 
-/** How it is used on the left, what it is made of on the right. */
-export function TableOverview({ name, page }: { name: string; /** Left out while it is on its way. */ page?: TablePage }) {
-  const open = useOpen();
-  const narrow = useNarrow();
+const useTablePlan = (page: TablePage | undefined) => { const { from, to } = useScope(); return usePlan("table", page && planOf(page, [from, to]), FIRST); };
+
+/** The same over its overview, its rows and a place to ask it: they are its `tabs`. */
+export function TableHeader({ name, page, tabs }: { name: string; /** Left out while it is on its way. */ page?: TablePage; tabs: ReactNode }) {
   const { from, to } = useScope();
-  const plan = usePlan("table", page && planOf(page, [from, to]), FIRST);
-  const { queries, about } = page ?? {};
+  const plan = useTablePlan(page);
   const worst = page && worstOf(page);
   return (
-    <>
-      <ObjectHeader kind="database" tone={worst ? "bad" : undefined} name={name} mono tag={page ? worst && <StatementTag fault={worst.fault} /> : plan.tag && <Hole w={48} />} />
-      {page ? <Figures label="This table" figures={figuresOf(page, [from, to])} /> : <Figures label="This table" waiting figures={plan.figures} />}
-      <Split label="What it is made of" rail={plan.columns ? (
-        <>
-          <Block kind="database" title="Columns" meta={about && count(about.columns.length)}>{page?.away ? <Empty>Your app's database does not answer</Empty> : <Table label="Columns" fit bare columns={FIELDS} rows={about?.columns} rowId={({ name }) => name} empty="" />}</Block>
-          {plan.links && <Block kind="database" title="Pointed at by" meta={about && count(about.links.length)}><Table label="Pointed at by" fit columns={LINKS} rows={about?.links} rowId={({ table, column }) => `${table}.${column}`} onOpen={(id) => open({ is: "table", name: id.split(".")[0]! })} empty="" /></Block>}
-        </>
-      ) : null}>
-        <Block kind="find" title="Queries on it" meta={queries && count(queries.length)}><Table label="Queries on it" fit columns={statementColumns(Math.max(0, ...(queries ?? []).map(({ share }) => share)), narrow, true)} rows={queries} rowId={({ hash }) => hash} onOpen={(hash) => open({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} empty="No query in this period" /></Block>
-        {plan.indexes && <Block kind="key" title="Indexes" meta={about && count(about.indexes.length)}><Table label="Indexes" fit columns={indexesOf(plan.ruled)} rows={about?.indexes} rowId={({ name }) => name} empty="" /></Block>}
-      </Split>
-    </>
+    <ObjectHeader kind="database" tone={worst ? "bad" : undefined} name={name} mono tag={page ? worst && <StatementTag fault={worst.fault} /> : plan.tag && <Hole w={48} />} tabs={tabs}
+      facts={page ? <Figures label="This table" figures={figuresOf(page, [from, to])} /> : <Figures label="This table" waiting figures={plan.figures} />} />
+  );
+}
+
+/** How it is used on the left, what it is made of on the right. */
+export function TableOverview({ page }: { /** Left out while it is on its way. */ page?: TablePage }) {
+  const open = useOpen();
+  const narrow = useNarrow();
+  const plan = useTablePlan(page);
+  const { queries, about } = page ?? {};
+  return (
+    <Split label="What it is made of" rail={plan.columns ? (
+      <>
+        <Block kind="database" title="Columns" meta={about && count(about.columns.length)}>{page?.away ? <Empty>Your app's database does not answer</Empty> : <Table label="Columns" fit bare columns={FIELDS} rows={about?.columns} rowId={({ name }) => name} empty="" />}</Block>
+        {plan.links && <Block kind="database" title="Pointed at by" meta={about && count(about.links.length)}><Table label="Pointed at by" fit columns={LINKS} rows={about?.links} rowId={({ table, column }) => `${table}.${column}`} onOpen={(id) => open({ is: "table", name: id.split(".")[0]! })} empty="" /></Block>}
+      </>
+    ) : null}>
+      <Block kind="find" title="Queries on it" meta={queries && count(queries.length)}><Table label="Queries on it" fit columns={statementColumns(Math.max(0, ...(queries ?? []).map(({ share }) => share)), narrow, true)} rows={queries} rowId={({ hash }) => hash} onOpen={(hash) => open({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} empty="No query in this period" /></Block>
+      {plan.indexes && <Block kind="key" title="Indexes" meta={about && count(about.indexes.length)}><Table label="Indexes" fit columns={indexesOf(plan.ruled)} rows={about?.indexes} rowId={({ name }) => name} empty="" /></Block>}
+    </Split>
   );
 }

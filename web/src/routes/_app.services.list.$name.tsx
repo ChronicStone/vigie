@@ -18,21 +18,14 @@ import { providerOf } from "../services/provider.tsx";
 import { releaseOf, VerdictTag } from "../services/release.tsx";
 import { cpuOf, DOES, lostOf, machineOf, Machines, type Said, saidOf, serviceOf, ServiceTag, sizeOf, spanOf, tagWide, workerOf } from "../services/service.tsx";
 import { askerOf } from "../services/statement.tsx";
-import { BarTabs, PageName } from "../shell/bar.tsx";
+import { PageName } from "../shell/bar.tsx";
 
 const search = z.object({ view: z.enum(["code"]).optional().catch(undefined), by: z.enum(["function"]).optional().catch(undefined), fn: z.string().optional().catch(undefined), q: typed });
 export const Route = createFileRoute("/_app/services/list/$name")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: OneService });
 
 function OneService() {
   const { name } = Route.useParams();
-  const { at: { view, by, fn, q }, step, set } = useAddress(Route);
-  return (
-    <>
-      <PageName>{name}</PageName>
-      <BarTabs><Tabs label="This service" tabs={[{ value: "overview", label: "Overview" }, { value: "code", label: "Code" }]} value={view ?? "overview"} onChange={(next) => step({ view: next === "code" ? "code" : undefined, by: undefined, fn: undefined, q: undefined })} /></BarTabs>
-      {view === "code" ? <CodeOf name={name} by={by} fn={fn} q={q} step={step} set={set} /> : <Overview name={name} />}
-    </>
-  );
+  return <><PageName>{name}</PageName><Service key={name} name={name} /></>;
 }
 
 /** More machines than this are rows, not lanes. */
@@ -71,7 +64,8 @@ function figuresOf(page: ServicePage, period: readonly [number, number]): Figure
   ];
 }
 
-function Overview({ name }: { name: string }) {
+function Service({ name }: { name: string }) {
+  const { at: { view, by, fn, q }, step, set } = useAddress(Route);
   const asked = useScoped(servicePageFn, { name });
   const { from, to, live } = useScope();
   const zoom = useZoom();
@@ -82,19 +76,20 @@ function Overview({ name }: { name: string }) {
     const events: ChartEvent[] = [...(page?.releases.inPeriod.map(({ at, version }) => ({ at, label: shortRelease(version) })) ?? []), ...(lost && lost.since >= from ? [{ at: lost.since, label: `${lost.machine} stops`, tone: "bad" as const }] : [])];
     const isAlone = !plan.lanes && !plan.machines && !plan.charts.length;
     return (
-      <ChartGroup key={name} period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
+      <ChartGroup period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
         <ObjectHeader kind="service" tone={fault ? "bad" : undefined} name={name} tag={page ? fault && <ServiceTag fault={fault} now={page.now} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />} menu={<ThingMenu of={serviceOf(name)} isOpen kind="secondary" />} actions={<>
           <ButtonLink render={<Go to="/logs" search={{ svc: name }} />}>Logs</ButtonLink>
           {plan.routes && <ButtonLink render={<Go to="/services/routes" search={{ svc: name }} />}>Routes</ButtonLink>}
           {plan.lost && (lost ? <ButtonLink kind="primary" render={<Go {...toOf(workerOf(lost.machine))} />}>{`Open ${lost.machine}`}</ButtonLink> : <Hole w={112} as="control" />)}
-        </>}>{page ? page.version && <Ident as="release">{page.version}</Ident> : plan.version && <Hole w={64} />}</ObjectHeader>
-        {page ? <Figures label="This service" figures={figuresOf(page, [from, to])} /> : <Figures label="This service" waiting figures={plan.figures} />}
-        <Split label="Around this service" rail={plan.busy || plan.waits || plan.code || plan.releases ? <Around name={name} page={page} plan={plan} /> : null}>
-          {plan.lanes > 0 && <Block kind="worker" title="Machines">{page ? <Life page={page} /> : <Beats waiting={plan.lanes} from={from} to={to} now />}</Block>}
-          {plan.machines && <Machines machines={page?.machines} does={new Map(page && [[name, page.work]])} said={plan.machines} />}
-          {isAlone && <Block kind="chart" title={page ? DOES[page.work] : plan.figures[0]?.label.replace(" a minute", "") ?? DOES.events}><Did page={page} /></Block>}
-          <Sheet>{plan.charts.map((one, nth, all) => <Runtime key={one.id} page={page} plan={one} span={spanOf(nth, all.length)} />)}</Sheet>
-        </Split>
+        </>}
+          facts={page ? <Figures label="This service" figures={figuresOf(page, [from, to])} /> : <Figures label="This service" waiting figures={plan.figures} />}
+          tabs={<Tabs label="This service" tabs={[{ value: "overview", label: "Overview" }, { value: "code", label: "Code" }]} value={view ?? "overview"} onChange={(next) => step({ view: next === "code" ? "code" : undefined, by: undefined, fn: undefined, q: undefined })} />}>{page ? page.version && <Ident as="release">{page.version}</Ident> : plan.version && <Hole w={64} />}</ObjectHeader>
+        {view === "code" ? <CodeOf name={name} by={by} fn={fn} q={q} step={step} set={set} /> : <Split label="Around this service" rail={plan.busy || plan.waits || plan.code || plan.releases ? <Around name={name} page={page} plan={plan} /> : null}>
+            {plan.lanes > 0 && <Block kind="worker" title="Machines">{page ? <Life page={page} /> : <Beats waiting={plan.lanes} from={from} to={to} now />}</Block>}
+            {plan.machines && <Machines machines={page?.machines} does={new Map(page && [[name, page.work]])} said={plan.machines} />}
+            {isAlone && <Block kind="chart" title={page ? DOES[page.work] : plan.figures[0]?.label.replace(" a minute", "") ?? DOES.events}><Did page={page} /></Block>}
+            <Sheet>{plan.charts.map((one, nth, all) => <Runtime key={one.id} page={page} plan={one} span={spanOf(nth, all.length)} />)}</Sheet>
+          </Split>}
       </ChartGroup>
     );
   };

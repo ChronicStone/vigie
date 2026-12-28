@@ -35,8 +35,8 @@ function OneRelease() {
     const period = page ? [start, start + page.series.failed.length * step] as const : NO_PERIOD;
     return (
       <ChartGroup key={version} period={period} events={page ? [{ at, label: "Out", ...(isBad && { tone: "bad" as const }) }] : []}>
-        <ObjectHeader kind="release" tone={isBad ? "bad" : undefined} name={page && (title || shortRelease(version))} mono={page && !title} tag={page ? <VerdictTag of={{ ...page, broke: brokeInAll }} /> : <Hole w={plan.tag} as="tag" />} menu={<ThingMenu of={releaseOf(version)} isOpen kind="secondary" />}>{page ? title && <Ident as="release">{version}</Ident> : plan.isTitled && <Hole w={64} />}</ObjectHeader>
-        {page ? <Figures label="This release" figures={figuresOf(page)} /> : <Figures label="This release" waiting figures={plan.figures} />}
+        <ObjectHeader kind="release" tone={isBad ? "bad" : undefined} name={page && (title || shortRelease(version))} mono={page && !title} tag={page ? <VerdictTag of={{ ...page, broke: brokeInAll }} /> : <Hole w={plan.tag} as="tag" />} menu={<ThingMenu of={releaseOf(version)} isOpen kind="secondary" />}
+          facts={page ? <Figures label="This release" figures={figuresOf(page)} /> : <Figures label="This release" waiting figures={plan.figures} />}>{page ? title && <Ident as="release">{version}</Ident> : plan.isTitled && <Hole w={64} />}</ObjectHeader>
         <Split label="Around this release" rail={<><MadeBy page={page} waiting={plan.facts} />{plan.machines && <Machines machines={page?.machines} />}{plan.others && <Others others={page?.others} />}</>}>
           {plan.broken.map((each, nth) => <Broken key={nth} nth={nth} one={page?.broke[nth]} plan={each} now={now} />)}
           {plan.charts.map((which) => <Block key={which} kind="chart" title={which === "failed" ? "Failed requests" : "Time of a request"}><Plot page={page} which={which} /></Block>)}

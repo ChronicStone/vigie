@@ -7,10 +7,8 @@ import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useNarrow } from "./media.ts";
 import { Page } from "./page-head.ts";
 import { Place } from "./place.ts";
-import { Awaited, Tell, type Trouble } from "./answer.ts";
-import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
+import { Hole, keepTime, lastTime, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
-import { InTrouble } from "./states.tsx";
 import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
@@ -69,15 +67,12 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const named = typeof title === "string" ? title : undefined;
   useSameRoom(aside, named, `aside of ${kind}`);
   useSameRoom(ends, named, `actions of ${kind}`);
-  // Nothing came for it: its header says so. Its tabs stay, and what is wrong is said under them.
-  const [trouble, tell] = useState<Trouble | null>(null);
-  const { isPage } = use(Awaited);
   const bad = tone === "bad";
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
     <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      {(!list || tabs) && <header className={css.head} hidden={trouble !== null && !tabs}>
-        {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
+      {(!list || tabs) && <header className={css.head}>
+        {kind && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
         {meta !== undefined && <span className={css.meta}>{nameIn(meta)}</span>}
@@ -85,8 +80,7 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
         {actions && <span ref={setEnds} className={css.actions}>{actions}</span>}
         {more && <Hushed>{more}</Hushed>}
       </header>}
-      {trouble && <Place value="block"><InTrouble of={trouble} title={named} /></Place>}
-      <Tell value={tell}><Place value="block"><Aside value={aside}>{children}</Aside>{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
+      <Place value="block"><Aside value={aside}>{children}</Aside></Place>
       {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
     </section>
   );
@@ -115,8 +109,8 @@ export function Pad({ of, children }: { /** What its words are, when their lengt
   return <div ref={place} className={css.pad}>{lines ? Array.from({ length: lines }, (_, i) => <p key={i}><Hole w={i + 1 < lines ? "92%" : "56%"} /></p>) : children}</div>;
 }
 
-/** The top of a page about one thing: what it is, its state, who has it, what can be done. Its name is never cut: it takes a second line, and what is said of it goes under. */
-export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, owner, menu, actions, children }: { kind: Kind; /** How its name is read, when its icon says something else: "text" for words. */ as?: NameOf; tone?: "bad"; /** Left out while it is not known. What waits with it is given as a <Hole>: `tag={<Hole w={90} />}`, `actions={<Hole w={96} as="control" />}`. */ name?: string; /** The name is an id, a route, a path. */ mono?: boolean; tag?: ReactNode; /** An Avatar and a name. */ owner?: ReactNode; /** Its More menu: "waits" while what it offers is not known. On a small screen it stands at the end of the top bar, never alone under the name. */ menu?: ReactNode; /** What is done with it, as buttons with words. */ actions?: ReactNode; /** After the tag, muted: "worker-2, since 14:02". */ children?: ReactNode }) {
+/** The top of a page about one thing, in one block: what it is, its state, who has it, what can be done, then its facts, then the pages it has. Its name is never cut: it takes a second line, and what is said of it goes under. */
+export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, owner, menu, actions, facts, tabs, children }: { kind: Kind; /** How its name is read, when its icon says something else: "text" for words. */ as?: NameOf; tone?: "bad"; /** Left out while it is not known. What waits with it is given as a <Hole>: `tag={<Hole w={90} />}`, `actions={<Hole w={96} as="control" />}`. */ name?: string; /** The name is an id, a route, a path. */ mono?: boolean; tag?: ReactNode; /** An Avatar and a name. */ owner?: ReactNode; /** Its More menu: "waits" while what it offers is not known. On a small screen it stands at the end of the top bar, never alone under the name. */ menu?: ReactNode; /** What is done with it, as buttons with words. */ actions?: ReactNode; /** `<Figures>`: what is known of it, side by side. */ facts?: ReactNode; /** `<Tabs>`: its overview, its activity, its record. */ tabs?: ReactNode; /** After the tag, muted: "worker-2, since 14:02". */ children?: ReactNode }) {
   const called = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   useSameRoom(ends, name, `actions of the ${kind}`);
@@ -141,13 +135,17 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   });
   return (
     <header data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
-      <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />
-      <div ref={called} className={css.called} style={name === undefined ? { minHeight: lastTime(`object ${kind}`) } : undefined}>
-        <h2 data-mono={mono || undefined}>{name === undefined ? <Hole w={lastTime(wide) ?? "min(240px, 48vw)"} as="figure" /> : <Read as={as} wraps>{name}</Read>}</h2>
-        {tag}
-        {children && <span className={css.meta}>{nameIn(children)}</span>}
+      <div className={css.top}>
+        <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />
+        <div ref={called} className={css.called} style={name === undefined ? { minHeight: lastTime(`object ${kind}`) } : undefined}>
+          <h2 data-mono={mono || undefined}>{name === undefined ? <Hole w={lastTime(wide) ?? "min(240px, 48vw)"} as="figure" /> : <Read as={as} wraps>{name}</Read>}</h2>
+          {tag}
+          {children && <span className={css.meta}>{nameIn(children)}</span>}
+        </div>
+        <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
       </div>
-      <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
+      {facts}
+      {tabs}
     </header>
   );
 }

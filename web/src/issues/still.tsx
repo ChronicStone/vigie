@@ -15,8 +15,7 @@ export function StillIssue({ content: { issue, occurrence } = {} }: { content?: 
   const kind = issue?.kind ?? plan.kind;
   return (
     <>
-      <ObjectHeader kind={kind} tone={issue?.state ? "bad" : undefined} name={issue?.title} tag={issue ? state : plan.tag && <Hole w={56} as="tag" />}>{issue ? issue.work : <Hole w={160} />}</ObjectHeader>
-      <Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />
+      <ObjectHeader kind={kind} tone={issue?.state ? "bad" : undefined} name={issue?.title} tag={issue ? state : plan.tag && <Hole w={56} as="tag" />} facts={<Figures label="How much" {...(figures ? { figures } : { waiting: true, figures: plan.figures })} />}>{issue ? issue.work : <Hole w={160} />}</ObjectHeader>
       <Split label="Around this issue" rail={<><Common {...of} /><Customers {...of} />{issue ? issue.timeline.length > 0 && <Block kind="clock" title="Timeline"><Moments of={issue.timeline.slice(0, 20)} hot={issue.state !== null} /></Block> : <Block kind="clock" title="Timeline"><Feed waiting={plan.moments} /></Block>}</>}>
         <Block kind="issue" title="Errors">{issue ? <Chart {...ERRORS} start={issue.start} step={issue.step} series={[{ id: "errors", label: "Errors", tone: issue.state ? "bad" : 1, values: issue.series.errors }]} /> : <Chart {...ERRORS} waiting series={[{ id: "errors", label: "Errors", tone: 1 }]} />}</Block>
         <Cause {...of} />
