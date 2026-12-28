@@ -292,10 +292,12 @@ export const connectTexts = () => ({ t3: t3Text(here()), claude: promptFor("clau
 export function startedAgents(actor: Actor, now = Date.now()) {
   const project = mayRun(actor);
   const sessions = readable().query<Session, [string, number]>("SELECT * FROM agent_session WHERE project_id = ? AND created_at > ? ORDER BY created_at DESC").all(project, now - DAYS * DAY);
-  return agentsOf(project).map(({ id, name, target, secret, heard_at }) => {
+  const triggers = triggersOf(project).filter(({ on }) => on);
+  const agents = agentsOf(project);
+  return agents.map(({ id, name, target, secret, heard_at }) => {
     const own = sessions.filter(({ channel_id }) => channel_id === id);
     const stands = own[0] && standsAt(own[0], now);
-    return { id, name, heard: heard_at, /** What is wrong with it now, or that it was never tried. */ trouble: isLost(target) || isLost(secret) ? "Secret unreadable" : stands?.bad ? stands.word : !openChannel(target) || !heard_at ? "Not connected" : null, /** In the last week, day by day. */ days: byDay(own.filter(({ about_kind }) => about_kind !== "test").map(({ created_at }) => created_at), now) };
+    return { id, name, heard: heard_at, /** What starts it. */ starts: [...new Set(triggers.filter((one) => agentIn(one, agents)?.id === id).map(({ when }) => when))], /** What is wrong with it now, or that it was never tried. */ trouble: isLost(target) || isLost(secret) ? "Secret unreadable" : stands?.bad ? stands.word : !openChannel(target) || !heard_at ? "Not connected" : null, /** In the last week, day by day. */ days: byDay(own.filter(({ about_kind }) => about_kind !== "test").map(({ created_at }) => created_at), now) };
   });
 }
 

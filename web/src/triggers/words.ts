@@ -3,6 +3,9 @@ import type { Kind } from "../kit/index.ts";
 
 type When = Trigger["when"];
 export const WHEN: Record<When, string> = { "issue.new": "New issue", "issue.came_back": "Issue back", "alert.fired": "Alert", "alert.worse": "Alert worse" };
+const ON: Record<When, string> = { "issue.new": "a new issue", "issue.came_back": "an issue that is back", "alert.fired": "an alert", "alert.worse": "a worse alert" };
+/** "On a new issue, an alert" */
+export const startsOn = (when: readonly When[]) => (when.length ? `On ${when.map((one) => ON[one]).join(", ")}` : "No trigger starts it");
 export const ofAlerts = (when: When) => when.startsWith("alert.");
 export const kindOf = (when: When): Kind => (ofAlerts(when) ? "bell" : "issue");
 

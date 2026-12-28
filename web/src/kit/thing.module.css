@@ -1,6 +1,13 @@
 .things { position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
-.thing { --mark: var(--k-blue); --chip: var(--k-blue-tag); position: relative; display: grid; grid-template-columns: 36px var(--lanes, minmax(0, 1fr)) auto; align-items: center; gap: var(--k-lane); box-sizing: border-box; min-height: var(--tall, var(--k-row-thing)); padding: 0 var(--k-edge); color: var(--k-text-2); }
+.thing { --mark: var(--k-blue); --chip: var(--k-blue-tag); position: relative; display: grid; grid-template-columns: var(--wide, 36px) var(--lanes, minmax(0, 1fr)) auto; align-items: center; gap: var(--k-lane); box-sizing: border-box; min-height: var(--tall, var(--k-row-thing)); padding: 0 var(--k-edge); color: var(--k-text-2); }
 .thing + .thing::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--k-hair); }
+/* One thing to answer has the room of a block. */
+.thing[data-main] { --wide: 48px; min-height: 91px; }
+.thing[data-main] > .mark { width: 48px; height: 48px; }
+.thing[data-main] > .name { gap: 2px; }
+.thing[data-main] > .name > :first-child { font-size: var(--k-text-title); }
+.thing[data-main] > .name [data-ink] { font-size: inherit; }
+.thing[data-main] > .name > small { font-size: var(--k-text-body); line-height: var(--k-lead); }
 .thing[data-asks] { background: var(--k-blue-tag); }
 .thing[data-tone="quiet"] { --mark: var(--k-text); --chip: var(--k-chip); }
 .thing[data-tone="soon"] { --mark: var(--k-warn); --chip: var(--k-warn-tag); --said: var(--k-warn-ink); }
@@ -21,13 +28,15 @@
 @media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } .thing[data-asks]:hover { background: var(--k-blue-tag); } }
 
 .lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.words { overflow: hidden; text-overflow: ellipsis; }
 .lane b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .lane [data-soon], .end [data-soon] { color: var(--k-warn-ink); }
 /* A choice in a lane is its words and a caret, and its words stand on the line of the lane. */
 .lane button:global([data-kind="quiet"]) { gap: 8px; max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
 .lane:has(button) { overflow: visible; }
 
-.end { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
+.thing:not([data-main]) > .end { --k-control: var(--k-control-in); }
+.end { display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
 .end > [data-phone] { display: grid; justify-items: end; gap: var(--k-in); }
 .more { display: flex; color: var(--k-faint); }
 .dots { display: grid; place-items: center; width: var(--k-control-in); height: var(--k-control-in); margin: 0 calc((var(--k-lane) - var(--k-control-in)) / 2); padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-faint); cursor: pointer; }
@@ -71,6 +80,8 @@
   .lane, .thing [data-wide] { display: none; }
   .name > small[data-phone] { display: block; }
   .end > [data-phone] { display: grid; }
+  .thing[data-main] { padding-block: 16px; }
+  .thing[data-main] > .name > :first-child { white-space: normal; }
   .end:has(> [data-phone]) > :not([data-phone], .dots, .more) { display: none; }
 }
 @media (forced-colors: active) { .life, .rights svg { forced-color-adjust: none; } .mark, .who > i { border: 1px solid; } }

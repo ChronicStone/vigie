@@ -60,3 +60,4 @@ export function ConnectAgent({ url, onClose }: { url: string; onClose: () => voi
 
 /** What it wants to do. Its reason has a place of its own. */
 export const wishOf = (asked: Pick<Approval, "change" | "arguments">) => wish(asked).says;
+export const whyOf = (asked: Pick<Approval, "change" | "arguments">) => wish(asked).why;

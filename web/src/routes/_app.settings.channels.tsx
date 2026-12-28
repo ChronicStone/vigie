@@ -10,7 +10,7 @@ import { useDo } from "../settings/again.tsx";
 import { ChannelDialog, iconOf, kindOf, NewChannel } from "../settings/channel-dialog.tsx";
 import { UNREADABLE } from "../settings/company.ts";
 import form from "../settings/form.module.css";
-import { useStarted, type Started } from "../settings/started.tsx";
+import { failsNow, sum, type Started, useStarted } from "../settings/started.tsx";
 import { BarNew } from "../shell/bar.tsx";
 
 export const Route = createFileRoute("/_app/settings/channels")({ component: ChannelsPage });
@@ -25,7 +25,6 @@ function ChannelsPage() {
 
 /** Where a message goes. While it waits, only what it is. */
 type Way = { id: string; name: string; kind: Kind; side: string; fails?: boolean; week?: Parameters<typeof Week>[0]; open?: () => void };
-const sum = (days: readonly number[]) => days.reduce((all, n) => all + n, 0);
 
 /** A reason longer than this is read in its window. */
 const SHORT = 24;
@@ -36,7 +35,7 @@ function weekOf({ kind, sent, days, refused, unreadable }: ChannelRow, canMail: 
   return refused?.waiting ? { value: refused.waiting, says: `not sent, ${said}`, days, missed: refused.days, bad: true } : { value: sent, says: `sent, ${said}`, days, bad: true };
 }
 const agentWay = ({ id, name, trouble, heard, days }: Started, go: ReturnType<typeof useGo>): Way => {
-  const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
+  const isBad = failsNow({ trouble, heard });
   return { id, name, kind: "agent", side: "Agent", fails: isBad, week: { value: sum(days), says: trouble ? `sessions, ${trouble.toLowerCase()}` : "sessions this week", days, bad: isBad }, open: () => go("/alerts/triggers/connect", { id }) };
 };
 /** Lines of four at most, each of them full. */
@@ -63,7 +62,7 @@ function Page({ data }: { data: Channels | undefined }) {
   const add = () => setOpen("");
   return (
     <Sheet>
-      <BarNew onPress={add}>Add a channel</BarNew>
+      {ways.length > 0 && <BarNew whole onPress={add}>Add a channel</BarNew>}
       {ways.map(({ id, name, kind, side, fails: isBad, week, open: press }, i) => (
         <Block key={id} span={wide[i]} kind={kind} tone={isBad ? "bad" : undefined} title={name || <Hole w={96} />} called={name || "Channel"} meta={side} actions={<IconButton kind="quiet" icon="more" label={`More about ${name}`} disabled={!press} onClick={press} />}><Week {...week} says={week?.says} /></Block>
       ))}

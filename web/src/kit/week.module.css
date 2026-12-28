@@ -1,5 +1,7 @@
 .week { display: flex; flex: 1; align-items: flex-end; justify-content: space-between; gap: 16px; box-sizing: border-box; min-height: 106px; padding: 20px var(--k-edge); }
 .week[data-main] { min-height: 148px; }
+/* Under those it is counted for. */
+[role="list"] + .week { border-top: 1px solid var(--k-hair); }
 .week p { display: grid; gap: 4px; min-width: 0; margin: 0; }
 .week b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-name); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
 .week[data-main] b { font-size: var(--k-text-main); line-height: var(--k-lead-main); }

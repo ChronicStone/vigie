@@ -35,18 +35,20 @@ export interface ThingProps {
   phone?: { under?: ReactNode; end?: ReactNode };
   /** It waits for an answer: a blue ground. */
   asks?: boolean;
+  /** What its block is there for: larger. */
+  main?: boolean;
 }
 
 /** A key, a person, a session, a channel: its mark, its name over what it is, its facts in lanes, and what is done with it. In a <Block>, alone or in <Things>. */
-export function Thing({ icon, who, tone, name, under, lanes, end, menu, open, phone, asks }: ThingProps) {
+export function Thing({ icon, who, tone, name, under, lanes, end, menu, open, phone, asks, main }: ThingProps) {
   const waits = name === undefined;
   return (
-    <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
-      <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? icon && <PixelIcon kind={icon} size={18} plain /> : initials(who)}</span>
+    <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-main={main || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
+      <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? icon && <PixelIcon kind={icon} size={main ? 22.5 : 18} plain /> : initials(who)}</span>
       <span className={css.name}>
         {waits ? <><b><Hole w={120} /></b><small><Hole w={160} /></small></> : <><Pressed open={open} name={name} />{under !== undefined && <small data-wide={phone?.under !== undefined || undefined}>{nameIn(under)}</small>}{phone?.under !== undefined && <small data-phone="">{nameIn(phone.under)}</small>}</>}
       </span>
-      {lanes?.map(([called, says]) => <span key={called} className={css.lane}>{says ? <><Hidden>{`${called}: `}</Hidden>{says}</> : null}</span>)}
+      {lanes?.map(([called, says]) => <span key={called} className={css.lane}>{says ? <><Hidden>{`${called}: `}</Hidden>{typeof says === "string" ? <span className={css.words} title={says}>{says}</span> : says}</> : null}</span>)}
       <span className={css.end}>
         {phone?.end !== undefined && <span data-phone="">{phone.end}</span>}
         {end}
@@ -65,18 +67,18 @@ function Pressed({ open, name }: { open: ThingProps["open"]; name: string }) {
 const PAGE = 50;
 
 /** Things of one kind, their facts one under the other. `lanes`: the room of the name, then of each fact, in px of a block at its full width; they keep these shares when it is narrower. */
-export function Things<T>({ label, rows, rowId, lanes, height, icon, thing }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
+export function Things<T>({ label, rows, rowId, lanes, height, icon, main, thing }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** Each is what the block is there for: larger. */ main?: boolean; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
   const list = useRef<HTMLDivElement>(null);
   const [whole, setWhole] = useState(false);
   useArrival(list, { waiting: !rows });
   useLastTime(`rows ${label}`, rows && Math.min(rows.length, PAGE));
   const style = { "--lanes": lanes?.map((wide) => `minmax(0, ${wide}fr)`).join(" "), "--tall": height && `${height}px` } as CSSProperties;
-  const waiting = { icon, who: icon ? undefined : "", lanes: lanes?.slice(1).map((_, i): Lane => [String(i), <Hole key={i} w="56%" />]) };
+  const waiting = { icon, main, end: main && <Hole w={74} as="control" />, who: icon ? undefined : "", lanes: lanes?.slice(1).map((_, i): Lane => [String(i), <Hole key={i} w="56%" />]) };
   return (
     <div ref={list} role="list" aria-label={label} aria-busy={!rows || undefined} className={css.things} style={style}>
       {!rows && <Light rank={1} />}
       {!rows && Array.from({ length: Math.max(1, lastTime(`rows ${label}`) ?? 3) }, (_, i) => <Thing key={i} {...waiting} />)}
-      {rows?.slice(0, whole ? undefined : PAGE).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} /></Fragment>)}
+      {rows?.slice(0, whole ? undefined : PAGE).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} main={main} /></Fragment>)}
       {rows && !whole && rows.length > PAGE && <div className={css.all}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${rows.length.toLocaleString("en-GB")}`}</Button></div>}
     </div>
   );
