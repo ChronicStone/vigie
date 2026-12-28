@@ -77,7 +77,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
         name={seen?.title ?? (plan.title || undefined)}
         tag={seen ? seen.tag && <Tag>{seen.tag}</Tag> : plan.tag && <Hole w={64} as="tag" />}
         menu={!file ? "waits" : (code || jobs.length > 0) && (
-          <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${plan.title}`} />}>
+          <Menu align="end" trigger={<IconButton icon="more" label={`More for ${plan.title}`} />}>
             {code && <MenuItem onSelect={() => step({ view: view ? undefined : "code" })}>{view ? "Show its steps" : "Show its code"}</MenuItem>}
             {jobs.map(({ kind, label, on }) => <MenuItem key={kind} onSelect={() => open({ is: "job", name: on?.slice(4) ?? kind })}>{`Open queue of ${label}`}</MenuItem>)}
           </Menu>
