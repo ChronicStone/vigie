@@ -24,7 +24,7 @@ import { type OneVisit, type VisitDid, type VisitLine, type VisitList, type Visi
 export type * from "./web-types.ts";
 
 /** Steps of the chart: three hours of a week. */
-const POINTS = 96;
+const POINTS = 36;
 const MOST_ROWS = 50;
 const MOST_PAGES = 100;
 const MS = (column: string) => `toUnixTimestamp64Milli(${column})`;
@@ -153,16 +153,16 @@ function figuresOf(clock: Clock, now: (Sum & { slot: number })[], old: (Sum & { 
   };
 }
 
-type Fact = "from" | "campaign" | "country" | "device" | "browser" | "release";
-const SPLITS = ["from", "campaign", "country", "device", "browser", "release"] as const satisfies readonly Fact[];
-type FactRow = { of: number; value: string; visits: number; done: number; at: number; values: number };
+type Fact = "from" | "campaign" | "country" | "device" | "browser";
+const SPLITS = ["from", "campaign", "country", "device", "browser"] as const satisfies readonly Fact[];
+type FactRow = { of: number; value: string; visits: number; done: number; values: number };
 /** By where they came from, with what and from where, in one reading. `of`: the place of the fact in `SPLITS`. */
 async function splits({ from, params }: Visits, end: Finished | undefined) {
   const names = SPLITS.map((fact) => `is_${fact}`);
   const rows = await read<FactRow>(
     `SELECT *, count() OVER (PARTITION BY of) AS values FROM (
-      SELECT multiIf(${names.slice(0, -1).map((name, i) => `grouping(${name}) = 0, ${i}`).join(", ")}, ${names.length - 1}) AS of, concat(${names.map((name) => `ifNull(${name}, '')`).join(", ")}) AS value, count() AS visits, countIf(done) AS done, ${MS("min(Began)")} AS at
-      FROM (SELECT ${SPLITS.map((fact) => `${VISIT_SQL[fact]} AS is_${fact}`).join(", ")}, Began, ${DONE(end)} AS done ${from})
+      SELECT multiIf(${names.slice(0, -1).map((name, i) => `grouping(${name}) = 0, ${i}`).join(", ")}, ${names.length - 1}) AS of, concat(${names.map((name) => `ifNull(${name}, '')`).join(", ")}) AS value, count() AS visits, countIf(done) AS done
+      FROM (SELECT ${SPLITS.map((fact) => `${VISIT_SQL[fact]} AS is_${fact}`).join(", ")}, ${DONE(end)} AS done ${from})
       GROUP BY GROUPING SETS (${names.map((name) => `(${name})`).join(", ")})
     ) ORDER BY visits DESC, value LIMIT ${MOST_ROWS} BY of`,
     { ...params, ...end?.params }, end ? FOLLOWING : {},
@@ -180,14 +180,14 @@ const rowsOf = (all: readonly FactRow[], visits: number, done: number | null): W
 
 const LISTS = ["seen", "arrived", "left"] as const;
 type List = (typeof LISTS)[number];
-type PageSum = { page: string; service: string } & Record<`${"n" | "one" | "bad"}_${List}` | `more_${List}`, number> & Record<`time_${List}`, number | null>;
+type PageSum = { page: string; service: string } & Record<`${"n" | "one" | "bad" | "views"}_${List}` | `more_${List}`, number> & Record<`time_${List}`, number | null>;
 /** A page counts once in a visit, however often it was opened. The time is of each time it was. */
 const WHICH: Record<List, string> = { seen: "nth = 1", arrived: "i = 1", left: "i = many" };
 const pagesIn = ({ from }: Visits, figures: string) => `SELECT service, seen.2 AS page, ${figures}
   FROM (SELECT ServiceName AS service, arraySort(Pages) AS all, length(Pages) AS many, arrayConcat(arrayMap(p -> p.2, Failed), arrayMap(p -> p.2, arrayFilter(p -> p.4, Pages))) AS broke ${from})
   ARRAY JOIN all AS seen, arrayEnumerate(all) AS i, arrayEnumerateUniq(arrayMap(p -> p.2, all)) AS nth GROUP BY service, page`;
 async function pageLists(visits: Visits, before: Visits, isPart: boolean): Promise<WebOverview["pages"]> {
-  const figures = LISTS.map((list) => `countIf(${WHICH[list]}) AS n_${list}, countIf(${WHICH[list]} AND many = 1) AS one_${list}, countIf(${WHICH[list]} AND has(broke, seen.2)) AS bad_${list}, quantileTDigestIf(0.5)(seen.3, ${list === "seen" ? "1" : WHICH[list]}) AS time_${list}`);
+  const figures = LISTS.map((list) => `countIf(${WHICH[list]}) AS n_${list}, countIf(${WHICH[list]} AND many = 1) AS one_${list}, countIf(${WHICH[list]} AND has(broke, seen.2)) AS bad_${list}, countIf(${list === "seen" ? "1" : WHICH[list]}) AS views_${list}, quantileTDigestIf(0.5)(seen.3, ${list === "seen" ? "1" : WHICH[list]}) AS time_${list}`);
   const rows = await read<PageSum>(
     `SELECT *, ${LISTS.map((list) => `countIf(n_${list} > 0) OVER () AS more_${list}`).join(", ")} FROM (${pagesIn(visits, figures.join(", "))}) QUALIFY least(${LISTS.map((list) => `row_number() OVER (ORDER BY n_${list} DESC, page, service)`).join(", ")}) <= ${MOST_PAGES}`,
     visits.params,
@@ -203,7 +203,7 @@ async function pageLists(visits: Visits, before: Visits, isPart: boolean): Promi
         const { page, service } = row;
         const [visits, one, bad, time] = [row[`n_${list}`], row[`one_${list}`], row[`bad_${list}`], row[`time_${list}`]];
         const was = usual.get(`${service} ${page}`);
-        return { page, service, visits, onePage: isPart ? null : one / visits, time: isPart || time === null ? null : Math.round(time), error: bad / visits, bad: was !== undefined && isWorse(row.bad_seen, row.n_seen, was.bad, was.n) };
+        return { page, service, visits, views: row[`views_${list}`], onePage: isPart ? null : one / visits, time: isPart || time === null ? null : Math.round(time), error: bad / visits, bad: was !== undefined && isWorse(row.bad_seen, row.n_seen, was.bad, was.n) };
       }),
       more: Math.max(0, (rows[0]?.[`more_${list}`] ?? 0) - its.length),
     };
@@ -244,7 +244,6 @@ export async function webOverview(input: WebInput, by: Actor): Promise<WebOvervi
     here: hereIn(input).length, sample, isOneAddress: isOneAddress(placeOf(env), listed(services)), bots: Number(bots?.views ?? 0),
     start, step, figures: figuresOf(clock, slots(0), slots(1), all, was, seen, isPart),
     // One that was there as the period began came before it.
-    releases: factOf("release").filter(({ value, at }) => value && at > start + step).map(({ value, at }) => ({ version: value, at })).toSorted((a, b) => a.at - b.at),
     pages,
     flow: way && !isPart ? flowOf(way) : null, unread,
     flows: visited().map(([key, flow]) => { const { id, title } = headOf(key, flow); return { id, title }; }).filter(({ id }) => `flow:${id}` !== way?.key),

@@ -38,6 +38,8 @@ export type WebPageRow = {
   page: string; service: string;
   /** Those that saw it, arrived on it, or left from it: as the list says. */
   visits: number;
+  /** How many times it was opened, in those visits. */
+  views: number;
   /** Of these, those that saw no other page. Null when only a part of the loads is heard. */
   onePage: number | null;
   /** On this page, in ms: half stayed less. */
@@ -62,7 +64,6 @@ export type WebOverview = {
   bots: number;
   start: number; step: number;
   figures: Record<WebFigureName, WebFigure>;
-  releases: { version: string; at: number }[];
   /** `more`: pages that are not in the list. */
   pages: Record<"seen" | "arrived" | "left", { rows: WebPageRow[]; more: number }>;
   /** The flow that follows a visit, whose end is `done` everywhere. Null: none is written. */

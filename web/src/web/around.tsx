@@ -2,7 +2,7 @@ import type { VisitOnly, WebOverview } from "@server/api/web-types.ts";
 import * as say from "@web/lib/say.ts";
 import { notConnected, useScope } from "@web/lib/scope.ts";
 import { useEffect, type ReactNode } from "react";
-import { Bar, Block, Button, ButtonLink, Chip, Code, CopyButton, Empty, State } from "../kit/index.ts";
+import { Bar, Block, Button, ButtonLink, Chip, Code, CopyButton, Empty, Tag } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useStep } from "../shell/go.tsx";
 import { type Fact, factSaid, factsOf } from "./words.tsx";
@@ -13,7 +13,7 @@ export function HereNow({ n: now }: { /** undefined: not known yet. The page bef
   const of = `${env} ${services}`;
   useEffect(() => { if (now !== undefined) before = { of, n: now }; }, [of, now]);
   const n = now ?? (before?.of === of ? before.n : 0);
-  return n ? <BarTools><ButtonLink kind="quiet" render={<Go to="/web/visits" search={{ which: "here" }} />}><State tone="good">{`${say.count(n)} here now`}</State></ButtonLink></BarTools> : null;
+  return n ? <BarTools><Tag tone="good" link={<Go to="/web/visits" search={{ which: "here" }} />}>{`${say.count(n)} here now`}</Tag></BarTools> : null;
 }
 let before: { of: string; n: number } | undefined;
 
@@ -47,4 +47,4 @@ vigie.flow("buying", {
   },
 });`;
 /** No flow follows a visit: the lines that make one. */
-export const NoFlow = () => <Block kind="steps" title="No flow" actions={<CopyButton kind="quiet" text={FLOW} />}><Code lang="ts">{FLOW}</Code></Block>;
+export const NoFlow = () => <Block span={7} kind="steps" title="No flow" actions={<CopyButton kind="quiet" text={FLOW} />}><Code lang="ts">{FLOW}</Code></Block>;
