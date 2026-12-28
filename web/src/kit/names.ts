@@ -161,6 +161,8 @@ export function readName(text: string, of?: NameOf): Piece[] | null {
   // Somebody without a name is known by an id.
   if (of === "text") return ID.test(text) ? [{ text }] : null;
   if (of === "error" || (!of && ERROR.test(text))) return readError(text);
+  // `Queries/min` is a pace, not a path.
+  if (!of && /^[A-Z][a-z]+\/(?:min|s|h|day)$/.test(text)) return null;
   if (of === "column") return [{ text, ink: "sql-column" }];
   if (of === "type") return [{ text, ink: "code-type" }];
   if (of === "status") return statusInk(text) ? [{ text, ink: statusInk(text) }] : null;

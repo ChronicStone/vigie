@@ -22,6 +22,8 @@ button.figure { cursor: pointer; }
 .figures[data-cards] em { padding-right: 12px; text-align: right; }
 .figures[data-cards] b { grid-row: 2; grid-column: 1 / -1; padding: 0 12px; font-size: var(--k-text-figure); line-height: var(--k-lead-figure); }
 .trend { grid-row: 4; grid-column: 1 / -1; margin-top: 8px; }
+/* One card among the curves ends on a meter: it stands where they do. */
+.figures[data-cards] .beside { grid-row: 4; grid-column: 1 / -1; margin: 24px 12px 0; }
 
 /* ---- Without: facts, side by side in one block. The gaps are the lines, so they hold however the figures wrap ---- */
 /* Names may be long: a cell with one takes the room it needs, and is never cut. */
@@ -32,7 +34,7 @@ button.figure { cursor: pointer; }
 .figures:not([data-cards]) em:empty { display: none; }
 
 /* One has a drawing after it: it takes the room of two or three, and what is said in words that of one and a half. */
-.figures:has(> [data-wide]) { display: flex; }
+.figures:not([data-cards]):has(> [data-wide]) { display: flex; }
 .figures:has(> [data-wide]) > .figure { flex: 1 0 0; min-width: min-content; }
 .figures:has(> [data-wide]) > [data-wide] { flex-grow: 2.6; }
 .figures:has(> [data-wide]) > [data-word] { flex-grow: 1.5; }
@@ -72,8 +74,8 @@ button.figure { cursor: pointer; }
 @container figures (300px < width <= 560px) {
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figures .figure b { white-space: normal; }
-  .figures:has(> [data-wide]) { display: grid; }
-  .figures > [data-wide] { grid-column: 1 / -1; }
+  .figures:not([data-cards]):has(> [data-wide]) { display: grid; }
+  .figures:not([data-cards]) > [data-wide] { grid-column: 1 / -1; }
   .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 /* A column beside a chart: they share its height. */

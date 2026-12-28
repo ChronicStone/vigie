@@ -63,6 +63,9 @@
 /* A part of a block: a line over it, and no ground of its own. */
 .within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
 :is(.top, .head) + .within { border-top: 0; }
+/* In a block that has the height there is, the last part takes what the others leave. */
+.block[data-list] > .within:not(:last-child) { flex: none; }
+.block[data-list] > .within:last-child { min-height: 0; }
 .within > header { display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-row); padding: 0 var(--k-around) 0 var(--k-edge); }
 .within h3 { flex: none; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
 
