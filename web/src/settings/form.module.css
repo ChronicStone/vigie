@@ -1,4 +1,6 @@
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+/* A list to choose from is all there is of its dialog. */
+.form > [role="list"] { margin: -16px calc(-1 * var(--k-edge)) -20px; }
 .refused { margin: 0; color: var(--k-bad-ink); overflow-wrap: anywhere; }
 
 .shown { display: grid; gap: 8px; }

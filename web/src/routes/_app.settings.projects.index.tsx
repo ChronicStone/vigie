@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { settingsMenuFn } from "../fns/shell.ts";
-import { Answer, Hole, Nothing, Cards } from "../kit/index.ts";
+import { Answer, Block, NothingYet, Sheet } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { projectHere } from "../lib/project.ts";
 
@@ -17,5 +17,6 @@ function Projects() {
 /** Nothing is on screen yet for whoever may read no project, and runs one. */
 function First() {
   const asked = useFn(settingsMenuFn, undefined, { staleTime: 60_000 });
-  return <Answer of={asked} waiting={<Cards><Nothing><Hole w={152} /></Nothing></Cards>}>{({ projects: [first] }) => (first ? to(first.slug) : <Nothing>No project yet</Nothing>)}</Answer>;
+  const none = <Sheet><Block kind="module" title="Projects"><NothingYet icon="module">No project yet</NothingYet></Block></Sheet>;
+  return <Answer of={asked} waiting={none}>{({ projects: [first] }) => (first ? to(first.slug) : none)}</Answer>;
 }

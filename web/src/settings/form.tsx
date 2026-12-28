@@ -1,5 +1,5 @@
 import { useId, type FormEvent, type ReactNode } from "react";
-import { Button, CopyButton, Dialog, Dots } from "../kit/index.ts";
+import { Button, CopyButton, Dialog, IconButton, Menu } from "../kit/index.ts";
 import css from "./form.module.css";
 
 /** A form of Settings: labels over what is filled in, Cancel, and one white button. `more`: the items of its menu, for what is done to the thing as a whole. */
@@ -25,7 +25,7 @@ export function ReadDialog({ title, mark, side, more, actions, wrong, onClose, c
 }
 
 /** The menu of one thing: three dots. */
-const More = ({ of, children }: { of: string; children: ReactNode }) => <Dots label={`More about ${of}`}>{children}</Dots>;
+const More = ({ of, children }: { of: string; children: ReactNode }) => <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More about ${of}`} />}>{children}</Menu>;
 
 function Refused({ children }: { children?: string }) {
   return children ? <p className={css.refused} role="alert">{children}</p> : null;

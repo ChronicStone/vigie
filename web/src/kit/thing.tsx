@@ -19,6 +19,8 @@ export type Lane = readonly [called: string, says: ReactNode];
 export interface ThingProps {
   /** What it is, by its shape. */
   icon?: Kind;
+  /** The sign of a company, in place of an icon. */
+  sign?: ReactNode;
   /** The name of a person, in place of an icon: two letters. */
   who?: string;
   /** Said by its mark and by the line under its name. */
@@ -47,11 +49,11 @@ export interface ThingProps {
 }
 
 /** A key, a person, a session, a channel: its mark, its name over what it is, its facts in lanes, and what is done with it. In a <Block>, alone or in <Things>. */
-export function Thing({ icon, who, tone, name, tag, under, lanes, end, menu, open, phone, asks, main, large }: ThingProps) {
+export function Thing({ icon, sign, who, tone, name, tag, under, lanes, end, menu, open, phone, asks, main, large }: ThingProps) {
   const waits = name === undefined;
   return (
     <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-tagged={tag ? "" : undefined} data-main={main || undefined} data-large={large || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
-      <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? icon && <PixelIcon kind={icon} size={main ? 22.5 : 18} plain /> : initials(who)}</span>
+      <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? sign ?? (icon && <PixelIcon kind={icon} size={main ? 22.5 : 18} plain />) : initials(who)}</span>
       <span className={css.name}>
         {waits ? <><b><Hole w={120} /></b><small><Hole w={160} /></small></> : <>{tag ? <span className={css.tagged}><Pressed open={open} name={name} />{tag}</span> : <Pressed open={open} name={name} />}{under !== undefined && <small data-wide={phone?.under !== undefined || undefined}>{nameIn(under)}</small>}{phone?.under !== undefined && <small data-phone="">{nameIn(phone.under)}</small>}</>}
       </span>

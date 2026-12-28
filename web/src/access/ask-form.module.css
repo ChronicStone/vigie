@@ -18,6 +18,6 @@
 
 .people { margin-top: 20px; border-block: 1px solid var(--k-line); }
 .people h2 { margin: 0; padding: 8px var(--k-edge); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
-.people > div { padding: 8px var(--k-edge); border-top: 1px solid var(--k-hair); }
+.people > div { border-top: 1px solid var(--k-hair); }
 .people a { color: var(--k-blue-ink); text-decoration: none; }
 @media (hover: hover) { .people a:hover { color: var(--k-lit); } }

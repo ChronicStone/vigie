@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Reach } from "@server/access/reach.ts";
 import { signIn } from "../access/sign-in.ts";
 import { addCompanySignInFn, changeCompanySignInFn, connectMyselfFn, connectPersonFn, openCompanySignInFn, peopleOfCompanyFn, removeCompanySignInFn, signInWithGoogleFn } from "../fns/sign-in.ts";
-import { Button, Card, Chips, Confirm, Field, MenuItem, Opens, PixelIcon, Select } from "../kit/index.ts";
+import { Button, Chips, Confirm, Field, MenuItem, PixelIcon, Select, Things } from "../kit/index.ts";
 import { errorText, useFn } from "../lib/api.ts";
 import { useDo } from "./again.tsx";
 import { type Company, type Provider, providerOf, type Security, triedOf, UNREADABLE } from "./company.ts";
@@ -14,15 +14,12 @@ import { counted, date, inWords } from "./words.ts";
 
 export const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
 
+const COMPANIES: readonly (readonly [Provider, string, string])[] = [["google", "Google", "Workspace"], ["oidc", "OpenID Connect", "Okta, Entra, Keycloak"], ["saml", "SAML", "ADFS, PingFederate"]];
 /** The first question, because it decides all the others. */
 export function ChooseProvider({ onChoose, onClose }: { onChoose: (provider: Provider) => void; onClose: () => void }) {
   return (
     <ReadDialog title="Add a company" onClose={onClose}>
-      <Card>
-        <Opens mark={markOf("google")} name="Google" side="Workspace" onOpen={() => onChoose("google")} />
-        <Opens mark={markOf("oidc")} name="OpenID Connect" side="Okta, Entra, Keycloak" onOpen={() => onChoose("oidc")} />
-        <Opens mark={markOf("saml")} name="SAML" side="ADFS, PingFederate" onOpen={() => onChoose("saml")} />
-      </Card>
+      <Things label="Companies" rows={COMPANIES} rowId={([provider]) => provider} thing={([provider, name, under]) => ({ sign: markOf(provider), name, under, open: () => onChoose(provider) })} />
     </ReadDialog>
   );
 }

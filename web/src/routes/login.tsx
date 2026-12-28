@@ -9,7 +9,7 @@ import css from "@web/access/ask-form.module.css";
 import { CodeForm } from "@web/access/code-form.tsx";
 import { SetSecondFactor } from "@web/access/second-factor.tsx";
 import { beforeQuery, inside, isLate, readBefore, signIn, type Before } from "@web/access/sign-in.ts";
-import { Button, ButtonLink, Face, Hole, Pairs, Read, usePlan } from "@web/kit/index.ts";
+import { Button, ButtonLink, Hole, Pairs, Read, Things, usePlan } from "@web/kit/index.ts";
 import { forgetWhoWasHere } from "../shell/kept.ts";
 
 const search = z.object({ next: z.string().optional().catch(undefined), invite: z.string().optional().catch(undefined), reset: z.string().optional().catch(undefined), error: z.string().optional().catch(undefined), error_description: z.string().optional().catch(undefined) });
@@ -158,7 +158,7 @@ function NewPassword({ token, onDone }: { token: string; onDone: () => void }) {
 function NoAccess({ before, refetch }: { before: Before; refetch: () => unknown }) {
   return (
     <Ashore title="No access yet" note={<>Signed in as <b>{before.actor!.name}</b></>} isAway footer={<><Button kind="primary" onClick={() => void refetch()}>Look again</Button><LeaveButton kind="secondary" /></>}>
-      <div className={css.people}><h2>Ask</h2>{before.ask!.map(({ name, email }) => <div key={email}><Face name={name} under={<a href={`mailto:${email}`}><Read>{email}</Read></a>} /></div>)}</div>
+      <div className={css.people}><h2>Ask</h2><Things label="Ask" rows={before.ask!} rowId={({ email }) => email} thing={({ name, email }) => ({ who: name, name, under: <a href={`mailto:${email}`}><Read>{email}</Read></a> })} /></div>
     </Ashore>
   );
 }
