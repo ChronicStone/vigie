@@ -1,6 +1,6 @@
 import type { AlertRow } from "@server/api/alerts.ts";
 import { Amount, type Columns, columnsOf, Hole, Ident, Meter, Read, Titled } from "../kit/index.ts";
-import { END, limitSaid, nowSaid } from "./against.ts";
+import { filled, LIMIT_AT, limitSaid, nowSaid } from "./against.ts";
 import css from "./alerts.module.css";
 import { titleOver } from "./words.ts";
 
@@ -24,5 +24,5 @@ function Against({ of }: { of: AlertRow }) {
   const { against, name } = of;
   if (against.why === "waiting") return <Hole w="100%" as="bar" />;
   const limit = limitSaid(against);
-  return <Meter value={against.spent ?? 0} of={END} limit={1} bad={isPast(of)} label={`${name}: ${nowSaid(against)}${limit && `, limit ${limit}`}`} />;
+  return <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad={isPast(of)} label={`${name}: ${nowSaid(against)}${limit && `, limit ${limit}`}`} />;
 }

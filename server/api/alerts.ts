@@ -2,7 +2,7 @@ import { ownNames } from "../lib/own-names.ts";
 import type { AskJson } from "../../sdk/json/index.ts";
 import type { AlertRule, AlertWhen } from "../../sdk/v1.ts";
 import { type Doer } from "../access/types.ts";
-import { anomalyBaseline, inQuietHours, sigmaLine, syncCodeAlerts, valuesBetween } from "../alerts.ts";
+import { anomalyBaseline, inQuietHours, sigmaLine, silentSince, syncCodeAlerts, valuesBetween } from "../alerts.ts";
 import { asksOf } from "../answers/log-ask.ts";
 import { askOfMetric, type Received } from "../answers/measures.ts";
 import { toldBy, triggersOf } from "../triggers/model.ts";
@@ -207,7 +207,7 @@ async function standing(alert: AlertDb, now: number, caught: readonly Caught[], 
   const against: Against = found.now === null && (found.why === "none" || found.why === "few") && alert.error !== null ? { ...found, why: "unknown" } : found;
   const [paused, firing] = [alert.paused === 1, alert.state === "firing" && alert.paused === 0];
   const stands = standsOf({ paused, firing, unchecked: alert.unchecked_since !== null, watched: true, sort, against, clocked: isClocked(rule.when) });
-  return { id: alert.id, name: alert.name, ...subject, only: beat ? planWords(planOf(beat)) : watches, sort, stands, against, after: saidAfter(rule.when, against.noun), clocked: isClocked(rule.when), since: alert.since, ...around(alert, rule, caught, triggers) };
+  return { id: alert.id, name: alert.name, ...subject, only: beat ? planWords(planOf(beat)) : watches, sort, stands, against, after: saidAfter(rule.when, against.noun), clocked: isClocked(rule.when), since: alert.since, /** It fires, and nothing measures it any more: since when. */ silent: paused ? null : await silentSince(alert, rule, now), ...around(alert, rule, caught, triggers) };
 }
 /** What stands beside it, counted: so its rail is drawn whole before what is in it came. */
 function around(alert: AlertDb, rule: AlertRule, caught: readonly Caught[], triggers: ReturnType<typeof triggersOf>) {
@@ -256,7 +256,7 @@ function rowOf(one: Objective): AlertRow {
   const sort = one.sort === "budget" ? "kept" : "each";
   const place = one.sort === "rule" && one.watches;
   const about = place ? ("kind" in place ? { only: place.kind, mono: true as const } : { only: [place.method, place.route].filter(Boolean).join(" "), mono: true as const }) : { only: one.sort === "rule" ? "Every route" : "SQL" };
-  return { id: one.id, name: one.name, kind: place && "kind" in place ? "queue" : "service", ...about, measure: "", after: one.sort === "budget" ? "went well" : `${one.noun === "call" ? "calls" : "queries"} in one ${one.of}`, clocked: false, sort, against, since: null, open: null, quietUntil: null, over: one.sort === "rule" ? one.last.length : 0, right: 0, tells: 0, speed: one.sort === "budget" ? one.speed : null, error: null, untold: true, stands: standsOf({ paused: false, firing: false, unchecked: false, watched: false, sort, against, clocked: false }) };
+  return { id: one.id, name: one.name, kind: place && "kind" in place ? "queue" : "service", ...about, measure: "", after: one.sort === "budget" ? "went well" : `${one.noun === "call" ? "calls" : "queries"} in one ${one.of}`, clocked: false, sort, against, since: null, silent: null, open: null, quietUntil: null, over: one.sort === "rule" ? one.last.length : 0, right: 0, tells: 0, speed: one.sort === "budget" ? one.speed : null, error: null, untold: true, stands: standsOf({ paused: false, firing: false, unchecked: false, watched: false, sort, against, clocked: false }) };
 }
 
 const KIND_OF_CHANNEL: Record<string, string> = ownNames({ slack: "Slack", discord: "Discord", email: "E-mail", webhook: "Webhook" });

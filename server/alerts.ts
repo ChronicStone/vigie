@@ -169,11 +169,17 @@ async function lastGauge(name: string, env: string, { from, to }: { from: number
   const [row] = await query<{ at: number }>("SELECT toUnixTimestamp64Milli(toDateTime64(max(TimeUnix), 3)) AS at FROM metrics_gauge WHERE MetricName = {name:String} AND Environment = {env:String} AND TimeUnix >= toDateTime64({from:String}, 3) AND TimeUnix <= toDateTime64({to:String}, 3) HAVING count() > 0", { params: { name, env, from: dt(from), to: dt(to) }, timeout: 8 });
   return row ? Number(row.at) : null;
 }
-/** Nothing measures it any more, so it goes on as it was: since when. */
-async function unmeasuredSince(rule: AlertRule, env: string, now: number): Promise<string | null> {
+/** When what it watches was measured last. */
+async function measuredLast(rule: AlertRule, env: string, now: number): Promise<number | null> {
   const name = gaugeOf(rule.when);
-  const at = name ? await lastGauge(name, env, { from: now - 30 * 86_400_000, to: now }) : rule.when.source === "question" ? await lastOf(rule.when.ask, env, now) : null;
-  return at === null ? null : `Nothing has measured this since ${said(at)}, so nobody knows whether it is over.`;
+  return name ? lastGauge(name, env, { from: now - 30 * 86_400_000, to: now }) : rule.when.source === "question" ? lastOf(rule.when.ask, env, now) : null;
+}
+const unmeasuredSaid = (at: number) => `Nothing has measured this since ${said(at)}, so nobody knows whether it is over.`;
+/** Nothing measures it any more, so it goes on as it was: since when. Null when that is not what is wrong. */
+export async function silentSince({ state, error }: { state: string; error: string | null }, rule: AlertRule, now: number): Promise<number | null> {
+  if (state !== "firing" || error === null) return null;
+  const at = await measuredLast(rule, config.alertEnvironment, now).catch(() => null);
+  return at !== null && error === unmeasuredSaid(at) ? at : null;
 }
 
 /** Quiet hours may wrap past midnight, so 22:00 to 07:00 covers both ends of the night. */
@@ -472,7 +478,8 @@ async function evaluateAlert(alert: any, env: string, now: number, onDisk: () =>
     /** Neither good nor bad: what fires goes on, and nobody is told. */
     const notKnown = (why: string) => void db.query("UPDATE alerts SET value = CASE WHEN state = 'firing' THEN value END, since = CASE WHEN state = 'firing' THEN since END, last_checked = ?, error = ?, unchecked_since = NULL WHERE id = ?").run(now, why, alert.id);
     if (value === null) {
-      const why = silence ?? (isFiring ? await unmeasuredSince(rule, env, now) : await whyNothing(rule.when, env));
+      const last = isFiring && !silence ? await measuredLast(rule, env, now) : null;
+      const why = silence ?? (isFiring ? last && unmeasuredSaid(last) : await whyNothing(rule.when, env));
       if (why) return notKnown(why);
       db.query("UPDATE alerts SET last_checked = ?, error = NULL, unchecked_since = NULL WHERE id = ?").run(now, alert.id);
       return;

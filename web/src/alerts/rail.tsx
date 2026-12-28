@@ -26,26 +26,26 @@ const lasted = (ms: number) => length(Math.max(60_000, ms));
 const linkTo = (id: string) => <Go {...toOf({ is: "alert", id })} />;
 
 /** What its rail holds, without a word of it: the wait of a rail before its list came is the one of last time. */
-type Plan = Pick<AlertRow, "kind" | "sort" | "stands" | "clocked" | "over" | "right" | "tells"> & { isOpen: boolean; /** Nobody is told of it: its rail is another one. */ isUntold: boolean; /** What it cannot read stands in a block of its own. */ unread: string | null };
+type Plan = Pick<AlertRow, "kind" | "sort" | "stands" | "clocked" | "over" | "right" | "tells"> & { isOpen: boolean; /** Nobody is told of it: its rail is another one. */ isUntold: boolean; /** What it cannot read stands in a block of its own. */ unread: string | null; /** It fires, and nothing measures it any more. */ isSilent: boolean };
 /** The first of the list and one that somebody chose wait each by their own plan: opened again, the list is back on its first. */
 const planned = (isChosen: boolean) => (isChosen ? "alert chosen" : "alert");
-const FIRST: Plan = { kind: "bell" as AlertRow["kind"], sort: "value", stands: "firing", clocked: false, over: 2, right: 2, tells: 2, isOpen: true, isUntold: false, unread: null };
+const FIRST: Plan = { kind: "bell" as AlertRow["kind"], sort: "value", stands: "firing", clocked: false, over: 2, right: 2, tells: 2, isOpen: true, isUntold: false, unread: null, isSilent: false };
 const NOBODY = { id: 0, from: 0, owner: null };
 
 /** The alert that is chosen: how it stands, whom it told, and the times before. Its row is known already, so only what the row does not say is waited for. */
 export function Rail({ row, isChosen }: { row: AlertRow; isChosen: boolean }) {
   const { kind, sort, stands, clocked, over, right, tells, open } = row;
-  usePlan<Plan>(planned(isChosen), { kind, sort, stands, clocked, over, right, tells, isOpen: open !== null, isUntold: Boolean(row.untold), unread: row.error === null ? null : unreadOf(row) }, FIRST);
+  usePlan<Plan>(planned(isChosen), { kind, sort, stands, clocked, over, right, tells, isOpen: open !== null, isUntold: Boolean(row.untold), unread: unreadOf(row), isSilent: row.silent !== null }, FIRST);
   return row.untold ? <Unwatched key={row.id} row={row} /> : <Watched key={row.id} row={row} />;
 }
 /** Before the list came. */
 export function RailWaits({ isChosen }: { isChosen: boolean }) {
-  const { isOpen, isUntold, unread, ...plan } = usePlan<Plan>(planned(isChosen), undefined, FIRST);
-  const row: AlertRow = { ...plan, id: "", name: "", only: "", after: "", measure: "", against: { goal: null, now: null, unit: "", spent: null, why: "waiting" }, since: null, open: isOpen ? NOBODY : null, quietUntil: null, speed: null, error: null };
+  const { isOpen, isUntold, unread, isSilent, ...plan } = usePlan<Plan>(planned(isChosen), undefined, FIRST);
+  const row: AlertRow = { ...plan, id: "", name: "", only: "", after: "", measure: "", against: { goal: null, now: null, unit: "", spent: null, why: "waiting" }, since: null, silent: isSilent ? 0 : null, open: isOpen ? NOBODY : null, quietUntil: null, speed: null, error: null };
   return isUntold ? <Untold row={row} /> : <Parts row={row} unread={unread} />;
 }
-/** The name of that block: nothing is broken while it waits for a whole window. */
-const unreadOf = ({ stands, against }: AlertRow) => (stands === "unchecked" ? "Not checked" : against.now === null ? "Why" : "Not known");
+/** The name of that block, null without one: nothing is broken while it waits for a whole window, and one that is only silent says so beside its figure. */
+const unreadOf = ({ stands, against, error, silent }: AlertRow) => (error === null || silent !== null ? null : stands === "unchecked" ? "Not checked" : against.now === null ? "Why" : "Not known");
 
 function Watched({ row }: { row: AlertRow }) {
   const asked = useFn(alertPageFn, { id: row.id }, { refetchInterval: CHECKED });
@@ -55,16 +55,17 @@ function Watched({ row }: { row: AlertRow }) {
 const Now = ({ bad, of: { against, after } }: { bad: boolean; of: Pick<AlertRow, "against" | "after"> }) => (against.why === "waiting" ? <Measure /> : <Measure value={bad ? <strong className={css.now}><Amount>{nowSaid(against)}</Amount></strong> : nowSaid(against) || "–"} label={against.now === null ? undefined : after} aside={against.goal === null ? undefined : `Limit ${limitSaid(against)}`} />);
 
 /** The blocks of one alert. `alert`: what its row does not say, once it is here. Each block has its place before. */
-function Parts({ row, alert, unread = row.error === null ? null : unreadOf(row) }: { row: AlertRow; alert?: AlertPage; unread?: string | null }) {
+function Parts({ row, alert, unread = unreadOf(row) }: { row: AlertRow; alert?: AlertPage; unread?: string | null }) {
   const acts = useAlertActs(row);
-  const { open, stands, error } = row;
+  const { open, stands, error, silent } = row;
   const isKnown = row.id !== "";
-  const tag = !isKnown ? undefined : open ? <Tag>{lasted(Date.now() - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
+  const tag = !isKnown ? undefined : silent !== null ? <Tag>Not known</Tag> : open ? <Tag>{lasted(Date.now() - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
   return (
     <>
       <Block kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} footer={<Foot row={row} acts={acts} />}>
         <Now of={row} bad={open !== null} />
         {alert ? <Drawn alert={alert} /> : <DrawnWaits row={row} />}
+        {silent !== null && (isKnown ? <Pairs rows={[["Last measured", at(silent, "full")], open && ["Firing", lasted(Date.now() - open.from)]]} /> : <Pairs waiting={["Last measured", "Firing"]} />)}
       </Block>
       {unread && <Block kind={stands === "unchecked" ? "issue" : "clock"} tone={stands === "unchecked" ? "bad" : undefined} title={unread}><Pad of="why, in the rail">{error && <p>{error}</p>}</Pad></Block>}
       {!open && stands !== "paused" && isNoisy(row) && <Noisy row={row} alert={alert} acts={acts} />}

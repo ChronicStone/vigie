@@ -16,5 +16,13 @@ export const nowSaid = ({ now, unit, why }: Against) => (now === null ? WHY[why 
 /** The names of the groups, in the order of the list. */
 export const GROUPS: Record<Stands, string> = { firing: "Firing", untold: "Not notified", close: "Close", unchecked: "Not checked", quiet: "Quiet", paused: "Paused" };
 export const HEADS: Record<string, GroupHead> = { [GROUPS.firing]: { tone: "bad" }, [GROUPS.untold]: { tone: "bad" }, [GROUPS.close]: { tone: "warn" }, [GROUPS.unchecked]: { tone: "quiet" }, [GROUPS.quiet]: { tone: "good" }, [GROUPS.paused]: { tone: "quiet" } };
-/** The end of every bar is a third past the limit, so that its mark is at the same place on all of them. */
-export const END = 1 / 0.76;
+/** Where the limit stands on every bar, out of 1. What is after it is room for how far over it went. */
+export const LIMIT_AT = 0.68;
+/** The least that is lit past the limit: one block. */
+const ONE = 1 / 6;
+/** How much of a bar is lit, out of 1: the way to its limit, then how many times over. Twice is half of the room after it, and five times is all of it. */
+export function filled(spent: number | null): number {
+  if (spent === null || spent <= 1) return (spent ?? 0) * LIMIT_AT;
+  const over = spent < 2 ? (spent - 1) / 2 : (spent + 1) / 6;
+  return LIMIT_AT + Math.min(1, Math.max(ONE, over)) * (1 - LIMIT_AT);
+}

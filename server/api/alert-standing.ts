@@ -39,6 +39,8 @@ const CLOSE = { value: 0.8, each: 0.8, address: 0.8, kept: 0.5 } as const;
 export const standsOf = ({ firing, unchecked, paused, watched, sort, against: { spent }, clocked }: { firing: boolean; unchecked: boolean; paused: boolean; /** An alert tells people of it. */ watched: boolean; sort: Sort; against: Against; /** Its way to the limit is only time that passes: it is never close. */ clocked: boolean }): Stands =>
   paused ? "paused" : firing ? "firing" : unchecked ? "unchecked" : !watched && spent !== null && spent > 1 ? "untold" : !clocked && spent !== null && spent >= CLOSE[sort] ? "close" : "quiet";
 
+/** Nothing at all, where there must be some: as far past its limit as can be. */
+const GONE = 5;
 /** Zero of what is allowed is on the limit at once: a first one is already past it. */
 const part = (used: number, may: number) => (may > 0 ? used / may : used > 0 ? 1.3 : 0);
 
@@ -51,8 +53,8 @@ export function spentBy({ now, goal, under, share, mean }: { now: number; goal: 
   // "20% below yesterday" is a change of -20.
   if (goal < 0) return now < 0 ? now / goal : 0;
   // One run is all it asks for: with one, all is well.
-  if (goal <= 1) return now < goal ? 1.3 : 0;
-  return now > 0 ? goal / now : 1.3;
+  if (goal <= 1 && now >= goal) return 0;
+  return now > 0 ? goal / now : GONE;
 }
 
 const MINUTE = 60_000;

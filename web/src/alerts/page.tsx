@@ -48,7 +48,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
       <Quiet rule={rule} set={setQuiet} fired={rows} />
     </>}>
       {!saved && good}
-      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} name={name} />}
+      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} name={name} silent={isReal ? saved.silent : null} />}
       {(isKnown ? rows.length : plan.fires) > 0 && <Block kind="bell" title="Times" meta={isReal && rows.every(({ right }) => !right) ? "Nobody acted" : undefined}><Table fit tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? rows : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="" /></Block>}
       {saved && good}
     </Split>
@@ -80,7 +80,7 @@ function columnsFor({ unit, under, did, near, who }: { unit: string | undefined;
 }
 
 /** Thirty days of what it measures. Its limit is pulled by hand, and each time past it is red. */
-function Past({ rule, change, trial: { curve, line, refused, again, isWaiting }, fires, name }: { rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; name: string }) {
+function Past({ rule, change, trial: { curve, line, refused, again, isWaiting }, fires, name, silent }: { rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
   const height = HEIGHT[useSlim() ? "slim" : "wide"];
   const legend = fires && <Legend of={[{ id: "fires", label: "Fires", bad: true, says: count(fires.length) }]} />;
   if (!rule || (!curve && isWaiting) || !fires) return <Block kind="chart" title="Last 30 days"><ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup></Block>;
@@ -94,9 +94,9 @@ function Past({ rule, change, trial: { curve, line, refused, again, isWaiting },
   const label = line === null ? "" : say(line);
   // A curve that begins late has nothing behind it: it is said, or its silence would read as calm.
   const first = curve.start + curve.values.findIndex((value) => value !== null) * curve.step;
-  const begins = first - curve.start > 36 * 3_600_000 ? `Since ${day(first)}` : undefined;
+  const said = silent !== null ? `Last measured ${at(silent, "full")}` : first - curve.start > 36 * 3_600_000 ? `Since ${day(first)}` : undefined;
   return (
-    <Block kind="chart" title="Last 30 days" meta={begins} actions={legend}>
+    <Block kind="chart" title="Last 30 days" meta={said} actions={legend}>
       <ChartGroup period={[curve.start, end]} now={end}>
         <Chart
           title={name} quiet kind="line" combine={isUnder(rule) ? "min" : "max"} start={curve.start} step={curve.step} height={height} format={say} formatTick={say}

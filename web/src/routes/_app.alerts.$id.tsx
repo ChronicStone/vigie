@@ -29,7 +29,7 @@ const nothing = () => {};
 function OneAlert() {
   const { id } = Route.useParams();
   const asked = useFn(alertPageFn, { id }, { refetchInterval: CHECKED });
-  const { unread } = usePlan("an alert read", asked.data && { unread: asked.data.error === null ? null : asked.data.unchecked ? "never" as const : "later" as const }, { unread: null });
+  const { unread } = usePlan("an alert read", asked.data && { unread: asked.data.error === null || asked.data.silent !== null ? null : asked.data.unchecked ? "never" as const : "later" as const }, { unread: null });
   const waiting = <><CellsWait />{unread && <Unread isKnownLater={unread === "later"} />}<AlertBody rule={undefined} change={nothing} trial={NOT_YET} name="" metrics={undefined} tells={{ ones: undefined, names: [] }} setQuiet={nothing} /></>;
   return <Answer of={asked} waiting={waiting}>{(alert) => <Alert key={alert.id} alert={alert} />}</Answer>;
 }
@@ -53,7 +53,7 @@ function Alert({ alert }: { alert: AlertPage }) {
   const code = () => codeOf(alert.id, alert.name, settled(rule, trial.line));
   const save = () => acts.update.mutate({ id: alert.id, rule: finished(rule, trial.line, choice, alert.name) }, { onSuccess: () => setDraft(null), onError: (error) => toast(errorText(error)) });
   const watched = watchedBy(alert);
-  const tag = alert.paused ? "Paused" : open && slim ? "" : open ? length(Math.max(60_000, alert.now - open.from)) : alert.quietUntil ? `Quiet until ${clock(alert.quietUntil)}` : "";
+  const tag = alert.paused ? "Paused" : alert.silent !== null ? "Not known" : open && slim ? "" : open ? length(Math.max(60_000, alert.now - open.from)) : alert.quietUntil ? `Quiet until ${clock(alert.quietUntil)}` : "";
   return (
     <>
       <PageName tag={tag}>{alert.name}</PageName>
@@ -68,7 +68,7 @@ function Alert({ alert }: { alert: AlertPage }) {
           : open && <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>{slim ? "Incident" : "Open incident"}</ButtonLink>}
       </BarTools>
       <Cells rule={rule} change={setDraft} line={trial.line} saved={alert} name={alert.name} {...editing} />
-      {alert.error !== null && <Unread why={alert.error} isKnownLater={!alert.unchecked} />}
+      {alert.error !== null && alert.silent === null && <Unread why={alert.error} isKnownLater={!alert.unchecked} />}
       <AlertBody rule={rule} change={setDraft} trial={trial} saved={alert} name={alert.name} metrics={editing.metrics} tells={editing.tells} setQuiet={(quiet) => aside({ quiet })} />
     </>
   );
