@@ -82,7 +82,7 @@ function Busy({ queue, now, span }: { queue?: Queue; now: number; span: 3 | 4 | 
     <Block span={span} kind="queue" {...titled(queue)} tag={state && <Tag tone="quiet">{state}</Tag>}>
       {!queue ? <Measure />
         : held ? <Measure value={say.count(held.runs)} label="waiting" aside={held.runs ? `oldest ${say.since(0, held.oldest)}` : undefined} />
-        : <Measure value={say.count(queue.waiting)} label="waiting" aside={state ? undefined : queue.waiting ? say.since(0, queue.oldest) : `${say.count(queue.running)} running`} />}
+        : <Measure value={say.count(queue.waiting)} label="waiting" aside={state ? undefined : queue.waiting ? say.since(0, queue.oldest) : queue.blocked ? `${say.count(queue.blocked)} blocked` : `${say.count(queue.running)} running`} />}
       <StepArea waiting={!queue} values={held ? queue?.trend.held : queue?.trend.waiting} height={40} />
     </Block>
   );

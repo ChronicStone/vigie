@@ -17,7 +17,7 @@ export const shortInsert = (statement: string) => statement.replace(INSERTS, (_,
 /** Each in turn, on what the one before left. A script and its hash say nothing, and what follows the key is what was written there. */
 const CACHE: readonly (readonly [from: string, to: string])[] = [
   ["^\\s*(eval(?:_ro)?)\\s.*$", "\\1"],
-  ["^\\s*(evalsha(?:_ro)?)\\s+\\S+\\s+0(?:\\s.*)?$", "\\1"],
+  ["^\\s*(evalsha(?:_ro)?)\\s+\\S+(?:\\s+(?:0|\\[).*)?$", "\\1"],
   ["^\\s*((?:evalsha(?:_ro)?|fcall(?:_ro)?))\\s+\\S+\\s+\\d+\\s+(\\S+).*$", "\\1 \\2"],
   ["^\\s*(xread(?:group)?)\\s.*\\sstreams\\s+(\\S+).*$", "\\1 \\2"],
   ["^\\s*(\\S+)\\s+(\\S+).*$", "\\1 \\2"],

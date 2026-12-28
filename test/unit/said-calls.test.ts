@@ -1,3 +1,4 @@
+import { statementName } from "../../server/api/parts.ts";
 import { expect, test } from "bun:test";
 import { cacheCallOf, tableOf } from "../../server/lib/said-calls.ts";
 import { shortSql } from "../../web/src/services/sql.ts";
@@ -31,6 +32,8 @@ test.each([
   [`evalsha ${SHA} 9 bull:receipts:wait bull:receipts:active bull:receipts:events 1766760000000`, "evalsha bull:receipts:wait"],
   [`EVALSHA ${SHA} 1 lock:order_7781 token 30000`, "EVALSHA lock:order_7781"],
   [`evalsha ${SHA} 0 now`, "evalsha"],
+  [`evalsha ${SHA}`, "evalsha"],
+  [`evalsha ${SHA} [3 other arguments]`, "evalsha"],
   ['eval local n = redis.call("get", KEYS[1]) return n 1 stock:7781', "eval"],
   ["fcall reserve 1 stock:7781 2", "fcall stock:7781"],
   ["GET session:*", "GET session:*"],
@@ -39,3 +42,11 @@ test.each([
   ["bzpopmin bull:receipts:marker 5", "bzpopmin bull:receipts:marker"],
   ["ping", "ping"],
 ])("%s", (command, said) => expect(cacheCallOf(command)).toBe(said));
+
+test.each([
+  ["select * from orders", "SELECT orders"],
+  ["with late as (select id from orders where due < now() and (paid or sent)) select * from late", "SELECT orders"],
+  ["WITH gone AS MATERIALIZED (SELECT ')' AS mark FROM carts AND x) DELETE FROM carts USING gone", "DELETE carts"],
+  ["with a as (select 1 from b), c as (select 2 from a) insert into d select * from c", "INSERT b"],
+  ["with cut as (select id from orders where", "WITH orders"],
+])("a query is named by what it does: %s", (statement, name) => void expect(statementName(statement)).toBe(name));
