@@ -80,10 +80,16 @@ export function answerLink(input: { code: string; allow: boolean; environment?: 
     link.status = "denied";
     return { service: link.service, allowed: false };
   }
-  const { environment } = input;
-  if (link.server) link.key = createToken({ kind: "ingest", name: link.service, environment }, by).secret;
-  link.pageKeys = Object.fromEntries(link.pages.map((name) => [name, createToken({ kind: "browser", name, environment, sites: WHILE_WRITTEN }, by).secret]));
+  let { environment } = input;
+  const keyOf = (key: Parameters<typeof createToken>[0]) => {
+    const made = createToken({ ...key, environment }, by);
+    // As Vigie calls it: what the app sends is heard under that name.
+    ({ environment } = made);
+    return made.secret;
+  };
+  if (link.server) link.key = keyOf({ kind: "ingest", name: link.service });
+  link.pageKeys = Object.fromEntries(link.pages.map((name) => [name, keyOf({ kind: "browser", name, sites: WHILE_WRITTEN })]));
   link.status = "approved";
   link.environment = environment;
-  return { service: link.service, allowed: true };
+  return { service: link.service, allowed: true, environment };
 }

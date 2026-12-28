@@ -1,6 +1,6 @@
 /** A shop where two customers are served at once. */
 import { setTimeout as wait } from "node:timers/promises";
-import { trace } from "@opentelemetry/api";
+import { SpanKind, trace } from "@opentelemetry/api";
 import { event, span, text, vigie } from "@vigiejs/sdk";
 
 const customer = vigie.context({ customerId: text(), plan: text() });
@@ -19,6 +19,22 @@ const message = () => {
 message();
 setTimeout(() => setInterval(message, 40).unref(), 100);
 
+// A worker of its own, which opens the span of each job. The second learns nothing from the first.
+const job = (id, also) => trace.getTracer("shop").startActiveSpan("job", { kind: SpanKind.CONSUMER }, (step) => {
+  if (also) customer.set(also);
+  bank.answered.emit({ orderId: `j_${id}` });
+  step.end();
+});
+customer.run({ customerId: "of a job" }, () => { job(1); job(2, { customerId: "learned" }); job(3); });
+
+/** Bun hands what was around the start of the server to each message. */
+const websocket = {
+  message(socket, id) {
+    if (id !== "null") customer.set({ customerId: id });
+    bank.answered.emit({ orderId: `w_${id}` });
+    socket.send("ok");
+  },
+};
 async function answer(url) {
   const { searchParams } = new URL(url, "http://shop.test");
   const id = searchParams.get("id");
@@ -31,7 +47,7 @@ async function answer(url) {
   return "ok";
 }
 async function open() {
-  if (process.versions.bun) return console.log(`port ${Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async ({ url }) => new Response(await answer(url)) }).port}`);
+  if (process.versions.bun) return console.log(`port ${Bun.serve({ port: 0, hostname: "127.0.0.1", websocket, fetch: async (request, server) => (server.upgrade(request) ? undefined : new Response(await answer(request.url))) }).port}`);
   const { createServer } = await import("node:http");
   const server = createServer(async (request, response) => response.end(await answer(request.url)));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));

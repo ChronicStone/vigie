@@ -41,8 +41,8 @@ export type Ambient = {
   run?: { kind: string; id?: string; attempt?: number; queue?: string };
   context?: Wire;
 };
-/** What an adapter says: with it, which request or which job this is, once it knows. */
-export type Around = Ambient & { unit?: unknown };
+/** What an adapter says: with it, which request or which job this is, once it knows. `ended`: it is in none, and what it was in is over. */
+export type Around = Ambient & { unit?: unknown; ended?: boolean };
 
 /** The store itself, for a library that says its work on a channel of Node: `channel.start.bindStore(store, …)`. Undefined in a page. */
 export const store = around.storage;
@@ -136,6 +136,8 @@ function surroundings(): Around {
   return all;
 }
 export const ambient = (): Ambient => around.over(surroundings()) as Ambient;
+/** A job has what the `run` around it said: a copy, so that what is learned in one is not on the next. */
+export const brought = (unit?: unknown): Wire => ({ ...(around as { given?: (unit: unknown) => object | undefined }).given?.(unit) });
 /** For the adapter of a framework that keeps its own store: says what is around the code that runs, each time it is asked. */
 export const surround = (read: () => Around | undefined) => void shared().surrounds.push(read);
 /** What goes with a job into its queue, and what comes out of it in another process: its trace, and what was said of the customer. */
@@ -153,7 +155,7 @@ export const within = <T>(more: Ambient, work: () => T): T => around.run(more, w
 /** Inside a request or a job: for it alone. Anywhere else a server may refuse. In a page there is one person, so it is for all of it. */
 export function learn(name: string, said: Wire | (() => Wire)) {
   const read = () => (typeof said === "function" ? said() : said);
-  if (!around.kept(name, said, read, ambient)) shared().contexts.set(name, read);
+  if (!around.kept(name, said, read, surroundings)) shared().contexts.set(name, read);
 }
 
 /** What makes two definitions of one name disagree: a package that is read twice, in ESM and in CJS, agrees with itself. */

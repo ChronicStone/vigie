@@ -1,5 +1,5 @@
 import { can, holdsAcross, localAccess } from "../access/can.ts";
-import { environmentRead } from "../api/environment-said.ts";
+import { environmentIn, noEnvironment } from "../api/environment-said.ts";
 import { nowAsked } from "../access/asking.ts";
 import { checkGift, missingToGive } from "../access/grants.ts";
 import { isPermission, PERMISSIONS, type ProjectPermission } from "../access/permissions.ts";
@@ -93,18 +93,21 @@ export function createToken(input: NewToken, by: Doer = onThisMachine(input.owne
   const { role, permissions } = rightsOf(input.kind, scope);
   const project = input.project ?? DEFAULT_PROJECT;
   // A key says where all that it sends is filed: under a name that is no environment, no page would show it.
-  const environment = input.environment ? environmentRead(project, input.environment) : undefined;
+  const environment = input.environment ? environmentIn(project, input.environment) : undefined;
   const on: Scope = { project, environments: environment ? new Set([environment]) : null };
+  // Before a word on which there are: who may not make a key here is told that, and nothing of the project.
   const gift = checkGift(authDb, by, "machine", { role, on });
+  if (input.environment && !environment) throw noEnvironment(project, input.environment);
   const browser = browserKey(input);
   const now = Date.now();
   const expires = expiryOf(input.kind, input.days, now);
-  return authDb.transaction(() => {
+  const made = authDb.transaction(() => {
     const account = crypto.randomUUID();
     authDb.query("INSERT INTO service_account (id, org_id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)").run(account, ORG, input.name, by.name, now);
     addGrant(authDb, { to: { service: account }, ...gift, source: "manual", by: by.name });
     return keep({ account, name: input.name, kind: input.kind, permissions: JSON.stringify(permissions), project: on.project, environments: environment ? JSON.stringify([environment]) : null, expires, browser: browser && JSON.stringify(browser) }, by, now);
   })();
+  return { ...made, environment };
 }
 
 type Stored = { id: string; account: string; name: string; prefix: string; permissions: string; project: string | null; environments: string | null; expires: number | null; browser: string | null; revoked: number | null; by_owner: number };
