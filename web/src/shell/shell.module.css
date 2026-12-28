@@ -12,6 +12,13 @@
 .shell[data-set] > .side { box-sizing: border-box; padding-right: var(--k-between); }
 .shell[data-set] > .page { background: var(--k-page-set); box-shadow: -1px 0 var(--k-line); }
 .shell[data-set] .sheet { padding: 12px 32px 32px; }
+.width { display: contents; }
+/* As wide with a scroll bar as without: it comes in the margin, and nothing moves. */
+@media (min-width: 601px) {
+  .shell[data-set] > .page { container-type: inline-size; }
+  .shell[data-set] .sheet { padding-right: 0; }
+  .shell[data-set] .width { display: flex; flex: 1 0 auto; flex-direction: column; gap: inherit; width: calc(100cqw - 64px); }
+}
 @media (min-width: 601px) { .shell[data-set] .page > header { padding-left: 32px; } .shell[data-set]:not([data-asking]) .page > header { padding-right: 32px; } }
 .side { min-height: 0; }
 .page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

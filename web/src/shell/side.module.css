@@ -21,10 +21,8 @@
 .rows[data-waits] { visibility: hidden; }
 .rows ul { margin: 0; padding: 0; list-style: none; }
 .rows li { scroll-margin-bottom: 24px; }
-/* 18 px from the rows above to its words. */
-.title { display: flex; align-items: flex-end; justify-content: space-between; box-sizing: border-box; height: 40px; padding: 0 4px var(--k-in) 12px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead-caption); white-space: nowrap; }
-/* The pages of the open place take their room: the groups stand 14 px apart then. */
-.rows:has([data-open]) .title { height: 36px; }
+/* 14 px from the rows above to its words, whichever place is open: with its pages the menu still has room in a window of 900 px. */
+.title { display: flex; align-items: flex-end; justify-content: space-between; box-sizing: border-box; height: 36px; padding: 0 4px var(--k-in) 12px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead-caption); white-space: nowrap; }
 .title > span { overflow: hidden; text-overflow: ellipsis; }
 .title > button { height: var(--k-lead); padding: 0 8px; }
 
