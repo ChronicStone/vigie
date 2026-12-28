@@ -64,7 +64,7 @@ function OneRoute() {
       <ChartGroup key={nameOf(of)} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="service" tone={isWrong(fault) ? "bad" : undefined} name={nameOf(of)} mono
           tag={<>{page ? <><Fault fault={fault} />{within > 0 && !isWrong(fault) && page.p95 > within && <Tag>Slow</Tag>}</> : waits && plan.tag && <Hole w={80} as="tag" />}{known && <Team route={named} />}</>}
-          menu={<ThingMenu of={of} isOpen kind="secondary" />} actions={page ? <Act route={page} /> : waits && plan.act && <Hole w={96} as="control" />}
+          menu={known ? <ThingMenu of={of} isOpen kind="secondary" /> : "waits"} actions={page ? <Act route={page} /> : waits && plan.act && <Hole w={96} as="control" />}
           facts={page ? <Figures {...common} figures={figuresOf(page, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />} />
         <Sheet fills>
           <Parts span={8}>
