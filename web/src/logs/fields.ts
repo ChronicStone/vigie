@@ -24,8 +24,8 @@ const COMMON = /^(?:reason|operation|action|outcome|durationMs|duration|kind)$/;
 export const MANY = 25;
 /** What the app says in one word each. */
 const OWN = "Details";
-const TITLES: Record<string, string> = { ai: "AI", gen_ai: "AI" };
-const titled = (word: string) => TITLES[word] ?? `${word.charAt(0).toUpperCase()}${word.slice(1).replace(/(?<=[a-z])(?=[A-Z])|[_-]/g, " ").toLowerCase()}`;
+const TITLES = new Map(Object.entries({ ai: "AI", gen_ai: "AI" }));
+const titled = (word: string) => TITLES.get(word) ?? `${word.charAt(0).toUpperCase()}${word.slice(1).replace(/(?<=[a-z])(?=[A-Z])|[_-]/g, " ").toLowerCase()}`;
 
 /** What the message of an error says, or else its line. */
 export const thrownOf = (row: Pick<LogListRow, "body" | "status" | "duration">, attrs: Readonly<Record<string, string>>) => attrs["error.message"] || attrs["exception.message"] || lineOf(row);

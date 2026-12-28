@@ -69,14 +69,14 @@ export function EntryDrawer({ row, onClose, onStep, ...deeds }: { /** Left out: 
 const toTrace = (event: Event) => ({ to: toOf({ is: "trace", id: event.traceId }).to, search: { span: event.spanId || undefined } });
 
 /** The pages of what every app records. */
-const PAGES: Record<string, (value: string, event: Event) => Subject | undefined> = {
+const PAGES = new Map<string, (value: string, event: Event) => Subject | undefined>(Object.entries({
   "user.id": (id) => ({ is: "person", id }),
   "workspace.accountId": (id) => ({ is: "account", id }),
   "task.kind": (name) => ({ is: "job", name }),
   "task.id": (id, { traceId }) => ({ is: "run", id, trace: traceId }),
   traceId: (id) => ({ is: "trace", id }),
   "route.pattern": (route, { method }) => (method ? { is: "route", method, route } : undefined),
-};
+}));
 
 /** Everything of it comes at once: one part that came after another would push the rest down under the pointer. */
 type Known = { event: Event; facts: ReturnType<typeof factsOf>; time: Parameters<typeof partsOf>[0] | null | undefined; source: Awaited<ReturnType<typeof lineCodeFn>> | undefined; groups: ReturnType<typeof groupsOf> };
@@ -84,7 +84,7 @@ function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogList
   const { event, facts, time, source, groups } = known;
   const go = useGo();
   const thingOf = usePageOf();
-  const pageOf = (name: string, value: string): Subject | undefined => thingOf(name, value) ?? (event && PAGES[name]?.(value, event));
+  const pageOf = (name: string, value: string): Subject | undefined => thingOf(name, value) ?? (event && PAGES.get(name)?.(value, event));
   const [sought, setSought] = useState("");
   const [pressed, setPressed] = useState<ReadonlySet<string>>(new Set());
   const word = useDeferredValue(sought);
