@@ -3,7 +3,8 @@
 .parts { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
 .sheet[data-fills] { flex: 1 0 auto; }
 .sheet[data-fills] > .parts { display: flex; flex-direction: column; }
-.sheet[data-fills] > .parts > :last-child { flex: 1 0 auto; }
+/* What is left goes to the block that says it fills, or else to the last one. */
+.sheet[data-fills] > .parts:not(:has(> [data-fills])) > :last-child { flex: 1 0 auto; }
 
 /* ---- Block ---- */
 /* Everything in it goes to its edges, so it is what cuts the corners. */
