@@ -11,7 +11,7 @@ import { useSlim } from "../kit/media.ts";
 import { useWithin } from "@web/lib/known.ts";
 import { Team } from "../shell/team.tsx";
 import { RunButton, RunWhy, useMay, type Verb } from "../shell/act.tsx";
-import { TriesLine } from "./tries.tsx";
+import { Tried } from "./tries.tsx";
 import { isOver } from "./words.ts";
 import css from "./run.module.css";
 
@@ -48,11 +48,12 @@ export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean
 const verbsOf = (run: RunFile): Verb[] => (run.state === "RUNNING" ? [] : run.state === "FAILED" ? ["ignore", "requeue"] : run.state === "HELD" ? ["cancel", "requeue"] : isOver(run) ? ["requeue"] : ["cancel", "run-now"]);
 const wordOf = (verb: Verb, { state }: RunFile) => (verb === "ignore" ? "Dismiss" : verb === "cancel" ? "Cancel" : verb === "run-now" ? "Run now" : state === "HELD" ? "Hand over" : state === "FAILED" ? "Retry" : "Run again");
 /** What the app can be asked to do about it, and a place for as many buttons as the last run had until that is known. The one that solves it is the last of a header, and the `first` of a block. */
-export function RunActs({ run, first = false }: { run?: RunFile; first?: boolean }) {
+export function RunActs({ run, first = false, beside }: { run?: RunFile; first?: boolean; /** What else is done from there, before the last of them. */ beside?: ReactNode }) {
   const verbs = useMay(run ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
   const places = usePlan("acts on a run", verbs?.length, 1);
-  if (!run || !verbs) return Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />);
-  return (first ? verbs.toReversed() : verbs).map((verb) => <RunButton key={verb} {...askOf(run, verb)} kind={standsStill(run) && verb === "requeue" ? "primary" : undefined}>{wordOf(verb, run)}</RunButton>);
+  if (!run || !verbs) return <>{beside}{Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />)}</>;
+  const buttons = (first ? verbs.toReversed() : verbs).map((verb) => <RunButton key={verb} {...askOf(run, verb)} kind={(standsStill(run) && verb === "requeue") || verb === "run-now" ? "primary" : undefined}>{wordOf(verb, run)}</RunButton>);
+  return <>{buttons.slice(0, -1)}{beside}{buttons.at(-1)}</>;
 }
 const standsStill = ({ state }: RunFile) => state === "HELD" || state === "FAILED";
 const askOf = (run: RunFile, verb: Verb) => ({ id: run.id, about: nameOfRun(run), verb, on: { job: run.kind, stands: run.state.toLowerCase() }, again: !standsStill(run) && verb === "requeue" });
@@ -75,7 +76,7 @@ export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has 
 function Opening({ run }: { run: RunFile }) {
   const last = lastTry(run);
   const usual = run.usual.took ? `usually ${say.length(run.usual.took)}` : undefined;
-  if (planOf(run).opens === "tries") return <TriesLine run={run} few={FEW} />;
+  if (planOf(run).opens === "tries") return <Tried run={run} few={FEW} />;
   if (last && !last.ended) return <Measure {...say.read(say.since(last.start, run.now))} label={`on ${last.worker}`} aside={usual} />;
   if (run.held) return <Measure {...say.read(say.since(run.held.since, run.now))} label="nobody took it" />;
   if (last) return <Measure {...say.read(say.length(last.ended - last.start))} label={last.worker} aside={usual} />;
@@ -123,7 +124,7 @@ function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onC
         {...(nth !== undefined && head)}
         {...(nth === undefined && { actions: <Back onClose={onClose} />, footer: <><RunActs run={run} first /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></> })}
       >
-        {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <Jam /> : <TriesLine few={FEW} />}
+        {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <Jam /> : <Tried />}
       </Block>
       {run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />}
       {nth === undefined && (run ? <Asked run={run} /> : <Asked waiting={plan} />)}
@@ -157,13 +158,13 @@ const factsOf = (facts: Record<string, string>) => JSON.stringify(Object.fromEnt
 /** What it was given and what it gave back, as they are read. */
 export const textsOf = ({ asked: { payload, facts, result } }: RunFile) => ({ asked: !isNothing(payload) ? pretty(payload) : Object.keys(facts).length ? factsOf(facts) : "", result: !isNothing(result) ? pretty(result) : "" });
 export function Asked({ run, waiting, meta }: { run: RunFile; waiting?: undefined; meta?: ReactNode } | { run?: undefined; /** How many lines are to come. */ waiting: { asked: number; result: number }; meta?: ReactNode }) {
-  if (!run) return <>{waiting.asked > 0 && <Block kind="message" title="Asked" meta={meta || undefined}><Code lang="json" waiting={waiting.asked} /></Block>}{waiting.result > 0 && <Block kind="run" title="Result"><Code lang="json" waiting={waiting.result} /></Block>}</>;
+  if (!run) return <>{waiting.asked > 0 && <Block fills={waiting.result === 0} kind="message" title="Asked" meta={meta || undefined}><Code lang="json" waiting={waiting.asked} /></Block>}{waiting.result > 0 && <Block fills kind="run" title="Result"><Code lang="json" waiting={waiting.result} /></Block>}</>;
   const { withheld } = run.asked;
   const { asked: text, result } = textsOf(run);
   return (
     <>
-      {(text || meta || withheld) && <Block kind="message" title="Asked" meta={meta}>{text && <Code lang="json">{text}</Code>}{withheld && <Pad>Its payload needs the right “Read rows of the application's database”</Pad>}</Block>}
-      {result && <Block kind="run" title="Result"><Code lang="json">{result}</Code></Block>}
+      {(text || meta || withheld) && <Block fills={!result} kind="message" title="Asked" meta={meta}>{text && <Code lang="json">{text}</Code>}{withheld && <Pad>Its payload needs the right “Read rows of the application's database”</Pad>}</Block>}
+      {result && <Block fills kind="run" title="Result"><Code lang="json">{result}</Code></Block>}
     </>
   );
 }

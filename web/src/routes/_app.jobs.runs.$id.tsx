@@ -65,32 +65,39 @@ function File({ id, run }: { id: string; run?: RunFile }) {
   const by = run?.recorded?.by;
   const bad = run && isWrong(run) ? "bad" as const : undefined;
   const { source, recorded } = run ?? {};
+  const asked = run
+    ? <Asked run={run} meta={recorded && by && <>{"by "}{recorded.trace ? <Name bare of={{ is: "trace", id: recorded.trace, name: by.name }} /> : <Ident>{by.name}</Ident>}</>} />
+    : <Asked waiting={plan} meta={plan.by && <Hole w={156} />} />;
+  // Nothing took it yet, and nobody is before it: what it was asked is all there is.
+  const isBare = !plan.waits && !plan.others && !plan.tries && !plan.later && !plan.steps && !plan.logs;
   const others = plan.others && <OthersBlock run={run} as={plan.others} />;
   return (
     <>
-      <PageName>{run ? titleOf(run) : id}</PageName>
+      <PageName up={run && run.about ? { label: run.kind, to: toOf({ is: "job", name: run.kind }).to } : undefined}>{run ? titleOf(run) : id}</PageName>
       <ObjectHeader
-        kind="run"
+        kind="queue"
         tone={bad}
-        name={run && titleOf(run)}
-        mono={!run?.said}
-        tag={run ? <><RunState run={run} whole /><Team job={run.kind} /></> : plan.tag && <Hole w={120} as="tag" />}
-        menu={<ThingMenu of={{ is: "run", id }} isOpen kind="secondary"><MenuItem icon="copy" onSelect={() => copyText(id)}>Copy id</MenuItem></ThingMenu>}
-        actions={<>{run ? run.thing && <ButtonLink render={<Go {...toOf({ is: "entity", of: run.thing.entity, id: run.thing.id })} />}>{`Open ${run.thing.entity}`}</ButtonLink> : plan.thing && <Hole w={104} as="control" />}{run && !run.about && <ButtonLink render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open job</ButtonLink>}<RunActs run={run} /></>}
+        name={run?.kind}
+        mono
+        tag={run ? <RunState run={run} whole /> : plan.tag && <Hole w={120} as="tag" />}
+        menu={<ThingMenu of={{ is: "run", id }} isOpen kind="secondary"><MenuItem icon="copy" onSelect={() => copyText(id)}>Copy id</MenuItem>{run?.failure && <MenuItem onSelect={() => open({ is: "provider", name: run.failure!.host })}>{`Open ${run.failure.name}`}</MenuItem>}</ThingMenu>}
+        actions={<RunActs run={run} beside={run ? run.thing && <ButtonLink render={<Go {...toOf({ is: "entity", of: run.thing.entity, id: run.thing.id })} />}>{`Open ${run.thing.entity}`}</ButtonLink> : plan.thing && <Hole w={104} as="control" />} />}
         facts={run ? <Figures label="This run" figures={figuresOf(run, within)} /> : <Figures waiting label="This run" figures={plan.figures} />}
       >
-        <span className={css.facts}>{run ? <>{run.about && <Name bare of={{ is: "job", name: run.kind }} />}{run.customer && <Name bare of={{ is: "account", ...run.customer }} />}{run.rounds.length > 0 && run.tries[0] && <span>{endedAt(run.tries[0].start)}</span>}</> : <Hole w={160} />}</span>
+        <span className={css.facts}>{run ? <>{run.about && (run.said ? run.about : <Ident>{run.about}</Ident>)}{run.customer && <Name bare of={{ is: "account", ...run.customer }} />}{run.rounds.length > 0 && run.tries[0] && <span>{endedAt(run.tries[0].start)}</span>}<Team job={run.kind} /></> : <Hole w={160} />}</span>
       </ObjectHeader>
       <Screen
         of={{ screen: "run", id, name: run?.kind ?? plan.job }}
         label="Around this run"
         blocks={{
+          ...(isBare && { asked }),
           waits: plan.waits && <WaitsBlock run={run} holds={plan.waits === "holds"} />,
           ...(plan.others === "before" && { others }),
           tries: plan.tries && <TriesBlock run={run} picked={picked} onPick={(trace) => step({ try: trace })} />,
           later: plan.later && <PutOffBlock run={run} picked={picked} onPick={(trace) => step({ try: trace })} />,
           steps: plan.steps && <StepsBlock run={run} trace={picked} />,
-          logs: plan.logs && <LogsBlock run={run} onOpen={(event) => open({ is: "event", id: event })} />,
+          error: run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />,
+          logs: plan.logs && <LogsBlock fills run={run} onOpen={(event) => open({ is: "event", id: event })} />,
         }}
         rail={{
           source: plan.source > 0 && (
@@ -98,13 +105,10 @@ function File({ id, run }: { id: string; run?: RunFile }) {
               {source ? <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code> : <Code lang="ts" waiting={plan.source} />}
             </Block>
           ),
-          error: run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />,
           same: <SameThing run={run} waits={plan.thing} />,
           ...(plan.others !== "before" && others && { others }),
           rounds: plan.rounds && <RoundsBlock run={run} picked={run?.round ?? ""} onPick={(one) => step({ run: one, try: undefined })} />,
-          asked: run
-            ? <Asked run={run} meta={recorded && by && <>{"by "}{recorded.trace ? <Name bare of={{ is: "trace", id: recorded.trace, name: by.name }} /> : <Ident>{by.name}</Ident>}</>} />
-            : <Asked waiting={plan} meta={plan.by && <Hole w={156} />} />,
+          ...(!isBare && { asked }),
         }}
       />
     </>
@@ -136,7 +140,7 @@ function figuresOf(run: RunFile, within: number): Figure[] {
     run.held && !run.held.by
       ? [{ id: "slot", label: "Nobody took it", ...long(now - run.held.since), note: usually(usual.waited), tone: "bad" }, tried, before]
       : !last || (!isOver(run) && last.ended)
-      ? [why || tried, { id: "waiting", label: "Waiting", ...long(now - since), note: since && last ? `since ${say.at(since)}` : usually(usual.waited) }, Boolean(last && last.retryAt > now) && { id: "next", label: "Next try", ...long(last!.retryAt - now), note: say.at(last!.retryAt, "full") }, last !== undefined && { id: "took", label: "Took", ...took(last.ended - last.start), note: usually(usual.took) }, others]
+      ? [why || tried, { id: "waiting", label: "Waiting", ...long(now - since), note: since && last ? `since ${say.at(since)}` : usually(usual.waited) }, Boolean(last && last.retryAt > now) && { id: "next", label: "Next try", value: say.at(last!.retryAt, "full"), note: say.ahead(last!.retryAt, now) }, last !== undefined && { id: "took", label: "Took", ...took(last.ended - last.start), note: usually(usual.took) }, others]
       : !last.ended
         ? [{ id: "slot", label: run.held?.passed ? "Since it was taken" : run.held ? `Blocked by ${run.held.by}` : "In its slot", ...long(now - last.start), note: lasts, ...(run.held && { tone: "bad" as const }) }, tried, before, others]
         : run.state === "FAILED"

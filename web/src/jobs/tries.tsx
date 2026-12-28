@@ -2,13 +2,12 @@ import { useState } from "react";
 import type { Round, RunFile, RunStep, Try } from "@server/api/run-file.ts";
 import * as say from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Go } from "@web/lib/go.tsx";
-import { BeatLine, Block, Button, ButtonLink, columnsOf, Compared, Hole, Ident, Jam, Level, Line, Lines, LogLine, Read, Table, Timeline, type Columns, type Kind, type TimelineStep } from "../kit/index.ts";
+import { Go, useOpen } from "@web/lib/go.tsx";
+import { Amount, type Attempt, Attempts, Block, Button, ButtonLink, columnsOf, Compared, Hole, Ident, Jam, Level, LogLine, Read, Sketch, Table, Timeline, type Columns, type Kind, type TimelineStep, usePlan } from "../kit/index.ts";
 import css from "./run.module.css";
 import { endedAt, isOver } from "./words.ts";
 
 const FEW = 12;
-const MINUTE = 60_000;
 
 /** The status when the provider gave one, or else the short word of the app. */
 const answerOf = (run: RunFile, one: Try) => {
@@ -22,62 +21,58 @@ const isPutOff = ({ type }: Try) => type === "WAIT";
 const nameOf = (run: RunFile, one: Try) => (run.putOff && isPutOff(one) ? endedAt(one.start) : `Try ${one.n}`);
 const nextOf = (run: RunFile) => { const last = run.tries.at(-1); return last && !isOver(run) && last.ended && last.retryAt > run.now ? last.retryAt : 0; };
 
-/** Whoever the run needed, on the hours of its tries: the worker that went silent, the provider that refuses. */
-function laneOf({ lane, now, clock }: RunFile): TimelineStep[] {
-  // On the clock of a run of some seconds, what came to others each second says nothing.
-  if (!lane || (clock && clock.to - clock.from < 5 * MINUTE)) return [];
-  const { bars, kind, name, host, bad, share, since } = lane;
-  const most = Math.max(1, ...bars.map((bar) => bar?.n ?? 0));
-  const isWorker = kind === "worker";
-  return [{
-    id: "lane", name, kind, bad, start: 0, took: 0,
-    to: isWorker ? { is: "worker", name } : { is: "provider", name: host },
-    lane: <BeatLine bad={isWorker} beats={bars.map((bar) => bar && bar.n / most)} wrong={isWorker ? undefined : bars.map((bar) => bar !== null && bar.bad * 2 > bar.n)} />,
-    note: isWorker ? "silent" : bad ? say.share(share) : undefined,
-    figure: isWorker ? say.since(since, now) : bad ? "refused" : "works now",
-  }];
-}
-
-/** Every try on one clock, and the one that is planned. `few`: only the last ones, and nobody else, for a rail. */
-export function TriesLine({ run, few, picked, onPick }: { run?: RunFile; few?: number; picked?: string; onPick?: (trace: string) => void }) {
-  const label = few ? "Last tries" : "Tries";
-  if (!run?.clock) return run ? null : <Timeline waiting label={label} />;
-  const { tries, clock: { from, to }, now } = run;
-  const [last, next] = [tries.at(-1)!, nextOf(run)];
-  const shown = few ? tries.slice(-few) : tries;
-  const steps = shown.map((one): TimelineStep => {
-    const held = one === last && !one.ended && run.state !== "RUNNING";
-    const took = (one.ended || now) - one.start;
-    return { id: idOf(one), name: nameOf(run, one), by: few ? undefined : one.worker, start: one.start - from, took, bad: one.failed || held, note: held ? "silent" : one.failed ? answerOf(run, one) : undefined, figure: one.ended ? say.length(took) : say.since(one.start, now) };
-  });
-  if (next) steps.push({ id: "next", name: run.putOff && isPutOff(last) ? "Next" : `Try ${last.n + 1}`, planned: true, start: next - from, took: 0, figure: next - now < 60 * MINUTE ? say.ahead(next, now) : say.at(next) });
-  const [first, end] = to - from < 5 * MINUTE ? [say.clock(from, "second"), say.clock(to, "second")] : [say.at(from), say.at(to)];
+const attemptOf = (run: RunFile, one: Try): Attempt => {
+  const isOpen = !one.ended && run.state !== "RUNNING";
+  return { id: idOf(one), name: nameOf(run, one), at: one.start, took: (one.ended || run.now) - one.start, bad: one.failed, open: isOpen, note: isOpen ? "silent" : one.failed ? answerOf(run, one) : undefined };
+};
+/** Its tries, and the one that is planned. `few`: only the last ones, for a rail. */
+export function Tried({ run, few, picked, onPick }: { run?: RunFile; few?: number; picked?: string; onPick?: (trace: string) => void }) {
+  if (!run) return <Attempts waiting label="Tries" />;
+  const tries = run.putOff ? run.tries.filter((one) => !isPutOff(one)) : run.tries;
+  const [last, at] = [tries.at(-1), nextOf(run)];
+  if (!last) return null;
+  const isRead = onPick && tries.length > 1;
   return (
-    <Timeline
-      label={label}
-      steps={few ? steps : [...steps, ...laneOf(run)]}
-      whole={to - from}
+    <Attempts
+      label="Tries"
+      tries={(few ? tries.slice(-few) : tries).map((one) => attemptOf(run, one))}
+      next={at ? { name: `Try ${last.n + 1}`, at } : undefined}
+      now={run.now}
       format={say.length}
-      hours={{ from: first, to: next || last.ended ? end : "Now", ...(next > 0 && { now: { at: now - from } }) }}
-      picked={onPick && tries.length > 1 ? idOf(shown.findLast(({ trace }) => trace === picked) ?? last) : undefined}
-      onPick={onPick && tries.length > 1 ? (id) => onPick(id.split(" ")[0]!) : undefined}
+      picked={isRead ? idOf(tries.findLast(({ trace }) => trace === picked) ?? last) : undefined}
+      onPick={isRead ? (id) => onPick(id.split(" ")[0]!) : undefined}
     />
   );
 }
 
+/** One try that its worker took and never ended says nothing: what does is the worker, up to where it stopped. */
+const stoppedIn = (run?: RunFile) => (run?.held && run.tries.length === 1 && run.lane?.kind === "worker" && run.clock ? { ...run.lane, clock: run.clock } : null);
 export function TriesBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (trace: string) => void }) {
-  const [all, setAll] = useState(false);
-  if (run && !run.clock) return null;
+  const { isStopped } = usePlan("tries of a run", run && { isStopped: stoppedIn(run) !== null }, { isStopped: false });
+  if (isStopped) return <Stopped run={run} />;
+  const tries = run?.tries.filter((one) => !run.putOff || !isPutOff(one));
+  if (run && (!run.clock || !tries!.length)) return null;
+  const took = (tries ?? []).flatMap(({ start, ended }) => (ended ? [ended - start] : []));
   const { of = 0 } = run ?? {};
-  const tries = run?.putOff ? run.tries.filter((one) => !isPutOff(one)) : (run?.tries ?? []);
-  if (run && !tries.length) return null;
-  const many = tries.length > FEW;
+  const [least, most] = [say.length(Math.min(...took)), say.length(Math.max(...took))];
   return (
-    <Block kind="run" title="Tries" meta={run && (of ? `${say.count(tries.length)} of ${say.count(Math.max(of, tries.length))}` : say.count(tries.length))} actions={many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
-      <TriesLine run={run && { ...run, tries: many && !all ? tries.slice(-FEW) : tries }} picked={picked} onPick={onPick} />
+    <Block kind="clock" title="Tries" meta={tries && (of ? `${say.count(tries.length)} of ${say.count(Math.max(of, tries.length))}` : say.count(tries.length))} actions={took.length > 1 && <span>{least === most ? least : `${least} to ${most}`}</span>}>
+      <Tried run={run} picked={picked} onPick={onPick} />
     </Block>
   );
 }
+function Stopped({ run }: { run?: RunFile }) {
+  const lane = stoppedIn(run);
+  if (!lane) return <Block kind="worker" title={<Hole w={72} />}><Sketch height={SIGNS} /></Block>;
+  const { name, bars, since, clock: { from, to } } = lane;
+  const most = Math.max(1, ...bars.map((bar) => bar?.n ?? 0));
+  return (
+    <Block kind="worker" tone="bad" title={name} link={<Go {...toOf({ is: "worker", name })} />} meta="silent" actions={<span><Amount>{say.since(since, run!.now)}</Amount></span>}>
+      <Sketch of={{ is: "signs", values: bars.map((bar) => bar && bar.n / most), gone: true }} axis={{ start: from, step: (to - from) / bars.length, isNow: true, format: String }} height={SIGNS} />
+    </Block>
+  );
+}
+const SIGNS = 164;
 
 const MADE: Record<RunStep["kind"], { kind: Kind; as?: TimelineStep["as"] }> = { service: { kind: "service" }, database: { kind: "database", as: "database" }, provider: { kind: "provider", as: "provider" }, cache: { kind: "cache", as: "cache" }, queue: { kind: "queue", as: "queue" } };
 /** What one try did, on its own time. A try that never ended is drawn on the time it usually takes. */
@@ -85,7 +80,7 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   const [found, one] = [run?.steps[trace], run?.tries.find((each) => each.trace === trace)];
   if (run && (!found || !one)) return null;
   const open = one && <ButtonLink render={<Go {...toOf({ is: "trace", id: trace })} />}>Open trace</ButtonLink>;
-  if (!run || !found || !one) return <Block kind="steps" title={title ?? "Steps"}><Timeline waiting label="Steps" /></Block>;
+  if (!run || !found || !one) return <Block kind="traces" title={title ?? <Hole w={96} />}><Timeline waiting ruled label="Steps" /></Block>;
   const { steps, more, ended, lasted } = found;
   const silent = !ended && run.state !== "RUNNING";
   const reached = Math.max(0, ...steps.map((step) => step.start + step.duration));
@@ -97,8 +92,8 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   }));
   if (silent) lanes.push({ id: "silent", name: "Silent", kind: "worker", bad: true, start: reached, took: whole - reached, figure: say.since(one.start + reached, run.now) });
   return (
-    <Block kind="steps" title={title ?? "Steps"} meta={title || run.tries.length < 2 ? undefined : run.putOff && isPutOff(one) ? endedAt(one.start) : `try ${one.n}`} actions={open}>
-      <Timeline label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} hours={{ from: say.clock(one.start, "second"), to: ended ? say.length(lasted) : silent ? `usually ${say.length(run.usual.took)}` : "Now" }} />
+    <Block kind="traces" title={title ?? endedAt(one.start)} meta={title ? undefined : [ended ? say.length(lasted) : "", one.worker, silent && run.usual.took ? `usually ${say.length(run.usual.took)}` : ""].filter(Boolean).join(", ")} actions={open}>
+      <Timeline ruled label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} />
     </Block>
   );
 }
@@ -155,14 +150,14 @@ const linesOf = (dated: boolean): Columns<Log> => [
   log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
 ];
 const [LINES, DATED] = [linesOf(false), linesOf(true)];
-export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string) => void }) {
+export function LogsBlock({ run, fills, onOpen }: { run?: RunFile; /** It ends its column. */ fills?: boolean; onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const logs = run?.logs;
   if (logs && !logs.length) return null;
   const many = logs !== undefined && logs.length > FEW;
   const shown = many && !all ? logs.slice(-FEW) : logs;
   return (
-    <Block kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
+    <Block fills={fills} kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
       <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} isBad={({ level }) => level === "error" || (level === "warn" && "warn")} onOpen={onOpen} empty="No log" />
     </Block>
   );
@@ -171,11 +166,19 @@ export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string)
 /** Its neighbours in the queue: those behind it while it has the slot, those that wait to be tried again as it does, or those before it while it waits for its turn. */
 export const othersOf = (run: RunFile) => (!run.others.length ? "" : run.state === "HELD" ? "behind" : run.tries.length ? "also" : "before");
 const OTHERS = { behind: "Behind it", also: "Also waiting", before: "Before it" };
+type Other = RunFile["others"][number];
+const other = columnsOf<Other>();
+const othersIn = (now: number): Columns<Other> => [
+  other.accessor((one) => one.about || one.id, { id: "run", header: "Run", enableSorting: false, cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(96px, 0.8fr)", waits: "name" } }),
+  other.accessor("customer", { header: "Customer", enableSorting: false, cell: (cell) => <span className={css.how}>{cell.getValue()}</span>, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
+  other.accessor("since", { header: "Age", enableSorting: false, cell: (cell) => <Amount>{say.since(cell.getValue(), now)}</Amount>, meta: { width: "104px", align: "end" } }),
+];
 export function OthersBlock({ run, as }: { run?: RunFile; as: keyof typeof OTHERS }) {
+  const open = useOpen();
   if (run && !run.others.length) return null;
   return (
     <Block kind="queue" title={OTHERS[as]} meta={run && as !== "before" ? say.count(run.waiting) : undefined} actions={run && <ButtonLink render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open queue</ButtonLink>}>
-      <Lines label="Its neighbours" waiting={!run}>{run?.others.map((one, nth) => <Line key={one.id} nth={nth} to={{ is: "run", id: one.id }} name={<Ident>{one.about || one.id}</Ident>} note={one.customer} figure={say.since(one.since, run.now)} />)}</Lines>
+      <Table low fit label="Its neighbours" columns={othersIn(run?.now ?? 0)} rows={run?.others} rowId={({ id }) => id} onOpen={(id) => open({ is: "run", id })} empty="" />
     </Block>
   );
 }
