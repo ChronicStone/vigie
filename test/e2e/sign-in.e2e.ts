@@ -102,7 +102,7 @@ test("a wrong password says so, a right one opens, and who signs out leaves no n
     localStorage.setItem("vigie-last", JSON.stringify({ "chart names revenue": ["Maison Verdier"] }));
   });
   await page.reload();
-  await page.getByRole("button", { name: /settings and theme$/i }).click();
+  await page.getByRole("button", { name: /account and theme$/i }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await page.getByLabel("Password").waitFor();
