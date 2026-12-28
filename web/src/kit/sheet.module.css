@@ -146,6 +146,8 @@
 .footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); padding: 0 var(--k-edge) 16px; }
 /* Nothing but buttons. */
 .head + .footer { padding-top: 16px; }
+/* After a list its last line is the line above. */
+[data-piece="table"] + .footer:not([data-ruled]) { padding-block: 12px; }
 .footer[data-ruled] { margin-top: auto; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
 /* Its line lies on that of the last row that is seen. */
 .block[data-fills="window"] > [data-piece="table"] + .footer[data-ruled] { margin-top: -1px; }
@@ -260,6 +262,11 @@
   .block[data-under] > .head { flex-wrap: wrap; row-gap: 0; align-content: center; height: auto; min-height: var(--k-block-head); padding: 8px var(--k-edge) 8px calc(var(--k-edge) + 24px); }
   .block[data-under] > .head > svg:first-child { margin-left: -24px; }
   .block[data-under] > .head > .aside:empty { display: none; }
+  /* Its name has the first line whole, and its button stands beside what is said of it: never alone on a line. */
+  .block[data-under] > .head:has(> .meta ~ .actions) { padding: 8px var(--k-around) 8px calc(var(--k-edge) + 24px); }
+  .block[data-under] > .head:has(> .meta ~ .actions) > .aside:empty { display: block; order: 1; flex: 1 0 100%; }
+  .block[data-under] > .head:has(> .actions) > .meta { order: 2; flex: 1 1 0; }
+  .block[data-under] > .head > .meta ~ .actions { order: 2; }
   /* Tabs slide under the finger instead, and a search has the line under them. */
   .head:has(> [role="tablist"]) { padding-block: 0; }
   .head:has(> [role="tablist"]):not(:has(input)) { flex-wrap: nowrap; height: var(--k-block-head); }

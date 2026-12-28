@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { CustomerFile, Did } from "@server/api/customer.ts";
 import { customerStoryFn } from "@web/fns/customers.ts";
 import { useScoped } from "@web/lib/api.ts";
@@ -13,25 +13,32 @@ const KIND: Record<Did["kind"], Kind> = { person: "person", service: "service", 
 /** To the second today, since that is what tells one line from the next. */
 const momentOf = ({ at }: Did) => (say.day(at) === say.day(Date.now()) ? say.clock(at, "second") : say.at(at, "full"));
 const did = columnsOf<Did>();
-/** What it was for, or what it was refused with, is beside it: it takes the room its name leaves. On a phone it is under it, after the time. */
+const endOf = ({ end, bad }: Did) => end && <State tone={bad ? "bad" : end === "Worked" ? "good" : "quiet"}>{end}</State>;
+/** What it was for, or what it was refused with, is beside it: it takes the room its name leaves. On a phone it is under it, after how it ended and the time. */
 const didFor = (narrow: boolean): Columns<Did> => [
   ...(narrow ? [] : [did.accessor("at", { header: "When", enableSorting: false, cell: ({ row: { original } }) => <Read>{momentOf(original)}</Read>, meta: { width: "132px", waits: "word" } })]),
   did.accessor("says", { header: "What", enableSorting: false, cell: ({ row: { original: one } }) => { const what = <Named kind={KIND[one.kind]} bad={one.bad}>{one.kind === "mail" && !one.says.includes(" ") ? <Ident>{one.says}</Ident> : one.says}</Named>; return narrow || !one.note ? what : <span className={css.pair}>{what}<span><Read>{one.note}</Read></span></span>; }, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  ...(narrow ? [did.accessor("note", { header: "Said", enableSorting: false, cell: ({ row: { original: one } }) => [momentOf(one), one.note].filter(Boolean).join(", "), meta: { phone: "under", waits: "word" } })] : []),
-  did.accessor("end", { header: "Ended", enableSorting: false, cell: ({ row: { original: { end, bad } } }) => end && <State tone={bad ? "bad" : end === "Worked" ? "good" : "quiet"}>{end}</State>, meta: { width: "92px", phone: "92px" } }),
-  did.accessor("took", { header: "Took", enableSorting: false, cell: ({ row: { original: { kind, took } } }) => (took === null ? "" : kind === "person" ? say.length(Math.max(60_000, took)) : say.length(took)), meta: { width: "88px", align: "end", phone: false } }),
+  ...(narrow ? [did.accessor("note", { header: "Said", enableSorting: false, cell: ({ row: { original: one } }) => <span className={css.pair}>{endOf(one)}<span>{[momentOf(one), one.note].filter(Boolean).join(", ")}</span></span>, meta: { phone: "under", waits: "word" } })] : [
+    did.accessor("end", { header: "Ended", enableSorting: false, cell: ({ row: { original } }) => endOf(original), meta: { width: "92px" } }),
+    did.accessor("took", { header: "Took", enableSorting: false, cell: ({ row: { original: { kind, took } } }) => (took === null ? "" : kind === "person" ? say.length(Math.max(60_000, took)) : say.length(took)), meta: { width: "88px", align: "end" } }),
+  ]),
 ];
 const PAGE = 200;
+/** On a phone the blocks after it are under it: they are never two hundred rows away. */
+const FIRST = 20;
 
 /** All they did, and all that was done for them. `wrong`: something of it is trouble. */
 export function StoryBlock({ of, id, wrong, only, most = PAGE, onOnly, onMore }: { of: "accounts" | "people"; id: string; wrong: boolean; only: boolean; most?: number; onOnly: (only: boolean) => void; onMore: (most: number) => void }) {
   const [go, narrow] = [useGo(), useNarrow()];
   const story = useScoped(customerStoryFn, { of, id, ...(only && { only: "trouble" as const }), most });
-  const rows = story.data?.rows;
+  const [turns, setTurns] = useState(1);
+  const all = story.data?.rows;
+  const rows = narrow ? all?.slice(0, turns * FIRST) : all;
+  const isLast = rows?.length === all?.length;
   const columns = useMemo(() => didFor(narrow), [narrow]);
   const open = (row: string) => { const to = rows?.find((one) => one.id === row)?.to; if (to) go(to); };
   return (
-    <Block kind="logs" title="Story" tabs={wrong ? <Tabs label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} tabs={[{ value: "all", label: "Story" }, { value: "trouble", label: "Trouble" }]} /> : undefined} footer={story.data?.more && <Button onClick={() => onMore(most + PAGE)}>Show more</Button>}>
+    <Block kind="logs" title="Story" tabs={wrong ? <Tabs label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} tabs={[{ value: "all", label: "Story" }, { value: "trouble", label: "Trouble" }]} /> : undefined} footer={(!isLast || story.data?.more) && <Button onClick={() => { setTurns(turns + 1); if (isLast) onMore(most + PAGE); }}>Show more</Button>}>
       <Table label={only ? "Their trouble" : "Their story"} of={story} fit columns={columns} rows={rows} rowId={(row) => row.id} onOpen={open} empty={only ? "Nothing went wrong in this period" : "Nothing in this period"} />
     </Block>
   );
@@ -58,7 +65,7 @@ const KEYS: Columns<Key> = [
 ];
 type Met = CustomerFile["issues"][number];
 const met = columnsOf<Met>();
-const MET: Columns<Met> = [met.accessor("title", { header: "Issue", meta: { width: "minmax(0, 1fr)" } }), met.accessor("last", { header: "Last", cell: (cell) => agoOf(cell.getValue()), meta: { width: "110px", align: "end" } })];
+const MET: Columns<Met> = [met.accessor("title", { header: "Issue", meta: { width: "minmax(0, 1fr)" } }), met.accessor("last", { header: "Last", cell: (cell) => agoOf(cell.getValue()), meta: { width: "110px", phone: "84px", align: "end" } })];
 
 /** Which of the blocks about them there are. */
 export type FactsPlan = { account: string[]; people: boolean; keys: boolean; spent: boolean; same: boolean; issues: boolean };

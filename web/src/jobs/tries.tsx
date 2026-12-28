@@ -85,7 +85,7 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   const { said } = usePlan("steps of a run", found && one && { said: meta.length }, { said: 8 });
   if (run && (!found || !one)) return null;
   const open = one && <ButtonLink render={<Go {...toOf({ is: "trace", id: trace })} />}>Open trace</ButtonLink>;
-  if (!run || !found || !one) return <Block kind="traces" title={title ?? <Hole w={64} />} meta={!title && said > 0 && <Hole w={Math.round(said * LETTER)} />} actions={<Hole w={96} as="control" />}><Timeline waiting ruled label="Steps" /></Block>;
+  if (!run || !found || !one) return <Block kind="traces" title={title ?? <Hole w={64} />} meta={!title && said > 0 && <Hole w={Math.round(said * LETTER)} />} under actions={<Hole w={96} as="control" />}><Timeline waiting ruled label="Steps" /></Block>;
   const { steps, more, ended, lasted } = found;
   const reached = Math.max(0, ...steps.map((step) => step.start + step.duration));
   const whole = (ended ? lasted : Math.max(reached * 1.1, run.usual.took)) || 1;
@@ -96,7 +96,7 @@ export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string
   }));
   if (silent) lanes.push({ id: "silent", name: "Silent", kind: "worker", bad: true, start: reached, took: whole - reached, figure: say.since(one.start + reached, run.now) });
   return (
-    <Block kind="traces" title={title ?? endedAt(one.start)} meta={meta || undefined} actions={open}>
+    <Block kind="traces" title={title ?? endedAt(one.start)} meta={meta || undefined} under actions={open}>
       <Timeline ruled label="Steps" steps={lanes} whole={whole} format={say.length} more={more > 0 ? `${say.count(more)} shorter` : undefined} />
     </Block>
   );
@@ -171,8 +171,8 @@ const OTHERS = { behind: "Behind it", also: "Also waiting", before: "Before it" 
 type Other = RunFile["others"][number];
 const other = columnsOf<Other>();
 const othersIn = (now: number): Columns<Other> => [
-  other.accessor((one) => one.about || one.id, { id: "run", header: "Run", enableSorting: false, cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(96px, 0.8fr)", waits: "name" } }),
-  other.accessor("customer", { header: "Customer", enableSorting: false, cell: (cell) => <span className={css.how}>{cell.getValue()}</span>, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
+  other.accessor((one) => one.about || one.id, { id: "run", header: "Run", enableSorting: false, cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(96px, 0.8fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
+  other.accessor("customer", { header: "Customer", enableSorting: false, cell: (cell) => <span className={css.how}>{cell.getValue()}</span>, meta: { width: "minmax(0, 1fr)", phone: "under", waits: "name" } }),
   other.accessor("since", { header: "Age", enableSorting: false, cell: (cell) => <Amount>{say.since(cell.getValue(), now)}</Amount>, meta: { width: "104px", align: "end" } }),
 ];
 export function OthersBlock({ run, as }: { run?: RunFile; as: keyof typeof OTHERS }) {

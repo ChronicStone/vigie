@@ -162,11 +162,11 @@ const call = columnsOf<Call>();
 type Listed = { route: RoutePage | undefined; about: About; plan: Plan };
 /** To the minute today, and the day before that. */
 const callsOf = (about: About): Columns<Call> => [
-  call.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), "short"), meta: { width: "88px", waits: "word", quiet: true } }),
+  call.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), "short"), meta: { width: "88px", phone: "68px", waits: "word", quiet: true } }),
   call.accessor("customer", { header: "Customer", enableSorting: false, meta: { width: "minmax(120px, 1fr)", waits: "word" } }),
   about === "queries"
     ? call.accessor("queries", { header: "Queries", enableSorting: false, cell: (cell) => <strong>{count(cell.getValue())}</strong>, meta: { width: "88px", align: "end" } })
-    : call.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "96px", align: "end" } }),
+    : call.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "96px", phone: "92px", align: "end" } }),
 ];
 /** Beside the chart, the requests of the chosen figure: as many as leave room for what stands around them. */
 function Calls({ route, about, plan }: Listed) {

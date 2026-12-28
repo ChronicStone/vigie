@@ -33,12 +33,13 @@
 .track > i { --drawn: color-mix(in srgb, light-dark(color-mix(in srgb, var(--hue), var(--k-lit) 14%), var(--hue)) var(--full, 100%), var(--k-ground)); }
 .track [data-look="longest"] { --drawn: var(--k-lit); }
 .track [data-look="bad"] { --drawn: var(--k-bad); }
-.track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; padding: 0 8px; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: var(--k-ground); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
+.track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: var(--k-ground); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
 .track > i > s { width: 0; height: 24px; }
 /* A unit steps back into its bar, as it does into the ground elsewhere. On a colour of a light page there is no room to: it is only thinner. */
-.track > i > b { --k-unit: color-mix(in srgb, currentColor 76%, var(--drawn)); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+/* The room is that of the words: a bar without any is as short as what it took. */
+.track > i > b { padding: 0 8px; --k-unit: color-mix(in srgb, currentColor 76%, var(--drawn)); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
 .track > i:not([data-look="longest"]) > b { --k-unit: light-dark(currentColor, color-mix(in srgb, currentColor 76%, var(--drawn))); }
-.track > i > em { flex: 1 0 auto; margin-right: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
+.track > i > em { flex: 1 0 auto; padding-left: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
 /* On a colour a name has one ink, that of the words beside it. */
 .track > i > em [data-ink][data-ink] { color: inherit; }
 /* The grey of the code is too near the ground for its words. */

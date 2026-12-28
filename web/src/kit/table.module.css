@@ -81,6 +81,8 @@
 /* What stands under a name is quieter than it. A state keeps its colour, code its own. */
 .row > .cell:is([data-under="under"], [data-under="below"]), .row:not([aria-selected="true"]) > .cell:is([data-under="under"], [data-under="below"]) :is(b, strong) { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
 .cell[data-under="over"] { grid-row: 1; }
+/* A figure too begins where the name over it does. */
+.cell[data-under="under"] { text-align: start; }
 .head .cell[data-under] { display: none; }
 /* The last of the first line stands on the edge as well. */
 .cell:has(+ .cell[data-under]:last-child) { padding-right: var(--k-edge); }

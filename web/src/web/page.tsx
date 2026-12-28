@@ -113,8 +113,8 @@ export function SeenOn({ page, about, waiting, over }: { page: OnePage | undefin
   const most = Math.max(1, ...(page?.visitors ?? []).map(({ n }) => n));
   const columns = useMemo((): Columns<Visitor> => [
     device.accessor("name", { header: "Device", enableSorting: false, cell: (cell) => upper(cell.getValue()), meta: { width: "minmax(80px, 1fr)" } }),
-    device.accessor("n", { header: "Views", enableSorting: false, cell: ({ row: { original: { n, part } } }) => <Compared share={part}>{count(n)}</Compared>, meta: { width: "minmax(120px, 160px)", align: "end", waits: "compared" } }),
-    ...(about === "views" ? [] : [device.accessor((one) => (about === "errors" ? one.failed / one.n : (one[about] ?? 0)), { id: "about", header: NAMES[about], enableSorting: false, cell: ({ row: { original: one } }) => { const said = about === "errors" ? failedOf(one.failed / one.n) : saidOf(about, one[about]); return isBadIn(page, about, one) ? <Amount bad>{said}</Amount> : said; }, meta: { width: "120px", align: "end" as const } })]),
+    device.accessor("n", { header: "Views", enableSorting: false, cell: ({ row: { original: { n, part } } }) => <Compared share={part}>{count(n)}</Compared>, meta: { width: "minmax(120px, 160px)", phone: "132px", align: "end", waits: "compared" } }),
+    ...(about === "views" ? [] : [device.accessor((one) => (about === "errors" ? one.failed / one.n : (one[about] ?? 0)), { id: "about", header: NAMES[about], enableSorting: false, cell: ({ row: { original: one } }) => { const said = about === "errors" ? failedOf(one.failed / one.n) : saidOf(about, one[about]); return isBadIn(page, about, one) ? <Amount bad>{said}</Amount> : said; }, meta: { width: "120px", phone: "104px", align: "end" as const } })]),
   ], [about, page]);
   return (
     <Block kind="person" title="Seen on" meta={over} actions={page ? <ButtonLink render={<Go to="/web/visits" search={{ only: { page: page.page } }} />}>Visits</ButtonLink> : <Hole w={56} as="control" />}>
