@@ -20,7 +20,7 @@ import { atOnce, causeOf, diffOf } from "./reading.ts";
 const LOGS = 12;
 type Plan = { tag: boolean; proof: Shown; cause: string[]; sql: number; logs: number; fields: string[] };
 const FIRST: Plan = { tag: false, proof: "standing", cause: [], sql: 0, logs: 0, fields: ["http.request.method", "url.full", "server.address"] };
-const linkTo = (of: Subject, words: string) => <ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>{words}</ButtonLink>;
+const linkTo = (of: Subject, words: string) => <ButtonLink render={<Go {...toOf(of)} />}>{words}</ButtonLink>;
 
 /** Everything about one step: how long against usual, the drawing that proves it, then what to fix it with. */
 export function StepRail({ trace, step, onSelect, onClose }: { trace: TracePage; step: Step; onSelect: (id: string) => void; /** Left out on a phone, where the drawer has its own. */ onClose?: () => void }) {
@@ -69,7 +69,7 @@ export function StepRail({ trace, step, onSelect, onClose }: { trace: TracePage;
         answer: answer && <Block kind="provider" title="Answer" actions={<CopyButton kind="quiet" text={answer} />}><Code lang="json">{pretty(answer)}</Code></Block>,
         logs: logs.length > 0 && <TraceLogs trace={trace} logs={logs} />,
         source: step.file && source && (
-          <Block kind="file" title={<Ident>{`${step.file.path}:${step.file.line}`}</Ident>} actions={source.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
+          <Block kind="file" title={<Ident>{`${step.file.path}:${step.file.line}`}</Ident>} actions={source.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
             <Code lang="ts" from={source.lines[0]?.n} hit={step.bad || step.calls.length ? source.line : undefined}>{source.lines.map(({ text }) => text).join("\n")}</Code>
           </Block>
         ),
@@ -110,7 +110,7 @@ const pretty = (text: string) => { try { return JSON.stringify(JSON.parse(text),
 
 export function TraceLogs({ trace, logs }: { trace: TracePage; logs: TracePage["logs"] }) {
   return (
-    <Block kind="logs" title="Logs" meta={say.count(trace.logs.length)} actions={<ButtonLink kind="quiet" render={<Go to="/logs" search={{ q: `trace:${trace.id}`, from: Math.floor(trace.from) - 60_000, to: Math.ceil(trace.from + trace.lasted) + 60_000 }} />}>Open in logs</ButtonLink>}>
+    <Block kind="logs" title="Logs" meta={say.count(trace.logs.length)} actions={<ButtonLink render={<Go to="/logs" search={{ q: `trace:${trace.id}`, from: Math.floor(trace.from) - 60_000, to: Math.ceil(trace.from + trace.lasted) + 60_000 }} />}>Open in logs</ButtonLink>}>
       <LogLines lines={logs} trace={trace.id} />
     </Block>
   );

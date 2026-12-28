@@ -24,8 +24,8 @@ export function Chosen({ tiles, onCopy, onRemove, ...rest }: Omit<Setting, "tile
       <header>
         <PixelIcon kind={alone ? kindOf(tile) : "boards"} head />
         {alone ? <Name key={tile.id} tile={tile} onDo={rest.onDo} /> : <h2>{tiles.length} charts</h2>}
-        <Button kind="act" onClick={onCopy}>Copy</Button>
-        <Button kind="act" onClick={onRemove}>Remove</Button>
+        <Button onClick={onCopy}>Copy</Button>
+        <Button onClick={onRemove}>Remove</Button>
       </header>
       {alone && <Settings key={tile.id} tile={tile} {...rest} />}
     </section>

@@ -141,7 +141,7 @@ function SignedIn({ sessions, plan }: { sessions: You["sessions"] | undefined; p
   const session = sessions?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); end.reset(); };
   return (
-    <Part title="Signed in" act={plan.sessions > 1 && <Button kind="act" working={others.working} onClick={() => sessions && others.run(undefined as never)}>Sign out the others</Button>}>
+    <Part title="Signed in" act={plan.sessions > 1 && <Button working={others.working} onClick={() => sessions && others.run(undefined as never)}>Sign out the others</Button>}>
       <Card>{!rows ? <ToCome n={plan.sessions} mark={icon("browser")} side={48} /> : rows.map(({ id, userAgent, isThis, seen: at }) => { const [browser, system] = browserOf(userAgent).split(", "); return <Opens key={id} mark={icon("browser")} name={browser} side={system} state={isThis ? "This one" : seen(Date.parse(at))} onOpen={() => setOpened(id)} />; })}</Card>
       {others.wrong && <p className={form.refused} role="alert">{others.wrong}</p>}
       {session && (
@@ -157,7 +157,7 @@ function Agents({ agents, plan }: { agents: You["agents"] | undefined; plan: Pla
   const [opened, setOpened] = useState<string | null>(null);
   const agent = agents?.find(({ id }) => id === opened);
   return (
-    <Part title="Agents" act={<ButtonLink kind="act" render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>}>
+    <Part title="Agents" act={<ButtonLink render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>}>
       {!agents ? <CardToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : agents.length ? <Card>{agents.map((one) => <Opens key={one.id} mark={icon("agent")} name={nameOf(one)} side={mayOf(one)} state={`${left(one.expires)} left`} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>No agent acts for you</Nothing>}
       {agent && <AgentDialog agent={agent} onClose={() => setOpened(null)} />}
     </Part>

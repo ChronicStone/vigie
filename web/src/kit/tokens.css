@@ -153,13 +153,14 @@
   /* Code, statements, paths, ids, and the names of jobs. The name of a service or of a person is a name: it is not in mono. */
   --k-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  /* key: a key, a face. caption: heads of columns, axes, tags. small: times, code. body: everything. title: the thing a page is about. name: a page with one thing on it. figure: how much. */
+  /* key: a key, a face. caption: heads of columns, axes, tags. small: times, code. body: everything. title: a dialog. object: the thing a page is about. name: a page with one thing on it. figure: how much. */
   --k-text-key: 11px;
   --k-text-caption: 12px; --k-lead-caption: 16px;
   --k-text-small: 13px;
   --k-text-body: 14px;
   --k-lead: 20px;
   --k-text-title: 16px;
+  --k-text-object: 18px;
   --k-text-name: 22px; --k-lead-name: 26px; --k-track-name: -0.01em;
   --k-text-figure: 26px; --k-lead-figure: 30px; --k-track-figure: -0.01em;
   --k-track-code: -0.01em;
@@ -172,10 +173,10 @@
   --k-weight-strong: 500;
   --k-weight-name: 600;
 
-  /* Heights, by place. A header or a tool bar gives its controls the smaller one: 30 in 48, 9 px on three sides. */
+  /* Heights, by place. A header has the line under it in its height, and gives its controls the smaller one: 30 in 48, the same room on three sides. */
   --k-bar: 56px;
-  --k-object: 56px;
-  --k-block-head: 48px;
+  --k-object: 57px;
+  --k-block-head: 49px;
   --k-row-head: 34px;
   --k-row: 40px;
   /* Holds a drawing. */
@@ -193,17 +194,16 @@
   --k-tag: 20px;
   --k-key: 20px;
   --k-mark: 8px;
-  /* Under the tab that is on. The only thick line there is. */
-  --k-rule: 2px;
 
   /* Widths. */
   --k-side: 220px;
   --k-side-icons: 60px;
   --k-rail: 440px;
 
-  /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. */
+  /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;
   --k-between: 12px;
+  --k-around: 9px;
   --k-cell: 12px;
   --k-gap: 8px;
   --k-pad: 16px;
@@ -281,25 +281,22 @@
   --k-event: light-dark(#9499a6, #525560);
   /* The line of the time before. */
   --k-compare: light-dark(#747781, #a3a5ad);
-  --k-chart-line: 1.5px;
+  --k-chart-line: 2px;
   /* Under a count, flat. Under a level, fading to nothing at the baseline. */
-  --k-chart-area: 0.28;
-  --k-chart-shade: 0.24;
   /* Of a bar that is neither the first nor in trouble. */
-  --k-chart-solid: 100%;
   --k-step-area: 0.2;
   --k-chart-dim: 0.16;
 }
 
 [data-kit="dark"] { color-scheme: dark; }
-[data-kit="light"] { color-scheme: light; --k-chart-area: 0.16; --k-step-area: 0.3; }
+[data-kit="light"] { color-scheme: light; --k-step-area: 0.3; }
 
 /* A finger needs room, and iOS zooms into a field whose text is under 16. */
 @media (pointer: coarse), (max-width: 600px) {
   [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
-@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-edge: 14px; --k-cell: 8px; } }
+@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-edge: 14px; --k-between: 8px; --k-around: 6px; --k-cell: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
   [data-kit] { --k-release: 0ms; --k-appear: 0ms; --k-arrive: 0ms; }

@@ -91,7 +91,7 @@ export function Broken({ nth, one, plan, now, short = false }: { /** Which of th
     <Block
       kind={shapeOf(subject)} tone={now && (one.failing || one.queries) ? "bad" : undefined} title={one.kind === "provider" ? one.label : <Ident>{titleOf(one)}</Ident>} link={<Go {...toOf(subject)} />}
       tag={one.failing && one.queries && !short ? <Tag tone={now ? "bad" : "quiet"}>{`${count(one.after.queries)} queries`}</Tag> : undefined} meta={short ? undefined : cause?.head} under
-      actions={<ButtonLink kind="quiet" render={<Go {...toOf(opens.of)} />}>{opens.says}</ButtonLink>}
+      actions={<ButtonLink render={<Go {...toOf(opens.of)} />}>{opens.says}</ButtonLink>}
     >
       <Sides place={place} isShort={short} cause={cause?.drawn}><Measure value={value} label={label} aside={was ? `was ${was}` : "new with it"} />{!short && <StepArea values={one.series} height={88} />}</Sides>
     </Block>
@@ -163,5 +163,5 @@ export function factsOf({ version, commit, commitUrl, branch, services, previous
 export function MadeBy({ page, waiting }: { page: ReleasePage | undefined; /** The names of what it says. */ waiting: readonly string[] }) {
   if (!page) return <Block kind="person" title={<Hole w={88} />}><Pairs waiting={waiting} /></Block>;
   const { by, url, source } = page;
-  return <Block kind={by ? "person" : "release"} title={by || "Release"} actions={url && <ButtonLink kind="quiet" render={<a href={url} target="_blank" rel="noreferrer" />}>{source || "Build"}</ButtonLink>}><Pairs rows={factsOf(page)} /></Block>;
+  return <Block kind={by ? "person" : "release"} title={by || "Release"} actions={url && <ButtonLink render={<a href={url} target="_blank" rel="noreferrer" />}>{source || "Build"}</ButtonLink>}><Pairs rows={factsOf(page)} /></Block>;
 }

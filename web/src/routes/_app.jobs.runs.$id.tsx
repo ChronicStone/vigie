@@ -92,7 +92,7 @@ function File({ id, run }: { id: string; run?: RunFile }) {
         }}
         rail={{
           source: plan.source > 0 && (
-            <Block kind="file" tone={bad} title={source ? <Ident>{`${source.path}:${source.line}`}</Ident> : <Hole w={160} />} actions={source?.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
+            <Block kind="file" tone={bad} title={source ? <Ident>{`${source.path}:${source.line}`}</Ident> : <Hole w={160} />} actions={source?.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
               {source ? <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code> : <Code lang="ts" waiting={plan.source} />}
             </Block>
           ),

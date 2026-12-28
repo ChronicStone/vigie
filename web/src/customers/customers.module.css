@@ -3,15 +3,12 @@
 .presence path { stroke: var(--k-line); vector-effect: non-scaling-stroke; }
 .presence rect { fill: var(--k-blue-dim); }
 .presence rect[data-bad] { fill: var(--k-bad); }
-/* What the list is cut into, and the plan they are on. */
-.cut { display: flex; flex: none; align-items: center; padding-right: 8px; border-bottom: 1px solid var(--k-line); }
-.cut > :first-child { flex: 1; border-bottom: 0; }
 /* A name and what is said beside it. The name may be cut in its middle, what is beside it never is. */
 .pair { display: flex; gap: var(--k-beside); min-width: 0; }
 .pair > :first-child { min-width: 0; }
 .pair > :last-child { flex: none; color: var(--k-muted); }
 /* What they are worth is no trouble. */
-.calm { --c: var(--k-data-1); --fill: var(--k-blue); }
+.calm { --c: var(--k-blue); --dim: var(--k-blue-dim); --soft: var(--k-blue-soft); }
 .hours { display: flex; justify-content: space-between; width: 100%; container-type: inline-size; }
 @container (max-width: 124px) { .hours > :nth-child(2) { display: none; } }
 

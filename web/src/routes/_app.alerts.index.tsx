@@ -11,7 +11,7 @@ import { END, GROUPS, limitSaid, nowSaid } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { Watches } from "../alerts/watches.tsx";
 import { titleOver } from "../alerts/words.ts";
-import { Amount, ButtonLink, columnsOf, Empty, Field, Filters, Hole, Ident, Meter, Read, Split, Table, Titled, Unmatched, type Columns } from "../kit/index.ts";
+import { Amount, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Hole, Ident, Meter, Read, Split, Table, Tabs, Titled, Unmatched } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -69,22 +69,23 @@ function AlertsPage() {
   const clear = () => { setText(""); step({ of: undefined, q: undefined }); };
   return (
     <>
-      <BarTools><Watches /><Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />{add}</BarTools>
-      <Filters<Kind | "all"> label="Which alerts" waiting={!found && !asked.error} tabs={kinds} value={of ?? "all"} onChange={(next) => step({ of: next === "all" ? undefined : next, at: undefined })} />
+      <BarTools><Watches />{add}</BarTools>
       <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here ? <Rail row={here} isChosen={at !== undefined} /> : rows || asked.error ? null : <RailWaits isChosen={at !== undefined} />}>
-        <Table
-          of={asked}
-          pair
-          label="Alerts"
-          columns={COLUMNS}
-          rows={rows}
-          rowId={(one) => one.id}
-          selected={here?.id}
-          onSelect={(id) => { set({ at: id }); setOpen(true); }}
-          onOpen={(id) => { const one = rows?.find((each) => each.id === id); const { to, search } = one?.untold ? alertFor(id, one.name) : toOf({ is: "alert", id }); go(to, search); }}
-          group={groups}
-          empty={wanted || of ? <Unmatched text={text.trim() || undefined} onClear={clear} /> : <Empty kind="bell" action={add}>Nothing is watched yet</Empty>}
-        />
+        <Block list title="Alerts" tabs={<Tabs<Kind | "all"> label="Which alerts" waiting={!found && !asked.error} tabs={kinds} value={of ?? "all"} onChange={(next) => step({ of: next === "all" ? undefined : next, at: undefined })} />} actions={<Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
+          <Table
+            of={asked}
+            pair
+            label="Alerts"
+            columns={COLUMNS}
+            rows={rows}
+            rowId={(one) => one.id}
+            selected={here?.id}
+            onSelect={(id) => { set({ at: id }); setOpen(true); }}
+            onOpen={(id) => { const one = rows?.find((each) => each.id === id); const { to, search } = one?.untold ? alertFor(id, one.name) : toOf({ is: "alert", id }); go(to, search); }}
+            group={groups}
+            empty={wanted || of ? <Unmatched text={text.trim() || undefined} onClear={clear} /> : <Empty kind="bell" action={add}>Nothing is watched yet</Empty>}
+          />
+        </Block>
       </Split>
     </>
   );

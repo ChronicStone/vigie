@@ -70,7 +70,7 @@ function Request({ id, request }: { id: string; request?: Asked }) {
   const answer = (yes: boolean) => { setAnswered(yes ? "yes" : "no"); decide.run({ id, yes }); };
   const items = change?.items ?? [];
   const about = request && pageOf(request.arguments);
-  const call = <Block span={12} kind="run" title="Exact call" actions={about && <ButtonLink kind="quiet" render={<Go to={about} />}>Open it</ButtonLink>}>{request ? <Code lang="ts">{`${tool}(${JSON.stringify(request.arguments, null, 2)})`}</Code> : <Code lang="ts" waiting={plan.lines} />}</Block>;
+  const call = <Block span={12} kind="run" title="Exact call" actions={about && <ButtonLink render={<Go to={about} />}>Open it</ButtonLink>}>{request ? <Code lang="ts">{`${tool}(${JSON.stringify(request.arguments, null, 2)})`}</Code> : <Code lang="ts" waiting={plan.lines} />}</Block>;
   const title = request ? things : <Hole w={72} />;
   const what = plan.jobs ? (
     <Block span={12} kind={kind} title={title} meta={request && jobs.length}><Table label="Jobs" columns={jobsColumns(now, Math.max(1, ...jobs.map(({ at }) => now - at)))} rows={request && jobs} rowId={(job) => job.id} fit empty="" /></Block>

@@ -98,7 +98,9 @@ export function Lanes() {
           <Ticks title="Route" on={on} onPress={tick} more={12} {...(waiting ? { waiting: true } : { rows: ROUTES })} />
           <Ticks title="Event" {...(waiting ? { waiting: true } : { rows: [{ id: "cart", name: "cart.paid", figure: "394" }, { id: "render", name: "ssr.render", figure: "12,004" }] })} />
         </Narrow>}>
-        <Table label="Log lines" dense bare columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} selected={line} onSelect={setLine} isBad={(one) => one.level === "error"} empty="No line" />
+        <Block list title="Log lines">
+          <Table label="Log lines" dense bare columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} selected={line} onSelect={setLine} isBad={(one) => one.level === "error"} empty="No line" />
+        </Block>
       </Narrowed></div>
     </>
   );

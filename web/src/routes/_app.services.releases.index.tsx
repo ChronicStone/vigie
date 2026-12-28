@@ -72,12 +72,14 @@ function ReleasesPage() {
         <Find what="Find a release" q={q} clears={["at"]} />
         {mayMark && (data ? <AddMarker /> : <Hole w={112} as="control" />)}
       </BarTools>
-      <Table
-        of={asked} label="Releases" tall columns={columns} rows={rows} rowId={({ id }) => id} group={(one) => dayNamed(one.at)}
-        selected={here?.id} onSelect={(id) => { set({ at: id }); setOpen(true); }}
-        onOpen={(id) => { if (rows?.find((one) => one.id === id)?.release) show(releaseOf(id)); }}
-        empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Empty kind="release" action={<CopyLine lang="bash">vigie deploy --service shop-api</CopyLine>}>{`No release from ${envLabel(env)} yet`}</Empty>}
-      />
+      <Block list title="Releases">
+        <Table
+          of={asked} label="Releases" tall columns={columns} rows={rows} rowId={({ id }) => id} group={(one) => dayNamed(one.at)}
+          selected={here?.id} onSelect={(id) => { set({ at: id }); setOpen(true); }}
+          onOpen={(id) => { if (rows?.find((one) => one.id === id)?.release) show(releaseOf(id)); }}
+          empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Empty kind="release" action={<CopyLine lang="bash">vigie deploy --service shop-api</CopyLine>}>{`No release from ${envLabel(env)} yet`}</Empty>}
+        />
+      </Block>
     </Split>
   );
 }
@@ -95,7 +97,7 @@ function Rail({ row: release }: { /** Left out while it is not known which. */ r
   const to = release && toOf(releaseOf(release.version));
   return (
     <>
-      <Block kind="release" tone={release?.broke && release.now ? "bad" : undefined} title={release ? <Ident as="release">{release.version}</Ident> : <Hole w={88} />} link={to && <Go {...to} />} tag={release ? <VerdictTag of={release} /> : <Hole w={72} as="tag" />} actions={to && <ButtonLink kind="quiet" render={<Go {...to} />}>Open</ButtonLink>} />
+      <Block kind="release" tone={release?.broke && release.now ? "bad" : undefined} title={release ? <Ident as="release">{release.version}</Ident> : <Hole w={88} />} link={to && <Go {...to} />} tag={release ? <VerdictTag of={release} /> : <Hole w={72} as="tag" />} actions={to && <ButtonLink render={<Go {...to} />}>Open</ButtonLink>} />
       <Answer of={asked} waiting={<Beside plan={plan} />}>{(page) => <Beside page={page} plan={plan} />}</Answer>
     </>
   );

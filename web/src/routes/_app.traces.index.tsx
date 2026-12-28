@@ -11,7 +11,7 @@ import { useHeld } from "@web/lib/held.ts";
 import { toggled } from "@web/lib/query.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Bar, Segmented, Split, Table, Unmatched, usePlan, type TableHandle } from "../kit/index.ts";
+import { Bar, Block, Segmented, Split, Table, type TableHandle, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { readKept, writeKept } from "../shell/keep.ts";
 import { KeptSearches } from "../shell/kept.tsx";
@@ -106,12 +106,14 @@ function TracesPage() {
   const order = <Segmented label="Which first" options={ORDERS} value={sort ?? "new"} onChange={(next) => step({ sort: next === "new" ? undefined : next, trace: undefined })} />;
   return (
     <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
-      <Bar end={<>{narrow && order}<KeptSearches scope="traces" kind="traces" now={writeKept({ q, sort })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(kept) => { const { sort: by, q: words } = readKept(kept, KEPT); step({ q: words, sort: by === "slow" || by === "failed" ? by : undefined, box: undefined, trace: undefined }); }} /></>}>
-        <QueryField label="Find traces" hint="route:/checkout  took:>1s  failed" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
-        {!narrow && order}
-      </Bar>
       <Field of={field.data} from={seen.from} to={seen.to} box={box} here={here} onBox={surround} onDot={near} />
-      <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={box ? trace ?? null : shown} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={none} />
+      <Block list title="Traces">
+        <Bar end={<>{narrow && order}<KeptSearches scope="traces" kind="traces" now={writeKept({ q, sort })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(kept) => { const { sort: by, q: words } = readKept(kept, KEPT); step({ q: words, sort: by === "slow" || by === "failed" ? by : undefined, box: undefined, trace: undefined }); }} /></>}>
+          <QueryField label="Find traces" hint="route:/checkout  took:>1s  failed" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
+          {!narrow && order}
+        </Bar>
+        <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={box ? trace ?? null : shown} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={none} />
+      </Block>
     </Split>
   );
 }

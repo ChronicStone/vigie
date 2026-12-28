@@ -142,7 +142,7 @@ export function Cause({ incident, plan }: { incident?: IncidentPage; plan: Incid
   const blocker = behind?.queue.blocker;
   if (behind?.worker && blocker) {
     return (
-      <Block kind="worker" tone="bad" title="Cause" meta={<Read>{blocker.name}</Read>} actions={<>{blocker.run && <RunButton id={blocker.run} about={behind.queue.id} verb="requeue" on={{ job: behind.queue.id, stands: "held" }} kind="primary">Hand over</RunButton>}<ButtonLink kind="quiet" render={<Go to={blocker.run ? runTo(blocker.run) : "/jobs/workers"} />}>{blocker.run ? "Open run" : "Open worker"}</ButtonLink></>}>
+      <Block kind="worker" tone="bad" title="Cause" meta={<Read>{blocker.name}</Read>} actions={<>{blocker.run && <RunButton id={blocker.run} about={behind.queue.id} verb="requeue" on={{ job: behind.queue.id, stands: "held" }} kind="primary">Hand over</RunButton>}<ButtonLink render={<Go to={blocker.run ? runTo(blocker.run) : "/jobs/workers"} />}>{blocker.run ? "Open run" : "Open worker"}</ButtonLink></>}>
         <Beats from={behind.worker.from} to={behind.worker.to} now rows={behind.worker.rows.map((one) => ({ name: one.name, beats: one.beats, bad: one.silent, note: one.silent ? `silent ${lasts(now - one.last)}` : `${num(one.perMinute < 10 ? one.perMinute : Math.round(one.perMinute))} a minute` }))} />
       </Block>
     );
@@ -150,7 +150,7 @@ export function Cause({ incident, plan }: { incident?: IncidentPage; plan: Incid
   if (behind?.provider && blocker) {
     const { provider } = behind;
     return (
-      <Block kind="provider" tone="bad" title="Cause" meta={`${provider.name}, ${blocker.why}`} actions={<ButtonLink kind="quiet" render={<Go to={providerTo(provider.host)} />}>{`Open ${provider.name}`}</ButtonLink>}>
+      <Block kind="provider" tone="bad" title="Cause" meta={`${provider.name}, ${blocker.why}`} actions={<ButtonLink render={<Go to={providerTo(provider.host)} />}>{`Open ${provider.name}`}</ButtonLink>}>
         <ChartGroup period={[provider.start, provider.start + provider.asked.length * provider.step]} now={now}>
           <Chart title="Asked a minute" kind="bars" start={provider.start} step={provider.step} height={150} series={[{ ...REFUSED[0], values: provider.asked.map((n, i) => n - provider.refused[i]!) }, { ...REFUSED[1], values: provider.refused }]} />
         </ChartGroup>
@@ -242,7 +242,7 @@ export function Hit({ incident, plan: { of, ...said } }: { incident?: IncidentPa
   const table = { fit: true, label: said.title, most: 50, rowId: (one: { id: string }) => one.id, empty: "" } as const;
   if (of === "runs") {
     const found = affected?.kind === "runs" ? affected : undefined;
-    return <Block {...said} meta={found && num(found.total)} actions={found ? <ButtonLink kind="quiet" render={<Go to={queueTo(found.queue)} />}>Open queue</ButtonLink> : holes(1)}><Table {...table} columns={runsAt(now, now - (found?.rows[0]?.since ?? 0))} rows={found?.rows} onOpen={(id) => go(runTo(id))} /></Block>;
+    return <Block {...said} meta={found && num(found.total)} actions={found ? <ButtonLink render={<Go to={queueTo(found.queue)} />}>Open queue</ButtonLink> : holes(1)}><Table {...table} columns={runsAt(now, now - (found?.rows[0]?.since ?? 0))} rows={found?.rows} onOpen={(id) => go(runTo(id))} /></Block>;
   }
   if (of === "customers") {
     const found = affected?.kind === "customers" ? affected : undefined;

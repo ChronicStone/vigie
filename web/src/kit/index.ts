@@ -49,7 +49,7 @@ export { DeedMenu, ThingMenu } from "./things.tsx";
 export { Ticker } from "./ticker.tsx";
 export { Narrow, Narrowed, Ticks, type Tick } from "./ticks.tsx";
 export { Timeline, type TimelineHours, type TimelineStep } from "./timeline.tsx";
-export { Filters, Tabs } from "./tabs.tsx";
+export { Tabs } from "./tabs.tsx";
 export { columnsOf, Table, type Columns, type TableHandle } from "./table.tsx";
 export { Avatar, State, Tag } from "./tag.tsx";
 export { Amount, Compared } from "./unit.tsx";

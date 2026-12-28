@@ -29,7 +29,7 @@ export function PeopleHere() {
   ];
   const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => <button type="button" onClick={() => setOpened(id)} />} /> : <Nothing>Nobody can open this project yet</Nothing>);
   return (
-    <Part title="People" count={data ? data.people.length : <Hole w={8} />} act={(!data || data.places.length > 0) && <Button kind="act" onClick={() => setOpened("new")}>Add a person</Button>}>
+    <Part title="People" count={data ? data.people.length : <Hole w={8} />} act={(!data || data.places.length > 0) && <Button onClick={() => setOpened("new")}>Add a person</Button>}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
       {data && opened === "new" && <Add data={data} onClose={() => setOpened(null)} />}
       {data && person && <One key={person.id} person={person} data={data} onClose={() => setOpened(null)} />}

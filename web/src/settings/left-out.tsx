@@ -35,7 +35,7 @@ export function LeftOut({ left }: { left: Data["leftOut"] | undefined }) {
   const close = () => { setOpened(null); remove.reset(); };
   const gone = total && since !== null ? `${said(total)} left out since ${inWords(since)}` : undefined;
   return (
-    <Part title="Left out" side={!left && plan.says ? <Hole w={184} /> : gone} act={<Button kind="act" onClick={() => setAdds(true)}>Leave something out</Button>}>
+    <Part title="Left out" side={!left && plan.says ? <Hole w={184} /> : gone} act={<Button onClick={() => setAdds(true)}>Leave something out</Button>}>
       {!rules ? <CardToCome n={plan.n} mark={null} side={64} state={80} /> : rules.length ? <Card>{rules.map((one) => <Opens key={one.id} name={<span className={css.code}>{one.name}</span>} side={KINDS[one.kind].many} state={`${said(one.n)} left out`} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>Every event is kept</Nothing>}
       {adds && <LeaveOut onClose={() => setAdds(false)} />}
       {rule && (

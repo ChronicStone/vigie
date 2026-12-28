@@ -25,7 +25,7 @@ function hunksOf(diff: string) {
 /** What it changed, in the file it changed most. */
 export function Fix({ agent, fix: { file, diff, pull, url } }: { agent: string; fix: NonNullable<One["fix"]> }) {
   return (
-    <Block kind="agent" title="Fix" tag={<Tag tone="quiet">{agent}</Tag>} meta={file && <Ident>{file}</Ident>} actions={url && <ButtonLink kind="quiet" render={<a href={url} target="_blank" rel="noreferrer" />}>{`#${pull}`}</ButtonLink>}>
+    <Block kind="agent" title="Fix" tag={<Tag tone="quiet">{agent}</Tag>} meta={file && <Ident>{file}</Ident>} actions={url && <ButtonLink render={<a href={url} target="_blank" rel="noreferrer" />}>{`#${pull}`}</ButtonLink>}>
       {hunksOf(diff).map(({ from, text }) => <Code key={`${from} ${text}`} lang={LANGS[file?.split(".").at(-1) ?? ""] ?? "text"} diff from={from}>{text}</Code>)}
     </Block>
   );

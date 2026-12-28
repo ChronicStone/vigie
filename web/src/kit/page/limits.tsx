@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Cell, Chart, ChartGroup, columnsOf, Field, Filters, LimitMark, Line, Lines, Menu, MenuItem, Meter, Named, Order, Question, QuestionPart, Row, Segmented, Sheet, StepArea, Strip, Switch, Table, type Columns } from "../index.ts";
+import { Block, Cell, Chart, ChartGroup, columnsOf, Field, LimitMark, Line, Lines, Menu, MenuItem, Meter, Named, Order, Question, QuestionPart, Row, Segmented, Sheet, StepArea, Strip, Switch, Table, Tabs, type Columns } from "../index.ts";
 import * as say from "../../lib/say.ts";
 import { MINUTE, START } from "./world.ts";
 
@@ -33,8 +33,8 @@ export function Limits() {
   const cuts = [{ value: "all", label: "All", count: 25 }, { value: "value", label: "Over a value", count: 12 }, { value: "kept", label: "Kept over time", count: 5 }, { value: "each", label: "In each request", count: 4 }, { value: "http", label: "Addresses", count: 1204 }];
   return (
     <>
-      <Filters label="Which" tabs={cuts} value={which} onChange={setWhich} />
-      <Filters label="Which, to come" waiting tabs={cuts} value={which} onChange={setWhich} />
+      <Block title="Which" tabs={<Tabs label="Which" tabs={cuts} value={which} onChange={setWhich} />} />
+      <Block title="Which, to come" tabs={<Tabs label="Which, to come" waiting tabs={cuts} value={which} onChange={setWhich} />} />
       <Question
         layout="line"
         show={{ id: "fails", label: "Requests that fail", groups: [{ label: "", items: [{ id: "fails", label: "Requests that fail" }] }], onChange: () => {} }}

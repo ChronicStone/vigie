@@ -13,11 +13,11 @@ export function Parts({ children }: { children: ReactNode }) {
   return <div className={css.parts}>{children}</div>;
 }
 
-/** One part: its title, how many are wrong, the way to add one, and its card. */
-export function Part({ title, count, side, wrong, act, children }: { /** A Hole while it waits, like its count and its side. */ title: string | ReactElement; count?: number | ReactElement; /** One fact beside the title. */ side?: string | ReactElement; /** A Button of the kind "wrong". */ wrong?: ReactNode; /** A Button of the kind "act". */ act?: ReactNode; children: ReactNode }) {
+/** One part, a block: its title, how many are wrong, the way to add one, and its card. */
+export function Part({ title, count, side, wrong, act, tools, children }: { /** A Hole while it waits, like its count and its side. */ title: string | ReactElement; count?: number | ReactElement; /** One fact beside the title. */ side?: string | ReactElement; /** A Button of the kind "wrong". */ wrong?: ReactNode; /** A Button. */ act?: ReactNode; /** <Tools> in place of the header, for a list that is searched. The title is then only said. */ tools?: ReactNode; children: ReactNode }) {
   return (
     <section data-piece="part" className={css.part} aria-label={typeof title === "string" ? title : undefined}>
-      <header className={css.title}><h2>{title}</h2>{count !== undefined && <span>{typeof count === "number" ? count.toLocaleString("en-GB") : count}</span>}{side && <span>{side}</span>}<i />{wrong}{act}</header>
+      {tools ?? <header className={css.title}><h2>{title}</h2>{count !== undefined && <span>{typeof count === "number" ? count.toLocaleString("en-GB") : count}</span>}{side && <span>{side}</span>}<i />{wrong}{act}</header>}
       {children}
     </section>
   );
@@ -118,7 +118,7 @@ export function Head({ face, name, under, children }: { /** Its two letters. */ 
 
 /** What is searched and chosen over a table, and the white button at the end. */
 export function Tools({ children, end }: { children?: ReactNode; end?: ReactNode }) {
-  return <div className={css.tools}>{children}<i />{end}</div>;
+  return <div className={css.tools}>{children}{end}</div>;
 }
 
 /** What is done to one thing as a whole. The children are MenuItems. */

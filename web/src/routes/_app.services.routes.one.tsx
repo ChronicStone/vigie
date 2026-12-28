@@ -57,7 +57,7 @@ function OneRoute() {
         {page ? <Figures {...common} figures={figuresOf(page, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}
         <Split label="Around this route" rail={<Around route={page} plan={plan} />}>
           <Block kind="chart" title={DRAWN[about]}><Plot route={page} about={about} within={within} waits={plan.waits} /></Block>
-          <Block kind="traces" title={TITLE[about]} actions={<ButtonLink kind="quiet" render={<Go to="/traces" search={{ q: route }} />}>All requests</ButtonLink>}>
+          <Block kind="traces" title={TITLE[about]} actions={<ButtonLink render={<Go to="/traces" search={{ q: route }} />}>All requests</ButtonLink>}>
             <Calls route={page} about={about} plan={plan} />
           </Block>
         </Split>
@@ -175,7 +175,7 @@ function Around({ route, plan }: { route: RoutePage | undefined; plan: Plan }) {
     <>
       <Culprit route={route} story={plan.story} />
       <OneCall route={route} story={plan.story} />
-      {route ? did && <Block kind="release" title="Release" meta={<Ident as="release">{route.change!.version}</Ident>} actions={<ButtonLink kind="quiet" render={<Go to={toOf({ is: "release", name: route.change!.version }).to} />}>Open</ButtonLink>}><Pairs rows={did} /></Block>
+      {route ? did && <Block kind="release" title="Release" meta={<Ident as="release">{route.change!.version}</Ident>} actions={<ButtonLink render={<Go to={toOf({ is: "release", name: route.change!.version }).to} />}>Open</ButtonLink>}><Pairs rows={did} /></Block>
         : plan.release.length > 0 && <Block kind="release" title="Release"><Pairs waiting={plan.release} /></Block>}
       <Block kind="message" title="Answers"><Table label="Answers by status" fit columns={ANSWERS} rows={route?.statuses} rowId={(one) => String(one.status)} empty="" /></Block>
       {plan.machines && (

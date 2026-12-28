@@ -93,21 +93,23 @@ function IssuesPage() {
   const counted = (key: "open" | "expected" | "fixed", label: string) => ({ value: key, label, ...(data && { count: data.counts[key] }) });
   return (
     <div className={css.page}><Split label="This issue" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error) ? <Rail fp={here} /> : null}>
-      <Bar end={<><Segmented label="Which issues" value={view} onChange={(next) => step({ view: next === "open" ? undefined : next, f: undefined, at: undefined })} options={[counted("open", "Open"), counted("expected", "Expected"), counted("fixed", "Fixed")]} /><KeptSearches scope="issues" kind="issue" now={writeKept({ q, view: view === "open" ? undefined : view })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(saved) => { const { q: words, view: which } = readKept(saved, KEPT); step({ q: words, view: which as z.infer<typeof search>["view"], f: undefined, at: undefined }); }} /></>}>
-        <Field label="Find an issue" hideLabel icon="search" type="search" placeholder="Find an issue" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-      </Bar>
-      <div ref={list} className={css.list} onDoubleClick={enter} onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLElement && event.target.role === "grid") enter(); }}><Table
-          key={view}
-          of={asked}
-          label="Issues"
-          pair
-          columns={columns}
-          rows={rows}
-          rowId={(one) => one.fp}
-          selected={here}
-          onSelect={(fp) => { set({ at: fp }); setOpen(true); }}
-          empty={wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : <Nothing one="issue" part="event" kind="issue" calm={NONE[view]} />}
-        />{data && data.counts[view] > data.rows.length && <Note>{`The latest ${count(data.rows.length)} of ${count(data.counts[view])}`}</Note>}</div>
+      <Block list title="Issues">
+        <Bar end={<><Segmented label="Which issues" value={view} onChange={(next) => step({ view: next === "open" ? undefined : next, f: undefined, at: undefined })} options={[counted("open", "Open"), counted("expected", "Expected"), counted("fixed", "Fixed")]} /><KeptSearches scope="issues" kind="issue" now={writeKept({ q, view: view === "open" ? undefined : view })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(saved) => { const { q: words, view: which } = readKept(saved, KEPT); step({ q: words, view: which as z.infer<typeof search>["view"], f: undefined, at: undefined }); }} /></>}>
+          <Field label="Find an issue" hideLabel icon="search" type="search" placeholder="Find an issue" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+        </Bar>
+        <div ref={list} className={css.list} onDoubleClick={enter} onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLElement && event.target.role === "grid") enter(); }}><Table
+            key={view}
+            of={asked}
+            label="Issues"
+            pair
+            columns={columns}
+            rows={rows}
+            rowId={(one) => one.fp}
+            selected={here}
+            onSelect={(fp) => { set({ at: fp }); setOpen(true); }}
+            empty={wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : <Nothing one="issue" part="event" kind="issue" calm={NONE[view]} />}
+          />{data && data.counts[view] > data.rows.length && <Note>{`The latest ${count(data.rows.length)} of ${count(data.counts[view])}`}</Note>}</div>
+      </Block>
     </Split></div>
   );
 }
@@ -136,7 +138,7 @@ function Short({ issue }: { issue?: IssuePage }) {
         title={issue?.title ?? <Hole w={190} />}
         tag={issue ? issue.state && <Tag>{issue.state}</Tag> : plan.tag && <Hole w={48} as="tag" />}
         link={page && <Go {...page} />}
-        actions={issue && page && <><MoreActs issue={issue} acts={acts} kind="quiet" /><ButtonLink kind="quiet" render={<Go {...page} />}>Open</ButtonLink></>}
+        actions={issue && page && <><MoreActs issue={issue} acts={acts} kind="quiet" /><ButtonLink render={<Go {...page} />}>Open</ButtonLink></>}
         footer={issue ? <><NextStep issue={issue} acts={acts} /><HandOver issue={issue} acts={acts} /></> : <><Hole w={78} as="control" /><Hole w={146} as="control" /></>}
       >
         <Measure {...(issue && { value: count(n), label: wordOf(n, what), aside: what === "customer" ? times(issue.errors, "error") : undefined })} />

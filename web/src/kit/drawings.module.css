@@ -85,9 +85,11 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .rank path[data-on] { fill: var(--k-blue); }
 .rank[data-quiet] path { fill: currentColor; }
 
-.meter { position: relative; display: block; margin-block: 4px; min-width: 48px; height: 6px; background: linear-gradient(var(--fill), var(--fill)) 0 0 / var(--part) 100% no-repeat var(--k-track); }
+/* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */
+.meter { --cell: 10px; position: relative; display: block; margin-block: 4px; min-width: 47px; height: 7px; }
+.meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / max(var(--least), round(var(--first), var(--cell))) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / max(var(--least), round(var(--last), var(--cell))) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
 /* The limit is ink and goes past the bar on both sides. What is usual is only a mark on it. */
-.meter > i { position: absolute; inset-block: -3px; width: 2px; margin-left: -1px; background: var(--k-lit); }
+.meter > i { position: absolute; inset-block: -3px; width: 2px; translate: -2.5px; background: var(--k-lit); }
 .meter > i[data-usual] { inset-block: 0; background: var(--k-faint); box-shadow: 0 0 0 1px var(--k-ground); }
 
 .limit { display: block; flex: none; width: 56px; height: 26px; margin-right: 16px; fill: none; stroke: var(--k-muted); stroke-width: 2px; }

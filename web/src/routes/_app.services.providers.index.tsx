@@ -55,7 +55,7 @@ function Troubled({ provider, at: data, held, isFailing }: { /** Left out while 
   const to = one && toOf(providerOf(one.host));
   return (
     <>
-      <Block span={held ? 8 : 12} kind="provider" tone={one && "bad"} title={one?.name ?? <Hole w={96} />} link={to && <Go {...to} />} tag={one ? <TroubleTag trouble={one.trouble} /> : <Hole w={128} as="tag" />} actions={to && <ButtonLink kind="quiet" render={<Go {...to} />}>Open</ButtonLink>}>
+      <Block span={held ? 8 : 12} kind="provider" tone={one && "bad"} title={one?.name ?? <Hole w={96} />} link={to && <Go {...to} />} tag={one ? <TroubleTag trouble={one.trouble} /> : <Hole w={128} as="tag" />} actions={to && <ButtonLink render={<Go {...to} />}>Open</ButtonLink>}>
         <TroubleOpening provider={one} />
         <Asked of={one && data && { start: data.start, step: data.step, ...one }} isFailing={isFailing} height={180} />
       </Block>

@@ -98,11 +98,11 @@ function SignedIn({ id, person }: { id: string; person: PersonRow | undefined })
   );
   return (
     <>
-      <Part title="Signed in" act={plan.sessions > 0 && <Button kind="act" working={leave.working} onClick={() => leave.run({ id })}>Sign out everywhere</Button>}>
+      <Part title="Signed in" act={plan.sessions > 0 && <Button working={leave.working} onClick={() => leave.run({ id })}>Sign out everywhere</Button>}>
         <Answer of={asked} waiting={signedIn()}>{signedIn}</Answer>
         {leave.wrong && <p className={form.refused} role="alert">{leave.wrong}</p>}
       </Part>
-      <Part title="Last actions" act={<ButtonLink kind="act" render={<Go to="/settings/audit" search={{ who: id }} />}>Audit</ButtonLink>}>
+      <Part title="Last actions" act={<ButtonLink render={<Go to="/settings/audit" search={{ who: id }} />}>Audit</ButtonLink>}>
         <Answer of={asked} waiting={<CardToCome n={plan.did} timed state={104} />}>{({ did }) => (did.length ? <Card>{did.map(({ id: line, at, action, target, agent }) => <Opens key={line} time={when(at)} name={action} side={agent ? `by ${agent}` : undefined} state={target} render={<Go to="/settings/audit" search={{ who: id, line }} />} />)}</Card> : <Nothing>Nothing yet</Nothing>)}</Answer>
       </Part>
       {person && opened?.is === "password" && <PasswordDialog person={person} onClose={close} />}

@@ -9,7 +9,7 @@ import { Beats, Block, ButtonLink, Chart, ChartGroup, Code, Hole, Measure, Objec
 import { RunButton } from "../shell/act.tsx";
 import { endedAt, isStuck, stateOf } from "./words.ts";
 
-const opens = (of: Subject, label = "Open") => <ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
+const opens = (of: Subject, label = "Open") => <ButtonLink render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
 
 /** How wide a letter of a tag is, more or less: on a phone a long one has a line of its own. */
 const LETTER = 6.6;

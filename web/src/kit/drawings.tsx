@@ -7,7 +7,7 @@ import css from "./drawings.module.css";
 import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { asOf, statusInk } from "./names.ts";
-import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
+import { PixelIcon, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
 import { Avatar } from "./tag.tsx";
 
@@ -182,10 +182,12 @@ export function Meter({ value, of, limit, usual, under, bad, aligned, label }: {
   const end = aligned && limit ? limit / ALIGNED : of ?? (Math.max(value, limit ?? 0, usual ?? 0) * (limit === undefined || value > limit ? 1 : 1.12) || 1);
   const at = (one: number) => `${Math.min(100, Math.max(0, (one / (end || 1)) * 100))}%`;
   const crossed = bad ?? (limit !== undefined && (under ? value < limit : value > limit));
+  const fill = crossed ? "var(--k-bad)" : "var(--k-blue)";
+  const cells = !crossed || limit === undefined ? { "--near": fill, "--far": fill, "--first": at(value), "--last": at(value) } : { "--near": value > limit ? "var(--k-bad-dim)" : fill, "--far": value > limit ? fill : "var(--k-bad-dim)", "--first": at(Math.min(value, limit)), "--last": at(Math.max(value, limit)) };
   return (
-    <span className={css.meter} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={end} aria-valuenow={Math.min(value, end)} style={{ ...tinted(crossed), "--part": at(value) } as CSSProperties}>
-      {usual !== undefined && <i data-usual="" style={{ left: at(usual) }} />}
-      {limit !== undefined && <i style={{ left: at(limit) }} />}
+    <span className={css.meter} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={end} aria-valuenow={Math.min(value, end)} style={{ ...cells, "--least": value > 0 ? "var(--cell)" : "0px" } as CSSProperties}>
+      {usual !== undefined && <i data-usual="" style={{ left: `round(${at(usual)}, var(--cell))` }} />}
+      {limit !== undefined && <i style={{ left: `round(${at(limit)}, var(--cell))` }} />}
     </span>
   );
 }

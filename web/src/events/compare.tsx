@@ -6,7 +6,7 @@ import { Go, useGo } from "@web/lib/go.tsx";
 import { useHeld } from "@web/lib/held.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Answer, Block, Button, type Columns, columnsOf, Crumbs, Dialog, Empty, Filters, Legend, Meter, Recorded, Table, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, type Columns, columnsOf, Crumbs, Dialog, Empty, Legend, Meter, Recorded, Table, Tabs, usePlan } from "../kit/index.ts";
 import { BarName, BarTools } from "../shell/bar.tsx";
 import { QueryField } from "../shell/query-field.tsx";
 import css from "./compare.module.css";
@@ -44,8 +44,8 @@ export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: st
     <>
       <BarName name={`Compare ${kinds.toLowerCase()}`}><Crumbs up={[{ label: kinds, render: <Go to="/logs" search={{ kind, q }} /> }]}>Compare</Crumbs></BarName>
       <BarTools><Button onClick={() => setAsking(true)}>Other groups</Button></BarTools>
-      {tabs.length > 0 && mine !== undefined ? <Filters label="Which ones" tabs={tabs} value={mine} onChange={(next) => step({ q: next, vs: undefined, on: undefined })} />
-        : !none && plan.tabs.length > 0 && <Filters label="Which ones" waiting tabs={plan.tabs.map((label, nth) => ({ value: String(nth), label }))} value="0" onChange={() => {}} />}
+      {tabs.length > 0 && mine !== undefined ? <Block title="Which ones" tabs={<Tabs label="Which ones" tabs={tabs} value={mine} onChange={(next) => step({ q: next, vs: undefined, on: undefined })} />} />
+        : !none && plan.tabs.length > 0 && <Block title="Which ones" tabs={<Tabs label="Which ones" waiting tabs={plan.tabs.map((label, nth) => ({ value: String(nth), label }))} value="0" onChange={() => {}} />} />}
       {asking && <Groups first={mine ?? ""} second={vs ?? ""} onClose={() => setAsking(false)} onDone={(first, second) => { step({ q: first, vs: second, on: undefined }); setAsking(false); }} />}
       {none ? <Empty kind="chart" action={<Button onClick={() => setAsking(true)}>Choose two groups</Button>}>Nothing to compare</Empty>
         : <Answer of={mine === undefined ? { ...found, data: undefined, error: sides.error, isFetching: true } : found} waiting={<Compared name={name} others={others} kind={kind} q="" span={span} />}>{(data) => <Compared of={data} name={name} others={others} on={on} kind={kind} q={mine ?? ""} span={span} onRow={(search) => set({ on: search })} />}</Answer>}

@@ -73,7 +73,7 @@ export function Load({ page }: { page: OnePage | undefined }) {
   const steps = page && stepsOf(page);
   const whole = Math.max(1, ...(steps ?? []).map(({ start, took }) => start + took));
   return (
-    <Block kind="traces" title="Load" actions={page ? page.trace && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: page.trace })} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
+    <Block kind="traces" title="Load" actions={page ? page.trace && <ButtonLink render={<Go {...toOf({ is: "trace", id: page.trace })} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
       {steps ? <Timeline label="One load" steps={steps} whole={whole} format={length} /> : <Timeline waiting label="One load" />}
     </Block>
   );
@@ -134,7 +134,7 @@ export function PageShort({ row, page }: { row: PageRow | undefined; page: OnePa
   const link = row && toOf({ is: "page", service: row.service, page: row.page });
   return (
     <>
-      <Block kind="browser" tone={row?.fault ? "bad" : undefined} title={row ? <Ident>{row.page}</Ident> : <Hole w={128} />} tag={row?.fault && <Tag>{FAULTS[row.fault]}</Tag>} link={link && <Go {...link} />} actions={link ? <ButtonLink kind="quiet" render={<Go {...link} />}>Open</ButtonLink> : <Hole w={44} as="control" />}><Worst row={row} page={page} /></Block>
+      <Block kind="browser" tone={row?.fault ? "bad" : undefined} title={row ? <Ident>{row.page}</Ident> : <Hole w={128} />} tag={row?.fault && <Tag>{FAULTS[row.fault]}</Tag>} link={link && <Go {...link} />} actions={link ? <ButtonLink render={<Go {...link} />}>Open</ButtonLink> : <Hole w={44} as="control" />}><Worst row={row} page={page} /></Block>
       <PartBlocks parts={parts ?? plan.parts} />
       {plan.load && <Load page={page} />}
     </>

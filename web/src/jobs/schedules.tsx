@@ -2,7 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import type { DayRuns, Schedule } from "@server/api/schedules.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { type Asked, columnsOf, type Columns, DayHours, DayStrip, Named, Squares, Table, usePlan } from "../kit/index.ts";
+import { type Asked, Block, columnsOf, type Columns, DayHours, DayStrip, Named, Squares, Table, usePlan } from "../kit/index.ts";
 import css from "./list.module.css";
 import { nextAt, whenOf } from "./schedule.tsx";
 
@@ -38,5 +38,5 @@ export function Schedules({ asked, rows, now, day, weeks, selected, onSelect, em
   const open = useOpen();
   const { name, when, next } = usePlan("schedules", rows?.length ? { name: widthOf(rows.map((one) => one.name), 7.9, 64, 420), when: widthOf(rows.map(whenOf), 7.1, 34, 220), next: widthOf(rows.map((one) => nextOf(one, day)), 7.1, 44, 180) } : undefined, FIRST);
   const columns = useMemo(() => columnsFor({ name, when, next }, now, day, weeks), [name, when, next, now, day, weeks]);
-  return <Table tall label="Schedules" of={asked} columns={columns} rows={rows} rowId={({ id }) => id} selected={selected} onSelect={onSelect} onOpen={(id) => { if (!id.startsWith("beat:")) open({ is: "job", name: id }); }} isBad={isWrong} empty={empty} />;
+  return <Block list title="Schedules"><Table tall label="Schedules" of={asked} columns={columns} rows={rows} rowId={({ id }) => id} selected={selected} onSelect={onSelect} onOpen={(id) => { if (!id.startsWith("beat:")) open({ is: "job", name: id }); }} isBad={isWrong} empty={empty} /></Block>;
 }

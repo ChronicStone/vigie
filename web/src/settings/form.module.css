@@ -37,7 +37,7 @@
 @media (hover: hover) { .link:hover { color: var(--k-text); text-decoration: underline; text-underline-offset: 3px; } }
 .more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
-.find { flex: 0 1 260px; min-width: 0; }
+.find { min-width: 0; }
 .team { flex: 0 1 auto; min-width: 130px; }
 .team button { width: 100%; }
 @media (max-width: 600px) { .find { flex: 1 1 100%; } .team { flex: 1; } }
@@ -60,7 +60,7 @@
 /* What changed, a field at a time. */
 .change { display: grid; gap: 4px; }
 .change > code { color: var(--k-muted); font-family: var(--k-mono); font-size: var(--k-text-small); }
-.days { display: grid; gap: 20px; }
+.days { display: grid; gap: var(--k-between); }
 .older { display: grid; place-items: center; }
 .did { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 8px 0; border: 0; background: none; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
 .did time { flex: none; width: 44px; color: var(--k-muted); }

@@ -41,21 +41,23 @@ export function Queue() {
           onClose={() => setOpen(false)}
           rail={
             <>
-              <Block kind="provider" tone="bad" title="Postwing" tag={<Tag>429</Tag>} actions={<ButtonLink kind="quiet" render={<a href="#provider" />}>Open</ButtonLink>}>
+              <Block kind="provider" tone="bad" title="Postwing" tag={<Tag>429</Tag>} actions={<ButtonLink render={<a href="#provider" />}>Open</ButtonLink>}>
                 <Measure value={37} label="asked a minute" aside="20 allowed" />
                 <ChartGroup period={[NOW - 38 * MINUTE, NOW]} now={NOW}>
                   <Chart title="Asked a minute" kind="bars" start={START} step={MINUTE} height={140} limit={{ value: 20, label: "" }} series={[{ id: "sent", label: "Sent", tone: 1, values: asked }, { id: "refused", label: "Refused", tone: "bad", values: refused }]} />
                 </ChartGroup>
               </Block>
               <Block kind="run" title="Last answer" actions={<span>14:42:51</span>}><Code lang="json">{'{\n  "error": "rate_limited",\n  "limit": 20,\n  "window": "1m"\n}'}</Code></Block>
-              <Block kind="release" title="Since release 8d1e07" actions={<ButtonLink kind="quiet" render={<a href="#diff" />}>Diff</ButtonLink>}><Code lang="ts" diff>{"-batch(mails, { perMinute: 18 })\n+batch(mails, { perMinute: 60 })"}</Code></Block>
+              <Block kind="release" title="Since release 8d1e07" actions={<ButtonLink render={<a href="#diff" />}>Diff</ButtonLink>}><Code lang="ts" diff>{"-batch(mails, { perMinute: 18 })\n+batch(mails, { perMinute: 60 })"}</Code></Block>
             </>
           }
         >
-          <Bar end={<Segmented label="Order" options={[{ value: "waited", label: "Oldest" }, { value: "next", label: "Next try" }]} value={order} onChange={setOrder} />}>
-            <Field label="Find a run, a customer, an e-mail" hideLabel icon="search" type="search" placeholder="Find a run, a customer, an e-mail" shortcut="/" />
-          </Bar>
-          <Table key={order} label="Runs waiting" columns={COLUMNS} rows={MAILS} rowId={(one) => one.id} selected={row} onSelect={(id) => { setRow(id); setOpen(true); }} defaultSort={{ column: order, desc: order === "waited" }} empty="Nothing waits here." />
+          <Block list title="Runs waiting">
+            <Bar end={<Segmented label="Order" options={[{ value: "waited", label: "Oldest" }, { value: "next", label: "Next try" }]} value={order} onChange={setOrder} />}>
+              <Field label="Find a run, a customer, an e-mail" hideLabel icon="search" type="search" placeholder="Find a run, a customer, an e-mail" shortcut="/" />
+            </Bar>
+            <Table key={order} label="Runs waiting" columns={COLUMNS} rows={MAILS} rowId={(one) => one.id} selected={row} onSelect={(id) => { setRow(id); setOpen(true); }} defaultSort={{ column: order, desc: order === "waited" }} empty="Nothing waits here." />
+          </Block>
         </Split>
       </div>
     </>

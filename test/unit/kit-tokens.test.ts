@@ -72,7 +72,7 @@ describe("tokens", () => {
 
   // Those of charts are named by their number, and the steps by their kind.
   // SOON goes with the pieces that draw them: the charts, the tags, the headers.
-  const SOON = new Set(["--k-ok-ink", "--k-ok-tag", "--k-warn", "--k-warn-ink", "--k-warn-tag", "--k-bad-dim", "--k-blue-dots", "--k-bad-soft", "--k-bad-dots", "--k-bad-press", "--k-compare", "--k-text-caption", "--k-lead-caption"]);
+  const SOON = new Set(["--k-blue-tag", "--k-ok-ink", "--k-ok-tag", "--k-warn", "--k-warn-ink", "--k-warn-tag", "--k-blue-dots", "--k-bad-soft", "--k-bad-dots", "--k-compare", "--k-text-caption", "--k-lead-caption"]);
   test("every other token is used", () => {
     const text = app.map((one) => one.text).join("\n");
     expect([...defined].filter((name) => !SOON.has(name) && !/^--k-(data|step|kept)-/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
@@ -80,7 +80,7 @@ describe("tokens", () => {
 
   test("six sizes of type, and 11 in a key", () => {
     const sizes = new Set([...TOKENS.matchAll(/--k-text-[\w-]+:\s*([\d.]+)px/g)].map(([, size]) => Number(size)));
-    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 22, 26]);
+    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 18, 22, 26]);
   });
 
   // Two states are said as such, and the series of a chart are told apart. Nothing else has a hue of its own, and the inks of code are named apart.

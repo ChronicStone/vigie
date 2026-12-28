@@ -45,7 +45,7 @@ export function CauseRail({ cause, kind, q, onAll, onClose }: { cause?: Cause; k
         tone={cause?.verdict.still && "bad"}
         title={cause ? <Ident>{codeOf(cause.id)}</Ident> : <Hole w={132} />}
         tag={cause?.verdict.says && <Tag tone={cause.verdict.still ? "bad" : "quiet"}>{cause.verdict.says}</Tag>}
-        actions={<>{cause?.issue && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "issue", id: cause.issue })} />}>Open issue</ButtonLink>}<Back onClose={onClose} /></>}
+        actions={<>{cause?.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: cause.issue })} />}>Open issue</ButtonLink>}<Back onClose={onClose} /></>}
         footer={again && (!cause ? <Hole w={92} as="control" /> : <ManyButtons main="first" verbs={["requeue", "ignore"]} count={cause.runs} which={{ filter: { state: "failed", kind: cause.kind, cause: cause.id } }} />)}
       >
         <Measure {...(cause && say.read(say.times(cause.runs, "run")))} aside={cause && rows?.[0] ? `last ${say.ago(rows[0].at)}` : undefined} />

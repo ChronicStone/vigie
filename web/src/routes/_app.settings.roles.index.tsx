@@ -24,7 +24,7 @@ function RolesPage() {
   const { n } = usePlan("roles", asked.data && { n: asked.data.roles.length }, { n: 6 });
   const page = (data?: Roles) => (
     <Parts>
-      <Part title="Roles" act={<Button kind="act" onClick={() => setAdds(true)}>Add a role</Button>}>
+      <Part title="Roles" act={<Button onClick={() => setAdds(true)}>Add a role</Button>}>
         {!data ? <CardToCome n={n} mark={null} side={44} state={64} /> : <Card>{data.roles.map((role) => <Opens key={role.id} name={role.name} side={`${role.permissions.length} of ${data.rights.length} rights`} state={heldBy(role)} render={<Go to={`/settings/roles/${role.id}`} />} />)}</Card>}
       </Part>
       {data && adds && <NewRole data={data} onClose={() => setAdds(false)} onMade={(id) => go(`/settings/roles/${id}`)} />}

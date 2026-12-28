@@ -1,15 +1,15 @@
-.parts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; min-width: 0; }
-.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.parts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
 
-.title { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--k-row-dense); }
+.title { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-in) var(--k-beside); min-width: 0; height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .title h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 .title > span { color: var(--k-muted); }
 .title > i { flex: 1; }
-/* Words at the edge of the card, and a target as high as any control around them. */
-.title > :is(button, a) { margin: calc((var(--k-row-dense) - var(--k-control)) / 2) -8px; padding: 0 8px; }
-.title > :is(button, a) + :is(button, a) { margin-left: 8px; }
 
-.card { container: card / inline-size; overflow: hidden; min-width: 0; border-radius: var(--k-radius-block); background: var(--k-ground); box-shadow: inset 0 0 0 1px var(--k-line); }
+.card { container: card / inline-size; overflow: clip; min-width: 0; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+/* The part is its block. */
+.part > .card { border: 0; border-radius: 0; }
+.part > .card + .card { border-top: 1px solid var(--k-line); }
 .value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
 :is(.value, .opens) { position: relative; }
 :is(.value, .opens) + :is(.value, .opens)::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--k-hair); }
@@ -44,7 +44,7 @@
 .row { position: relative; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); color: var(--k-muted); }
 .table[data-size="face"] .row { min-height: calc(var(--k-row-tall) + 2px); }
 .table[data-size="check"] .row { min-height: var(--k-row); }
-.row[data-asks] { background: var(--k-blue-soft); }
+.row[data-asks] { background: var(--k-selected); }
 .row > span, .heads > span { min-width: 0; padding-right: 16px; }
 .row > span { overflow-wrap: break-word; }
 .row > span:first-child { color: var(--k-text); }
@@ -65,13 +65,12 @@
 .opens:first-child:focus-visible { border-top-left-radius: var(--k-radius-block); border-top-right-radius: var(--k-radius-block); }
 @media (hover: hover) {
   .opens:not([data-wait]):hover, .row:has(.whole):hover { background: var(--k-hover); }
-  .row[data-asks]:hover { background: var(--k-blue-soft); }
+  .row[data-asks]:hover { background: var(--k-selected); }
 }
 .more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
 .face { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .face > i, .head > i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
-.face > i[data-asks] { background: var(--k-blue-tag); color: var(--k-blue-ink); }
 .face > span { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
 .face b { color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
 .face small { color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); overflow-wrap: anywhere; }
@@ -84,8 +83,10 @@
 .head p { margin: 0; color: var(--k-muted); overflow-wrap: break-word; }
 .head > span { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; margin-bottom: -12px; }
-.tools > i { flex: 1; }
+/* The bar of a list, or a block of its own over several. */
+.tools { --k-control: var(--k-control-in); display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-in); min-width: 0; min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.parts > .tools { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
+.tools > :has(input) { flex: 1 1 200px; }
 
 @container card (max-width: 800px) {
   .heads, .row { grid-template-columns: var(--mid); }
@@ -105,7 +106,10 @@
   .opens:has(> .time) > .words { flex: 1 1 40%; padding-bottom: 0; }
   .opens:has(> .time) > .state { flex: 0 0 100%; order: 1; box-sizing: border-box; padding: 0 20px 8px 70px; text-align: left; }
 }
-@media (max-width: 600px) { .face > i { display: none; } }
+@media (max-width: 600px) {
+  .face > i { display: none; }
+  .tools > :has(input) { flex: 1 1 100%; }
+}
 @media (forced-colors: active) { .card { border: 1px solid; } }
 
 .dots { display: grid; flex: none; place-items: center; width: var(--k-control); height: var(--k-control); margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-muted); cursor: pointer; }

@@ -65,7 +65,7 @@ export function Slowest({ list, against, onList, route, onRoute, onService }: { 
       span={7}
       title={label}
       tabs={<Tabs label="Slowest" tabs={LISTS.map((value) => ({ value, label: ABOUT[value].label }))} value={list} onChange={onList} />}
-      actions={<ButtonLink kind="quiet" render={<Go to={all} />}>{data ? `All ${count(data.total, "short")}` : <>All <Hole w={18} /></>}</ButtonLink>}
+      actions={<ButtonLink render={<Go to={all} />}>{data ? `All ${count(data.total, "short")}` : <>All <Hole w={18} /></>}</ButtonLink>}
     >
       <Answer of={asked} waiting={table}>{() => table}</Answer>
     </Block>
@@ -99,7 +99,7 @@ export function Issues() {
       span={5}
       title="Issues"
       tabs={<Tabs label="Issues" tabs={[{ value: "open", label: "Open issues", count: asked.data?.counts.open }, { value: "new", label: "New", count: lists.new?.length }, { value: "mine", label: "Mine", count: lists.mine?.length }]} value={which} onChange={setWhich} />}
-      actions={<ButtonLink kind="quiet" render={<Go to="/issues" />}>All issues</ButtonLink>}
+      actions={<ButtonLink render={<Go to="/issues" />}>All issues</ButtonLink>}
     >
       <Answer of={asked} waiting={table}>{() => table}</Answer>
     </Block>

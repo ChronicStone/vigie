@@ -46,7 +46,7 @@ export function WorkerRail({ worker, now }: { worker?: WorkerRow; now: number })
   const rest = (file?: WorkerFile) => (
     <>
       {plan.logs && (
-        <Block kind="logs" title="Last logs" actions={worker && <ButtonLink kind="quiet" render={<Go to="/logs" search={{ q: `workerId:${worker.name}` }} />}>Open logs</ButtonLink>}>
+        <Block kind="logs" title="Last logs" actions={worker && <ButtonLink render={<Go to="/logs" search={{ q: `workerId:${worker.name}` }} />}>Open logs</ButtonLink>}>
           <Lines label="Last logs" waiting={!file}>{file?.logs.map((one, nth) => <Line key={one.id} nth={nth} to={{ is: "event", id: one.id }} name={one.says} bad={one.level === "error" || one.level === "fatal"} figure={say.clock(one.at, "second")} />)}</Lines>
         </Block>
       )}

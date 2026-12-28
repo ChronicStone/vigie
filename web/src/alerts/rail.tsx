@@ -60,7 +60,7 @@ function Parts({ row, alert, unread = row.error === null ? null : unreadOf(row) 
   const tag = !isKnown ? undefined : open ? <Tag>{lasted(Date.now() - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
   return (
     <>
-      <Block kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink kind="quiet" render={linkTo(row.id)}>Open</ButtonLink></>} footer={<Foot row={row} acts={acts} />}>
+      <Block kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} footer={<Foot row={row} acts={acts} />}>
         <Now of={row} />
         {alert ? <Drawn alert={alert} /> : <DrawnWaits row={row} />}
       </Block>
@@ -129,7 +129,7 @@ function Foot({ row, acts }: { row: AlertRow; acts: AlertActs }) {
 function ThenBlock({ tells, isKnown = true, then, edit, add }: { tells: number; /** Not yet: it says nothing, and only holds the place. */ isKnown?: boolean; then?: readonly Then[]; edit?: Address; /** The alert to write, so that somebody is told. */ add?: Address }) {
   const n = then?.length ?? tells;
   return (
-    <Block kind="message" title="Then" meta={n || !isKnown ? undefined : "nobody is told"} actions={edit ? <ButtonLink kind="quiet" render={<Go {...edit} />}>{n ? "Change" : "Add"}</ButtonLink> : add && <ButtonLink kind="quiet" render={<Go {...add} />}>Add</ButtonLink>}>
+    <Block kind="message" title="Then" meta={n || !isKnown ? undefined : "nobody is told"} actions={edit ? <ButtonLink render={<Go {...edit} />}>{n ? "Change" : "Add"}</ButtonLink> : add && <ButtonLink render={<Go {...add} />}>Add</ButtonLink>}>
       {n > 0 && (
         <Lines label="Then">
           {then?.map((one, i) => <Line key={`${one.is} ${one.name}`} nth={i} name={one.name} note={one.why} to={one.trigger ? toOf({ is: "trigger", id: one.trigger }) : { to: "/settings/channels" }} {...cameOf(one)} />)

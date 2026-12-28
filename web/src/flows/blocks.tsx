@@ -30,7 +30,7 @@ export function FlowBlock({ flow, place, half }: { flow?: Seen; place: Place; /*
       tag={isBad && (flow?.tag ? <Tag>{flow.tag.says}</Tag> : <Hole w={96} as="tag" />)}
       link={link && <Go {...link} />}
       meta={isBad ? undefined : (flow ? (narrow ? flow.said[0] : flow.said.join(", ")) : <Hole w={narrow ? 72 : 140} />)}
-      actions={link && isBad && <ButtonLink kind="quiet" render={<Go {...link} />}>Open</ButtonLink>}
+      actions={link && isBad && <ButtonLink render={<Go {...link} />}>Open</ButtonLink>}
     >
       {isBad && (flow ? <Figures label={flow.title} figures={flow.figures} /> : <Figures waiting label={place.title} figures={place.figures} />)}
       <Reached label={`Steps of ${place.title}`} tall={isBad ? 84 : 32} steps={flow?.steps} waiting={names(place.steps)} onPick={link && ((step) => go(link.to, { at: step }))} />

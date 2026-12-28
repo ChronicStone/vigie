@@ -36,7 +36,7 @@ export function storyOf(route: RoutePage, short = false): Story {
   return { steps: Boolean(call), code: said && { of: said.kind, lines: said.lines } };
 }
 
-const Open = ({ of, children }: { of: Subject; children: string }) => { const { to, search } = toOf(of); return <ButtonLink kind="quiet" render={<Go to={to} search={search} />}>{children}</ButtonLink>; };
+const Open = ({ of, children }: { of: Subject; children: string }) => { const { to, search } = toOf(of); return <ButtonLink render={<Go to={to} search={search} />}>{children}</ButtonLink>; };
 
 /** The figure that matters for this route now. */
 export function Opening({ route }: { route: RoutePage | undefined }) {

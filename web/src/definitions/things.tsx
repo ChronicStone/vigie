@@ -11,7 +11,7 @@ import { written } from "@web/lib/write.ts";
 import { BarTools, PageName } from "@web/shell/bar.tsx";
 import { Find } from "@web/shell/find.tsx";
 import { Nothing, setting } from "@web/shell/nothing.tsx";
-import { columnsOf, Hole, Ident, Note, State, Table, Unmatched, type Columns, usePlan } from "../kit/index.ts";
+import { Block, type Columns, columnsOf, Hole, Ident, Note, State, Table, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Thing } from "./named.tsx";
 import { spoken } from "./order.ts";
@@ -104,17 +104,19 @@ export function ThingList({ entity, q = "", onClear }: { entity: string; q?: str
     <>
       <PageName up={null}>{title}</PageName>
       <BarTools><Find what={`Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}`} q={q} onEnter={(text) => void enter(text)} /></BarTools>
-      <Table
-        of={wanted ? found : lately}
-        label={title}
-        columns={columns}
-        rows={rows?.length || !wanted || settled ? rows : undefined}
-        rowId={({ id }) => id}
-        onOpen={openOne}
-        defaultSort={{ column: "last", desc: true }}
-        empty={wanted ? <Unmatched text={wanted} onClear={onClear} /> : <Nothing one={one} part="thing" entity={entity} kind="file" code={sentAs && setting(sentAs)} />}
-      />
-      {rows ? rows.length > 0 && said && <Note>{said}</Note> : plan.note && <Note />}
+      <Block list title={title}>
+        <Table
+          of={wanted ? found : lately}
+          label={title}
+          columns={columns}
+          rows={rows?.length || !wanted || settled ? rows : undefined}
+          rowId={({ id }) => id}
+          onOpen={openOne}
+          defaultSort={{ column: "last", desc: true }}
+          empty={wanted ? <Unmatched text={wanted} onClear={onClear} /> : <Nothing one={one} part="thing" entity={entity} kind="file" code={sentAs && setting(sentAs)} />}
+        />
+        {rows ? rows.length > 0 && said && <Note>{said}</Note> : plan.note && <Note />}
+      </Block>
     </>
   );
 }

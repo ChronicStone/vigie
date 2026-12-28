@@ -31,7 +31,7 @@ export function When({ of }: { of: Fired | undefined }) {
   const page = <Go to={`/alerts/${id}`} />;
   const days = hoursOf(all, Date.now(), DAYS).map(({ start, hours }) => ({ name: `${dayOf(start)}, ${hours.filter(Boolean).length} h`, hours, start }));
   return (
-    <Block kind={open ? "clock" : kind} title={open ? `${DAYS} days` : name} link={open ? undefined : page} actions={open ? undefined : <ButtonLink kind="quiet" render={page}>Open</ButtonLink>}>
+    <Block kind={open ? "clock" : kind} title={open ? `${DAYS} days` : name} link={open ? undefined : page} actions={open ? undefined : <ButtonLink render={page}>Open</ButtonLink>}>
       <Measure value={count(all.length)} label={noun(all.length, "time")} aside={acted === 0 ? "nobody acted" : acted === all.length ? "acted on" : `acted on ${count(acted)}`} />
       <Hours days={days} first={dayOf(days[0]!.start)} middle={dayOf(days[DAYS / 2]!.start)} says={`${name} fired ${times(all.length)} in ${DAYS} days`} />
     </Block>

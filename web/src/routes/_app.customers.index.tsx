@@ -8,11 +8,10 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { typed } from "@web/lib/words.ts";
-import css from "../customers/customers.module.css";
 import { columnsFor, FIRST, type Plan, planOf } from "../customers/list.tsx";
 import { CustomerRail } from "../customers/rail.tsx";
 import { customerOf } from "../customers/words.ts";
-import { Button, Empty, Filters, Note, Select, Split, Table, Unmatched, usePlan } from "../kit/index.ts";
+import { Block, Button, Empty, Note, Select, Split, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
@@ -64,26 +63,24 @@ function CustomersRoute() {
     <>
       <BarTools><Find what="Find a customer" q={q} clears={["at"]} onEnter={() => { if (rows?.length === 1) open(customerOf(rows[0]!)); }} /></BarTools>
       <Split label="This customer" open={isOpen && here !== undefined} onClose={() => setOpen(false)} rail={rows && !here ? null : <CustomerRail row={here} rows={rows ?? []} onSelect={(id) => set({ at: id })} />}>
-        <div className={css.cut}>
-          <Filters label="Which customers" waiting={!counts && !narrow} value={only ?? "all"} onChange={(next) => step({ only: next === "all" ? undefined : next, at: undefined })} tabs={[{ value: "all", label: "All", count: many(counts?.all) }, { value: "trouble", label: "In trouble", count: many(counts?.trouble) }, { value: "here", label: "On the site", count: many(counts?.here) }]} />
-          {(tier || plan.tiers) && <Select quiet label="Plan" hideLabel value={tier ?? ""} onChange={(next) => step({ plan: next || undefined, at: undefined })} options={[{ value: "", label: "All plans" }, ...(data?.plans ?? (tier ? [tier] : [])).map((value) => ({ value, label: value }))]} />}
-        </div>
-        <Table
-          of={asked}
-          key={view}
-          label="Customers"
-          columns={columns}
-          rows={rows}
-          rowId={({ id }) => id}
-          selected={slim ? undefined : here?.id}
-          onSelect={(id) => { set({ at: id }); setOpen(true); }}
-          onOpen={(id) => { const one = rows?.find((each) => each.id === id); if (one) open(customerOf(one)); }}
-          sort={sort}
-          onSort={setSort}
-          group={only || !counts?.trouble ? undefined : ({ trouble }) => (trouble ? `In trouble ${say.count(counts.trouble)}` : `Fine ${say.count(counts.all - counts.trouble)}`)}
-          empty={wanted ? <Unmatched text={wanted} onClear={all} /> : only || tier ? <Empty kind="person" action={<Button onClick={all}>Show all</Button>}>{only ? NOBODY[only] : `Nobody on ${tier}`}</Empty> : <Nothing one="customer" part="customer" kind="person" code={setting("user.id")} />}
-        />
-        {data ? total > data.rows.length && <Note>{`The first ${say.count(data.rows.length)} of ${say.count(total)}`}</Note> : plan.more && <Note />}
+        <Block list title="Customers" tabs={<Tabs label="Which customers" waiting={!counts && !narrow} value={only ?? "all"} onChange={(next) => step({ only: next === "all" ? undefined : next, at: undefined })} tabs={[{ value: "all", label: "All", count: many(counts?.all) }, { value: "trouble", label: "In trouble", count: many(counts?.trouble) }, { value: "here", label: "On the site", count: many(counts?.here) }]} />} actions={(tier || plan.tiers) && <Select quiet label="Plan" hideLabel value={tier ?? ""} onChange={(next) => step({ plan: next || undefined, at: undefined })} options={[{ value: "", label: "All plans" }, ...(data?.plans ?? (tier ? [tier] : [])).map((value) => ({ value, label: value }))]} />}>
+          <Table
+            of={asked}
+            key={view}
+            label="Customers"
+            columns={columns}
+            rows={rows}
+            rowId={({ id }) => id}
+            selected={slim ? undefined : here?.id}
+            onSelect={(id) => { set({ at: id }); setOpen(true); }}
+            onOpen={(id) => { const one = rows?.find((each) => each.id === id); if (one) open(customerOf(one)); }}
+            sort={sort}
+            onSort={setSort}
+            group={only || !counts?.trouble ? undefined : ({ trouble }) => (trouble ? `In trouble ${say.count(counts.trouble)}` : `Fine ${say.count(counts.all - counts.trouble)}`)}
+            empty={wanted ? <Unmatched text={wanted} onClear={all} /> : only || tier ? <Empty kind="person" action={<Button onClick={all}>Show all</Button>}>{only ? NOBODY[only] : `Nobody on ${tier}`}</Empty> : <Nothing one="customer" part="customer" kind="person" code={setting("user.id")} />}
+          />
+          {data ? total > data.rows.length && <Note>{`The first ${say.count(data.rows.length)} of ${say.count(total)}`}</Note> : plan.more && <Note />}
+        </Block>
       </Split>
     </>
   );

@@ -13,7 +13,7 @@ import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
-/** The page: one ruled sheet of 12 columns. Blocks touch, share their lines, and a small cross marks where lines meet. A block never holds another. */
+/** The page: 12 columns of blocks on the canvas, the same room between all of them. A block never holds another. */
 export function Sheet({ children }: { children: ReactNode }) {
   return <div className={css.sheet}>{children}</div>;
 }
@@ -55,11 +55,13 @@ export interface BlockProps {
   names?: boolean;
   /** Its title is a sentence somebody wrote, to be answered: it takes a second line before it is cut. */
   asks?: boolean;
+  /** A list that takes the height there is and scrolls inside: a <Bar> or its <Tabs> open it, a <Table> fills it. Its title is then only said. */
+  list?: boolean;
   children?: ReactNode;
 }
 
-/** One part of the sheet or of a rail: a header that names it, then its content, drawings to the edges. */
-export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, actions, more, footer, ruled, first, names, asks, children }: BlockProps) {
+/** One part of the sheet, of a column or of a rail: a header that names it, then its content, tables and drawings to its edges. */
+export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, children }: BlockProps) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   const named = typeof title === "string" ? title : undefined;
@@ -68,8 +70,8 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const bad = tone === "bad";
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
-    <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      <header className={css.head}>
+    <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
+      {(!list || tabs) && <header className={css.head}>
         {kind && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
@@ -77,7 +79,7 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
         <span ref={setAside} className={css.aside} data-aside="" />
         {actions && <span ref={setEnds} className={css.actions}>{actions}</span>}
         {more && <Hushed>{more}</Hushed>}
-      </header>
+      </header>}
       <Place value="block"><Aside value={aside}>{children}</Aside></Place>
       {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
     </section>

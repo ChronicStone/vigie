@@ -6,7 +6,7 @@ import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { count, times } from "@web/lib/say.ts";
 import { z } from "@web/lib/search.ts";
-import { Amount, Answer, Bar, ButtonLink, columnsOf, Empty, Field, Segmented, Split, State, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Amount, Answer, Bar, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Segmented, Split, State, Table, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarServices } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
@@ -70,24 +70,26 @@ function Pages() {
   return (
     <Split label="This page" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error) ? <Rail row={here} /> : null}>
       <BarServices of={sites} />
-      <Bar end={<Segmented label="Which pages" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, ...(isSlow || by === "slow" ? [{ value: "slow" as const, label: "Slowest" }] : []), { value: "seen", label: "Most seen" }]} />}>
-        <Field label="Find a page" hideLabel icon="search" type="search" placeholder="Find a page" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-      </Bar>
-      <Table
-        of={asked}
-        key={by}
-        label="Pages"
-        columns={columns}
-        rows={rows}
-        rowId={(one) => one.id}
-        bare={narrow}
-        selected={isSheet && !open ? undefined : here?.id}
-        onSelect={(id) => { set({ at: id }); setOpen(true); }}
-        onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) go("/web/pages/one", { service: found.service, page: found.page }); }}
-        isBad={(one) => one.fault !== null}
-        defaultSort={narrow ? undefined : ORDER[by]}
-        empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="browser" action={<ButtonLink render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>No page seen in this period</Empty>}
-      />
+      <Block list title="Pages">
+        <Bar end={<Segmented label="Which pages" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, ...(isSlow || by === "slow" ? [{ value: "slow" as const, label: "Slowest" }] : []), { value: "seen", label: "Most seen" }]} />}>
+          <Field label="Find a page" hideLabel icon="search" type="search" placeholder="Find a page" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+        </Bar>
+        <Table
+          of={asked}
+          key={by}
+          label="Pages"
+          columns={columns}
+          rows={rows}
+          rowId={(one) => one.id}
+          bare={narrow}
+          selected={isSheet && !open ? undefined : here?.id}
+          onSelect={(id) => { set({ at: id }); setOpen(true); }}
+          onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) go("/web/pages/one", { service: found.service, page: found.page }); }}
+          isBad={(one) => one.fault !== null}
+          defaultSort={narrow ? undefined : ORDER[by]}
+          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="browser" action={<ButtonLink render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>No page seen in this period</Empty>}
+        />
+      </Block>
     </Split>
   );
 }

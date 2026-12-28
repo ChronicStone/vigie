@@ -147,5 +147,5 @@ export const linesOfSource = (step: RoadStep | undefined) => linesOf(step?.sourc
 /** `waiting`: how many lines are to come. */
 export function SourceBlock({ step, flow, waiting }: { step?: RoadStep; flow: string; waiting: number }) {
   const { source } = step ?? {};
-  return <Block kind="file" title={source ? <Ident>{source.path}</Ident> : <Hole w={160} />} actions={source && <ButtonLink kind="quiet" render={<Go to={toOf({ is: "flow", id: flow }).to} search={{ view: "code" }} />}>Open</ButtonLink>}>{source ? <Code lang="ts" from={source.from}>{source.text}</Code> : <Code lang="ts" waiting={waiting} />}</Block>;
+  return <Block kind="file" title={source ? <Ident>{source.path}</Ident> : <Hole w={160} />} actions={source && <ButtonLink render={<Go to={toOf({ is: "flow", id: flow }).to} search={{ view: "code" }} />}>Open</ButtonLink>}>{source ? <Code lang="ts" from={source.from}>{source.text}</Code> : <Code lang="ts" waiting={waiting} />}</Block>;
 }

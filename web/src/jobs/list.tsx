@@ -5,7 +5,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Bar, Button, Chip, type Columns, columnsOf, Empty, Field, Figures, type FigureToCome, type Figure, Ident, Meter, nameWidth, Name, Segmented, Split, Table, Tries, Unmatched, usePicks, usePlan } from "../kit/index.ts";
+import { Bar, Block, Button, Chip, type Columns, columnsOf, Empty, Field, type Figure, Figures, type FigureToCome, Ident, Meter, Name, nameWidth, Segmented, Split, Table, Tries, Unmatched, usePicks, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { useWithinOf } from "@web/lib/known.ts";
 import { written } from "@web/lib/write.ts";
@@ -155,7 +155,7 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
   const which = picks.whole ? { filter: { state: state as "waiting", ...(kind && { kind }), ...(wanted && { q: wanted }), ...(cause && { cause }) } } : { ids: [...picks.picked] };
   const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Empty kind="run">{NONE[state]}</Empty>;
   return (
-    <>
+    <Block list title="Runs">
       {asks && picks.picked.size > 0 ? (
         <Bar end={<><Button kind="quiet" onClick={clear}>Clear</Button><ManyButtons main="last" verbs={asks.verbs} which={which} onDone={clear} /></>}>
           <span className={css.count} role="status">{`${say.count(count)} picked`}</span>
@@ -185,6 +185,6 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
           empty={empty}
         />
       )}
-    </>
+    </Block>
   );
 }

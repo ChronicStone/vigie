@@ -44,7 +44,7 @@ export function CommandList({ asked, data, search, step, which, selected, onFirs
   const today = rows?.every(({ at }) => new Date(at).toDateString() === new Date().toDateString()) ?? true;
   const columns = useMemo(() => columnsFor(today), [today]);
   return (
-    <>
+    <Block list title="Commands">
       <Bar end={<Segmented label="Order" value={by as string} onChange={(next) => step({ by: next === "slowest" ? "slowest" : undefined, at: undefined })} options={ORDERS} />}>
         <Field label="Find a command, an error" hideLabel icon="search" type="search" placeholder="Find a command, an error" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
         {which}
@@ -60,7 +60,7 @@ export function CommandList({ asked, data, search, step, which, selected, onFirs
         onSelect={onSelect}
         empty={words ? <Unmatched text={q.trim()} onClear={() => setText("")} /> : <Empty kind="run">{state === "failed" ? "No command failed" : "No command finished"}</Empty>}
       />
-    </>
+    </Block>
   );
 }
 

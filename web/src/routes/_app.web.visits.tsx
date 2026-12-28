@@ -8,7 +8,7 @@ import { lastOf } from "@web/lib/api.ts";
 import { count } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
-import { Bar, Field, None, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Bar, Block, Field, None, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarServices } from "../shell/bar.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -66,25 +66,27 @@ function Visits() {
     <Split label="This visit" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && !isEmpty) ? <VisitRail of={here} flow={flow} end={end} /> : null}>
       <BarServices of={first?.sites} />
       <HereNow n={first?.here} />
-      <Bar end={<Segmented label="Which visits" value={which ?? "all"} onChange={(next) => step({ which: next === "all" ? undefined : next, at: undefined })} options={kinds} />}>
-        <Field label="Find a visit" hideLabel icon="search" type="search" placeholder="A page, a person, a button" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-        {!narrow && found !== undefined && found !== null && <span className={css.quiet}>{count(found)}</span>}
-        {first && first.sample !== null && <Tag tone="quiet">Only a part is heard</Tag>}
-        <Facts of={only} onOnly={(fact) => step({ only: withFact(only, fact, undefined), at: undefined })} />
-      </Bar>
-      <Table
-        key={`${which} ${q}`}
-        of={asked}
-        label="Visits"
-        columns={columns}
-        rows={rows}
-        rowId={(one) => one.id}
-        bare={narrow}
-        selected={isSheet && !open ? undefined : here?.id}
-        onSelect={(id) => { set({ at: id }); setOpen(true); }}
-        onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }}
-        empty={empty}
-      />
+      <Block list title="Visits">
+        <Bar end={<Segmented label="Which visits" value={which ?? "all"} onChange={(next) => step({ which: next === "all" ? undefined : next, at: undefined })} options={kinds} />}>
+          <Field label="Find a visit" hideLabel icon="search" type="search" placeholder="A page, a person, a button" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+          {!narrow && found !== undefined && found !== null && <span className={css.quiet}>{count(found)}</span>}
+          {first && first.sample !== null && <Tag tone="quiet">Only a part is heard</Tag>}
+          <Facts of={only} onOnly={(fact) => step({ only: withFact(only, fact, undefined), at: undefined })} />
+        </Bar>
+        <Table
+          key={`${which} ${q}`}
+          of={asked}
+          label="Visits"
+          columns={columns}
+          rows={rows}
+          rowId={(one) => one.id}
+          bare={narrow}
+          selected={isSheet && !open ? undefined : here?.id}
+          onSelect={(id) => { set({ at: id }); setOpen(true); }}
+          onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }}
+          empty={empty}
+        />
+      </Block>
     </Split>
   );
 }

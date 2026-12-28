@@ -9,7 +9,7 @@ const kept = () => Number(typeof localStorage === "undefined" ? 0 : localStorage
 const held = (width: number) => Math.round(Math.min(MOST, Math.min(window.innerWidth * 0.6, Math.max(LEAST, width))));
 
 /**
- * The page in two: what you read on the left, a rail of blocks about it on the right. The line between them is dragged, or moved with the arrows, and stays where it was left.
+ * The page in two: what you read on the left, a rail of blocks about it on the right. The room between them is dragged, or moved with the arrows, and stays where it was left.
  * Up to 900 px, for a list and its detail, give `open` and `onClose`: the rail comes up from the bottom when a row is pressed. Without them, for a page about one thing, its blocks follow under the main ones.
  */
 export function Split({ label, rail, open, onClose, children }: { /** Names the rail: "Schedule", "Around this incident". */ label: string; /** null: nothing is chosen, the page takes the whole width. What is on the left stays as it is. */ rail: ReactNode; open?: boolean; onClose?: () => void; children: ReactNode }) {
@@ -41,10 +41,12 @@ export function Split({ label, rail, open, onClose, children }: { /** Names the 
       {rail === null && !drawer ? null : drawer ? (
         parts && <parts.Drawer label={label} open={Boolean(open)} onClose={onClose}><Page value={null}>{rail}</Page></parts.Drawer>
       ) : (
+        <>
+        <div className={css.handle} role="separator" aria-orientation="vertical" aria-label="Width of the rail" aria-valuemin={LEAST} aria-valuemax={MOST} aria-valuenow={width ?? 440} tabIndex={0} {...drag} />
         <aside className={`${css.column} ${css.rail}`} data-scrolls="" data-slides={came.slides || undefined} aria-label={label}>
-          <div className={css.handle} role="separator" aria-orientation="vertical" aria-label="Width of the rail" aria-valuemin={LEAST} aria-valuemax={MOST} aria-valuenow={width ?? 440} tabIndex={0} {...drag} />
           <Page value={null}>{rail}</Page>
         </aside>
+        </>
       )}
     </div>
   );

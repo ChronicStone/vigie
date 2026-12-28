@@ -60,25 +60,27 @@ function RoutesPage() {
       <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
     </Bar>
   );
-  if (by === "refused" || by === "unknown") return <>{bar}<Away which={by} q={q} /></>;
+  if (by === "refused" || by === "unknown") return <Block list title={by === "refused" ? "Refused requests" : "Addresses without a route"}>{bar}<Away which={by} q={q} /></Block>;
   return (
     <Split label="This route" open={open && here !== undefined} onClose={() => setOpen(false)} rail={rows?.length === 0 || (asked.error && !data) ? null : <Rail route={here} called={here ? nameOf(here) : at} />}>
-      {bar}
-      <Table
-        of={asked}
-        key={by}
-        label="Routes"
-        tall
-        columns={columns}
-        rows={rows}
-        rowId={(one) => one.id}
-        selected={here?.id}
-        onSelect={(id) => { set({ at: id }); setOpen(true); }}
-        onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, search); } }}
-        isBad={(one) => isWrong(one.fault)}
-        defaultSort={ORDER[by]}
-        empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Nothing one="request" part="request" kind="service" />}
-      />
+      <Block list title="Routes">
+        {bar}
+        <Table
+          of={asked}
+          key={by}
+          label="Routes"
+          tall
+          columns={columns}
+          rows={rows}
+          rowId={(one) => one.id}
+          selected={here?.id}
+          onSelect={(id) => { set({ at: id }); setOpen(true); }}
+          onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, search); } }}
+          isBad={(one) => isWrong(one.fault)}
+          defaultSort={ORDER[by]}
+          empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Nothing one="request" part="request" kind="service" />}
+        />
+      </Block>
     </Split>
   );
 }
@@ -94,7 +96,7 @@ function Beside({ row, called, page, story }: { row: RouteRow | undefined; calle
   const of = row && routeOf(row);
   return (
     <>
-      <Block kind="service" tone={isWrong(fault) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} actions={of && <><ThingMenu of={of} /><ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>Open</ButtonLink></>}>
+      <Block kind="service" tone={isWrong(fault) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} actions={of && <><ThingMenu of={of} /><ButtonLink render={<Go {...toOf(of)} />}>Open</ButtonLink></>}>
         <Opening route={page} />
       </Block>
       <OneCall route={page} story={story} />

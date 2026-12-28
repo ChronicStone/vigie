@@ -94,15 +94,17 @@ function DatabasePage() {
     <>
       {figures ? figures.length > 0 && <Figures label="The database" figures={shown(figures)} /> : !asked.error && awaited.length > 0 && <Figures label="The database" waiting figures={shown(awaited)} />}
       <Split label={what ? "This table" : "This query"} open={open && !none} onClose={() => setOpen(false)} rail={none ? null : what ? <OneTable table={there} called={there?.name ?? at} /> : <Rail row={here} />}>
-        <Bar end={!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: "Most time" }, { value: "slow", label: "Slowest" }]} />}>
-          <Field label={what ? "Find a table" : "Find a query, a table"} hideLabel icon="search" type="search" placeholder={what ? "Find a table" : "Find a query, a table"} shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
-          <Segmented label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} options={[{ value: "queries", label: "Queries" }, { value: "tables", label: "Tables" }]} />
-        </Bar>
-        {what ? (
-          <Table key="tables" {...list} columns={heads} rows={tables} rowId={({ name }) => name} selected={there?.name} onOpen={(name) => show(tableOf(name))} />
-        ) : (
-          <Table key={by} {...list} columns={columns} rows={rows} rowId={({ hash }) => hash} selected={here?.hash} onOpen={(hash) => show({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} defaultSort={ORDER[by]} />
-        )}
+        <Block list title={what ? "Tables" : "Queries"}>
+          <Bar end={!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: "Most time" }, { value: "slow", label: "Slowest" }]} />}>
+            <Field label={what ? "Find a table" : "Find a query, a table"} hideLabel icon="search" type="search" placeholder={what ? "Find a table" : "Find a query, a table"} shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
+            <Segmented label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} options={[{ value: "queries", label: "Queries" }, { value: "tables", label: "Tables" }]} />
+          </Bar>
+          {what ? (
+            <Table key="tables" {...list} columns={heads} rows={tables} rowId={({ name }) => name} selected={there?.name} onOpen={(name) => show(tableOf(name))} />
+          ) : (
+            <Table key={by} {...list} columns={columns} rows={rows} rowId={({ hash }) => hash} selected={here?.hash} onOpen={(hash) => show({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} defaultSort={ORDER[by]} />
+          )}
+        </Block>
       </Split>
     </>
   );
@@ -134,7 +136,7 @@ function Beside({ row, page, around }: { row: StatementRow | undefined; page?: S
   const of = one && queryOf(one);
   return (
     <>
-      <Block kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} title={one ? <Ident as="sql">{titleOfStatement(one)}</Ident> : <Hole w={180} />} link={of && <Go {...toOf(of)} />} actions={of && <ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>Open</ButtonLink>}>
+      <Block kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} title={one ? <Ident as="sql">{titleOfStatement(one)}</Ident> : <Hole w={180} />} link={of && <Go {...toOf(of)} />} actions={of && <ButtonLink render={<Go {...toOf(of)} />}>Open</ButtonLink>}>
         <StatementOpening one={page} />
       </Block>
       <Sql statement={one?.statement} lines={around.sql} />
@@ -155,7 +157,7 @@ function OneTable({ table, called }: { table: TableRow | undefined; called: stri
   const { queries, size } = table ?? {};
   return (
     <>
-      <Block kind="database" title={called ? <Ident as="sql">{called}</Ident> : <Hole w={140} />} link={address && <Go {...address} />} actions={address && <ButtonLink kind="quiet" render={<Go {...address} />}>Open</ButtonLink>}>
+      <Block kind="database" title={called ? <Ident as="sql">{called}</Ident> : <Hole w={140} />} link={address && <Go {...address} />} actions={address && <ButtonLink render={<Go {...address} />}>Open</ButtonLink>}>
         {!table ? <Measure /> : queries!.length ? <Measure value={share(table.share)} label="of the time" aside={`${rate(table.reads)} read, ${rate(table.writes)} written a minute`} /> : size && <Measure value={onDisk(size.bytes)} label="on disk" aside="no query in this period" />}
       </Block>
       {(!queries || queries.length > 0) && <Block kind="find" title="Queries on it"><Table label="Queries on it" fit columns={INSIDE} rows={queries} rowId={({ hash }) => hash} onOpen={(hash) => show({ is: "query", hash })} empty="" /></Block>}

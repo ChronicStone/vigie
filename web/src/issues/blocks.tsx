@@ -23,7 +23,7 @@ export function Cause({ issue, plan }: Of) {
   if (!issue) return plan.cause.length > 0 && <Block kind="issue" title="Cause"><Pairs waiting={plan.cause} /></Block>;
   const facts = causeOf(issue);
   if (!facts.length) return null;
-  return <Block kind="issue" title="Cause" footer={links} actions={issue.link && <ButtonLink kind="quiet" render={<a href={issue.link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}><Pairs rows={facts} /></Block>;
+  return <Block kind="issue" title="Cause" footer={links} actions={issue.link && <ButtonLink render={<a href={issue.link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}><Pairs rows={facts} /></Block>;
 }
 
 const own = (stack: string) => stack.split("\n").filter((line, i) => i === 0 || !/node_modules|node:/.test(line));
@@ -43,7 +43,7 @@ export function Place({ issue, plan, short = false }: Of & { short?: boolean }) 
   const lines = short ? source.lines.filter(({ n }) => Math.abs(n - source.line) <= 2) : source.lines;
   const frames = framesOf(stack);
   return (
-    <Block kind="file" title={<Ident>{`${short || narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
+    <Block kind="file" title={<Ident>{`${short || narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
       <Code lang="ts" from={lines[0]?.n} hit={source.line}>{lines.map(({ text }) => text).join("\n")}</Code>
       {!short && frames.length > 0 && <Frames rows={frames} />}
     </Block>
@@ -82,7 +82,7 @@ export function Releases({ issue, plan }: Of) {
   if (!known) return null;
   const began = issue && beganWith(issue);
   return (
-    <Block kind="release" title={!issue ? <Hole w={88} /> : began ? "Since release" : "Releases"} meta={began && <Ident as="release">{began}</Ident>} actions={issue && <ButtonLink kind="quiet" render={<Go {...(began ? toOf({ is: "release", name: began }) : { to: "/services/releases" })} />}>Open</ButtonLink>}>
+    <Block kind="release" title={!issue ? <Hole w={88} /> : began ? "Since release" : "Releases"} meta={began && <Ident as="release">{began}</Ident>} actions={issue && <ButtonLink render={<Go {...(began ? toOf({ is: "release", name: began }) : { to: "/services/releases" })} />}>Open</ButtonLink>}>
       <Table label="Errors in each release" fit columns={known.shares ? RELEASES : NO_SHARE} rows={issue?.releases.slice(0, FEW)} rowId={(row) => row.version} onOpen={(name) => open({ is: "release", name })} empty="" />
     </Block>
   );

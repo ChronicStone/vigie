@@ -39,7 +39,7 @@ function Whole({ id, row, event, plan, words, onField, onAround, onClose }: { id
       message: (
         <Block kind="logs" title={one ? say.clock(one.t, "thousandth") : <Hole w={96} />} tag={one ? <Level>{LEVEL[one.level] ?? one.level}</Level> : <Hole w={36} />}
           actions={<>
-            {event && event.kind !== "log" && <ButtonLink kind="quiet" render={<Go to="/logs" search={{ kind: event.kind === "operation" ? event.attrs.operation : event.kind, event: event.id, q: undefined, level: undefined }} />}>Open</ButtonLink>}
+            {event && event.kind !== "log" && <ButtonLink render={<Go to="/logs" search={{ kind: event.kind === "operation" ? event.attrs.operation : event.kind, event: event.id, q: undefined, level: undefined }} />}>Open</ButtonLink>}
             {event && <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label="More" />}>
               <MenuItem onSelect={() => onAround(event)}>Lines around it</MenuItem>
               <MenuItem onSelect={() => copyText(JSON.stringify({ timestamp: new Date(event.t).toISOString(), level: event.level, service: event.service, message: event.body, ...event.attrs }, null, 2))}>Copy as JSON</MenuItem>
@@ -62,7 +62,7 @@ function Whole({ id, row, event, plan, words, onField, onAround, onClose }: { id
   return <>{main}</>;
 }
 
-const issueLink = ({ fingerprint }: Event) => fingerprint && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "issue", id: fingerprint })} />}>Open issue</ButtonLink>;
+const issueLink = ({ fingerprint }: Event) => fingerprint && <ButtonLink render={<Go {...toOf({ is: "issue", id: fingerprint })} />}>Open issue</ButtonLink>;
 
 /** Where the time went in its trace, in a few bars. */
 function Trace({ id, span }: { id: string; span: string }) {
@@ -73,7 +73,7 @@ function Trace({ id, span }: { id: string; span: string }) {
   const at = trace?.steps.some((step) => step.id === span) ? span : undefined;
   const whole = Math.max(1, trace?.lasted ?? 1);
   return (
-    <Block kind="traces" title="Trace" meta={trace && say.length(trace.took || trace.lasted)} actions={<ButtonLink kind="quiet" render={<Go to={toOf({ is: "trace", id }).to} search={{ span: at }} />}>Open trace</ButtonLink>}>
+    <Block kind="traces" title="Trace" meta={trace && say.length(trace.took || trace.lasted)} actions={<ButtonLink render={<Go to={toOf({ is: "trace", id }).to} search={{ span: at }} />}>Open trace</ButtonLink>}>
       {trace ? <Timeline label="Its trace" steps={lanesOf(fewSteps(trace.steps, trace.lasted))} whole={whole} format={say.length} onPick={(step) => go(toOf({ is: "trace", id }).to, { span: step })} /> : <Timeline waiting label="Its trace" />}
     </Block>
   );

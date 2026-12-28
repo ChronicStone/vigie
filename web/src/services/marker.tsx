@@ -61,7 +61,7 @@ export function MarkerRail({ marker, mayChange }: { marker: Marker & { id: strin
   const remove = useAct(removeMarkerFn);
   const { title, kind, at, until, by, detail, url, service, version, commit, branch } = marker;
   return (
-    <Block kind={MARKER[kind].kind} title={title} actions={url && <ButtonLink kind="quiet" render={<a href={url} target="_blank" rel="noreferrer" />}>Open</ButtonLink>} footer={mayChange && <><Button onClick={() => setEditing(true)}>Edit</Button><Button kind="quiet" onClick={() => setAsking(true)}>Remove</Button></>}>
+    <Block kind={MARKER[kind].kind} title={title} actions={url && <ButtonLink render={<a href={url} target="_blank" rel="noreferrer" />}>Open</ButtonLink>} footer={mayChange && <><Button onClick={() => setEditing(true)}>Edit</Button><Button kind="quiet" onClick={() => setAsking(true)}>Remove</Button></>}>
       {editing && <Form marker={marker} onClose={() => setEditing(false)} />}
       <Pairs rows={[["Kind", MARKER[kind].label], [until ? "From" : "At", when(at, "full")], until !== null && ["Until", when(until, "full")], by !== "" && ["By", by], detail !== "" && ["Detail", detail], service !== "" && ["Service", service], version !== "" && ["Version", <Ident key="version" as="release">{version}</Ident>], commit !== "" && ["Commit", <Ident key="commit">{commit}</Ident>], branch !== "" && ["Branch", <Ident key="branch">{branch}</Ident>]]} />
       <Confirm open={asking} onOpenChange={setAsking} title={`Remove "${title}"?`} action="Remove" keep="Keep it" working={remove.isPending} onConfirm={() => remove.mutate({ id: marker.id }, { onSuccess: () => setAsking(false) })}>{remove.error ? errorText(remove.error) : "Its line leaves every chart."}</Confirm>

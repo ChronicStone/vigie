@@ -105,7 +105,7 @@ function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onC
         tag={run && <><RunState run={run} /><Team job={run.kind} /></>}
         link={page}
         actions={<Back onClose={onClose} />}
-        footer={<><RunActs run={run} first calm={Boolean(nth)} /><span className={css.end}>{page ? <ButtonLink kind="quiet" render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></>}
+        footer={<><RunActs run={run} first calm={Boolean(nth)} /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></>}
       >
         {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <div className={css.top}><Jam /></div> : <TriesLine few={FEW} />}
       </Block>
@@ -127,7 +127,7 @@ export function RunError({ run, waiting = 0 }: { run: RunFile; waiting?: undefin
   const error = errorOf(run);
   if (!error) return null;
   return (
-    <Block kind="issue" tone={isWrong(run) ? "bad" : undefined} title="Error" actions={error.issue && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "issue", id: error.issue })} />}>Open issue</ButtonLink>}>
+    <Block kind="issue" tone={isWrong(run) ? "bad" : undefined} title="Error" actions={error.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: error.issue })} />}>Open issue</ButtonLink>}>
       <Stack>{error.text}</Stack>
     </Block>
   );

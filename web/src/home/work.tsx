@@ -27,7 +27,7 @@ export function Waiting({ of }: { of: Asked<Queues> }) {
   });
   const table = <Table fit most={MOST} label="Queues" columns={COLUMNS} rows={rows} rowId={(one) => one.id} onOpen={(queue) => go(queue ? toOf({ is: "job", name: queue }).to : "/jobs")} empty="No queue reports" />;
   return (
-    <Block span={4} names kind="queue" title={cursor === null ? "Waiting now" : `Waiting at ${clock(cursor)}`} actions={<ButtonLink kind="quiet" render={<Go to="/jobs" />}>Queues</ButtonLink>}>
+    <Block span={4} names kind="queue" title={cursor === null ? "Waiting now" : `Waiting at ${clock(cursor)}`} actions={<ButtonLink render={<Go to="/jobs" />}>Queues</ButtonLink>}>
       <Answer of={of} waiting={table}>{() => table}</Answer>
     </Block>
   );

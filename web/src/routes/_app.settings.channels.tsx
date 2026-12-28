@@ -46,7 +46,7 @@ function Page({ data }: { data: Channels | undefined }) {
   const add = () => setOpen("");
   return (
     <Parts>
-      <Part title="Channels" act={<Button kind="act" onClick={add}>Add a channel</Button>}>
+      <Part title="Channels" act={<Button onClick={add}>Add a channel</Button>}>
         {!channels ? <CardToCome n={plan.channels + more} side={40} state={88} /> : channels.length + more ? <Card>{channels.map((one) => <Opens key={one.id} mark={markOf(one)} name={one.name} side={kindOf(one)} {...stateOf(one, canMail)} onOpen={() => setOpen(one.id)} />)}{bots}</Card> : <Nothing>Alerts go nowhere yet</Nothing>}
       </Part>
       {plan.channels > 0 && plan.alerts > 0 && <Tells channels={channels ?? Array.from({ length: plan.channels }, (_, i) => ({ name: `Channel ${i + 1}` }))} alerts={alerts} />}

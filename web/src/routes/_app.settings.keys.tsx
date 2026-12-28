@@ -53,7 +53,7 @@ function Page({ data }: { data: Keys | undefined }) {
   return (
     <Parts>
       {plan.isMany && <Tools><span className={form.find}><Field label="Find a key" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span></Tools>}
-      <Part title="Keys" act={<Button kind="act" onClick={() => show("new")}>Add a key</Button>}>
+      <Part title="Keys" act={<Button onClick={() => show("new")}>Add a key</Button>}>
         {!working || working.length ? table("Keys", working) : <Nothing action={wanted && <Button onClick={() => setText("")}>Show all</Button>}>{wanted ? `No key matches "${text.trim()}"` : "No key works"}</Nothing>}
       </Part>
       {(stopped ? stopped.length > 0 : plan.stopped) && <Part title="Stopped" side="last 30 days">{table("Keys that stopped", stopped)}</Part>}

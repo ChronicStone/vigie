@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo } from "react";
 import type { WorkerRow } from "@server/api/workers.ts";
 import * as say from "@web/lib/say.ts";
-import { type Asked, BeatLine, columnsOf, type Columns, Named, Table } from "../kit/index.ts";
+import { type Asked, BeatLine, Block, columnsOf, type Columns, Named, Table } from "../kit/index.ts";
 import css from "./list.module.css";
 import { memoryOf } from "./worker.tsx";
 
@@ -18,5 +18,5 @@ const columnsFor = (slots: number | null): Columns<WorkerRow> => [
 /** Every worker, those that went silent first. Without rows, as many wait as last time. */
 export function Workers({ asked, rows, slots, selected, onSelect, empty }: { asked: Asked<unknown>; rows?: WorkerRow[]; slots: number | null; selected?: string; onSelect: (name: string) => void; empty: ReactNode }) {
   const columns = useMemo(() => columnsFor(slots), [slots]);
-  return <Table tall fit={rows?.length !== 0} label="Workers" of={asked} columns={columns} rows={rows} rowId={({ name }) => name} selected={selected} onSelect={onSelect} empty={empty} />;
+  return <Block list title="Workers"><Table tall fit={rows?.length !== 0} label="Workers" of={asked} columns={columns} rows={rows} rowId={({ name }) => name} selected={selected} onSelect={onSelect} empty={empty} /></Block>;
 }

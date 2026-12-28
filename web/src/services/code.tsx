@@ -46,10 +46,12 @@ export function CodeOf({ name, by, fn, q = "", step, set }: Search & { name: str
   const one = rows?.find((row) => row.name === fn) ?? rows?.[0];
   const list = (
     <Split label="This function" open={open && one !== undefined} onClose={() => setOpen(false)} rail={rows && !one ? null : <Rail key={one?.name} service={name} one={one} onFunction={(next) => set({ fn: next })} />}>
-      <Bar end={<Segmented label="Order" options={[{ value: "module", label: "By module" }, { value: "function", label: "By function" }]} value={by ?? "module"} onChange={(next) => step({ by: next === "function" ? "function" : undefined })} />}>
-        <Field label="Find a function" hideLabel icon="search" type="search" placeholder="Find a function" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined })} />
-      </Bar>
-      <Table label="Functions" of={asked} columns={columns} rows={rows} rowId={(row) => row.id} group={by ? undefined : ({ module }) => folderOf(module)} selected={one?.id} onSelect={(id) => { set({ fn: id }); setOpen(true); }} empty={<Unmatched text={q} onClear={() => set({ q: undefined })} />} />
+      <Block list title="Functions">
+        <Bar end={<Segmented label="Order" options={[{ value: "module", label: "By module" }, { value: "function", label: "By function" }]} value={by ?? "module"} onChange={(next) => step({ by: next === "function" ? "function" : undefined })} />}>
+          <Field label="Find a function" hideLabel icon="search" type="search" placeholder="Find a function" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined })} />
+        </Bar>
+        <Table label="Functions" of={asked} columns={columns} rows={rows} rowId={(row) => row.id} group={by ? undefined : ({ module }) => folderOf(module)} selected={one?.id} onSelect={(id) => { set({ fn: id }); setOpen(true); }} empty={<Unmatched text={q} onClear={() => set({ q: undefined })} />} />
+      </Block>
     </Split>
   );
   return all?.length === 0 ? <Empty kind="service" behind={list} action={<ButtonLink render={<Go to="/traces" search={{ svc: name }} />}>Its traces</ButtonLink>}>No function named in its traces</Empty> : list;

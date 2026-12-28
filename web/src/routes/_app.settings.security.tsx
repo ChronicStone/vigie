@@ -57,7 +57,7 @@ function SignIn({ data, plan }: Asked) {
   const google = data?.companies.find(({ isGoogle }) => isGoogle);
   const fixed = data?.fixed;
   return (
-    <Part title="Sign-in" act={<Button kind="act" onClick={() => setAdds("choose")}>Add a company</Button>}>
+    <Part title="Sign-in" act={<Button onClick={() => setAdds("choose")}>Add a company</Button>}>
       <Card>
         {fixed && <Opens mark={markOf("oidc")} name={fixed.name} side="Set on the server" state={counted(fixed.people, "person", "people")} onOpen={() => setOpened("fixed")} />}
         {!data ? <ToCome n={plan.companies} side={104} state={64} /> : data.companies.map((one) => <Opens key={one.id} mark={markOf(providerOf(one))} name={one.name} side={one.domains.join(", ")} {...stateOf(one)} onOpen={() => show(one.id)} />)}

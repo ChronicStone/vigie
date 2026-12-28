@@ -161,7 +161,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 | --- | --- | --- | --- |
 | **One control per row**, always at the same place. A card holds one kind of row: values, a `Select` each; or things that open, their state in a word and an arrow | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value` | By eye |
 | On, off, test, edit, remove are inside what opens; adding is in the title of the part | A row says what it is, and its page does the rest | `Opens`, `Part` | By eye |
-| A whole list is cut by `Filters`, a view in a bar by `Segmented`, two lists in one block by `Tabs` | Three looks for three things, and never two for one | `Filters`, `Segmented`, `Tabs` | `kit-only`: raw |
+| A list, or several lists in one block, are cut by `Tabs` in its header, a view in a bar by `Segmented` | Two looks for two things, and never two for one | `Tabs`, `Segmented` | `kit-only`: raw |
 | A limit is set where it is seen, an order by hand | A number in a field does not say how often it would have fired | `Chart limit.onMove`, `Order` | `kit-things.e2e` |
 | In a table a choice is words and a caret | Ten boxes in a column are a wall | `Pick`, `Select` in a `Table` | By eye |
 | A menu offers only what has an answer: on a page about visitors, the services that have some | One picks a service and gets an empty page: the menu said it was there | `BarServices` | By eye |

@@ -13,7 +13,7 @@ import { count } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { EventList } from "../events/list.tsx";
 import { kindName } from "../events/words.ts";
-import { Bar, Button, Chip, Facts, IconButton, Menu, MenuCheck, MenuLine, Narrowed, Split, Table, Tabs, Tag, Tooltip, Unmatched, usePlan, type TableHandle } from "../kit/index.ts";
+import { Bar, Block, Button, Chip, Facts, IconButton, Menu, MenuCheck, MenuLine, Narrowed, Split, Table, type TableHandle, Tabs, Tag, Tooltip, Unmatched, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { Facets, LEVELS } from "../logs/facets.tsx";
 import { joined, pageAfter } from "../logs/follow.ts";
@@ -24,7 +24,6 @@ import { hasNews, patternColumns, patternId, usualIn } from "../logs/patterns.ts
 import { QueryField } from "../shell/query-field.tsx";
 import { useTail } from "../logs/use-tail.ts";
 import { Volume } from "../logs/volume.tsx";
-import { BarTabs } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
 import { KeptSearches } from "../shell/kept.tsx";
 import { Nothing } from "../shell/nothing.tsx";
@@ -124,28 +123,29 @@ function LinesPage() {
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
   return (
     <>
-      <BarTabs><Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} /></BarTabs>
+      {!(volume.data?.never) && <Volume of={volume.data} from={seen.from} to={seen.to} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
       <Split label="This line" open={open && event !== undefined} onClose={() => setOpen(false)} rail={event ? <LineRail id={event} row={rows?.find(({ id }) => id === event)} words={words} onField={only} onAround={({ service, t }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined })} onClose={slim ? undefined : close} /> : null}>
         <Narrowed by={<Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} on={on} onPress={only} onKind={(value) => step({ kind: value, q: undefined, event: undefined, view: undefined, pattern: undefined })} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
-          <Bar end={
-            <>
-              <span className={css.less}>
-                <Menu align="end" trigger={<IconButton icon="filter" label="Show only" />}>
-                  {LEVELS.map((one) => <MenuCheck key={one} on={on.level.includes(one)} onChange={() => only("level", one)}>{one}</MenuCheck>)}
-                  {facets.data && facets.data.services.length > 1 && <><MenuLine />{facets.data.services.map(({ value }) => <MenuCheck key={value} on={on.service.includes(value)} onChange={() => only("service", value)}>{value}</MenuCheck>)}</>}
-                </Menu>
-              </span>
-              <KeptSearches scope="logs" kind="logs" read={searchOf} now={[q, ...on.level.map((one) => termOf("level", one))].filter(Boolean).join(" ")} onPick={(saved) => step({ q: saved || undefined, level: undefined, pattern: undefined })} />
-              <Button onClick={alert}>Alert me</Button>
-            </>
-          }>
-            <QueryField label="Filter lines" value={text} onChange={setText} onLeave={() => list.current?.focus()} />
-            {pattern && <Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip>}
-          </Bar>
-          {!(volume.data?.never) && <Volume of={volume.data} from={seen.from} to={seen.to} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
-          {view === "patterns"
-            ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
-            : <Table key="lines" ref={list} label="Lines" dense bare of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={isError} isNew={({ id }) => news.has(id)} selected={event ?? null} onSelect={(id) => { set({ event: id }); setOpen(true); }} onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={empty} />}
+          <Block list title="Lines" tabs={<Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} />}>
+            <Bar end={
+              <>
+                <span className={css.less}>
+                  <Menu align="end" trigger={<IconButton icon="filter" label="Show only" />}>
+                    {LEVELS.map((one) => <MenuCheck key={one} on={on.level.includes(one)} onChange={() => only("level", one)}>{one}</MenuCheck>)}
+                    {facets.data && facets.data.services.length > 1 && <><MenuLine />{facets.data.services.map(({ value }) => <MenuCheck key={value} on={on.service.includes(value)} onChange={() => only("service", value)}>{value}</MenuCheck>)}</>}
+                  </Menu>
+                </span>
+                <KeptSearches scope="logs" kind="logs" read={searchOf} now={[q, ...on.level.map((one) => termOf("level", one))].filter(Boolean).join(" ")} onPick={(saved) => step({ q: saved || undefined, level: undefined, pattern: undefined })} />
+                <Button onClick={alert}>Alert me</Button>
+              </>
+            }>
+              <QueryField label="Filter lines" value={text} onChange={setText} onLeave={() => list.current?.focus()} />
+              {pattern && <Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip>}
+            </Bar>
+            {view === "patterns"
+              ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
+              : <Table key="lines" ref={list} label="Lines" dense bare of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={isError} isNew={({ id }) => news.has(id)} selected={event ?? null} onSelect={(id) => { set({ event: id }); setOpen(true); }} onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={empty} />}
+          </Block>
         </Narrowed>
       </Split>
     </>

@@ -84,7 +84,7 @@ export function HomeChart({ data, shown, route, late, chip, against, onAgainst }
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
   const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || late || !data ? `vs ${DAY_NAMES[against].toLowerCase()}` : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
-    <Block span={8} kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
+    <Block span={8} kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
       <Answer of={late ? { ...late, data: undefined } : HERE} waiting={<Chart waiting title={title} height={336} {...named(shown)} />}>
         {() => data && <Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={336} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} />}
       </Answer>

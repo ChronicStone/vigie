@@ -144,9 +144,9 @@ function Around({ name, page, plan }: { name: string; page: ServicePage | undefi
     <>
       {plan.busy && <Block kind="clock" title="Busy with"><Parts label="Busy with" rows={page?.busy.map(({ entry, job, share }) => ({ id: entry, name: entry, share, to: toOf(askerOf({ entry, job })) }))} /></Block>}
       {plan.waits && <Block kind="provider" title="Waits for"><Parts label="Waits for" rows={waits} /></Block>}
-      {plan.code && <Block kind="service" title="Its own code" actions={<ButtonLink kind="quiet" render={<Go {...code()} />}>All code</ButtonLink>}><Parts label="Its own code" coded rows={page?.code.map(({ name: fn, share }) => ({ id: fn, name: fn, share, to: code(fn) }))} /></Block>}
+      {plan.code && <Block kind="service" title="Its own code" actions={<ButtonLink render={<Go {...code()} />}>All code</ButtonLink>}><Parts label="Its own code" coded rows={page?.code.map(({ name: fn, share }) => ({ id: fn, name: fn, share, to: code(fn) }))} /></Block>}
       {plan.releases && (
-        <Block kind="release" title="Releases" actions={<ButtonLink kind="quiet" render={<Go to="/services/releases" search={{ svc: name }} />}>All releases</ButtonLink>}>
+        <Block kind="release" title="Releases" actions={<ButtonLink render={<Go to="/services/releases" search={{ svc: name }} />}>All releases</ButtonLink>}>
           <Lines label="Releases of a service" waiting={page === undefined}>
             {page?.releases.shown.map((one, nth) => <Line key={one.version} nth={nth} to={releaseOf(one.version)} name={one.title || <span><Read as="release" wraps>{one.version}</Read></span>} whole state={(one.broke > 0 || one.unsure?.why === "early") && <VerdictTag of={one} />} figure={when(one.at)} />)}
           </Lines>

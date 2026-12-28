@@ -37,12 +37,12 @@ function Rail({ one, file, same, onSelect }: { one?: CustomerRow; file?: Custome
   const [asked, word] = say.times(file?.requests ?? 0, "request").split(" ");
   return (
     <>
-      <Block kind="person" tone={trouble ? "bad" : undefined} title={one?.name ?? <Hole w={120} />} link={to} actions={to ? <ButtonLink kind="quiet" render={to}>Open</ButtonLink> : <Hole w={48} as="control" />}>
+      <Block kind="person" tone={trouble ? "bad" : undefined} title={one?.name ?? <Hole w={120} />} link={to} actions={to ? <ButtonLink render={to}>Open</ButtonLink> : <Hole w={48} as="control" />}>
         {!file ? <Measure /> : <Measure value={file.worth ? worthOf(file.worth.value, file.worth.currency) : asked} label={file.worth ? file.worth.note : word} aside={file.since && `since ${file.since.slice(0, 4)}`} />}
         {(file ? months.length > 1 : plan.curve) && <div className={css.calm}>{file ? <StepArea values={months} max={Math.max(...months) * 1.2} /> : <StepArea waiting />}</div>}
       </Block>
       {one ? same.length > 0 && (
-        <Block kind="alert" title="Same trouble" meta={say.count(same.length)} actions={trouble?.causeTo && <ButtonLink kind="quiet" render={<Go to={trouble.causeTo.to} />}>{trouble.causeTo.label}</ButtonLink>}>
+        <Block kind="alert" title="Same trouble" meta={say.count(same.length)} actions={trouble?.causeTo && <ButtonLink render={<Go to={trouble.causeTo.to} />}>{trouble.causeTo.label}</ButtonLink>}>
           <Table label="Same trouble" fit bare columns={SAME} rows={same.slice(0, FEW)} rowId={({ id }) => id} onOpen={onSelect} empty="" />
         </Block>
       ) : plan.same && <Block kind="alert" title="Same trouble"><Table label="Same trouble" fit bare columns={SAME} rows={undefined} rowId={({ id }) => id} empty="" /></Block>}

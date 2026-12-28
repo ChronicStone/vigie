@@ -92,4 +92,4 @@ export function ThenLines({ of: { ones } }: { of: Then }) {
     </Lines>
   );
 }
-export const ThenBlock = ({ of }: { of: Then }) => <Block kind="message" title="Then" actions={<ButtonLink kind="quiet" render={<Go to="/settings/channels" />}>Add</ButtonLink>}><ThenLines of={of} /></Block>;
+export const ThenBlock = ({ of }: { of: Then }) => <Block kind="message" title="Then" actions={<ButtonLink render={<Go to="/settings/channels" />}>Add</ButtonLink>}><ThenLines of={of} /></Block>;

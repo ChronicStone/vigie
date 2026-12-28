@@ -42,7 +42,7 @@ export function Hidden({ data }: { data: Data | undefined }) {
   const close = () => { setOpened(null); save.reset(); };
   return (
     <>
-      <Part title="Hidden" act={<Button kind="act" onClick={() => setAdds(true)}>Hide something</Button>}>
+      <Part title="Hidden" act={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
         <Card>{!all ? <ToCome n={plan.rules} mark={null} side={40} state={72} /> : all.map(({ id, name, mono, from, acts }) => <Opens key={id} name={mono ? <span className={css.code}>{name}</span> : name} side={FROM[from]} state={acts === null ? undefined : `${acts.toLocaleString("en-GB")} hidden`} onOpen={() => setOpened(id)} />)}</Card>
         {hidden?.broken && <p className={form.refused} role="alert">{hidden.broken}</p>}
       </Part>

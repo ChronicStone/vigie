@@ -89,7 +89,7 @@ export function WebFlow({ data, steps, onFlow }: { data: WebOverview | undefined
   const { id, title, drop } = flow;
   const link = toOf({ is: "flow", id });
   return (
-    <Block kind="steps" tone={drop ? "bad" : undefined} title={title} link={<Go {...link} />} tag={drop && <Tag>{`Drop at ${drop}`}</Tag>} actions={<>{data.flows.length > 0 && <Menu align="end" trigger={<Button kind="quiet" caret>Others</Button>}>{data.flows.map((one) => <MenuItem key={one.id} onSelect={() => onFlow(one.id)}>{one.title}</MenuItem>)}</Menu>}<ButtonLink kind="quiet" render={<Go {...link} />}>Open flow</ButtonLink></>}>
+    <Block kind="steps" tone={drop ? "bad" : undefined} title={title} link={<Go {...link} />} tag={drop && <Tag>{`Drop at ${drop}`}</Tag>} actions={<>{data.flows.length > 0 && <Menu align="end" trigger={<Button kind="quiet" caret>Others</Button>}>{data.flows.map((one) => <MenuItem key={one.id} onSelect={() => onFlow(one.id)}>{one.title}</MenuItem>)}</Menu>}<ButtonLink render={<Go {...link} />}>Open flow</ButtonLink></>}>
       <Reached label={title} steps={flow.steps.map(({ name, ...step }) => ({ id: name, ...step }))} />
     </Block>
   );

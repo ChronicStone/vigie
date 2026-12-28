@@ -86,16 +86,19 @@ function Page({ data }: { data: People | undefined }) {
   ];
   return (
     <Parts>
-      <Tools end={<Button kind="primary" onClick={() => setOpened({ is: "invite" })}>Invite</Button>}>
-        <span className={form.find}><Field label="Find a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
-        {plan.teams && <span className={form.team}><Select label="Team" hideLabel options={[{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))]} value={team} onChange={setTeam} /></span>}
-        {only && <Button icon="close" onClick={() => step({ only: undefined })}>Two-factor missing</Button>}
-        {role && <Button icon="close" onClick={() => step({ role: undefined })}>{data?.roles.find(({ id }) => id === role)?.name ?? "One role"}</Button>}
-      </Tools>
-      {!rows || rows.length ? (
-        <Rows label="People" size="face" columns={columns} rows={rows} rowId={({ person, invite }) => person?.id ?? invite!.id} asks={({ person }) => Boolean(person && isAsking(person))}
-          open={({ person, invite }) => (invite ? <button type="button" onClick={() => setOpened({ is: "invited", invite })} /> : isAsking(person) ? <button type="button" onClick={() => setOpened({ is: "answer", person })} /> : <Go to={`/settings/people/${person.id}`} />)} />
-      ) : wanted || team || only || role ? <Nothing action={<Button onClick={clear}>Show all</Button>}>{wanted ? `Nobody matches "${text.trim()}"` : "Nobody"}</Nothing> : <Nothing>Nobody has an account yet</Nothing>}
+      <Part title="People" tools={
+        <Tools end={<Button kind="primary" onClick={() => setOpened({ is: "invite" })}>Invite</Button>}>
+          <span className={form.find}><Field label="Find a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
+          {plan.teams && <span className={form.team}><Select label="Team" hideLabel options={[{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))]} value={team} onChange={setTeam} /></span>}
+          {only && <Button icon="close" onClick={() => step({ only: undefined })}>Two-factor missing</Button>}
+          {role && <Button icon="close" onClick={() => step({ role: undefined })}>{data?.roles.find(({ id }) => id === role)?.name ?? "One role"}</Button>}
+        </Tools>
+      }>
+        {!rows || rows.length ? (
+          <Rows label="People" size="face" columns={columns} rows={rows} rowId={({ person, invite }) => person?.id ?? invite!.id} asks={({ person }) => Boolean(person && isAsking(person))}
+            open={({ person, invite }) => (invite ? <button type="button" onClick={() => setOpened({ is: "invited", invite })} /> : isAsking(person) ? <button type="button" onClick={() => setOpened({ is: "answer", person })} /> : <Go to={`/settings/people/${person.id}`} />)} />
+        ) : wanted || team || only || role ? <Nothing action={<Button onClick={clear}>Show all</Button>}>{wanted ? `Nobody matches "${text.trim()}"` : "Nobody"}</Nothing> : <Nothing>Nobody has an account yet</Nothing>}
+      </Part>
       {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
       <Teams teams={data?.teams} isNone={!plan.teams} onAdd={() => setOpened({ is: "team" })} />
       {data && opened?.is === "invite" && <InviteDialog data={data} onClose={close} />}
@@ -144,7 +147,7 @@ const TEAMS: Column<Team>[] = [
 
 function Teams({ teams, isNone, onAdd }: { teams: People["teams"] | undefined; isNone: boolean; onAdd: () => void }) {
   return (
-    <Part title="Teams" act={<Button kind="act" onClick={onAdd}>Add a team</Button>}>
+    <Part title="Teams" act={<Button onClick={onAdd}>Add a team</Button>}>
       {!teams && isNone ? <Nothing><Hole w={96} /></Nothing> : !teams || teams.length ? <Rows label="Teams" columns={TEAMS} rows={teams} rowId={({ id }) => id} open={({ id }) => <Go to={`/settings/people/team/${id}`} />} /> : <Nothing>No team yet</Nothing>}
     </Part>
   );

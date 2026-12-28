@@ -165,7 +165,7 @@ function RightsOf({ draft: { rights, ...draft }, change, choices: { mayAsk, envi
 /** Its steps. What stands before them is copied too. */
 function Prompt({ text, own, id }: { text: string; /** Vigie sends it, so it can be changed here. */ own: boolean; id: string }) {
   return (
-    <Block kind="message" title="Prompt" actions={own ? <ButtonLink kind="quiet" render={<Go to="/alerts/triggers/connect" search={{ id }} />}>Edit</ButtonLink> : <CopyButton kind="quiet" text={text} />}>
+    <Block kind="message" title="Prompt" actions={own ? <ButtonLink render={<Go to="/alerts/triggers/connect" search={{ id }} />}>Edit</ButtonLink> : <CopyButton kind="quiet" text={text} />}>
       <div className={css.prompt}>{stepsOf(text).map((step) => <p key={step}>{step}</p>)}</div>
     </Block>
   );

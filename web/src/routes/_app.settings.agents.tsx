@@ -48,7 +48,7 @@ function Page({ data }: { data: Agents | undefined }) {
   return (
     <Parts>
       <Waiting projects={projects} />
-      <Part title="Agents" act={plan.canConnect && <Button kind="act" onClick={() => step({ connect: true })}>Connect an agent</Button>}>
+      <Part title="Agents" act={plan.canConnect && <Button onClick={() => step({ connect: true })}>Connect an agent</Button>}>
         {(agents ?? plan).length ? <Rows label="Connected agents" columns={columns} rows={agents} waiting={plan.length} rowId={({ id }) => id} open={({ id }) => <button type="button" onClick={() => step({ agent: id })} />} /> : <Nothing>{!agents ? <Hole w={152} /> : canConnect ? "No agent is connected" : why}</Nothing>}
       </Part>
       <Started />
@@ -63,7 +63,7 @@ function Started() {
   const { isMine, started } = useStarted();
   const { n } = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 });
   if (!isMine) return null;
-  return <Part title="Started by Vigie" act={<ButtonLink kind="act" render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>}>{!started ? <CardToCome n={n} mark={MARK} side={40} state={64} /> : started.length ? <Card>{started.map(startedRow)}</Card> : <Nothing>Vigie starts no agent</Nothing>}</Part>;
+  return <Part title="Started by Vigie" act={<ButtonLink render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>}>{!started ? <CardToCome n={n} mark={MARK} side={40} state={64} /> : started.length ? <Card>{started.map(startedRow)}</Card> : <Nothing>Vigie starts no agent</Nothing>}</Part>;
 }
 
 /** What this person's own agents want to change, and may not without a yes. */

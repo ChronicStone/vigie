@@ -181,7 +181,7 @@ function Beside({ one, plan }: { one: ProviderPage | undefined; plan: Plan }) {
   return (
     <>
       {plan.held && <WaitingFor name={one?.name} queues={one?.waiting} />}
-      {plan.last.length > 0 && <Block kind="message" title="Last answer" actions={one?.last && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: one.last.trace })} />}>Open trace</ButtonLink>}>{last ? <Pairs rows={last} /> : <Pairs waiting={plan.last} />}</Block>}
+      {plan.last.length > 0 && <Block kind="message" title="Last answer" actions={one?.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: one.last.trace })} />}>Open trace</ButtonLink>}>{last ? <Pairs rows={last} /> : <Pairs waiting={plan.last} />}</Block>}
       <Brought of={one && releaseOf(one)} waiting={plan.release} />
       <Block kind="message" title="Answers"><Table label="Answers by status" fit columns={CODES} rows={one?.codes} rowId={({ status }) => String(status)} empty="" /></Block>
       {plan.callers && <Block kind="traces" title="Called by"><Table label="Called by" fit bare columns={CALLERS} rows={one?.callers} rowId={({ entry }) => entry} onOpen={(entry) => open(askerOf(one!.callers.find((each) => each.entry === entry)!))} empty="" /></Block>}

@@ -79,7 +79,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
     <Parts>
       {name && <PageName>{name}</PageName>}
       <Head name={name} under={slug}><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <Button onClick={() => setOpened("archive")}>Archive</Button>}</Head>
-      <Part title="Environments" act={<Button kind="act" onClick={() => setOpened("add")}>Add an environment</Button>}>
+      <Part title="Environments" act={<Button onClick={() => setOpened("add")}>Add an environment</Button>}>
         {!environments || environments.length ? <Rows label={`Environments of ${slug}`} columns={ENVIRONMENTS} rows={environments} rowId={(one) => one.key} open={(one) => <button type="button" onClick={() => setKey(one.key)} />} /> : <Nothing>No environment yet</Nothing>}
       </Part>
       <Part title="Agents">

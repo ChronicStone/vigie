@@ -83,7 +83,7 @@ const MADE: Record<RunStep["kind"], { kind: Kind; as?: TimelineStep["as"] }> = {
 export function StepsBlock({ run, trace, title }: { run?: RunFile; trace: string; /** Beside something else than its run: whose steps they are. */ title?: string }) {
   const [found, one] = [run?.steps[trace], run?.tries.find((each) => each.trace === trace)];
   if (run && (!found || !one)) return null;
-  const open = one && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: trace })} />}>Open trace</ButtonLink>;
+  const open = one && <ButtonLink render={<Go {...toOf({ is: "trace", id: trace })} />}>Open trace</ButtonLink>;
   if (!run || !found || !one) return <Block kind="steps" title={title ?? "Steps"}><Timeline waiting label="Steps" /></Block>;
   const { steps, more, ended, lasted } = found;
   const silent = !ended && run.state !== "RUNNING";
@@ -161,7 +161,7 @@ export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string)
   const many = logs !== undefined && logs.length > FEW;
   const shown = many && !all ? logs.slice(-FEW) : logs;
   return (
-    <Block kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink kind="quiet" render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
+    <Block kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
       <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} onOpen={onOpen} empty="No log" />
     </Block>
   );
@@ -171,7 +171,7 @@ export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string)
 export function OthersBlock({ run, held }: { run?: RunFile; held: boolean }) {
   if (run && !run.others.length) return null;
   return (
-    <Block kind="queue" title={held ? "Behind it" : "Before it"} meta={run && held ? say.count(run.waiting) : undefined} actions={run && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open queue</ButtonLink>}>
+    <Block kind="queue" title={held ? "Behind it" : "Before it"} meta={run && held ? say.count(run.waiting) : undefined} actions={run && <ButtonLink render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open queue</ButtonLink>}>
       <Lines label="Its neighbours" waiting={!run}>{run?.others.map((one, nth) => <Line key={one.id} nth={nth} to={{ is: "run", id: one.id }} name={<Ident>{one.about || one.id}</Ident>} note={one.customer} figure={say.since(one.since, run.now)} />)}</Lines>
     </Block>
   );

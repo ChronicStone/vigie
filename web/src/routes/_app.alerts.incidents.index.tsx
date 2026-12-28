@@ -46,22 +46,24 @@ function IncidentsPage() {
   }, [rows]);
   return (
     <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && some) ? <>{here ? here.open && <Ongoing key={here.open.id} id={here.open.id} /> : fires && <OngoingWait />}<When of={here} /><Times key={here?.alert} of={here} /></> : null}>
-      <Bar end={<><Watches /><Segmented label="Which alerts" value={view ?? "all"} onChange={(next) => step({ view: next === "nobody" ? next : undefined, at: undefined })} options={[{ value: "all", label: "All" }, { value: "nobody", label: "Nobody acted" }]} /></>}>
-        <Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-      </Bar>
-      <Table
-        of={asked}
-        pair
-        label="Incidents"
-        columns={columns}
-        rows={rows}
-        rowId={({ alert }) => alert}
-        selected={here?.alert}
-        onSelect={(id) => { step({ at: id }); setOpen(true); }}
-        onOpen={(id) => go(`/alerts/${id}`)}
-        group={group}
-        empty={asked.data?.length ? wanted ? <Unmatched text={text.trim()} onClear={() => { setText(""); step({ view: undefined, q: undefined }); }} /> : <Empty kind="alert" action={<Button onClick={() => step({ view: undefined })}>Show all</Button>}>Someone acted on all of them</Empty> : <NoIncident />}
-      />
+      <Block list title="Incidents">
+        <Bar end={<><Watches /><Segmented label="Which alerts" value={view ?? "all"} onChange={(next) => step({ view: next === "nobody" ? next : undefined, at: undefined })} options={[{ value: "all", label: "All" }, { value: "nobody", label: "Nobody acted" }]} /></>}>
+          <Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+        </Bar>
+        <Table
+          of={asked}
+          pair
+          label="Incidents"
+          columns={columns}
+          rows={rows}
+          rowId={({ alert }) => alert}
+          selected={here?.alert}
+          onSelect={(id) => { step({ at: id }); setOpen(true); }}
+          onOpen={(id) => go(`/alerts/${id}`)}
+          group={group}
+          empty={asked.data?.length ? wanted ? <Unmatched text={text.trim()} onClear={() => { setText(""); step({ view: undefined, q: undefined }); }} /> : <Empty kind="alert" action={<Button onClick={() => step({ view: undefined })}>Show all</Button>}>Someone acted on all of them</Empty> : <NoIncident />}
+        />
+      </Block>
     </Split>
   );
 }
@@ -99,7 +101,7 @@ function Now({ incident }: { incident: IncidentPage }) {
       title={incident.name}
       link={page}
       tag={<Tag>{lasts(now - from)}</Tag>}
-      actions={<><MoreIncident incident={incident} acts={acts} kind="quiet" /><ButtonLink kind="quiet" render={page}>Open</ButtonLink></>}
+      actions={<><MoreIncident incident={incident} acts={acts} kind="quiet" /><ButtonLink render={page}>Open</ButtonLink></>}
       footer={owner ? <span className={css.holder}><Avatar name={owner} />{owner}</span> : acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
     >
       {value !== null && <Measure value={shown(value, unit)} label={incident.measure.toLowerCase()} aside={line === null ? undefined : `fires ${under ? "under" : "over"} ${shown(line, unit)}`} />}
