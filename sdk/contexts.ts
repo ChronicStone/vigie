@@ -6,7 +6,7 @@ import { quietly } from "./quietly.ts";
 import { type Around, HTTP, SPAN } from "./requests.ts";
 import { brought, carried, type Wire, within } from "./runtime.ts";
 
-type Span = { kind?: number; attributes: Wire };
+type Span = { kind?: number; attributes: Wire; isRecording?(): boolean };
 const [SERVER, CONSUMER] = [1, 4];
 
 const said = new WeakMap<object, Wire>();
@@ -14,6 +14,8 @@ const said = new WeakMap<object, Wire>();
 const units = new WeakSet<Wire>();
 /** The spans that opened one. */
 const first = new WeakSet<object>();
+/** Those of another OpenTelemetry, whose end nobody tells us. */
+const unheard = new WeakSet<object>();
 function open(span: object, wire: Wire) {
   said.set(span, wire);
   units.add(wire);
@@ -23,13 +25,17 @@ function open(span: object, wire: Wire) {
 /** Anyone may ask a server, wherever it was opened. Any other work is what the `run` around it is for. */
 const begun = (span: object, unit?: unknown) => open(span, (span as Span).kind === SERVER ? {} : brought(unit));
 
-/** What was said in the request or the job that this context is in. Of a step that is not sampled, or that another OpenTelemetry follows, all that is known is its request. */
+/** What was said in the request or the job that this context is in. Of a step that is not sampled, or that another OpenTelemetry follows, all that is known is its request: without one, nobody says when it ends, and what it opened serves everybody. */
 export function saidIn(around: Around): { context?: Wire; unit?: Wire } {
   const span = around.getValue(SPAN) as object | undefined;
   if (!span) return {};
   const { span: http } = (around.getValue(HTTP) ?? {}) as { span?: object };
-  const context = said.get(span) ?? (http ? (said.get(http) ?? open(http, {})) : begun(span));
-  return { context, ...(units.has(context) && { unit: context }) };
+  const goesOn = () => (span as Span).isRecording?.() === true;
+  const context = said.get(span) ?? (http ? (said.get(http) ?? open(http, {})) : goesOn() ? (unheard.add(span), begun(span)) : undefined);
+  if (!context) return {};
+  // One that we hear is closed when it ends. Of the others, only this span is known.
+  const isOver = unheard.has(span) && !goesOn();
+  return { context, ...(units.has(context) && !isOver && { unit: context }) };
 }
 
 /** A processor of spans, to be put before the one that sends them. The names go too, so that Vigie knows these from what a library writes. */

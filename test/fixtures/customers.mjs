@@ -65,4 +65,6 @@ async function open() {
 }
 // A server hands what was around its start to all that it answers.
 if (process.argv.includes("in-a-run")) await bank.opened.run(() => customer.run({ customerId: "who opened", plan: "none" }, async () => { await open(); await new Promise(() => {}); }));
+// One that is over, while the server that it opened goes on.
+else if (process.argv.includes("in-a-span")) await trace.getTracer("shop").startActiveSpan("start", async (span) => { await open(); span.end(); });
 else await open();

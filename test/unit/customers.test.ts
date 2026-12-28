@@ -1,11 +1,13 @@
 /** On `@vigiejs/sdk/register`, what one request says of its customer is on that request and on its events, and on no other. */
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { saidIn } from "../../sdk/contexts.ts";
+import { SPAN } from "../../sdk/requests.ts";
 import { standIn } from "../fixtures/traces.ts";
 
 const root = join(import.meta.dir, "../..");
 const RUNS = [["node", "--import"], ["bun", "--preload"]] as const;
-const PLACES = ["at the top", "in-a-run"] as const;
+const PLACES = ["at the top", "in-a-run", "in-a-span"] as const;
 async function shop(runs: string, first: string, where: string, env: Record<string, string> = {}) {
   const vigie = standIn();
   const app = Bun.spawn([runs, first, "@vigiejs/sdk/register", join(root, "test/fixtures/customers.mjs"), where], { cwd: root, env: { PATH: process.env.PATH, VIGIE_URL: vigie.url, OTEL_BSP_SCHEDULE_DELAY: "100", OTEL_BLRP_SCHEDULE_DELAY: "100", ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
@@ -41,9 +43,11 @@ test.concurrent.each(RUNS.flatMap(([runs, first]) => PLACES.map((where) => [runs
   const { said, end } = await shop(runs, first, where, { OTEL_TRACES_SAMPLER: "always_off" });
   expect(said("o_")).toEqual([["o_null", undefined], ["o_quick", "quick"], ["o_null", undefined], ["o_slow", "slow"], ["o_null", undefined]]);
   expect(said("g_")).toEqual([["g_quick", "guest of quick"], ["g_slow", "guest of slow"]]);
-  expect(said("j_").slice(0, 3)).toEqual([["j_1", "of a job"], ["j_2", "learned"], ["j_3", "of a job"]]);
-  expect(said("c_")).toEqual([["c_1", "of the clock"]]);
-  await end();
+  if (runs === "bun") expect(said("w_").map(([, id]) => id)).toEqual(Array(2).fill(where === "in-a-run" ? "who opened" : undefined));
+  // Outside of a request nobody says when such a step ends: a `run` is all that counts, and the console says it.
+  expect(said("j_").slice(0, 3)).toEqual([["j_1", "of a job"], ["j_2", "of a job"], ["j_3", "of a job"]]);
+  expect(said("c_")).toEqual([["c_1", undefined]]);
+  expect(await end()).toContain("was set outside of any request or job");
 }, 20_000);
 
 test.concurrent.each(RUNS.flatMap(([runs, first]) => PLACES.map((where) => [runs, first, where] as const)))("on %s, where no request is followed nobody has the customer of another, with a server that starts %3$s", async (runs, first, where) => {
@@ -52,6 +56,17 @@ test.concurrent.each(RUNS.flatMap(([runs, first]) => PLACES.map((where) => [runs
   expect(said("g_")).toEqual([["g_quick", "guest of quick"], ["g_slow", "guest of slow"]]);
   expect(await end()).toContain('"customerId,plan" was set outside of any request or job');
 }, 20_000);
+
+test("beside another OpenTelemetry, a step is known while it goes on, and what still runs in it after that is nobody's", () => {
+  let goesOn = true;
+  const span = { kind: 0, attributes: {}, isRecording: () => goesOn };
+  const at = { getValue: (key: symbol) => (key === SPAN ? span : undefined) };
+  const { context, unit } = saidIn(at);
+  expect(unit).toBe(context!);
+  goesOn = false;
+  expect(saidIn(at)).toEqual({ context });
+  expect(saidIn({ getValue: (key: symbol) => (key === SPAN ? { isRecording: () => false } : undefined) })).toEqual({});
+});
 
 test("the SDK says its own version", async () => {
   const [{ VERSION }, { version }] = await Promise.all([import("../../sdk/runtime.ts"), Bun.file(join(root, "packages/sdk/package.json")).json()]);
