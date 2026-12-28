@@ -27,7 +27,7 @@
 .head:not(:last-child) + .facts { height: 53px; }
 .head > span { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
 .head > b, .line > b, .part b { flex: none; margin-left: auto; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
-.block small, .column small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+.block small, .column small { color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
 .block[data-bad] > .head, .head[data-bad] { background: var(--k-bad-head); }
 .block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-bad], .part[data-bad] > p > b { color: var(--k-bad-ink); }
 .course { flex: none; display: block; height: 52px; }

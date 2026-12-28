@@ -34,13 +34,13 @@ function Course({ values, wide }: { values: readonly number[]; wide: number }) {
   );
 }
 
-const Facts = ({ of, children }: { of: Block["facts"]; children?: ReactNode }) => <dl className={css.facts}>{of.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd data-bad={fact.bad || undefined}>{fact.value}{fact.unit && <small>{fact.unit}</small>}</dd></div>)}{children}</dl>;
+const Facts = ({ of, children }: { of: Block["facts"]; children?: ReactNode }) => <dl className={css.facts}>{of.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd data-bad={fact.bad || undefined}>{fact.value}{fact.unit && <> <small>{fact.unit}</small></>}</dd></div>)}{children}</dl>;
 
 const Line = ({ row: { id, name, figure, unit, bad, waits = 0 }, code, squares }: { row: Row; code: boolean; squares: boolean }) => (
   <button type="button" className={css.line} data-pick={id} data-bad={bad || undefined} tabIndex={-1}>
     <span>{code ? <Ident>{name}</Ident> : <Read as="text">{name}</Read>}</span>
     {squares && waits > 0 && <i className={css.waits} style={{ "--n": Math.min(waits, SQUARES) } as CSSProperties} aria-hidden="true" />}
-    <b>{figure}{unit && <small>{unit}</small>}</b>
+    <b>{figure}{unit && <> <small>{unit}</small></>}</b>
   </button>
 );
 
@@ -52,8 +52,8 @@ export const MapBlock = memo(function MapBlock({ block, box, isDim, isOn }: { bl
   const { id, icon, name, figure, unit, bad, course, facts, slots, rows, code, more } = block;
   return (
     <article className={css.block} data-block={id} data-bad={bad || undefined} data-dim={isDim || undefined} data-on={isOn || undefined} data-small={box.w < 200 || undefined} data-long={isLong(name, figure, box) || undefined} style={{ ...placed(box), ...far(box.w, isLong(name, figure, box) || box.w < 200 ? name : `${name} ${figure}`) }}>
-      <button type="button" className={css.head} data-pick={id} aria-pressed={isOn} aria-label={`${name}, ${figure} ${unit ?? "a minute"}`}>
-        <PixelIcon kind={icon} bad={bad} head /><span><Read as={icon === "queue" ? "text" : asStep(icon)}>{name}</Read></span><b>{figure}{unit && <small>{unit}</small>}</b>
+      <button type="button" className={css.head} data-pick={id} aria-pressed={isOn}>
+        <PixelIcon kind={icon} bad={bad} head /><span><Read as={icon === "queue" ? "text" : asStep(icon)}>{name}</Read></span><b>{figure}{unit && <> <small>{unit}</small></>}</b>
       </button>
       {course && <Course values={course} wide={box.w - 2} />}
       {(facts.length > 0 || slots) && (
@@ -73,7 +73,7 @@ export const MapColumn = memo(function MapColumn({ column: { block, parts }, box
   const first = new Set([...Map.groupBy([...places], ([, { x }]) => x).values()].flatMap((all) => all.filter(([, at], i) => i === 0 || at.y - all[i - 1]![1].y > all[i - 1]![1].h + 1).map(([street]) => street)));
   return (
     <article className={css.column} data-block={block.id} data-on={isOn || undefined} data-last={isLast || undefined} data-dim={(lit !== null && !lit.has(block.id)) || undefined} style={{ ...placed(box), ...far(box.w, block.name) }}>
-      <button type="button" className={css.head} data-pick={block.id} data-bad={block.bad || undefined} data-sticks="" aria-pressed={isOn} aria-label={`${block.name}, ${block.figure} ${block.unit ?? "a minute"}`}>
+      <button type="button" className={css.head} data-pick={block.id} data-bad={block.bad || undefined} data-sticks="" aria-pressed={isOn}>
         <PixelIcon kind={block.icon} bad={block.bad} head /><span><Read as={asStep(block.icon)}>{block.name}</Read></span><b>{block.figure}</b>
       </button>
       {block.facts.length > 0 && <Facts of={block.facts} />}

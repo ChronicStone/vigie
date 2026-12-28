@@ -59,7 +59,9 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
       if (place.hasAttribute("data-far") !== isFar) place.toggleAttribute("data-far", isFar);
       const z = String(Math.round(view.z * 10) / 10);
       if (place.style.getPropertyValue("--z") !== z) place.style.setProperty("--z", z);
-      percent.current!.textContent = `${Math.round(view.z * 100)}%`;
+      const said = `${Math.round(view.z * 100)}%`;
+      percent.current!.textContent = said;
+      percent.current!.ariaLabel = `${said}, real size`;
       const [w, h] = [place.clientWidth, place.clientHeight];
       frame.current?.setAttribute("x", String(-view.x / view.z));
       frame.current?.setAttribute("y", String(-view.y / view.z));
@@ -191,7 +193,7 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
       </div>
       <div className={css.zoom}>
         <button type="button" data-sign="" aria-label="Zoom out" onClick={() => camera.current!.zoom(0.8, undefined, true)}><Icon name="minus" size={9} /></button>
-        <button ref={percent} type="button" aria-label="Real size" onClick={() => camera.current!.zoom(1 / camera.current!.view.z, undefined, true)} />
+        <button ref={percent} type="button" onClick={() => camera.current!.zoom(1 / camera.current!.view.z, undefined, true)} />
         <button type="button" data-sign="" aria-label="Zoom in" onClick={() => camera.current!.zoom(1.25, undefined, true)}><Icon name="plus" size={9} /></button>
         <button type="button" data-on={isAll || undefined} onClick={fit}>Fit</button>
       </div>
