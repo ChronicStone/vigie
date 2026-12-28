@@ -131,7 +131,6 @@
   "definitions/view.tsx": 1,
   "jobs/links.ts": 8,
   "routes/_app.alerts.triggers.index.tsx": 3,
-  "routes/_app.approvals.$id.tsx": 1,
   "routes/_app.dashboards.pages.$id.tsx": 1,
   "routes/_app.entities.$entity.$id.tsx": 1,
   "routes/_app.settings.channels.tsx": 1,
@@ -159,7 +158,6 @@
   "customers/day.tsx": 1,
   "definitions/frame.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 1,
-  "routes/_app.alerts.triggers.index.tsx": 1,
   "routes/_app.settings.storage.tsx": 1,
   "shell/mark.tsx": 1,
   "triggers/past.tsx": 2
@@ -186,7 +184,6 @@
   "shell/side.tsx": 3,
   "status/page.tsx": 1,
   "triggers/cells.tsx": 1,
-  "triggers/days.tsx": 1,
   "triggers/past.tsx": 2
  },
  "pointer": {

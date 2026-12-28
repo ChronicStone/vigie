@@ -268,7 +268,7 @@ there("what an agent asks waits for a person, then for the fix, and goes out one
     await mcp(key, "report", { state: "fix", pull: "https://github.com/lune/shop/pull/812" });
     const viewer: Actor = { ...lea, id: "vic", access: personAccess({ userId: "vic" }, [{ project: "default", environments: null, permissions: new Set<ProjectPermission>(["telemetry:read"]) }]) };
     expect(approvalsWaiting(viewer)).toEqual([]);
-    expect(as(() => triggersPage(lea)).waiting).toMatchObject([{ after: "#812", count: 3 }]);
+    expect(as(() => triggersPage(lea)).waiting).toMatchObject([{ after: "#812", by: expect.stringMatching(/./), says: expect.stringContaining("3") }]);
     decide({ id: approvalsWaiting(lea)[0]!.id, yes: true }, lea);
     await carryOut();
     expect(asked).toEqual([]);

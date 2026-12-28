@@ -33,15 +33,15 @@ export const agentOf = ({ tells }: Pick<Draft, "tells">, { agents }: Choices) =>
 const stepsOf = (text: string) => { const steps = text.split("\n").filter((line) => /^\d+\. /.test(line)); return steps.length ? steps : [text]; };
 
 /** What stands on the page of a trigger, for its next wait. */
-interface Plan { cells: string[]; title: string; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean }
-const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], title: "Last 30 days", word: "Tells", steps: 0, some: true };
+interface Plan { cells: string[]; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean }
+const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], word: "Tells", steps: 0, some: true };
 export function EditorWait({ of }: { of: "new" | "saved" }) {
-  const { cells, title, word, steps, some } = usePlan(`trigger ${of}`, undefined, FIRST);
+  const { cells, word, steps, some } = usePlan(`trigger ${of}`, undefined, FIRST);
   return (
     <>
       <Cells label="Trigger">{cells.map((label) => <CellWait key={label} label={label} />)}</Cells>
       <Split label="What its agent gets" rail={steps ? <RailWait steps={steps} /> : null}>
-        <Sheet><Block span={12} kind="bell" title={title}>{some ? <><PastBars of={undefined} from={0} to={1} over={undefined} unit="customers" /><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></> : <Empty kind="bell">{"\u00a0"}</Empty>}</Block></Sheet>
+        <Sheet><Block span={12} kind="chart" title="Last 30 days">{some ? <><PastBars of={undefined} from={0} to={1} over={undefined} unit="customers" /><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></> : <Empty kind="bell">{"\u00a0"}</Empty>}</Block></Sheet>
       </Split>
     </>
   );
@@ -65,15 +65,15 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as }: { /
   const starts = useMemo(() => all?.filter(({ held }) => !held).toReversed(), [all]);
   const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
   const things = all && `${all.length.toLocaleString("en-GB")}${past?.isCut ? "+" : ""} ${isAlert ? (all.length === 1 ? "alert" : "alerts") : all.length === 1 ? "issue" : "issues"}`;
-  const title = past && past.since > past.from + 86_400_000 ? `Since ${date(past.since)}` : "Last 30 days";
+  const since = past && past.since > past.from + 86_400_000 ? ` since ${date(past.since)}` : "";
   const word = agent ? "Starts" : "Tells";
-  usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], title, word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0 }, FIRST);
+  usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0 }, FIRST);
   return (
     <>
       <RuleCells draft={draft} change={change} choices={choices} fixed={fixed} isAgent={agent !== undefined} />
       <Split label="What its agent gets" rail={agent ? <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></> : null}>
         <Sheet>
-          <Block span={12} kind={kindOf(when)} title={title} meta={things} actions={all && starts && all.length > 0 && <Legend starts={starts.length} held={all.length - starts.length} word={word} />}>
+          <Block span={12} kind="chart" title="Last 30 days" meta={things && things + since} actions={all && starts && all.length > 0 && <Legend starts={starts.length} held={all.length - starts.length} word={word} />}>
             {asked.error && !past ? <Failed title={errorStatus(asked.error) === 403 ? "Not allowed" : "Vigie does not answer"} onRetry={() => void asked.refetch()} working={asked.isFetching} /> : all?.length === 0 ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty> : <PastBars of={all} from={past?.from ?? 0} to={past?.to ?? 1} over={over} unit={isAlert ? "minutes" : "customers"} onOver={isAlert || fixed.rule || !past ? undefined : move} />}
             {!(asked.error && !past) && all?.length !== 0 && <Starts rows={starts} draft={draft} agent={agent && mayStart ? agent : undefined} word={word} />}
           </Block>

@@ -84,7 +84,7 @@ export function triggersPage(actor: Actor, now = Date.now()) {
     return all;
   };
   return {
-    waiting: approvalsWaiting(actor, now).filter((one) => one.session && one.place.project === project).map((one) => ({ id: one.id, says: one.change.says, count: one.change.items?.length ?? 0, about: one.session && { id: issueOf(one.session.about), title: aboutName({ about_kind: "issue", about: one.session.about }, names) }, after: one.after && (one.session?.pull ? `#${one.session.pull}` : "the fix"), expires: one.expires })),
+    waiting: approvalsWaiting(actor, now).filter((one) => one.session && one.place.project === project).map((one) => ({ id: one.id, says: one.change.says, by: one.agent.name, about: one.session && { id: issueOf(one.session.about), title: aboutName({ about_kind: "issue", about: one.session.about }, names) }, after: one.after && (one.session?.pull ? `#${one.session.pull}` : "the fix"), expires: one.expires })),
     triggers: triggers.map((trigger): TriggerRow => {
       const agent = agentIn(trigger, agents);
       return { ...trigger, agent: agent ? { name: agent.name, kind: agent.kind, heard: agent.heard_at !== null } : null, says: saysOnly(trigger, names), days: days(trigger), at: trigger.only.alert && trigger.from !== "app" ? `/alerts/${encodeURIComponent(trigger.only.alert)}` : null };

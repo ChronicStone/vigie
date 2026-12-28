@@ -7,31 +7,25 @@
 .result a { overflow: hidden; border-radius: var(--k-radius-chip); color: var(--k-blue-ink); text-decoration: none; text-overflow: ellipsis; }
 @media (hover: hover) { .result a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .result a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-.answers { --k-control: var(--k-control-in); display: flex; justify-content: flex-end; gap: var(--k-gap); }
-.answers button { flex: none; }
+.answers { display: flex; gap: var(--k-gap); }
+/* What a square of the month says. A phone has no room for the month. */
+.did { display: flex; gap: var(--k-pad); }
+@media (max-width: 600px) { .did { display: none; } }
 /* The issue has it. */
 @media (max-width: 600px) { .result a { display: none; } }
 /* A switch in its column, on the edge of the block. */
 .switch { display: flex; justify-content: flex-end; }
 .switch label { min-height: 0; gap: 0; }
 
-/* Thirty days, one square each. */
-.days { display: block; }
-.days rect { fill: var(--k-track); }
-.days [data-did="fix"] { fill: var(--k-blue); }
-.days [data-did="done"] { fill: var(--k-blue); fill-opacity: 0.42; }
-.days [data-did="bad"] { fill: var(--k-bad); }
-@media (forced-colors: active) { .days rect { forced-color-adjust: none; } }
-
 /* ---- One trigger ---- */
-.cells { display: flex; flex: none; gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
-.cell { position: relative; display: grid; flex: 1 1 0; align-content: center; min-width: 0; min-height: var(--k-object); margin: 0; padding: 0 40px 0 var(--k-edge); border: 0; border-radius: 0; background: var(--k-band); color: var(--k-muted); font: inherit; line-height: var(--k-lead); text-align: start; }
+.cells { display: flex; flex: none; gap: 1px; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-line); }
+.cell { position: relative; display: grid; flex: 1 1 0; align-content: center; min-width: 0; min-height: var(--k-object); margin: 0; padding: 0 40px 0 var(--k-edge); border: 0; border-radius: 0; background: var(--k-ground); color: var(--k-muted); font: inherit; line-height: var(--k-lead); text-align: start; }
 .cell > :is(span, b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell > b { margin-top: 2px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .cell > svg { position: absolute; right: var(--k-edge); bottom: 16px; }
 button.cell { cursor: pointer; }
-@media (hover: hover) { button.cell:hover { background: var(--k-hover); } }
-button.cell[data-popup-open] { background: var(--k-hover); }
+@media (hover: hover) { button.cell:hover { background: linear-gradient(var(--k-hover), var(--k-hover)) var(--k-ground); } }
+button.cell[data-popup-open] { background: var(--k-selected); }
 button.cell:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (max-width: 860px) { .cells { flex-wrap: wrap; } .cell { flex: 1 1 calc(50% - 1px); } }
 
