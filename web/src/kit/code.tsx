@@ -4,23 +4,27 @@ import css from "./reading.module.css";
 import { readerOf, type Lang, type Reader } from "./highlighter.ts";
 import { readLog } from "./log.ts";
 import { levelInk, readSentence } from "./names.ts";
-import { readStack, readStatement, written, type Piece } from "./reading.ts";
+import { readDeclared, readStack, readStatement, written, type Piece } from "./reading.ts";
 
 const LOADED = new Map<Lang, Reader>();
 
 /** What is read before its grammar is here: nobody sees a statement plain, then in its colours. */
 const AT_ONCE: Partial<Record<Lang | "text", Reader>> = { sql: readStatement };
+/** Read here, with no grammar to wait for: nothing, and what an app declared. */
+type Easy = "text" | "declared";
+const isEasy = (lang: Lang | Easy): lang is Easy => lang === "text" || lang === "declared";
 /** The reader of a language, once it is here. Until then, and if it never comes, the text is shown plain, or as `AT_ONCE` reads it. */
-export function useReader(lang: Lang | "text") {
-  const known = lang === "text" ? undefined : LOADED.get(lang);
+export function useReader(lang: Lang | Easy) {
+  const known = isEasy(lang) ? undefined : LOADED.get(lang);
   // A block that waited as TypeScript may turn out to be SQL: the reader of the one never reads the other.
   const [come, setCome] = useState<{ lang: Lang; read: Reader }>();
   useEffect(() => {
-    if (lang === "text") return;
+    if (isEasy(lang)) return;
     let here = true;
     readerOf(lang).then((loaded) => { LOADED.set(lang, loaded); if (here) setCome({ lang, read: loaded }); }, () => {});
     return () => { here = false; };
   }, [lang]);
+  if (lang === "declared") return readDeclared;
   return lang === "text" ? undefined : (known ?? (come?.lang === lang ? come.read : AT_ONCE[lang]));
 }
 
@@ -50,13 +54,13 @@ function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread }: { /**
 }
 
 /** Code, a statement, a payload, a command, or `text` and `brief`: words to paste, and the names of code in them, never cut. In a diff each line starts with +, - or a space, and is read as `lang`. */
-export function Code({ lang, diff = false, from, hit, waiting = 0, children = "" }: { lang: Lang | "text"; diff?: boolean; /** The number of its first line, when it comes from a file. */ from?: number; /** The line that failed. */ hit?: number; /** How many lines are to come. */ waiting?: number; children?: string }) {
+export function Code({ lang, diff = false, from, hit, waiting = 0, children = "" }: { lang: Lang | Easy; diff?: boolean; /** The number of its first line, when it comes from a file. */ from?: number; /** The line that failed. */ hit?: number; /** How many lines are to come. */ waiting?: number; children?: string }) {
   const read = useReader(lang);
   if (waiting) return <Lines key="waiting" from={from} lines={Array.from({ length: waiting }, (_, i) => <span key={i} data-wait="" style={{ paddingLeft: `${[0, 2, 4, 4, 2][i % 5]}ch` }}><Hole w={`${18 + ((i * 29) % 41)}ch`} /></span>)} />;
   const source = children.replace(/\n+$/, "").split("\n");
   const text = diff ? source.map((line) => line.slice(1)) : source;
   const lines = read?.(text.join("\n")).map((line) => inked(line)) ?? (lang === "text" ? text.map((line) => inked(readSentence(line) ?? [{ text: line }])) : text);
-  const unread = lang !== "text" && (!read || read === AT_ONCE[lang]);
+  const unread = !isEasy(lang) && (!read || read === AT_ONCE[lang]);
   // Another text is another block: its words do not slide from where those of the one before stood.
   if (!diff) return <Lines key={`${unread} ${children}`} unread={unread} lines={lines} wraps={lang === "text" || lang === "brief"} from={from} hit={hit} />;
   const signs = source.map((line) => (line.startsWith("+") || line.startsWith("-") ? line.slice(0, 1) : ""));

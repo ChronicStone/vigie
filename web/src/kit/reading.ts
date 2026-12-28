@@ -140,3 +140,11 @@ export const readJson = (text: string): Piece[] => cut(text, JSON_WORD, ({ 0: al
 
 /** What is written of a piece. A statement and a command of a cache are in small letters everywhere, however an app or a person typed them. */
 export const written = ({ text, ink }: Piece): string => (ink === "sql-keyword" || ink === "cache-command" || (ink === "sql-function" && text === text.toUpperCase()) ? text.toLowerCase() : text);
+
+/** What an app declared, a name and its value on each line: `every: "15m",`. It needs no grammar, which would weigh more than the page it is on. */
+export const readDeclared = (code: string): Piece[][] => code.split("\n").map((line) => {
+  const [, space, name, value, end] = /^(\s*)("[^"]*"|[\w.-]+): (.*?)(,?)$/.exec(line) ?? [];
+  if (name === undefined) return [{ text: line, ink: "code-mark" }];
+  const ink = value === "{" ? "code-mark" : value!.startsWith('"') ? "code-string" : /^-?[\d.]+$/.test(value!) ? "code-number" : "code-keyword";
+  return [{ text: `${space}${name}`, ink: name.startsWith('"') ? "code-string" : "code-variable" }, { text: ": ", ink: "code-mark" }, { text: value!, ink }, ...(end ? [{ text: end, ink: "code-mark" as const }] : [])];
+});

@@ -102,7 +102,7 @@ function Rest({ plan, schedule, file, now = 0 }: { plan: Plan; schedule?: Schedu
       )}
       {plan.code > 0 && (
         <Block kind="file" title="Code" meta={file?.file && <Read key="at">{file.file.path}</Read>} actions={file?.file?.url && <ButtonLink render={<a href={file.file.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
-          {file ? <Code lang="ts">{file.declared}</Code> : <Code lang="ts" waiting={plan.code} />}
+          {file ? <Code lang="declared">{file.declared}</Code> : <Code lang="declared" waiting={plan.code} />}
         </Block>
       )}
     </>
