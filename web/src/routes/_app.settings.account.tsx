@@ -92,10 +92,12 @@ function WayIn({ you, refetch }: { you: You | undefined; refetch: () => void }) 
   );
 }
 
+/** With so few codes left, new ones are due: without any, a lost telephone is a lost account. */
+const FEW = 3;
 type Row = ThingProps & { id: string };
 function waysOf({ companies, byServer, password, twoFactor, twoFactorBy, codesLeft }: You, ask: (what: Asks) => void): Row[] {
   const second: Pick<Row, "tone" | "under" | "end" | "menu"> = twoFactor
-    ? { under: `On, ${codesLeft} of 10 codes left`, menu: <><MenuItem onSelect={() => ask("codes")}>New codes</MenuItem><MenuItem onSelect={() => ask("app")}>Use another app</MenuItem></> }
+    ? { tone: codesLeft <= FEW ? "soon" : undefined, under: `On, ${codesLeft} of 10 codes left`, menu: <><MenuItem onSelect={() => ask("codes")}>New codes</MenuItem><MenuItem onSelect={() => ask("app")}>Use another app</MenuItem></> }
     : { tone: twoFactorBy ? "soon" : "quiet", under: !twoFactorBy ? "Off" : twoFactorBy > Date.now() ? `Off, ${left(twoFactorBy)} left` : "Off, needed now", end: <Button kind={twoFactorBy ? "primary" : "secondary"} onClick={() => ask("app")}>Set up</Button> };
   return [
     ...(byServer ? [{ id: "app", icon: "company" as const, name: byServer.name, under: "Set on the server", end: lastUsed(byServer.seen) }] : []),
