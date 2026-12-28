@@ -75,7 +75,7 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
   return (
     <div ref={box} className={css.awaited} role={has || trouble ? undefined : "status"} aria-label={has || trouble ? undefined : isSlow ? "Still loading" : "Loading"} data-still={trouble ? "" : undefined}>
       {own && <InTrouble of={own} />}
-      <Awaited value={!has ? wait : rests ? RESTS : HERE}><Tell value={above ?? tell}>{!has && place === "cards" && <Light rank={2} />}<Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
+      <Awaited value={!has ? wait : rests ? RESTS : HERE}><Tell value={above ?? tell}>{!has && place === "settings" && <Light rank={2} />}<Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
     </div>
   );
 }
@@ -122,11 +122,13 @@ export function StateBand({ tone, kind, detail, action, children }: { tone?: "ba
   );
 }
 
+const SHORT = "did not load";
 /** The header of a block that has nothing to show. `title`: its own name, which stays when it is this one alone that did not come. */
 export function InTrouble({ of: { away, says, working, retry, close }, title }: { of: Trouble; title?: ReactNode }) {
   const [said, more] = halvesOf(says);
   const alone = !away && !close && title;
-  return <StateBand tone="bad" detail={alone ? (said ?? "did not load") : more} action={<>{retry && <Button folds icon="retry" working={working} onClick={retry}>Try again</Button>}{close && <IconButton kind="quiet" icon="close" label="Close" onClick={close} />}</>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
+  const why = said ? <span className={css.why} title={said}><span aria-hidden="true">{SHORT}</span><span>{said}</span></span> : SHORT;
+  return <StateBand tone="bad" detail={alone ? why : more} action={<>{retry && <Button folds icon="retry" working={working} onClick={retry}>Try again</Button>}{close && <IconButton kind="quiet" icon="close" label="Close" onClick={close} />}</>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
 }
 
 /** Nothing to show, and that is fine. The words say what is absent: "No run failed". The action is the way to have some, if there is one. `behind`: the page to come, in its own pieces, each with `waiting`. It stands still under what is said. */
@@ -156,7 +158,7 @@ export function Unmatched({ text, last, onClear }: { /** What was typed. Left ou
 }
 
 /** Which nothing it is. Each has its words and its one way out, the same on every list. */
-export type Why =
+type Why =
   /** There are some, and none is what was typed or chosen. */
   | { is: "narrowed"; text?: string; onClear: () => void }
   /** None from the services that are chosen. */
@@ -181,11 +183,6 @@ export function None({ one, why, kind }: { one?: string; why: Why; kind?: Kind }
     case "never": return <Empty kind={kind} action={why.how}>{`${none} yet`}</Empty>;
     case "closed": return <Empty kind="lock" note={why.ask && `Ask ${why.ask}`}>{one ? `Your role cannot see this ${one}` : "Your role cannot see this"}</Empty>;
   }
-}
-
-/** It should be there and is not. */
-export function Failed({ title, onRetry, working }: { title: string; onRetry: () => void; working?: boolean }) {
-  return <StateBand tone="bad" action={<Button folds icon="retry" working={working} onClick={onRetry}>Try again</Button>}>{nameIn(title)}</StateBand>;
 }
 
 /** Under a list that is only the first of many: "The latest 200 of 1,340". */
