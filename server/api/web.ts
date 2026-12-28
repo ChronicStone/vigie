@@ -250,10 +250,10 @@ export async function webOverview(input: WebInput, by: Actor): Promise<WebOvervi
     from: shown("from"), campaign: shown("campaign"), country: shown("country"), device: shown("device"), browser: shown("browser"),
   };
 }
-function flowOf({ key, flow, went: { reached, shares, drops }, drop }: Way): NonNullable<WebOverview["flow"]> {
+function flowOf({ key, flow, went: { reached, shares, drops, passed, start, step }, drop }: Way): NonNullable<WebOverview["flow"]> {
   const { id, title } = headOf(key, flow);
   const share = shares(reached);
-  return { id, title, end: endOf(flow), steps: flow.steps.map((one, i) => ({ name: one.name, label: labelOf(one), reached: reached[i]!, share: share[i]!, drop: drops[i]! })), drop: drop ? labelOf(drop) : null };
+  return { id, title, end: endOf(flow), clock: { start, step }, steps: flow.steps.map((one, i) => ({ name: one.name, label: labelOf(one), key: one.on.key, reached: reached[i]!, passed: passed[i]!, share: share[i]!, drop: drops[i]! })), drop: drop ? labelOf(drop) : null };
 }
 
 // ── Visits ───────────────────────────────────────────────────────────────────────────────────────────────────────────

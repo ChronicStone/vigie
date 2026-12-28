@@ -84,6 +84,9 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(await counted(10)).toEqual({ underWay: 2, late: 2, finished: 0 });
     expect(await counted(17)).toEqual({ underWay: 2, late: 2, finished: 1 });
     expect(await counted(60)).toEqual({ underWay: 2, late: 2, finished: 1 });
+    const long = (await processBoard(last(60 * 24), ada)).processes.find(({ id }) => id === "packing")!;
+    // The columns of a step add up to the figure over them.
+    expect(long.steps.map(({ passed }) => passed!.reduce((sum, n) => sum + n, 0))).toEqual(long.steps.map(({ through }) => through));
     expect((await processFile({ ...last(10), id: "packing" }, ada)).steps.map(({ waits }) => waits.map(({ key }) => key))).toEqual([["9003"], ["9002"]]);
   });
   test("a list counts what ended badly, not a try that was made again and worked", async () => {

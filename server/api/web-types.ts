@@ -67,7 +67,7 @@ export type WebOverview = {
   /** `more`: pages that are not in the list. */
   pages: Record<"seen" | "arrived" | "left", { rows: WebPageRow[]; more: number }>;
   /** The flow that follows a visit, whose end is `done` everywhere. Null: none is written. */
-  flow: { id: string; title: string; /** The name of its last step: "Paid". */ end: string; steps: { name: string; label: string; reached: number; /** Of those at the step before. Null for the first. */ share: number | null; drop: boolean }[]; /** The label of the step where it drops. */ drop: string | null } | null;
+  flow: { id: string; title: string; /** The name of its last step: "Paid". */ end: string; clock: { start: number; step: number }; steps: { name: string; label: string; /** What it is on: "route:orders.pay". */ key: string; reached: number; /** How many of those that began at each moment came to it, from `clock`. */ passed: number[]; /** Of those at the step before. Null for the first. */ share: number | null; drop: boolean }[]; /** The label of the step where it drops. */ drop: string | null } | null;
   /** Why `flow` is null, though one is written: "The steps of this flow are being gathered: 12 of 30 days." Null: nothing to say. */
   unread: string | null;
   /** The others that follow a visit, to choose from. */

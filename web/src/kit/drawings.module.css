@@ -6,6 +6,7 @@
 .pips [data-is="good"] { fill: var(--k-blue); }
 .pips [data-is="bad"] { fill: var(--k-bad); }
 .pips [data-is="held"] { stroke: var(--k-blue); }
+.pips [data-is="stopped"] { stroke: var(--k-bad); }
 .pips [data-is="off"] { stroke: var(--k-unlit); }
 
 .end { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 36px; padding: 0 12px; border-radius: var(--k-radius-chip); background: var(--k-bad-head); box-shadow: 0 0 0 1px var(--k-bad-line); white-space: nowrap; }
@@ -115,6 +116,7 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .limit[data-on] rect[data-gap] { fill: var(--k-data-1); }
 
 .squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-muted); vertical-align: middle; white-space: nowrap; }
+.squares > span { display: flex; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
 
 .named { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
 .named > :last-child { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }

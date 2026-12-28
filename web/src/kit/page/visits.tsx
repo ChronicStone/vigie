@@ -17,7 +17,7 @@ const FROM: Ranked[] = [
   { id: "=one", name: "bing.com", share: 0.0001, figures: ["1", "100%"] },
   { id: "rest", name: "398 others", share: 0.15, figures: ["19,001", "7.1%"], isRest: true },
 ];
-const step = (label: string, reached: number, share: number | null, drop = false): ReachedStep => ({ id: `${label} ${reached}`, label, reached, share, drop });
+const step = (label: string, reached: number, share: number | null, drop = false): ReachedStep => ({ id: `${label} ${reached}`, label, reached, share, drop, kind: "browser", passed: Array.from({ length: 8 }, (_, i) => Math.round((reached / 8) * (0.4 + ((i * 7) % 5) / 4))) });
 const BUYING = [step("Product", 1_204_310, null), step("Add to basket", 310_204, 0.26), step("Basket", 254_100, 0.82), step("Pay", 91_310, 0.36, true), step("Paid", 0, 0, true)];
 const LONGEST = Array.from({ length: 9 }, (_, i) => step(i % 3 === 1 ? "Confirme l'adresse de livraison" : `Step ${i + 1}`, Math.round(9_000 / (i + 1)), i ? i / (i + 1) : null));
 

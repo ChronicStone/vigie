@@ -6,9 +6,13 @@ import { ms, random } from "./world.ts";
 
 const LONG = "/v1/organisations/:organisationId/warehouses/:warehouseId/reservations/:reservationId/adjustments";
 
+const DAYS = [220, 31, 170, 0, 4, 0, 1_003];
 const WAITING: readonly ReachedStep[] = [
-  { id: "paid", label: "Order paid", reached: 412, share: null }, { id: "sent", label: "Sent to the accounts of the shop", reached: 409, share: 0.99, there: { count: 3, says: "3 waiting" } },
-  { id: "packed", label: "Packed", reached: 356, share: 0.87, there: { count: 53, says: "53 stuck", bad: true } }, { id: "shipped", label: "Shipped", reached: 0, share: 0 },
+  { id: "paid", label: "Order paid", kind: "service", code: "orders.pay", reached: 1_428, unit: "finished", half: { value: "97", unit: "ms" }, passed: DAYS },
+  { id: "sent", label: "Sent to the accounts of the shop", kind: "provider", code: "accounting.invoice.send-to-the-accounts", reached: 409, unit: "of 431", half: { value: "532", unit: "ms" }, passed: DAYS.toReversed(), held: { waiting: 22, failed: 0, why: "Shop not linked to its accounts", since: "56 d", bad: true } },
+  { id: "packed", label: "Packed", kind: "queue", code: "parcels.pack", reached: 356, unit: "of 12,360", half: { value: "594", unit: "ms" }, passed: [40, 60, 51, 48, 70, 63, 24], held: { waiting: 12_000, failed: 4, why: "last failure 13:01", bad: true } },
+  { id: "told", label: "Customer told", kind: "mail", code: "orders.told", reached: 351, unit: "of 354", passed: [40, 60, 51, 48, 70, 60, 22], held: { waiting: 3, failed: 0 } },
+  { id: "shipped", label: "Shipped", kind: "queue", code: "parcels.ship", reached: 0, unit: "finished", passed: [0, 0, 0, 0, 0, 0, 0] },
 ];
 type Log = { id: string; day: string; at: string; level: string; service: string; says: string };
 const SAID = ["POST /v1/orders/:id/checkout answered 500 in 409 ms", "Paynest refused the charge of order_7862: card_declined", "Cart cart_19f2 was priced again: 3 lines, 148.20 EUR", "Slow query: select from warehouse_reservation_adjustments took 1.2 s, 44 times in this request", "Job order.confirm.email started, try 2 of 5"];
@@ -96,10 +100,11 @@ export function Lanes() {
         </Block>
         <Block span={6} kind="logs" title="Fields" meta={only}>{waiting ? <Pairs waiting={FACTS} onPress={setOnly} /> : <Pairs onPress={setOnly} rows={[["http.response.status_code", <Read key="status" as="status">500</Read>], ["http.route", LONG], ["account.id", "acc_8f21", { is: "account", id: "acc_8f21", name: "acc_8f21" }], ["order.lines", "3"]]} />}</Block>
         <Block span={6} kind="run" title="Last runs">{waiting ? <Lines label="Last runs" waiting /> : <Lines label="Last runs"><Line name="order_7862" note="Manufacture d'instruments de précision" figure="14:32" onPress={() => {}} /><Line name="order_7861" figure="14:31" onPress={() => {}} /><Line name="order_7860" note="Hôtel des Trois Écluses" figure="14:09" onPress={() => {}} /></Lines>}</Block>
-        <Block span={8} kind="steps" title="Orders on their way"><Reached label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block span={6} kind="steps" title="In brief">{waiting ? <Timeline waiting brief label="In brief" /> : <Timeline brief label="In brief" steps={STEPS} whole={604} format={ms} more="12 more" />}</Block>
         <Block span={6} kind="logs" title="Fields of a line"><Fields waiting={waiting} of={EVENT} leads={(name) => name === "accountId"} menu={() => <MenuItem onSelect={() => {}}>Copy</MenuItem>} tools={() => <IconButton kind="quiet" icon="copy" label="Copy" tabIndex={-1} onClick={() => {}} />} /></Block>
-        <Block span={4} kind="steps" title="In a rail"><Reached label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block span={4} kind="steps" title="In a rail"><Reached as="rows" label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block span={7} kind="issue" title="Stack of the longest names"><Stack>{TALL}</Stack></Block>
         <Block span={5} kind="agent" title="For an agent"><Code lang="text">{NOTE}</Code></Block>
       </Sheet>

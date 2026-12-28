@@ -26,10 +26,12 @@ export type StepNow = {
   /** In hand at this step, and how long the first of them has been. */
   waiting: number; oldest: number; late: number; failed: number;
   blocker: Blocker | null;
-  /** What came through it, moment by moment. Null for a flow. */
+  /** What came through it, moment by moment, from `clock`. */
   passed: number[] | null;
   /** How many of those of the period are through it. */
   through: number;
+  /** Half of its runs took less, in ms, and when the last of those that gave up did. 0: not known. */
+  usual: number; failedAt: number;
   /** What it is on, for one that is no job: "route:orders.pay". */
   on?: string;
 };
@@ -44,6 +46,8 @@ export type ProcessNow = {
   since: number;
   /** Null for a flow: its answers count what is so now, not what was. */
   trend: { underWay: number[]; stuck: number[]; late: number[]; finished: number[] } | null;
+  /** The first moment of `passed`, and how long each one is. */
+  clock: Pick<Clock, "start" | "step">;
   steps: StepNow[];
 };
 
@@ -62,7 +66,7 @@ class Summary {
   #finished: Counted;
   #underWay: Levels;
   #late: Levels;
-  constructor(private process: Process, private queues: ReadonlyMap<string, Pick<Queue, "blocker">>, private clock: Clock) {
+  constructor(private process: Process, private queues: ReadonlyMap<string, Pick<Queue, "blocker" | "usual">>, private clock: Clock) {
     this.#slots = { start: clock.start, step: clock.step, count: clock.count };
     this.#stages = stagesOf(process);
     const steps = this.#stages.flat();
@@ -114,6 +118,7 @@ class Summary {
       usual: this.#took.toSorted((a, b) => a - b)[Math.floor(this.#took.length / 2)] ?? 0,
       since: steps.reduce((first, { waiting, blocker }) => (waiting && blocker ? Math.min(first || Infinity, blocker.since) : first), 0),
       trend: { underWay: this.#underWay.values, stuck: stopped.values, late: this.#late.values, finished: this.#finished.values },
+      clock: { start: this.clock.start, step: this.clock.step },
       steps,
     };
   }
@@ -121,7 +126,7 @@ class Summary {
     const here = this.open.flatMap(({ road }) => road.at.filter(({ kind, state }) => kind === step.kind && state !== "scheduled"));
     const waiting = here.filter(({ failed }) => !failed);
     const passed = this.#passed.get(step.kind)!;
-    return { kind: step.kind, label: step.label, stage, provider: Boolean(step.provider), limit: this.#limit(step.kind), waiting: waiting.length, oldest: waiting.length ? this.#slots.start + this.#slots.step * this.#slots.count - waiting.reduce((first, { since }) => Math.min(first, since), Infinity) : 0, late: count(waiting, ({ late }) => late), failed: here.length - waiting.length, blocker: this.#blocked(step.kind), passed: passed.values, through: passed.all };
+    return { kind: step.kind, label: step.label, stage, provider: Boolean(step.provider), limit: this.#limit(step.kind), waiting: waiting.length, oldest: waiting.length ? this.#slots.start + this.#slots.step * this.#slots.count - waiting.reduce((first, { since }) => Math.min(first, since), Infinity) : 0, late: count(waiting, ({ late }) => late), failed: here.length - waiting.length, blocker: this.#blocked(step.kind), passed: passed.values, through: passed.all, usual: this.queues.get(step.kind)?.usual ?? 0, failedAt: here.reduce((last, { failed, since }) => (failed ? Math.max(last, since) : last), 0) };
   }
 }
 
@@ -250,25 +255,26 @@ const releaseNow = async (env: string) => (await query<{ version: string }>("SEL
 export const moment = ({ env, from, to }: ScopeInput) => ({ env, from: from ?? (to ?? Date.now()) - DAY, to: to ?? Date.now() });
 /** What is still under way counts from a week back, whatever the period: one that waits since yesterday is late this hour too. */
 const underWay = (input: ScopeInput) => { const at = moment(input); return { ...at, since: at.to - LOOK_BACK }; };
-const flowBoard = async (input: ScopeInput, by: Actor) => (await flowsNow(projectHere() ?? DEFAULT_PROJECT, underWay(input), by, ({ jobs }) => !jobs)).map(flowAsProcess);
+const flowBoard = async (input: ScopeInput, by: Actor) => (await flowsNow(projectHere() ?? DEFAULT_PROJECT, underWay(input), by, ({ jobs }) => !jobs, clockOf(input, POINTS))).map((flow) => flowAsProcess(flow, clockOf(input, POINTS)));
 
-export function flowAsProcess(flow: FlowNow): ProcessNow {
+export function flowAsProcess(flow: FlowNow, { start, step }: Pick<Clock, "start" | "step"> = { start: 0, step: 0 }): ProcessNow {
   const definition = flowsIn(here())[flow.id]!;
   return {
-    id: flow.id, title: flow.title, noun: "", one: "", began: flow.started, underWay: flow.running + flow.stuck + flow.failed, stuck: flow.failed, late: flow.stuck, failed: flow.failed, finished: flow.done, usual: flow.usual ?? 0, since: 0, trend: null,
+    id: flow.id, title: flow.title, noun: "", one: "", began: flow.started, underWay: flow.running + flow.stuck + flow.failed, stuck: flow.failed, late: flow.stuck, failed: flow.failed, finished: flow.done, usual: flow.usual ?? 0, since: 0, trend: null, clock: { start, step },
     // The first is what begins it: nothing ever waits there, and the definition does not count it among its steps.
-    steps: flow.steps.slice(1).map((step, i): StepNow => ({ kind: definition.steps[i]!.name, label: step.name, stage: i, provider: false, limit: limitOf({ expectWithin: withinOf(definition.steps[i]!.within) }), waiting: step.running + step.stuck, oldest: 0, late: step.stuck, failed: step.failed, blocker: null, passed: null, through: step.reached, on: definition.steps[i]!.on.from })),
+    steps: flow.steps.slice(1).map((step, i): StepNow => ({ kind: definition.steps[i]!.name, label: step.name, stage: i, provider: false, limit: limitOf({ expectWithin: withinOf(definition.steps[i]!.within) }), waiting: step.running + step.stuck, oldest: 0, late: step.stuck, failed: step.failed, blocker: null, passed: step.passed, through: step.reached, usual: 0, failedAt: 0, on: definition.steps[i]!.on.from })),
   };
 }
 const withinOf = (within: DeadlineJson | undefined) => (typeof within === "object" ? within.default : within);
 
 async function flowFile(input: ScopeInput & { id: string; q?: string }, by: Actor) {
   const project = projectHere() ?? DEFAULT_PROJECT;
-  const flow = await flowNow(project, input.id, underWay(input), by);
+  const clock = clockOf(input, POINTS);
+  const flow = await flowNow(project, input.id, underWay(input), by, clock);
   if (!flow) throw new HttpError(404, "This flow is not defined any more.");
   const definition = flowsIn(here())[input.id]!;
   const { field } = definition;
-  const now = flowAsProcess(flow);
+  const now = flowAsProcess(flow, clock);
   const answered = await asked("rows", { from: definition.from, where: [{ state: { not: "done" } }], rows: [definition.by, "state", "step", "waited", "why"], limit: 1_000 }, boundsOf(project, underWay(input), by));
   const rows = answered?.rows ?? [];
   const wanted = input.q?.trim().toLowerCase() ?? "";

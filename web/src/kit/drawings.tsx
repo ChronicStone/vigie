@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Go } from "../lib/go.tsx";
+import { count } from "../lib/say.ts";
 import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
 import { block, blocksOf, stack } from "./blocks.ts";
@@ -17,15 +18,17 @@ import { useOneStop } from "./stop.ts";
 import { withUnit } from "./unit.tsx";
 
 const MOST = 24;
-type State = "good" | "bad" | "held" | "off";
+/** So many go on the next line together. */
+const LINE = 8;
+type State = "good" | "bad" | "held" | "stopped" | "off";
 /** How each is drawn: whole, or only its edge. */
-const SQUARE: Record<State, (x: number, y: number) => string> = { good: (x, y) => block(x, y, 7, 7), bad: (x, y) => block(x, y, 7, 7), held: edge, off: edge };
+const SQUARE: Record<State, (x: number, y: number) => string> = { good: (x, y) => block(x, y, 7, 7), bad: (x, y) => block(x, y, 7, 7), held: edge, stopped: edge, off: edge };
 function edge(x: number, y: number) { return `M${x + 0.5} ${y + 0.5}h6v6h-6z`; }
 /** Squares in a row, one path for each colour. */
-function Pips({ of }: { of: readonly State[] }) {
+function Pips({ of, goesOn }: { of: readonly State[]; /** Others follow it. */ goesOn?: boolean }) {
   return (
-    <svg className={css.pips} width={of.length * 10 - 3} height={7} aria-hidden="true">
-      {(["good", "bad", "held", "off"] as const).map((is) => of.includes(is) && <path key={is} data-is={is} d={of.map((one, i) => (one === is ? SQUARE[is](i * 10, 0) : "")).join("")} />)}
+    <svg className={css.pips} width={of.length * 10 - (goesOn ? 0 : 3)} height={7} aria-hidden="true">
+      {(["good", "bad", "held", "stopped", "off"] as const).map((is) => of.includes(is) && <path key={is} data-is={is} d={of.map((one, i) => (one === is ? SQUARE[is](i * 10, 0) : "")).join("")} />)}
     </svg>
   );
 }
@@ -263,11 +266,12 @@ export function LimitMark({ kind, isOn }: { kind: "value" | "kept" | "each" | "u
   );
 }
 
-/** One square for one thing: eight slots, seven days, three tries of five. good: it is there or it went well. off: it is not. held: it waits. Red only for what fails now. More than there is room for: the first of them, and "+376". */
-export function Squares({ of, says, isSaid }: { of: readonly (boolean | State)[]; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
+/** One square for one thing: eight slots, seven days, three tries of five. good: it is there or it went well. off: it is not. held: it waits. stopped: it waits, and nothing moves. Red only for what is wrong now. More than `most`: the first of them, and "+376". Where they have no room on one line they go on the next. */
+export function Squares({ of, says, isSaid, most = MOST * 2 }: { of: readonly (boolean | State)[]; most?: number; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
   const all = of.map((one) => (one === true ? "good" : one === false ? "off" : one));
-  const over = all.length > MOST * 2 ? all.length - MOST * 2 : 0;
-  return <span className={css.squares} role="img" aria-label={says} title={says}><Pips of={over ? all.slice(0, MOST * 2) : all} />{isSaid ? says : over > 0 && `+${over}`}</span>;
+  const over = Math.max(0, all.length - most);
+  const shown = all.slice(0, most);
+  return <span className={css.squares} role="img" aria-label={says} title={says}><span>{Array.from({ length: Math.ceil(shown.length / LINE) }, (_, i) => <Pips key={i} of={shown.slice(i * LINE, (i + 1) * LINE)} goesOn={(i + 1) * LINE < shown.length} />)}</span>{isSaid ? says : over > 0 && `+${count(over)}`}</span>;
 }
 
 /** What the icon beside a name says of it. A person, an agent or a page has a name that people wrote. */

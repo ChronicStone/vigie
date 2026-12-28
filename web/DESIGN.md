@@ -156,7 +156,8 @@ On light: the same hue, dark enough for 4.5 to 1.
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
 | A chart is stepped and touches the edges of its block | A curve between two minutes invents what happened there | `Chart`, `StepArea` | `kit-chart` |
-| **One way to draw an amount**: a soft fill and a bright line of 2 px at its end. A curve, a bar of time, a step of a flow | A full bar beside a soft curve shouts, and nothing in it is louder than the other. The figure leads, not the paint | `Chart` (bars), `StepArea`, `Reached` | By eye, on `/kit#moments` |
+| **A flow says at each step who came, day by day, and who stands there**: a column of squares for each day, then one square for each that waits, an edge, or gave up, whole, with the cause beside the count | A slab as high as its figure said the figure twice, and neither when nor why | `Reached`: lanes over a whole block, `rows` in a third of one, `fan` when the others begin where the first ends | `/kit#lanes`, `flows` |
+| **One way to draw an amount**: a soft fill and a bright line of 2 px at its end. A curve, a bar of time | A full bar beside a soft curve shouts, and nothing in it is louder than the other. The figure leads, not the paint | `Chart` (bars), `StepArea` | By eye, on `/kit#moments` |
 | A mark carries its label, a chart its scale | A dot without a word is a riddle | `Chart` `events`, `limit` | The type of an event asks for it |
 | **Bars begin after the numbers of the scale**, curves and steps go under them from edge to edge | A bar has a gap beside it: a digit on top of it cuts a dark hole in the drawing | `Chart kind="bars"` | `kit-chart` |
 | What has no figure is not in the legend, and a machine is red when it fell beside others that go on | "Busiest No data" names nothing, and red on what only stopped with everything else is a false alarm | `Chart` | `home.test` for the machines. The legend by eye |

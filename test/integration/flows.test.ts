@@ -192,7 +192,10 @@ describe.skipIf(!process.env.CLICKHOUSE_URL).each(["read from the events", "writ
     const hour = await shown(now - 30 * MINUTE);
     expect([hour.began, hour.steps[1]!.drop]).toEqual([0, true]);
     // One that has always been so is no drop.
-    expect((await reading({ project: HERE.project, environments: null, people: "shown" }, () => visitFlows({ env: "DEV", from: now - 600 * MINUTE, to: now + 1 }, by))).map(({ id, drop }) => [id, drop])).toEqual([["buying", null], ["reading", "Post"], ["joining", null]]);
+    const all = await reading({ project: HERE.project, environments: null, people: "shown" }, () => visitFlows({ env: "DEV", from: now - 600 * MINUTE, to: now + 1 }, by));
+    // The columns of a step add up to the figure over them.
+    for (const { steps } of all) expect(steps.map(({ passed }) => passed.reduce((sum, n) => sum + n, 0))).toEqual(steps.map(({ reached }) => reached));
+    expect(all.map(({ id, drop }) => [id, drop])).toEqual([["buying", null], ["reading", "Post"], ["joining", null]]);
   }, 20_000);
   test("an agent finds a flow of visits, opens it and may judge it", async () => {
     const here = { actor: by, project: DEFAULT_PROJECT, environment: "DEV", from: now - 600 * MINUTE, to: now + 1, now: now + 1, limit: 20 };

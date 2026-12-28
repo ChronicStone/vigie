@@ -79,7 +79,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
       </ObjectHeader>
       {view === "code" ? code && <Block kind="file" title={<Ident>{code.path}</Ident>}><Code lang="ts" from={code.from}>{code.lines.join("\n")}</Code></Block> : (
         <>
-          <Block kind="steps" title="Steps"><Reached label="Steps" tall={120} steps={seen?.steps} waiting={plan.steps.every(Boolean) ? plan.steps : plan.steps.length} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} /></Block>
+          <Block kind="steps" title="Steps"><Reached label="Steps" ends={seen?.ends} steps={seen?.steps} waiting={plan.steps.every(Boolean) ? plan.steps : plan.steps.length} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} /></Block>
           {slim && rail}
           <Split label="This step" rail={slim ? null : rail}>{list}</Split>
         </>

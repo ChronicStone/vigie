@@ -26,13 +26,13 @@ export type VisitFlow = {
   id: string; title: string; follow: "visit" | "user"; /** All of it is done within this, in ms. */ within: number | null;
   began: number; done: number;
   /** Without those one may leave out: that takes a question for each. */
-  steps: { name: string; label: string; reached: number }[];
+  steps: { name: string; label: string; reached: number; /** What it is on: "route:orders.pay". */ key: string; /** How many of those that began at each moment came to it, from `clock`. */ passed: number[] }[];
+  clock: { start: number; step: number };
   /** The step that far fewer come to than usually do. */
   drop: string | null;
 };
 export type VisitStep = VisitFlow["steps"][number] & {
-  /** What it is on: "route:orders.pay". */
-  key: string; optional: boolean;
+  optional: boolean;
   /** Of those at the step before. Null for the first. */
   share: number | null;
   /** The same over the days before. */
@@ -50,7 +50,6 @@ export type VisitFile = Omit<VisitFlow, "steps" | "drop"> & {
   took: number | null;
   /** The same length of time, as the days before had it. Null: nothing was heard then. */
   usual: { through: number | null; began: number; done: number } | null;
-  start: number; step: number;
   series: { through: (number | null)[]; began: number[]; done: number[]; took: (number | null)[] };
   /** The issue behind the drop, when one is known. */
   issue: string | null;
@@ -125,14 +124,15 @@ export async function comings(key: string, flow: Visited, input: ScopeInput, by:
   const held = known ? usual : shares(reachedOf(whole.map((values) => sumOf(values.slice(0, sure)))));
   const drops = flow.steps.map((one, i) => i > 0 && !one.optional && held[i] !== null && isDrop(...lately(i), held[i]!));
   const scale = (to - start) / Math.max(pastStep, start - first);
-  return { start, step, far, reached: reachedOf(lasts), done: lasts.at(-1)!, shares, usual, drops, before: known ? { through: earlier.at(-1)! / earlier[0]!, began: earlier[0]! * scale, done: earlier.at(-1)! * scale } : null };
+  const each = Array.from({ length: count }, (_, at) => reachedOf(far.map((values) => values[at]!)));
+  return { start, step, far, passed: names.map((_, i) => each.map((there) => there[i]!)), reached: reachedOf(lasts), done: lasts.at(-1)!, shares, usual, drops, before: known ? { through: earlier.at(-1)! / earlier[0]!, began: earlier[0]! * scale, done: earlier.at(-1)! * scale } : null };
 }
 
 export const visitFlows = (input: ScopeInput, by: Actor): Promise<VisitFlow[]> =>
   Promise.all(flowsHere().map(async ([key, flow]) => {
-    const { reached, done, drops } = await comings(key, flow, input, by);
+    const { reached, done, drops, passed, start, step } = await comings(key, flow, input, by);
     const drop = flow.steps[drops.indexOf(true)];
-    return { ...headOf(key, flow), began: reached[0]!, done, steps: flow.steps.flatMap((step, i) => (step.optional ? [] : [{ name: step.name, label: labelOf(step), reached: reached[i]! }])), drop: drop ? labelOf(drop) : null };
+    return { ...headOf(key, flow), began: reached[0]!, done, clock: { start, step }, steps: flow.steps.flatMap((step, i) => (step.optional ? [] : [{ name: step.name, label: labelOf(step), reached: reached[i]!, key: step.on.key, passed: passed[i]! }])), drop: drop ? labelOf(drop) : null };
   }));
 
 export async function visitFile(input: ScopeInput & { id: string }, by: Actor): Promise<VisitFile> {
@@ -143,7 +143,7 @@ export async function visitFile(input: ScopeInput & { id: string }, by: Actor): 
   const now = boundsOf(project, { env, from: start, to }, by);
   const of = <T extends object>(more: T) => ({ from: key, measure: "count", ...more }) as AskJson;
   const last = { reached: flow.steps.at(-1)!.name };
-  const [{ far, reached: came, done: finished, shares, usual, drops, before }, middle, middles, went, optional] = await Promise.all([
+  const [{ far, passed, reached: came, done: finished, shares, usual, drops, before }, middle, middles, went, optional] = await Promise.all([
     comings(key, flow, input, by),
     asked("one", of({ measure: { p50: "duration" }, where: [last] }), now),
     asked("time", of({ measure: { p50: "duration" }, where: [last], over: `${step / MINUTE}m` }), now),
@@ -174,9 +174,9 @@ export async function visitFile(input: ScopeInput & { id: string }, by: Actor): 
   const tookAt = new Map(middles?.series[0]?.points.map(({ at, value }) => [at, value]));
   return {
     ...headOf(key, flow), now: to, began: came[0]!, done: finished, took: middle?.value ?? null,
-    steps: flow.steps.map((one, i) => ({ name: one.name, label: labelOf(one), key: one.on.key, optional: one.optional ?? false, reached: reached[i]!, share: shares(reached)[i]!, usual: usual[i]!, drop: drops[i]!, here: found.find(({ by }) => by.reached === one.name && by.next === "here")?.value ?? 0, left: i < flow.steps.length - 1 ? leftAt(one.name) : [] })),
+    steps: flow.steps.map((one, i) => ({ name: one.name, label: labelOf(one), key: one.on.key, optional: one.optional ?? false, reached: reached[i]!, passed: passed[i]!, share: shares(reached)[i]!, usual: usual[i]!, drop: drops[i]!, here: found.find(({ by }) => by.reached === one.name && by.next === "here")?.value ?? 0, left: i < flow.steps.length - 1 ? leftAt(one.name) : [] })),
     usual: before,
-    start, step, series: { began, done, through: began.map((n, i) => (n ? done[i]! / n : null)), took: began.map((_, i) => tookAt.get(start + i * step) ?? null) },
+    clock: { start, step }, series: { began, done, through: began.map((n, i) => (n ? done[i]! / n : null)), took: began.map((_, i) => tookAt.get(start + i * step) ?? null) },
     issue: behind?.issue ?? null, code: await codeOf({ file: definitionsOf(project).places[`flows/${input.id}`] ?? "", id: input.id }, env),
   };
 }

@@ -3,6 +3,7 @@ import type { VisitFact, VisitOnly, WebFigure, WebFigureName, WebOverview, WebRo
 import { count, lowerFirst, read as apart, share, times } from "@web/lib/say.ts";
 import { Block, ButtonLink, Button, Chart, type ChartProps, Figures, IconButton, Ident, Legend, Menu, MenuCheck, MenuItem, Parts, Ranks, type Ranked, type RankHead, Reached, Read, type Figure, type Kind, type Span, Tabs, Tag, ThingMenu, type Reading } from "../kit/index.ts";
 import { toOf } from "@web/lib/subject.ts";
+import { endsOf, stepsOf } from "@web/lib/reached.ts";
 import { Go } from "../shell/go.tsx";
 import { type Fact, factRead, stay } from "./words.tsx";
 
@@ -87,12 +88,12 @@ export function WebPages({ data, on, onOnly }: { data: WebOverview | undefined; 
 /** The flow that follows a visit, small. `steps`: how many it had the last time. */
 export function WebFlow({ data, steps, onFlow }: { data: WebOverview | undefined; steps: number; onFlow: (id: string) => void }) {
   const flow = data?.flow;
-  if (!data || !flow) return <Block span={7} kind="steps" title="Flow"><Reached label="Flow" steps={undefined} waiting={steps} /></Block>;
+  if (!data || !flow) return <Block span={7} kind="steps" title="Flow"><Reached label="Flow" high={12} steps={undefined} waiting={steps} /></Block>;
   const { id, title, drop } = flow;
   const link = toOf({ is: "flow", id });
   return (
     <Block span={7} kind="steps" tone={drop ? "bad" : undefined} title={title} link={<Go {...link} />} tag={drop && <Tag>{`Drop at ${drop}`}</Tag>} actions={<>{data.flows.length > 0 && <Menu align="end" trigger={<Button kind="quiet" caret>Others</Button>}>{data.flows.map((one) => <MenuItem key={one.id} onSelect={() => onFlow(one.id)}>{one.title}</MenuItem>)}</Menu>}<ButtonLink render={<Go {...link} />}>Open flow</ButtonLink></>}>
-      <Reached label={title} steps={flow.steps.map(({ name, ...step }) => ({ id: name, ...step }))} />
+      <Reached label={title} high={12} ends={endsOf(flow.steps[0]!, flow.clock)} steps={stepsOf(flow.steps, flow.clock, "visit")} />
     </Block>
   );
 }

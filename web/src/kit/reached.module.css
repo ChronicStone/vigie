@@ -1,39 +1,114 @@
 .place { container-type: inline-size; min-width: 0; }
 /* Under figures of the same block. */
 :not(header) + .place { border-top: 1px solid var(--k-line); }
-.reached { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; margin: 0; padding: 0; background: var(--k-line); list-style: none; }
-.reached > li { display: grid; min-width: 0; background: var(--k-ground); }
-.step { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; width: 100%; min-width: 0; padding: 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
-.label { grid-column: 1 / -1; padding: 0 var(--k-edge); overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
-.step b { padding-left: var(--k-edge); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
-.step em { padding: 0 var(--k-edge) 0 var(--k-gap); overflow: hidden; color: var(--k-muted); font-style: normal; font-variant-numeric: tabular-nums; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
-.step em[data-bad] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.reached { display: grid; margin: 0; padding: 0; list-style: none; }
+.reached > li { display: grid; min-width: 0; }
 
-.drawing { position: relative; grid-column: 1 / -1; align-self: end; height: var(--tall); margin-top: 12px; overflow: hidden; }
-/* Drawn as a curve is: dots on a soft fill, under a bright line. */
-.drawing i { position: absolute; inset: auto 0 0; height: var(--came); background: conic-gradient(at 3px 3px, transparent 75%, var(--dots) 0) 1px 100% / 5px 5px var(--soft); box-shadow: inset 0 2px var(--c); }
-/* Those who are there stand on those who are through. */
-.drawing i[data-there] { bottom: var(--came); height: var(--there); }
-.drawing i[data-there]:not([data-bad]) { background: var(--k-hover); box-shadow: inset 0 2px var(--k-blue-dim); }
+/* One under the other: its name and its figure, its days over the whole width, who stands there. */
+.step { display: grid; grid-template: "name figure" auto "days days" auto "ends ends" auto "stands stands" auto / minmax(0, 1fr) auto; align-content: start; column-gap: 12px; width: 100%; min-width: 0; padding: 16px var(--k-edge); border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.reached > li + li > .step { border-top: 1px solid var(--k-line); }
+.thread { display: none; }
+.name { display: grid; grid-area: name; align-content: start; min-width: 0; }
+.name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name strong { color: var(--k-lit); font-weight: var(--k-weight-name); }
+.name > span { color: var(--k-muted); font-size: var(--k-text-small); }
+.figure { display: flex; grid-area: figure; align-items: baseline; gap: 8px; color: var(--k-lit); white-space: nowrap; }
+.figure b { font-size: var(--k-text-title); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+.figure small { color: var(--k-muted); font-size: var(--k-text-small); }
+.figure small[data-bad] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.half { display: none; grid-area: half; color: var(--k-muted); font-size: var(--k-text-small); }
+.half b { color: var(--k-text); font-weight: var(--k-weight-strong); }
+
+/* A column for each day, of squares of 4 px every 5: as many side by side as fit, a whole number of them. */
+.days { --apart: 6px; display: flex; grid-area: days; align-items: flex-end; justify-content: space-between; height: calc(var(--high) * 5px - 1px); margin-top: 12px; }
+.days > i { position: relative; flex: none; width: calc(max(5px, round(down, (100% - (var(--many) - 1) * var(--apart)) / var(--many) + 1px, 5px)) - 1px); height: calc(max(5px, round(var(--part) * var(--high) * 5px, 5px)) - 1px); background: conic-gradient(at 4px 4px, transparent 75%, var(--k-blue) 0) 0 0 / 5px 5px; }
+.days > i[data-none] { background-image: conic-gradient(at 4px 4px, transparent 75%, var(--k-unlit) 0); }
+/* The highest says how many it is. */
+.days b { display: none; position: absolute; bottom: 100%; left: 0; padding-bottom: 4px; color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); font-style: normal; line-height: var(--k-lead); }
+.days b[data-end] { right: 0; left: auto; }
+.ends { display: flex; grid-area: ends; justify-content: space-between; padding-top: 4px; color: var(--k-muted); font-size: var(--k-text-small); }
+.ends:empty { display: none; }
+
+.stands { display: grid; grid-area: stands; gap: 8px; min-width: 0; margin-top: 12px; color: var(--k-text-2); font-size: var(--k-text-small); }
+/* A cause that has no room beside the count goes under it. */
+.stands > span:first-child:not([role]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; white-space: nowrap; }
+.stands > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stands b { color: var(--k-text); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+.stands em { margin-left: auto; color: var(--k-text); font-style: normal; }
+.stands[data-bad] b, .stands[data-bad][data-calm] { color: var(--k-bad-ink); }
+.stands[data-calm] { display: flex; align-items: center; gap: 8px; }
+.stands > [data-square] { width: 8px; height: 8px; background: var(--k-blue); }
+.stands[data-bad] > [data-square] { background: var(--k-bad); }
 
 .step[data-press] { cursor: pointer; }
 .step[data-on] { background: var(--k-selected); }
 @media (hover: hover) { .step[data-press]:not([data-on]):hover { background: var(--k-hover); } }
 .step[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
-/* Half a page: the words before the margins. */
-@container (min-width: 561px) and (max-width: 700px) { .reached > li + li { --k-edge: 12px; } }
-/* One under the other: what comes to a step is a length. */
-@container (max-width: 560px) {
-  /* One set of columns for all the steps: the longest name is whole, and the bars have what is left. */
-  .reached { grid-auto-flow: row; grid-template-columns: fit-content(56%) minmax(32px, 1fr) minmax(40px, auto) minmax(44px, auto); gap: 0 var(--k-cell); padding: 8px 0; background: none; }
-  .reached > li, .step { grid-column: 1 / -1; grid-template-columns: subgrid; }
-  .step { grid-template-rows: none; align-items: center; height: var(--k-row-item); padding: 0 var(--k-edge); }
-  .label { grid-column: 1; padding: 0; }
-  .drawing { grid-row: 1; grid-column: 2; align-self: center; width: round(down, 100% + 2px, 8px); height: 8px; margin: 0; background: var(--k-track); mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 8px 100%; }
-  .drawing i { inset: 0 auto 0 0; width: calc(round(up, var(--came), 8px) - 1px); height: auto; background: var(--c); box-shadow: none; }
-  .drawing i[data-there] { bottom: 0; left: round(up, var(--came), 8px); width: calc(round(up, var(--there), 8px) - 1px); height: auto; }
-  .drawing i[data-there]:not([data-bad]) { background: var(--k-blue-dim); box-shadow: none; }
-  .step b, .step em { padding: 0; text-align: end; }
+/* Those of a fan stand on the page, not in a block. */
+.reached[data-as="fan"] { gap: 8px; }
+.reached[data-as="fan"] > li { position: relative; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.reached[data-as="fan"] > li > .step { border-top: 0; }
+
+/* In half a page or less all is healthy or is not: what is well is not said of each. */
+.reached[data-as="rows"] .stands[data-calm]:not([data-bad]) { display: none; }
+
+@container (max-width: 639px) { .reached[data-as="lanes"] .days { --high: 8; } }
+
+@container (min-width: 640px) {
+  .reached[data-as="lanes"] { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); padding: 20px calc(var(--k-edge) - 12px); row-gap: 20px; }
+  .reached[data-as="lanes"] .step { grid-template: "thread" 16px "name" auto "figure" auto "days" auto "ends" auto "stands" auto / minmax(0, 1fr); padding: 0 12px; border-top: 0; }
+  .reached[data-as="lanes"] .thread { position: relative; display: flex; grid-area: thread; align-items: center; }
+  /* To the icon of the next one. */
+  .reached[data-as="lanes"] > li:not(:last-child) .thread::after { position: absolute; top: 8px; right: -16px; left: 24px; height: 1px; background: var(--k-event); content: ""; }
+  .reached[data-as="lanes"] .name { min-height: calc(var(--k-lead) * 2); margin-top: 8px; }
+  .reached[data-as="lanes"] .figure { margin-top: 8px; }
+  .reached[data-as="lanes"] .figure b { font-size: var(--k-text-figure); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
+  .reached[data-as="lanes"] .days { margin-top: 24px; }
+  .reached[data-as="lanes"] .days b { display: block; }
+  .reached[data-as="lanes"] .ends { display: flex; height: 24px; }
+  .reached[data-as="lanes"] .stands { align-content: start; min-height: 36px; }
+  /* For how long is on its own page. */
+  .reached[data-as="lanes"] .stands em { display: none; }
+  .reached[data-as="lanes"] .stands[data-calm] { height: var(--k-lead); min-height: 0; margin-bottom: 16px; }
 }
-@media (forced-colors: active) { .drawing i { forced-color-adjust: none; } }
+
+@container (min-width: 820px) {
+  .reached[data-as="fan"] { grid-template-rows: repeat(var(--rest), auto); grid-template-columns: minmax(0, 1fr) minmax(0, 2.84fr); gap: 8px 64px; }
+  .reached[data-as="fan"] > li:first-child { grid-row: 1 / -1; }
+  .reached[data-as="fan"] > li:not(:first-child) { grid-column: 2; }
+  .reached[data-as="fan"] .half { display: block; }
+  .reached[data-as="fan"] .thread { display: flex; grid-area: thread; align-items: center; }
+
+  .reached[data-as="fan"] > li:first-child .step { --high: 16; grid-template: "thread name name" var(--k-block-head) "figure figure half" auto "days days days" auto "ends ends ends" 1fr "stands stands stands" auto / auto minmax(0, 1fr) auto; padding: 0; }
+  .reached[data-as="fan"] > li:first-child .step > * { padding-inline: var(--k-edge); }
+  .reached[data-as="fan"] > li:first-child .thread { padding-right: 0; border-bottom: 1px solid var(--k-line); }
+  .reached[data-as="fan"] > li:first-child .name { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-left: -12px; padding-left: 12px; border-bottom: 1px solid var(--k-line); }
+  .reached[data-as="fan"] > li:first-child .name > strong { flex: none; }
+  .reached[data-as="fan"] > li:first-child .figure { margin-top: 12px; }
+  .reached[data-as="fan"] > li:first-child .figure b { font-size: var(--k-text-figure); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
+  .reached[data-as="fan"] > li:first-child .half { align-self: end; padding-bottom: 4px; }
+  .reached[data-as="fan"] > li:first-child .days { box-sizing: content-box; }
+  .reached[data-as="fan"] > li:first-child .stands { margin-top: 12px; padding-block: 12px 16px; border-top: 1px solid var(--k-line); }
+
+  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template: "thread name days figure stands" auto "thread name days half stands" auto / 14px minmax(0, 1.1fr) 95px 128px minmax(0, 1.4fr); align-content: center; column-gap: 12px 12px; min-height: 71px; padding-block: 12px; }
+  .reached[data-as="fan"] > li:not(:first-child) .thread { align-self: center; align-items: start; height: calc(var(--k-lead) * 2); padding-top: 4px; }
+  .reached[data-as="fan"] > li:not(:first-child) .name { align-self: center; }
+  .reached[data-as="fan"] > li:not(:first-child) .days { --apart: 5px; align-self: center; margin: 0; }
+  .reached[data-as="fan"] > li:not(:first-child) :is(.figure, .half) { margin-left: 24px; }
+  .reached[data-as="fan"] > li:not(:first-child) .ends { display: none; }
+  .reached[data-as="fan"] > li:not(:first-child) .stands { align-self: center; margin: 0 0 0 16px; }
+
+  /* The line from the first to each of the others: out of its middle, down along them, and into each one with a square, whole where runs gave up and an edge where they wait. */
+  .reached[data-as="fan"] > li::before, .reached[data-as="fan"] > li::after { position: absolute; background: var(--k-event); content: ""; }
+  .reached[data-as="fan"] > li:first-child::before { top: 50%; left: calc(100% + 1px); width: 32px; height: 1px; }
+  .reached[data-as="fan"] > li:first-child::after { z-index: 1; top: calc(50% - 3px); left: calc(100% + 29px); width: 7px; height: 7px; background: var(--k-lit); }
+  .reached[data-as="fan"] > li:not(:first-child)::before { top: -9px; bottom: -1px; left: -33px; width: 1px; }
+  .reached[data-as="fan"] > li:nth-child(2)::before { top: 50%; }
+  .reached[data-as="fan"] > li:last-child::before { bottom: 50%; }
+  .reached[data-as="fan"] > li:not(:first-child)::after { --hue: var(--k-blue); top: calc(50% - 3px); left: -32px; width: 31px; height: 7px; background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
+  .reached[data-as="fan"] > li[data-is]:not(:first-child)::after { --hue: var(--k-bad); }
+  .reached[data-as="fan"][aria-busy] > li:not(:first-child)::after { --hue: var(--k-event); }
+  .reached[data-as="fan"] > li[data-is="waits"]:not(:first-child)::after { background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--k-canvas), var(--k-canvas)) calc(100% - 1px) 1px / 5px 5px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
+}
+@media (forced-colors: active) { .days > i, .stands > [data-square] { forced-color-adjust: none; } }

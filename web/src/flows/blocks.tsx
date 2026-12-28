@@ -33,7 +33,7 @@ export function FlowBlock({ flow, place, half }: { flow?: Seen; place: Place; /*
       actions={link && isBad && <ButtonLink render={<Go {...link} />}>Open</ButtonLink>}
     >
       {isBad && (flow ? <Figures label={flow.title} figures={flow.figures} /> : <Figures waiting label={place.title} figures={place.figures} />)}
-      <Reached label={`Steps of ${place.title}`} tall={isBad ? 84 : 32} steps={flow?.steps} waiting={names(place.steps)} onPick={link && ((step) => go(link.to, { at: step }))} />
+      <Reached label={`Steps of ${place.title}`} as={half ? "rows" : "lanes"} high={isBad || half ? undefined : 12} ends={flow?.ends} steps={flow?.steps} waiting={names(place.steps)} onPick={link && ((step) => go(link.to, { at: step }))} />
     </Block>
   );
 }

@@ -2,7 +2,7 @@ import type { VisitFile, VisitStep } from "@server/api/visits.ts";
 import * as say from "@web/lib/say.ts";
 import { type Asked, Block, columnsOf, type Columns, Empty, Hole, Ident, Measure, Pairs, State, Table, Tag } from "../kit/index.ts";
 import css from "./flows.module.css";
-import { came, kindOfKey } from "./seen.ts";
+import { came, kindOfKey } from "@web/lib/reached.ts";
 
 type Way = VisitStep["left"][number] & { id: string; step: string; share: number };
 const row = columnsOf<Way>();
