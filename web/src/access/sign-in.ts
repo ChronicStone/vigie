@@ -17,7 +17,11 @@ export interface Before {
   allowSignup: boolean;
   mail?: boolean;
 }
-export const readBefore = async () => (await (await fetch("/api/session")).json()) as Before;
+export async function readBefore() {
+  const response = await fetch("/api/session").catch(() => null);
+  if (!response?.ok) throw new Error("Vigie does not answer");
+  return (await response.json()) as Before;
+}
 export const beforeQuery = queryOptions({ queryKey: ["before-sign-in"], queryFn: readBefore, staleTime: 0 });
 
 export const isLate = ({ twoFactorBy }: Pick<Before, "twoFactorBy">) => Boolean(twoFactorBy && twoFactorBy <= Date.now());

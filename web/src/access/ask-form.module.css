@@ -1,5 +1,9 @@
-.form, .ways, .said { display: grid; gap: 16px; padding: 20px var(--k-edge) 24px; border-top: 1px solid var(--k-line); }
+.form, .ways, .said { display: grid; gap: 16px; padding: 20px var(--k-edge) 24px; }
 .ways { gap: var(--k-gap); }
+/* The company first, then the password. */
+.ways:has(+ .form) { padding-bottom: 20px; }
+.ways + .form { padding-top: 0; }
+.ways + .form::before { content: ""; height: 1px; background: var(--k-line); }
 .form > button, .ways > button { width: 100%; }
 
 /* One field, drawn as the six squares of a code. */
@@ -8,12 +12,12 @@
 .code i { display: grid; place-items: center; height: 52px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-lit); font-size: var(--k-text-figure); font-style: normal; font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); }
 .code:focus-within i[data-next] { box-shadow: var(--k-well-edge-focus); }
 .code[data-wrong] i { box-shadow: var(--k-well-edge-bad); }
-.facts { padding: 4px 0; border-top: 1px solid var(--k-line); --k-edge: 24px; }
+.facts { padding-top: 16px; }
 .said > * { margin: 0; }
 .wrong { margin: 0; color: var(--k-bad-ink); }
 
-.people { display: grid; border-top: 1px solid var(--k-line); }
-.people > p { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 0 var(--k-beside); margin: 0; padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-hair); }
-.people > p:last-child { border: 0; }
-.people span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.people a { grid-column: 2; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
+.people { margin-top: 20px; border-block: 1px solid var(--k-line); }
+.people h2 { margin: 0; padding: 8px var(--k-edge); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
+.people > div { padding: 8px var(--k-edge); border-top: 1px solid var(--k-hair); }
+.people a { color: var(--k-blue-ink); text-decoration: none; }
+@media (hover: hover) { .people a:hover { color: var(--k-lit); } }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { agentRequest, onwardWith } from "../../web/src/access/arrived.ts";
-import { launch, paint, type Shore } from "../../web/src/access/sea.ts";
-import { inside } from "../../web/src/access/sign-in.ts";
+import { paintDoor, paintStill, type Shore } from "../../web/src/access/sea.ts";
+import { inside, readBefore } from "../../web/src/access/sign-in.ts";
 import { withoutReason } from "../../server/auth/company.ts";
 import { config } from "../../server/config.ts";
 
@@ -47,12 +47,31 @@ describe("where someone goes after sign-in", () => {
   });
 });
 
-test("no light and no drawing leaves the sea for the sheet", () => {
+test("a server that refuses to say who is here is a server that does not answer", async () => {
+  const { fetch } = globalThis;
+  globalThis.fetch = (async () => Response.json({ error: "off" }, { status: 503 })) as unknown as typeof globalThis.fetch;
+  try { await expect(readBefore()).rejects.toThrow("Vigie does not answer"); } finally { globalThis.fetch = fetch; }
+});
+
+/** What a drawing puts on its canvas. */
+function drawn(draw: (to: CanvasRenderingContext2D) => void) {
+  const marks: { x: number; ink: string }[] = [];
+  const to = { globalAlpha: 1, fillStyle: "", clearRect() {}, fillRect(x: number) { marks.push({ x, ink: this.fillStyle }); } };
+  draw(to as unknown as CanvasRenderingContext2D);
+  return marks;
+}
+const INKS = { ink: "ink", ground: "ground", line: "line", stone: "stone", isLight: false };
+
+test("no light leaves the sea for the sheet", () => {
   const shore: Shore = { width: 1440, height: 900, level: 660, edge: 920, horizon: false };
-  const lit: number[] = [];
-  const to = { globalAlpha: 1, fillStyle: "", clearRect() {}, fillRect(x: number, _y: number, width: number) { if (width < 5 && this.globalAlpha > 0.2 && this.fillStyle === "ink" && x < shore.edge) lit.push(x); } };
-  const boats = launch(shore).filter(({ x }) => x > shore.edge);
-  const falls = paint(to as unknown as CanvasRenderingContext2D, shore, boats, { ink: "ink", ground: "ground", line: "line", isLight: false }, 0, null, null);
-  expect(falls).toBeGreaterThan(shore.edge);
-  expect(lit).toEqual([]);
+  const lit = drawn((to) => paintStill(to, shore, INKS)).filter(({ x, ink }) => ink === "ink" && x > shore.width * 0.4 && x < shore.edge);
+  expect(lit.every(({ x }) => x < 700)).toBe(true);
+});
+
+test("the lamp is turned from someone who may not come in", () => {
+  for (const [width, height, middle] of [[1440, 900, 418], [375, 250, 188]] as const) {
+    const lightAfter = (isAway: boolean) => drawn((to) => paintDoor(to, { width, height }, INKS, "light", isAway)).filter(({ x, ink }) => ink === "light" && x > middle + 24).length;
+    expect(lightAfter(false)).toBeGreaterThan(100);
+    expect(lightAfter(true)).toBe(0);
+  }
 });

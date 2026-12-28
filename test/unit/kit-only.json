@@ -81,7 +81,6 @@
   "status/status.module.css": 2
  },
  "width": {
-  "access/ashore.module.css": 1,
   "shell/bar.module.css": 1
  },
  "moves": {
@@ -138,7 +137,6 @@
   "shell/mark.tsx": 1
  },
  "raw": {
-  "access/ashore.tsx": 1,
   "access/code-form.tsx": 1,
   "ask/panel.tsx": 1,
   "boards/chosen.tsx": 1,
