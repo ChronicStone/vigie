@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Block, Button, Card, Chips, Dots, Editor, Empty, Face, Field, Head, Hole, Line, Lines, MenuItem, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Sheet, Switch, Value, type Column } from "../index.ts";
+import { Bar, Block, Button, Card, Chips, Dots, Editor, Empty, Face, Field, Has, Head, Hole, Line, Lines, MenuItem, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Sheet, Switch, Tag, Value, type Column } from "../index.ts";
 
 type Person = { id: string; name: string; address: string; role: string; seen: string; isNew?: boolean };
 const PEOPLE: Person[] = [
@@ -13,6 +13,16 @@ const COLUMNS: Column<Person>[] = [
   { head: "Role", width: "minmax(150px, 1fr)", slim: "under", cell: ({ role }) => role },
   { head: "Seen", width: "120px", mid: false, align: "end", cell: ({ seen }) => seen },
   { head: "More", isBare: true, width: "48px", align: "end", cell: ({ name }) => <Dots label={`More for ${name}`}><MenuItem onSelect={() => {}}>Take away</MenuItem></Dots> },
+];
+type Right = { id: string; group: string; says: string; has: readonly string[] };
+const RIGHTS: Right[] = [
+  { id: "see", group: "Issues", says: "See them", has: ["owner", "reads"] },
+  { id: "close", group: "Issues", says: "Close and open them again", has: ["owner"] },
+  { id: "stop", group: "Queues and everything that runs by itself", says: "Stop a queue, start it again", has: ["owner"] },
+];
+const HELD: Column<Right>[] = [
+  { head: "May", width: "minmax(0, 1fr)", cell: ({ says }) => says },
+  ...ROLES.map(({ value, label }): Column<Right> => ({ head: label, under: value === "owner" ? "2 people" : "You", width: "minmax(0, 120px)", align: "end", cell: ({ has }) => <Has on={has.includes(value)}>{label}</Has> })),
 ];
 const CASES = [{ value: "there", label: "There" }, { value: "waits", label: "Waiting" }, { value: "none", label: "None" }] as const;
 const QUERY = `select route, quantile(0.95)(took) as p95\nfrom requests\nwhere route = '/v1/organisations/:organisationId/warehouses/:warehouseId/reservations'\ngroup by route -- since 2.31.0`;
@@ -30,7 +40,7 @@ export function Settings() {
       <Parts>
         <Block list title="People">
           <Bar end={<Button kind="primary">Invite</Button>}><Field label="Find a person" hideLabel icon="search" placeholder="Find a person" /><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /></Bar>
-          {shown === "none" ? <Empty kind="people" action={<Button>Invite</Button>}>Nobody else yet</Empty> : <Rows label="People" columns={COLUMNS} rows={waits ? undefined : PEOPLE} rowId={({ id }) => id} open={() => () => {}} asks={({ isNew }) => Boolean(isNew)} size="face" />}
+          {shown === "none" ? <Empty kind="people" action={<Button>Invite</Button>}>Nobody else yet</Empty> : <Rows label="People" columns={COLUMNS} rows={waits ? undefined : PEOPLE} rowId={({ id }) => id} open={() => () => {}} asks={({ isNew }) => Boolean(isNew)} />}
         </Block>
         <Block kind="lock" title="Sign in" actions={<Button>Add one</Button>}>
           <Card>
@@ -39,10 +49,12 @@ export function Settings() {
           </Card>
           <Card>
             <Opens mark={<PixelIcon kind="provider" plain />} name={waits ? undefined : "Google"} side="comptoir-lune.example" state="On" tone="lit" />
+            <Opens mark={<PixelIcon kind="provider" plain />} name={waits ? undefined : "Comptoir Lune"} under="comptoir-lune.example, manufacture-des-trois-ecluses.example" state="4 people" tag={<Tag tone="warn">Required</Tag>} />
             <Opens mark={<PixelIcon kind="key" plain />} name={waits ? undefined : "Directory of Manufacture d'instruments de précision"} state="Refused since 24 Dec" tone="bad" />
             <Opens time="14:32" name={waits ? undefined : "Inès Rochebrune changed the role of Yuna Park"} state="Owner" />
           </Card>
         </Block>
+        <Block list kind="lock" title="Who may do what"><Rows size="line" most={Infinity} label="Who may do what" columns={HELD} rows={waits ? undefined : RIGHTS} rowId={({ id }) => id} band={({ group }) => group} /></Block>
         <Block kind="key" title="Keys"><Empty kind="key" action={<Button>New key</Button>}>No key yet</Empty></Block>
         <Block kind="clock" title="Kept"><Card>
           <Value name="Traces" side="17.3 MB a day" fill={waits ? { tone: 1 } : { value: 609, of: 609, tone: 1, now: "609 MB now", whole: "609 MB when full" }}><Select label="Kept for" hideLabel options={[{ value: "30", label: "30 days" }]} value="30" onChange={() => {}} /></Value>

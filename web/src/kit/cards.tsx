@@ -1,5 +1,5 @@
 import { useRender } from "@base-ui/react/use-render";
-import { useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import css from "./cards.module.css";
@@ -16,7 +16,7 @@ import { InTrouble } from "./states.tsx";
 import { Amount, isAmount } from "./unit.tsx";
 
 /** A figure with its unit, or a name. */
-const said = (shown: ReactNode) => (typeof shown === "string" && isAmount(shown) ? <Amount>{shown}</Amount> : nameIn(shown));
+const said = (shown: ReactNode, bad?: boolean) => (typeof shown === "string" && isAmount(shown) ? <Amount bad={bad}>{shown}</Amount> : nameIn(shown));
 
 /** The rows of a block of Settings: what is set, and what opens. */
 export function Card({ children }: { children: ReactNode }) {
@@ -32,8 +32,9 @@ export function Value({ mark, name, side, wide, fill, children }: { /** Under bo
 
 type Says = "quiet" | "lit" | "warn" | "bad";
 /** Something that opens: what it is, and its state in a word. On, off, edit, test and remove are inside. `render`: the router's link, for what has a page of its own. */
-export function Opens({ mark, time, name, side, state, tone = "quiet", render, onOpen }: { mark?: ReactNode; /** When it happened, in place of a mark. */ time?: ReactNode; /** Undefined while it waits: what is known of the row stands, and nothing opens. */ name?: ReactNode; side?: ReactNode; state?: ReactNode; tone?: Says; render?: ReactElement; onOpen?: () => void }) {
-  const inside = <>{time !== undefined && <time className={css.time}>{time}</time>}{mark !== undefined && <span className={css.mark}>{mark}</span>}<span className={css.words}><span className={css.name}>{name === undefined ? <Hole w={128} /> : nameIn(name)}</span>{side !== undefined && <span className={css.side}>{nameIn(side)}</span>}</span><span className={css.state} data-tone={tone}>{said(state)}</span></>;
+export function Opens({ mark, time, name, side, under, state, tag, tone = "quiet", render, onOpen }: { mark?: ReactNode; /** When it happened, in place of a mark. */ time?: ReactNode; /** Undefined while it waits: what is known of the row stands, and nothing opens. */ name?: ReactNode; side?: ReactNode; /** On a line of its own under the name. */ under?: ReactNode; state?: ReactNode; /** Why, after the state: `<Tag>Answered 404</Tag>`. */ tag?: ReactNode; tone?: Says; render?: ReactElement; onOpen?: () => void }) {
+  const says = state !== undefined && <span className={css.state} data-tone={tone} data-figure={(typeof state === "string" && isAmount(state)) || undefined}>{said(state, tone === "bad")}</span>;
+  const inside = <>{time !== undefined && <time className={css.time}>{time}</time>}{mark !== undefined && <span className={css.mark}>{mark}</span>}<span className={css.words}><span className={css.name}>{name === undefined ? <Hole w={128} /> : nameIn(name)}</span>{side !== undefined && <span className={css.side}>{nameIn(side)}</span>}{under !== undefined && <small className={css.under}>{nameIn(under)}</small>}</span>{tag ? <span className={css.why}>{says}{tag}</span> : says}</>;
   return useRender({ render: name === undefined ? <div data-wait="" aria-hidden="true" /> : (render ?? <button type="button" onClick={onOpen} />), props: { className: css.opens, children: inside } });
 }
 
@@ -41,6 +42,8 @@ export interface Column<T> {
   head: string;
   /** In place of the word: what the column is about can be chosen. */
   title?: ReactNode;
+  /** Under its head: how many have the role it is about. */
+  under?: ReactNode;
   /** Say it to a screen reader only: a menu, a tick. */
   isBare?: boolean;
   width: string;
@@ -65,7 +68,7 @@ const PAGE = 50;
  * A table in a card. A choice in it is words and a caret. The whole row opens its thing: `open` gives what a press does, or the link, and the first cell holds it.
  * Its columns give way to the width of the card, not of the window.
  */
-export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stood = false, size = "row", bare = false, most = PAGE, first = 3 }: { /** How many rows the very first wait has, when nothing is known of the last time. */ first?: number; label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; size?: "row" | "face" | "check"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
+export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, band, stood = false, size = "row", bare = false, most = PAGE, first = 3 }: { /** How many rows the very first wait has, when nothing is known of the last time. */ first?: number; label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; /** The name of the group a row is in: a band stands over the first of each. */ band?: (row: T) => string | undefined; /** `check`: forty of them, each a line of words. `choice`: it holds choices laid out. `line`: one of thirty, read across a grid whose heads stay in sight. */ size?: "row" | "check" | "choice" | "line"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
   const [whole, setWhole] = useState(false);
   const table = useRef<HTMLDivElement>(null);
   useArrival(table, { waiting: rows === undefined });
@@ -76,7 +79,7 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
   return (
     <div data-piece="card" className={css.card}>
       <div ref={table} role="table" aria-label={label} aria-busy={!rows || undefined} className={css.table} data-size={size} style={style}>
-        <div role="row" className={css.heads} data-bare={bare || undefined}>{columns.map((column) => <span key={column.head} role="columnheader" {...hides(column)}>{column.title ?? (column.isBare ? <Hidden>{column.head}</Hidden> : column.head)}</span>)}</div>
+        <div role="row" className={css.heads} data-bare={bare || undefined}>{columns.map((column) => <span key={column.head} role="columnheader" {...hides(column)}>{column.title ?? (column.isBare ? <Hidden>{column.head}</Hidden> : column.head)}{column.under !== undefined && <small>{column.under}</small>}</span>)}</div>
         {!shown && <Light rank={1} top={bare ? 0 : "var(--k-row-head)"} />}
         {!shown && Array.from({ length: Math.max(1, waiting ?? lastTime(`card ${label}`) ?? first) }, (_, row) => (
           <div key={row} className={css.row} data-wait="" data-opens={open && ""} aria-hidden="true">
@@ -84,9 +87,12 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
           </div>
         ))}
         {shown?.map((row, nth) => (
-          <div key={rowId(row)} role="row" className={css.row} data-comes={stood ? undefined : ""} style={{ "--turn": Math.min(nth, 10) } as CSSProperties} data-asks={asks?.(row) || undefined}>
-            {columns.map((column, index) => <span key={column.head} role="cell" {...hides(column)}>{index === 0 && open ? <Whole render={open(row)}>{nameIn(column.cell(row))}</Whole> : said(column.cell(row))}</span>)}
-          </div>
+          <Fragment key={rowId(row)}>
+            {band?.(row) !== undefined && (nth === 0 || band(row) !== band(shown[nth - 1]!)) && <div role="row" className={css.band}><span role="cell">{band(row)}</span></div>}
+            <div role="row" className={css.row} data-comes={stood ? undefined : ""} style={{ "--turn": Math.min(nth, 10) } as CSSProperties} data-asks={asks?.(row) || undefined}>
+              {columns.map((column, index) => <span key={column.head} role="cell" {...hides(column)}>{index === 0 && open ? <Whole render={open(row)}>{nameIn(column.cell(row))}</Whole> : said(column.cell(row))}</span>)}
+            </div>
+          </Fragment>
         ))}
       </div>
       {rows && shown && shown.length < rows.length && <div className={css.more}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${rows.length.toLocaleString("en-GB")}`}</Button></div>}
@@ -97,6 +103,9 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
 function Whole({ render, children }: { render: ReactElement | (() => void) | undefined; children: ReactNode }) {
   return useRender({ render: typeof render === "function" ? <button type="button" onClick={render} /> : (render ?? <span />), props: { className: render ? css.whole : css.still, children } });
 }
+
+/** Read, not pressed: a blue square, or a dash. */
+export const Has = ({ on, children }: { on: boolean; /** Said, not drawn: "Owner may write SQL". */ children?: string }) => <span className={css.has} data-on={on || undefined}><Hidden>{children ?? (on ? "Yes" : "No")}</Hidden></span>;
 
 /** Who it is: two letters in a round, a name, and a line under it. */
 export function Face({ name, under, asks }: { /** Undefined while it waits. */ name: string | undefined; under?: ReactNode; asks?: boolean }) {

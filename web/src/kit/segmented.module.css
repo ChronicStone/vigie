@@ -1,7 +1,8 @@
-/* A track, and the choice that is on filled in it. */
-.track { display: inline-flex; flex: none; height: var(--k-control); padding: 2px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); }
+/* Cells side by side, a line between two, and the one that is on filled. */
+.track { display: inline-flex; flex: none; box-sizing: border-box; height: var(--k-control); padding: 1px; overflow: clip; border-radius: var(--k-radius-control); background: var(--k-press); box-shadow: var(--k-well-edge); }
 .group { display: flex; }
-.option { display: flex; align-items: center; gap: var(--k-in); height: 100%; margin: 0; padding: 0 12px; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-muted); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; user-select: none; }
+.option { display: flex; align-items: center; gap: var(--k-in); height: 100%; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: none; color: var(--k-muted); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; user-select: none; }
+.track:not([data-period]) > .option ~ .option { border-left: 1px solid var(--k-press-line); }
 .option[data-square] { padding: 0 var(--k-in); }
 .option small { color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
 @media (hover: hover) {
@@ -11,7 +12,7 @@
 /* The period every figure of the page is read in. */
 .track[data-period] .option[data-checked] { background: var(--k-primary); color: var(--k-primary-ink); }
 .option[data-checked] small { color: var(--k-text-2); }
-.option:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; z-index: 1; }
+.option:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; z-index: 1; }
 .option[data-disabled] { cursor: default; opacity: 0.42; }
 /* Drawings share the room, and the one that is on is blue. */
 .track[data-marks] { display: flex; }

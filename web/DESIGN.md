@@ -188,6 +188,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 | **A question is one line of cells**: "Show: Requests", "Only: All", "Split by: Route". A cell opens what sets it | It is read as the sentence it is, over the drawing that answers it | `Question`, `Asks`, `QuestionPart` | `kit-things.e2e` |
 | **An icon is nine squares by nine**, for what a thing is as for what is done. Only the caret of a list is a line | One hand drew them all | `PixelIcon`, `Icon` | `kit-only`: raw |
 | In a table a choice is words and a caret | Ten boxes in a column are a wall | `Pick`, `Select` in a `Table` | By eye |
+| **Who may do what is a square or a dash**, one column per role, one band per group of rights | A tick and an empty box are two things to compare; a lit square is seen from the other side of the room | `Has`, `Rows band` | By eye |
 | A menu offers only what has an answer: on a page about visitors, the services that have some | One picks a service and gets an empty page: the menu said it was there | `BarServices` | By eye |
 | **A form is a dialog**: labels above the fields, Cancel and one white button | It is a short stop, and the page behind says where one comes back | `FormDialog` | `kit-things.e2e` |
 | **The main button always answers**: it says what is missing, it is never asleep | A grey button does not say why | `FormDialog`, `Button working` | `kit-only`: asleep. `kit-things.e2e` |

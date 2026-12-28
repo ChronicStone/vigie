@@ -3,7 +3,7 @@ export { type Fresh, useArriving } from "./arriving.ts";
 export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } from "./arrive.tsx";
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Bars, Sides } from "./bars.tsx";
-export { Card, Dots, Face, Head, Opens, Rows, Value, type Column } from "./cards.tsx";
+export { Card, Dots, Face, Has, Head, Opens, Rows, Value, type Column } from "./cards.tsx";
 export { Chart, Past, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, Target, type TargetProps, type Span as TimeSpan, type Values } from "./chart/index.ts";
 export { Chip } from "./chip.tsx";
 export { Chips } from "./chips.tsx";

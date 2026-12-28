@@ -149,6 +149,8 @@
 
 .bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .bar:last-child { border-bottom: 0; }
+/* Over several blocks it is one of them. */
+:is(.parts, .sheet) > .bar { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
 .bar > :first-child:has(input:not([type="radio"])) { flex: 1 1 160px; }
 /* A search with fields in it is long: it takes the room that is left. */
 .bar > :has(> [data-wide]) { flex: 1 1 320px; }

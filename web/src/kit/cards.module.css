@@ -1,7 +1,7 @@
 /* Its block cuts the corners. */
 .card { container: card / inline-size; min-width: 0; }
 .card + .card { border-top: 1px solid var(--k-line); }
-.value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
+.value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-set); padding: 0 var(--k-edge); }
 :is(.value, .opens) { position: relative; }
 :is(.value, .opens) + :is(.value, .opens)::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--k-hair); }
 
@@ -24,10 +24,16 @@
 
 .opens { margin: 0; border: 0; border-radius: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; }
 :is(button, a).opens { cursor: pointer; }
-.mark { display: grid; flex: none; place-items: center; width: 20px; color: var(--k-muted); }
+.mark { display: grid; flex: none; place-items: center; width: 14px; color: var(--k-muted); }
 .time { flex: none; width: 56px; color: var(--k-muted); }
 .words { display: flex; flex: 1 1 0; flex-wrap: wrap; column-gap: 12px; min-width: 45%; padding: 8px 0; }
+.under { flex: 1 0 100%; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.why { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; min-width: 0; }
 .state { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--k-text-2); text-align: right; }
+/* How many, before of what. */
+.state[data-figure] { color: var(--k-text); font-weight: var(--k-weight-strong); white-space: nowrap; }
+.state[data-figure] span { font-weight: var(--k-weight-plain); }
+.words:has(> .under) { min-width: 28%; }
 .state[data-tone="lit"] { color: var(--k-text); }
 .state[data-tone="warn"] { color: var(--k-warn-ink); }
 .state[data-tone="bad"] { color: var(--k-bad-ink); }
@@ -37,10 +43,22 @@
 .heads { min-height: var(--k-row-head); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); }
 .heads[data-bare] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .heads[data-bare] + .row { border-top: 0; }
-.row { position: relative; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); color: var(--k-muted); }
-.table[data-size="face"] .row { min-height: calc(var(--k-row-tall) + 2px); }
+.row { position: relative; min-height: var(--k-row-set); border-top: 1px solid var(--k-hair); color: var(--k-muted); }
+.table[data-size="choice"] .row { min-height: var(--k-row-choice); }
 .table[data-size="check"] .row { min-height: var(--k-row); }
 .row[data-asks] { background: var(--k-selected); }
+/* The name of a group, over the first of it. */
+.band { display: flex; align-items: center; box-sizing: border-box; min-height: var(--k-row-dense); padding: 0 var(--k-edge); border-top: 1px solid var(--k-line); background: var(--k-band); color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.band + .row { border-top: 0; }
+.heads small { display: block; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); line-height: var(--k-lead); }
+/* A grid to read across: its rows are as low as the lines of a log, and whose column it is stays in sight. */
+.table[data-size="line"] .heads { position: sticky; top: 0; z-index: 2; min-height: 54px; color: var(--k-lit); font-size: var(--k-text-body); line-height: var(--k-lead); }
+.table[data-size="line"] .row { min-height: var(--k-row-line); }
+.table[data-size="line"] .band { min-height: 26px; }
+.table[data-size="line"] :is(.row, .heads) > span { padding-right: 8px; }
+.heads svg { vertical-align: middle; margin-right: var(--k-beside); }
+.has { position: relative; display: inline-block; width: var(--k-mark); height: 2px; background: var(--k-unlit); vertical-align: middle; forced-color-adjust: none; }
+.has[data-on] { height: var(--k-mark); background: var(--k-blue); }
 .row > span, .heads > span { min-width: 0; padding-right: 16px; }
 .row > span { overflow-wrap: break-word; }
 .row > span:first-child { color: var(--k-text); }
@@ -61,8 +79,9 @@
 @media (hover: hover) {
   .opens:not([data-wait]):hover, .row:has(.whole):hover { background: var(--k-hover); }
   .row[data-asks]:hover { background: var(--k-selected); }
+  .table[data-size="line"] .row:hover { background: var(--k-hover); }
 }
-.more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
+.more { display: grid; place-items: center; min-height: var(--k-row-set); border-top: 1px solid var(--k-hair); }
 
 .face { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .face > i, .head i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
@@ -109,4 +128,5 @@
 @media (hover: hover) { .dots:hover { background: var(--k-here); color: var(--k-lit); } }
 
 /* What is ticked in a row answers over the whole height of the row. */
-.table[data-size="check"] .row label { align-items: center; min-width: 40px; min-height: var(--k-row); justify-content: center; margin: -2px 0; }
+.row label:has(> [role="checkbox"]) { align-items: center; min-width: 40px; min-height: calc(var(--k-row) - 4px); }
+.row label > [role="checkbox"] { top: 0; }
