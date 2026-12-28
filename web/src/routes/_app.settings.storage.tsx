@@ -23,15 +23,18 @@ type Row = Data["kept"][number];
 type Kind = Row["kind"];
 /** In the order they are read, each with its colour in the drawing and in its row. */
 const KINDS = [{ id: "traces", label: "Traces", tone: 1 }, { id: "logs", label: "Logs", tone: 6 }, { id: "metrics", label: "Metrics", tone: 8 }, { id: "summaries", label: "Totals", tone: 7 }] as const satisfies readonly (Pick<ChartSeries, "label" | "tone"> & { id: Kind })[];
-const WHOLE = { id: "all", label: "All", tone: 1, sum: true } as const;
+const WHOLE = { id: "all", label: "All", tone: 1, sum: true, told: true } as const;
+/** One over the other, the first of them on the ground. */
+const DRAWN = [WHOLE, ...KINDS.toReversed()];
 const LENGTHS = [7, 30, 90, 180, 400];
 const PER = 1024;
 /** Its steps are whole in the unit of the largest day. */
 const unitOf = (values: readonly number[]) => PER ** Math.max(0, Math.floor(Math.log(Math.max(1, ...values)) / Math.log(PER)));
-const A_MONTH: [number, number] = [Date.now() - 30 * 86_400_000, Date.now()];
+const TODAY = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+const A_MONTH: [number, number] = [TODAY - 30 * 86_400_000, TODAY + 86_400_000];
 
 function Disk({ disk }: { disk: Data["disk"] | undefined }) {
-  if (!disk) return <Block span={8} kind="database" title="Disk"><Measure /><ChartGroup period={A_MONTH}><Chart waiting quiet title="By day" kind="count" height={240} series={[WHOLE, ...KINDS]} /></ChartGroup></Block>;
+  if (!disk) return <Block span={8} kind="database" title="Disk"><Measure /><ChartGroup period={A_MONTH} now={A_MONTH[1]}><Chart waiting title="By day" kind="count" height={240} series={DRAWN} /></ChartGroup></Block>;
   const { bytes, whenFull, size: room, days: { start, step, kinds } } = disk;
   const end = start + step * kinds.traces.length;
   const all = kinds.traces.map((_, nth) => KINDS.reduce((sum, { id }) => sum + kinds[id][nth]!, 0));
@@ -40,9 +43,9 @@ function Disk({ disk }: { disk: Data["disk"] | undefined }) {
   return (
     <Block span={8} kind="database" title="Disk" tag={whenFull > room && <Tag tone="warn">Too small</Tag>}>
       {/* On the first day nothing tells yet how much a day brings. */}
-      <Measure value={`${size(bytes)} now`} label={whenFull > 0 && <Amount>{`${size(whenFull)} when full`}</Amount>} aside={<Amount>{`${size(room - bytes)} available`}</Amount>} />
+      <Measure value={`${size(bytes)} now`} label={whenFull > 0 && <strong><Amount>{`${size(whenFull)} when full`}</Amount></strong>} aside={<strong><Amount>{`${size(room - bytes)} available`}</Amount></strong>} />
       <ChartGroup period={[start, end]} now={end}>
-        <Chart quiet title="By day" kind="count" start={start} step={step} height={240} format={(value) => size(value * unit)} series={[{ ...WHOLE, values: drawn(all) }, ...KINDS.map((one) => ({ ...one, values: drawn(kinds[one.id]) }))]} />
+        <Chart title="By day" kind="count" start={start} step={step} height={240} format={(value) => size(value * unit)} series={DRAWN.map((one) => ({ ...one, values: drawn(one.id === "all" ? all : kinds[one.id]) }))} />
       </ChartGroup>
     </Block>
   );

@@ -1,61 +1,77 @@
 import { useDeferredValue, useState } from "react";
 import { saveRulesFn, tryRulesFn } from "../fns/settings.ts";
-import { Answer, Block, Button, Card, Field, Hole, Opens, Read, Select, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Field, Hole, Rows, Select, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { useDo } from "./again.tsx";
 import type { Data, Rules } from "./data.ts";
 import form from "./form.module.css";
 import { Facts, FormDialog, ReadDialog } from "./form.tsx";
-import { ToCome } from "./to-come.tsx";
 import css from "./privacy.module.css";
 
-type Rule = { id: string; name: string; mono: boolean; from: "always" | "here" | "code"; acts: number | null; without?: Rules; detail?: string };
+type Rule = { id: string; name: string; mono: boolean; from: "always" | "here" | "code"; acts: number; without?: Rules; detail?: string };
 const FROM = { always: "Always", here: undefined, code: "In code" } as const;
 
+const bare = (path: string) => path.replace(/^\/+|\/+\*?$/g, "");
 /** Those Vigie always follows, those written here, and those of the app's code. */
 function rulesOf({ always, rules, code, files, counts }: Data["hidden"]): Rule[] {
   const acts = (id: string) => counts[id] ?? 0;
   const written = (of: Rules, from: "here" | "code"): Rule[] => [
     ...(of.attributes ?? []).map((name): Rule => ({ id: `${from}attribute:${name}`, name, mono: true, from, acts: acts(`attribute:${name}`), without: { ...of, attributes: of.attributes!.filter((one) => one !== name) } })),
-    ...(of.paths ?? []).map((path): Rule => ({ id: `${from}path:${path}`, name: `${path.replace(/\/+\*?$/, "")}/*`, mono: true, from, acts: acts(`path:/${path.replace(/^\/+|\/+\*?$/g, "")}`), without: { ...of, paths: of.paths!.filter((one) => one !== path) } })),
+    ...(of.paths ?? []).map((path): Rule => ({ id: `${from}path:${path}`, name: `${path.replace(/\/+\*?$/, "")}/*`, mono: true, from, acts: acts(`path:/${bare(path)}`), without: { ...of, paths: of.paths!.filter((one) => one !== path) } })),
     ...(of.patterns ?? []).map(({ source }): Rule => ({ id: `${from}pattern:${source}`, name: source, mono: true, from, acts: acts(`pattern:${source}`), without: { ...of, patterns: of.patterns!.filter((one) => one.source !== source) } })),
   ];
   return [
     ...written(rules, "here"),
     ...written(code, "code"),
-    ...files.names.map(({ name }): Rule => ({ id: `file${name}`, name, mono: true, from: "code", acts: null })),
-    ...files.paths.map((path): Rule => ({ id: `file${path}`, name: `${path}/*`, mono: true, from: "code", acts: null })),
+    // The files of the server often say again what the app sends with its events: one line for one rule.
+    ...files.names.filter(({ name }) => !code.attributes?.includes(name)).map(({ name }): Rule => ({ id: `file${name}`, name, mono: true, from: "code", acts: acts(`attribute:${name}`) })),
+    ...files.paths.filter((path) => !code.paths?.some((one) => bare(one) === bare(path))).map((path): Rule => ({ id: `file${path}`, name: `${bare(path)}/*`, mono: true, from: "code", acts: acts(`path:/${bare(path)}`) })),
     ...always.map(({ id, title, detail, count }): Rule => ({ id, name: title, mono: false, from: "always", acts: count, detail })),
   ];
 }
 
-/** What is never written, rule by rule, and what a line looks like after them. */
-export function Hidden({ data }: { data: Data | undefined }) {
-  const { hidden, examples = [] } = data ?? {};
+const RULES: Column<Rule>[] = [
+  { head: "What", width: "minmax(0, 1fr)", cell: ({ name, mono }) => (mono ? <span className={css.code}>{name}</span> : <b className={form.strong}>{name}</b>) },
+  { head: "Written", width: "minmax(0, 0.74fr)", slim: "80px", cell: ({ from }) => FROM[from] },
+  { head: "Hidden", width: "88px", slim: "64px", align: "end", cell: ({ acts }) => <span className={form.lit}>{count(acts)}</span> },
+];
+/** What is never written, rule by rule, and how often each one acted. */
+export function Hidden({ hidden }: { hidden: Data["hidden"] | undefined }) {
   const [opened, setOpened] = useState<string | null>(null);
   const [adds, setAdds] = useState(false);
   const save = useDo(saveRulesFn);
   const all = hidden && rulesOf(hidden);
-  const plan = usePlan("hidden", all && { rules: all.length, examples: hidden.broken ? 0 : examples.length }, { rules: 8, examples: 4 });
   const rule = all?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); save.reset(); };
   return (
     <>
-      <Block kind="hidden" title="Hidden" actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
-        <Card>{!all ? <ToCome n={plan.rules} mark={null} side={40} state={72} /> : all.map(({ id, name, mono, from, acts }) => <Opens key={id} name={mono ? <span className={css.code}>{name}</span> : name} side={FROM[from]} state={acts === null ? undefined : `${acts.toLocaleString("en-GB")} hidden`} onOpen={() => setOpened(id)} />)}</Card>
+      <Block kind="lock" title="Hidden" actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
+        <Rows bare size="check" first={8} label="What is hidden" columns={RULES} rows={all} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} />
         {hidden?.broken && <p className={form.refused} role="alert">{hidden.broken}</p>}
       </Block>
-      {plan.examples > 0 && <Block kind="message" title="Written like this"><Card>{!all ? Array.from({ length: plan.examples }, (_, i) => <div key={i} className={css.line}><code><Hole w={i % 2 ? "58%" : "74%"} /></code><s><Hole w={104} /></s></div>) : examples.map((line) => <Line key={line.before} {...line} />)}</Card></Block>}
       {hidden && adds && <NewRule rules={hidden.rules} onClose={() => setAdds(false)} />}
       {rule && (
         <ReadDialog title={rule.name} onClose={close} wrong={save.wrong} actions={<>{rule.from === "here" && <Button working={save.working} onClick={() => save.run(rule.without!, close)}>Remove</Button>}<Button kind="primary" onClick={close}>Done</Button></>}>
-          <Facts rows={[["Written", rule.from === "always" ? "In Vigie" : rule.from === "here" ? "Here" : "In the app's code"], rule.detail !== undefined && ["Hides", rule.detail], rule.acts !== null && ["Since the start", `${rule.acts.toLocaleString("en-GB")} hidden`]]} />
+          <Facts rows={[["Written", rule.from === "always" ? "In Vigie" : rule.from === "here" ? "Here" : "In the app's code"], rule.detail !== undefined && ["Hides", rule.detail], ["Since the start", `${count(rule.acts)} hidden`]]} />
         </ReadDialog>
       )}
       {save.again}
     </>
   );
+}
+
+type Example = Data["examples"][number];
+const EXAMPLES: Column<Example>[] = [
+  { head: "What the app sends", width: "calc(50% + 6px)", slim: "minmax(0, 1fr)", cell: ({ before }) => <span className={`${css.code} ${css.sent}`}>{before}</span> },
+  { head: "What is kept", width: "minmax(0, 1fr)", slim: "under", cell: (line) => <Kept {...line} /> },
+];
+/** What a line looks like after the rules, beside what came. */
+export function Written({ data }: { data: Data | undefined }) {
+  const examples = data?.hidden.broken ? [] : data?.examples;
+  const { n } = usePlan("written like this", examples && { n: examples.length }, { n: 4 });
+  return n > 0 && <Block kind="hidden" title="Written like this"><Rows size="check" waiting={n} label="Written like this" columns={EXAMPLES} rows={examples} rowId={({ before }) => before} /></Block>;
 }
 
 const KINDS = {
@@ -103,18 +119,15 @@ function NewRule({ rules, onClose }: { rules: Rules; onClose: () => void }) {
 /** What a rule would do, while it is tried. */
 export const TriedToCome = () => <p><Hole w="72%" /></p>;
 
-/** What is kept, and what came. The two differ in one place: that is what is lit. */
-function Line({ name, before, after }: { name?: string; before: string; after: string }) {
+/** What is kept, with what stands for what was hidden: the whole word of it, up to a space or a slash. */
+function Kept({ before, after }: { before: string; after: string }) {
   let from = 0;
   while (from < after.length && after[from] === before[from]) from++;
   let end = 0;
   while (end < after.length - from && end < before.length - from && after.at(-1 - end) === before.at(-1 - end)) end++;
-  const until = (text: string) => text.length - end;
-  const lead = name ? `${name} ` : "";
-  return (
-    <div className={css.line}>
-      <code><Read marks={[[lead.length + from, lead.length + until(after)]]}>{lead + after}</Read></code>
-      <s><Read>{before.slice(from, until(before))}</Read></s>
-    </div>
-  );
+  const start = Math.max(after.lastIndexOf(" ", from), after.lastIndexOf("/", from)) + 1;
+  const until = after.length - end + after.slice(after.length - end).search(/[\s/]|$/);
+  return <code className={`${css.code} ${css.kept}`}>{after.slice(0, start)}<mark>{after.slice(start, until)}</mark>{after.slice(until)}</code>;
 }
+/** While a rule is tried: where it acts, what is kept, and what came. */
+const Line = ({ name, before, after }: { name: string; before: string; after: string }) => <div className={css.line}><span>{name}</span><Kept before={before} after={after} /><s>{before}</s></div>;

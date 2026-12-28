@@ -1,14 +1,15 @@
 import { useDeferredValue, useState } from "react";
 import { addLeaveOutFn, removeLeaveOutFn, tryLeaveOutFn } from "../fns/settings.ts";
-import { Answer, Block, Button, Card, Empty, Field, Hole, Opens, Select, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Empty, EmptyToCome, Field, Hole, Rows, Select, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { useDo } from "./again.tsx";
 import type { Data } from "./data.ts";
+import form from "./form.module.css";
 import { Facts, FormDialog, ReadDialog } from "./form.tsx";
 import css from "./privacy.module.css";
 import { TriedToCome } from "./hidden.tsx";
-import { CardToCome } from "./to-come.tsx";
 import { inWords, moment } from "./words.ts";
 
 type Row = Data["leftOut"]["rules"][number];
@@ -21,26 +22,32 @@ const KINDS: Record<Kind, { many: string; field: string; like: string }> = {
 };
 const CHOICES = (Object.keys(KINDS) as Kind[]).map((value) => ({ value, label: KINDS[value].many }));
 const PARTS = [{ value: "0", label: "Only what failed" }, { value: "1", label: "1%, and what failed" }, { value: "10", label: "10%, and what failed" }, { value: "50", label: "Half, and what failed" }];
-const said = (n: number) => n.toLocaleString("en-GB");
 const keptOf = ({ kind, keep }: Pick<Row, "kind" | "keep">) => (kind === "metric" ? "None" : keep ? `${keep}%, and what failed` : "Only what failed");
+
+const COLUMNS: Column<Row>[] = [
+  { head: "Name", width: "minmax(0, 1fr)", cell: ({ name }) => <span className={css.code}>{name}</span> },
+  { head: "What", width: "minmax(0, 0.74fr)", slim: "80px", cell: ({ kind }) => KINDS[kind].many },
+  { head: "Left out", width: "88px", slim: "64px", align: "end", cell: ({ n }) => <span className={form.lit}>{count(n)}</span> },
+];
 
 /** What the project chose not to keep. The count is here with no rule too: nobody loses events without a place that says so. */
 export function LeftOut({ left }: { left: Data["leftOut"] | undefined }) {
   const { rules, total, since = null } = left ?? {};
-  const plan = usePlan("left out", left && { n: left.rules.length, says: left.total > 0 && left.since !== null }, { n: 0, says: false });
+  const plan = usePlan("left out", left && { n: left.rules.length, says: !left.rules.length && left.total > 0 && left.since !== null }, { n: 0, says: false });
   const [opened, setOpened] = useState<string | null>(null);
   const [adds, setAdds] = useState(false);
   const remove = useDo(removeLeaveOutFn);
   const rule = rules?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); remove.reset(); };
-  const gone = total && since !== null ? `${said(total)} left out since ${inWords(since)}` : undefined;
+  // Each rule says its own; without any, what went before still has a place that says so.
+  const gone = total && !rules?.length && since !== null ? `${count(total)} left out since ${inWords(since)}` : undefined;
   return (
-    <Block kind="file" title="Left out" meta={!left && plan.says ? <Hole w={184} /> : gone} actions={<Button onClick={() => setAdds(true)}>Leave something out</Button>}>
-      {!rules ? <CardToCome n={plan.n} mark={null} side={64} state={80} /> : rules.length ? <Card>{rules.map((one) => <Opens key={one.id} name={<span className={css.code}>{one.name}</span>} side={KINDS[one.kind].many} state={`${said(one.n)} left out`} onOpen={() => setOpened(one.id)} />)}</Card> : <Empty>Every event is kept</Empty>}
+    <Block kind="out" title="Left out" meta={!left && plan.says ? <Hole w={184} /> : gone} actions={<Button onClick={() => setAdds(true)}>Leave something out</Button>}>
+      {(rules?.length ?? plan.n) ? <Rows bare size="check" waiting={plan.n} label="What is left out" columns={COLUMNS} rows={rules} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : !rules ? <EmptyToCome /> : <Empty>Every event is kept</Empty>}
       {adds && <LeaveOut onClose={() => setAdds(false)} />}
       {rule && (
         <ReadDialog title={rule.name} onClose={close} wrong={remove.wrong} actions={<><Button working={remove.working} onClick={() => remove.run({ id: rule.id }, close)}>Keep them again</Button><Button kind="primary" onClick={close}>Done</Button></>}>
-          <Facts rows={[["What", KINDS[rule.kind].many], ["Kept", keptOf(rule)], ["Left out", said(rule.n)], ["Last one", rule.last === null ? "None yet" : moment(rule.last)]]} />
+          <Facts rows={[["What", KINDS[rule.kind].many], ["Kept", keptOf(rule)], ["Left out", count(rule.n)], ["Last one", rule.last === null ? "None yet" : moment(rule.last)]]} />
         </ReadDialog>
       )}
       {remove.again}
@@ -73,8 +80,8 @@ function LeaveOut({ onClose }: { onClose: () => void }) {
             <Answer of={tried} waiting={<TriedToCome />}>
               {({ all, goes, failed, under, names }) => (
                 <>
-                  <p>{all ? <><b>{said(goes)}</b> of the {said(all)} {what} of the last day would go{failed > 0 && <>. <b>{said(failed)}</b> failed, and stay</>}{under > 0 && <>. Already decided for <b>{said(under)}</b></>}</> : `No ${what} in the last day to try it on`}</p>
-                  {names.map(({ name: found, n }) => <div key={found} className={css.line}><code>{found}</code><span>{said(n)}</span></div>)}
+                  <p>{all ? <><b>{count(goes)}</b> of the {count(all)} {what} of the last day would go{failed > 0 && <>. <b>{count(failed)}</b> failed, and stay</>}{under > 0 && <>. Already decided for <b>{count(under)}</b></>}</> : `No ${what} in the last day to try it on`}</p>
+                  {names.map(({ name: found, n }) => <div key={found} className={css.line}><code>{found}</code><span>{count(n)}</span></div>)}
                   {kind === "request" && goes > 0 && <p>Vigie counts what it keeps: there will be fewer requests, and a higher share of failures.</p>}
                 </>
               )}
