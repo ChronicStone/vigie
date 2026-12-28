@@ -1,0 +1,22 @@
+.cells { display: block; flex: none; }
+.cells path, .map path { fill: var(--k-blue); }
+.cells [data-is="off"] { fill: var(--k-unlit); }
+.map [data-is="off"] { fill: var(--k-track); }
+:is(.cells, .map) [data-is="bad"] { fill: var(--k-bad); }
+.map [data-is="refused"] { fill: var(--k-warn); }
+.map [data-is="top"] { fill: var(--k-lit); }
+
+/* The names of the days, then their hours, on the rows of the drawing. */
+.map { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 20px var(--k-edge) 24px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map:not(:first-child) { border-top: 1px solid var(--k-line); }
+.map > p { position: relative; grid-column: 2; height: var(--k-lead); margin: 0; }
+.map > p span { position: absolute; }
+.map ol { margin: 0; padding: 0; list-style: none; }
+.map li { display: flex; align-items: center; min-width: 44px; padding-bottom: 4px; }
+.plot { position: relative; min-width: 0; }
+.plot svg { display: block; }
+.tip { position: absolute; z-index: 5; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); translate: 32px -8px; pointer-events: none; }
+.tip[data-after] { translate: calc(-100% - 8px) -8px; }
+.tip b { display: block; color: var(--k-text); font-weight: var(--k-weight-strong); }
+
+@media (forced-colors: active) { .cells, .map svg { forced-color-adjust: none; } }

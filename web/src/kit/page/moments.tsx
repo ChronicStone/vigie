@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Answer, Beats, Block, Button, Chart, ChartGroup, Code, columnsOf, Feed, FeedItem, Figures, FlowWaits, Hole, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, Pairs, Read, Rows, RunBars, Segmented, Sheet, StepArea, Table, Tag, Timeline, type Column, type Columns, type Figure, type Kind, type TimelineStep } from "../index.ts";
+import { Answer, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, Feed, FeedItem, Figures, FlowWaits, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, StepArea, Table, Tag, Timeline, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, HOUR, MINUTE, ms, msTick, NOW, random, START, tail } from "./world.ts";
 
@@ -26,6 +26,10 @@ const at = { start: START, step: MINUTE };
 const PERIOD = { from: NOW - 6 * HOUR, to: NOW };
 const BEATS = Array.from({ length: 48 }, (_, i) => random(i, 9));
 
+const PRESENT = Array.from({ length: 24 }, (_, i): CellOf => ({ at: i, is: i === 9 || i === 20 ? "bad" : random(i, 4) > 0.45 ? "on" : "off" }));
+/** A busy week with one hour that is the busiest, and three nights with nothing. */
+const ASKED: DayOf[] = ["18 Dec", "19 Dec", "20 Dec", "21 Dec", "22 Dec", "23 Dec", "24 Dec"].map((name, day) => ({ name, hours: Array.from({ length: 24 }, (_, hour) => { const n = day === 6 && hour === 14 ? 9_310 : hour < 7 || day === 2 ? 0 : Math.round(random(day * 24 + hour, 7) ** 3 * 6_000); return { n, refused: hour === 11 ? Math.round(n / 4) : 0, bad: day === 6 && hour === 14 ? 2_600 : 0 }; }) }));
+
 const MOMENTS: Moment[] = [
   { id: "figures", kind: "boards", title: "Figures", waits: <Figures waiting label="Shop" figures={FIGURES.map(({ id, label }) => ({ id, label, trend: true }))} />, there: <Figures label="Shop" figures={FIGURES} /> },
   { id: "chart", kind: "chart", title: "Response time", waits: <Chart waiting title="Response time" height={180} />, there: <Chart {...at} title="Response time" height={180} combine="max" format={ms} formatTick={msTick} series={TIME} /> },
@@ -41,6 +45,8 @@ const MOMENTS: Moment[] = [
   { id: "jam", kind: "queue", title: "What blocks it", waits: <Jam />, there: <Jam waiting={14} kind="worker" name="worker-2" why="silent" /> },
   { id: "beats", kind: "worker", title: "Workers", waits: <Beats waiting={2} {...PERIOD} now />, there: <Beats {...PERIOD} now rows={[{ name: "worker-1", beats: BEATS, note: "64 jobs/min" }, { name: "worker-2", beats: BEATS.map((beat, i) => (i > 30 ? null : beat)), note: "silent 41 min", bad: true }]} /> },
   { id: "took", kind: "run", title: "How long it took", waits: <RunBars waiting />, there: <RunBars format={ms} from="09:00" to="Now" runs={Array.from({ length: 24 }, (_, i) => ({ id: String(i), took: 200 + 300 * random(i, 5), bad: i === 19 }))} /> },
+  { id: "cells", kind: "person", title: "Here, by day and by hour", waits: <Pad><Cells waiting={7} /></Pad>, there: <Pad><Cells cells={PRESENT.slice(0, 7)} says="4 days of 7" /><br /><Cells cells={PRESENT} says="13 hours of 24, trouble in 2" /></Pad> },
+  { id: "hour-map", kind: "person", title: "Asks", waits: <HourMap waiting={7} />, there: <HourMap days={ASKED} /> },
   { id: "feed", kind: "clock", title: "What happened", waits: <Feed waiting={3} />, there: <Feed><FeedItem at="14:02" tone="bad">14 orders waiting</FeedItem><FeedItem at="13:21" tone="bad">worker-2 stopped</FeedItem><FeedItem at="13:20">Version 4.12.0</FeedItem></Feed> },
 ];
 const PLAYED = 900;

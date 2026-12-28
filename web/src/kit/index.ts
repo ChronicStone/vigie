@@ -21,6 +21,7 @@ export { FormDialog, type Doing } from "./form-dialog.tsx";
 export { Ends, Ident, nameWidth, Read, Recorded } from "./ident.tsx";
 export { Icon, type IconName } from "./icon.tsx";
 export { Kbd } from "./kbd.tsx";
+export { Cells, HourMap, type CellOf, type DayOf } from "./cells.tsx";
 export { Hours } from "./hours.tsx";
 export { Hidden, Kit, type Theme } from "./kit.tsx";
 export { Case, Line, Lines, TwoLines, type LineProps } from "./lines.tsx";

@@ -105,7 +105,7 @@ export function Feed({ children, waiting = 0, label }: { label?: string } & ({ c
     if (lastTime(known(lines.length)) || tall.some((height) => height > ONE_MOMENT)) keepTime(known(lines.length), tall);
   });
   const last = waiting ? lastTime<number[]>(known(waiting)) : undefined;
-  return <ol ref={list} data-piece="feed" className={css.feed}>{Array.from({ length: waiting }, (_, i) => <li key={i} aria-hidden="true" style={last && { height: last[i] }}><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p><Hole w={40} /></li>)}{children}</ol>;
+  return <ol ref={list} data-piece="feed" className={css.feed}>{Array.from({ length: waiting }, (_, i) => <li key={i} aria-hidden="true" style={last && { height: last[i] }}><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p><time><Hole w={40} /></time></li>)}{children}</ol>;
 }
 
 /** `tone`: bad is what is wrong now, warn what nobody was told, act what someone did about it. `detail`: after it, quiet: who, or by how much. */
