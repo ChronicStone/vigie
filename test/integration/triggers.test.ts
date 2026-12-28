@@ -392,6 +392,7 @@ there("an agent whose secret cannot be read says so, is never called unsigned, a
   as(() => renewAgent({ id, which: "secret" }, lea));
   expect(await unreadableSecrets()).toEqual([]);
   expect(as(() => startedAgents(lea))[0]!.trouble).not.toBe("Secret unreadable");
+  expect(as(() => startedAgents(lea))[0]!.days).toEqual([0, 0, 0, 0, 0, 0, 1]);
 });
 
 there("an agent that Vigie started judges what it was started about, and never that it is fixed", async () => {

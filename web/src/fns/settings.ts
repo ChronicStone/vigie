@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { changeReach, invitePerson, mySelf, onePerson, peoplePage, rolesPage } from "@server/api/people-page.ts";
 import { dataPage } from "@server/api/data-page.ts";
+import { timezone } from "@server/contract/schemas.ts";
 import { auditEntry, auditList } from "@server/api/audit-page.ts";
 import { agentCalls, agentsPage, approvalPage } from "@server/api/agents-page.ts";
 import { changeChannel, channelsPage, tellWith, testChannel } from "@server/api/channels-page.ts";
@@ -61,7 +62,7 @@ export const addLeaveOutFn = createServerFn({ method: "POST" }).middleware([may(
 export const removeLeaveOutFn = createServerFn({ method: "POST" }).middleware([may("project:manage")]).validator(idIn).handler(({ data, context }) => removeLeaveOut(data, context.actor));
 
 const auditAsked = z.object({ kind: z.enum(["access", "changes", "refused"]).optional(), actor: z.string().max(200).optional(), from: z.number().optional(), to: z.number().optional(), text: z.string().max(200).optional() });
-export const auditListFn = createServerFn().middleware([may("audit:read")]).validator(auditAsked.extend({ before: z.number().int().optional(), limit: z.number().int().min(1).max(100).optional() })).handler(({ data }) => auditList(data));
+export const auditListFn = createServerFn().middleware([may("audit:read")]).validator(auditAsked.extend({ before: z.number().int().optional(), limit: z.number().int().min(1).max(100).optional(), zone: timezone.optional() })).handler(({ data }) => auditList(data));
 export const auditEntryFn = createServerFn().middleware([may("audit:read")]).validator(z.object({ id: z.number().int() })).handler(({ data }) => auditEntry(data.id));
 
 export const youPageFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => youPage(context.actor));

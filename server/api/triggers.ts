@@ -5,6 +5,7 @@ import { allow, visit } from "../access/door.ts";
 import { can } from "../access/can.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { config } from "../config.ts";
+import { byDay } from "../lib/by-day.ts";
 import { checkAddress, mayUsePrivateAddress } from "../lib/checked-url.ts";
 import { openChannel, sealChannel } from "../lib/seal.ts";
 import { approvalsOver, approvalsWaiting } from "../state/approvals.ts";
@@ -294,7 +295,7 @@ export function startedAgents(actor: Actor, now = Date.now()) {
   return agentsOf(project).map(({ id, name, target, secret, heard_at }) => {
     const own = sessions.filter(({ channel_id }) => channel_id === id);
     const stands = own[0] && standsAt(own[0], now);
-    return { id, name, heard: heard_at, /** What is wrong with it now, or that it was never tried. */ trouble: isLost(target) || isLost(secret) ? "Secret unreadable" : stands?.bad ? stands.word : !openChannel(target) || !heard_at ? "Not connected" : null, sessions: own.filter(({ about_kind }) => about_kind !== "test").length };
+    return { id, name, heard: heard_at, /** What is wrong with it now, or that it was never tried. */ trouble: isLost(target) || isLost(secret) ? "Secret unreadable" : stands?.bad ? stands.word : !openChannel(target) || !heard_at ? "Not connected" : null, /** In the last week, day by day. */ days: byDay(own.filter(({ about_kind }) => about_kind !== "test").map(({ created_at }) => created_at), now) };
   });
 }
 

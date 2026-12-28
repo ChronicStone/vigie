@@ -57,6 +57,16 @@ test("a message tried again is the same message, still signed with the key shown
   expect(headers.get("x-vigie-signature-256")).toBe(`sha256=${new Bun.CryptoHasher("sha256", secret!).update(body).digest("hex")}`);
 });
 
+test("what a channel took and what waits for it are counted by day", async () => {
+  add("pager");
+  await notifyChannels(NOTICE);
+  answer = () => new Response("no", { status: 500 });
+  await notifyChannels(NOTICE);
+  await sendWaiting(Date.now() + 3_600_000);
+  // It was tried twice, and is one message that was not sent.
+  expect(channelsPage().channels).toMatchObject([{ sent: 1, days: [0, 0, 0, 0, 0, 0, 1], refused: { waiting: 1, days: [0, 0, 0, 0, 0, 0, 1] } }]);
+});
+
 test("a message goes to the address someone gave, not to where that one points", async () => {
   add("moved");
   answer = () => new Response(null, { status: 307, headers: { location: `http://127.0.0.1:${hook.port}/elsewhere` } });

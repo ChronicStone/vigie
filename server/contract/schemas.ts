@@ -165,7 +165,7 @@ const isTimezone = (name: string) => {
     return false;
   }
 };
-const timezone = z.string().refine(isTimezone, 'Not a timezone. Write "Europe/Paris" or "UTC".');
+export const timezone = z.string().refine(isTimezone, 'Not a timezone. Write "Europe/Paris" or "UTC".');
 export const monitorJson = strict({
   watch: askJson.refine((ask) => ask.over === undefined, "An alert compares one value. Remove `over`: `within` already says how far to look."),
   when: condition,

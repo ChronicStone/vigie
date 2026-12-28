@@ -69,6 +69,19 @@ describe("the audit log, as Settings shows it", () => {
     expect(auditList({})).toMatchObject({ refused: 1, actors: [{ name: "Ada", type: "person" }] });
   });
 
+  test("a page that stops inside a day says how much that day holds, for who is looking", () => {
+    // 23:30 and 00:30 in Paris are the same day in London.
+    const [late, early] = [Date.UTC(2026, 11, 27, 22, 30), Date.UTC(2026, 11, 27, 23, 30)];
+    for (const at of [late, late, late, early, early]) {
+      audit(ada, "Paused an alert", { permission: "alerts:write" });
+      db.query("UPDATE audit_event SET at = ? WHERE id = (SELECT max(id) FROM audit_event)").run(at);
+    }
+    expect(auditList({ limit: 1, zone: "Europe/Paris" }).lastDay).toBe(2);
+    expect(auditList({ limit: 1, zone: "Europe/London" }).lastDay).toBe(5);
+    expect(auditList({ limit: 1, zone: "Europe/Paris", from: early + 1 }).rows).toEqual([]);
+    expect(auditList({ zone: "Europe/Paris" }).lastDay).toBeUndefined();
+  });
+
   test("shows only what differs, inside a thing kept as text too", () => {
     expect(differences("rule", { before: '{"above":5,"window":"5m"}', after: '{"above":8,"window":"5m"}' })).toEqual([{ field: "rule.above", before: "5", after: "8" }]);
     expect(differences("rights", { before: null, after: ["issues:write", "sql:run"] })).toEqual([{ field: "rights", before: null, after: "issues:write, sql:run" }]);

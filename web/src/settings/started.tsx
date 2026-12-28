@@ -14,9 +14,9 @@ export function useStarted() {
 }
 
 type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
-export const startedRow = ({ id, name, trouble, heard, sessions }: Started) => {
+export const startedRow = ({ id, name, trouble, heard, days }: Started) => {
   const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
   return (
-  <Opens key={id} mark={<PixelIcon kind="agent" size={18} plain={!isBad} bad={isBad} />} name={name} side="Agent" state={trouble ?? counted(sessions, "session")} tone={isBad ? "bad" : "quiet"} render={<Go to="/alerts/triggers/connect" search={{ id }} />} />
+  <Opens key={id} mark={<PixelIcon kind="agent" size={18} plain={!isBad} bad={isBad} />} name={name} side="Agent" state={trouble ?? counted(days.reduce((all, n) => all + n, 0), "session")} tone={isBad ? "bad" : "quiet"} render={<Go to="/alerts/triggers/connect" search={{ id }} />} />
 );
 };
