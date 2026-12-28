@@ -68,7 +68,7 @@ function One({ name, environment, span, mark }: { /** Known before what it sent.
   const chart = { title: "Events, by half hour", kind: "count", quiet: true, axes: false, height: 118 } as const;
   const [from, to] = LAST_DAY;
   return (
-    <Block span={span} mark={mark} title={label ?? <Hole w={64} />} link={environment && <Go to="." search={{ environment: key }} />} actions={<span>{last === undefined ? <Hole w={56} /> : last ? seen(last) : "Nothing yet"}</span>}>
+    <Block span={span} mark={mark} title={label ?? <Hole w={64} />} link={environment && <Go to="." search={{ environment: key }} />} actions={<span>{last === undefined ? <Hole w={40} /> : last ? seen(last) : "Nothing yet"}</span>}>
       <Measure value={day === undefined ? undefined : count(day, "short")} label="events a day" aside={services > 0 && <><strong>{count(services)}</strong> {noun(services, "service")}</>} />
       <ChartGroup period={LAST_DAY}>{steps ? <ChartAfter {...chart} start={from} step={(to - from) / steps.length} series={[{ ...EVENTS, values: steps }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
     </Block>
