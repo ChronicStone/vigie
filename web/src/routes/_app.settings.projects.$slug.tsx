@@ -138,7 +138,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
 const FEW = 7;
 /** As many as stand beside the people. The others are behind Open. */
 const FILES = 8;
-const rowsOf = ({ read, failed }: Files) => [...failed.map(({ file }) => ({ id: file, name: file, code: true, kind: "Did not load", bad: true })), ...read.map(({ file, holds }) => ({ id: file, name: file, code: true, kind: holds }))];
+const rowsOf = ({ read, failed }: Files) => [...failed.map(({ file }) => ({ id: file, name: file, kind: "Did not load", bad: true })), ...read.map(({ file, holds }) => ({ id: file, name: file, kind: holds }))];
 function InCode({ fills, code, onOpen }: { fills: boolean; code: Files | undefined; onOpen: () => void }) {
   return (
     <Block fills={fills} kind="file" tone={code?.failed.length ? "bad" : undefined} title="In code" meta={code && times(code.files, "file")} actions={<Button onClick={onOpen}>Open</Button>}>
