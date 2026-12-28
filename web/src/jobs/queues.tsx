@@ -54,9 +54,9 @@ export function QueueList({ asked, board, selected, find, onFind, onOpen }: { as
   // Who looks for a name, or for one kind of queue, sees all of what is found.
   const heads = words || view !== "All" ? { ...HEADS, Idle: { tone: "quiet" as const } } : HEADS;
   return (
-    <Block list title="Queues" tabs={<Tabs label="Queues" waiting={!board} tabs={VIEWS.map((value) => ({ value, label: value, count: countOf(value) }))} value={view} onChange={setView} />}>
+    <Block list title="Queues" tabs={<Tabs label="Queues" waiting={!board} tabs={VIEWS.map((value) => ({ value, label: value, count: countOf(value), isBad: value === "Blocked" }))} value={view} onChange={setView} />}>
       <Bar><Field label="Find a queue" hideLabel icon="search" type="search" placeholder="Find a queue" shortcut="/" value={text} onValueChange={type} /></Bar>
-      <Table key={`${view} ${words && "found"}`} label="Queues" bare pair of={asked} columns={COLUMNS} rows={rows} rowId={({ id }) => id} group={groupOf} heads={heads} selected={selected} onSelect={onOpen} empty={words ? <Unmatched text={text.trim()} onClear={() => type("")} /> : `No ${view === "All" ? "" : `${view.toLowerCase()} `}queue`} />
+      <Table key={`${view} ${words && "found"}`} label="Queues" bare pair tall of={asked} columns={COLUMNS} rows={rows} rowId={({ id }) => id} group={groupOf} heads={heads} selected={selected} onSelect={onOpen} empty={words ? <Unmatched text={text.trim()} onClear={() => type("")} /> : `No ${view === "All" ? "" : `${view.toLowerCase()} `}queue`} />
     </Block>
   );
 }

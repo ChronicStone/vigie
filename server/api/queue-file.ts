@@ -15,7 +15,7 @@ const MINUTE = 60_000;
 /** One queue: how it goes, whoever blocks it, and the last thing that went wrong in it. */
 export async function queueFile(input: ScopeInput & { kind: string }) {
   const { kind, ...rest } = input;
-  const { queues, start, step, now, scope, life, switches } = await readQueues(rest, kind);
+  const { queues, runs, start, step, now, scope, life, switches } = await readQueues(rest, kind);
   const queue = queues[0]!;
   const definition = registry.catalog.tasks[kind];
   if (!definition && !queue.lastRun && !queue.waiting && !queue.running && !queue.held) throw new HttpError(404, "Nothing ran in this queue in this period.");
@@ -28,7 +28,7 @@ export async function queueFile(input: ScopeInput & { kind: string }) {
     blocker?.kind === "worker" ? null : lastError(scope, kind),
     flag ? switchedOf({ key: flag.key, env: scope.env }) : [],
   ]);
-  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
+  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
 }
 export type QueueFile = Awaited<ReturnType<typeof queueFile>>;
 

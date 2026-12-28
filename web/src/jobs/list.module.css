@@ -1,4 +1,6 @@
 .none, .quiet { color: var(--k-muted); }
+.next { color: var(--k-muted); }
+.next b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .slow { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
 .late { color: var(--k-bad-ink); font-weight: inherit; }
 .lit { color: var(--k-lit); }

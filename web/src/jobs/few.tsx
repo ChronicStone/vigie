@@ -8,7 +8,7 @@ import type { RunSearch } from "./search.ts";
 import { keyOf, runOf } from "./words.ts";
 
 /** The runs of one queue, under it: a tab for each state, and each run opens its page. All of them, to search, sort or act on, are a page away. */
-export function RunsOfQueue({ kind, isChosen, asked, state: chosen, onState }: { kind?: string; isChosen: boolean; asked: Asked<Totals>; state?: RunState; onState: (state: RunState) => void }) {
+export function RunsOfQueue({ kind, isChosen, isStuck, asked, state: chosen, onState }: { kind?: string; isChosen: boolean; /** Those that wait do not go on. */ isStuck: boolean; asked: Asked<Totals>; state?: RunState; onState: (state: RunState) => void }) {
   const totals = asked.data;
   const plan = usePlan(isChosen ? `runs of ${kind}` : "runs of the first queue", totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
   const state = chosen ?? plan.state;
@@ -18,8 +18,8 @@ export function RunsOfQueue({ kind, isChosen, asked, state: chosen, onState }: {
     <Block
       list
       title="Runs"
-      tabs={<Tabs label="Runs" waiting={!totals} tabs={LABELS.map(([value, label]) => ({ value, label, count: counts?.[value] }))} value={state} onChange={onState} />}
-      actions={kind && <ButtonLink render={<Go {...all()} />}>{counts ? `All ${say.count(counts[state], "short")}` : "All"}</ButtonLink>}
+      tabs={<Tabs label="Runs" waiting={!totals} tabs={LABELS.map(([value, label]) => ({ value, label, count: counts?.[value], isBad: value === "failed" || (value === "waiting" && isStuck) }))} value={state} onChange={onState} />}
+      actions={kind && <ButtonLink kind="quiet" render={<Go {...all()} />}>{counts ? `All ${say.count(counts[state], "short")}` : "All"}</ButtonLink>}
     >
       {kind ? <Few key={`${kind} ${state}`} kind={kind} state={state} of={plan.of} onCause={all} /> : <Table label="Runs" columns={columnsFor(state, TOLD, { now: 0, queue: false, byNext: false, within: () => 0 })} rows={undefined} rowId={keyOf} empty="" />}
     </Block>
