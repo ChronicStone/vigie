@@ -2,7 +2,7 @@
  * What the adapter of a framework does with the SDK, the same in each. A request and a run already have an event of their
  * own, which the adapter opens and sends: here it learns what your contexts say, and tells your events what they are in.
  */
-import { ambient, type Ambient, carried, pack, quietly, serves, surround, unpack, type Wire, within } from "./runtime.ts";
+import { ambient, type Ambient, type Around, carried, pack, quietly, surround, unpack, type Wire, within } from "./runtime.ts";
 import { eventOf, open, type Put, type Started } from "./start.ts";
 
 /** The event of a request or of a run, as evlog has it. */
@@ -12,7 +12,6 @@ type Traced = { traceId?: string; spanId?: string };
 const held = new WeakMap<Log, Ambient>();
 /** One object for each, from its start to its end: what is learned on the way is known until then, and by nobody else. */
 function heldBy(log: Log): Ambient {
-  serves();
   let mine = held.get(log);
   if (!mine) held.set(log, (mine = { context: {} }));
   return mine;
@@ -39,11 +38,13 @@ export function closed(log: Log): void {
 
 const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : undefined);
 /** What is true around the code that runs, from the event it is in and the span it is in. */
-function around(log: Log | undefined, { traceId: trace, spanId: span }: Traced): Ambient | undefined {
+function around(log: Log | undefined, { traceId: trace, spanId: span }: Traced): Around | undefined {
   if (!log) return trace ? { trace, span } : undefined;
   const { user, task, requestId } = log.getContext() as { user?: { id?: unknown }; task?: { kind?: string; id?: string; attempt?: number; queue?: string }; requestId?: unknown };
   const mine = heldBy(log);
-  return { ...mine, trace, span, user: text(user?.id) ?? mine.user, request: text(requestId), ...(task?.kind && { run: { kind: task.kind, id: task.id, attempt: task.attempt, queue: task.queue } }) };
+  // An event of your own inside a request is in that request.
+  const unit = task?.kind ? `${task.kind} ${task.id} ${task.attempt}` : text(requestId);
+  return { ...mine, ...(unit && { unit }), trace, span, user: text(user?.id) ?? mine.user, request: text(requestId), ...(task?.kind && { run: { kind: task.kind, id: task.id, attempt: task.attempt, queue: task.queue } }) };
 }
 
 /** Sends one of your events the way the adapter sends its own: masked, printed and kept with them. */

@@ -17,7 +17,6 @@ import { type Tool } from "../../server/mcp/tool.ts";
 import { describeTool } from "../../server/mcp/tools/describe.ts";
 import { queryTool } from "../../server/mcp/tools/query.ts";
 import { migrate } from "../../server/schema.ts";
-import { authDb } from "../../server/state/auth-db.ts";
 import { db } from "../../server/state/db.ts";
 import { addProject, startAccounts } from "../support/new-server.ts";
 
@@ -32,7 +31,6 @@ beforeAll(async () => {
   await startAccounts();
   await migrate();
   addProject("two");
-  authDb.exec("INSERT INTO environment (project_id, key, label, protected, position) SELECT 'two', key, label, protected, position FROM environment WHERE project_id = 'default'");
   define("default", [
     paid,
     signal("order.big", { from: paid.where({ total: { above: 100 } }), fields: { gift: field.flag("order.gift") } }),

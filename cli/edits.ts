@@ -108,8 +108,7 @@ const STARTS = /^(\s*(?:cross-env\s+)?(?:\w+=\S+\s+)*)(?:(node|tsx)(\s+watch)?|(
 export function inScript(script: string): string {
   if (script.includes("@vigiejs/sdk/register")) return script;
   // The last one is the app. What goes before makes it ready: a build, or the tables of its database.
-  const at = script.lastIndexOf("&&") + 1;
-  const [ready, last] = at ? [script.slice(0, at + 1), script.slice(at + 1)] : ["", script];
+  const [, ready = "", last = script] = /^(.*(?:&&|;))(.*)$/s.exec(script) ?? [];
   return ready + last.replace(STARTS, (_, before: string, node = "", watch = "", bun = "", run = "") => `${before}${node}${watch}${bun}${run} ${bun ? "--preload" : "--import"} @vigiejs/sdk/register `);
 }
 

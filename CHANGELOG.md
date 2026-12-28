@@ -10,8 +10,11 @@
 - **`vigie init` changes the program that is your app.** Of `node migrate.js && node server.js` it took the first one, and `node build` it left to you.
 - **The API routes of SolidStart have a name.**
 - **In Hono, an error in an app inside another is said once.** It was on the request twice.
-- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`. Outside a request, as in a message of a WebSocket, use `customer.run`: a `set` there is left out, and the console says so.
+- **`customer.set` is for one request, whatever the framework.** With Express, Fastify, Hono and Elysia it was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`. A server that was started inside a `run` no longer shares one customer between its requests either.
+- **On a server, a `set` outside of any request or job is left out**, and the console says so. Around a message of a WebSocket or a script, use `customer.run({ … }, work)`. What is true of the whole process, such as its engine, is a function: `engine.set(() => ({ engine: "v2" }))`.
+- **SvelteKit says what went wrong.** With `@vigiejs/web` alone, an error of version 3 read "[object Object]".
 - **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
+- **A key is made for an environment that exists.** `vigie token --env production` made one for "production", where Vigie says `PRD`: what was sent with it was on no page. It now takes the name that an app sends, the one on the page or the key, and refuses any other.
 
 ## 2.1.0
 
