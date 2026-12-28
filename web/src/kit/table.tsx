@@ -213,6 +213,15 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     rangeExtractor: (range) => (line < 0 ? defaultRangeExtractor(range) : [...new Set([...defaultRangeExtractor(range), line])].toSorted((a, b) => a - b)),
   });
 
+  /** To the middle, from a whole line on: none is cut in two under the heads. */
+  const toMiddle = useCallback((index: number) => {
+    const [[middle = 0] = [], [lowest = 0] = []] = [virtual.getOffsetForIndex(index, "center"), virtual.getOffsetForIndex(index, "end")];
+    const first = virtual.getVirtualItemForOffset(middle + above);
+    // The last ones have less than a line of room under them.
+    if (first && first.start - above >= lowest) virtual.scrollToIndex(first.index, { align: "start" });
+    else virtual.scrollToIndex(index, { align: "end" });
+  }, [virtual, above]);
+
   // The first time there are rows, the one that was chosen is in view: by a link, or on the way back.
   useEffect(() => {
     if (placed.current || !lines.length) return;
@@ -220,8 +229,8 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     if (line < 0) return void (placed.current = shownRow === null);
     placed.current = true;
     if (returned.current) scroller.current?.focus({ preventScroll: true });
-    if (!fit && above + (line + 1) * height > (scroller.current?.clientHeight ?? 0)) virtual.scrollToIndex(line, { align: "center" });
-  }, [lines, line, fit, virtual, shownRow, above, height]);
+    if (!fit && above + (line + 1) * height > (scroller.current?.clientHeight ?? 0)) toMiddle(line);
+  }, [lines, line, fit, toMiddle, shownRow, above, height]);
 
   const items = virtual.getVirtualItems();
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
@@ -238,7 +247,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     reach(row.id);
     virtual.scrollToIndex(lines.indexOf(index));
   };
-  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; }, step: (by) => move(at + by), here: () => { if (line >= 0) virtual.scrollToIndex(line, { align: isInView(line) ? "auto" : "center" }); } }));
+  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; }, step: (by) => move(at + by), here: () => { if (line >= 0 && !isInView(line)) toMiddle(line); } }));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     if (picks?.press(event, at < 0 ? undefined : model[at]!.original, order)) return event.preventDefault();
