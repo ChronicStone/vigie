@@ -45,7 +45,8 @@ const OpenLogs = ({ name }: { name: string }) => <ButtonLink render={<Go to="/lo
 /** One worker: since when it works or what it holds, its memory, what it said last. Without it, the same blocks wait. */
 export function WorkerRail({ worker, now }: { worker?: WorkerRow; now: number }) {
   const asked = useWorker(worker?.name);
-  const plan = usePlan("worker", asked.data && { logs: asked.data.logs.length > 0, memory: asked.data.memory !== null }, { logs: true, memory: true });
+  // Those that went silent stand first: one of them is what the page opens on, until it is known.
+  const plan = usePlan("worker", asked.data && worker && { logs: asked.data.logs.length > 0, memory: asked.data.memory !== null, silent: worker.silent }, { logs: true, memory: true, silent: true });
   const rest = (file?: WorkerFile) => (
     <>
       {plan.memory && (
@@ -64,7 +65,7 @@ export function WorkerRail({ worker, now }: { worker?: WorkerRow; now: number })
   );
   return (
     <>
-      {worker?.silent ? <Silent worker={worker} file={asked.data} now={now} /> : <Working worker={worker} file={asked.data} />}
+      {(worker?.silent ?? plan.silent) ? <Silent worker={worker} file={asked.data} now={now} /> : <Working worker={worker} file={asked.data} />}
       <Answer of={asked} waiting={rest()}>{rest}</Answer>
     </>
   );
@@ -86,7 +87,9 @@ function Working({ worker, file }: { worker?: WorkerRow; file?: WorkerFile }) {
 }
 
 /** It stopped answering with runs in its hands: for how long, which ones, and who waits behind. */
-function Silent({ worker: { name, holds, behind, last }, file, now }: { worker: WorkerRow; file?: WorkerFile; now: number }) {
+function Silent({ worker, file, now }: { worker?: WorkerRow; file?: WorkerFile; now: number }) {
+  if (!worker) return <Block kind="worker" title={<Hole w={96} />} actions={<><Hole w={92} as="control" /><Hole w={92} as="control" /></>}><Measure /><Pairs of="what a worker holds" waiting={["Holds", "About", "Customer", "Last sign", "Release"]} /></Block>;
+  const { name, holds, behind, last } = worker;
   const held = holds[0]!;
   return (
     <Block
@@ -104,7 +107,7 @@ function Silent({ worker: { name, holds, behind, last }, file, now }: { worker: 
           held.customer !== "" && ["Customer", held.customer],
           holds.length > 1 && ["Others", say.times(holds.length - 1, "more run")],
           ["Last sign", say.at(last, "full", now)],
-          file !== undefined && file.release !== "" && ["Release", file.release.slice(0, 8)],
+          file?.release !== "" && ["Release", file?.release.slice(0, 8) ?? <Hole key="release" w={64} />],
         ]}
       />
     </Block>
