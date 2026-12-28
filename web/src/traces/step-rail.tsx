@@ -15,7 +15,7 @@ import { LogLines } from "../shell/log-lines.tsx";
 import { PairsToCome, RecordedPairs } from "../shell/recorded-fields.tsx";
 import { Proof, ProofToCome, shownOf, tokensOf, type Shown } from "./proof.tsx";
 import { atOnce, diffOf } from "./reading.ts";
-import { Address, addressOf, AddressToCome, Cause, causeToCome, CauseToCome, Facts, factsOf, hasUsual, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual, UsualToCome } from "./step-parts.tsx";
+import { Address, addressOf, AddressToCome, Cause, causeToCome, CauseToCome, Facts, factsOf, fieldsOf, hasUsual, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual, UsualToCome } from "./step-parts.tsx";
 
 const LOGS = 12;
 type Plan = { tag: boolean; cause: number[][]; sql: number; address: boolean; usual: boolean; proof: Shown; facts: string[]; tokens: string[]; answer: number; logs: number; fields: string[] };
@@ -148,11 +148,4 @@ function Busy({ trace }: { trace: TracePage }) {
   const { data } = useFn(hostPressureFn, { env, at: trace.at, service: trace.service }, { enabled: slow, staleTime: Infinity, refetchInterval: false });
   if (!slow || !data?.length) return null;
   return <Section title="Host" sum="against 1 h before"><Pairs rows={data.map(({ label, near, base }) => [label, say.figure(near / base, "x")])} /></Section>;
-}
-
-const SHOWN = /^(db\.(query\.text|statement|repeatedStatement)|gen_ai\.(input|output)|ai\.(prompt|response)|http\.response\.body|error\.stack|why$|fix$|vigie\.|url\.full$|db\.(system|namespace|name)\b)/;
-/** All that was recorded about it and is not already on screen. Where its code is not shown, its file is named. */
-function fieldsOf(step: Step, trace: TracePage, hasSource: boolean) {
-  const event = step.depth === 0 ? trace.logs.find(({ kind, id }) => (kind === "request" || kind === "task") && step.logs.includes(id)) : undefined;
-  return Object.entries({ ...step.attrs, ...event?.attrs }).filter(([key, value]) => value !== "" && !SHOWN.test(key) && !(hasSource && key.startsWith("code.")));
 }

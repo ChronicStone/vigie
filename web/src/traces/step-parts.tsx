@@ -99,3 +99,10 @@ export function factsOf(step: Step, trace: TracePage): (readonly [name: string, 
   return facts.filter((fact): fact is [string, string] => Boolean(fact[1]));
 }
 export const Facts = ({ step, trace }: { step: Step; trace: TracePage }) => { const rows = factsOf(step, trace); return rows.length > 0 && <Pairs of="step" rows={rows} />; };
+
+const SHOWN = /^(db\.(query\.text|statement|repeatedStatement)|gen_ai\.(input|output)|ai\.(prompt|response)|http\.response\.body|error\.stack|why$|fix$|vigie\.|url\.full$|db\.(system|namespace|name)\b)/;
+/** All that was recorded about it and is not already on screen. Where its code is not shown, its file is named. */
+export function fieldsOf(step: Step, trace: TracePage, hasSource: boolean) {
+  const event = step.depth === 0 ? trace.logs.find(({ kind, id }) => (kind === "request" || kind === "task") && step.logs.includes(id)) : undefined;
+  return Object.entries({ ...step.attrs, ...event?.attrs }).filter(([key, value]) => value !== "" && !SHOWN.test(key) && !(hasSource && key.startsWith("code.")));
+}
