@@ -58,6 +58,7 @@ export { Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type Bloc
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
 export { Answer, Empty, EmptyToCome, Failed, Idle, None, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked, type Why } from "./states.tsx";
+export { type Stage, Stages } from "./stages.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";
 export { DeedMenu, ThingMenu } from "./things.tsx";

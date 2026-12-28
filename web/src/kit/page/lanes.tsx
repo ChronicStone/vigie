@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Parts, Reached, type ReachedStep, type Stage, Stages, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -75,6 +75,11 @@ const WAITED = {
     { id: "cache", kind: "cache", name: "Redis", times: 1, took: 3, bad: false, bars: [bar("get", 2, 3, "GET session:8f2c1d:cart")] },
   ],
 } as const;
+/** What one order goes through: one given up, one stuck, one that was not needed, and the longest name. */
+const STAGES: readonly Stage[] = [
+  { id: "paid", name: "Paid", state: "done", figure: "659 ms" }, { id: "receipt", name: "Receipt", state: "failed", bad: true, figure: "3 tries" }, { id: "gift", name: "Gift note", state: "skipped", figure: "Not needed" },
+  { id: "reserve", name: "Reserved in the warehouse of the shop", state: "held", bad: true, figure: "1 h 23 min" }, { id: "pack", name: "Packed", state: "now", figure: "12 s" }, { id: "label", name: "Label", state: "ahead", figure: "Not yet" }, { id: "tax", name: "Tax", state: "ahead", figure: "Not yet" },
+];
 const LEVELS: Tick[] = [{ id: "error", name: <Level>error</Level>, figure: "412", bad: true }, { id: "warn", name: <Level>warn</Level>, figure: "1,204" }, { id: "info", name: <Level>info</Level>, figure: "98,310" }, { id: "debug", name: <Level>debug</Level>, figure: "0" }];
 const ROUTES: Tick[] = [{ id: "a", name: "POST /v1/orders/:id/checkout", figure: "9,310" }, { id: "b", name: `DELETE ${LONG}`, figure: "12" }];
 const TALL = `TypeError: Cannot read properties of undefined (reading 'organisationId')
@@ -96,6 +101,7 @@ export function Lanes() {
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set(["App"]));
   const [line, setLine] = useState<string>();
   const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
+  const [stage, setStage] = useState("receipt");
   const waiting = shown === "waits";
   const tick = (id: string) => setOn((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
@@ -121,6 +127,7 @@ export function Lanes() {
         <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block kind="service" title="POST /v1/orders/:id/checkout">{waiting ? <TimeLanes waiting label="One request" /> : <TimeLanes label="One request" of={WAITED} format={ms} many={(n) => `${n} calls`} open={() => ({ to: "/kit" })} about={<><small>Slowest</small>22:58:17<Read as="status">200</Read></>} />}</Block>
+        <Parts>{waiting ? <Stages waiting label="One order" /> : <Stages label="One order" steps={STAGES} picked={stage} onPick={setStage} />}</Parts>
         <Block span={6} kind="steps" title="Time of a trace"><TimeSplit waiting={waiting} parts={waiting ? undefined : SPENT} /></Block>
         <Block span={6} title="Where it broke" kind="issue"><BrokeAt frames={waiting ? undefined : FRAMES} code={waiting ? undefined : BROKE} onCopy={() => {}} /></Block>
         <Block span={4} kind="steps" title="In a rail"><Reached as="rows" label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
