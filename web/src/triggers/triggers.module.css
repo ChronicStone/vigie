@@ -34,7 +34,6 @@
 /* ---- One trigger ---- */
 .lit { color: var(--k-lit); }
 .figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.off { color: var(--k-muted); }
 /* Quiet, and still on the edge of the block. */
 .try { display: inline-flex; margin-inline-end: -12px; }
 

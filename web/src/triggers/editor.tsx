@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { SessionRow, triggerChoices } from "@server/api/triggers.ts";
 import type { Only, Rights, Trigger } from "@server/triggers/model.ts";
 import { askAgentFn, triggerPastFn } from "@web/fns/triggers.ts";
@@ -29,6 +29,7 @@ const OVERS = [1, 5, 10, 20, 50, 100];
 const A_DAY = [1, 2, 3, 5, 10];
 const DAY = 86_400_000;
 const LEFT = "Left out";
+const WOULD: Record<string, string> = { Starts: "Would start", Tells: "Would tell" };
 const overOf = (over: number | undefined) => (over === undefined ? "Any" : `Over ${count(over)}`);
 const perDay = (n: number) => `${n} a day`;
 /** A number that is not in the list is still the one that is chosen. */
@@ -39,16 +40,17 @@ export const agentOf = ({ tells }: Pick<Draft, "tells">, { agents }: Choices) =>
 const stepsOf = (text: string) => { const steps = text.split("\n").filter((line) => /^\d+\. /.test(line)); return steps.length ? steps : [text]; };
 
 /** What stands on the page of a trigger, for its next wait. */
-interface Plan { cells: string[]; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean }
-const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], word: "Tells", steps: 0, some: true };
+interface Plan { cells: string[]; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean; /** So many it started. */ sessions: number }
+const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], word: "Tells", steps: 0, some: true, sessions: 0 };
 export function EditorWait({ of }: { of: "new" | "saved" }) {
-  const { cells, word, steps, some } = usePlan(`trigger ${of}`, undefined, FIRST);
+  const { cells, word, steps, some, sessions } = usePlan(`trigger ${of}`, undefined, FIRST);
   return (
     <>
       <Asks tall>{cells.map((label) => <Cell key={label} label={label} value={<Hole w={72} />} isFixed />)}</Asks>
       <Split label="Around this trigger" rail={<><ThenBlock of={{ ones: undefined, names: [] }} />{steps > 0 && <RailWait steps={steps} />}</>}>
         <Block kind="chart" title="Last 30 days"><PastWait /></Block>
-        {some && <Block kind="bell" title={word}><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></Block>}
+        {sessions > 0 && <Sessions rows={sessions} />}
+        {some && <Block kind="issue" title={WOULD[word]}><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></Block>}
       </Split>
     </>
   );
@@ -73,7 +75,7 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
   const things = all && past && times(all.length, isAlert ? "alert" : "issue").replace(" ", past.isCut ? "+ " : " ") + (past.since > past.from + DAY ? ` since ${day(past.since)}` : "");
   const word = agent ? "Starts" : "Tells";
   const isMoved = saved !== undefined && saved.only.over !== over;
-  usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0 }, FIRST);
+  usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0, sessions: Math.min(8, sessions?.length ?? 0) }, FIRST);
   const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
   return (
     <>
@@ -144,9 +146,10 @@ function RuleCells({ draft, saved, change, choices, fixed, isAgent }: { draft: D
 
 const SESSION = sessionColumns("one");
 /** What it did for real, over what it would do. */
-function Sessions({ rows }: { rows: SessionRow[] }) {
+function Sessions({ rows }: { rows: SessionRow[] | number }) {
   const go = useGo();
-  return <Block kind="agent" title="Sessions" actions={<span className={css.did}><b>{count(rows.length)}</b></span>}><Table fit label="Sessions" columns={SESSION} rows={rows} rowId={({ id }) => id} onOpen={(id) => go(pageOf(rows.find((one) => one.id === id)!))} empty="" /></Block>;
+  const [some, many] = typeof rows === "number" ? [undefined, rows] : [rows, rows.length];
+  return <Block kind="agent" title="Sessions" actions={<span className={css.did}><b>{some ? count(many) : <Hole w={12} />}</b></span>}><Table fit label="Sessions" columns={SESSION} rows={some} most={some ? undefined : many} rowId={({ id }) => id} onOpen={some && ((id) => go(pageOf(some.find((one) => one.id === id)!)))} empty="" /></Block>;
 }
 
 const row = columnsOf<Held>();
@@ -162,19 +165,24 @@ function Starts({ rows, draft, agent, word }: { rows: Held[] | undefined; draft:
   const [trying, setTrying] = useState<Held | null>(null);
   const [most, setMost] = useState(MOST);
   const ask = useDo(askAgentFn);
-  const inGroups = useMemo(() => rows && [...rows.filter(({ held }) => !held), ...rows.filter(({ held }) => held)], [rows]);
-  const out = rows?.filter(({ held }) => held).length ?? 0;
-  const some = out > 0;
+  // Those that pass, then those left out, by what held them.
+  const groupOf = useCallback(({ held }: Held) => (held ? HELD[held] : word), [word]);
+  const inGroups = useMemo(() => rows?.toSorted((a, b) => Number(a.held !== null) - Number(b.held !== null)), [rows]);
+  const heads = useMemo(() => {
+    const all: Record<string, { count: number }> = {};
+    for (const one of rows ?? []) (all[groupOf(one)] ??= { count: 0 }).count += 1;
+    return all;
+  }, [rows, groupOf]);
   const columns = useMemo<Columns<Held>>(() => [
     ...(isOne ? [row.accessor("at", { id: "fired", header: "Fired", cell: ({ getValue }) => <span className={css.lit}>{at(getValue(), "full")}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } })] : [row.accessor("title", { header: isAlert ? "Alert" : "Issue", cell: ({ getValue, row: { original } }) => <span className={original.held ? css.quiet : css.lit} title={getValue()}>{getValue()}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } })]),
     row.accessor("size", { header: isAlert ? "Minutes" : "Customers", cell: ({ getValue, row: { original } }) => <span className={original.held ? css.quiet : css.figure}>{count(getValue())}</span>, meta: { width: "102px", align: "end", phone: "92px" } }),
     ...(isOne ? [] : [row.accessor("at", { header: "Date", cell: ({ getValue }) => <span className={css.quiet}>{day(getValue())}</span>, meta: { width: "88px", align: "end", phone: false } })]),
-    ...(some || (agent && !isAlert) ? [row.display({ id: "why", header: "", cell: ({ row: { original } }) => (original.held ? <span className={css.off}>{HELD[original.held]}</span> : agent && !isAlert && <span className={css.try} onClick={(event) => event.stopPropagation()}><Button kind="quiet" aria-label={`Try it on ${original.title}`} onClick={() => setTrying(original)}>Try it</Button></span>), meta: { width: "148px", align: "end", phone: "118px" } })] : []),
-  ], [agent, isAlert, isOne, some]);
+    ...(agent && !isAlert ? [row.display({ id: "try", header: "", cell: ({ row: { original } }) => !original.held && <span className={css.try} onClick={(event) => event.stopPropagation()}><Button kind="quiet" aria-label={`Try it on ${original.title}`} onClick={() => setTrying(original)}>Try it</Button></span>, meta: { width: "92px", align: "end", phone: "76px" } })] : []),
+  ], [agent, isAlert, isOne]);
   const more = (inGroups?.length ?? 0) - most;
   return (
-    <Block kind={isAlert ? "bell" : "issue"} title={agent ? "Would start" : "Would tell"} footer={more > 0 ? <Button onClick={() => setMost(most + MOST)}>{`${Math.min(MOST, more)} more`}</Button> : undefined}>
-      <Table fit snug label={word} columns={columns} rows={inGroups} most={most} group={some ? ({ held }) => (held ? LEFT : word) : undefined} heads={{ [word]: { count: rows && rows.length - out }, [LEFT]: { count: out } }} rowId={({ id }) => String(id)} onOpen={(id) => { const one = inGroups?.find((each) => String(each.id) === id); if (one) go(toOf({ is: isAlert ? "alert" : "issue", id: one.about }).to); }} empty={isAlert ? "No alert" : "No issue"} />
+    <Block kind={isAlert ? "bell" : "issue"} title={WOULD[word]!} footer={more > 0 ? <Button onClick={() => setMost(most + MOST)}>{`${Math.min(MOST, more)} more`}</Button> : undefined}>
+      <Table fit snug label={word} columns={columns} rows={inGroups} most={most} group={rows?.some(({ held }) => held) ? groupOf : undefined} heads={heads} rowId={({ id }) => String(id)} onOpen={(id) => { const one = inGroups?.find((each) => String(each.id) === id); if (one) go(toOf({ is: isAlert ? "alert" : "issue", id: one.about }).to); }} empty={isAlert ? "No alert" : "No issue"} />
       {agent && <Confirm open={trying !== null} onOpenChange={(next) => { if (!next) { setTrying(null); ask.reset(); } }} title={`Start ${agent.name}?`} action="Start" keep="Cancel" working={ask.working} onConfirm={() => trying && ask.run({ issue: trying.about, agent: agent.id, trigger: { rights: draft.rights } }, () => go(toOf({ is: "issue", id: trying.about }).to))}>{ask.wrong || (trying?.title ?? "")}</Confirm>}
       {ask.again}
     </Block>
