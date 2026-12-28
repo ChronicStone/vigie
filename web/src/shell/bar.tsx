@@ -22,6 +22,8 @@ const NONE: readonly Tool[] = [];
 const SHORT = 950;
 /** On a phone some pages have no room for the name of the environment: then none says it, and the bar has one shape. */
 const PHONE = 600;
+/** With less than this the name of a phone's page says nothing: "Req…". */
+const NAME = 96;
 /** More than --k-bar, less than two. */
 const ONE_LINE = 72;
 
@@ -143,6 +145,22 @@ export function BarTools({ alone = false, last = false, children }: { /** Instea
   return place && isHere ? createPortal(children, place) : null;
 }
 
+/** What a phone does without when the name of the page has no room. */
+export function BarSpare({ children }: { children: ReactNode }) {
+  const setOwn = use(Bar)?.setOwn;
+  // It can come after the page did: the bar measures its room again.
+  useLayoutEffect(() => {
+    setOwn?.((own) => own + 1);
+    return () => setOwn?.((own) => own - 1);
+  }, [setOwn]);
+  return <span className={css.spare}>{children}</span>;
+}
+
+/** The way out of what is being changed, right before the white button. The arrow of a phone leaves too. */
+export function BarLeave({ to, onPress, children = "Cancel" }: { /** Its page, or what it does here. */ to?: string; onPress?: () => void; children?: string }) {
+  return <BarSpare>{to ? <ButtonLink render={<Go to={to} />}>{children}</ButtonLink> : <Button onClick={onPress}>{children}</Button>}</BarSpare>;
+}
+
 /** What one makes on this page: the last thing of the bar. On a phone it is a plus, so the name of the page and the others keep their room. */
 export function BarNew({ kind = "primary", to, onPress, children }: { kind?: ButtonKind; /** Its page, or what it does here. */ to?: string; onPress?: () => void; /** "New alert" */ children: string }) {
   const said = useNarrow() ? <><Icon name="plus" size={16} /><Hidden>{children}</Hidden></> : children;
@@ -182,14 +200,14 @@ export function BarTabs({ children }: { children: ReactNode }) {
 }
 
 export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { services: readonly string[]; /** Nothing ever came: there is no period to choose, nor anything to follow. */ isFirstDay?: boolean; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
-  const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
+  const { name, tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
-  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. */
+  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. On a phone what the page can spare goes too, for its name. */
   const fold = useCallback(() => {
     const row = bar.current;
     if (!row) return;
-    const is = (name: "short" | "folds" | "bare", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
+    const is = (name: "short" | "folds" | "bare" | "tight", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
     const { paddingLeft, paddingRight } = getComputedStyle(row);
     // Where the pages of a place have a line of their own the row can break: then they stand lower than one bar.
     const isOver = () => row.scrollWidth > row.clientWidth || [...row.querySelectorAll<HTMLElement>(`:scope > :is(.${css.tabs}, .${css.page})`)].some((line) => line.offsetTop > ONE_LINE);
@@ -200,6 +218,9 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
     setFolds?.(over);
     setShort?.(is("short", small || isOver()));
     is("bare", row.clientWidth <= PHONE || isOver());
+    is("tight", false);
+    const title = [...row.querySelectorAll("h1")].find((one) => getComputedStyle(one).position !== "absolute");
+    is("tight", row.clientWidth <= PHONE && title !== undefined && title.clientWidth < NAME && title.scrollWidth > title.clientWidth);
   }, [setFolds, setShort]);
   useLayoutEffect(() => {
     if (!bar.current) return;
@@ -215,10 +236,10 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
   const tabs = at && !at.one && at.place.views ? at.place : null;
   useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
   const { env, custom, from, to, services: chosen } = useScope();
-  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, env, custom, from, to, chosen]);
+  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, name, tag, env, custom, from, to, chosen]);
   // What the figures are read in ends the bar, at the same place on every page. Without a period the buttons of the page do, where there is room for them.
   const ends = [
-    <span key="own" className={css.own}>{hasLink && !copies && <span className={css.wide}><CopyLink /></span>}<span className={css.own} ref={setTools} /></span>,
+    <span key="own" className={css.own}>{hasLink && !copies && <span className={css.wide}><CopyLink /></span>}<span className={`${css.own} ${css.tools}`} ref={setTools} /></span>,
     <span key="read in" className={css.own}><EnvironmentHere /><Tools tools={alone ? NONE : tools} services={services} merged={menus > 0} /></span>,
   ];
   return (

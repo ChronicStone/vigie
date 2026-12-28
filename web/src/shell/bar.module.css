@@ -9,6 +9,8 @@
 .own { display: contents; }
 .own > :has(input) { min-width: 0; }
 .wide { display: flex; flex: none; }
+.spare { display: flex; flex: none; }
+.spare:empty { display: none; }
 /* After the menu, whichever came first. */
 .new { display: flex; flex: none; order: 1; }
 .narrow { display: none; }
@@ -65,6 +67,11 @@
   .bar:has(> .here:not(:empty)) > nav:first-of-type { flex: none; }
   .here:not(:empty) { flex: 1 1 0; margin-left: 0; }
   .space { display: none; }
+  /* One order on every page: the search, what the figures are read in, the menu, then what this page does. */
+  .tools > :not([data-tone], [data-square], :has(> [data-tone], input[type="search"])) { order: 2; }
+  .tools > [data-square] { order: 1; }
+  .new { order: 2; }
+  .bar[data-tight] .spare { display: none; }
   .new > * { width: var(--k-control); padding: 0; }
   .new > * > * { display: flex; }
 }

@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { saveTriggerFn, triggerChoicesFn, triggersFn } from "@web/fns/triggers.ts";
 import { useFn } from "@web/lib/api.ts";
-import { Answer, Button, ButtonLink, Hole, refuse } from "../kit/index.ts";
+import { Answer, Button, Hole, refuse } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
-import { BarTools, PageName } from "../shell/bar.tsx";
-import { Go, useGo } from "../shell/go.tsx";
+import { BarLeave, BarTools, PageName } from "../shell/bar.tsx";
+import { useGo } from "../shell/go.tsx";
 import { agentOf, type Choices, type Draft, Editor, EditorWait } from "../triggers/editor.tsx";
 import { LIST, nameOf } from "../triggers/words.ts";
 
@@ -14,14 +14,13 @@ const draftIn = z.custom<Draft>((value) => typeof value === "object" && value !=
 const search = z.object({ draft: draftIn.optional().catch(undefined), /** Made from the page of an alert. */ alert: z.string().optional().catch(undefined) });
 export const Route = createFileRoute("/_app/alerts/triggers/new")({ staticData: { tools: [] }, validateSearch: search, component: NewTrigger });
 
-const CancelLink = () => <ButtonLink render={<Go to="/alerts/triggers" />}>Cancel</ButtonLink>;
 function NewTrigger() {
   const asked = useFn(triggerChoicesFn, undefined as never, { staleTime: 60_000 });
   const may = useFn(triggersFn, undefined as never).data?.mayChange;
   return (
     <>
       <PageName up={LIST}>New</PageName>
-      <Answer of={asked} waiting={<><BarTools><CancelLink /><Hole w={74} as="control" /></BarTools><EditorWait of="new" /></>}>{(choices) => <Making choices={choices} mayStart={may?.agents ?? false} />}</Answer>
+      <Answer of={asked} waiting={<><BarTools><BarLeave to="/alerts/triggers" /><Hole w={74} as="control" /></BarTools><EditorWait of="new" /></>}>{(choices) => <Making choices={choices} mayStart={may?.agents ?? false} />}</Answer>
     </>
   );
 }
@@ -50,7 +49,7 @@ function Making({ choices, mayStart }: { choices: Choices; mayStart: boolean }) 
   const name = nameOf(when, only, choices.alerts.find(({ id }) => id === only.alert)?.name);
   return (
     <>
-      <BarTools><CancelLink /><Button kind="primary" working={save.working} onClick={() => save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers"))}>Turn on</Button></BarTools>
+      <BarTools><BarLeave to="/alerts/triggers" /><Button kind="primary" working={save.working} onClick={() => save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers"))}>Turn on</Button></BarTools>
       <Editor as="new" draft={draft} change={setDraft} choices={choices} mayStart={mayStart} />
       {save.again}
     </>

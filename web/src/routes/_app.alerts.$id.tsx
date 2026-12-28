@@ -19,7 +19,7 @@ import { NOT_YET } from "../alerts/trial.ts";
 import { Watches } from "../alerts/watches.tsx";
 import { Answer, Button, ButtonLink, CopyButton, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarSpare, BarTools, PageName } from "../shell/bar.tsx";
 import { Go } from "../shell/go.tsx";
 import { Team } from "../shell/team.tsx";
 import { refused } from "../shell/refused.ts";
@@ -60,10 +60,10 @@ function Alert({ alert }: { alert: AlertPage }) {
       <PageName tag={tag}>{alert.name}</PageName>
       <BarTools>
         <Watches />
-        <Team team={alert.team} />
+        <BarSpare><Team team={alert.team} /></BarSpare>
         <MoreActs alert={alert} acts={acts} code={code} opens={slim ? watched : null} />
         {watched && !slim && !isMoved && <ButtonLink render={<Go {...toOf(watched.of)} />}>{watched.says}</ButtonLink>}
-        {isMoved && <Button onClick={() => setDraft(null)}>Cancel</Button>}
+        {isMoved && <BarLeave onPress={() => setDraft(null)} />}
         {isMoved ? (alert.inCode ? <CopyButton kind="primary" text={code()}>Copy the code</CopyButton> : <Button kind="primary" working={acts.saving} onClick={save}>Save</Button>)
           : alert.paused ? <Button kind="primary" working={acts.pausing} onClick={() => acts.pause(false)}>Start again</Button>
           : open && !narrow && <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>{slim ? "Incident" : "Open incident"}</ButtonLink>}

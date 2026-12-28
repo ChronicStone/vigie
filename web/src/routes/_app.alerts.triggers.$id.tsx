@@ -6,7 +6,7 @@ import { useFn } from "@web/lib/api.ts";
 import { Rename } from "../alerts/act.tsx";
 import { Answer, Button, ButtonLink, Confirm, Empty, IconButton, Menu, MenuItem, Tag, refuse } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
-import { BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarTools, PageName } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { agentOf, type Choices, type Draft, Editor, EditorWait } from "../triggers/editor.tsx";
 import { LIST } from "../triggers/words.ts";
@@ -48,7 +48,7 @@ function Kept({ trigger, sessions, choices, may }: { trigger: TriggerRow; sessio
           <>
             {trigger.at && <ButtonLink render={<Go to={trigger.at} />}>Open alert</ButtonLink>}
             {from === "app" && mayChange && <Menu align="end" trigger={<IconButton icon="more" label="More" />}><MenuItem onSelect={() => setAsks("name")}>Rename</MenuItem><MenuItem onSelect={() => setAsks("remove")}>Remove</MenuItem></Menu>}
-            {moved && <Button onClick={() => setDraft(null)}>Cancel</Button>}
+            {moved && <BarLeave onPress={() => setDraft(null)} />}
             {mayChange && (moved || !on) && <Button kind="primary" working={save.working} onClick={() => keep(name)}>{on ? "Save" : "Turn on"}</Button>}
           </>
         )}

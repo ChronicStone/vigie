@@ -17,9 +17,9 @@ import { codeOf, plainName, slug } from "../alerts/written.ts";
 import { useStarts } from "../alerts/then.tsx";
 import { useTrial } from "../alerts/trial.ts";
 import { useWatched, Watches } from "../alerts/watches.tsx";
-import { Button, ButtonLink, copyText, MenuItem, toast } from "../kit/index.ts";
-import { BarMenu, BarTools, PageName } from "../shell/bar.tsx";
-import { Go, useGo } from "../shell/go.tsx";
+import { Button, copyText, MenuItem, toast } from "../kit/index.ts";
+import { BarLeave, BarMenu, BarTools, PageName } from "../shell/bar.tsx";
+import { useGo } from "../shell/go.tsx";
 import { refused, sayRefused } from "../shell/refused.ts";
 
 const ruleIn = z.custom<AlertRule>((value) => typeof value === "object" && value !== null && typeof (value as AlertRule).window === "string" && typeof (value as AlertRule).when?.source === "string");
@@ -74,7 +74,7 @@ function NewAlert() {
       <BarTools>
         <Watches />
         <BarMenu><MenuItem onSelect={() => setAsks(true)}>Rename</MenuItem><MenuItem onSelect={() => rule && copyText(codeOf(slug(name), name, settled(rule, trial.line)))}>Copy as code</MenuItem></BarMenu>
-        <ButtonLink render={<Go to="/alerts" />}>Cancel</ButtonLink>
+        <BarLeave to="/alerts" />
         <Button kind="primary" working={create.isPending} onClick={save}>Turn on</Button>
       </BarTools>
       <Cells rule={rule} change={setDraft} line={trial.line} name={name} {...editing} />
