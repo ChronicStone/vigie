@@ -12,7 +12,7 @@ import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { Answer, Block, ButtonLink, copyText, Empty, Field, Hole, IconButton, MenuItem, Name, ObjectHeader, Segmented, Split, Tabs, Tag, ThingMenu, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { PageName } from "../shell/bar.tsx";
+import { BarTools, PageName } from "../shell/bar.tsx";
 import { ShareButton } from "../sharing/share.tsx";
 import { Lane, LaneToCome, rowsToCome, type LaneHandle, type RowToCome, type Zoom } from "../traces/lane.tsx";
 import { mainStep, pathOf, shownSteps } from "../traces/reading.ts";
@@ -75,7 +75,7 @@ function Steps({ count, only, broken, onOnly, text, onText, onLeave, children }:
   const which = [{ value: "all" as const, label: "All" }, { value: "path" as const, label: broken ? "Broken" : "Slow" }];
   const find = isOpen
     ? <Field label="Find a step" hideLabel icon="search" placeholder="Find a step" shortcut="/" autoFocus={isSought} value={text} onValueChange={(next: string) => onText(next)} onBlur={() => setSought(false)} onLeave={() => { setSought(false); onLeave(); }} />
-    : <IconButton kind="quiet" icon="search" label="Find a step" shortcut="/" disabled={count === undefined} onClick={() => setSought(true)} />;
+    : <IconButton kind={narrow ? "secondary" : "quiet"} icon="search" label="Find a step" shortcut="/" disabled={count === undefined} onClick={() => setSought(true)} />;
   if (narrow) return <Block list title="Steps" tabs={<Tabs label="Which steps" value={only} onChange={onOnly} tabs={which.map((one) => ({ ...one, count: one.value === "all" ? count : undefined }))} />} actions={find}>{children(null)}</Block>;
   return <Block list title="Steps">{children(<>{!isOpen && <h2>Steps{count !== undefined && <span>{say.count(count)}</span>}</h2>}{find}<Segmented label="Which steps" value={only} onChange={onOnly} options={which} /></>)}</Block>;
 }
@@ -149,12 +149,15 @@ const factsOf = ({ says, customer, user, open, service }: TracePage) => [says, (
 
 function Header({ id, trace, plan, facts }: { id: string; facts: ReactNode } & ({ trace: TracePage; plan?: undefined } | { trace?: undefined; plan: Plan })) {
   const narrow = useNarrow();
-  const share = <ShareButton page={{ kind: "trace", id }} what="this trace" />;
-  if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={44} as="tag" />} menu={<More id={id} />} actions={<>{share}{plan.acts.map((act) => <Hole key={act} w={92} as="control" />)}</>} facts={facts}><Hole w={plan.facts} /></ObjectHeader>;
+  // On a phone what a trace leads to is in the one menu of the bar, but the issue behind a broken one: that is what is pressed next.
+  const isBeside = (label: string) => !narrow || label === "Open issue";
+  const button = <ShareButton page={{ kind: "trace", id }} what="this trace" />;
+  const share = narrow ? <BarTools>{button}</BarTools> : button;
+  if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={44} as="tag" />} menu={<More id={id} />} actions={<>{share}{plan.acts.filter(isBeside).map((act) => <Hole key={act} w={92} as="control" />)}</>} facts={facts}><Hole w={plan.facts} /></ObjectHeader>;
   const { failed, job, says, customer, user, open, service, version } = trace;
   const act = actOf(trace);
   return (
-    <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)} menu={<More id={id} trace={trace} />} actions={<>{share}{act && <ButtonLink render={<Go {...toOf(act[0])} />}>{act[1]}</ButtonLink>}</>} facts={facts}>
+    <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)} menu={<More id={id} trace={trace} act={act && !isBeside(act[1]) ? act : undefined} />} actions={<>{share}{act && isBeside(act[1]) && <ButtonLink render={<Go {...toOf(act[0])} />}>{act[1]}</ButtonLink>}</>} facts={facts}>
       <span className={css.facts}>
         {says && <span>{says}</span>}
         {customer ? <Name bare of={{ is: "account", ...customer }} /> : user && <Name bare of={{ is: "person", ...user }} />}
@@ -166,11 +169,13 @@ function Header({ id, trace, plan, facts }: { id: string; facts: ReactNode } & (
   );
 }
 
-function More({ id, trace }: { id: string; trace?: TracePage | undefined }) {
+function More({ id, trace, act }: { id: string; trace?: TracePage | undefined; /** Where it leads, when no button says it. */ act?: ReturnType<typeof actOf> }) {
   const go = useGo();
+  const open = (of: Subject) => { const { to, search } = toOf(of); go(to, search); };
   return (
     <ThingMenu of={{ is: "trace", id }} isOpen kind="secondary">
-      {trace?.route && trace.method && actOf(trace)?.[0].is !== "route" && <MenuItem onSelect={() => { const { to, search } = toOf({ is: "route", method: trace.method, route: trace.route }); go(to, search); }}>Open route</MenuItem>}
+      {act && <MenuItem onSelect={() => open(act[0])}>{act[1]}</MenuItem>}
+      {trace?.route && trace.method && actOf(trace)?.[0].is !== "route" && <MenuItem onSelect={() => open({ is: "route", method: trace.method, route: trace.route })}>Open route</MenuItem>}
       {trace && <MenuItem onSelect={() => copyText(briefOf(trace))}>Give to an agent</MenuItem>}
       <MenuItem onSelect={() => copyText(id)}>Copy id</MenuItem>
     </ThingMenu>

@@ -18,7 +18,9 @@ const [INSIDE, LETTER, BESIDE] = [13, 7.2, 36];
 const needOf = (steps: readonly Step[]) => Math.ceil(steps.reduce((most, step) => Math.max(most, deepOf(step.depth) * INSIDE + step.name.length * LETTER + (step.calls.length ? 72 : 0)), 0) + BESIDE);
 
 /** What stays over the rows while they scroll, and the room over the first one. */
-const [HEAD, OVER] = [44, 14];
+const HEAD = 44;
+/** How tall a step is, and the room over the first. On a phone its bar runs below its name. */
+const sizesOf = (narrow: boolean) => (narrow ? { height: 48, over: 4 } : { height: 30, over: 14 });
 /** From this many the whole trace stands over its lanes: with fewer the lanes are the whole trace. */
 const MANY = 40;
 
@@ -37,7 +39,7 @@ export function Lane({ ref, steps, all = steps, whole, parents, logs, zoom, onZo
 }) {
   // Of a row, as in trace.module.css: a name and its bar share it, or stand one above the other.
   const narrow = useNarrow();
-  const height = narrow ? 52 : 30;
+  const { height, over } = sizesOf(narrow);
   const scroller = useRef<HTMLDivElement>(null);
   const tree = useRef<HTMLDivElement>(null);
   const axis = useRef<HTMLDivElement>(null);
@@ -59,7 +61,7 @@ export function Lane({ ref, steps, all = steps, whole, parents, logs, zoom, onZo
   const [above, setAbove] = useState(0);
   const scrolled = () => (narrow ? (scroller.current?.closest<HTMLElement>("[data-scrolls]") ?? null) : scroller.current);
   useLayoutEffect(() => { const page = narrow && scrolled(); setAbove(page ? Math.round(tree.current!.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop) : 0); }, [narrow, steps.length]);
-  const virtual = useVirtualizer({ count: steps.length, getScrollElement: scrolled, estimateSize: () => height, overscan: 14, getItemKey: (i) => steps[i]!.id, paddingStart: OVER, paddingEnd: OVER, scrollMargin: above, scrollPaddingStart: narrow ? 0 : HEAD });
+  const virtual = useVirtualizer({ count: steps.length, getScrollElement: scrolled, estimateSize: () => height, overscan: 14, getItemKey: (i) => steps[i]!.id, paddingStart: over, paddingEnd: over, scrollMargin: above, scrollPaddingStart: narrow ? 0 : HEAD });
   useEffect(() => virtual.measure(), [virtual, height]);
   const at = steps.findIndex((step) => step.id === selected);
   // Brings the step a link names into view, once.
@@ -133,7 +135,7 @@ export function Lane({ ref, steps, all = steps, whole, parents, logs, zoom, onZo
         <span>Duration</span>
       </div>
       <div ref={tree} className={css.rows} data-apart={apart || undefined} role="tree" aria-label="Steps" tabIndex={0} aria-activedescendant={at < 0 ? undefined : `step-${steps[at]!.id}`} onKeyDown={onKeyDown} style={{ flexBasis: tall }} onPointerDown={(event) => { dragged.current = false; if (within(event) && event.button === 0) { from.current = timeAt(event.clientX); event.currentTarget.setPointerCapture(event.pointerId); } }} onPointerUp={drop} onDoubleClick={() => onZoom(null)}
-        onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); const step = steps[Math.floor((event.clientY - box.top - OVER) / height)]; if (step) press(step, event.clientX < lane().left); }}>
+        onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); const step = steps[Math.floor((event.clientY - box.top - over) / height)]; if (step) press(step, event.clientX < lane().left); }}>
         <div style={{ translate: `0 ${top}px` }}>
           {virtual.getVirtualItems().map(({ index, key }) => { const step = steps[index]!; return <Row key={key} step={step} a={a} z={z} room={room} on={index === at} inside={parents.get(step.id) ?? 0} shut={shut.has(step.id)} logs={logs.get(step.id)} />; })}
         </div>
@@ -194,12 +196,13 @@ export type RowToCome = { depth: number; name: number };
 export const rowsToCome = (steps: readonly Step[]): RowToCome[] => steps.slice(0, 40).map((step) => ({ depth: Math.min(step.depth, 9), name: Math.min(48, step.name.length) }));
 /** The rows of the last trace, before those of this one: names to come, and lanes that are empty. */
 export function LaneToCome({ rows, head, children }: { rows: readonly RowToCome[]; head: ReactNode; children?: ReactNode }) {
+  const { over } = sizesOf(useNarrow());
   const need = Math.ceil(rows.reduce((most, { depth, name }) => Math.max(most, depth * INSIDE + name * LETTER), 0) + BESIDE);
   return (
     <div className={css.lane} aria-busy="true" style={{ "--need": `${need}px`, "--first": "0%", "--every": "33.33%" } as CSSProperties}>
       <div className={css.heads}><div className={css.head}>{head}</div><div className={css.axis}>{[0, 1, 2, 3].map((i) => <i key={i} style={{ left: `${(i / 3) * 100}%` }} data-end={i === 3 || undefined}><Hole w={i ? 24 : 8} /></i>)}</div><span>Duration</span></div>
       <div className={css.rows} aria-hidden="true">
-        <div style={{ translate: `0 ${OVER}px` }}>
+        <div style={{ translate: `0 ${over}px` }}>
           {rows.map(({ depth, name }, i) => (
             <div key={i} className={css.row} data-wait="" style={{ "--depth": depth } as CSSProperties}>
               <span className={css.name}><Hole w={Math.round(name * 5.4)} /></span>
