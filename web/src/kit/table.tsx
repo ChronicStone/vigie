@@ -1,8 +1,9 @@
 import { useRender } from "@base-ui/react/use-render";
 import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref, type RefObject } from "react";
+import { use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref, type RefObject } from "react";
 import { type Fresh, LIT } from "./arriving.ts";
+import { Awaited } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Bars } from "./bars.tsx";
 import { Line } from "./ident.tsx";
@@ -274,6 +275,8 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   useLastTime(onPage(`rows ${label}`), past ? undefined : model.length ? Math.min(model.length, 40) : fit && rows ? 0 : undefined);
   useEffect(() => { if (model.length && !past) keepTime(onPage(`groups ${label}`), opened); }, [label, model.length, opened, past]);
   const known = lastTime(onPage(`rows ${label}`)) ?? first;
+  /** Nothing will come: it is a picture of the list. */
+  const { rests } = use(Awaited);
   const awaited = Math.max(1, Math.min(most ?? 40, known));
 
   const heads = table.getHeaderGroups()[0]?.headers ?? [];
@@ -293,9 +296,9 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     <>
     {/* A short list is as high as what it says. A long one keeps the height of the page, under it. */}
     {!fit && none}
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-snug={snug || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-snug={snug || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows && !rests} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
-        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={fit && isEmpty} style={tracks}>
+        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={fit && (isEmpty || (!rows && known === 0))} style={tracks}>
           {heads.map((head, column) => {
             const sorted = head.column.getIsSorted();
             const { header } = head.column.columnDef;

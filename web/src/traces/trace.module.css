@@ -14,7 +14,7 @@
 .strip small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
 .made { --apart: 24px; display: flex; flex: 1 1 320px; flex-direction: column; justify-content: center; gap: var(--k-beside); min-width: 0; padding: 12px var(--k-edge); }
 .holes { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.holes > * { height: var(--k-lead); }
+.holes > * { line-height: var(--k-lead); }
 @media (max-width: 1180px) { .made { flex-basis: 100%; border-top: 1px solid var(--k-line); } }
 
 /* ---- Steps on a lane of time ---- */

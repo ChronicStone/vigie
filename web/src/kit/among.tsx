@@ -9,7 +9,7 @@ type AmongProps = { waiting?: undefined; value: number; /** What the mark is, wh
 /** This one among the others: lit up to where half of them end, dim up to where nearly all do, and a mark where this one ends. */
 export function Among(props: AmongProps | { waiting: true; name?: string }) {
   const { name } = props;
-  if (props.waiting) return <div className={css.among}><span /><Hole w="100%" as="bar" /><p>{(name ? ["p95", "Max"] : ["p50", "p95", "Max"]).map((name) => <span key={name}>{name} <Hole w={32} /></span>)}</p></div>;
+  if (props.waiting) return <div className={css.among} data-wait=""><span /><Hole w="100%" as="bar" /><p>{(name ? ["p95", "Max"] : ["p50", "p95", "Max"]).map((name) => <span key={name}>{name} <Hole w={32} /></span>)}</p></div>;
   const { value, p50, p95, most, format, label } = props;
   const whole = Math.max(value, most) || 1;
   const at = `${(value / whole) * 100}%`;

@@ -92,18 +92,21 @@ function Board({ of }: { of: Listed & { large?: true } }) {
   const place = useRef<HTMLDivElement>(null);
   const seen = useSeen(place);
   const { data, isError } = useScoped(boardGlanceFn, { id: of.to }, { enabled: seen && of.made !== "draft", staleTime: 60_000, refetchInterval: false });
-  return <Card place={place} of={of} glance={data} says={isError ? "No answer" : data && !data.main && !data.figures.length ? "None in this period" : of.made === "draft" ? "Not saved yet" : undefined} />;
+  const none = data && !data.main && !data.figures.length;
+  return <Card place={place} of={of} glance={data} says={isError ? "No answer" : none ? "None in this period" : of.made === "draft" ? "Not saved yet" : undefined} />;
 }
 /** One dashboard: what it is called, its first two figures, and its first chart. `says`: why it has no figures. */
 function Card({ of: { title, by, made, main, period, large, ...of }, glance, says, place }: { of: Coming & { to?: string }; glance?: Glance; says?: string; place?: React.Ref<HTMLDivElement> }) {
   const isWrong = glance?.main?.is === "curve" && glance.main.bad;
   const bad = isWrong || glance?.figures.some((one) => one.bad);
   const height = large ? 138 : 62;
+  /** What stands over its chart, now or the last time. */
+  const over = usePlan<"figure" | "words" | "nothing">(`card ${title}`, glance && (glance.figures.length ? "figure" : says ? "words" : "nothing"), "figure");
   const figures = glance?.figures.map(({ title: name, value, means, bad: isBad }) => ({ bad: isBad, value: value === null ? "–" : tickerOf(means)(value), unit: value === null ? undefined : unitOf(name, means), label: afterOf(name, value, means) })) ?? [];
   return (
     <Block span={4} kind={main ? kindOf(main) : "boards"} tone={bad ? "bad" : undefined} title={title ?? <Hole w={96} />} link={of.to ? <Go to={of.to} /> : undefined} tag={made === "draft" ? <Tag tone="quiet">Draft</Tag> : undefined} meta={title && (by ?? MADE[madeIn({ made })])} actions={period && <span>{LONG[period]}</span>}>
       <div ref={place} className={css.card} data-large={large}>
-        <div className={css.figures}>{says ? <p>{says}</p> : !glance ? <Measure /> : figures.length > 0 && <Measure {...figures[0]!} also={figures[1]} />}</div>
+        <div className={css.figures}>{says ? <p>{says}</p> : !glance ? (over === "figure" ? <Measure /> : over === "words" && <p><Hole w={132} /></p>) : figures.length > 0 && <Measure {...figures[0]!} also={figures[1]} />}</div>
         {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && (main?.as === "top" || main?.as === "table") ? <RankedToCome many={large ? 7 : 4} /> : <Sketch of={glance && NONE} height={height} />}
       </div>
     </Block>

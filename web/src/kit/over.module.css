@@ -34,7 +34,7 @@
 .section { flex: none; border-top: 1px solid var(--k-line); }
 .section > header { --k-control: 28px; --k-text-field: var(--k-text-small); display: flex; align-items: center; gap: var(--k-beside); height: 44px; padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text-2); font-size: var(--k-text-small); }
 .section[data-plain] > header { height: 40px; border-bottom: 0; }
-.section[data-plain] > header + [role="img"] { padding-top: 0; }
+.section[data-plain] > header + :is([role="img"], [data-wait]) { padding-top: 0; }
 /* The last fact has its own line. */
 [data-piece="pairs"] + .section { border-top: 0; }
 .section h3 { margin: 0; color: var(--k-lit); font-size: inherit; font-weight: var(--k-weight-name); line-height: var(--k-lead); }

@@ -8,9 +8,11 @@ import { useNarrow } from "../kit/media.ts";
 import { partsOf, type Family } from "./reading.ts";
 import css from "./trace.module.css";
 
-/** What the next wait keeps of the strip: which facts, and how many kinds of steps. */
-export type StripShape = { facts: string[]; parts: number };
-export const shapeOf = (trace: TracePage): StripShape => ({ facts: ["Duration", trace.usual && "Usual", "Started", trace.version && "Release"].filter((fact): fact is string => Boolean(fact)), parts: partsOf(trace).length });
+/** What the next wait keeps of the strip: which facts, how many kinds of steps, and how many letters are said of each, then beside it. */
+export type StripShape = { facts: string[]; parts: number; letters?: (readonly [said: number, also: number])[] };
+export const shapeOf = (trace: TracePage): StripShape => ({ facts: ["Duration", trace.usual && "Usual", "Started", trace.version && "Release"].filter((fact): fact is string => Boolean(fact)), parts: partsOf(trace).length, letters: partsOf(trace).map(({ label, value, also }, _, all) => [`${label}${say.length(value)}`.length, all.length > 4 ? 0 : (also?.length ?? 0)] as const) });
+/** About as wide as what will stand there. */
+const WIDE: Record<string, number> = { Duration: 64, Usual: 64, Started: 132, Release: 76 };
 
 const Fact = ({ name, of, children }: { name: string; of?: string | false; children: ReactNode }) => <div data-of={name}><dt>{name}{of && ` ${of}`}</dt><dd>{children}</dd></div>;
 
@@ -35,14 +37,16 @@ export function Strip({ trace, kind, onKind }: { trace: TracePage; kind?: Family
     </div>
   );
 }
-export function StripToCome({ facts, parts }: StripShape) {
+export function StripToCome({ facts, parts, letters = [] }: StripShape) {
+  const narrow = useNarrow();
+  const wide = ([said, also]: readonly [number, number] = [13, 0]) => 24 + 7 * said + (also && !narrow ? 8 + 7 * also : 0);
   const { trouble } = use(Awaited);
   return (
     <div className={css.strip} aria-busy="true">
       {/* Nothing answers: it is said over this strip, before any other place. */}
       {trouble && <span className={css.says}><Light rank={0} /></span>}
-      <dl>{facts.map((name) => <Fact key={name} name={name}><Hole w={name === "Started" ? 84 : 56} as="figure" /></Fact>)}</dl>
-      {parts > 0 && <div className={css.made}><span className={css.holes}>{Array.from({ length: parts }, (_, i) => <Hole key={i} w={104} />)}</span><Hole w="100%" as="bar" /></div>}
+      <dl>{facts.map((name) => <Fact key={name} name={name}><Hole w={narrow ? (name === "Started" ? 84 : 56) : WIDE[name]!} as="figure" /></Fact>)}</dl>
+      {parts > 0 && <div className={css.made}><span className={css.holes}>{Array.from({ length: parts }, (_, i) => <span key={i}><Hole w={wide(letters[i])} /></span>)}</span><Hole w="100%" as="bar" /></div>}
     </div>
   );
 }
