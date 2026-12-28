@@ -18,7 +18,7 @@ import { kindOf, ofAlerts, thenOf, WHEN } from "./words.ts";
 export type Choices = ReturnType<typeof triggerChoices>;
 export type Draft = { when: Trigger["when"]; only: Only; tells: string[] | null; aDay: number; rights: Rights };
 /** What of it is decided elsewhere: an alert says what it is about, a file says everything. */
-export type Fixed = { rule?: boolean; tells?: boolean };
+type Fixed = { rule?: boolean; tells?: boolean };
 type Agent = Choices["agents"][number];
 
 const WHENS = (Object.keys(WHEN) as Trigger["when"][]).map((value) => ({ value, label: WHEN[value] }));

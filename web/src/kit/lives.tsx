@@ -6,8 +6,8 @@ import { Read } from "./ident.tsx";
 import css from "./lives.module.css";
 
 /** One place that somebody holds: each had it from then to then, and `isGone`: the last one stopped without a word. */
-export interface Life { id: string; held: readonly { name: string; from: number; to: number; isHere?: boolean }[]; isGone?: boolean }
-export interface Came { name: string; at: number }
+interface Life { id: string; held: readonly { name: string; from: number; to: number; isHere?: boolean }[]; isGone?: boolean }
+interface Came { name: string; at: number }
 
 /** Under this part of the whole a name has no room. */
 const [NAMED, APART] = [0.09, 0.2];

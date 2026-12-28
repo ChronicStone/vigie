@@ -19,7 +19,7 @@ import css from "./list.module.css";
 const Rows = lazy(() => import("./rows.tsx"));
 
 /** Where one is made. A draft is on screen too: only its author sees it. */
-export type Made = "code" | "custom" | "vigie";
+type Made = "code" | "custom" | "vigie";
 export const madeIn = ({ made }: Pick<Listed, "made">): Made => (made === "code" || made === "vigie" ? made : "custom");
 export const MADE = { code: "In code", custom: "Custom", vigie: "Vigie" } as const satisfies Record<Made, string>;
 const LONG: Record<PeriodJson, string> = { "15m": "15 min", "1h": "1 h", "6h": "6 h", "24h": "24 h", "7d": "7 days", "30d": "30 days" };

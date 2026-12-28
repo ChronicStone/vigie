@@ -43,7 +43,7 @@ export function kindName(kind: string, all: readonly string[] = []): string {
   return /(ed|s|ing)$/.test(words) ? words : /[^aeiou]y$/.test(words) ? `${words.slice(0, -1)}ies` : `${words}s`;
 }
 /** "render", for the fields an event has beside its groups. */
-export const oneOf = (kind: string) => spaced(kind.split(".").at(-1)!);
+const oneOf = (kind: string) => spaced(kind.split(".").at(-1)!);
 const ONE = new Map([["task", "run"], ["page.viewed", "page view"], ["page.failed", "page error"]]);
 /** "No request in this period". What keeps its whole name, and what is said by what was done, has no word for one of them. */
 export const noneOf = (kind: string) => `${ONE.has(kind) ? `No ${ONE.get(kind)!}` : kindName(kind) === kind || /(ed|ing)$/.test(kind) ? "None" : `No ${oneOf(kind)}`} in this period`;
@@ -76,5 +76,3 @@ export const traitSaid = ({ field, op, value }: Pick<Difference, "field" | "op" 
 /** The parts of an event have no family that a name would tell: they take the shades of the steps in their order, the same in a row and in its page. */
 const SHADES = ["code", "database", "provider", "queue", "cache"] as const;
 export const shadeAt = (nth: number) => SHADES[nth % SHADES.length]!;
-/** Its last part names it among the others: `stages.shell` is "Shell". */
-export const partOf = (field: string) => labelOf(field.split(".").at(-1)!);

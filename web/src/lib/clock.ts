@@ -4,7 +4,7 @@ const [SECOND, MINUTE] = [1000, 60_000];
 const [LIVE, STILL, SLOWEST] = [5 * SECOND, 15 * SECOND, 5 * MINUTE];
 
 /** How long a page may stand before it asks again: a minute changes nothing in thirty days. `null`: a period with an end of its own never moves. */
-export const paceOf = (period: number | null, live: boolean) => (period === null ? Infinity : live ? LIVE : Math.min(SLOWEST, Math.max(STILL, period / 360)));
+const paceOf = (period: number | null, live: boolean) => (period === null ? Infinity : live ? LIVE : Math.min(SLOWEST, Math.max(STILL, period / 360)));
 
 /**
  * The "now" of every page, the same for all that is on screen, so an answer is asked once and kept. It moves in steps, waits while

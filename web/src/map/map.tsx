@@ -54,7 +54,7 @@ function routeOf(way: string) {
 const viewIn = (at?: string): View | null => { const [x, y, z] = (at ?? "").split(",").map(Number); return x !== undefined && y !== undefined && z ? { x, y, z } : null; };
 
 /** The road of one block: who calls it, what it leans on, and through a worker only what is about it. */
-export function roadOf({ ties, blockOf, shared, called }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {
+function roadOf({ ties, blockOf, shared, called }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {
   const block = blockOf.get(id) ?? id;
   const lit = new Set([block]);
   const holds = (one: string) => blockOf.get(one) ?? one;
@@ -80,7 +80,7 @@ export function roadOf({ ties, blockOf, shared, called }: City, { wires }: Plan,
 }
 
 /** What is followed: the blocks it stopped at, and the wires between them. */
-export function wayOf(way: Way, { blockOf }: City, { wires }: Plan): Set<string> {
+function wayOf(way: Way, { blockOf }: City, { wires }: Plan): Set<string> {
   const lit = new Set([...way.asked.map(({ service }) => `service:${service}`), ...way.stops.map(({ id }) => id)].map((id) => blockOf.get(id.startsWith("class:") ? `service:${id.slice(6).split("/")[0]}` : id)).filter((id) => id !== undefined));
   for (const { id, from, to } of wires) if (lit.has(from) && lit.has(to)) lit.add(id);
   return lit;

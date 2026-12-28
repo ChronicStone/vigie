@@ -3,8 +3,8 @@ import type { Span } from "./scale.ts";
 /** What the charts of a group draw at this instant of a zoom. */
 export interface Frame { view: Span; from: Span; to: Span; done: number }
 
-export interface Cursor { at: number; /** The chart under the pointer. The others follow. */ owner: string }
-export interface Drag { from: number; to: number; owner: string }
+interface Cursor { at: number; /** The chart under the pointer. The others follow. */ owner: string }
+interface Drag { from: number; to: number; owner: string }
 
 const ZOOM = 320;
 const same = (a: Span, b: Span) => a[0] === b[0] && a[1] === b[1];

@@ -15,7 +15,7 @@ export const releaseOf = (version: string) => ({ is: "release", name: version })
 
 type Judged = Pick<ReleaseRow, "now" | "unsure" | "silent"> & { broke: number };
 /** What it broke, or why that is not known: never heard, out for too short a time, called too little. null: it broke nothing. */
-export function verdictOf({ broke, silent, unsure }: Judged): string | null {
+function verdictOf({ broke, silent, unsure }: Judged): string | null {
   if (broke) return `Broke ${count(broke)}`;
   if (silent) return "Not heard";
   if (!unsure) return null;

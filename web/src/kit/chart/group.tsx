@@ -1,5 +1,4 @@
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Button } from "../button.tsx";
 import { Clock } from "./clock.ts";
 import type { Span } from "./scale.ts";
 import type { Tone } from "./chart.tsx";
@@ -26,7 +25,7 @@ export function useChartGroup() {
   return group;
 }
 
-export interface ChartGroupProps {
+interface ChartGroupProps {
   /** The period the reader picked. A zoom narrows it until it is reset or another length is picked. */
   period: Span;
   /** While it waits: how far back it goes comes with the answer, so its days are dots and only Now is said. */
@@ -66,12 +65,6 @@ export function ChartGroup({ period, guessed = false, events = NONE, now, onZoom
     [clock, events, now, span, from, to, guessed, onZoom],
   );
   return <Context value={group}>{children}</Context>;
-}
-
-/** The way back from a zoom. Nothing is drawn while there is none. */
-export function ResetZoom() {
-  const { zoomed, zoom } = useChartGroup();
-  return zoomed ? <Button kind="quiet" icon="zoom" onClick={() => zoom(null)}>Reset zoom</Button> : null;
 }
 
 const nobody = () => () => {};

@@ -8,9 +8,9 @@ import { Go } from "../shell/go.tsx";
 import css from "./top.module.css";
 
 type Open = Awaited<ReturnType<typeof issueList>>["open"];
-export type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
+type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
 /** Work that stands still, and how much of it. */
-export const isStuck = ({ about, value }: Need) => (about === "queue" || about === "channel") && Boolean(value);
+const isStuck = ({ about, value }: Need) => (about === "queue" || about === "channel") && Boolean(value);
 /** As many squares as the narrowest of these blocks has room for. */
 const ROOM = 14;
 

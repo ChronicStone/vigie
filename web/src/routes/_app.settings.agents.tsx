@@ -23,7 +23,7 @@ const search = z.object({
 });
 export const Route = createFileRoute("/_app/settings/agents")({ validateSearch: search, component: AgentsPage });
 
-export type Agents = Awaited<ReturnType<typeof agentsPageFn>>;
+type Agents = Awaited<ReturnType<typeof agentsPageFn>>;
 
 function AgentsPage() {
   const asked = useFn(agentsPageFn, undefined);

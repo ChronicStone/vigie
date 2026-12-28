@@ -12,9 +12,9 @@ import { Checkbox } from "./switch.tsx";
 import css from "./thing.module.css";
 
 /** soon: it ends soon, or something is missing. wrong: it does not work now. quiet: it is not in use. */
-export type ThingTone = "soon" | "wrong" | "quiet";
+type ThingTone = "soon" | "wrong" | "quiet";
 /** One fact of a thing: what it is, for who hears it, and what is shown. What stands out in it is in a <b>. */
-export type Lane = readonly [called: string, says: ReactNode];
+type Lane = readonly [called: string, says: ReactNode];
 
 export interface ThingProps {
   /** What it is, by its shape. */
@@ -40,8 +40,6 @@ export interface ThingProps {
   open?: ReactElement | (() => void);
   /** What a phone says in place of its lanes: under its name, or at its end. */
   phone?: { under?: ReactNode; end?: ReactNode };
-  /** It waits for an answer: a blue ground. */
-  asks?: boolean;
   /** What its block is there for: larger. */
   main?: boolean;
   /** One of few in a block of its own: a little larger. */
@@ -49,10 +47,10 @@ export interface ThingProps {
 }
 
 /** A key, a person, a session, a channel: its mark, its name over what it is, its facts in lanes, and what is done with it. In a <Block>, alone or in <Things>. */
-export function Thing({ icon, sign, who, tone, name, tag, under, lanes, end, menu, open, phone, asks, main, large }: ThingProps) {
+export function Thing({ icon, sign, who, tone, name, tag, under, lanes, end, menu, open, phone, main, large }: ThingProps) {
   const waits = name === undefined;
   return (
-    <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-tagged={tag ? "" : undefined} data-main={main || undefined} data-large={large || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
+    <div role="listitem" className={css.thing} data-tone={tone} data-tagged={tag ? "" : undefined} data-main={main || undefined} data-large={large || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
       <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? sign ?? (icon && <PixelIcon kind={icon} size={main ? 22.5 : 18} plain />) : initials(who)}</span>
       <span className={css.name}>
         {waits ? <><b><Hole w={120} /></b><small><Hole w={160} /></small></> : <>{tag ? <span className={css.tagged}><Pressed open={open} name={name} />{tag}</span> : <Pressed open={open} name={name} />}{under !== undefined && <small data-wide={phone?.under !== undefined || undefined}>{nameIn(under)}</small>}{phone?.under !== undefined && <small data-phone="">{nameIn(phone.under)}</small>}</>}
@@ -164,7 +162,7 @@ export function RightCells({ families, small }: { families: readonly { name: str
   );
 }
 
-export interface RightLine {
+interface RightLine {
   id: string;
   says: string;
   /** For each role that is shown, whether it has it. Undefined while it waits. */

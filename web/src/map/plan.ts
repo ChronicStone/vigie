@@ -7,11 +7,11 @@ import type { Block, City, Column, Street, Tie } from "./city.ts";
  */
 export interface Box { x: number; y: number; w: number; h: number }
 export interface Wire { id: string; from: string; to: string; tone: Tie["tone"]; rate: number; points: readonly (readonly [x: number, y: number])[]; /** Its own way in full, where it shares a road with others: drawn when it is the one that is read. */ own?: readonly (readonly [x: number, y: number])[]; /** It only leads to a road: a plain line. */ isDrop?: boolean }
-export interface Placed { column: Column; box: Box; parts: ReadonlyMap<string, Box> }
+interface Placed { column: Column; box: Box; parts: ReadonlyMap<string, Box> }
 export interface Plan { boxes: ReadonlyMap<string, Box>; called: Placed[]; shared: Placed[]; wires: Wire[]; /** Where each row begins. */ rows: readonly number[]; width: number; height: number }
 
 /** The parts of a block, in px. map.module.css draws them of these heights. */
-export const HEAD = 42;
+const HEAD = 42;
 const [COURSE, FACTS, LINE] = [52, 54, 32];
 export const tallOf = ({ course, facts, slots, rows, more }: Block) => HEAD + (course ? COURSE : 0) + (facts.length || slots ? FACTS : 0) + (rows.length + (more ? 1 : 0)) * LINE;
 const lineOf = (block: Block, id: string) => { const at = block.rows.findIndex((row) => row.id === id); return at < 0 ? HEAD / 2 : HEAD - 1 + (block.course ? COURSE : 0) + (block.facts.length || block.slots ? FACTS : 0) + at * LINE + LINE / 2; };

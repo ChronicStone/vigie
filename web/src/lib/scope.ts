@@ -6,7 +6,7 @@ import { clock, useNow } from "./clock.ts";
 export const RANGES = { "15m": 900_000, "1h": 3_600_000, "6h": 21_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 } as const;
 export type Range = keyof typeof RANGES;
 /** A name the project's telemetry carries, such as PRD. */
-export type Env = string;
+type Env = string;
 /** `first`: when its first event came. */
 export type Environment = { key: Env; label: string; /** A mistake is felt there: the main one. */ protected?: boolean; first?: number | null };
 

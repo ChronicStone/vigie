@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Among, Amount, Answer, Attempts, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, CopyButton, Feed, FeedItem, Figures, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, MonthDates, ObjectHeader, OneLine, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, Within, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
+import { Among, Amount, Answer, Attempts, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, CopyButton, Feed, FeedItem, Figures, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, MonthDates, ObjectHeader, OneLine, Pad, Pairs, Read, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, Things, type ThingProps, Within, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, HOUR, MINUTE, ms, msTick, NOW, random, START, tail } from "./world.ts";
 
@@ -20,7 +20,7 @@ const ROUTES: Columns<Call> = [
 const STEPS: TimelineStep[] = [{ id: "1", name: "POST checkout", start: 0, took: 409 }, { id: "2", name: "get session:*", start: 2, took: 3, depth: 1, as: "cache" }, { id: "3", name: "select from cart_line", start: 8, took: 41, depth: 1, as: "database" }, { id: "4", name: "Paynest createCharge", start: 57, took: 213, depth: 1, as: "provider" }, { id: "5", name: "insert into orders", start: 278, took: 98, depth: 1, as: "database" }, { id: "6", name: "order.confirm.email", start: 380, took: 21, depth: 1, as: "queue" }];
 type Way = { name: string; sent: string; state: string };
 const WAYS: Way[] = [{ name: "#shop-ops", sent: "12 today", state: "On" }, { name: "Tom Vidal", sent: "3 today", state: "On" }, { name: "https://hooks.comptoir-lune.example/vigie/incidents", sent: "none", state: "Off" }];
-const WAY: Column<Way>[] = [{ head: "Channel", width: "minmax(0, 1fr)", cell: ({ name }) => name }, { head: "Sent", width: "100px", cell: ({ sent }) => sent }, { head: "State", width: "70px", cell: ({ state }) => state }];
+const channel = ({ name, sent, state }: Way): ThingProps => ({ icon: "bell", name, under: sent, end: state });
 const TIME = [{ id: "p95", label: "p95", tone: 1, values: DATA.p95, fill: true }] as const;
 const MANY = [{ id: "sent", label: "Sent", tone: 1, values: DATA.jobs }, { id: "failed", label: "Failed", tone: "bad", values: DATA.jobsFailed }] as const;
 const LINES = `const charge = await paynest.charges.create({\n  amount: cart.total,\n  source: card.token,\n})\nif (charge.status === "declined") throw new CardDeclined(charge)`;
@@ -50,7 +50,7 @@ const MOMENTS: Moment[] = [
   { id: "pairs", kind: "run", title: "Run", waits: <Pairs waiting={["Runs on", "Order", "Tries", "Took"]} />, there: <Pairs rows={[["Runs on", "worker-2"], ["Order", <Ident key="o">order_7781</Ident>], ["Tries", "3 of 5"], ["Took", "1.24 s"]]} /> },
   { id: "runs", kind: "clock", title: "Last runs", waits: <div className={css.mini}><MiniBars waiting={24} /></div>, there: <div className={css.mini}><MiniBars values={Array.from({ length: 24 }, (_, i) => random(i, 4))} /></div> },
   { id: "code", kind: "file", title: "Code", waits: <Code waiting={5} lang="ts" from={46} />, there: <Code lang="ts" from={46}>{LINES}</Code> },
-  { id: "card", kind: "bell", title: "Card", waits: <Rows label="Channels" columns={WAY} rows={undefined} rowId={(one) => one.name} />, there: <Rows label="Channels" columns={WAY} rows={WAYS} rowId={(one) => one.name} /> },
+  { id: "channels", kind: "bell", title: "Channels", waits: <Things label="Channels" icon="bell" rows={undefined} rowId={(one: Way) => one.name} thing={channel} />, there: <Things label="Channels" icon="bell" rows={WAYS} rowId={(one) => one.name} thing={channel} /> },
   { id: "object", kind: "queue", title: "Its header", waits: <ObjectHeader kind="queue" tag={<Hole w={90} />} actions={<Hole w={72} as="control" />} />, there: <ObjectHeader kind="queue" name="order.confirm.email" tag={<Tag tone="quiet">Late 12 min</Tag>} actions={<Button>Pause</Button>} /> },
   { id: "jam", kind: "queue", title: "What blocks it", waits: <Jam />, there: <><Jam waiting={14} kind="worker" name="worker-2" why="silent" /><Jam waiting={12_400} kind="provider" name="A provider whose name is long, in Luxembourg" why="429, too many calls in one minute" opens={{ is: "provider", name: "api.paynest.example" }} /></> },
   { id: "beats", kind: "worker", title: "Workers", waits: <Beats waiting={2} {...PERIOD} now />, there: <Beats {...PERIOD} now rows={[{ name: "worker-1", beats: BEATS, note: "64 jobs/min" }, { name: "worker-2", beats: BEATS.map((beat, i) => (i > 30 ? null : beat)), note: "silent 41 min", bad: true }]} /> },

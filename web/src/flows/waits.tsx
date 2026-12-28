@@ -13,7 +13,7 @@ import { useTyped } from "../shell/typed.ts";
 import { subjectOf } from "./blocks.tsx";
 import { isStuck } from "./seen.ts";
 
-export type Which = "stuck" | "waiting" | "finished";
+type Which = "stuck" | "waiting" | "finished";
 /** One of them. `group`: why it is stuck, or the step where it waits. */
 type One = { key: string; name: string; customer: string; group: string; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
 /** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. */

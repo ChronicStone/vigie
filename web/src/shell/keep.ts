@@ -1,4 +1,4 @@
-export type Kept = Record<string, string | undefined>;
+type Kept = Record<string, string | undefined>;
 
 /** What a list is asked, as it is kept under a name: always in the same order, without what is not asked. Empty: there is nothing to keep. */
 export function writeKept(asked: Kept) {

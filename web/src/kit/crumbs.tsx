@@ -7,7 +7,7 @@ import { asOf } from "./names.ts";
 import type { Kind } from "./pixel.tsx";
 import css from "./crumbs.module.css";
 
-export interface Crumb { label: string; /** The router's link. */ render: ReactElement }
+interface Crumb { label: string; /** The router's link. */ render: ReactElement }
 
 /** Where you are: the page's title, and the way up to what it belongs to. */
 export function Crumbs({ up = [], within, kind, named, coming, children }: { up?: readonly Crumb[]; /** The place this list is one of. Where the pages of the place are tabs beside it, this alone is said. */ within?: Crumb; /** The page says its name itself and it is on the screen: a phone says here where back leads instead. */ named?: boolean; /** What it is, when its name alone does not say how to read it: a query, a release. */ kind?: Kind; /** Its name is not known yet. */ coming?: boolean; /** Left out when the page draws its name itself, right after. */ children?: string }) {

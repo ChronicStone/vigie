@@ -12,7 +12,7 @@ import { GoogleMark } from "./marks.tsx";
 import { ReachFields } from "./reach-fields.tsx";
 import { counted, date, inWords } from "./words.ts";
 
-export const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
+const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
 
 const COMPANIES: readonly (readonly [Provider, string, string])[] = [["google", "Google", "Workspace"], ["oidc", "OpenID Connect", "Okta, Entra, Keycloak"], ["saml", "SAML", "ADFS, PingFederate"]];
 /** The first question, because it decides all the others. */

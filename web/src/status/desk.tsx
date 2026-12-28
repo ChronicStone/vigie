@@ -166,7 +166,7 @@ function Write({ parts, onClose }: { parts: StatusDesk["model"]["components"]; o
       <Field label="What is wrong" value={title} error={errors.title} maxLength={120} onValueChange={(next: string) => setTitle(next)} />
       <Field label="What customers read" lines={4} value={text} error={errors.text} maxLength={2000} onValueChange={(next: string) => { setText(next); setErrors({}); }} />
       <Segmented label="How bad" options={HOW} value={impact} onChange={setImpact} />
-        {parts.length > 0 && <div className={css.touches} role="group" aria-label="What it touches">{parts.map(({ key, name }) => <Checkbox key={key} on={about.includes(key)} onChange={(on) => setAbout(on ? [...about, key] : about.filter((one) => one !== key))}>{name}</Checkbox>)}</div>}
+        {parts.length > 0 && <div role="group" aria-label="What it touches">{parts.map(({ key, name }) => <Checkbox key={key} on={about.includes(key)} onChange={(on) => setAbout(on ? [...about, key] : about.filter((one) => one !== key))}>{name}</Checkbox>)}</div>}
     </FormDialog>
   );
 }

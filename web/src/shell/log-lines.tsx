@@ -2,7 +2,7 @@ import * as say from "@web/lib/say.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { columnsOf, type Columns, Level, LogLine, Table } from "../kit/index.ts";
 
-export type LoggedLine = { id: string; t: number; level: string; body: string };
+type LoggedLine = { id: string; t: number; level: string; body: string };
 const line = columnsOf<LoggedLine>();
 const COLUMNS: Columns<LoggedLine> = [
   line.accessor("t", { header: "Time", cell: (cell) => <time>{say.clock(cell.getValue(), "second")}</time>, meta: { width: "104px", waits: "word" } }),

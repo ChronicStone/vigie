@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Beats, Block, Button, Chart, ChartGroup, columnsOf, DayHours, DayStrip, Feed, FeedItem, IconButton, Jam, Measure, Meter, MiniBars, Named, Pairs, ResetZoom, RunBars, Segmented, Sheet, StepArea, Table, Tag, Toggle, type Columns } from "../index.ts";
+import { Beats, Block, Button, Chart, ChartGroup, columnsOf, DayHours, DayStrip, Feed, FeedItem, IconButton, Jam, Measure, Meter, MiniBars, Named, Pairs, RunBars, Segmented, Sheet, StepArea, Table, Tag, Toggle, type Columns } from "../index.ts";
 import { DATA, EVENTS, HOUR, MINUTE, ms, msTick, NOW, percent, random, START } from "./world.ts";
 
 type Idle = { name: string; finished: number; failed: number; takes: string; last: string };
@@ -53,7 +53,7 @@ export function Board() {
           <StepArea values={grown} />
         </Block>
         <Block span={6} kind="queue" title="search.product.index" link={<a href="#queue" />} meta="2 workers"><Measure value={11} label="waiting" aside="12 s" /><StepArea values={steady(1)} max={1.2} /></Block>
-        <Block kind="chart" title="Requests" actions={<><ResetZoom /><Toggle on={week} onChange={setWeek}>Last week</Toggle><Segmented label="Period" options={PERIODS} value={hours} onChange={setHours} /></>}>
+        <Block kind="chart" title="Requests" actions={<><Toggle on={week} onChange={setWeek}>Last week</Toggle><Segmented label="Period" options={PERIODS} value={hours} onChange={setHours} /></>}>
           <Chart {...data} title="Requests" kind="count" height={260} names series={[{ id: "all", label: "Answered", tone: 1, values: DATA.requests }, { id: "refused", label: "Refused", tone: 3, values: DATA.refused }, { id: "failed", label: "Failed", tone: "bad", values: DATA.failed }]} before={week ? { name: "Last week", values: DATA.requestsBefore } : undefined} />
         </Block>
         <Block span={6} kind="service" title="Response time">

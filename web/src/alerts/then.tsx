@@ -72,7 +72,7 @@ export function useTelling(saved: AlertPage | undefined) {
 }
 
 /** In its cell: whole names, then how many more. */
-export const thenSaid = ({ ones, names }: Then, room = 2) => (!ones ? undefined : !names.length ? "Nobody" : names.length <= room ? names.join(", ") : `${names.slice(0, room - 1).join(", ")}, ${count(names.length - room + 1)} more`);
+const thenSaid = ({ ones, names }: Then, room = 2) => (!ones ? undefined : !names.length ? "Nobody" : names.length <= room ? names.join(", ") : `${names.slice(0, room - 1).join(", ")}, ${count(names.length - room + 1)} more`);
 
 /** The same, and what did not reach one of them. */
 export const thenIn = (of: Then) => { const [said, bad] = [thenSaid(of), of.ones?.some(({ isOn, refused }) => isOn && refused !== undefined)]; return said && bad ? <>{said} <State tone="bad">Not sent</State></> : said; };

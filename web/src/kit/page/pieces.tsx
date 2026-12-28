@@ -5,7 +5,7 @@ import { HOUR, NOW } from "./world.ts";
 
 const KINDS: Kind[] = ["service", "worker", "release", "queue", "run", "database", "provider", "person", "clock", "alert", "message", "file", "issue", "home", "bell", "logs", "traces", "chart", "boards", "steps", "key", "find", "settings", "agent", "lock", "mail", "country", "device", "people", "roles", "hidden", "branch", "antenna", "cache", "module", "browser"];
 const TONES = [["bad", "Blocked 41 min"], ["warn", "Late"], ["good", "Live"], ["new", "New"], ["quiet", "Draft"]] as const;
-const DEEDS: IconName[] = ["search", "filter", "zoom", "open", "copy", "check", "plus", "close", "retry", "undo", "back", "updown", "arrowUp", "arrowDown", "drag", "more", "menu"];
+const DEEDS: IconName[] = ["search", "filter", "open", "copy", "check", "plus", "close", "retry", "undo", "back", "updown", "arrowUp", "arrowDown", "drag", "more", "menu"];
 const BUTTONS: ButtonKind[] = ["primary", "secondary", "quiet"];
 const WORKERS: Option<string>[] = [{ value: "all", label: "All workers", icon: "queue" }, { value: "worker-1", label: "worker-1", icon: "worker" }, { value: "worker-2", label: "worker-2", icon: "worker" }, { value: "worker-3", label: "worker-3, stopped", icon: "worker", disabled: true }];
 const RANGES = [{ value: "15m", label: "15 min", name: "Last 15 minutes" }, { value: "1h", label: "1 h", name: "Last hour", usual: true }, { value: "6h", label: "6 h", name: "Last 6 hours", usual: true }, { value: "24h", label: "24 h", name: "Last 24 hours", usual: true }, { value: "7d", label: "7 days", name: "Last 7 days" }, { value: "30d", label: "30 days", name: "Last 30 days" }];
@@ -56,7 +56,7 @@ function Floating() {
       <Pad>
         <div className={css.stack}>
           <Menu trigger={<Button caret>Selection</Button>}>
-            <MenuItem icon="zoom" shortcut="Z" onSelect={() => setDid("Zoomed in")}>Zoom in</MenuItem>
+            <MenuItem icon="search" shortcut="Z" onSelect={() => setDid("Zoomed in")}>Zoom in</MenuItem>
             <MenuItem icon="open" shortcut="enter" onSelect={() => setDid("Opened 315 events")}>Open 315 events</MenuItem>
             <MenuLine />
             <MenuItem icon="lock" disabled onSelect={() => {}}>Share outside the team</MenuItem>

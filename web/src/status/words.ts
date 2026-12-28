@@ -8,7 +8,7 @@ const WORST_FIRST: Trouble[] = ["down", "failing", "disturbed", "late", "slow", 
 const and = new Intl.ListFormat("en", { type: "conjunction" });
 const areMany = (name: string) => /[^s]s$/i.test(name.trim());
 /** "Parcels are", "Payment is": a name that ends like a plural is one. */
-export const nameIs = (names: readonly string[]) => `${and.format(names.map((name, i) => (i ? lowerFirst(name) : name)))} ${names.length > 1 || areMany(names[0]!) ? "are" : "is"}`;
+const nameIs = (names: readonly string[]) => `${and.format(names.map((name, i) => (i ? lowerFirst(name) : name)))} ${names.length > 1 || areMany(names[0]!) ? "are" : "is"}`;
 
 /** A failure is looked for each minute: it never lasted less. */
 export const lasted = (ms: number) => length(Math.max(60_000, ms));

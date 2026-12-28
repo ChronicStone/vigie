@@ -20,7 +20,7 @@ import { ReleaseRead } from "./release-read.tsx";
 const MarkerRail = lazy(() => import("./marker-rail.tsx"));
 
 /** `at`: the marker that is read. A release has its own address. */
-export type ReleaseSearch = { q?: string; at?: string };
+type ReleaseSearch = { q?: string; at?: string };
 type Row = { id: string; at: number; /** The first of its day says which day. */ day: string; by: string; name: string; release?: ReleaseRow; marker?: Marker & { id: string } };
 
 const row = columnsOf<Row>();

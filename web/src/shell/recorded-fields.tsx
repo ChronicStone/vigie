@@ -8,7 +8,7 @@ const PAGES: Record<string, (value: string) => Subject> = {
   version: (name) => ({ is: "release", name }),
 };
 /** `short`: its name where the family it is in was said already. `after`: beside its value. */
-export type RecordedField = readonly [name: string, value: string, more?: { short?: string; after?: ReactNode }];
+type RecordedField = readonly [name: string, value: string, more?: { short?: string; after?: ReactNode }];
 
 /** The page of what a field names, when it has one. */
 export function usePageOf() {
@@ -28,7 +28,7 @@ export function RecordedPairs({ of, onField }: { of: readonly RecordedField[]; o
   return <Pairs rows={rows} onPress={(called) => { const pressed = of.find((one) => calledOf(one) === called); if (pressed) onField(pressed[0], pressed[1]); }} />;
 }
 /** `db.repeatedStatement` says at its end what it holds. */
-export const Value = ({ name, wraps, children }: { name: string; wraps?: boolean; children: string }) => <Recorded wraps={wraps} name={/(statement|sql|query)$/i.test(name) ? "sql" : name}>{children}</Recorded>;
+const Value = ({ name, wraps, children }: { name: string; wraps?: boolean; children: string }) => <Recorded wraps={wraps} name={/(statement|sql|query)$/i.test(name) ? "sql" : name}>{children}</Recorded>;
 const nothing = () => {};
 export const PairsToCome = ({ names }: { names: readonly string[] }) => <Pairs waiting={names} onPress={nothing} />;
 

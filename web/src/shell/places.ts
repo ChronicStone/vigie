@@ -17,7 +17,7 @@ export interface Place {
   /** Pages of it that no row leads to. */
   holds?: readonly string[];
 }
-export interface Group { /** Home stands alone, over the others. */ title?: string; places: readonly Place[] }
+interface Group { /** Home stands alone, over the others. */ title?: string; places: readonly Place[] }
 
 /** Every place, in its group. The sidebar, ⌘K, the keys and the list on "?" are all drawn from here. */
 export const PLACES: readonly Group[] = [

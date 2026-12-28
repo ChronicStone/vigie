@@ -16,7 +16,7 @@ export type Place = { title: string; isBad: boolean; steps: number | ReachedPlac
 export const placeOf = ({ title, tag, steps }: Seen, lost: readonly Found[] = []): Place => ({ title, isBad: tag !== null, steps: placesOf(steps), lost: lost.length, called: lost.some(({ failed }) => failed) ? "Failed" : "Late" });
 export const FIRST: Place = { title: "", isBad: true, steps: 5, lost: 0, called: "" };
 
-export const Said = ({ of }: { of?: Seen["said"] }) => <span className={css.said}>{of ? of.map(({ n, of: what }) => <span key={what}><b>{n}</b> {what}</span>) : <><Hole w={88} /><Hole w={88} /></>}</span>;
+const Said = ({ of }: { of?: Seen["said"] }) => <span className={css.said}>{of ? of.map(({ n, of: what }) => <span key={what}><b>{n}</b> {what}</span>) : <><Hole w={88} /><Hole w={88} /></>}</span>;
 
 /** One flow, in full: at each step how many came day by day, and who stands there. */
 export function FlowBlock({ flow, place }: { flow?: Seen; place: Place }) {
@@ -68,7 +68,7 @@ export function QuietBlock({ flows, names, over, isAll }: { flows?: Seen[]; name
 
 /** Its own page when the project describes such things, or else its road in this flow. */
 export const subjectOf = (flow: string, { key, thing }: { key: string; thing: ThingId | null }): Subject => (thing ? { is: "entity", of: thing.entity, id: thing.id } : { is: "road", flow, id: key });
-export type Found = { process: string; title: string; key: string; name: string; customer: string; thing: ThingId | null; step: string; failed: boolean; at: number };
+type Found = { process: string; title: string; key: string; name: string; customer: string; thing: ThingId | null; step: string; failed: boolean; at: number };
 const found = columnsOf<Found>();
 const FOUND: Columns<Found> = [
   found.accessor("name", { header: "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(150px, 0.8fr)" } }),

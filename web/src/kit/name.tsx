@@ -18,7 +18,7 @@ const SPOKEN = new Set<Subject["is"]>(["issue", "alert", "incident", "trigger", 
 /** DELETE and OPTIONS, with air after them. */
 const METHOD = 60;
 /** What it is called. The method of a route is apart: it has a column of its own. */
-export function calledOf(of: Subject): string {
+function calledOf(of: Subject): string {
   switch (of.is) {
     case "route": return of.route;
     case "page": return of.page;

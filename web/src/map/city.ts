@@ -8,7 +8,7 @@ import { shapeOf, total } from "./words.ts";
  * Those that work on the queues of several services have a street of their own.
  */
 export interface Row { id: string; name: string; figure: string; unit?: string; bad: boolean; /** How many wait there, one square each. */ waits?: number }
-export interface Fact { label: string; value: string; unit?: string; bad?: boolean }
+interface Fact { label: string; value: string; unit?: string; bad?: boolean }
 export interface Block {
   id: string;
   icon: Kind;
@@ -40,7 +40,7 @@ export interface Street {
 export interface Tie { from: string; to: string; rate: number; failed: number; tone: "blue" | "bad" | "silent"; row?: string }
 /** What many streets use, or who calls many: one column along all of them, with a part for each street that has to do with it. */
 export interface Column { block: Block; parts: ReadonlyMap<string, Part> }
-export interface Part { /** The service whose street it is. */ name: string; figure: string; bad: boolean; /** The busiest tables. */ rows: readonly Row[] }
+interface Part { /** The service whose street it is. */ name: string; figure: string; bad: boolean; /** The busiest tables. */ rows: readonly Row[] }
 /** `callers` and the leans of a street are blocks. From three services on, what is used by several is in `shared` and who calls them in `called`. */
 export interface City { callers: Block[]; called: Column[]; streets: Street[]; shared: Column[]; ties: Tie[]; blockOf: ReadonlyMap<string, string>; blocks: ReadonlyMap<string, Block> }
 

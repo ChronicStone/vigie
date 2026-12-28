@@ -89,8 +89,8 @@ export function filterOf(of: Subject): string | undefined {
 }
 
 /** What Explore draws of it, as its address says it. */
-export type Question = { show: string; only: Record<string, string> };
-export function questionOf(of: Subject): Question | undefined {
+type Question = { show: string; only: Record<string, string> };
+function questionOf(of: Subject): Question | undefined {
   switch (of.is) {
     case "route": return { show: "requests.p95", only: { route: `${of.method} ${of.route}` } };
     case "job": return { show: "jobs.p95", only: { kind: of.name } };

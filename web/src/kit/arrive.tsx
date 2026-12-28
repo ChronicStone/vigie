@@ -117,7 +117,7 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
   const tell = use(Tell);
   const isShort = useShort();
   const isAway = trouble !== null && trouble !== undefined;
-  const isStill = use(Place) === "cards";
+  const isStill = use(Place) === "settings";
   useLayoutEffect(() => {
     if (rests) return;
     const node = place.current!;

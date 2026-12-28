@@ -21,7 +21,7 @@ const TECHNICAL = new Set(["Request", "Visitor", "App"]);
 /** What says how it went, whatever it was: it stands with the job or the request. */
 const COMMON = /^(?:reason|operation|action|outcome|durationMs|duration|kind)$/;
 /** More fields than this, and those that only say how it ran are folded. */
-export const MANY = 25;
+const MANY = 25;
 /** What the app says in one word each. */
 const OWN = "Details";
 const TITLES = new Map(Object.entries({ ai: "AI", gen_ai: "AI" }));

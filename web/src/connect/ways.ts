@@ -4,7 +4,7 @@ import { forBuild } from "../lib/site-key.ts";
 import type { Build, Way } from "./choices.ts";
 
 /** Where this Vigie takes telemetry, and the key that was made for the app, if one was. */
-export interface Where { local: boolean; url: string; otlp: string; environment: string; name: string; secret: string | null }
+interface Where { local: boolean; url: string; otlp: string; environment: string; name: string; secret: string | null }
 export interface Step { kind: Kind; title: string; lang: Lang | "text"; text: string; /** What is read of it, in short lines, when what is copied is for an agent. */ shown?: string; meta?: string; /** It differs with what builds the site. */ builds?: true }
 
 /** What a line of its own says about a request or a job. Without one, Vigie reads what the spans know. */
@@ -14,7 +14,7 @@ const BOTH = ["durationMs", "outcome (succeeded or failed)", "error.name", "erro
 
 const keyOf = ({ secret }: Where) => secret ?? "<your key>";
 /** The names OpenTelemetry gives to where and how, in any language. */
-export const variables = (where: Where) => [
+const variables = (where: Where) => [
   `OTEL_SERVICE_NAME=${where.name}`,
   `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=${where.environment}`,
   "OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf",

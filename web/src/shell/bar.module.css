@@ -28,19 +28,12 @@
 .tab:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .tab:hover:not([aria-current]) { color: var(--k-lit); } }
 
-/* The tabs of one page: the kit's, as high as the bar. */
-.page { display: flex; align-self: stretch; min-width: 0; margin: 0 0 -1px 12px; }
-.page:empty { display: none; }
-.page > [role="tablist"] { height: auto; }
-
 /* No room for all: what a page can do without is in the More menu. */
 .bar[data-folds] .wide { display: none; }
 .bar[data-folds] .narrow { display: flex; }
 
 /* Short: a small window. No room for tabs beside the name: they take the next line. */
-.bar[data-short]:has(> .page:not(:empty)) { flex-wrap: wrap; row-gap: 0; height: auto; }
-.bar[data-short]:has(> .page:not(:empty)) > nav:first-of-type { display: flex; align-items: center; min-height: var(--k-bar); }
-.bar[data-short] > :is(.tabs, .page) { order: 9; flex: 0 0 100%; box-sizing: border-box; margin: 0; padding-bottom: 8px; }
+.bar[data-short] > .tabs { order: 9; flex: 0 0 100%; box-sizing: border-box; margin: 0; padding-bottom: 8px; }
 @media (max-width: 1180px) {
   .tabs { display: flex; }
   .bar[data-short][data-tabs] { flex-wrap: wrap; row-gap: 0; height: auto; }

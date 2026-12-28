@@ -2,9 +2,9 @@ import { Code, Hole, Ident, Read } from "../kit/index.ts";
 import css from "./comment.module.css";
 
 /** What a release did to a route, a job or an issue: "`POST /pay` fails 4.2% of the time, was 0.1%". */
-export type Change = { name?: string; says: string; bad?: boolean; whole?: string; was?: string; issue?: { title: string; to: string; isNew: boolean } };
+type Change = { name?: string; says: string; bad?: boolean; whole?: string; was?: string; issue?: { title: string; to: string; isNew: boolean } };
 type Source = { path: string; line: number; from: number; lines: string[] };
-export type Part = { title: string; to?: string; isNext?: boolean } | { changes: Change[] } | { source: Source } | { text: string };
+type Part = { title: string; to?: string; isNext?: boolean } | { changes: Change[] } | { source: Source } | { text: string };
 
 /** A line that is bold from end to end. */
 const TITLE = /^\*\*([^*]+)\*\*$/;

@@ -25,7 +25,7 @@ export function useWidth(surface: RefObject<HTMLElement | null>) {
 }
 
 /** What changes the room of a chart: a figure is small, half a phone holds two lines of a name, about 34 letters, and the names of several lines stand over them. */
-export type Shape = Pick<Tile, "as"> & { /** Its name and the kind of its icon. Left out: nobody saw it yet. */ name?: string; kind?: Kind; isLong?: true; isSplit?: true };
+type Shape = Pick<Tile, "as"> & { /** Its name and the kind of its icon. Left out: nobody saw it yet. */ name?: string; kind?: Kind; isLong?: true; isSplit?: true };
 const shapeOf = (tile: Tile): Shape => ({ as: tile.as, name: tile.title, kind: kindOf(tile), ...(tile.title.length > 34 && { isLong: true as const }), ...("ask" in tile && tile.ask.by?.length && !["top", "table", "number"].includes(tile.as) && { isSplit: true as const }) });
 const shapesOf = (tiles: Readonly<Record<string, Tile>>) => Object.fromEntries(Object.entries(tiles).map(([id, tile]) => [id, shapeOf(tile)]));
 /** What is known of a dashboard before it comes: its charts, where they are and how they are drawn, never what they say. */

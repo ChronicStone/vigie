@@ -12,7 +12,7 @@ const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 export const monthTo = (now: number) => ({ from: midnight(now) - 29 * 86_400_000, to: now });
 const dayOf = (at: number) => { const date = new Date(at); return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY); };
 
-export type Placed<T> = { rows: { label: string; cells: (T | null)[] }[]; /** Under the columns: at which one, and its word. */ heads: { at: number; label: string }[] };
+type Placed<T> = { rows: { label: string; cells: (T | null)[] }[]; /** Under the columns: at which one, and its word. */ heads: { at: number; label: string }[] };
 /** Where each try stands. One that comes back at the same hours has a row for each hour and a column for each day, so that a day it missed is a hole. The others follow one another in one row. */
 export function placed<T extends { at: number }>(tries: readonly T[]): Placed<T> {
   const gaps = tries.slice(1).map(({ at }, i) => at - tries[i]!.at);

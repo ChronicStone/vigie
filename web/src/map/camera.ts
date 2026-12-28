@@ -1,9 +1,9 @@
 /** Where the reader stands over the map: what is at 0,0 of the map is at x,y of the screen, `z` times its size. */
 export interface View { x: number; y: number; z: number }
-export interface Size { w: number; h: number }
+interface Size { w: number; h: number }
 type Box = Size & { x: number; y: number };
 
-export const [LEAST, MOST] = [0.4, 1.5];
+const [LEAST, MOST] = [0.4, 1.5];
 /** Of the empty edge of the map, so much may be out of view. */
 const SPARE = 24;
 /** So much of the map is always in sight. */

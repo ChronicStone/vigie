@@ -3,7 +3,7 @@
 type Sprite = readonly string[];
 interface Boat { sprite: Sprite; pixel: number; x: number }
 export interface Shore { width: number; height: number; /** Where the sea is. */ level: number; /** The right edge of the sheet: no light falls on it. */ edge: number; /** Draws the line of the water, where no rule of the page is it. */ horizon: boolean }
-export interface Inks { ink: string; ground: string; line: string; /** Of the lighthouse seen from near. */ stone: string; isLight: boolean }
+interface Inks { ink: string; ground: string; line: string; /** Of the lighthouse seen from near. */ stone: string; isLight: boolean }
 
 const COASTER: Sprite = [".............................#......", ".............................####...", "..#..........................#.#....", "..#..#####.#####.#####.......####...", "..#..#####.#####.#####.......####...", "####################################", ".##################################.", "..#################################."];
 const TRAWLER: Sprite = ["...........#..........", "...........#......#...", "........#..#......#...", "........#######...#...", "........#.#.#.#...##..", "........#######...#.#.", "##......#######...#..#", "######################", ".#####################", "..###################."];

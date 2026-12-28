@@ -4,7 +4,7 @@ import { spoken } from "@web/lib/spoken.ts";
 import { written } from "@web/lib/write.ts";
 import { type Columns, columnsOf, keepTime, lastTime, Recorded, Table } from "../kit/index.ts";
 
-export type Cell = string | number | boolean | null;
+type Cell = string | number | boolean | null;
 export type Row = Record<string, Cell>;
 export const isNumber = (value: Cell | undefined) => value !== null && value !== "" && typeof value !== "boolean" && Number.isFinite(Number(value));
 

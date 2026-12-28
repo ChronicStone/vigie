@@ -5,7 +5,7 @@ import css from "./form-dialog.module.css";
 import type { Kind } from "./pixel.tsx";
 
 /** What an action of the page knows of itself: `useDo` and `useAct` answer it. */
-export interface Doing { working: boolean; /** Why it was refused, in words. */ wrong?: string; /** Something it asks before going on: to sign in again. */ again?: ReactNode }
+interface Doing { working: boolean; /** Why it was refused, in words. */ wrong?: string; /** Something it asks before going on: to sign in again. */ again?: ReactNode }
 
 /**
  * A form is a dialog: its fields, Cancel, and one white button that says what it does. Enter sends it.

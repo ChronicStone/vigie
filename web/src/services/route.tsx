@@ -6,12 +6,11 @@ import { Amount, Block, Code, Hole, Ident, isForeign, sqlLines, Stack, Tag } fro
 import { Go } from "@web/lib/go.tsx";
 import { Lines, linesOf } from "./lines.tsx";
 
-export const routeTo = "/services/routes/one";
 export const nameOf = ({ method, route }: { method: string; route: string }) => `${method} ${route}`;
 export const routeOf = ({ method, route }: { method: string; route: string }) => ({ is: "route", method, route }) as const;
 
 /** "64 failed", "44 queries", "2.1x slower": what is wrong with it, in two or three words. */
-export function faultSaid(fault: RouteRow["fault"]) {
+function faultSaid(fault: RouteRow["fault"]) {
   if (!fault) return null;
   return fault.kind === "failing" ? `${count(fault.n)} failed` : fault.kind === "queries" ? times(fault.n, "query") : `${figure(fault.times, "x")} slower`;
 }

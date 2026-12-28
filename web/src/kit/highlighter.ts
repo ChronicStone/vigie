@@ -17,8 +17,8 @@ type Grammar = keyof typeof GRAMMARS;
 export type Lang = Grammar | "brief";
 
 /** Which part of a grammar takes which ink. The last rule that fits wins. */
-export type Inks = readonly [Ink, string[]][];
-export const CODE: Inks = [
+type Inks = readonly [Ink, string[]][];
+const CODE: Inks = [
   ["code-mark", ["punctuation", "keyword.operator", "meta.brace", "storage.type.function.arrow"]],
   ["code-keyword", ["keyword", "storage", "constant.language", "variable.language.this", "keyword.operator.new", "keyword.operator.expression", "support.type.primitive"]],
   ["code-number", ["constant.numeric"]],
@@ -121,7 +121,7 @@ const briefOf = (command: Reader, env: Reader): Reader => kept((code) => code.sp
 }));
 
 /** Reads a language by its grammar, in these inks. What no rule names takes `rest`. The site reads the languages of its docs with it, in the same inks. */
-export async function readerBy(name: string, grammar: () => Promise<{ default: LanguageRegistration[] }>, inks: Inks, rest?: Ink): Promise<Reader> {
+async function readerBy(name: string, grammar: () => Promise<{ default: LanguageRegistration[] }>, inks: Inks, rest?: Ink): Promise<Reader> {
   const [shiki, { default: languages }] = await Promise.all([(highlighter ??= load()), grammar()]);
   shiki.loadLanguageSync(languages);
   shiki.loadThemeSync(themeOf(name, inks));

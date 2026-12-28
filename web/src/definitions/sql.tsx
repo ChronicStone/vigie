@@ -20,14 +20,14 @@ type Span = 3 | 4 | 6 | 12;
 /** What the SQL of a person answers, asked once for the panel, the list and the editor. */
 const answerTo = (sql: string, { params, live }: Pick<ReturnType<typeof useScope>, "params" | "live">) =>
   queryOptions({ queryKey: ["widget", sql, params], queryFn: async () => { const { rows, columns } = await runWidgetFn({ data: { ...params, sql } }); return { rows: rows as Row[], columns: columns.map(({ name }) => name) }; }, staleTime: 15_000, refetchInterval: live ? 5000 : false });
-export const useSql = (sql: string, enabled = true) => { const question = answerTo(sql, useScope()); return useQuery({ ...question, enabled, placeholderData: lastOf(question.queryKey) }); };
+const useSql = (sql: string, enabled = true) => { const question = answerTo(sql, useScope()); return useQuery({ ...question, enabled, placeholderData: lastOf(question.queryKey) }); };
 
 const writer = ({ format, unit }: Pick<Widget, "format" | "unit">) => (value: number) => (format === "ms" ? fms(value) : format === "percent" ? written(value, { unit: "%" }) : unit ? `${num(value)} ${unit}` : num(value));
 /** A series named for trouble is red, wherever it is in the question. */
 const isTrouble = (name: string) => /^(errors?|failed|failures?|bad|5xx)$/i.test(name);
 
 /** Moments nobody counted are zeros for what is counted, and nothing for what is measured. */
-export function seriesOf(rows: readonly Row[], columns: readonly string[], [from, to]: readonly [number, number], counted: boolean, shades: (names: readonly string[]) => Tone[]): { start: number; step: number; series: ChartSeries[] } | null {
+function seriesOf(rows: readonly Row[], columns: readonly string[], [from, to]: readonly [number, number], counted: boolean, shades: (names: readonly string[]) => Tone[]): { start: number; step: number; series: ChartSeries[] } | null {
   const times = [...new Set(rows.map((row) => Number(row.t)))].toSorted((a, b) => a - b);
   if (!times.length) return null;
   const gaps = times.slice(1).map((time, i) => time - times[i]!);

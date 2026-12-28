@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { OnePage } from "../../server/api/pages.ts";
 import type { VisitLine } from "../../server/api/web-types.ts";
-import { after, share } from "../../web/src/lib/say.ts";
+import { share } from "../../web/src/lib/say.ts";
 import { faultSaid, lanesOf, matters, partsOf, verdictOf } from "../../web/src/web/page.tsx";
 import { wholeOf } from "../../web/src/web/visits.tsx";
 import { factSaid, factsOf, withFact } from "../../web/src/web/words.tsx";
@@ -17,10 +17,6 @@ test("one tab left open for a day does not flatten the other visits, and a glanc
 
 test("whoever is still there has been there since they came", () => {
   expect(wholeOf([visitOf({ here: true, time: null, began: 100_000 })], 400_000)).toBe(300_000);
-});
-
-test("since the start of a visit, on one clock", () => {
-  expect([0, 18_400, 250_000, 3_765_000].map(after)).toEqual(["0:00", "0:18", "4:10", "1:02:45"]);
 });
 
 test("a short share has no tenth from ten up, and never says all or none when it is not", () => {

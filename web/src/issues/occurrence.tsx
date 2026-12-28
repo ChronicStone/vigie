@@ -12,7 +12,7 @@ import { Answer, Block, Button, ButtonLink, Code, type Kind, Line, Lines, Named,
 type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
 /** What the last one had, for the next that waits. */
 type ToldPlan = { before: boolean; steps: boolean; /** Of what the app recorded. */ names: string[] };
-export const TOLD: ToldPlan = { before: false, steps: true, names: ["operation", "outcome", "path", "reason", "requestId"] };
+const TOLD: ToldPlan = { before: false, steps: true, names: ["operation", "outcome", "path", "reason", "requestId"] };
 type Head = { isRun: boolean; hasTrace: boolean };
 export const toldOf = ({ before, steps, attributes }: OneTime): ToldPlan => ({ before: Boolean(before?.length), steps: steps.length > 0, names: Object.keys(attributes) });
 

@@ -21,7 +21,7 @@ export const causeOf = ({ why, fix }: Pick<IssuePage, "why" | "fix">) => [Boolea
 
 type Frame = { name: string; path: string };
 /** What ran when it broke, in your own code: the line that failed first, then what called it. */
-export const framesOf = (stack: string) => stack.split("\n").slice(1).filter((line) => !/node_modules|node:/.test(line)).slice(0, 10).flatMap((line): Frame[] => {
+const framesOf = (stack: string) => stack.split("\n").slice(1).filter((line) => !/node_modules|node:/.test(line)).slice(0, 10).flatMap((line): Frame[] => {
   const found = line.trim().match(/^at (?:(.*?) \()?([^()]+?)\)?$/);
   return found ? [{ name: found[1] ?? "", path: found[2]! }] : [];
 });
@@ -149,14 +149,3 @@ function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], ce
 }
 /** After a name: "set the priority to high". */
 const did = (says: string) => (says === "Priority removed" ? "removed the priority" : says.replace(/^Priority set to /, "Set the priority to ").replace(/^./, (first) => first.toLowerCase()));
-
-/** Where it happened: a job, a route, or what the app called it. */
-export function whereOf({ kind, work }: Pick<IssuePage, "kind" | "work">): Subject | undefined {
-  if (kind === "queue") return { is: "job", name: work };
-  const [method = "", route] = work.split(" ");
-  return route?.startsWith("/") ? { is: "route", method, route } : undefined;
-}
-export function Where({ issue }: { issue: Pick<IssuePage, "kind" | "work"> }) {
-  const of = whereOf(issue);
-  return of ? <Name of={of} bare inline /> : <Read>{issue.work}</Read>;
-}

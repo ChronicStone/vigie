@@ -67,7 +67,7 @@ function read(data: FiguresData, id: Shown): Reading & Pick<Figure, "note" | "tr
   }
 }
 
-export const DAY_NAMES: Record<Against, string> = { day: "Yesterday", week: "Last week" };
+const DAY_NAMES: Record<Against, string> = { day: "Yesterday", week: "Last week" };
 
 type Drawing = Pick<ChartProps, "kind" | "series" | "format" | "formatTick" | "combine">;
 /** Its lines and their names, with nothing in them yet. */

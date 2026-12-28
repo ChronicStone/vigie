@@ -7,7 +7,7 @@ export const customerTo = (of: Parameters<typeof customerOf>[0]) => toOf(custome
 
 /** "Order 7781 waits 41 min", "Card declined is not handled, 3 times". */
 export const troubleOf = ({ says, waits, at, times }: Pick<Trouble, "says" | "waits" | "at" | "times">, now: number) => (waits ? `${says} ${say.since(at, now)}` : timesOf({ says, times }));
-export const timesOf = ({ says, times }: { says: string; times: number }) => (times > 1 ? `${says}, ${say.often(times)}` : says);
+const timesOf = ({ says, times }: { says: string; times: number }) => (times > 1 ? `${says}, ${say.often(times)}` : says);
 
 /** When they were seen, alone in its place, so with a capital. */
 export function agoOf(time: number, now = Date.now()) {

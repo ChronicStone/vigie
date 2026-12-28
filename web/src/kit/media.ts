@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-export const NARROW = "(max-width: 600px)";
-export const TOUCH = `(pointer: coarse), ${NARROW}`;
+const NARROW = "(max-width: 600px)";
+const TOUCH = `(pointer: coarse), ${NARROW}`;
 
 const watch = (media: string) => (changed: () => void) => {
   const query = matchMedia(media);

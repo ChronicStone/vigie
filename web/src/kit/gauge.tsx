@@ -9,7 +9,7 @@ import { nameIn } from "./ident.tsx";
 import { withUnit } from "./unit.tsx";
 
 /** How much of a room is taken, in as many cells as its width holds: at least one as soon as there is something, and none when there is nothing. Its words stand beside it. `size`: small in a row, tall on its own, wide when it is one of several colours. */
-export function Gauge({ part, size = "small", tone = 1 }: { /** From 0 to 1. Left out while it waits. */ part?: number; size?: "small" | "tall" | "wide"; tone?: Tone }) {
+function Gauge({ part, size = "small", tone = 1 }: { /** From 0 to 1. Left out while it waits. */ part?: number; size?: "small" | "tall" | "wide"; tone?: Tone }) {
   return <span className={css.gauge} data-size={size} style={{ "--part": `${Math.min(1, part ?? 0) * 100}%`, "--least": part ? "var(--every)" : "0px", "--hue": hueOf(tone) } as CSSProperties} aria-hidden="true" />;
 }
 

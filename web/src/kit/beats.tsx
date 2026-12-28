@@ -9,7 +9,7 @@ import { Ends } from "./ident.tsx";
 import beside from "./named.module.css";
 import { type Kind, PixelIcon } from "./pixel.tsx";
 
-export interface BeatRow { name: string; kind?: Kind; /** How much it did in each step, 0 to 1. null: it said nothing. */ beats: readonly (number | null)[]; /** On the right: "64 jobs/min", "silent 41 min". */ note: string; bad?: boolean }
+interface BeatRow { name: string; kind?: Kind; /** How much it did in each step, 0 to 1. null: it said nothing. */ beats: readonly (number | null)[]; /** On the right: "64 jobs/min", "silent 41 min". */ note: string; bad?: boolean }
 
 /** Who answers and who stopped: one lane each, on one time. Where the beats end, the line of trouble starts. `waiting`: how many lanes are to come. */
 export function Beats({ rows = [], from, to, now, low, waiting }: { rows: readonly BeatRow[]; from: number; to: number; /** `to` is this moment. */ now?: boolean; /** Many rows, close to each other, with nothing but their name before them: they take the height there is and scroll over the hours. */ low?: boolean; waiting?: undefined } | { waiting: number; rows?: undefined; from: number; to: number; now?: boolean; low?: boolean }) {

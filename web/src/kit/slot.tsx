@@ -53,6 +53,5 @@ export function useScreen(on: On, { blocks, rail = {}, links }: Drawn): { main: 
 
 /** Something the definitions added. Most pages have none. */
 const Drawing = lazy(() => import("../definitions/own.tsx"));
-export const Own = (own: ComponentProps<typeof Drawing>) => <Suspense fallback={null}><Drawing {...own} /></Suspense>;
+const Own = (own: ComponentProps<typeof Drawing>) => <Suspense fallback={null}><Drawing {...own} /></Suspense>;
 
-export { Known, Thing, useThing } from "../definitions/named.tsx";

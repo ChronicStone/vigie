@@ -2,7 +2,7 @@ import type { LogListRow } from "@server/api/logs.ts";
 
 type Page = { rows: LogListRow[]; next: number | null };
 /** The part of an EventSource that is used here. */
-export type Stream = Pick<EventTarget, "addEventListener"> & { close: () => void };
+type Stream = Pick<EventTarget, "addEventListener"> & { close: () => void };
 
 const [MOST, PAGE] = [10_000, 1000];
 /** What an app gathers for a while arrives with an older time. */

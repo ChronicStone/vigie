@@ -10,8 +10,8 @@ import { Go } from "@web/lib/go.tsx";
 import { Bar, Block, Button, Chip, Code, type Columns, columnsOf, CopyButton, Empty, Field, FormDialog, Hole, Ident, Line, Lines, Pairs, Read, Select, Split, Table, Unmatched, usePlan } from "../kit/index.ts";
 import { useTyped } from "../shell/typed.ts";
 
-export type Filter = { column: string; op: string; value?: string };
-export type RowsSearch = { q?: string; where?: Filter[]; sort?: string; asc?: true; row?: string };
+type Filter = { column: string; op: string; value?: string };
+type RowsSearch = { q?: string; where?: Filter[]; sort?: string; asc?: true; row?: string };
 type About = NonNullable<TablePage["about"]>;
 type Column = About["columns"][number];
 type Row = Record<string, unknown>;

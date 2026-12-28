@@ -7,7 +7,7 @@ import css from "./answer-rows.module.css";
 type Row = { at: string; of: ConsoleResult["rows"][number] };
 type Column = ConsoleResult["columns"][number];
 const column = columnsOf<Row>();
-export const isNumeric = ({ type }: Pick<Column, "type">) => /Int|Float|Decimal/.test(type);
+const isNumeric = ({ type }: Pick<Column, "type">) => /Int|Float|Decimal/.test(type);
 /** The store writes a moment to the billionth of a second: a thousandth is as far as anybody reads. */
 const MOMENT = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\d+$/;
 const said = (value: unknown, isNumber: boolean) => (value === null || value === undefined ? "null" : typeof value === "object" ? JSON.stringify(value) : isNumber ? figure(Number(value)) : String(value).replace(MOMENT, "$1"));

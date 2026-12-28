@@ -2,7 +2,7 @@ import { useRef, useState, type HTMLInputAutoCompleteAttribute, type ReactNode }
 import { Button, Field } from "../kit/index.ts";
 import css from "./ask-form.module.css";
 
-export interface Asked {
+interface Asked {
   name: string;
   label: string;
   type?: "text" | "email" | "password";

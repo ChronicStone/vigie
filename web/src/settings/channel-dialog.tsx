@@ -9,7 +9,7 @@ import { UNREADABLE } from "./company.ts";
 import { FormDialog, ReadDialog, Shown } from "./form.tsx";
 import { counted, inWords, when } from "./words.ts";
 
-export const KINDS: Record<ChannelKind, { label: string; address: string; like: string; mark: Kind }> = {
+const KINDS: Record<ChannelKind, { label: string; address: string; like: string; mark: Kind }> = {
   slack: { label: "Slack", address: "Webhook address", like: "https://hooks.slack.com/services/…", mark: "message" },
   discord: { label: "Discord", address: "Webhook address", like: "https://discord.com/api/webhooks/…", mark: "message" },
   email: { label: "E-mail", address: "E-mail address", like: "on-call@company.example", mark: "mail" },

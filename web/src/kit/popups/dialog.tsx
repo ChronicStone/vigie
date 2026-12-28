@@ -18,7 +18,7 @@ export function Dialog({ open, onOpenChange, kind, mark, title, more, descriptio
   useWayBack(open);
   const layer = useLayer();
   const popup = useRef<HTMLDivElement>(null);
-  const isSet = use(Place) === "cards";
+  const isSet = use(Place) === "settings";
   return (
     <Base.Root open={open} onOpenChange={onOpenChange}>
       <Base.Portal container={layer}>
@@ -44,7 +44,7 @@ export function Dialog({ open, onOpenChange, kind, mark, title, more, descriptio
 export function Confirm({ open, onOpenChange, title, children, action, keep, working, onConfirm }: Opening & { title: string; /** What will happen, in plain words. */ children: ReactNode; /** "Cancel run", never "OK". */ action: string; /** "Keep it" */ keep: string; working?: boolean; onConfirm: () => void }) {
   useWayBack(open);
   const layer = useLayer();
-  const isSet = use(Place) === "cards";
+  const isSet = use(Place) === "settings";
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal container={layer}>

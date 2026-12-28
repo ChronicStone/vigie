@@ -9,7 +9,7 @@ const STATEMENT = /\b(?:SELECT\s.+?\sFROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELET
 const PAYLOAD = /(?:\{ *"|\[ *[{"]).*$/s;
 
 /** What a field holds, in a line of log as in a search: a name of code reads as everywhere, any other value is a number or a string. */
-export function valued(field: string, value: string): Piece[] {
+function valued(field: string, value: string): Piece[] {
   if (/^(?:http\.)?(?:response\.)?status(?:_code|Code)?$/.test(field) && statusInk(value)) return [{ text: value, ink: statusInk(value) }];
   if (/^(?:level|severity)$/.test(field) && levelInk(value)) return [{ text: value, ink: levelInk(value) }];
   const pieces = /^(?:.*\.)?(?:version|release)$/.test(field) ? readName(value, "release") : /^[-+]?\d+(?:\.\d+)?\D*$/.test(value) ? null : readName(value);

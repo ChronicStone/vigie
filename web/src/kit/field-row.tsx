@@ -46,7 +46,7 @@ export const FieldRowsToCome = ({ groups }: { groups: readonly { name: string; o
 );
 
 /** One field: its name, and right beside it the value. A press on the value keeps only what has it. What else can be done with it comes under the pointer or with the focus, over the end of the line, and under a finger once the line is pressed. */
-export function FieldRow({ name, value, usually, onOnly, onWithout, onCopy, pageOf, isOn }: { name: string; value: string; usually?: string } & FieldDeeds) {
+function FieldRow({ name, value, usually, onOnly, onWithout, onCopy, pageOf, isOn }: { name: string; value: string; usually?: string } & FieldDeeds) {
   const [isPointed, setPointed] = useState(false);
   const [isWhole, setWhole] = useState(false);
   const [isCut, setCut] = useState(false);

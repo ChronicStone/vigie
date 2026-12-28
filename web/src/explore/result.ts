@@ -5,7 +5,7 @@ import { shapeOf } from "../../../server/answers/shape.ts";
 type Row = ConsoleResult["rows"][number];
 type Column = ConsoleResult["columns"][number];
 const CLOCKS = /^(t|at|time|bucket|moment|minute|hour|day)$/i;
-export const isNumeric = ({ type }: Column) => /Int|Float|Decimal/.test(type);
+const isNumeric = ({ type }: Column) => /Int|Float|Decimal/.test(type);
 
 const momentOf = (value: unknown): number => {
   if (typeof value === "number") return value > 1e11 ? value : value * 1000;
@@ -15,7 +15,7 @@ const momentOf = (value: unknown): number => {
 };
 
 /** Which column holds the moments, which ones the numbers, and which one names the line. */
-export type Reading = { time: string; numbers: string[]; split: string | null };
+type Reading = { time: string; numbers: string[]; split: string | null };
 /** Null when it is not something over time: then its rows are all there is to see. */
 export function readingOf({ columns, rows }: ConsoleResult): Reading | null {
   const first = rows[0];
@@ -27,7 +27,7 @@ export function readingOf({ columns, rows }: ConsoleResult): Reading | null {
 }
 
 const MOST = 50;
-export type Over = { start: number; step: number; lines: Line[]; more: number };
+type Over = { start: number; step: number; lines: Line[]; more: number };
 /**
  * One line for each name, or for each number. A moment without a row holds nothing, or zero for what is counted.
  * `per`: how long the numbers of a count are for. So many a minute, every 30 seconds, is half as many in all.

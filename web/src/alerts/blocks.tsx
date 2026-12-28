@@ -5,7 +5,7 @@ import css from "./alerts.module.css";
 import { dayOf, hourOf, lasts } from "./words.ts";
 
 /** A day and its hour, the hour quieter: the day is what you look for. Today is its hour. */
-export const When = ({ at }: { at: number }) => dayOf(at) === dayOf(Date.now()) ? <span>{hourOf(at)}</span> : <span>{dayOf(at)} <span className={css.nobody}>{hourOf(at)}</span></span>;
+const When = ({ at }: { at: number }) => dayOf(at) === dayOf(Date.now()) ? <span>{hourOf(at)}</span> : <span>{dayOf(at)} <span className={css.nobody}>{hourOf(at)}</span></span>;
 
 const row = columnsOf<Caught>();
 const BEFORE: Columns<Caught> = [

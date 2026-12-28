@@ -66,7 +66,7 @@ function blockerOf(road: RoadFile, step: RoadStep, run: ReturnType<typeof useSte
 }
 
 /** One step of it: what is in its way and what can be done, with the error it died of, or how it went. */
-export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page than its own: the block has its name, and says the step. */ stuck?: { name: string; link: ReactElement; meta?: string }; calm?: boolean }) {
+function StepBlock({ stuck, calm, ...of }: Of & { /** On another page than its own: the block has its name, and says the step. */ stuck?: { name: string; link: ReactElement; meta?: string }; calm?: boolean }) {
   const { road, step } = of;
   const narrow = useNarrow();
   const { run, isKnown, name } = useStepRun(of);

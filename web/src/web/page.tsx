@@ -26,7 +26,7 @@ export const saidOf = (about: Vital, value: number | null) => (value === null ? 
 export const failedOf = (part: number) => (part ? share(part) : "0");
 
 type Known = Pick<PageRow, "fault" | "since" | "now" | "failed" | "press" | "paint" | "shift" | "views">;
-export const FAULTS: Record<PageFault, string> = { errors: "Errors", press: "Slow clicks", paint: "Slow paint", shift: "Moves" };
+const FAULTS: Record<PageFault, string> = { errors: "Errors", press: "Slow clicks", paint: "Slow paint", shift: "Moves" };
 /** The release that is judged: "since 2.4", or "in 2.4" when it was so before. Nothing when the whole period is. */
 const releaseOf = ({ since, now }: Pick<Known, "since" | "now">) => (since ? `since ${shortRelease(since.version)}` : now ? `in ${shortRelease(now.version)}` : "");
 /** What is wrong, and in which release: the figures beside it are of the whole period. */

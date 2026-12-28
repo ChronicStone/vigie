@@ -4,7 +4,7 @@ import { createContext, useEffect, useId, useSyncExternalStore } from "react";
 export const SLOW = 2_000;
 export const LOST = 10_000;
 
-export type Phase =
+type Phase =
   /** The data is there and good. */
   | "ready"
   /** Asked less than two seconds ago. */
@@ -26,7 +26,7 @@ export function phaseOf({ has, refused, down, waited }: { /** There is data to s
 }
 
 /** The figures on screen are no longer the newest: since when, and the way to ask again. */
-export interface Lost { since: number; /** Asked again, and nothing came yet. */ asks: boolean; retry: () => void }
+interface Lost { since: number; /** Asked again, and nothing came yet. */ asks: boolean; retry: () => void }
 const all = new Map<string, Lost>();
 const readers = new Set<() => void>();
 /** One for the whole page: the oldest of them, and all of them asked again. */
@@ -56,7 +56,7 @@ export const useLong = () => useSyncExternalStore((read) => { readers.add(read);
 /** Why a block has nothing to show, and the way to ask again. */
 export interface Trouble { /** Nothing answers, whatever is asked: one place says it for the whole page. Otherwise it is of this block alone. */ away: boolean; /** What the server wrote for a person. */ says?: string; working: boolean; /** Left out when it would be the same answer. */ retry?: () => void; /** It is of what was pressed, not of what is shown: it can be put away. */ close?: () => void }
 /** What stands here is still to come. Left empty, nothing is known of its answer. */
-export interface Wait { /** Over two seconds. */ isSlow?: boolean; trouble?: Trouble | null; /** The whole page waits, not one block of it. */ isPage?: boolean; /** Nothing will come: it is only what the page would be. */ rests?: boolean }
+interface Wait { /** Over two seconds. */ isSlow?: boolean; trouble?: Trouble | null; /** The whole page waits, not one block of it. */ isPage?: boolean; /** Nothing will come: it is only what the page would be. */ rests?: boolean }
 export const Awaited = createContext<Wait>({});
 /** The page is of a thing that is there and did nothing in the period: its header says so, and since when. */
 export const Quiet = createContext<{ says: string; last?: string; onGo?: () => void } | null>(null);

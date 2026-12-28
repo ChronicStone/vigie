@@ -93,7 +93,7 @@ function lastOf({ lines, start, step }: Explored) {
   return at < 0 ? undefined : { from: start + at * step, to: start + (at + 1) * step };
 }
 
-export type Said = Explored & { /** With what it is narrowed to and split by: what it is called once it is kept. */ name: string };
+type Said = Explored & { /** With what it is narrowed to and split by: what it is called once it is kept. */ name: string };
 /** In the words of the catalog. */
 function saidOf(data: Explored, metrics: readonly Metric[]): Said {
   const choice = choiceOnAll(data.asked, metrics);

@@ -8,7 +8,7 @@ import { changed, type Drawn, isFar, needTens, tickerOf, wholeOf, writerOf } fro
 import { SHOWN } from "./asked.ts";
 import css from "./explore.module.css";
 
-export type Plotted = Pick<Explored, "title" | "means" | "start" | "step" | "past"> & Partial<Pick<Explored, "per">>;
+type Plotted = Pick<Explored, "title" | "means" | "start" | "step" | "past"> & Partial<Pick<Explored, "per">>;
 
 /** Of several lines one is read: the one under the mouse, on the chart or in its table, else the one picked there, else the first. */
 export function useRead(drawn: readonly Drawn[] | undefined) {

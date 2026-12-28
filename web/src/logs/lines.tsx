@@ -19,7 +19,7 @@ export function lineOf({ body, status, duration }: Pick<LogListRow, "body" | "st
 }
 
 /** What these lines have, so which columns there are. `service`: the longest there is, in letters, and 0 when all of them are of one. `shared`: how all of them begin, `shop-`, which says nothing. */
-export type Told = { service: number; shared: string; status: boolean; took: boolean };
+type Told = { service: number; shared: string; status: boolean; took: boolean };
 export const toldBy = (rows: readonly LogListRow[]): Told => ({
   ...namedBy([...new Set(rows.map(({ service }) => service))]),
   status: rows.some(({ status }) => status > 0), took: rows.some(({ duration }) => duration > 0),

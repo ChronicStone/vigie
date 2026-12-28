@@ -43,7 +43,7 @@ export interface TimelineStep {
   to?: Subject | Address;
 }
 /** The hours over the lanes. `now`: where it stands between the two, with its line across every lane. */
-export type TimelineHours = { from: string; to: string; now?: { at: number; label?: string } };
+type TimelineHours = { from: string; to: string; now?: { at: number; label?: string } };
 type Known = { label: string; /** Steps to read one by one: each is a row with its icon, and no line stands across them. */ ruled?: boolean; /** Vertical lines, to read a bar by. */ parts?: number; };
 type TimelineProps = Known & ({ waiting?: false; steps: readonly TimelineStep[]; /** How long it all took. */ whole: number; format: (took: number) => string; hours?: TimelineHours; /** What is left out: "3 shorter steps". */ more?: string; /** A press on a lane reads it. Without it, and without a page of their own, they are only read. */ onPick?: (id: string) => void; picked?: string } | { waiting: true });
 

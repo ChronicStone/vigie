@@ -12,7 +12,7 @@ const [SQUARE, PORT] = [4, 7];
 const CALM = 1000 / 30;
 
 /** The more passes, the closer the squares. Three steps that are multiples of the first, so that on a road that several share they lie on the same squares. */
-export const gapOf = (rate: number) => (rate >= 5 ? 8 : rate >= 1 ? 16 : 24);
+const gapOf = (rate: number) => (rate >= 5 ? 8 : rate >= 1 ? 16 : 24);
 
 /** The ground and the wires on one canvas as large as the room, drawn again where the view stands. Only what is in view is drawn. */
 export class Wires {

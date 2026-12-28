@@ -7,7 +7,7 @@ import type { Lang } from "./highlighter.ts";
 
 /** One step of a stack. `own`: the code of the app, and not of a library. */
 export interface Frame { fn: string; file: string; line: number; own: boolean }
-export interface CodeAround { /** The number of its first line. */ from: number; hit: number; text: string }
+interface CodeAround { /** The number of its first line. */ from: number; hit: number; text: string }
 
 const langOf = (file: string): Lang | "text" => (/\.[cm]?[jt]sx?$/.test(file) ? "ts" : "text");
 /** Where the app's own code gave way: the file and its line, the source around it when it is known, and the other frames in place, those of libraries quieter. */

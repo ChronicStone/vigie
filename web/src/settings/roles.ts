@@ -4,7 +4,7 @@ import { counted } from "./words.ts";
 
 export type Roles = Awaited<ReturnType<typeof rolesPageFn>>;
 export type Role = Roles["roles"][number];
-export type Right = Roles["rights"][number];
+type Right = Roles["rights"][number];
 
 export const GROUPS = ["Read", "Change", "Project", "Organisation"] as const;
 export const groupOf = ({ id, level }: Pick<Right, "id" | "level">): (typeof GROUPS)[number] => (level === "organisation" ? "Organisation" : id === "telemetry:send" || id.endsWith(":manage") ? "Project" : id.endsWith(":write") || id === "tasks:act" ? "Change" : "Read");

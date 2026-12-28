@@ -15,7 +15,7 @@ import { ReachFields } from "./reach-fields.tsx";
 import { date } from "./words.ts";
 
 /** A link that opens one door, once. It is not kept anywhere, so it is only here now. */
-export function LinkDialog({ title, lasts, url, onClose }: { title: string; lasts: string; url: string; onClose: () => void }) {
+function LinkDialog({ title, lasts, url, onClose }: { title: string; lasts: string; url: string; onClose: () => void }) {
   return <ReadDialog title={title} onClose={onClose} actions={<CopyButton kind="primary" text={url}>Copy the link</CopyButton>}><Shown label={`Works once, ${lasts}`} code>{url}</Shown></ReadDialog>;
 }
 

@@ -43,7 +43,7 @@ function calledIn(name: string): Piece[] {
   return type ? [{ text: type, ink: "code-type" }, { text: ".", ink: "code-mark" }, { text: rest.slice(1), ink: "code-function" }] : [{ text: name, ink: "code-function" }];
 }
 
-export type StackLine = { /** A frame of a library or of the runtime: true, false, or null when the line is not a frame. */ foreign: boolean | null; pieces: Piece[] };
+type StackLine = { /** A frame of a library or of the runtime: true, false, or null when the line is not a frame. */ foreign: boolean | null; pieces: Piece[] };
 
 /** An error as the runtime prints it. Your own frames are bright: where, in which file, at which line. Those of libraries are dim. In a narrow block a frame is its function, its file and its line. */
 export function readStack(text: string): StackLine[] {

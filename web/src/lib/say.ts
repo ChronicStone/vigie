@@ -48,12 +48,6 @@ export const since = (from: number, now: number) => {
 
 /** How much of a page moved under its reader: 0.02. */
 export const moved = (part: number) => part.toFixed(2);
-/** How long after the start of something: 0:18, 4:10, 1:02:45. For what follows step by step, on one clock. */
-export function after(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
-  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
-}
 
 /** A part of a whole, from 0 to 1: 0.4%, 4.8%, 59.6%. A few among many are never none, and nearly all is never all. `short`: 59%, where a tenth of a point changes nothing. */
 export function share(part: number, how?: "short"): string {

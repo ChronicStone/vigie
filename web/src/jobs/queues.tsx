@@ -14,7 +14,7 @@ type Board = { queues: readonly Queue[]; now: number };
 const GROUPS = ["Blocked", "Late", "Switched off", "Active", "Idle"] as const;
 type Group = (typeof GROUPS)[number];
 const HEADS: Record<Group, GroupHead> = { Blocked: { tone: "bad" }, Late: { tone: "warn" }, "Switched off": { tone: "quiet" }, Active: { tone: "new" }, Idle: { tone: "quiet", isFolded: true } };
-export function groupOf(queue: Queue): Group {
+function groupOf(queue: Queue): Group {
   if (isStuck(queue)) return "Blocked";
   if (queue.held) return "Switched off";
   if (queue.late) return "Late";

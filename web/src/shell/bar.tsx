@@ -11,7 +11,7 @@ import { Go, useStep } from "./go.tsx";
 import { nameOf, SETTINGS, whereIs, type Place, type View } from "./places.ts";
 
 /** What the top bar offers on a page. */
-export type Tool = "services" | "period" | "live";
+type Tool = "services" | "period" | "live";
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     tools?: readonly Tool[];
@@ -29,7 +29,7 @@ const ONE_LINE = 72;
 
 /** Where a page stands when it is not in the list its place opens with. */
 interface Up { label: string; to: string }
-interface Slots { /** After every tool: the white button of a list, and the one More menu when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string | null; setName: (name: string | null) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
+interface Slots { /** After every tool: the white button of a list, and the one More menu when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string | null; setName: (name: string | null) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
 interface Rest { tools: readonly Tool[]; services: readonly string[] }
 const Bar = createContext<Slots | null>(null);
 
@@ -41,7 +41,6 @@ export function BarSlots({ children }: { children: (setTools: (element: HTMLElem
   const [here, setHere] = useState<HTMLElement | null>(null);
   const [drawn, setDrawn] = useState(false);
   const [tools, setTools] = useState<HTMLElement | null>(null);
-  const [tabs, setTabs] = useState<HTMLElement | null>(null);
   const [own, setOwn] = useState(0);
   const [alone, setAlone] = useState(false);
   const [menus, setMenus] = useState(0);
@@ -53,7 +52,7 @@ export function BarSlots({ children }: { children: (setTools: (element: HTMLElem
   const [folds, setFolds] = useState(false);
   const [copies, setCopies] = useState<(() => void) | null>(null);
   const [only, setOnly] = useState<readonly string[] | null>(null);
-  return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, tabs, setTabs, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, copies, setCopies, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
+  return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, copies, setCopies, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
 }
 
 /** The page is about one thing: this is its name, in the top bar and in the browser's tab. Undefined while it is not known: the bar says already what it is one of. */
@@ -192,15 +191,8 @@ const Known = ({ children }: { children: ReactNode }) => (use(MenuEnd) ? <Menu a
 /** The More menu of a page, inside its BarTools. */
 export const BarMenu = ({ children }: { children: ReactNode }) => <OnlyMenu><Menu align="end" trigger={<IconButton icon="more" label="More" />}>{children}</Menu></OnlyMenu>;
 
-/** The lists of one page that share its filters, right after its title: `<BarTabs><Tabs … /></BarTabs>`. The pages of a place are in the sidebar. */
-export function BarTabs({ children }: { children: ReactNode }) {
-  const tabs = use(Bar)?.tabs;
-  const isHere = useIsHere();
-  return tabs && isHere ? createPortal(children, tabs) : null;
-}
-
 export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { services: readonly string[]; /** Nothing ever came: there is no period to choose, nor anything to follow. */ isFirstDay?: boolean; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
-  const { name, tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
+  const { name, tag, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
   /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. On a phone what the page can spare goes too, for its name. */
@@ -210,7 +202,7 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
     const is = (name: "short" | "folds" | "bare" | "tight", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
     const { paddingLeft, paddingRight } = getComputedStyle(row);
     // Where the pages of a place have a line of their own the row can break: then they stand lower than one bar.
-    const isOver = () => row.scrollWidth > row.clientWidth || [...row.querySelectorAll<HTMLElement>(`:scope > :is(.${css.tabs}, .${css.page})`)].some((line) => line.offsetTop > ONE_LINE);
+    const isOver = () => row.scrollWidth > row.clientWidth || [...row.querySelectorAll<HTMLElement>(`:scope > .${css.tabs}`)].some((line) => line.offsetTop > ONE_LINE);
     is("bare", false);
     const small = is("short", row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) <= SHORT);
     is("folds", small);
@@ -248,7 +240,6 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
       <Title at={at} />
       {tabs && <Pages key={tabs.to} place={tabs} view={at?.view} />}
       {at?.one && tag && <Tag tone="quiet">{tag}</Tag>}
-      <span className={css.page} ref={setTabs} />
       <span className={css.space} />
       {folds || tools.includes("period") ? ends : ends.toReversed()}
       <span className={css.own} ref={setEnd} />

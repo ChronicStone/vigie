@@ -4,7 +4,7 @@ import { toOf } from "@web/lib/subject.ts";
 import { orderOf, spoken, type Placed } from "./order.ts";
 
 /** Something of the project in the sidebar: the list of one entity, a dashboard, a way out. */
-export type MenuLink = { label: string; to: string; kind: Kind; out?: true };
+type MenuLink = { label: string; to: string; kind: Kind; out?: true };
 /** One group of the sidebar. Vigie's own places are given back as they came. */
 export type MenuPart<Place> = { title?: string; items: ({ place: Place } | { link: MenuLink })[] };
 

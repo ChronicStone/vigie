@@ -79,7 +79,7 @@ function Frame() {
           <div className={css.page}>
             <TopBar services={shell.data?.services ?? NO_SERVICES} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
-              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "cards" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
+              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "settings" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>
             <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
           </div>

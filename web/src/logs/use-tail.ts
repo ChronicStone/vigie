@@ -5,7 +5,7 @@ import { namedProject } from "@web/lib/project.ts";
 import type { useHeld } from "@web/lib/held.ts";
 import { follow } from "./follow.ts";
 
-export interface Asked { q?: string; level?: string; pattern?: string }
+interface Asked { q?: string; level?: string; pattern?: string }
 
 /** The lines that came since `held`, the newest first, each with its `cells`. More of them than a page can hold, and the list begins again, or calls `onTooMany` while somebody reads it. */
 export function useTail(asked: Asked, cells: readonly string[], { held, on, again }: Pick<ReturnType<typeof useHeld>, "held" | "on" | "again">, { isReading, onTooMany }: { isReading: boolean; onTooMany: () => void }) {

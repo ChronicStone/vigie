@@ -18,7 +18,7 @@ const LETTER = 7.4;
 const APART = 24;
 const HOUR = 3_600_000;
 
-export interface TargetProps {
+interface TargetProps {
   /** What is measured. */
   title: string;
   /** The first moment, and how long each value stands for, in ms. */

@@ -2,7 +2,7 @@ import type { homeMachinesFn, homeQueuesFn } from "@web/fns/home.ts";
 import { count, length, share, since, size } from "@web/lib/say.ts";
 import { Block, Chart, type ChartProps, type ChartSeries, type Kind } from "../kit/index.ts";
 
-export type Machines = Awaited<ReturnType<typeof homeMachinesFn>>;
+type Machines = Awaited<ReturnType<typeof homeMachinesFn>>;
 export type Queues = Awaited<ReturnType<typeof homeQueuesFn>>;
 export const nameOf = (queue: string) => queue || "All queues";
 
@@ -20,7 +20,7 @@ export function LongestWait({ data }: { data: Queues | undefined }) {
 const TWO = [{ id: "second", label: "", tone: 1 }, { id: "first", label: "", tone: 2 }] as const;
 
 /** What a machine says of itself. Many say less, so which there are is known only with the answer. */
-export const PARTS = ["cpu", "memory", "connections", "delay"] as const;
+const PARTS = ["cpu", "memory", "connections", "delay"] as const;
 export type Part = (typeof PARTS)[number];
 const ABOUT: Record<Part, { title: string; kind: Kind }> = { cpu: { title: "CPU", kind: "worker" }, memory: { title: "Memory", kind: "service" }, connections: { title: "Database connections", kind: "database" }, delay: { title: "Event loop delay", kind: "clock" } };
 const hasAny = (values: readonly (number | null)[]) => values.some((value) => value !== null);

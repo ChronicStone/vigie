@@ -18,7 +18,7 @@ const NONE: readonly never[] = [];
 const SHADES = [0, 1, 2, 3, 4, 5, 6];
 const cell = (left: number, right: number, top: number, foot: number) => block(left, top, Math.max(1, right - left - 1), Math.max(1, foot - top - 1));
 
-export type HeatProps = {
+type HeatProps = {
   title: string;
   /** Its figures are said elsewhere. */
   quiet?: boolean;

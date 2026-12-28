@@ -16,16 +16,16 @@ type Named = { names: readonly string[] };
 const NUMBERS = new Set(["status", "attempt"]);
 
 /** One value of a field, as a filter. "GET /cart" goes back to its two names. */
-export function filterOf({ names: [first, second] }: Named, value: string): FilterJson {
+function filterOf({ names: [first, second] }: Named, value: string): FilterJson {
   if (second === undefined) return { [first!]: NUMBERS.has(first!) ? Number(value) : value };
   const cut = value.indexOf(" ");
   return { [first!]: value.slice(0, cut), [second]: value.slice(cut + 1) };
 }
 
 /** `as`: a condition that code wrote and that is no single value, "tallio.*". It stays as it was written until another value is chosen. */
-export type Kept = { field: MetricField; value: string; as?: FilterJson };
+type Kept = { field: MetricField; value: string; as?: FilterJson };
 /** `how`: "count", "fail", or a way and a field, "p95 duration". `per`: in each of them, and not in all. */
-export type Half = { metric: Metric; how: string; only: Kept[] };
+type Half = { metric: Metric; how: string; only: Kept[] };
 export type Choice = Half & { by: MetricField | null; per?: "request" | "task"; /** The second metric, and what is made of the two. */ other?: Other };
 export type Other = Half & { as: Two };
 /** A / B, the same in percent, A - B. */

@@ -12,7 +12,6 @@
 .thing[data-large] { --wide: 40px; }
 .thing[data-large] > .mark { width: 40px; height: 40px; }
 .thing[data-large] > .name { gap: 2px; }
-.thing[data-asks] { background: var(--k-blue-tag); }
 .thing[data-tone="quiet"] { --mark: var(--k-text); --chip: var(--k-chip); }
 .thing[data-tone="soon"] { --mark: var(--k-warn); --chip: var(--k-warn-tag); --said: var(--k-warn-ink); }
 .thing[data-tone="wrong"] { --mark: var(--k-bad); --chip: var(--k-bad-ground); --said: var(--k-bad-ink); }
@@ -32,7 +31,7 @@
 .open:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 /* What is pressed in a row lies over the row. */
 .thing :is(button, a, label):not(.open) { position: relative; z-index: 1; }
-@media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } .thing[data-asks]:hover { background: var(--k-blue-tag); } }
+@media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } }
 
 .lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .words { overflow: hidden; text-overflow: ellipsis; }

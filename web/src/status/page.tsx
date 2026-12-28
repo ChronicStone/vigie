@@ -137,7 +137,7 @@ function Before({ past }: { past: readonly Told[] }) {
   );
 }
 /** One line each, unfolded for what was said. `waiting`: how many are to come. */
-export function PastLines({ past, waiting }: { past: readonly Told[]; waiting?: undefined } | { past?: undefined; waiting: number }) {
+function PastLines({ past, waiting }: { past: readonly Told[]; waiting?: undefined } | { past?: undefined; waiting: number }) {
   return (
     <div className={css.before}>
       {past ? past.map((one) => (

@@ -5,7 +5,7 @@ import { labelOf, valueSaid } from "./words.ts";
 import { Level, Narrow, Ticks, usePlan, type Tick } from "../kit/index.ts";
 
 /** What stands in a blank of the open shape, by the word before it: "attempt" 1, 2, 3. How long it took is drawn elsewhere. */
-export interface Behind { pattern: string; blanks: readonly Blank[]; on: readonly string[]; onPress: (value: string) => void }
+interface Behind { pattern: string; blanks: readonly Blank[]; on: readonly string[]; onPress: (value: string) => void }
 function listsOf({ pattern, blanks }: Behind) {
   const before = pattern.split(/<\w+>|\{\w+\}/);
   return blanks.flatMap(({ word, different, values, range }, i) => {
@@ -23,8 +23,8 @@ const many = (lines: number) => count(lines, "short");
 const LISTS = [["service", "Service", "services"], ["version", "Release", "releases"], ["route", "Route", "routes"]] as const;
 export const LEVELS = ["error", "warn", "info", "debug"] as const;
 /** What is ticked, by the word of the search. */
-export type Ticked = Readonly<Record<"kind" | "level" | "service" | "version" | "route", readonly string[]>>;
-export type EventKind = { value: string; label: string; lines: number };
+type Ticked = Readonly<Record<"kind" | "level" | "service" | "version" | "route", readonly string[]>>;
+type EventKind = { value: string; label: string; lines: number };
 /** What sets the events of one kind apart: the engine, the edge. Named before their values come. */
 export type Parting = { field: string; values?: readonly Facet[] };
 
