@@ -14,6 +14,7 @@
 - **On a server, a `set` outside of any request, job or trace of yours is left out**, and the console says so. Around a message of a WebSocket or a script, use `customer.run({ … }, work)`. What is true of the whole process, such as its engine, is a function that you give when it starts: `engine.set(() => ({ engine: "v2" }))`. Given inside a request, it is for that request.
 - **SvelteKit says what went wrong.** With `@vigiejs/web` alone, an error of version 3 read "[object Object]".
 - **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
+- **The environment is the first word of the bar**, before the name of the page: `Prod / Logs`. It was a line under the name of the project, in a menu as wide as the side of the page. Its square is full where a mistake is felt, half full for the next one, empty for the rest. The name of the project leads home, or to your other projects, and **Connect an app** is in the menu under your name.
 - **A key is made for an environment that exists.** `vigie token --env production` made one for "production", where Vigie says `PRD`: what was sent with it was on no page. It now takes the name that an app sends, the one on the page or the key, and refuses any other.
 
 ## 2.1.0
