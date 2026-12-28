@@ -10,7 +10,7 @@ import { useAddress } from "@web/lib/address.ts";
 import { errorText, lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { asText, exactly, hasTerm, narrowed as keptTo, plainWords, saidOf, split, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
-import { count, day } from "@web/lib/say.ts";
+import { at as sayTime, count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { EventList } from "../events/list.tsx";
 import { kindName } from "../events/words.ts";
@@ -59,6 +59,7 @@ function LogsPage() {
   return kind ? <EventList key={kind} {...{ kind, q, event, by, cols, level, step, set }} /> : <LinesPage />;
 }
 
+const WEEK = 7 * 86_400_000;
 const FOLDED = "log filters folded";
 const dayOf = ({ t }: LogListRow) => day(t);
 const listOf = (text: string | undefined) => (text ? text.split(",").filter(Boolean) : []);
@@ -94,7 +95,14 @@ function LinesPage() {
     enabled: view !== "patterns",
   });
   const all = useMemo(() => data && joined(data.pages.flatMap((page) => page.rows), live), [live, data]);
-  const { rows, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: scope.live, isReading });
+  const { rows: found, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: scope.live, isReading });
+  // Nothing like it in this period: the page shows all of the period around it, and the last ones of the week before.
+  const lone = found?.length === 0 && !lines.isPlaceholderData && Boolean(q || level || pattern) && view !== "patterns";
+  const earlier = useFn(logLinesFn, { ...held, ...asked, from: held.from - WEEK, to: held.from, limit: 100 }, { enabled: lone, refetchInterval: false });
+  const before = lone && earlier.data?.rows.length ? earlier.data.rows : undefined;
+  const dated = before !== undefined;
+  const rows = before ?? found;
+  const around = lone ? {} : asked;
   // A link to a line that is not among the first ones: the list goes to where it was written.
   const [sought, setSought] = useState(event);
   const isHere = rows?.some(({ id }) => id === sought);
@@ -106,9 +114,9 @@ function LinesPage() {
     if (lost.data) set({ from: lost.data.t - 600_000, to: lost.data.t + 1, live: undefined });
     else toast(errorText(lost.error));
   }, [sought, isHere, lost.data, lost.error, set]);
-  const volume = useFn(logVolumeFn, { ...seen, ...asked }, { refetchInterval: false });
-  const facets = useFn(logFacetsFn, { ...seen, ...asked }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
-  const kinds = useFn(eventKindsFn, { ...seen, ...asked }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });
+  const volume = useFn(logVolumeFn, { ...seen, ...around }, { refetchInterval: false });
+  const facets = useFn(logFacetsFn, { ...seen, ...around }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
+  const kinds = useFn(eventKindsFn, { ...seen, ...around }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });
   const patterns = useFn(logPatternsFn, { ...seen, ...asked, pattern: undefined }, { refetchInterval: false });
   const blanks = useFn(logBlanksFn, { ...seen, ...(level && { level }), pattern: pattern ?? "" }, { refetchInterval: false, enabled: pattern !== undefined });
 
@@ -124,7 +132,7 @@ function LinesPage() {
   const drawn = listed ?? (event !== undefined && last?.id === event ? last : undefined);
   const wide = useWide();
   const beside = !wide && drawn !== undefined;
-  const columns = useMemo(() => lineColumns({ words, narrow, beside, told }), [words, narrow, beside, told]);
+  const columns = useMemo(() => lineColumns({ words, narrow, beside, dated, told }), [words, narrow, beside, dated, told]);
   const shapes = patterns.data?.rows;
   const usual = usualIn(shapes);
   const isNews = usePlan("log patterns", shapes && hasNews(shapes, usual), false);
@@ -150,7 +158,7 @@ function LinesPage() {
   const narrowed = Boolean(q || level || pattern);
   // Its ticks say it where they can be seen.
   const levels = folded || drawn || !wide ? on.level : [];
-  const empty = narrowed ? <Unmatched text={q} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
+  const empty = narrowed ? <Unmatched text={q} last={before && sayTime(before[0]!.t, "full")} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
   const alertOn = (line: LogListRow) => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: line.route ? termOf("route", line.route) : line.taskKind ? termOf("task.kind", line.taskKind) : withWord("", lineOf(line)), ...(line.level !== "info" && { level: line.level }) }, window: "10m" } });
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
   return (
@@ -178,9 +186,10 @@ function LinesPage() {
               {levels.map((one) => <Chip key={one} onRemove={() => only("level", one)}>{one}</Chip>)}
               {chips.map((term) => <Chip key={term} of={saidOf(term).of} onRemove={() => step({ q: wordsOf(q).filter((word) => word !== term).join(" ") || undefined })}>{saidOf(term).value}</Chip>)}
             </Bar>}
+            {before && empty}
             {view === "patterns"
               ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
-              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
+              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dated ? undefined : dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
           </Block>
         </Narrowed>
       <EntryDrawer row={drawn} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} onAlert={alertOn} {...deeds} />

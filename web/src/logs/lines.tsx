@@ -1,6 +1,6 @@
 import type { LogListRow } from "@server/api/logs.ts";
 import { ownNames } from "../../../server/lib/own-names.ts";
-import { clock, length } from "@web/lib/say.ts";
+import { clock, day, length } from "@web/lib/say.ts";
 import { Beside, columnsOf, type Columns, Hidden, Level, Read, Said } from "../kit/index.ts";
 
 export const LEVEL: Record<string, string> = ownNames({ fatal: "error", error: "error", warn: "warn", debug: "debug", trace: "debug" });
@@ -33,9 +33,9 @@ function namedBy(names: readonly string[]): Pick<Told, "service" | "shared"> {
 const line = columnsOf<LogListRow>();
 /** The most letters of a service that a line gives up its words for. */
 const NAMED = 32;
-/** `beside`: a drawer covers the end of the lines, and what is left is for the time and the words. The time is whole on every line, and in one column. On a phone it is followed by the words, and where no level is written it wears its colour. */
-export const lineColumns = ({ words, narrow, beside, told: { service, shared, status, took } }: { /** Marked in each line. */ words: readonly string[]; narrow: boolean; beside: boolean; told: Told }): Columns<LogListRow> => [
-  line.accessor("t", { header: "Time", enableSorting: false, cell: ({ row: { original: one } }) => { const at = clock(one.t, "thousandth"); return <time>{(narrow || beside) && markOf(one) ? <Level of={levelOf(one)}>{at}</Level> : at}{(narrow || beside) && <Hidden>{levelOf(one)}</Hidden>}</time>; }, meta: { width: "128px", phone: "124px", quiet: true } }),
+/** `beside`: a drawer covers the end of the lines, and what is left is for the time and the words. The time is whole on every line, and in one column. On a phone it is followed by the words, and where no level is written it wears its colour. `dated`: they are of other days. */
+export const lineColumns = ({ words, narrow, beside, dated, told: { service, shared, status, took } }: { /** Marked in each line. */ words: readonly string[]; narrow: boolean; beside: boolean; dated: boolean; told: Told }): Columns<LogListRow> => [
+  line.accessor("t", { header: "Time", enableSorting: false, cell: ({ row: { original: one } }) => { const at = dated ? `${day(one.t)} ${clock(one.t, "second")}` : clock(one.t, "thousandth"); return <time>{(narrow || beside) && markOf(one) ? <Level of={levelOf(one)}>{at}</Level> : at}{(narrow || beside) && <Hidden>{levelOf(one)}</Hidden>}</time>; }, meta: { width: dated ? "148px" : "128px", phone: dated ? "138px" : "124px", quiet: true } }),
   ...(beside ? [] : [line.accessor("level", { header: "Level", enableSorting: false, cell: ({ row: { original: one } }) => <Level>{levelOf(one)}</Level>, meta: { width: "60px", phone: false } })]),
   ...(service && !beside ? [line.accessor("service", { header: "Service", enableSorting: false, cell: (cell) => <span title={cell.getValue()}>{cell.getValue().slice(shared.length)}</span>, meta: { width: `${Math.round(Math.min(NAMED, service) * 7.1) + 24}px`, phone: false, quiet: true } })] : []),
   line.accessor("body", { header: "Line", enableSorting: false, cell: ({ row: { original: one } }) => <Beside of={one.tells} also={one.phrases}><Said words={words}>{lineOf(one)}</Said></Beside>, meta: { width: "minmax(220px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),

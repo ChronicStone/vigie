@@ -136,8 +136,8 @@ const RESTS = { rests: true };
 export const EmptyToCome = () => <div className={css.band} aria-hidden="true"><Hole w={132} /></div>;
 
 /** There are some, and none is what the reader looks for. One sentence for every list, and one way back. */
-export function Unmatched({ text, onClear }: { /** What was typed. Left out for filters. */ text?: string; onClear: () => void }) {
-  return <Empty action={<Button onClick={onClear}>Show all</Button>}>{text ? `Nothing matches "${text}"` : "Nothing matches"}</Empty>;
+export function Unmatched({ text, last, onClear }: { /** What was typed. Left out for filters. */ text?: string; /** When there was one before this period: "27 Dec 13:01". */ last?: string; onClear: () => void }) {
+  return <Empty note={last && `Last one ${last}`} action={<Button onClick={onClear}>Show all</Button>}>{text ? `Nothing matches "${text}"` : "Nothing matches"}</Empty>;
 }
 
 /** Which nothing it is. Each has its words and its one way out, the same on every list. */

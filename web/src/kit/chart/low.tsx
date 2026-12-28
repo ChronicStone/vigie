@@ -17,7 +17,9 @@ const dimmed = (shown: number | null, i: number) => (shown !== null && shown !==
 
 /** All of it: a line over a plain ground, dotted where there is more than usual. */
 export function Whole({ id, series, buckets, layout: { x, y, left, base }, shown, range }: SeriesProps) {
-  const [values, wide] = [buckets.values[0]!, x(buckets.size) - x(0)];
+  // Where its parts are all of it their blocks say it, and a line around them would say it twice.
+  const values = buckets.values[0]!.map((value, i) => (value && buckets.values.slice(1).reduce((sum, one) => sum + (one[i] ?? 0), 0) >= value ? 0 : value));
+  const wide = x(buckets.size) - x(0);
   const at = (i: number) => x(buckets.origin + i * buckets.size);
   const steps = seen(range);
   const known = steps.flatMap((i) => values[i] ?? []).toSorted((a, b) => a - b);
@@ -29,8 +31,8 @@ export function Whole({ id, series, buckets, layout: { x, y, left, base }, shown
         const mine = steps.map((i): Point | null => (values[i] == null || buckets.partial[i] !== part ? null : [at(i), y(values[i])]));
         const drawn = runs(mine).map((run) => ({ run, path: stepped(run, wide) }));
         const dots = steps.filter((i, n) => mine[n] && values[i]! > usual).map((i) => `M${at(i)} ${base}V${y(values[i]!)}h${wide}V${base}z`).join("");
-        // Nothing came: the ground says it.
-        return drawn.length > 0 && known.at(-1)! > 0 && (
+        // Nothing else came: the ground says it.
+        return drawn.length > 0 && values.some(Boolean) && (
           <g key={String(part)} data-part={part ? "" : undefined}>
             <path className={css.wash} d={drawn.map(({ run, path }) => under(path, run[0]![0], run.at(-1)![0] + wide, base)).join("")} />
             {dots && <path fill={`url(#${id}ground)`} d={dots} />}
