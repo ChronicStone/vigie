@@ -6,5 +6,6 @@
 .tab > i { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--k-selected); transform-origin: 0 0; }
 .tab[aria-selected="true"] { color: var(--k-lit); font-weight: var(--k-weight-name); }
 .tab[aria-selected="true"] small { color: var(--k-blue-ink); }
+.tab small[data-bad] { color: var(--k-bad-ink); }
 .tab:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (forced-colors: active) { .tab[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; } .tab > i { display: none; } }

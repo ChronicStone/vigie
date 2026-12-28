@@ -4,7 +4,7 @@ import { Read } from "./ident.tsx";
 import css from "./tabs.module.css";
 
 /** Two to seven lists in one block, in its header: `<Block title="Alerts" tabs={<Tabs … />}>`. The one that is on is a filled cell. On a phone they slide. `waiting`: their names are here, how many are in each is not. */
-export function Tabs<Value extends string>({ label, tabs, value, onChange, waiting = false }: { /** Said, not drawn. */ label: string; tabs: readonly { value: Value; label: string; /** How many are in it. */ count?: number }[]; value: Value; onChange: (value: Value) => void; waiting?: boolean }) {
+export function Tabs<Value extends string>({ label, tabs, value, onChange, waiting = false }: { /** Said, not drawn. */ label: string; tabs: readonly { value: Value; label: string; /** How many are in it. */ count?: number; /** Those in it need a person: their number is in the red. */ isBad?: boolean }[]; value: Value; onChange: (value: Value) => void; waiting?: boolean }) {
   const id = useId();
   // On a phone they slide: the one that is on is never half outside. Only the strip moves, never the page around it.
   useEffect(() => {
@@ -37,7 +37,7 @@ export function Tabs<Value extends string>({ label, tabs, value, onChange, waiti
         <button key={tab.value} id={id + tab.value} type="button" role="tab" className={css.tab} aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} onClick={() => onChange(tab.value)}>
           {tab.value === value && <i aria-hidden="true" />}
           <Read>{tab.label}</Read>
-          {!waiting && tab.count !== undefined ? <small>{tab.count.toLocaleString("en-GB")}</small> : last[i] ? <small data-wait=""><Hole w={last[i]} /></small> : null}
+          {!waiting && tab.count !== undefined ? <small data-bad={(tab.isBad && tab.count > 0) || undefined}>{tab.count.toLocaleString("en-GB")}</small> : last[i] ? <small data-wait=""><Hole w={last[i]} /></small> : null}
         </button>
       ))}
     </span>

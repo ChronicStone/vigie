@@ -200,7 +200,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? heights.line : two || pair ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const height = useSyncExternalStore(watchTouch, dense ? heights.line : two || (pair && !tall) ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.

@@ -42,7 +42,7 @@ export { sqlLines } from "./reading.ts";
 export { Segmented } from "./segmented.tsx";
 export { Select, type Option } from "./select.tsx";
 export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx";
-export { Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, type BlockProps, type Span } from "./sheet.tsx";
+export { Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type BlockProps, type Span } from "./sheet.tsx";
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
 export { Answer, Empty, EmptyToCome, Failed, None, Note, Room, StateBand, Unmatched, type Asked, type Why } from "./states.tsx";

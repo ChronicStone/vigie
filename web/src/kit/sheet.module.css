@@ -1,6 +1,9 @@
 .sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--k-between); }
 
 .parts { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
+.sheet[data-fills] { flex: 1 0 auto; }
+.sheet[data-fills] > .parts { display: flex; flex-direction: column; }
+.sheet[data-fills] > .parts > :last-child { flex: 1 0 auto; }
 
 /* ---- Block ---- */
 /* Everything in it goes to its edges, so it is what cuts the corners. */
@@ -48,6 +51,12 @@
 .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1000 320px; min-width: 0; }
 .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 0; min-width: 120px; }
 
+/* A part of a block: a line over it, and no ground of its own. */
+.within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
+:is(.top, .head) + .within { border-top: 0; }
+.within > header { display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); }
+.within h3 { flex: none; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
+
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
 .measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: normal; }
 .measure span { flex: 1 1 auto; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
@@ -72,6 +81,9 @@
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .called h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
 .object .meta { white-space: normal; }
+/* Several facts beside a name: each stands apart, and its amount is what is read. */
+.object .meta:has(> span + span) { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.object .meta b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
@@ -93,6 +105,8 @@
 .split { position: relative; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
 .split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
+.split[data-lead="wide"] { grid-template-columns: minmax(var(--k-list), 38fr) minmax(0, 62fr); }
+.split[data-lead="half"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .column { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 /* The room between the two is what is dragged. */
 .handle { position: absolute; inset-block: 0; right: var(--rail, var(--k-rail)); z-index: 4; width: var(--k-between); outline: 0; cursor: col-resize; touch-action: none; }

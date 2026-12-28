@@ -17,8 +17,8 @@ import { withUnit } from "./unit.tsx";
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
 /** The page: 12 columns of blocks on the canvas, the same room between all of them. A block never holds another. */
-export function Sheet({ children }: { children: ReactNode }) {
-  return <div className={css.sheet}>{children}</div>;
+export function Sheet({ fills, children }: { /** It has the height that is left, and its blocks end on one line. */ fills?: boolean; children: ReactNode }) {
+  return <div className={css.sheet} data-fills={fills || undefined}>{children}</div>;
 }
 
 /** Blocks one under the other, each as high as what it says: a page of Settings, or with a `span` one side of a sheet. */
@@ -96,6 +96,18 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
       {trouble && <Place value="block"><InTrouble of={trouble} title={named} /></Place>}
       <Tell value={tell}><Place value="block"><Aside value={aside}>{children}</Aside>{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
       {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
+    </section>
+  );
+}
+
+/** A part of a block, under what it opens on: its name on the ground of the block, and at its end what a chart says of itself. */
+export function Within({ title, meta, children }: { title: string; /** Over which time, of what. */ meta?: ReactNode; children: ReactNode }) {
+  const [aside, setAside] = useState<HTMLElement | null>(null);
+  useSameRoom(aside, title, "aside of a part");
+  return (
+    <section className={css.within} aria-label={title}>
+      <header><h3>{nameIn(title)}</h3>{meta && <span className={css.meta}>{nameIn(meta)}</span>}<span ref={setAside} className={css.aside} data-aside="" /></header>
+      <Aside value={aside}>{children}</Aside>
     </section>
   );
 }

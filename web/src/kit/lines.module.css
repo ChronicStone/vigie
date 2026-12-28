@@ -1,5 +1,8 @@
 .lines { container-type: inline-size; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .lines > li + li { border-top: 1px solid var(--k-hair); }
+/* The gaps are the lines, so they hold however the facts wrap. */
+.lines[data-across] { display: flex; flex-wrap: wrap; gap: 1px; background: var(--k-line); }
+.lines[data-across] > li { flex: 1 1 300px; min-width: 0; border: 0; background: var(--k-ground); }
 .line { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: var(--k-row); margin: 0; padding: 0 var(--k-edge); border: 0; border-radius: 0; background: none; color: var(--k-text); font: inherit; text-align: start; text-decoration: none; }
 .line[data-press] { cursor: pointer; }
 @media (hover: hover) { .line[data-press]:hover { background: var(--k-hover); } }
@@ -20,7 +23,7 @@
 .two > span + span { color: var(--k-muted); font-size: var(--k-text-small); }
 .two > span + span > [role="meter"]:only-child { flex: 1; }
 .two[data-bad] > span + span { color: var(--k-bad-ink); }
-.two b { flex: none; color: var(--k-text-2); font-weight: inherit; }
+.two b { flex: none; color: var(--k-lit); font-weight: inherit; }
 
 .headed { position: sticky; top: 0; z-index: 1; margin: 0; }
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }

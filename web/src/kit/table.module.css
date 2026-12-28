@@ -36,7 +36,7 @@
 .body { position: relative; }
 .row { position: absolute; inset: 0 0 auto; height: var(--k-row); border-bottom: 1px solid var(--k-hair); background: linear-gradient(var(--k-selected), var(--k-selected)) 0 0 / var(--share, 0) 100% no-repeat; color: var(--k-text); }
 .table[data-tall] :is(.row, .waiting) { height: var(--k-row-tall); }
-.table[data-pair] :is(.row, .waiting) { height: var(--k-row-two); }
+.table[data-pair]:not([data-tall]) :is(.row, .waiting) { height: var(--k-row-two); }
 .pair { display: grid; gap: 8px; }
 /* Lines that are read one after the other: no rule, and the ground of the one you are on goes from edge to edge. */
 .table[data-dense] { --k-text-small: var(--k-text-caption); }
