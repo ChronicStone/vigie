@@ -1,6 +1,7 @@
-import type { RunState } from "@server/api/runs.ts";
+import type { RunLine, RunState } from "@server/api/runs.ts";
 import { Go, useGo, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
+import { toOf } from "@web/lib/subject.ts";
 import { type Asked, Block, ButtonLink, Table, Tabs, usePlan } from "../kit/index.ts";
 import { Causes } from "./causes.tsx";
 import { columnsFor, firstOf, LABELS, ORDERS, TOLD, type Totals, useRuns, Without } from "./rows.tsx";
@@ -29,6 +30,8 @@ export function RunsOfQueue({ kind, isChosen, isStuck, asked, state: chosen, onS
 function Few({ kind, state, of, onCause }: { kind: string; state: RunState; of: number; onCause: (search: RunSearch) => { to: string; search: object } }) {
   const [open, go] = [useOpen(), useGo()];
   const { asked, rows, causes, columns, isBad } = useRuns({ state, kind, by: ORDERS[state][0].value }, of);
-  if (state !== "failed") return <Table label="Runs" of={asked} columns={columns} rows={rows} rowId={keyOf} onOpen={(key) => open(runOf(key))} isBad={isBad} empty={<Without state={state} />} />;
+  if (state !== "failed") return <Table label="Runs" of={asked} columns={columns} rows={rows} rowId={keyOf} onOpen={(key) => open(runOf(key))} actions={wayIn} isBad={isBad} empty={<Without state={state} />} />;
   return <Causes asked={asked} causes={causes} whole={false} onOpen={(cause) => { const { to, search } = onCause({ cause }); go(to, { ...search }); }} empty={<Without state={state} />} />;
 }
+
+const wayIn = (one: RunLine) => <ButtonLink kind="quiet" render={<Go {...toOf(runOf(keyOf(one)))} />}>Open run</ButtonLink>;

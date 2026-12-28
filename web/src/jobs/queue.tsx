@@ -32,7 +32,7 @@ const everyOf = (long: number, narrow: boolean) => (long <= 90 * MINUTE ? [narro
 
 /** One queue: how it stands, who is in its way, how its runs went, and the runs themselves. Its name is known at once, the rest comes with its file. */
 export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: string; /** Somebody asked for it. The first of the list waits by its own plan: which one it will be is not known yet. */ isChosen: boolean; file?: QueueFile; state?: RunState; onState: (state: RunState) => void }) {
-  const { live, to, params } = useScope();
+  const { custom, to, params } = useScope();
   const narrow = useNarrow();
   const totals = useScoped(runTotalsFn, { kind: kind ?? "" }, { enabled: kind !== undefined });
   const said = file && stateOf(file.queue, file.now);
@@ -60,7 +60,7 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
           <>
             {(facts ? facts.length > 0 : plan.facts > 0) && <Lines across label="Around this queue" waiting={facts ? false : plan.facts}>{facts?.map((fact, nth) => <Line key={fact.id} nth={nth} {...fact} />)}</Lines>}
             <Within title={`Runs per ${each}`} meta={lasts}>
-              <ChartGroup period={[params.from, params.to]} now={live ? to : undefined} events={file && eventsOf(file, start + again.length * step)}>
+              <ChartGroup period={[params.from, params.to]} now={custom ? undefined : to} events={file && eventsOf(file, start + again.length * step)}>
                 {series ? <Chart key="runs" title="Runs" kind="bars" parts names="all" every={every} start={start} step={step} height={HEIGHT} series={series} /> : <Chart key="to come" waiting title="Runs" kind="bars" height={HEIGHT} series={[PARTS.again, PARTS.finished]} />}
               </ChartGroup>
             </Within>
