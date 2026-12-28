@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { copyFileSync, mkdtempSync } from "node:fs";
-import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isWorse } from "../../server/alerts.ts";
 import { config } from "../../server/config.ts";
@@ -106,7 +106,7 @@ test("ninety days are kept", () => {
 
 test("a store that exists starts with the past it still knows", () => {
   spyOn(console, "warn").mockImplementation(() => {});
-  const file = join(mkdtempSync(join(homedir(), "vigie-happened-")), "vigie.db");
+  const file = join(mkdtempSync(join(tmpdir(), "vigie-happened-")), "vigie.db");
   copyFileSync(join(import.meta.dir, "../fixtures/v1/vigie.db"), file);
   const old = new Database(file);
   const step = VIGIE_MIGRATIONS.findIndex(({ name }) => name === "what happened, when, and how bad it was");
