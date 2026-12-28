@@ -22,6 +22,12 @@ export function plannedOf(plan: Plan, from: number, to: number, most: number): n
 }
 
 const DAY = 86_400_000;
+/** How far apart its runs are: the shortest of the next ones, as what runs on weekdays runs once a day. 0 when it has no second one. */
+export function gapOf(plan: Plan, from: number): number {
+  if (plan.every) return plan.every;
+  const next = plannedOf(plan, from, from + 800 * DAY, 4);
+  return next.length > 1 ? Math.min(...next.slice(1).map((at, i) => at - next[i]!)) : 0;
+}
 function isMonthly(at: number, day: number, timeZone: string) {
   const dayOf = (moment: number) => Number(new Intl.DateTimeFormat("en", { day: "numeric", timeZone }).format(moment));
   return dayOf(at) === day || (dayOf(at) < day && dayOf(at + DAY) === 1);

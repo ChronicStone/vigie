@@ -1,5 +1,5 @@
 import { heldBy } from "../answers/blocked.ts";
-import { blamed, missedOf, periodOf, plannedOf, type Plan } from "../answers/on-time.ts";
+import { blamed, gapOf, missedOf, periodOf, plannedOf, type Plan } from "../answers/on-time.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { config } from "../config.ts";
 import { readBy } from "../definitions/known.ts";
@@ -34,6 +34,8 @@ export type Schedule = {
   /** late: it should have run and did not. failed: it ran, and did not end well. off: someone turned it off. */
   state: "late" | "failed" | "off" | "";
   days: DayRuns[];
+  /** How far apart its runs are, in ms: the shortest of its next gaps, as a job of the weekdays runs once a day. 0 when nothing says it. */
+  pace: number;
 };
 
 export type Planned = { kind: string; plan: Plan; every: string; at: string; words: string; switch: string; grace: number; /** When the app itself plans its next run. */ next?: number };
@@ -114,6 +116,7 @@ export async function scheduleBoard({ env, to, day }: SchedulesInput): Promise<{
       id: kind, name: kind, heartbeat: false, every, at, words,
       ran: runs.map(({ at }) => at).filter((at) => at >= day), missed, next, last,
       ahead: off ? [] : timesAhead(planned, to, day + DAY, MARKS),
+      pace: gapOf(plan, to),
       state: off ? "off" : late ? "late" : runs.at(-1)?.outcome === "failed" ? "failed" : "",
       days: Array.from({ length: DAYS }, (_, slot) => {
         if (slot < first) return null;
@@ -131,6 +134,7 @@ export async function scheduleBoard({ env, to, day }: SchedulesInput): Promise<{
     return {
       id: `beat:${id}`, name, heartbeat: true, every: plan && "every" in plan ? clock.replace("every ", "") : "", at: "", words: plan && "cron" in plan ? cronWords(plan.cron) : "",
       ran: inDay.filter(({ outcome }) => outcome !== "missed").map(({ at }) => at), missed: inDay.filter(({ outcome }) => outcome === "missed").map(({ at }) => at), ahead: next && next > to && next < day + DAY ? [next] : [],
+      pace: plan ? gapOf("every" in plan ? { every: plan.every * 1000, at: "", timezone: "" } : { every: 0, at: "", ...plan }, to) : 0,
       next, last: last ?? 0, state: state === "paused" ? "off" : state === "late" ? "late" : state === "failed" ? "failed" : "",
       days: Array.from({ length: DAYS }, (_, slot) => {
         const begins = scope.from + slot * DAY;

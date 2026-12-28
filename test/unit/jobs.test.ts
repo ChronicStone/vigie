@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { abandoned, heldBy, heldSlots, refusalOf, refusing, SILENT, stopped, streak } from "../../server/answers/blocked.ts";
-import { blamed, missedOf, periodOf, plannedOf } from "../../server/answers/on-time.ts";
+import { blamed, gapOf, missedOf, periodOf, plannedOf } from "../../server/answers/on-time.ts";
 import { Levels, limitOf, stagesOf, walk, type StepSeen } from "../../server/answers/road.ts";
 import { verdictOf } from "../../server/answers/try-again.ts";
 import type { OpenRun } from "../../server/api/open-runs.ts";
@@ -238,4 +238,12 @@ describe("the road of one thing", () => {
     const process = { keyPrefix: "order:", subject: "order" };
     expect([shortKey(process, "order:order_7781"), shortKey(process, "order:7781"), shortKey({ subject: "order" }, "ship_7781")]).toEqual(["7781", "7781", "ship_7781"]);
   });
+});
+
+test("how often a job runs: the shortest of its next gaps, over a weekend and over a month", () => {
+  const friday = Date.UTC(2026, 11, 25, 12);
+  const on = (cron: string) => gapOf({ every: 0, at: "", timezone: "UTC", cron }, friday) / HOUR;
+  expect([gapOf({ every: 5 * 60_000, at: "", timezone: "UTC" }, friday) / HOUR, on("0 7 * * 1-5"), on("0 5 * * 0"), on("0 */6 * * *")]).toEqual([1 / 12, 24, 168, 6]);
+  // The night that has 25 hours, in October.
+  expect(gapOf({ every: 0, at: "03:00", timezone: "Europe/Paris" }, Date.UTC(2026, 9, 24)) / HOUR).toBe(24);
 });

@@ -9,11 +9,10 @@ import { useScope } from "@web/lib/scope.ts";
 import { typed } from "@web/lib/words.ts";
 import { NewHeartbeatRail } from "../jobs/heartbeat.tsx";
 import { ScheduleRail } from "../jobs/schedule.tsx";
-import { Schedules } from "../jobs/schedules.tsx";
-import { Answer, Button, Empty, Segmented, Split, Unmatched } from "../kit/index.ts";
+import { inGroups, Schedules } from "../jobs/schedules.tsx";
+import { Answer, Bar, Button, Empty, Field, Segmented, Split, Unmatched } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { BarTools } from "../shell/bar.tsx";
-import { Find } from "../shell/find.tsx";
+import { useTyped } from "../shell/typed.ts";
 
 const search = z.object({ q: typed, at: z.string().optional().catch(undefined), over: z.enum(["weeks"]).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/jobs/schedules")({ validateSearch: search, staticData: { tools: [] }, component: SchedulesPage });
@@ -21,13 +20,14 @@ export const Route = createFileRoute("/_app/jobs/schedules")({ validateSearch: s
 function SchedulesPage() {
   const { at: { q = "", at, over }, step, set } = useAddress(Route);
   const { env, to } = useScope();
+  const [text, setText] = useTyped(q, "at");
   const day = new Date(to).setHours(0, 0, 0, 0);
   const [slim, narrow] = [useSlim(), useNarrow()];
   const [open, setOpen] = useState(at !== undefined);
   const asked = useFn(scheduleBoardFn, { env, to, day });
   const show = (id: string | undefined) => { set({ at: id }); setOpen(id !== undefined); };
   const page = (schedules?: Schedule[]) => {
-    const rows = schedules?.filter(({ name }) => name.toLowerCase().includes(q.trim().toLowerCase()));
+    const rows = schedules && inGroups(schedules.filter(({ name }) => name.toLowerCase().includes(text.trim().toLowerCase())));
     const one = rows?.find(({ id }) => id === at) ?? rows?.[0];
     const isNew = at === "new";
     return (
@@ -40,19 +40,14 @@ function SchedulesPage() {
           weeks={over === "weeks"}
           selected={isNew || slim ? undefined : one?.id}
           onSelect={show}
-          empty={q ? <Unmatched text={q} onClear={() => step({ q: undefined })} /> : <Empty kind="clock">Nothing starts on a clock yet</Empty>}
-        />
+          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="clock">Nothing starts on a clock yet</Empty>}
+        >
+          <Bar end={<>{!narrow && <Segmented label="Over" value={over ?? "day"} onChange={(next) => step({ over: next === "weeks" ? "weeks" : undefined })} options={[{ value: "day", label: "Today" }, { value: "weeks", label: "2 weeks" }]} />}<Button onClick={() => show("new")}>New heartbeat</Button></>}>
+            <Field label="Find a schedule" hideLabel icon="search" type="search" placeholder="Find a schedule" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+          </Bar>
+        </Schedules>
       </Split>
     );
   };
-  return (
-    <>
-      <BarTools>
-        <Find what="Find a schedule" q={q} clears={["at"]} />
-        {!narrow && <Segmented label="Over" value={over ?? "day"} onChange={(next) => step({ over: next === "weeks" ? "weeks" : undefined })} options={[{ value: "day", label: "Today" }, { value: "weeks", label: "2 weeks" }]} />}
-        <Button onClick={() => show("new")}>New heartbeat</Button>
-      </BarTools>
-      <Answer of={asked} waiting={page()}>{({ schedules }) => page(schedules)}</Answer>
-    </>
-  );
+  return <Answer of={asked} waiting={page()}>{({ schedules }) => page(schedules)}</Answer>;
 }

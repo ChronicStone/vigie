@@ -1,5 +1,6 @@
 .none, .quiet { color: var(--k-muted); }
 .slow { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.late { color: var(--k-bad-ink); font-weight: inherit; }
 .lit { color: var(--k-lit); }
 .whole { flex: none; }
 /* The hours over a column, from one edge of it to the other. */

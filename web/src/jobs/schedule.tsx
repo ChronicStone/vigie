@@ -5,7 +5,8 @@ import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Feed, FeedItem, Hole, Ident, Jam, Measure, Pairs, Read, RunBars, Tag, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, Feed, FeedItem, Hole, Ident, Jam, Measure, Pairs, Read, RunBars, Tag, usePlan } from "../kit/index.ts";
+import css from "./list.module.css";
 import { useHeartbeat } from "./heartbeat.tsx";
 
 const DAY = 86_400_000;
@@ -54,7 +55,7 @@ export function ScheduleRail({ schedule, now, day }: { schedule?: Schedule; now:
 
 function Opening({ schedule, worker, alert, waits, late, now, day, beat }: { schedule?: Schedule; worker?: ScheduleFile["worker"]; alert?: string | null; waits: boolean; late: boolean; now: number; day: number; beat: ReturnType<typeof useHeartbeat> }) {
   const { jam } = usePlan("schedule late", schedule && (!late || !waits) ? { jam: late && Boolean(worker) } : undefined, { jam: false });
-  if (!schedule) return <Block kind="clock" title={<Hole w={132} />} footer={<Hole w={92} as="control" />}><Measure />{jam && <Jam />}</Block>;
+  if (!schedule) return <Block kind="clock" title={<Hole w={132} />} actions={<Hole w={92} as="control" />}><Measure /><Pairs of="when it runs" waiting={["Runs", "Last run", "Next"]} />{jam && <Jam />}</Block>;
   const { id, name, state, missed, next, last, heartbeat } = schedule;
   const since = firstMissed(schedule) ?? now;
   const failed = state === "failed";
@@ -63,20 +64,17 @@ function Opening({ schedule, worker, alert, waits, late, now, day, beat }: { sch
       kind="clock"
       tone={late || failed ? "bad" : undefined}
       title={name}
-      actions={beat?.actions}
+      actions={heartbeat ? beat?.actions : <ButtonLink render={<Go to="/jobs/runs" search={{ kind: id, s: failed ? "failed" : "done" }} />}>Open runs</ButtonLink>}
       tag={late ? <Tag>{`Missed ${say.at(since)}`}</Tag> : failed ? <Tag>{`Failed ${say.at(last)}`}</Tag> : state === "off" ? <Tag tone="quiet">Off</Tag> : undefined}
       footer={
-        heartbeat ? alert && <ButtonLink render={<Go {...toOf({ is: "alert", id: alert })} />}>Open alert</ButtonLink> : (
-          <>
-            <ButtonLink render={<Go to="/jobs/runs" search={{ kind: id, s: failed ? "failed" : "done" }} />}>Open runs</ButtonLink>
-            {worker && late && <ButtonLink render={<Go {...toOf({ is: "worker", name: worker.name })} />}>Open worker</ButtonLink>}
-          </>
-        )
+        heartbeat ? alert && <ButtonLink render={<Go {...toOf({ is: "alert", id: alert })} />}>Open alert</ButtonLink>
+          : worker && late && <ButtonLink render={<Go {...toOf({ is: "worker", name: worker.name })} />}>Open worker</ButtonLink>
       }
     >
-      {late ? <Measure {...say.read(say.since(since, now))} label="late" aside={missed.length > 1 ? `${say.count(missed.length)} missed` : next ? `next ${nextAt(next, day)}` : undefined} />
-        : next ? <Measure {...say.read(say.since(now, next))} label="until the next" aside={last ? `last ${say.at(last, "full", now)}` : undefined} />
+      {late ? <Measure value={<strong className={css.late}><Amount>{say.since(since, now)}</Amount></strong>} label="late" aside={missed.length > 1 ? `${say.count(missed.length)} missed` : undefined} />
+        : next ? <Measure {...say.read(say.since(now, next))} label="until the next" />
         : last ? <Measure {...say.read(say.since(last, now))} label="since the last" /> : <Measure value="Never" label="ran" />}
+      <Pairs of="when it runs" rows={[["Runs", whenOf(schedule)], ["Last run", last ? say.at(last, "full", now) : "Never"], ["Next", next ? nextAt(next, day) : state === "off" ? "Off" : "Not known"]]} />
       {late && (worker ? <Jam waiting={Math.max(1, missed.length)} kind="worker" name={worker.name} why="silent" opens={{ is: "worker", name: worker.name }} /> : waits && jam && <Jam />)}
       {beat?.below}
     </Block>
