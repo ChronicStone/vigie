@@ -1,6 +1,0 @@
-/* A queue in two lines, each with a figure at its end. */
-.row { display: grid; flex: 1; gap: 4px; min-width: 0; }
-.row > span { display: flex; align-items: center; justify-content: space-between; gap: var(--k-gap); min-width: 0; }
-.row b { flex: none; font-weight: inherit; }
-.row small { color: var(--k-muted); font-size: var(--k-text-small); }
-.row small[data-bad] { color: var(--k-bad-ink); }

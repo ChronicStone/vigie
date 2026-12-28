@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Field, Figures, IconButton, Ident, Measure, ObjectHeader, Segmented, Split, Squares, Table, Tag, type Columns, type Figure } from "../index.ts";
+import { Bar, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Field, Figures, IconButton, Ident, Measure, ObjectHeader, Segmented, Split, Squares, Table, Tag, TwoLines, type Columns, type Figure } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, MINUTE, NOW, random, REFUSED, START, tail } from "./world.ts";
 
@@ -17,14 +17,14 @@ const COLUMNS: Columns<Mail> = [
 ];
 const waits = columnsOf<{ id: string; waiting: number }>();
 const QUEUES = ["order.confirm.email", "invoice.send", "parcel.label", "stock.sync"].map((id, i) => ({ id, waiting: [212, 14, 3, 0][i]! }));
-const NARROW: Columns<(typeof QUEUES)[number]> = [waits.accessor("id", { header: "Queue", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(0, 1fr)" } }), waits.accessor("waiting", { header: "Waiting", meta: { width: "90px", align: "end" } })];
+const NARROW: Columns<(typeof QUEUES)[number]> = [waits.accessor("id", { header: "Queue", cell: ({ row: { original: { id, waiting } } }) => <TwoLines name={<Ident>{id}</Ident>} figure="28 min" bad={waiting > 100} under={`${waiting} waiting`} aside={<Squares of={Array.from({ length: Math.min(18, waiting) }, () => (waiting > 100 ? "bad" : "held"))} says={`${waiting} waiting`} />} />, meta: { width: "minmax(0, 1fr)", waits: "pair" } })];
 /** A list that chooses what is read beside it. */
 export function Led() {
   const [chosen, choose] = useState<string>();
   const read = chosen ?? QUEUES[0]!.id;
   return (
     <div className={css.split}>
-      <Split label="Queues" open={chosen !== undefined} lead={<Block list title="Queues"><Table label="Queues" columns={NARROW} rows={QUEUES} rowId={({ id }) => id} selected={read} onSelect={choose} empty="No queue" /></Block>}>
+      <Split label="Queues" open={chosen !== undefined} lead={<Block list title="Queues"><Table label="Queues" bare pair columns={NARROW} rows={QUEUES} rowId={({ id }) => id} selected={read} onSelect={choose} empty="No queue" /></Block>}>
         <Block kind="queue" title={read} actions={chosen && <Button onClick={() => choose(undefined)}>Close</Button>}><Measure value={QUEUES.find(({ id }) => id === read)!.waiting} label="waiting" /></Block>
       </Split>
     </div>

@@ -88,6 +88,7 @@ Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for t
 | A request to answer is whole: what is wanted in the title, on two lines if it must, and why under the figure | Nobody can allow what they cannot read | `Block asks` | By eye |
 | **A short name never breaks in two.** When a tag and a button squeeze it, the name takes the line, what changed goes under it, and the action becomes an icon | A name in two halves is read twice | `Lines`, `Rows`, `ObjectHeader` | `looks`: breaks in two |
 | The rows of one list have one height | A list is scanned; a taller row says "look here" without meaning it | `Table`, `Lines` | `looks`: row |
+| In a narrow list each thing has two lines: its name and a figure, over a drawing and a few words | Four facts of forty things are compared in 340 px | `TwoLines`, in a `Table` with `pair` | By eye |
 | `gpt-5.5` and `python3.12` are one word | A dot in a number separates nothing | `names.ts` | `kit-names` |
 
 ## 5. Colour

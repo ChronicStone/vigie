@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Queue } from "@server/api/queues.ts";
 import * as say from "@web/lib/say.ts";
-import { type Asked, Bar, Block, type Columns, columnsOf, Field, type GroupHead, Ident, MiniBars, Read, Squares, Table, Tabs, Unmatched } from "../kit/index.ts";
-import css from "./queues.module.css";
+import { type Asked, Bar, Block, type Columns, columnsOf, Field, type GroupHead, Ident, MiniBars, Read, Squares, Table, Tabs, TwoLines, Unmatched } from "../kit/index.ts";
 import { isStuck } from "./words.ts";
 
 type Board = { queues: readonly Queue[]; now: number };
@@ -38,14 +37,9 @@ function Row({ queue }: { queue: Queue }) {
   const waits = waitsOf(queue);
   const [bad, said] = [isStuck(queue), `${say.count(waits?.runs ?? 0)} waiting`];
   const long = waits ? waits.runs > 0 && say.since(0, waits.oldest) : usual > 0 && say.length(usual);
-  return (
-    <span className={css.row}>
-      <span><Ident>{id}</Ident>{long && <b><Read>{long}</Read></b>}</span>
-      {waits
-        ? <span><small data-bad={bad || undefined}>{said}</small><Squares of={Array.from({ length: Math.min(waits.runs, SQUARES) }, () => (bad ? "bad" : "held"))} says={said} /></span>
-        : <span><MiniBars values={barsOf(trend.finished)} height={12} /><small>{finished ? say.times(finished, "run") : lastRun ? say.ago(lastRun) : "Never ran"}</small></span>}
-    </span>
-  );
+  const common = { name: <Ident>{id}</Ident>, figure: long && <Read>{long}</Read> };
+  if (waits) return <TwoLines {...common} bad={bad} under={said} aside={<Squares of={Array.from({ length: Math.min(waits.runs, SQUARES) }, () => (bad ? "bad" : "held"))} says={said} />} />;
+  return <TwoLines {...common} under={<MiniBars values={barsOf(trend.finished)} height={12} />} aside={finished ? say.times(finished, "run") : lastRun ? say.ago(lastRun) : "Never ran"} />;
 }
 
 const VIEWS = ["All", "Blocked", "Active"] as const;
