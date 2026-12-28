@@ -140,6 +140,9 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const peak = kind !== "bars" && series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong.length ? peakOf(buckets.values[0]!, [first, end]) : null;
   const wide = x(buckets.size) - x(0);
+  // Over a scale that ends under the highest, what goes out stops at its top, clear of the words there.
+  const roof = Math.max(0, plotTop - 2);
+  const high = peak ? Math.max(roof, Math.round(y(peak.value)) - 1) : 0;
   const level = kind === "bars" ? series.findIndex((one) => one.level) : -1;
   const words = level < 0 ? null : wordsAt(level, series, buckets, layout, Math.min(buckets.count - 1, end + 1));
   /** The name of an event that would run into the words of the level goes under them. */
@@ -149,7 +152,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   const bands = wrong.map(([from, to]) => ({ from: snap(from, Math.floor), to: snap(to, Math.ceil) })).map(({ from, to }) => ({ from, wide: to - from })).filter(({ from, wide }) => from < right && from + wide > left);
   return (
     <>
-      <clipPath id={`${id}clip`}><rect x={left} y={0} width={Math.max(0, right - left)} height={base + 1} /></clipPath>
+      <clipPath id={`${id}clip`}><rect x={left} y={roof} width={Math.max(0, right - left)} height={base + 1 - roof} /></clipPath>
       {bands.length > 0 && <clipPath id={`${id}wrong`}>{bands.map(({ from, wide }, i) => <rect key={i} x={Math.max(left, from)} y={0} width={Math.min(right, from + wide) - Math.max(left, from)} height={base + 1} />)}</clipPath>}
       {events.map(({ event }) => {
         const at = crisp(x(event.at));
@@ -161,7 +164,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         {past && <path className={css.before} d={runs(Array.from({ length: Math.max(0, end - first + 1) }, (_, i) => beforeAt(first + i))).map((run) => stepped(run, wide)).join("")} />}
         <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
-        {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - 1} y={Math.round(y(peak.value)) - 1} width={Math.max(4, Math.round(wide) + 2)} height={base - Math.round(y(peak.value)) + 1} />}
+        {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - 1} y={high} width={Math.max(4, Math.round(wide) + 2)} height={base - high} />}
         {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
       {peak && ticks.length > 0 && <Said at={x(buckets.origin + peak.index * buckets.size)} wide={wide} left={left} says={[moment(buckets.origin + peak.index * buckets.size, buckets.size, frame.view, false), format(peak.value)]} />}
