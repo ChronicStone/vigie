@@ -18,9 +18,9 @@
 .needs[data-whole] { flex: 1 1 0; min-height: 0; }
 .needs > li > *, .needs p { min-height: var(--k-lead); }
 .needs > li + li { border-top: 1px solid var(--k-hair); }
-.needs p { display: flex; grid-column: 2 / -1; min-width: 0; margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.needs p { display: flex; grid-column: 2 / -1; min-width: 0; margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); white-space: pre; }
 .needs p > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .needs time { color: var(--k-muted); font-size: var(--k-text-small); }
 .needs > li > svg { min-height: 0; }
 .needs .reason { white-space: normal; }
@@ -49,6 +49,8 @@
   .top > section + * { height: auto; min-height: 0; }
   .needs { grid-template-rows: none; }
   .said { display: flex; flex-wrap: wrap; grid-column: 2 / -1; gap: 0 12px; }
+  .said > p { flex: 1 1 0; }
+  .said > .reason { flex-basis: 100%; }
   .needs .drawn { margin-left: auto; }
   .drawn > [role="meter"] { width: 128px; }
   .now { order: -1; }

@@ -5,7 +5,7 @@ import { homeListFn } from "@web/fns/home.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, Meter, Table, Tabs, TwoLines } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, Meter, Table, Tabs, TwoLines } from "../kit/index.ts";
 import { useBefore } from "../shell/before.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { LISTS, type Against } from "./choices.ts";
@@ -32,7 +32,7 @@ const narrow = (list: HomeList, most: number): Columns<HomeRow> => [
   row.accessor("p95", {
     header: "p95",
     enableSorting: false,
-    cell: ({ row: { original } }) => <TwoLines name={nameOf(list, original)} figure={length(original.p95)} under={<Meter value={original.p95} of={most} label={`${original.name}: ${length(original.p95)}`} />} />,
+    cell: ({ row: { original } }) => <TwoLines name={nameOf(list, original)} figure={<Amount>{length(original.p95)}</Amount>} under={<Meter value={original.p95} of={most} label={`${original.name}: ${length(original.p95)}`} />} />,
     meta: { width: "minmax(0, 1fr)", waits: "name" },
   }),
 ];

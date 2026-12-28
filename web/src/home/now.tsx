@@ -18,8 +18,8 @@ const MOST = 5;
 /** An issue has its own list under this one, the new ones first. */
 const isShown = ({ about }: Need) => about !== "issue";
 /** What a row has besides its two lines, for the next time it waits. */
-export type NeedPlan = "cells" | "answers" | null;
-const planOf = (need: Need): NeedPlan => (need.asks ? "answers" : hasCells(need) ? "cells" : null);
+export type NeedPlan = "cells" | "answers" | "reasoned" | null;
+const planOf = (need: Need): NeedPlan => (need.asks ? (need.reason ? "reasoned" : "answers") : hasCells(need) ? "cells" : null);
 const hasCells = ({ value, against }: Need) => value !== null && (!against || against.spent !== null);
 /** Those of the first visit. */
 export const FIRST_ROWS: NeedPlan[] = Array(MOST).fill("cells");
@@ -55,14 +55,14 @@ const Rows = ({ isWhole = false, children }: { isWhole?: boolean; children: Reac
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
   <Case waiting>
     <i /><span className={css.called}><Hole w={128 + ((nth * 37) % 60)} /></span><time><Hole w={40} /></time>
-    <div className={css.said}><p><Hole w={132 - ((nth * 13) % 27)} /></p>{has === "cells" && <span className={css.drawn}><Hole w={96} as="bar" /></span>}</div>
-    {has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}
+    <div className={css.said}><p><Hole w={132 - ((nth * 13) % 27)} /></p>{has === "reasoned" && <p className={css.reason}><Hole w={196} /></p>}{has === "cells" && <span className={css.drawn}><Hole w={96} as="bar" /></span>}</div>
+    {(has === "answers" || has === "reasoned") && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}
   </Case>
 );
 
 function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
   // On a phone they end the line of the words.
-  const cells = cellsOf(needs.flatMap(({ against, value }) => (against ? [] : (value ?? 0))), useNarrow() ? 10 : undefined);
+  const cells = cellsOf(needs.flatMap(({ against, value }) => (against ? [] : (value ?? 0))), useNarrow() ? 6 : undefined);
   const asked = needs.find(({ asks }) => asks);
   return needs.map((need) => {
     const { against, value, label, asks } = need;
