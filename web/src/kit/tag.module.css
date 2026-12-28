@@ -10,6 +10,12 @@ a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .tag:has(> svg) { gap: 8px; }
 .tag[data-tone="quiet"]:has(> svg) { color: var(--k-lit); }
 
+/* Beside the name of a block it gives way before the name does: for how long goes first. */
+:has(> h2 ~ .tag time) { container-type: inline-size; }
+h2 ~ .tag:has(time) { flex: 0 1000 auto; min-width: 48px; }
+h2 ~ .tag:has(time) > span { overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 320px) { h2 ~ .tag time { display: none; } }
+
 .state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
 .state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); forced-color-adjust: none; }
 .state[data-tone="bad"] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }

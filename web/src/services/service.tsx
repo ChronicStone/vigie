@@ -17,7 +17,7 @@ export const cpuOf = (percent: number) => share(percent / 100, "short");
 export const spanOf = (nth: number, all: number) => (all < 2 ? 12 : all === 2 || all === 4 || (all === 5 && nth < 2) ? 6 : 4);
 
 /** `link`: to the machine that is silent. */
-export const ServiceTag = ({ fault, now, link }: { fault: ServiceFault; now: number; link?: ReactElement }) => <Tag link={link}>{fault.kind === "silent" ? `${fault.machine} silent ${since(fault.since, now)}` : `${share(fault.share)} of ${fault.of} fail`}</Tag>;
+export const ServiceTag = ({ fault, now, link }: { fault: ServiceFault; now: number; link?: ReactElement }) => <Tag link={link}>{fault.kind === "silent" ? <>{fault.machine} silent <time>{since(fault.since, now)}</time></> : `${share(fault.share)} of ${fault.of} fail`}</Tag>;
 /** How wide that is, for the next wait. */
 export const tagWide = (fault: ServiceFault | null) => (!fault ? 0 : fault.kind === "silent" ? Math.round((fault.machine.length + 18) * 6.2) : 128);
 /** The machine that stopped with work in its hands. */
@@ -44,7 +44,7 @@ export const saidOf = (machines: readonly Machine[], alone = false): Said => ({ 
 const columnsFor = (does: Does, said: Said): Columns<Machine> => [
   machine.accessor("name", { header: "Machine", cell: ({ row: { original } }) => <Named kind={kindOf(does.get(original.service))} bad={original.holds > 0}>{machineOf(original)}</Named>, meta: { width: "minmax(156px, 1fr)", phone: "minmax(110px, 1fr)" } }),
   ...(said.state ? [machine.accessor((one) => (one.holds ? 2 : one.stopped ? 1 : 0), { id: "state", header: "State", cell: ({ row: { original: { holds, stopped } } }) => (holds ? <Tag tone="bad">Silent</Tag> : stopped && <Tag tone="quiet">Stopped</Tag>), meta: { width: "92px", waits: "nothing" as const } })] : []),
-  ...(said.service ? [machine.accessor("service", { header: "Service", cell: (cell) => <Named kind="service">{cell.getValue()}</Named>, meta: { width: "minmax(120px, 1fr)", phone: false as const, waits: "name" as const } })] : []),
+  ...(said.service ? [machine.accessor("service", { header: "Service", cell: (cell) => <Named kind="service">{cell.getValue()}</Named>, meta: { width: "minmax(144px, 1fr)", phone: false as const, waits: "name" as const } })] : []),
   machine.accessor("beats", { header: "Alive", enableSorting: false, cell: ({ row: { original } }) => <BeatLine beats={original.beats} bad={original.holds > 0} />, meta: { width: "minmax(120px, 2fr)", phone: false, waits: "bar" } }),
   ...(said.runtime ? [
     machine.accessor((one) => one.cpu ?? -1, { id: "cpu", header: "CPU", cell: ({ row: { original: { cpu } } }) => cpu !== null && <Compared share={cpu / 100}>{cpuOf(cpu)}</Compared>, meta: { width: "minmax(142px, 1fr)", phone: false as const, waits: "compared" as const } }),
