@@ -1,11 +1,15 @@
 import { useMemo } from "react";
+import { createPortal } from "react-dom";
+import type { AskJson } from "../../../sdk/json/index.ts";
 import type { ListRow, Meaning } from "@server/boards/draw.ts";
 import type { Tile } from "../../../server/boards/board.ts";
+import { inKeys } from "../../../server/boards/names.ts";
 import { capital } from "../../../server/lib/asked.ts";
 import { share as shareOf } from "@web/lib/say.ts";
 import { thingOf } from "@web/lib/subject.ts";
 import { measureName } from "@web/lib/spoken.ts";
 import { type Columns, columnsOf, Compared, Meter, nameWidth, Read, Table, ThingMenu, TwoLines } from "../kit/index.ts";
+import { useBlockAside } from "../kit/sheet.tsx";
 import { writerOf } from "../question/figures.ts";
 import css from "./board.module.css";
 
@@ -15,6 +19,13 @@ const NONE: Meaning = {};
 const [LETTER, AIR] = [7.4, 40];
 /** The least of a bar that says something. */
 const BAR = 76;
+
+/** What the figures of a list are, said once in its header: "requests", "slowest 5%". */
+function countedIn(ask: AskJson) {
+  if (ask.measure !== "count") return measureName(ask).split(", ").at(-1)!.toLowerCase();
+  const { from } = inKeys(ask);
+  return from.startsWith("all:") ? from.slice(4) : null;
+}
 
 /** The first ones: a bar beside each figure for a top list, or under its name where there is no room, columns with heads for a table. `rows` left out: they are on their way. */
 export function Ranked({ tile, rows, means = NONE, by = "Name", w, still = false }: { tile: Tile; rows?: ListRow[]; means?: Meaning; by?: string; w: number; /** A copy: nothing in it leads elsewhere. */ still?: boolean }) {
@@ -41,8 +52,10 @@ export function Ranked({ tile, rows, means = NONE, by = "Name", w, still = false
     ] };
   }, [tile, isTop, means, by, rows, w, most]);
   const things = useMemo(() => new Map((rows ?? []).flatMap(({ id }) => { const thing = thingOf(fields ?? [], id); return thing ? [[id, thing] as const] : []; })), [rows, fields]);
+  const aside = useBlockAside();
   return (
     <div className={css.scroll}>
+      {isTop && aside && "ask" in tile && createPortal(countedIn(tile.ask), aside)}
       <Table label={tile.title || "Chart"} bare={isTop} pair={isPair} columns={columns} rows={rows} rowId={({ id }) => id}
         actions={!still && things.size > 0 ? ({ id }) => things.has(id) && <ThingMenu of={things.get(id)!} /> : undefined} empty="None in this period" />
     </div>

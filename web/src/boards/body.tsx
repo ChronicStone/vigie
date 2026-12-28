@@ -6,7 +6,7 @@ import { SqlRows } from "../shell/sql-rows.tsx";
 import { AGAINST, Chart, Empty, EmptyToCome, Heat, keepTime, lastTime } from "../kit/index.ts";
 import { useChartGroup } from "../kit/chart/group.tsx";
 import { saidOf } from "../question/drawn.tsx";
-import { NOTHING, tickerOf, wholeOf, writerOf } from "../question/figures.ts";
+import { NOTHING, tickerOf, TONES, wholeOf, writerOf } from "../question/figures.ts";
 import { tonesOf, useShades } from "../question/inks.tsx";
 import css from "./board.module.css";
 import { Ranked } from "./ranked.tsx";
@@ -50,7 +50,7 @@ export function BodyToCome({ tile, w, quiet }: Room & { tile: Tile }) {
   if (lines.length === 0) return <EmptyToCome />;
   if (tile.as === "top" || tile.as === "table") return <Ranked tile={tile} w={w} />;
   if (tile.as === "spread") return <Heat waiting title={tile.title} quiet={quiet} />;
-  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : "bars"} series={lines.map((label, i) => ({ id: String(i), label, tone: 1 as const }))} /></div>;
+  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length === 1 ? "count" : "bars"} series={lines.map((label, i) => ({ id: String(i), label, tone: TONES[i % TONES.length]! }))} /></div>;
 }
 const linesOf = ({ id }: Tile) => `chart names ${id}`;
 
@@ -78,7 +78,8 @@ function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, b
   const [write, tick] = useMemo(() => [writerOf(means), tickerOf(means)], [means]);
   const peaks = lines.map(({ values }) => highest(values)).filter(Boolean);
   const limit = "limit" in tile && tile.limit !== undefined ? tile.limit : undefined;
-  const kind = tile.as === "area" && adds ? "count" : tile.as === "bars" || whole ? "bars" : lines.length > 1 ? "line" : adds ? "count" : "steps";
+  // Of one thing alone the bars stand side by side as one shape, and there is no part to tell from another.
+  const kind = adds && (tile.as === "area" || (tile.as === "bars" && lines.length === 1)) ? "count" : tile.as === "bars" || whole ? "bars" : lines.length > 1 ? "line" : adds ? "count" : "steps";
   return (
     <div className={css.fill}>
       <Chart
