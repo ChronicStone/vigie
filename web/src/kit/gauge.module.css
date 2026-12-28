@@ -5,8 +5,10 @@
 /* What is lit ends inside a gap: on the edge of a cell a part of a pixel would be. */
 .gauge::before { content: ""; display: block; width: round(down, 100% + 2px, var(--every)); height: 100%; background: linear-gradient(90deg, var(--hue) calc(max(var(--least), round(var(--part), var(--every))) - 1px), var(--k-track) 0); mask: linear-gradient(90deg, #000 calc(var(--every) - 2px), transparent 0) 0 0 / var(--every) 100%; }
 
-.disk { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 26px; padding: 28px var(--k-edge) 16px; }
+.disk { container-type: inline-size; display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 26px; padding: 28px var(--k-edge) 16px; }
 .disk > svg { display: block; width: 100%; height: auto; }
+@container (max-width: 560px) { .disk > svg:nth-of-type(2) { display: none; } }
+@container (min-width: 560.01px) { .disk > svg:first-of-type { display: none; } }
 .disk p { display: flex; align-items: center; gap: 24px; min-height: var(--k-lead-small); margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
 .disk p > span { display: flex; align-items: center; gap: 8px; }
 .disk p i:not([data-hole]) { width: var(--k-mark); height: var(--k-mark); }

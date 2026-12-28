@@ -13,23 +13,26 @@ export function Gauge({ part, size = "small", tone = 1 }: { /** From 0 to 1. Lef
   return <span className={css.gauge} data-size={size} style={{ "--part": `${Math.min(1, part ?? 0) * 100}%`, "--least": part ? "var(--every)" : "0px", "--hue": hueOf(tone) } as CSSProperties} aria-hidden="true" />;
 }
 
-const [COLUMNS, ROWS, SIDE, EVERY] = [23, 10, 13, 15.6];
+const [SQUARES, SIDE, EVERY] = [230, 13, 15.6];
+/** As many in a narrow block as in a wide one, where they stand on fewer lines. */
+const GRIDS = [23, 46];
 type Holder = { name: string; /** Of the whole, from 0 to 1. */ part: number; says: string };
 /** A whole disk in squares, and under it who fills it: what is Vigie's, what is of others, and the rest is free. Left out while they wait. */
 export function DiskSquares({ own, other }: { own?: Holder; other?: Holder }) {
   const place = useRef<HTMLDivElement>(null);
   useArrival(place, { waiting: !own });
-  const all = COLUMNS * ROWS;
-  const least = ({ part }: Holder) => (part > 0 ? Math.max(1, Math.round(part * all)) : 0);
+  const least = ({ part }: Holder) => (part > 0 ? Math.max(1, Math.round(part * SQUARES)) : 0);
   const [mine, theirs] = [own ? least(own) : 0, other ? least(other) : 0];
-  const drawn = (from: number, to: number) => Array.from({ length: Math.max(0, Math.min(all, to) - from) }, (_, i) => block(((from + i) % COLUMNS) * EVERY, Math.floor((from + i) / COLUMNS) * EVERY, SIDE, SIDE)).join("");
+  const drawn = (columns: number, from: number, to: number) => Array.from({ length: Math.max(0, Math.min(SQUARES, to) - from) }, (_, i) => block(((from + i) % columns) * EVERY, Math.floor((from + i) / columns) * EVERY, SIDE, SIDE)).join("");
   return (
     <div ref={place} data-piece="disk" className={css.disk} data-wait={own ? undefined : ""}>
-      <svg data-comes="" viewBox={`0 0 ${(COLUMNS - 1) * EVERY + SIDE} ${(ROWS - 1) * EVERY + SIDE}`} aria-hidden="true">
-        <path data-is={own ? "free" : "waits"} d={drawn(mine + theirs, all)} />
-        <path data-is="other" d={drawn(mine, mine + theirs)} />
-        <path data-is="own" d={drawn(0, mine)} />
-      </svg>
+      {GRIDS.map((columns) => (
+        <svg key={columns} data-comes="" viewBox={`0 0 ${(columns - 1) * EVERY + SIDE} ${(SQUARES / columns - 1) * EVERY + SIDE}`} aria-hidden="true">
+          <path data-is={own ? "free" : "waits"} d={drawn(columns, mine + theirs, SQUARES)} />
+          <path data-is="other" d={drawn(columns, mine, mine + theirs)} />
+          <path data-is="own" d={drawn(columns, 0, mine)} />
+        </svg>
+      ))}
       <p>{own && other ? [own, other].map(({ name, says }, i) => <span key={name}><i data-is={i ? "other" : "own"} aria-hidden="true" />{name}<b>{says}</b></span>) : <Hole w={160} />}</p>
     </div>
   );
