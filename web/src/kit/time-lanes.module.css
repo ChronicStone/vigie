@@ -6,7 +6,7 @@
 .about { display: flex; gap: var(--k-gap); min-width: 0; padding-left: var(--k-edge); overflow: hidden; color: var(--k-text); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .about small { color: var(--k-muted); font-size: inherit; }
 .scale { position: relative; height: var(--k-lead); color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; line-height: var(--k-lead); }
-.scale em { position: absolute; font-style: normal; translate: -50% 0; }
+.scale em { position: absolute; font-style: normal; white-space: nowrap; translate: -50% 0; }
 .scale em[data-end="first"] { translate: 0 0; }
 .scale em[data-end="last"] { translate: -100% 0; }
 .took { padding-right: var(--k-edge); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
