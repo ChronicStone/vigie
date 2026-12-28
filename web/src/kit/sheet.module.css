@@ -179,6 +179,7 @@
 }
 @media (max-width: 860px) { .block[data-span="3"]:has(+ .block[data-span="9"]), .block[data-span="3"] + .block[data-span="9"] { grid-column: 1 / -1; } }
 /* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
+@media (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"]:not([data-span="8"] + *) { grid-column: span 4; } }
 @media (min-width: 861px) and (max-width: 1180px) {
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + *) { grid-column: span 6; }
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + :has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names]) + *) { grid-column: span 4; }

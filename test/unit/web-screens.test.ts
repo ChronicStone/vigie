@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { OnePage } from "../../server/api/pages.ts";
 import type { VisitLine } from "../../server/api/web-types.ts";
 import { after, share } from "../../web/src/lib/say.ts";
-import { faultSaid, matters, partsOf, stepsOf, verdictOf } from "../../web/src/web/page.tsx";
+import { faultSaid, lanesOf, matters, partsOf, verdictOf } from "../../web/src/web/page.tsx";
 import { wholeOf } from "../../web/src/web/visits.tsx";
 import { factSaid, factsOf, withFact } from "../../web/src/web/words.tsx";
 
@@ -38,7 +38,7 @@ test("a fact is said as people say it", () => {
   expect([factSaid("country", "FR"), factSaid("from", ""), factSaid("campaign", ""), factSaid("browser", ""), factSaid("device", "phone")]).toEqual(["France", "Typed or saved", "No campaign", "Unknown", "Phone"]);
 });
 
-const measured = { service: "shop", page: "/", views: 40, failed: 0, press: 306, paint: 1_570, shift: 0.02, fault: null, since: null, now: null, before: null, start: 0, step: 60_000, series: { views: [], failed: [], press: [], paint: [], shift: [] }, releases: [], clicks: [{ name: 'button "Add to basket"', n: 9, value: 306, share: 0.94, since: null }], scripts: [], largest: [], moved: [], from: [], visitors: [], ignored: [], issues: [], otherIssues: null, load: null, server: null, trace: null } satisfies OnePage;
+const measured = { service: "shop", page: "/", views: 40, failed: 0, press: 306, paint: 1_570, shift: 0.02, fault: null, since: null, now: null, before: null, start: 0, step: 60_000, series: { views: [], failed: [], press: [], paint: [], shift: [] }, releases: [], clicks: [{ name: 'button "Add to basket"', n: 9, value: 306, share: 0.94, since: null }], scripts: [], largest: [], moved: [], from: [], visitors: [], ignored: [], issues: [], otherIssues: null, load: null, server: null, trace: null, loadedAt: null, release: null } satisfies OnePage;
 
 test("a page that measures nothing shows how many see it, and one in trouble what is wrong", () => {
   expect(matters(measured)).toBe("press");
@@ -68,8 +68,8 @@ test("beside a page stand only the lists that have something, by the words peopl
   expect(partsOf(measured, "errors")).toEqual([]);
 });
 
-test("a load is its parts from the first moment, then the two moments people see", () => {
+test("a load is its parts on one clock, the longest first", () => {
   const load = { n: 3, first: null, ttfb: 140, html: 300, scriptsStart: 304, scriptsEnd: 700, file: "/images/hero.webp", fileStart: 350, fileEnd: 1_150, hydrationStart: 706, hydration: 180, firstPaint: 420, largest: 1_190 } as unknown as NonNullable<OnePage["load"]>;
-  expect(stepsOf({ load, server: null }).map(({ id, start, took }) => [id, start, took])).toEqual([["server", 0, 140], ["html", 140, 160], ["scripts", 304, 396], ["file", 350, 800], ["hydration", 706, 180], ["first", 420, 0], ["largest", 1_190, 0]]);
-  expect(stepsOf({ load: null, server: null })).toEqual([]);
+  expect(lanesOf({ load, server: null }).map(({ name, took, bars: [bar] }) => [name, bar!.at, took])).toEqual([["hero.webp", 350, 800], ["Scripts", 304, 396], ["Hydration", 706, 180], ["HTML", 140, 160], ["Server", 0, 140]]);
+  expect(lanesOf({ load: null, server: null })).toEqual([]);
 });

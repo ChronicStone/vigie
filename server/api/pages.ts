@@ -91,6 +91,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
   const all = sides.toSorted((a, b) => b.views - a.views || a.version.length - b.version.length)[0]!;
   const verdict = pageFault(sides.filter(({ version }) => version !== ""), all);
   const { fault, since, before } = verdict;
+  const was = (side: Side | null) => side && { press: side.press, paint: side.paint, shift: side.shift, failed: side.failed / side.views };
 
   /** The names of one kind, those that weigh most first. `value`: what the figure is for them. */
   const named = (name: string, value: string, order = "n DESC", which = "1") => query<Named>(`SELECT LogAttributes['${name}'] AS name, countIf(${which}) AS n, ${three(value)} AS value, argMin(Version, Timestamp) AS version FROM (${views}) WHERE name != '' GROUP BY name HAVING n > 0 ORDER BY ${order} LIMIT ${MOST_ROWS}`, { params });
@@ -128,7 +129,9 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
   };
   return {
     service, page, ...figuresOf(all, verdict), since,
-    before: since && before && { press: before.press, paint: before.paint, shift: before.shift, failed: before.failed / before.views },
+    before: since && was(before),
+    /** The release that is judged, when it came and how the one before it did, whether it brought what is wrong or not. */
+    release: verdict.now.version !== "" && before ? { version: verdict.now.version, at: verdict.now.at, ...was(verdict.now)!, before: was(before)! } : null,
     start: times[0] ?? scope.from, step: scope.bucket * 1000,
     series: { views: lined(series, (row) => row.views, 0), failed: lined(series, (row) => row.failed, 0), press: line((row) => row.press), paint: line((row) => row.paint), shift: line((row) => row.shift) },
     releases: releases.filter(({ at }) => at > scope.from + scope.bucket * 1000),

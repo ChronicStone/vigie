@@ -79,7 +79,7 @@ describe.skipIf(!CH)("the pages of a site", () => {
 
   test("one page says what got worse, with what, since when, and what it was before", async () => {
     const page = await one("/products/:slug");
-    expect(page).toMatchObject({ views: 120, press: 400, fault: "press", since: { version: "2" }, before: { press: 100 } });
+    expect(page).toMatchObject({ views: 120, press: 400, fault: "press", since: { version: "2" }, before: { press: 100 }, release: { version: "2", press: 400, before: { press: 100 } } });
     expect(page.clicks).toEqual([{ name: 'button "Add to basket"', n: 45, value: 400, share: 1, since: null }]);
     expect(page.scripts.map(({ name, since }) => [name, since])).toEqual([["/assets/price-widget.js run", "2"], ["/assets/app.js run", null]]);
     expect(page.issues).toMatchObject([{ title: "Hydration, <Price>", n: 1 }]);

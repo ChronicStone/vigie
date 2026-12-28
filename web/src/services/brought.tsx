@@ -10,10 +10,10 @@ export type Did = { version: string; at: number; did: (readonly [name: string, v
 export const namesOf = (release: Did | null) => release?.did.map(([name]) => name) ?? [];
 
 /** The release that brought it, or changed it: its name, since when, and what moved. `waiting`: the lines it had last time. */
-export function Brought({ span, of, waiting }: { /** Left out in a rail. */ span?: 6 | 12; /** null: no release did it. Left out while it is on its way. */ of: Did | null | undefined; waiting: readonly string[] }) {
-  if (of === undefined) return waiting.length > 0 && <Block span={span} kind="release" title={<Hole w={168} />} actions={<Hole w={104} as="control" />}><Pairs waiting={waiting} /></Block>;
+export function Brought({ span, fills, of, waiting }: { /** It ends its column: its lines share the room there is. */ fills?: boolean; /** Left out in a rail. */ span?: 6 | 12; /** null: no release did it. Left out while it is on its way. */ of: Did | null | undefined; waiting: readonly string[] }) {
+  if (of === undefined) return waiting.length > 0 && <Block span={span} fills={fills} kind="release" title={<Hole w={168} />} actions={<Hole w={104} as="control" />}><Pairs waiting={waiting} /></Block>;
   return of && (
-    <Block span={span} kind="release" title={<Ident as="text">{shortRelease(of.version)}</Ident>} meta={`live since ${when(of.at)}`} actions={<ButtonLink render={<Go {...toOf({ is: "release", name: of.version })} />}>Open release</ButtonLink>}>
+    <Block span={span} fills={fills} kind="release" title={<Ident as="text">{shortRelease(of.version)}</Ident>} meta={`live since ${when(of.at)}`} actions={<ButtonLink render={<Go {...toOf({ is: "release", name: of.version })} />}>Open release</ButtonLink>}>
       <Pairs rows={of.did.map(([name, value, isBad]) => [name, <Amount key={name} bad={isBad}>{value}</Amount>] as const)} />
     </Block>
   );
