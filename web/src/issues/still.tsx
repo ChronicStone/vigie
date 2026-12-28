@@ -1,5 +1,4 @@
 import type { Shared } from "@server/api/snapshot-pages.ts";
-import { at } from "@web/lib/say.ts";
 import { Block, Feed, Figures, Hole, ObjectHeader, Parts, Sheet, toCome, usePlan } from "../kit/index.ts";
 import { Common, Moments, type Of as IssueOf, Place } from "./blocks.tsx";
 import { factsOf, stateOf } from "./facts.tsx";
@@ -9,10 +8,11 @@ import { FIRST, planOf } from "./plan.ts";
 
 /** The page of an issue as it was: what it says, without what can be done. Without its content it waits. */
 export function StillIssue({ content: { issue, occurrence } = {}, period }: { content?: Partial<Extract<Shared, { kind: "issue" }>["content"]>; period: readonly [from: number, to: number] }) {
-  // "5 min ago" would go on counting: a copy says the hour.
-  const figures = issue && factsOf(issue).map((fact) => (fact.id === "last" && issue.seen ? { ...fact, value: at(issue.seen.last, "full") } : fact));
+  // Since when and until when are on its timeline.
+  const figures = issue && factsOf({ ...issue, seen: undefined });
+  const moments = issue && [...(issue.seen && issue.seen.last > issue.seen.first ? [{ at: issue.seen.last, kind: "error" as const, says: "Last error" }] : []), ...issue.timeline].toSorted((a, b) => b.at - a.at);
   const state = issue && stateOf(issue);
-  const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures), session: null }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, { ...FIRST, told: TOLD, kind: "queue" as const });
+  const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures), session: null }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, AT_FIRST);
   const of: IssueOf = issue ? { issue } : { plan };
   const kind = issue?.kind ?? plan.kind;
   return (
@@ -27,9 +27,10 @@ export function StillIssue({ content: { issue, occurrence } = {}, period }: { co
         </Parts>
         <Parts span={4}>
           <Common {...of} />
-          {issue ? issue.timeline.length > 0 && <Block kind="clock" title="Timeline"><Moments of={issue.timeline.slice(0, 20)} hot={issue.state !== null} /></Block> : <Block kind="clock" title="Timeline"><Feed waiting={plan.moments} /></Block>}
+          {issue ? moments!.length > 0 && <Block kind="clock" title="Timeline"><Moments of={moments!.slice(0, 20)} hot={issue.state !== null} /></Block> : <Block kind="clock" title="Timeline"><Feed waiting={plan.moments} /></Block>}
         </Parts>
       </Sheet>
     </>
   );
 }
+const AT_FIRST = { ...FIRST, figures: FIRST.figures.filter(({ id }) => id !== "first" && id !== "last"), told: TOLD, kind: "queue" as const };

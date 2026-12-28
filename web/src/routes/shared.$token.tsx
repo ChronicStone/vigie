@@ -31,7 +31,7 @@ function SharedPage() {
   return (
     <Kit theme={theme}>
       <div className={css.page}>
-        <Lamp title={data ? `As it was on ${on(data.at)}` : <Hole w={280} as="figure" />}>{data ? <>{data.live && <b>{`Shared by ${data.live.by}`}</b>}<span>{`Ends ${on(data.ends)}`}</span></> : <Hole w={210} />}</Lamp>
+        <Lamp title={data ? `As it was on ${on(data.at)}` : <Hole w={240} as="figure" />}>{data ? <>{data.live && <b>{`Shared by ${data.live.by}`}</b>}<span>{`Ends ${on(data.ends)}`}</span></> : <Hole w={210} />}</Lamp>
         <main className={css.body}>
           {data ? <Frozen page={data.page} title={data.title} span={[data.from, data.to]} /> : <Frozen />}
         </main>

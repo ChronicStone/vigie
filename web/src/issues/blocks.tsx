@@ -143,7 +143,7 @@ export function Moments({ of, hot }: { of: IssuePage["timeline"]; /** It fails n
   return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} tone={one.who ? "act" : one.kind === "error" && hot ? "bad" : undefined}>{momentOf(one, cells, hot)}</FeedItem>)}</Feed>;
 }
 function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], cells: (n: number) => number, hot: boolean): ReactNode {
-  if (errors) return <span className={css.counted}><Read>{says}</Read><Squares of={Array<"bad" | "good">(cells(errors)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
+  if (errors) return <span className={css.counted}><span><Read>{says}</Read></span><Squares of={Array<"bad" | "good">(cells(errors)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
   if (!who) return <Read>{says}</Read>;
   return <><b>{who}</b> {note && says === "Commented" ? note : <>{did(says)}{note && `: ${note}`}</>}</>;
 }
