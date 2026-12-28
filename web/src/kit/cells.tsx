@@ -66,7 +66,7 @@ export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: u
   return (
     <div ref={place} data-piece="hour-map" className={css.map} aria-hidden={waiting !== undefined || undefined}>
       <p aria-hidden="true">{NAMED.map((hour) => <span key={hour} style={{ left: left(hour) }}>{clockOf(hour)}</span>)}</p>
-      <ol aria-hidden="true">{all.map(({ name }, i) => <li key={i} style={{ height: high }}>{name || <Hole w={40} />}</li>)}</ol>
+      <ol aria-hidden="true">{all.map(({ name }, i) => <li key={i}>{name || <Hole w={40} />}</li>)}</ol>
       <div ref={plot} className={css.plot} role={days && "img"} aria-label={days && (busiest ? `Busiest ${busiest.at}: ${count(busiest.n)}` : "Nothing")} onPointerMove={days && point} onPointerLeave={() => setOn(null)}>
         <svg width={width} height={all.length * high - 4} data-comes="up" aria-hidden="true">{(Object.keys(paths) as (keyof typeof paths)[]).map((is) => paths[is] && <path key={is} data-is={is} d={paths[is]} />)}</svg>
         {read && <div className={css.tip} data-after={on.hour > 11 || undefined} style={{ left: left(on.hour), top: on.day * high }} aria-hidden="true"><b>{all[on.day]!.name}, {clockOf(on.hour)}</b>{read.n ? count(read.n) : "Nothing"}{read.refused > 0 && `, ${count(read.refused)} refused`}{read.bad > 0 && `, ${count(read.bad)} failed`}</div>}
