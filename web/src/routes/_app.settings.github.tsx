@@ -15,9 +15,9 @@ import { date, inWords, seen } from "../settings/words.ts";
 const search = z.object({ /** What went wrong on the way back from GitHub. */ problem: z.string().max(300).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/settings/github")({ validateSearch: search, component: GithubPage });
 
-/** What the page has of the way to GitHub, and how high its last comment is. */
-const planOf = ({ connected, lost, code }: Github) => ({ connected: Boolean(connected), lost: Boolean(lost), blocks: Boolean(connected?.verdict), code: Boolean(code), last: Boolean(connected?.last), said: connected?.last?.says ? shapeOf(partsOf(connected.last.says)) : [] as Shape });
-type Plan = ReturnType<typeof planOf>;
+/** What the page has of the way to GitHub, and how high its last comment is. Written out: a type taken from the function would keep it, and the reader of comments, in the file of every page. */
+interface Plan { connected: boolean; lost: boolean; blocks: boolean; code: boolean; last: boolean; said: Shape }
+const planOf = ({ connected, lost, code }: Github): Plan => ({ connected: Boolean(connected), lost: Boolean(lost), blocks: Boolean(connected?.verdict), code: Boolean(code), last: Boolean(connected?.last), said: connected?.last?.says ? shapeOf(partsOf(connected.last.says)) : [] });
 type Opened = "back" | "start" | "lost" | "repository" | "code";
 
 function GithubPage() {
