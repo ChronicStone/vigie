@@ -6,10 +6,11 @@ import { assigneesFn } from "@web/fns/issues.ts";
 import { declareIncidentFn, postStatusUpdateFn } from "@web/fns/reliability.ts";
 import { errorText, useAct, useFn } from "@web/lib/api.ts";
 import { num } from "@web/lib/format.ts";
+import { times } from "@web/lib/say.ts";
 import { customerTo } from "../customers/words.ts";
 import { RunButton } from "../shell/act.tsx";
 import { issueTo, providerTo, queueTo, runTo, traceTo } from "../jobs/links.ts";
-import { Beats, Block, Button, ButtonLink, Chart, ChartGroup, Checkbox, type Columns, columnsOf, Dialog, Empty, Feed, FeedItem, Field, type Figure, type FigureToCome, Hole, IconButton, Ident, type Kind, Menu, MenuItem, MenuLine, Meter, Read, Segmented, Select, Table, usePlan } from "../kit/index.ts";
+import { Beats, Block, Button, ButtonLink, Chart, ChartGroup, Checkbox, type Columns, columnsOf, Dialog, Empty, Feed, FeedItem, Field, type Figure, type FigureToCome, Hole, IconButton, Ident, type Kind, Menu, MenuItem, MenuLine, Meter, MiniBars, Read, Segmented, Select, type Span, Table, usePlan } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
@@ -79,7 +80,7 @@ export interface IncidentPlan {
   /** It fired before. */
   before: boolean;
 }
-const FIRST: IncidentPlan = { kind: "alert", figures: ["Now", "Customers hit", "Customers told"].map((label) => ({ id: label, label, note: true })), owner: false, acts: 1, cause: { kind: "alert", title: "", as: "line", rows: 0, acts: 0, said: 0 }, past: null, errors: false, hit: null, told: 4, isLong: false, before: true };
+const FIRST: IncidentPlan = { kind: "alert", figures: [["now", "Now"], ["hit", "Customers hit"], ["since", "Since"], ["before", "Fired before"], ["told", "Customers told"]].map(([id, label]) => ({ id: id!, label: label!, note: true })), owner: false, acts: 1, cause: { kind: "chart", title: "", as: "line", rows: 0, acts: 0, said: 0 }, past: null, errors: false, hit: null, told: 4, isLong: false, before: true };
 const FEW = 9;
 const PAGE = "an incident";
 /** `of`: where it stands. Its page and the rail beside the list are not opened on the same one. */
@@ -95,18 +96,21 @@ function planOf(incident: IncidentPage): IncidentPlan {
 const cut = (text: string) => { const at = text.lastIndexOf(" "); return at < 0 ? { value: text } : { value: text.slice(0, at), unit: text.slice(at + 1) }; };
 /** The measure, how many it hits, its worst, and what customers know. */
 export function figuresOf(incident: IncidentPage): Figure[] {
-  const { value, top, line, under, unit, measure, affected, behind, page, to } = incident;
+  const { value, top, line, under, unit, measure, affected, behind, page, from, to, now: today, before, happened } = incident;
   const ongoing = to === null;
   const limit = line === null ? undefined : `fires ${under ? "under" : "over"} ${shown(line, unit)}`;
   const now = ongoing ? value : top;
   const worst = ongoing && top !== null && value !== null && Math.abs(top - value) > Math.abs(value) * 0.05;
   const queue = behind?.queue;
   const isDepth = measure === "Waiting";
+  const told = happened.find(({ what }) => what === "told")?.says;
   return [
     ...(now === null ? [] : [{ id: "now", label: ongoing ? measure : under ? "Lowest" : "Highest", ...cut(shown(now, unit)), note: limit, ...(ongoing && { tone: "bad" as const }) }]),
     ...(queue && isDepth ? [{ id: "oldest", label: "Oldest", ...cut(shown(queue.oldest / 1000, "s")) }] : []),
     ...(affected && !(affected.kind === "runs" && isDepth) ? [{ id: "hit", label: { runs: `${upper(queue?.noun || "runs")} waiting`, customers: "Customers hit", requests: "Slow requests" }[affected.kind], value: num(affected.total) }] : []),
     ...(worst ? [{ id: "top", label: under ? "Lowest" : "Highest", ...cut(shown(top, unit)) }] : []),
+    ...(ongoing ? [{ id: "since", label: "Since", value: dayOf(from) === dayOf(today) ? hourOf(from) : dayOf(from), note: told ? `${told.split(", ").length} told` : "nobody told" }] : []),
+    { id: "before", label: "Fired before", ...(before.length ? { ...cut(times(before.length, "time")), note: `last ${dayOf(before.at(-1)!.from)}` } : { value: "Never" }) },
     ...(!ongoing && !page.said ? [] : [{ id: "told", label: "Customers told", value: page.said ? "Yes" : "No", note: page.said ? `at ${hourOf(page.said.at)}` : !page.isPublic ? "status page is private" : page.overall === "operational" ? "status page is green" : undefined }]),
   ];
 }
@@ -114,11 +118,11 @@ const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const hasCourse = ({ chart }: IncidentPage) => chart.values.some((value) => value !== null);
 function causeOf(incident: IncidentPage): IncidentPlan["cause"] {
-  const { behind, kind, measure } = incident;
+  const { behind, measure } = incident;
   const blocker = behind?.queue.blocker;
   if (behind?.worker && blocker) return { kind: "worker", title: "Cause", as: "beats", rows: behind.worker.rows.length, acts: blocker.run ? 2 : 1, said: blocker.name.length };
   if (behind?.provider && blocker) return { kind: "provider", title: "Cause", as: "bars", rows: 0, acts: 1, said: `${behind.provider.name}, ${blocker.why}`.length };
-  return hasCourse(incident) ? { kind, title: measure, as: "line", rows: 0, acts: 0, said: 0 } : null;
+  return hasCourse(incident) ? { kind: "chart", title: measure, as: "line", rows: 0, acts: 0, said: 0 } : null;
 }
 
 /** How wide a letter is, more or less: on a phone a header whose words are long takes a second line. */
@@ -158,19 +162,19 @@ export function Cause({ incident, plan }: { incident?: IncidentPage; plan: Incid
       </Block>
     );
   }
-  const { measure, kind, to, from } = incident;
+  const { measure, to, from } = incident;
   if (!hasCourse(incident)) return null;
-  return <Block kind={kind} tone={to === null ? "bad" : undefined} title={measure} meta={to === null ? undefined : `${hourOf(from)} to ${hourOf(to)}`}><Course incident={incident} height={200} /></Block>;
+  return <Block kind="chart" title={measure} meta={to === null ? undefined : `${hourOf(from)} to ${hourOf(to)}`}><Course incident={incident} height={200} /></Block>;
 }
 
 /** The value from an hour before it fired to half an hour after it stopped, against its line. */
 export function Course({ incident, height }: { incident: IncidentPage; height: number }) {
-  const { chart, line, unit, measure, to } = incident;
+  const { chart, line, unit, measure, from, to } = incident;
   if (!hasCourse(incident)) return null;
   const end = chart.start + chart.values.length * chart.step;
   return (
       <ChartGroup period={[chart.start, end]} now={to === null ? end : undefined}>
-        <Chart title={measure} quiet kind="line" start={chart.start} step={chart.step} height={height} format={(one) => shown(one, unit)} max={topOf(unit, Math.max(line ?? 0, ...chart.values.map((one) => one ?? 0)))} series={[{ id: "value", label: measure, tone: to === null ? "bad" : 1, values: chart.values, fill: true }]} limit={line === null ? undefined : { value: line, label: "" }} />
+        <Chart title={measure} quiet kind="line" start={chart.start} step={chart.step} height={height} format={(one) => shown(one, unit)} max={topOf(unit, Math.max(line ?? 0, ...chart.values.map((one) => one ?? 0)))} series={[{ id: "value", label: measure, tone: 1, values: chart.values, fill: true }]} wrong={[[from, to ?? end]]} limit={line === null ? undefined : { value: line, label: "" }} />
       </ChartGroup>
   );
 }
@@ -178,13 +182,14 @@ export function Course({ incident, height }: { incident: IncidentPage; height: n
 type Fault = IncidentPage["errors"][number];
 const fault = columnsOf<Fault>();
 const FAULTS: Columns<Fault> = [
-  fault.accessor("title", { header: "Error", meta: { width: "minmax(0, 1fr)" } }),
+  fault.accessor("title", { header: "Error", meta: { width: "minmax(0, 1fr)", waits: "name" } }),
+  fault.accessor((one) => one.bars.join(), { id: "bars", header: "When", enableSorting: false, cell: ({ row: { original } }) => <MiniBars values={original.bars} bad />, meta: { width: "176px", phone: false, roomy: true, waits: "bar" } }),
   fault.accessor("n", { header: "Times", cell: (cell) => num(cell.getValue()), meta: { width: "80px", align: "end" } }),
   fault.accessor("last", { header: "Last", cell: (cell) => hourOf(cell.getValue()), meta: { width: "80px", align: "end" } }),
 ];
-export function Errors({ errors }: { /** Undefined while it waits. */ errors: Fault[] | undefined }) {
+export function Errors({ errors, span }: { /** Undefined while it waits. */ errors: Fault[] | undefined; span?: Span }) {
   const go = useGo();
-  return <Block kind="issue" title="Errors" meta={errors?.length}><Table fit label="Errors behind it" columns={FAULTS} rows={errors} rowId={(one) => one.fp} onOpen={(fp) => go(issueTo(fp))} empty="" /></Block>;
+  return <Block span={span} kind="issue" title="Errors" meta={errors?.length}><Table fit label="Errors behind it" columns={FAULTS} rows={errors} rowId={(one) => one.fp} onOpen={(fp) => go(issueTo(fp))} empty="" /></Block>;
 }
 
 type Past = NonNullable<IncidentPage["past"]>["rows"][number];
@@ -237,7 +242,8 @@ function hitSaid({ kind }: Affected, behind: IncidentPage["behind"]): { kind: Ki
   return kind === "customers" ? { kind: "person", title: "Customers hit" } : { kind: "clock", title: "Slowest requests" };
 }
 /** Who it hits: what waits, customers whose work failed, or the slowest answers. */
-export function Hit({ incident, plan: { of, ...said } }: { incident?: IncidentPage; plan: NonNullable<IncidentPlan["hit"]> }) {
+export function Hit({ incident, plan: { of, ...named }, span }: { incident?: IncidentPage; plan: NonNullable<IncidentPlan["hit"]>; span?: Span }) {
+  const said = { ...named, span };
   const go = useGo();
   const { affected, now = 0 } = incident ?? {};
   const table = { fit: true, label: said.title, most: 50, rowId: (one: { id: string }) => one.id, empty: "" } as const;
@@ -254,11 +260,11 @@ export function Hit({ incident, plan: { of, ...said } }: { incident?: IncidentPa
 }
 
 const ICON: Record<Happened["what"], Kind> = { began: "alert", ended: "clock", told: "message", public: "message", work: "person", release: "release", cause: "worker" };
-export function TimelineWait({ plan: { told, isLong }, of = PAGE }: { plan: IncidentPlan; of?: string }) {
-  return <Block kind="clock" title="Timeline" actions={isLong && <Hole w={40} as="control" />} ruled footer={<div className={css.tried}><span><Hole w="100%" as="control" /></span><Hole w={48} as="control" /></div>}><Feed label={of} waiting={told} /></Block>;
+export function TimelineWait({ plan: { told, isLong }, of = PAGE, span }: { plan: IncidentPlan; of?: string; span?: Span }) {
+  return <Block span={span} kind="clock" title="Timeline" actions={isLong && <Hole w={40} as="control" />} ruled footer={<div className={css.tried}><span><Hole w="100%" as="control" /></span><Hole w={48} as="control" /></div>}><Feed label={of} waiting={told} /></Block>;
 }
 /** What happened and what people tried, the newest first. */
-export function Timeline({ incident, acts, of = PAGE }: { incident: IncidentPage; acts: Acts; of?: string }) {
+export function Timeline({ incident, acts, of = PAGE, span }: { incident: IncidentPage; acts: Acts; of?: string; span?: Span }) {
   const { happened, line, under, unit, measure, value, to, now, affected, behind } = incident;
   const [text, setText] = useState("");
   const [all, setAll] = useState(false);
@@ -278,6 +284,7 @@ export function Timeline({ incident, acts, of = PAGE }: { incident: IncidentPage
   };
   return (
     <Block
+      span={span}
       kind="clock"
       title="Timeline"
       actions={happened.length > FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}
@@ -285,7 +292,7 @@ export function Timeline({ incident, acts, of = PAGE }: { incident: IncidentPage
       footer={<div className={css.tried}><span><Field label="What did you try?" hideLabel placeholder={to === null ? "What did you try?" : "What was it?"} value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} onEnter={add} /></span><Button working={acts.working} onClick={add}>Add</Button></div>}
     >
       <Feed label={of}>
-        {to === null && value !== null && <FeedItem at="Now" kind="alert" bad>{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
+        {to === null && value !== null && <FeedItem at="Now" kind="alert" bad>{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : limit ? `Still ${under ? "under" : "over"}${limit}` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
         {(all ? happened : happened.slice(0, FEW)).map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.what === "work" || one.what === "public" ? one.who : undefined} kind={ICON[one.what]} bad={to === null && (one.what === "began" || one.what === "cause")}>{say(one)}</FeedItem>)}
       </Feed>
     </Block>
@@ -326,5 +333,5 @@ export function Write({ incident: { id, alert, name, page, to }, onClose }: { in
   );
 }
 
-export const incidentTag = ({ from, to, now }: Pick<IncidentPage, "from" | "to" | "now">) => (to === null ? `Ongoing, ${lasts(now - from)}` : `Lasted ${lasts(to - from)}`);
+export const incidentTag = ({ from, to, now }: Pick<IncidentPage, "from" | "to" | "now">) => (to === null ? `Firing ${lasts(now - from)}` : `Lasted ${lasts(to - from)}`);
 export const NoIncident = () => <Empty kind="alert" action={<ButtonLink render={<Go to="/alerts" />}>Alerts</ButtonLink>}>Nothing fired in 30 days</Empty>;

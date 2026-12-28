@@ -36,7 +36,7 @@ function Waiting() {
 /** Under its figures: the same blocks at the same places, waiting or there. */
 function Around({ plan, incident, acts }: { plan: IncidentPlan; incident?: IncidentPage; acts?: ReturnType<typeof useIncidentActs> }) {
   return (
-    <Split label="Timeline" rail={<>{incident && acts ? <Timeline incident={incident} acts={acts} /> : <TimelineWait plan={plan} />}<FiredBefore caught={incident?.before} some={plan.before} /></>}>
+    <Split label="Timeline" rail={<>{incident && acts ? <Timeline incident={incident} acts={acts} /> : <TimelineWait plan={plan} />}{plan.before && <FiredBefore caught={incident?.before} />}</>}>
       <Sheet>
         <Cause incident={incident} plan={plan} />
         {plan.past && <PastLimit incident={incident} plan={plan.past} />}

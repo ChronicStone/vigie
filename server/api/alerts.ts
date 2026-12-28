@@ -43,10 +43,19 @@ export type AlertDb = { id: string; project_id: string; name: string; rule: stri
 export type IncidentDb = { id: number; alert_id: string; started: number; ended: number | null; peak: number | null; headline: string | null; notified: number; owner: string | null };
 type ActDb = { id: number; incident_id: number; at: number; actor: string; action: string; note: string | null };
 
+const defined = () => definitionsOf(projectHere() ?? DEFAULT_PROJECT);
 /** What an alert is about: the shape of its icon, the thing it watches, and which of its measures. */
 function asked(ask: Parameters<typeof aboutAsked>[0]) {
-  const { flows, signals } = definitionsOf(projectHere() ?? DEFAULT_PROJECT).manifest;
+  const { flows, signals } = defined().manifest;
   return aboutAsked(ask, (from) => followed().find(({ id }) => id === from)?.title ?? flows[from]?.title ?? signals[from]?.title);
+}
+
+/** "Orders paid": all of what has a name is counted by its name. A part of it is not all of them. */
+function countOf({ from, where, measure = "count", dividedBy, minus }: AskJson): string | undefined {
+  if (measure !== "count" || where?.length || dividedBy || minus) return undefined;
+  const { app: { jobs, routes }, manifest: { signals } } = defined();
+  const [sort, name] = [from.slice(0, from.indexOf(":")), from.slice(from.indexOf(":") + 1)];
+  return signals[from]?.title ?? (sort === "job" ? jobs[name] : sort === "route" ? routes[name] : undefined)?.label;
 }
 
 export type AlertKind = Drawn | "issue" | "clock" | "worker";
@@ -86,7 +95,7 @@ export function subjectOf(when: AlertWhen): { kind: AlertKind; watches: string; 
     case "address":
       return { kind: "browser", watches: hostOf(when.url), mono: true, measure: "No good answer" };
     case "question":
-      return { ...asked(when.ask), measure: measuredBy(when.ask) };
+      return { ...asked(when.ask), measure: countOf(when.ask) ?? measuredBy(when.ask) };
     case "budget":
       return { ...asked(when.ask), measure: "Budget used" };
     case "late":

@@ -6,7 +6,7 @@ import { titleOver } from "../../web/src/alerts/words.ts";
 const HOUR = 3_600_000;
 const now = new Date(2026, 11, 27, 20, 30).getTime();
 let id = 1;
-const fired = (alert: string, from: number, to: number | null, more: Partial<IncidentRow> = {}): IncidentRow => ({ id: id++, alert, name: alert, kind: "queue", watches: "bank.ingest", mono: true, measure: "Runs", unit: "", from, to, top: null, right: false, owner: null, did: "", who: "", ...more });
+const fired = (alert: string, from: number, to: number | null, more: Partial<IncidentRow> = {}): IncidentRow => ({ id: id++, alert, name: alert, kind: "queue", watches: "bank.ingest", mono: true, measure: "Runs", unit: "", value: null, line: null, under: false, from, to, top: null, right: false, owner: null, did: "", who: "", ...more });
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
 
 describe("one line for each alert", () => {

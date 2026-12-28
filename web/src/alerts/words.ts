@@ -20,7 +20,8 @@ export function shown(value: number, unit: string): string {
     case "MB":
       return value < 1024 ? `${Math.round(value)} MB` : `${short(value / 1024)} GB`;
     default:
-      return unit ? `${compact(value)} ${unit}` : compact(value);
+      // "742% of its budget" has no room before its sign.
+      return unit ? `${compact(value)}${unit.startsWith("%") ? "" : " "}${unit}` : compact(value);
   }
 }
 

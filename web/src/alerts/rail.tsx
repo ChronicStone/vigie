@@ -96,7 +96,7 @@ function Drawn({ alert }: { alert: AlertPage }) {
   const say = (value: number) => figure(value, unit);
   return (
     <ChartGroup period={[of.start, end]} now={end}>
-      <Chart title={alert.measure} quiet kind="line" combine="max" start={of.start} step={of.step} height={CHART} format={say} formatTick={say} series={[{ id: "value", label: alert.measure, tone: open ? "bad" : 1, values: of.values, fill: true }]} limit={line === null ? undefined : { value: line, label: "" }} wrong={open ? undefined : past(alert.caught).map(({ from, to }) => [from, to ?? end] as const)} />
+      <Chart title={alert.measure} quiet kind="line" combine="max" start={of.start} step={of.step} height={CHART} format={say} formatTick={say} series={[{ id: "value", label: alert.measure, tone: 1, values: of.values, fill: true }]} limit={line === null ? undefined : { value: line, label: "" }} wrong={alert.caught.map(({ from, to }) => [from, to ?? end] as const)} />
     </ChartGroup>
   );
 }

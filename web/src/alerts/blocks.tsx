@@ -14,11 +14,11 @@ const BEFORE: Columns<Caught> = [
   row.accessor((one) => (one.to ?? 0) - one.from, { id: "lasted", header: "Lasted", cell: (cell) => lasts(cell.getValue()), meta: { width: "100px", align: "end", phone: false } }),
 ];
 
-export function FiredBefore({ caught, some = true }: { /** Undefined while it waits. */ caught: readonly Caught[] | undefined; /** There were some, last time. */ some?: boolean }) {
+export function FiredBefore({ caught }: { /** Undefined while it waits. */ caught: readonly Caught[] | undefined }) {
   const go = useGo();
   return (
-    <Block kind="clock" title="Fired before" meta={caught && (caught.length || "never")}>
-      {(caught ? caught.length > 0 : some) && <Table fit bare label="Fired before" columns={BEFORE} rows={caught?.toReversed()} most={8} rowId={(one) => String(one.id)} onOpen={(id) => go(`/alerts/incidents/${id}`)} empty="" />}
+    <Block kind="clock" title="Fired before" meta={caught?.length}>
+      <Table fit bare label="Fired before" columns={BEFORE} rows={caught?.toReversed()} most={8} rowId={(one) => String(one.id)} onOpen={(id) => go(`/alerts/incidents/${id}`)} empty="" />
     </Block>
   );
 }

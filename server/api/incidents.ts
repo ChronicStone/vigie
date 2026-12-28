@@ -24,16 +24,16 @@ const DAY = 86_400_000;
 const KEPT = 30;
 const MOST = 2000;
 
-type Named = Pick<AlertDb, "id" | "name" | "rule">;
-const aboutAlert = ({ id, name, rule: text }: Named) => {
+type Named = Pick<AlertDb, "id" | "name" | "rule" | "value">;
+const aboutAlert = ({ id, name, rule: text, value }: Named) => {
   const rule = JSON.parse(text) as AlertRule;
   const { kind, watches, measure, mono } = subjectOf(rule.when);
-  return { alert: id, name, kind, watches, mono, measure, unit: rule.unit ?? "" };
+  return { alert: id, name, kind, watches, mono, measure, unit: rule.unit ?? "", /** What it measures now. */ value, line: rule.below ?? rule.above ?? null, under: rule.below !== undefined };
 };
 
 /** Every time something fired in the last thirty days, the newest first, with what was done. */
 export function incidentList(now = Date.now()) {
-  const alerts = new Map(readable().query<Named, []>("SELECT id, name, rule FROM alerts").all().map((one) => [one.id, aboutAlert(one)]));
+  const alerts = new Map(readable().query<Named, []>("SELECT id, name, rule, value FROM alerts").all().map((one) => [one.id, aboutAlert(one)]));
   return [...caughtSince(now - KEPT * DAY)]
     .flatMap(([id, fired]) => { const about = alerts.get(id); return about ? fired.map((one) => ({ ...one, ...about })) : []; })
     .toSorted((a, b) => Number(b.to === null) - Number(a.to === null) || b.from - a.from)
@@ -86,7 +86,7 @@ export async function incidentPage({ id }: { id: number }, now = Date.now()) {
     ...(to ? [{ at: to, what: "ended", says: "" } satisfies Happened] : []),
   ];
   return {
-    ...aboutAlert(alert), id, from, to, now, top: incident.peak, value: to ? null : alert.value, line: rule.below ?? rule.above ?? null, under: rule.below !== undefined, owner: incident.owner, team: teamOf(rule.when),
+    ...aboutAlert(alert), id, from, to, now, top: incident.peak, value: to ? null : alert.value, owner: incident.owner, team: teamOf(rule.when),
     /** A verdict is about the last time it fired. */
     last: all.at(-1)?.id === id, right: self.right, quietUntil: (alert.quiet_until ?? 0) > now ? alert.quiet_until : null,
     chart, behind, errors, affected, past: past && { ...past, rows: past.rows.slice(0, ROWS).map((row) => named(row, past.of)) }, page,
@@ -131,16 +131,16 @@ function workOf(when: AlertWhen): { sql: string; params: Record<string, string> 
   }
 }
 
-const FEW = 6;
+const [FEW, BARS] = [6, 24];
 /** The errors in that work while it fired, the most frequent first. An alert on time has none to show. */
 async function errorsBehind(when: AlertWhen, env: string, from: number, to: number) {
   const work = when.source === "route-p95" ? null : workOf(when);
   if (!work) return [];
-  const rows = await query<{ fp: string; name: string; message: string; n: number; last: number }>(
-    `SELECT ${issueSql(env)} AS fp, any(LogAttributes['error.name']) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
-    { params: { ...work.params, env, from: dt(from), to: dt(to) } },
+  const rows = await query<{ fp: string; name: string; message: string; n: number; last: number; slots: [slots: number[], times: number[]] }>(
+    `SELECT ${issueSql(env)} AS fp, any(LogAttributes['error.name']) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, sumMap([toUInt8(least(${BARS - 1}, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64})))], [toUInt32(1)]) AS slots FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
+    { params: { ...work.params, env, from: dt(from), to: dt(to), start: from, step: Math.max(1, Math.ceil((to - from) / BARS)) } },
   );
-  return rows.map(({ name, message, ...row }) => ({ ...row, title: titleOf({ name, message }) }));
+  return rows.map(({ name, message, slots: [slots, times], ...row }) => ({ ...row, /** How often, from the start of what is looked at to its end. */ bars: Array.from({ length: BARS }, (_, i) => Number(times[slots.indexOf(i)] ?? 0)), title: titleOf({ name, message }) }));
 }
 
 const ROWS = 200;

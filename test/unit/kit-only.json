@@ -139,7 +139,6 @@
  },
  "patch": {
   "fns/boards.ts": 1,
-  "routes/_app.alerts.incidents.index.tsx": 1,
   "routes/_app.alerts.triggers.$id.tsx": 2,
   "routes/_app.alerts.triggers.connect.tsx": 1,
   "routes/_app.alerts.triggers.index.tsx": 1,
