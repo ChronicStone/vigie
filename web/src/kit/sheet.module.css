@@ -81,6 +81,7 @@
 /* ---- Two columns, each with its blocks ---- */
 .split { position: relative; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
+.split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
 .column { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 /* The room between the two is what is dragged. */
 .handle { position: absolute; inset-block: 0; right: var(--rail, var(--k-rail)); z-index: 4; width: var(--k-between); outline: 0; cursor: col-resize; touch-action: none; }

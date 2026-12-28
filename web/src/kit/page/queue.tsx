@@ -15,6 +15,21 @@ const COLUMNS: Columns<Mail> = [
   mail.accessor("next", { header: "Next try", cell: (cell) => `in ${cell.getValue()} s`, meta: { width: "110px", align: "end", phone: false } }),
   mail.accessor("waited", { header: "Waiting", cell: (cell) => `${cell.getValue().toFixed(1)} min`, meta: { width: "110px", align: "end" } }),
 ];
+const waits = columnsOf<{ id: string; waiting: number }>();
+const QUEUES = ["order.confirm.email", "invoice.send", "parcel.label", "stock.sync"].map((id, i) => ({ id, waiting: [212, 14, 3, 0][i]! }));
+const NARROW: Columns<(typeof QUEUES)[number]> = [waits.accessor("id", { header: "Queue", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(0, 1fr)" } }), waits.accessor("waiting", { header: "Waiting", meta: { width: "90px", align: "end" } })];
+/** A list that chooses what is read beside it. */
+export function Led() {
+  const [chosen, choose] = useState<string>();
+  const read = chosen ?? QUEUES[0]!.id;
+  return (
+    <div className={css.split}>
+      <Split label="Queues" open={chosen !== undefined} lead={<Block list title="Queues"><Table label="Queues" columns={NARROW} rows={QUEUES} rowId={({ id }) => id} selected={read} onSelect={choose} empty="No queue" /></Block>}>
+        <Block kind="queue" title={read} actions={chosen && <Button onClick={() => choose(undefined)}>Close</Button>}><Measure value={QUEUES.find(({ id }) => id === read)!.waiting} label="waiting" /></Block>
+      </Split>
+    </div>
+  );
+}
 const upTo = (values: readonly (number | null)[], share: number) => tail(values, 2, 48).map((value, i) => (i < 48 * share ? value : 0));
 const FIGURES: Figure[] = [
   { id: "waiting", label: "Waiting", value: "212", note: "+7.6 a minute", tone: "bad", trend: tail(DATA.refusedMails, 1.2, 48) },
