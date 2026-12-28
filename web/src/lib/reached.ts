@@ -19,8 +19,9 @@ export function daysOf(passed: readonly number[], { start, step }: Clock): numbe
   return narrowed([...days.values()], 31);
 }
 export const endsOf = ({ passed }: { passed: readonly number[] }, { start, step }: Clock): readonly [string, string] => {
-  const long = passed.length * step;
-  return [long < 2 * DAY ? say.clock(start) : say.day(start), long < 2 * DAY ? "Now" : say.day(start + long - step)];
+  const end = start + passed.length * step;
+  if (end - start >= 2 * DAY) return [say.day(start), say.day(end - step)];
+  return [say.clock(start), Date.now() - end < step ? "Now" : say.clock(end)];
 };
 
 const KINDS: Record<string, Kind> = { page: "browser", click: "module", route: "service", job: "queue", event: "message", span: "traces", call: "provider", all: "logs" };
