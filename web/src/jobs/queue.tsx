@@ -116,8 +116,8 @@ function seriesOf({ queue, again, start, step, now }: QueueFile): ChartSeries[] 
   return [
     ...(isStuck(queue) || queue.late ? [{ ...PARTS.waiting, whole: waits, values: trend.waiting.map((value, i) => (start + (i + 1) * step < since ? null : i === trend.waiting.length - 1 ? waits : value)) }] : []),
     ...(sum(again) ? [{ ...PARTS.again, values: again }] : []),
-    { ...PARTS.finished, values: trend.finished },
-    ...(sum(trend.gaveUp) ? [{ ...PARTS.failed, values: trend.gaveUp }] : []),
+    { ...PARTS.finished, whole: queue.finished, values: trend.finished },
+    ...(sum(trend.gaveUp) ? [{ ...PARTS.failed, whole: queue.gaveUp, values: trend.gaveUp }] : []),
   ];
 }
 /** Once nothing goes through, since when is what one looks for. */
