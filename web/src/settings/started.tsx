@@ -6,8 +6,8 @@ import { UNREADABLE } from "./company.ts";
 /** The agents that Vigie starts by itself, for whoever runs the project. Nothing of it for anyone else. */
 export function useStarted() {
   const isMine = useShellData().data?.me.may.includes("project:manage");
-  const { data, isPending } = useFn(startedAgentsFn, undefined as never, { enabled: isMine === true });
-  return { isMine, started: isMine === false ? [] : data, isComing: isMine !== false && isPending };
+  const { data } = useFn(startedAgentsFn, undefined as never, { enabled: isMine === true });
+  return { isMine, started: isMine === false ? [] : data, isComing: isMine !== false && !data };
 }
 
 export type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];

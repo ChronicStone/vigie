@@ -86,7 +86,7 @@ function AuditPage() {
           // The day where the last page stops has more than what is here: the server counted it.
           const isLast = i === length - 1;
           return (
-            <Block key={day || i} kind="file" title={day || <Hole w={56} />} called={day || "Day"} meta={lines && count((isLast && asked.data?.pages.at(-1)?.lastDay) || n)} ruled footer={isLast && (lines ? asked.hasNextPage && <Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button> : plan.older && <Hole w={64} as="control" />)}>
+            <Block key={day || i} kind="file" title={day || <Hole w={56} />} called={day || "What was done"} meta={lines && count((isLast && asked.data?.pages.at(-1)?.lastDay) || n)} ruled footer={isLast && (lines ? asked.hasNextPage && <Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button> : plan.older && <Hole w={64} as="control" />)}>
               <Table label={`What was done, ${day || i}`} fit bare columns={COLUMNS} rows={lines} first={n} rowId={({ line: { id } }) => String(id)} onOpen={(id) => step({ line: Number(id) })} empty="Nothing" />
             </Block>
           );

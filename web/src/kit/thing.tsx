@@ -1,5 +1,6 @@
 import { useRender } from "@base-ui/react/use-render";
-import { Fragment, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, use, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Awaited } from "./answer.ts";
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import { nameIn } from "./ident.tsx";
@@ -189,5 +190,7 @@ export function AtFoot({ beside, children }: { beside?: boolean; children: React
 
 /** The whole of a block that holds nothing yet: its mark, one line, and the way to have some. */
 export function NothingYet({ icon, action, children }: { icon: Kind; action?: ReactNode; children: string }) {
-  return <div className={css.nothing}><span aria-hidden="true"><PixelIcon kind={icon} size={22.5} plain /></span><b>{children}</b>{action}</div>;
+  // Until the answer is here, or when it does not come, nobody knows that there is nothing.
+  const waits = use(Awaited).isPage !== undefined;
+  return <div className={css.nothing}><span aria-hidden="true"><PixelIcon kind={icon} size={22.5} plain /></span><b>{waits ? <Hole w={152} /> : children}</b>{waits && action ? <Hole w={120} as="control" /> : action}</div>;
 }

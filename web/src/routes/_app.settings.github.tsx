@@ -40,7 +40,7 @@ function Page({ data }: { data: Github | undefined }) {
     <Block kind="release" title="Repository">
       {plan.connected ? <Thing icon="branch" name={connected?.repository} tone={connected?.problem ? "wrong" : undefined} under={connected && (connected.problem ? `Shut out ${inWords(connected.problem.at)}` : `Connected ${date(connected.at)}, by ${connected.by}`)} open={() => setOpened("repository")} />
         : plan.lost ? <Thing icon="branch" name={lost ? (lost.repository ?? "GitHub") : undefined} tone="wrong" under={UNREADABLE} open={() => setOpened("lost")} />
-          : <NothingYet icon="branch" action={!data ? <Hole w={128} as="control" /> : mayConnect ? <Button kind="primary" onClick={start}>{app ? "Choose the repository" : "Connect GitHub"}</Button> : asks}>{app ? `${app.name} waits for its repository` : "GitHub is not connected"}</NothingYet>}
+          : <NothingYet icon="branch" action={!data || mayConnect ? <Button kind="primary" onClick={start}>{app ? "Choose the repository" : "Connect GitHub"}</Button> : asks}>{app ? `${app.name} waits for its repository` : "GitHub is not connected"}</NothingYet>}
     </Block>
   );
   const named = plan.code && <Block kind="service" title="On the server"><Thing icon="file" name={code?.name} tone={code && !code.project ? "soon" : undefined} under={code?.project ? `Shown in ${code.project}` : "Shown in no project"} open={() => setOpened("code")} /></Block>;
