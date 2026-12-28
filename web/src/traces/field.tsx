@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import type { TraceBox, TraceField } from "@server/api/trace-list.ts";
-import { length as said, times } from "@web/lib/say.ts";
+import type { TraceBox, TraceField, TraceIs, TraceSum } from "@server/api/trace-list.ts";
+import { count, length as said, times } from "@web/lib/say.ts";
 import { useArrival } from "../kit/arrive.tsx";
 import { tickLabel } from "../kit/chart/format.ts";
 import { timeTicks } from "../kit/chart/scale.ts";
-import { usePlan, Wire } from "../kit/index.ts";
+import { Amount, Hole, Legend, usePlan, Wire } from "../kit/index.ts";
 import css from "./traces.module.css";
 
 /** A square of 4 px every 5: what falls on the same one is one, and none covers another. */
@@ -13,33 +13,51 @@ const ROUND = [1, 10, 100, 1000, 10_000, 60_000, 600_000, 3_600_000, 36_000_000]
 /** The words of the scale stand beside the dots, and the hours under them. */
 const [TOP, FOOT, SCALE, EDGE] = [20, 28, 72, 20];
 
+type Cells = TraceField["cells"][TraceIs];
 /** From a little under the quickest to a little over the slowest, and never less than two lines. */
-function heightsOf(of: TraceField): readonly [low: number, high: number] {
+function heightsOf(cells: Cells, tenfold: number): readonly [low: number, high: number] {
   let [least, most] = [Infinity, -Infinity];
-  for (const [, y] of of.cells) { least = Math.min(least, y); most = Math.max(most, y + 1); }
+  for (const [, y] of cells) { least = Math.min(least, y); most = Math.max(most, y + 1); }
   if (least > most) return FIRST;
-  const [a, z] = [least / of.tenfold - 0.25, most / of.tenfold + 0.1];
+  const [a, z] = [least / tenfold - 0.25, most / tenfold + 0.1];
   return z - a < 2 ? [(a + z) / 2 - 1, (a + z) / 2 + 1] : [a, z];
 }
 const FIRST = [0.7, 4.2] as const;
 
+/** What each colour of the picture is, and how many: only those there are. */
+const MARKS = [{ id: "ok", label: "OK", of: ({ traces, failed, refused }: TraceSum) => traces - failed - refused }, { id: "4xx", label: "4xx", as: "warn", of: ({ refused }: TraceSum) => refused }, { id: "failed", label: "Failed", bad: true, of: ({ failed }: TraceSum) => failed }] as const;
+
+/** The same traces in a few figures, over their picture. */
+export function FieldFacts({ of }: { of?: TraceSum }) {
+  const shown = usePlan("trace marks", of && MARKS.filter((mark) => mark.of(of) > 0).map(({ id }) => id as string), ["ok", "failed"]);
+  const figure = (ms: number | undefined) => <b>{ms === undefined ? <Hole w={40} /> : <Amount>{said(ms)}</Amount>}</b>;
+  return (
+    <div className={css.facts}>
+      <strong>Duration</strong>
+      {of?.traces !== 0 && <><span>p50 {figure(of?.p50)}</span><span>p95 {figure(of?.p95)}</span></>}
+      <i><Legend of={MARKS.filter(({ id }) => shown.includes(id)).map(({ of: many, ...mark }) => ({ ...mark, says: of ? count(many(of)) : <Hole w={32} /> }))} /></i>
+    </div>
+  );
+}
+
 /** Every trace: when it began, and how long it took on a scale where each line is ten times the one below. Press a dot, or draw a box around some. While it waits, its hours are known and its scale is the one of last time. */
-export function Field({ of, from, to, now, box, here, onBox, onDot }: {
-  of: TraceField | undefined; from: number; to: number; /** `to` is this moment. */ now?: boolean;
+export function Field({ of, is, from, to, now, box, here, onBox, onDot }: {
+  of: TraceField | undefined; /** Only these. */ is?: TraceIs; from: number; to: number; /** `to` is this moment. */ now?: boolean;
   box: TraceBox | null; /** The trace in the rail. */ here: { t: number; duration: number } | null;
   onBox: (box: TraceBox | null) => void; /** The part of the picture its dot stands for. */ onDot: (box: TraceBox) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const drawn = useRef<HTMLDivElement>(null);
   const start = useRef<[number, number] | null>(null);
-  const [[room, tall], setRoom] = useState([800, 220]);
+  const [[room, tall], setRoom] = useState([800, 266]);
   useEffect(() => {
     const seen = new ResizeObserver(() => frame.current && setRoom([frame.current.clientWidth, frame.current.clientHeight]));
     if (frame.current) seen.observe(frame.current);
     return () => seen.disconnect();
   }, []);
   const length = Math.max(1, to - from);
-  const heights = useMemo(() => of && heightsOf(of), [of]);
+  const cells = useMemo(() => of && (is ? of.cells[is] : Object.values(of.cells).flat()), [of, is]);
+  const heights = useMemo(() => cells && heightsOf(cells, of!.tenfold), [cells, of]);
   const [low, high] = usePlan("trace field", heights, FIRST);
   useArrival(frame, { waiting: !of });
   const scale = (tall - TOP - FOOT) / (high - low);
@@ -50,27 +68,29 @@ export function Field({ of, from, to, now, box, here, onBox, onDot }: {
   const level = (at: number) => low + (tall - FOOT - at) / scale;
 
   const dots = useMemo(() => {
-    if (!of) return null;
-    const placed = new Map<string, { at: string; n: number; failed: boolean }>();
+    if (!of || !cells) return null;
+    const placed = new Map<string, { at: string; n: number; failed: boolean; refused: boolean }>();
     let most = 1;
-    for (const [cx, cy, n, failed] of of.cells) {
+    for (const [cx, cy, n, failed, refused] of cells) {
       const [column, row] = [Math.floor((((cx + 0.5) / of.across) * wide) / EVERY), Math.floor((((cy + 0.5) / of.tenfold - low) * scale) / EVERY)];
       const key = `${column} ${row}`;
-      const one = placed.get(key) ?? { at: `M${SCALE + column * EVERY} ${tall - FOOT - 1 - row * EVERY - DOT}h${DOT}v${DOT}h-${DOT}z`, n: 0, failed: false };
+      const one = placed.get(key) ?? { at: `M${SCALE + column * EVERY} ${tall - FOOT - 1 - row * EVERY - DOT}h${DOT}v${DOT}h-${DOT}z`, n: 0, failed: false, refused: false };
       one.n += n;
       one.failed ||= failed > 0;
+      one.refused ||= refused > 0;
       most = Math.max(most, one.n);
       placed.set(key, one);
     }
-    // Where several are one square it is brighter: four steps are as many as the eye keeps apart. One that failed is never hidden by the others.
+    // Where several are one square it is brighter: four steps are as many as the eye keeps apart. One that failed is never hidden by the others, nor one that was refused by those that went well.
     const paths = ["", "", "", ""];
-    let broken = "";
-    for (const { at, n, failed } of placed.values()) {
+    let [broken, turned] = ["", ""];
+    for (const { at, n, failed, refused } of placed.values()) {
       if (failed) broken += at;
+      else if (refused) turned += at;
       else paths[most < 4 ? 3 : Math.round((Math.log(n) / Math.log(most)) * 3)] += at;
     }
-    return <g data-comes="">{paths.map((path, i) => path && <path key={i} d={path} data-dense={i} />)}{broken && <path d={broken} data-bad="" />}</g>;
-  }, [of, wide, tall, low, scale]);
+    return <g data-comes="">{paths.map((path, i) => path && <path key={i} d={path} data-dense={i} />)}{turned && <path d={turned} data-warn="" />}{broken && <path d={broken} data-bad="" />}</g>;
+  }, [of, cells, wide, tall, low, scale]);
   const { step, ticks } = useMemo(() => timeTicks([from, to], Math.max(2, Math.floor(wide / 110))), [from, to, wide]);
   const lines = ROUND.map((ms) => ({ ms, at: Math.round(y(Math.log10(ms))) + 0.5 })).filter(({ at }) => at > 8 && at < tall - FOOT - 8);
   const last = x(to) - (now ? 76 : 24);
@@ -90,7 +110,7 @@ export function Field({ of, from, to, now, box, here, onBox, onDot }: {
   const drop = (event: PointerEvent) => {
     const [a, b] = [start.current, spot(event)];
     start.current = null;
-    if (!a || !of) return;
+    if (!a || !of || !cells) return;
     const dragged = drawn.current!.dataset.on !== undefined;
     delete drawn.current!.dataset.on;
     const area = ([ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]): TraceBox => ({ from: Math.round(timeAt(Math.min(ax, bx))), to: Math.round(timeAt(Math.max(ax, bx))), least: 10 ** level(Math.max(ay, by)), most: 10 ** level(Math.min(ay, by)) });
@@ -98,7 +118,7 @@ export function Field({ of, from, to, now, box, here, onBox, onDot }: {
     // The nearest dot, one that failed first: it lies on top.
     let near: [number, number] | null = null;
     let away = REACH;
-    for (const [cx, cy, , failed] of of.cells) {
+    for (const [cx, cy, , failed] of cells) {
       const [px, py] = [SCALE + ((cx + 0.5) / of.across) * wide, y((cy + 0.5) / of.tenfold)];
       const far = Math.hypot(px - b[0], py - b[1]) - (failed ? 3 : 0);
       if (far < away) { away = far; near = [cx, cy]; }
@@ -108,7 +128,7 @@ export function Field({ of, from, to, now, box, here, onBox, onDot }: {
     onDot({ from: Math.floor(from + (cx / of.across) * length), to: Math.ceil(from + ((cx + 1) / of.across) * length), least: 10 ** (cy / of.tenfold) * 0.999, most: 10 ** ((cy + 1) / of.tenfold) * 1.001 });
   };
   return (
-    <div ref={frame} className={css.field} role="img" aria-label={of ? `${times(of.traces, "trace")}, ${of.failed} failed` : "Traces"} aria-busy={!of || undefined} onPointerDown={(event) => { if (event.button !== 0) return; start.current = spot(event); if (event.pointerType === "mouse") event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => event.pointerType === "mouse" && move(event)} onPointerUp={drop} onPointerCancel={() => { start.current = null; }}>
+    <div ref={frame} className={css.field} role="img" aria-label={of ? `${times(of.sums[is ?? "all"].traces, "trace")}, ${of.sums[is ?? "all"].failed} failed` : "Traces"} aria-busy={!of || undefined} onPointerDown={(event) => { if (event.button !== 0) return; start.current = spot(event); if (event.pointerType === "mouse") event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => event.pointerType === "mouse" && move(event)} onPointerUp={drop} onPointerCancel={() => { start.current = null; }}>
       <svg width={room} height={tall} aria-hidden="true">
         <path d={`${lines.map(({ at }) => `M${SCALE} ${at}H${room - EDGE}`).join("")}M${SCALE} ${tall - FOOT + 0.5}H${room - EDGE}`} data-line="" />
         {dots}

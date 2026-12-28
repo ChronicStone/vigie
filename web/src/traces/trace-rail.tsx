@@ -7,11 +7,11 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { fewSteps, lanesOf } from "@web/lib/steps.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Empty, Hole, Ident, Measure, Pairs, Read, Tag, Timeline, usePlan } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, Empty, Hole, IconButton, Ident, Measure, Pairs, Read, Tag, Timeline, usePlan } from "../kit/index.ts";
 import { LogLines } from "../shell/log-lines.tsx";
 import { causeOf } from "./reading.ts";
 
-type Only = (field: string, value: string) => void;
+type Beside = { /** Only the traces that have this. */ onOnly: (field: string, value: string) => void; /** Left out on a phone, where the drawer has its own. */ onClose?: () => void };
 /** The reason in full when a rail has room for it after the name, else its status alone: the step that broke is red just below. */
 const shortened = (why: string, before: number) => (before + why.length < 36 ? why : (/^\d{3}/.exec(why)?.[0] ?? "Failed"));
 
@@ -28,16 +28,16 @@ type Plan = { tag: boolean; cause: string[]; logs: number; facts: string[] };
 const FIRST: Plan = { tag: false, cause: [], logs: LAST, facts: ["Customer", "Service", "Host", "Release"] };
 const planOf = (trace: TracePage): Plan => ({ tag: trace.failed, cause: causeOf(trace).map(([name]) => name), logs: Math.min(LAST, trace.logs.length), facts: factsOf(trace).map(({ name }) => name) });
 
-/** One trace beside the list: how long, where the time went, why it failed, what it said, who and where. `id` null: the list has not come yet. */
-export function TraceRail({ id, onOnly }: { id: string | null; onOnly: Only }) {
+/** One trace beside the list: how long, where the time went, why it failed, what it said, who and where. */
+export function TraceRail({ id, ...rest }: { id: string } & Beside) {
   const { env } = useScope();
-  const asked = useFn(tracePageFn, { id: id ?? "", env }, { enabled: id !== null, staleTime: 60_000, refetchInterval: false });
+  const asked = useFn(tracePageFn, { id, env }, { staleTime: 60_000, refetchInterval: false });
   const plan = usePlan("trace beside", asked.data && planOf(asked.data), FIRST);
   if (asked.error && errorStatus(asked.error) === 404) return <Empty>This trace is gone</Empty>;
-  return <Answer of={asked} waiting={<Whole plan={plan} onOnly={onOnly} />}>{(trace) => <Whole trace={trace} plan={plan} onOnly={onOnly} />}</Answer>;
+  return <Answer of={asked} waiting={<Whole plan={plan} {...rest} />}>{(trace) => <Whole trace={trace} plan={plan} {...rest} />}</Answer>;
 }
 
-function Whole({ trace, plan, onOnly }: { trace?: TracePage; plan: Plan; onOnly: Only }) {
+function Whole({ trace, plan, onOnly, onClose }: { trace?: TracePage; plan: Plan } & Beside) {
   const go = useGo();
   const steps = useMemo(() => trace && lanesOf(fewSteps(trace.steps, trace.lasted)), [trace]);
   const facts = trace && factsOf(trace);
@@ -49,7 +49,7 @@ function Whole({ trace, plan, onOnly }: { trace?: TracePage; plan: Plan; onOnly:
   const logs = trace ? trace.logs.slice(-LAST) : undefined;
   return (
     <>
-      <Block kind="traces" title={name ? <Ident>{name}</Ident> : <Hole w={180} />} tag={trace ? trace.failed && <Tag>{shortened(broke!, name!.length)}</Tag> : plan.tag && <Hole w={38} as="tag" />} actions={trace ? <ButtonLink render={<Go {...toOf({ is: "trace", id: trace.id })} />}>Open</ButtonLink> : <Hole w={30} />}>
+      <Block kind="traces" title={name ? <Ident>{name}</Ident> : <Hole w={180} />} tag={trace ? trace.failed && <Tag>{shortened(broke!, name!.length)}</Tag> : plan.tag && <Hole w={38} as="tag" />} actions={<>{trace ? <ButtonLink render={<Go {...toOf({ is: "trace", id: trace.id })} />}>Open trace</ButtonLink> : <Hole w={88} as="control" />}{onClose && <IconButton kind="quiet" icon="close" label="Close" onClick={onClose} />}</>}>
         {trace ? <Measure {...say.read(say.length(trace.took || trace.lasted))} label={`at ${say.clock(trace.at, "second")}`} aside={usual} /> : <Measure />}
         {trace ? steps!.length > 0 && <Timeline label="Where its time went" steps={steps!} whole={Math.max(1, trace.lasted)} format={say.length} onPick={(span) => go(toOf({ is: "trace", id: trace.id }).to, { span })} /> : <Timeline waiting label="Where its time went" />}
       </Block>

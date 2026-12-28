@@ -1,25 +1,32 @@
-import type { TraceLine } from "@server/api/trace-list.ts";
-import { clock, day, length, share } from "@web/lib/say.ts";
+import type { TraceIs, TraceKind, TraceLine } from "@server/api/trace-list.ts";
+import { clock, count, day, length, share } from "@web/lib/say.ts";
 import { FAMILY, shadeOf } from "@web/lib/steps.ts";
-import { columnsOf, type Columns, Legend, Name, Shares, Tag } from "../kit/index.ts";
+import type { Subject } from "@web/lib/subject.ts";
+import { columnsOf, type Columns, Name, Shares, Tag } from "../kit/index.ts";
 
+/** The work around the steps comes last: it is what is left. */
+const KINDS: TraceKind[] = ["database", "cache", "provider", "model", "code"];
 /** What the next wait of the list must know of it. */
-export type Listed = { customers: boolean; says: boolean };
-export const listedOf = (rows: readonly TraceLine[]): Listed => ({ customers: rows.some(({ customer }) => customer), says: rows.some(({ says }) => says) });
+export type Listed = { customers: boolean; says: boolean; /** What time was spent on, a shade each: a model is a provider like another. */ kinds: TraceKind[] };
+export const listedOf = (rows: readonly TraceLine[]): Listed => ({ customers: rows.some(({ customer }) => customer), says: rows.some(({ says }) => says), kinds: KINDS.filter((kind) => rows.some(({ parts }) => parts.some(([one]) => shadeOf(one) === kind))) });
 
-/** How much of the column a trace fills, out of a hundred. Twice as long is ten times the time: 20 ms and 4 s are both read. */
-const longOf = (ms: number) => Math.min(100, Math.max(24, ((Math.log10(Math.max(1, ms)) - 0.4) / 3.8) * 100));
 /** The status, or a word: the reason is in the rail, where it is whole. */
 const reasonOf = ({ why }: TraceLine) => /^\d{3}\b/.exec(why)?.[0] ?? "Failed";
 
 const line = columnsOf<TraceLine>();
+/** What a trace is, with its method in a column of its own. A page that loads has a word there too. */
+const subjectOf = ({ id, method, name }: TraceLine): Subject => {
+  const [, verb = method, path = name] = /^(load) (\/.*)$/.exec(name) ?? [];
+  return verb ? { is: "route", method: verb, route: path } : { is: "trace", id, name };
+};
+const CALLED = { request: "Route", job: "Job", all: "Trace" } as const;
 /** `dated`: more than a day, where an hour alone would not say which. */
-export const traceColumns = ({ dated, customers, says }: Listed & { dated: boolean }): Columns<TraceLine> => [
-  line.accessor("t", { header: "At", enableSorting: false, cell: (cell) => <time>{dated ? `${day(cell.getValue())} ${clock(cell.getValue())}` : clock(cell.getValue(), "second")}</time>, meta: { width: dated ? "124px" : "96px", phone: customers ? "92px" : "minmax(0, 1fr)" } }),
-  line.accessor("name", { header: "Trace", enableSorting: false, cell: ({ row: { original: one } }) => <Name plain bare of={{ is: "trace", id: one.id, name: [one.method, one.name].filter(Boolean).join(" ") }} after={one.bad ? <Tag>{reasonOf(one)}</Tag> : undefined} />, meta: { width: "minmax(260px, 1fr)", phone: "under", waits: "name" } }),
+export const traceColumns = ({ is, dated, customers, says }: Omit<Listed, "kinds"> & { is?: TraceIs; dated: boolean }): Columns<TraceLine> => [
+  line.accessor("name", { header: CALLED[is ?? "all"], enableSorting: false, cell: ({ row: { original: one } }) => <Name plain bare of={subjectOf(one)} after={one.bad ? <Tag>{reasonOf(one)}</Tag> : undefined} />, meta: { width: "minmax(232px, 1.4fr)", phone: "under", waits: "call" } }),
+  line.accessor("t", { header: "Started", cell: (cell) => <time>{dated ? `${day(cell.getValue())} ${clock(cell.getValue())}` : clock(cell.getValue(), "second")}</time>, meta: { width: dated ? "124px" : "104px", phone: customers ? "92px" : "minmax(0, 1fr)" } }),
   ...(says ? [line.accessor((one) => one.says ?? "", { id: "says", header: "About", enableSorting: false, meta: { width: "minmax(120px, 0.6fr)", phone: false } })] : []),
-  ...(customers ? [line.accessor((one) => one.customer?.name ?? "", { id: "customer", header: "Customer", enableSorting: false, meta: { width: "minmax(120px, 170px)", phone: "minmax(0, 1fr)" } })] : []),
-  line.accessor((one) => one.parts.length, { id: "parts", header: () => <Legend else="Time" of={SHOWN} />, enableSorting: false, cell: ({ row: { original: one } }) => <Shares of={100} parts={one.parts.map(([kind, part]) => ({ id: kind, label: FAMILY[kind], value: part * longOf(one.duration), as: shadeOf(kind) }))} format={(value) => share(value / longOf(one.duration))} />, meta: { width: "108px", phone: false, waits: "bar" } }),
-  line.accessor("duration", { header: "Took", enableSorting: false, cell: (cell) => length(cell.getValue()), meta: { width: "92px", align: "end", phone: "84px" } }),
+  ...(customers ? [line.accessor((one) => one.customer?.name ?? "", { id: "customer", header: "Customer", enableSorting: false, meta: { width: "minmax(120px, 190px)", phone: "minmax(0, 1fr)" } })] : []),
+  line.accessor((one) => one.parts.length, { id: "parts", header: "Time breakdown", enableSorting: false, cell: ({ row: { original: one } }) => <Shares parts={one.parts.toSorted(([a], [b]) => KINDS.indexOf(a) - KINDS.indexOf(b)).map(([kind, part]) => ({ id: kind, label: FAMILY[kind], value: part, as: shadeOf(kind) }))} format={(value) => share(value)} />, meta: { width: "minmax(124px, 1fr)", phone: false, waits: "bar" } }),
+  line.accessor("spans", { header: "Steps", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "76px", align: "end", phone: false } }),
+  line.accessor("duration", { header: "Duration", cell: (cell) => length(cell.getValue()), meta: { width: "104px", align: "end", phone: "84px" } }),
 ];
-const SHOWN = (["code", "database", "provider", "cache"] as const).map((kind) => ({ id: kind, label: FAMILY[kind], as: kind }));
