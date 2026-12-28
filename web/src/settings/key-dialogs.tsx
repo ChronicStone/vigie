@@ -15,11 +15,11 @@ import { counted, date, inWords, longFor, moment } from "./words.ts";
 
 export type Keys = Awaited<ReturnType<typeof keysPageFn>>;
 type Kind = KeyRow["kind"];
-const DOES: Record<Kind, string> = { ingest: "Sends telemetry", browser: "Sends, in a page", api: "Reads", mcp: "Reads", deploy: "Declares releases" };
+const DOES: Record<Kind, string> = { ingest: "Sends telemetry", browser: "Sends telemetry, from a page", api: "Reads", mcp: "Reads", deploy: "Declares releases" };
 const applies = (permissions: KeyRow["permissions"]) => permissions.includes("project:manage");
 export function doesOf({ kind, permissions }: Pick<KeyRow, "kind" | "permissions">) {
   if (kind !== "api" && kind !== "mcp") return DOES[kind];
-  return applies(permissions) ? "Applies definitions" : permissions.some((right) => right.endsWith(":write")) ? "Reads and changes" : DOES[kind];
+  return applies(permissions) ? "Applies the definitions" : permissions.some((right) => right.endsWith(":write")) ? "Reads and changes" : DOES[kind];
 }
 
 export function whereOf({ project, environments }: Pick<KeyRow, "project" | "environments">, projects: readonly Project[]) {

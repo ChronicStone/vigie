@@ -162,9 +162,9 @@ export function BarLeave({ to, onPress, children = "Cancel" }: { /** Its page, o
 }
 
 /** What one makes on this page: the last thing of the bar. On a phone it is a plus, so the name of the page and the others keep their room. */
-export function BarNew({ kind = "primary", to, onPress, children }: { kind?: ButtonKind; /** Its page, or what it does here. */ to?: string; onPress?: () => void; /** "New alert" */ children: string }) {
-  const said = useNarrow() ? <><Icon name="plus" size={16} /><Hidden>{children}</Hidden></> : children;
-  return <BarTools last><span className={css.new}>{to ? <ButtonLink kind={kind} render={<Go to={to} />}>{said}</ButtonLink> : <Button kind={kind} onClick={onPress}>{said}</Button>}</span></BarTools>;
+export function BarNew({ kind = "primary", whole = false, to, onPress, children }: { kind?: ButtonKind; /** The bar holds so little that its words have room on a phone. */ whole?: boolean; /** Its page, or what it does here. */ to?: string; onPress?: () => void; /** "New alert" */ children: string }) {
+  const said = useNarrow() && !whole ? <><Icon name="plus" size={16} /><Hidden>{children}</Hidden></> : children;
+  return <BarTools last><span className={css.new} data-whole={whole || undefined}>{to ? <ButtonLink kind={kind} render={<Go to={to} />}>{said}</ButtonLink> : <Button kind={kind} onClick={onPress}>{said}</Button>}</span></BarTools>;
 }
 
 /** The one More menu of a page. Where the bar folds it is the last thing in it, and what no longer fits there is at its end: a page never has two. */
@@ -270,8 +270,7 @@ function Title({ at }: { at: ReturnType<typeof whereIs> }) {
   if (!at) return <Crumbs>{place}</Crumbs>;
   const to = ({ label, to: address }: Up) => ({ label, render: <Go to={address} /> });
   if (drawn) return <><Crumbs up={[to(at.place)]} /><span ref={setHere} className={css.here} /></>;
-  // The sidebar says which page of Settings this is, where it has the room.
-  if (isSettings) return at.view && (name || name === null) ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named} coming>{name ?? undefined}</Crumbs> : <Crumbs place={place}>{at.view?.label ?? place}</Crumbs>;
+  if (isSettings) return at.view && (name || name === null) ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named} coming>{name ?? undefined}</Crumbs> : <Crumbs>{at.view?.label ?? place}</Crumbs>;
   if (!name) return at.view ? <Crumbs within={to(at.place)}>{at.view.label}</Crumbs> : <Crumbs>{place}</Crumbs>;
   if (up === null) return <Crumbs kind={kind}>{name}</Crumbs>;
   if (up) return <Crumbs up={[to(up)]} kind={kind} named={named}>{name}</Crumbs>;

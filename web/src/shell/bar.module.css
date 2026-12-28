@@ -72,8 +72,8 @@
   .tools > [data-square] { order: 1; }
   .new { order: 2; }
   .bar[data-tight] .spare { display: none; }
-  .new > * { width: var(--k-control); padding: 0; }
-  .new > * > * { display: flex; }
+  .new:not([data-whole]) > * { width: var(--k-control); padding: 0; }
+  .new:not([data-whole]) > * > * { display: flex; }
 }
 @media (forced-colors: active) {
   .tab[aria-current] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
