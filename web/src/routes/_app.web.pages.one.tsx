@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { OnePage } from "@server/api/pages.ts";
 import { onePageFn, pageSeenFn } from "@web/fns/pages.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { useScoped } from "@web/lib/api.ts";
+import { errorStatus, useFn, useScoped } from "@web/lib/api.ts";
 import { count, length, moved, read, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
@@ -16,6 +16,7 @@ import { Go, useGo, useZoom } from "../shell/go.tsx";
 import { OneThing } from "../shell/one-thing.tsx";
 import { failedOf, faultSaid, isVital, Load, matters, NAMES, PageTag, PartBlocks, partsOf, saidOf, SeenOn, toCome, type PartToCome } from "../web/page.tsx";
 import { ABOUT, type About } from "../web/search.ts";
+import { useState } from "react";
 
 const search = z.object({ service: z.string().catch(""), page: z.string().catch(""), about: z.enum(ABOUT).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/web/pages/one")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: One });
@@ -38,17 +39,26 @@ function didOf({ release, fault }: OnePage): Did | null {
 
 const LIMIT = { press: { value: 200, label: "200 ms" }, paint: { value: 2_500, label: "2.5 s" }, shift: { value: 0.1, label: "0.1" } };
 
+const MONTH = 30 * 86_400_000;
 function One() {
   const { at: { service, page, about: chosen }, step } = useAddress(Route);
-  const { from, to, custom } = useScope();
+  const { from, to, custom, params } = useScope();
   const [zoom, go] = [useZoom(), useGo()];
   const asked = useScoped(onePageFn, { service, page });
   const plan = usePlan("page", asked.data && planOf(asked.data), FIRST);
-  const about = chosen ?? plan.about;
+  // Nobody came in the period: what stands under its name is of the last month, and says so.
+  const [now] = useState(() => Date.now());
+  const month = useFn(onePageFn, { ...params, service, page, from: now - MONTH, to: now }, { enabled: asked.data === undefined && errorStatus(asked.error) === 404, refetchInterval: false, staleTime: Infinity });
+  const about = chosen ?? (asked.data || !month.data ? plan.about : matters(month.data));
   const file = (its: OnePage | undefined, known: object | undefined) => {
+    const isStill = known !== undefined && !its;
+    // What was wrong in the month is not wrong now.
+    const shown = its ?? (isStill && month.data ? { ...month.data, fault: null } : undefined);
+    const over = isStill ? "30 days" : undefined;
+    const isLost = isStill && month.isError;
     // Of the releases the one that broke it is drawn, and the others are said under the cursor.
     const events = its?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...((its.since ?? (its.fault ? its.now : null))?.version === version && { tone: "bad" as const }) }));
-    const parts = its ? partsOf(its, about) : (plan.parts[about] ?? []);
+    const parts = shown ? partsOf(shown, about) : (plan.parts[about] ?? []);
     const after = (title: string) => title === "Clicks with no answer";
     const common = { label: "This page", value: about, onChange: (next: string) => step({ about: next === plan.about ? undefined : (next as About) }) };
     const issue = its?.issues[0];
@@ -69,12 +79,16 @@ function One() {
         <Sheet fills>
           <Parts span={8}>
             <Block fills kind="chart" title={about === "errors" ? "Errors" : NAMES[about]}><Plot page={its} about={about} /></Block>
-            {plan.load && <Load page={its} />}
+            {!isLost && (shown ? shown.load !== null : plan.load) && <Load page={shown} over={over} />}
           </Parts>
           <Parts span={4}>
-            <PartBlocks parts={parts.filter(({ title }) => !after(title))} />
-            <SeenOn page={its} about={about} waiting={plan.seen} />
-            <PartBlocks parts={parts.filter(({ title }) => after(title))} />
+            {!isLost && (
+              <>
+                <PartBlocks parts={parts.filter(({ title }) => !after(title))} over={over} />
+                <SeenOn page={shown} about={about} waiting={plan.seen} over={over} />
+                <PartBlocks parts={parts.filter(({ title }) => after(title))} over={over} />
+              </>
+            )}
             <Brought fills of={its && didOf(its)} waiting={known ? [] : plan.release} />
           </Parts>
         </Sheet>

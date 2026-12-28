@@ -68,7 +68,7 @@ function Customer({ of, id, one, known: file }: { of: Of; id: string; /** What t
       </ObjectHeader>
       {isStuck && <Sheet fills><Parts span={8}>{wrong}</Parts><Parts span={4}><Stakes of={file} plan={plan} /></Parts></Sheet>}
       {/* The first time, nothing says before the answer that something is stuck: what stands under it comes there, and is not pushed down. */}
-      <Asked key={String(isStuck)} of={one} />
+      <Asked key={String(isStuck)} of={one} known={file} />
       <Sheet key={`story ${isStuck}`}>
         <Parts span={8}><StoryBlock of={of} id={id} wrong={plan.wrong || only} only={only} most={at.most} onOnly={(next) => step({ only: next ? "trouble" : undefined, most: undefined })} onMore={(most) => step({ most })} /></Parts>
         <Parts span={4}>{!isStuck && <Stakes of={file} plan={plan} />}<Facts of={file} title={of === "accounts" ? "Account" : "Person"} plan={plan} /></Parts>

@@ -67,11 +67,11 @@ export function lanesOf({ load, server }: Pick<OnePage, "load" | "server">): Lan
   return all.map(({ id, name, kind, at, took, spent }, i) => ({ id, name, kind, times: 0, took: spent, bad: false, bars: [{ step: id, at, took, spent, name: "", times: 1, bad: false, longest: i === 0 }] }));
 }
 /** The one in the middle, so that it looks like most. */
-export function Load({ page }: { page: OnePage | undefined }) {
+export function Load({ page, over }: { page: OnePage | undefined; /** When it is not of the period: "30 days". */ over?: string }) {
   const trace = page?.trace && toOf({ is: "trace", id: page.trace });
   const lanes = page && lanesOf(page);
   return (
-    <Block kind="traces" title="Loading" actions={page ? trace && <ButtonLink render={<Go {...trace} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
+    <Block kind="traces" title="Loading" meta={over} actions={page ? trace && <ButtonLink render={<Go {...trace} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
       {page && lanes ? <TimeLanes label="One load" about={<><small>Typical</small>{page.loadedAt && clock(page.loadedAt, "second")}</>} of={{ lasted: Math.max(page.load?.largest ?? 0, ...lanes.flatMap(({ bars }) => bars.map(({ at, took }) => at + took))), lanes, more: 0 }} format={length} many={() => ""} open={() => trace || toOf({ is: "page", service: page.service, page: page.page })} /> : <TimeLanes waiting label="One load" />}
     </Block>
   );
@@ -109,7 +109,7 @@ type Visitor = OnePage["visitors"][number] & { part: number };
 const upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const device = columnsOf<Visitor>();
 /** What they saw it on, how many views, and the figure that is shown, for each. */
-export function SeenOn({ page, about, waiting }: { page: OnePage | undefined; about: About; waiting: number }) {
+export function SeenOn({ page, about, waiting, over }: { page: OnePage | undefined; about: About; waiting: number; over?: string }) {
   const most = Math.max(1, ...(page?.visitors ?? []).map(({ n }) => n));
   const columns = useMemo((): Columns<Visitor> => [
     device.accessor("name", { header: "Device", enableSorting: false, cell: (cell) => upper(cell.getValue()), meta: { width: "minmax(80px, 1fr)" } }),
@@ -117,7 +117,7 @@ export function SeenOn({ page, about, waiting }: { page: OnePage | undefined; ab
     ...(about === "views" ? [] : [device.accessor((one) => (about === "errors" ? one.failed / one.n : (one[about] ?? 0)), { id: "about", header: NAMES[about], enableSorting: false, cell: ({ row: { original: one } }) => { const said = about === "errors" ? failedOf(one.failed / one.n) : saidOf(about, one[about]); return isBadIn(page, about, one) ? <Amount bad>{said}</Amount> : said; }, meta: { width: "120px", align: "end" as const } })]),
   ], [about, page]);
   return (
-    <Block kind="person" title="Seen on" actions={page ? <ButtonLink render={<Go to="/web/visits" search={{ only: { page: page.page } }} />}>Visits</ButtonLink> : <Hole w={56} as="control" />}>
+    <Block kind="person" title="Seen on" meta={over} actions={page ? <ButtonLink render={<Go to="/web/visits" search={{ only: { page: page.page } }} />}>Visits</ButtonLink> : <Hole w={56} as="control" />}>
       <Table label="Seen on" fit first={waiting} columns={columns} rows={page?.visitors.map((one) => ({ ...one, part: one.n / most }))} rowId={({ name }) => name} empty="" />
     </Block>
   );
@@ -128,8 +128,8 @@ const isBadIn = (page: OnePage | undefined, about: About, one: Visitor) => page?
 /** What is kept of them for the next wait. */
 export type PartToCome = { kind: Kind; title: string; bad?: undefined; waits: number };
 export const toCome = (parts: readonly Part[]): PartToCome[] => parts.map(({ kind, title, rows }) => ({ kind, title, waits: rows.length }));
-export const PartBlocks = ({ parts }: { parts: readonly (Part | PartToCome)[] }) => parts.map((part) => (
-  <Block key={part.title} kind={part.kind} tone={part.bad ? "bad" : undefined} title={part.title} actions={part.bad && !("waits" in part) && part.rows.length > 1 ? <span><Amount bad>{count(part.rows.length)}</Amount></span> : undefined}>
+export const PartBlocks = ({ parts, over }: { parts: readonly (Part | PartToCome)[]; over?: string }) => parts.map((part) => (
+  <Block key={part.title} kind={part.kind} tone={part.bad ? "bad" : undefined} title={part.title} meta={over} actions={part.bad && !("waits" in part) && part.rows.length > 1 ? <span><Amount bad>{count(part.rows.length)}</Amount></span> : undefined}>
     {"waits" in part ? <Lines label={part.title} waiting={part.waits} /> : (
       <Lines label={part.title}>{part.rows.map(({ id, name, code, share: of, figure, to }, i) => {
         const said = { name: code ? <Ident>{name}</Ident> : <span title={name}><Read as={part.kind === "issue" ? "error" : "text"}>{name}</Read></span>, state: of, figure: figure ? (part.bad ? <Amount bad>{figure}</Amount> : figure) : undefined, bad: (part.bad && i === 0) || undefined };
