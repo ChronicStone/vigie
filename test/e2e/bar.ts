@@ -47,7 +47,7 @@ export const offOf = (page: Page): Promise<string[]> =>
       texts.push({ element, said, left: box.left, right: box.right, top: box.top });
       const isCode = !!element.closest("pre, code, [data-code]");
       const isKey = !!element.closest("kbd") || (box.width < 24 && box.height < 24 && said.length < 3);
-      if (!["13px", "14px", "18px", "22px"].includes(style.fontSize) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
+      if (!["12px", "13px", "14px", "16px", "22px", "26px"].includes(style.fontSize) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
       if (isCode && style.textOverflow !== "ellipsis" && !element.closest("[role=row], tr")) for (let up: HTMLElement | null = element; up && up !== main; up = up.parentElement) if (up.scrollWidth > up.clientWidth + 2 && getComputedStyle(up).overflowX !== "visible") { if (!spilt.has(up)) out.push(`CODE runs off its block "${said}"`); spilt.add(up); break; }
       const ink = colour(style.color);
       const below = under(element);
