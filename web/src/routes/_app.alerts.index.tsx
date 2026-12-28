@@ -7,10 +7,11 @@ import { useAddress } from "@web/lib/address.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { GROUPS, HEADS } from "../alerts/against.ts";
+import { NothingWatched } from "../alerts/first.tsx";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { STANDING } from "../alerts/standing.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { Bar, Block, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
+import { Bar, Block, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
 import { BarNew, BarTools } from "../shell/bar.tsx";
 import { useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -36,6 +37,7 @@ function AlertsPage() {
   const [text, setText] = useTyped(q);
   const wanted = useDeferredValue(text.trim().toLowerCase());
   const [open, setOpen] = useState(false);
+  const [first, stay] = useState(false);
   const asked = useFn(alertListFn, undefined, { refetchInterval: ({ state }) => (state.data?.some(({ against }) => against.why === "waiting") ? 1500 : CHECKED) });
   const found = useMemo(() => asked.data?.filter(({ name, only, measure }) => `${name} ${only} ${measure}`.toLowerCase().includes(wanted)), [asked.data, wanted]);
   const rows = useMemo(() => (of ? found?.filter(({ sort }) => sort === of) : found), [found, of]);
@@ -68,7 +70,7 @@ function AlertsPage() {
     <>
       <BarTools><Watches /></BarTools>
       <BarNew to="/alerts/new">New alert</BarNew>
-      {asked.data?.length === 0 ? <Empty kind="bell" behind={page(undefined)}>Nothing is watched yet</Empty> : page(rows)}
+      {first || asked.data?.length === 0 ? <NothingWatched stay={stay} /> : page(rows)}
     </>
   );
 }

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { alertListFn, incidentListFn } from "@web/fns/alerts.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
+import { NothingWatched } from "../alerts/first.tsx";
 import { type Fired, firedOf, heldOf } from "../alerts/fired.ts";
 import { FIRED } from "../alerts/fired.tsx";
 import { NoIncident } from "../alerts/incident.tsx";
@@ -46,6 +47,7 @@ function IncidentsPage() {
   const isRead = ({ all }: Fired) => all.length > 0;
   const here = all?.find((one) => one.alert === at && isRead(one)) ?? rows?.find(isRead) ?? all?.find(isRead);
   const read = (id: string) => { const last = all!.find(({ alert }) => alert === id)!.all[0]; if (!last) go(`/alerts/${id}`); else if (slim) go(`/alerts/incidents/${last.id}`); else step({ at: id }); };
+  const [first, stay] = useState(false);
   const clear = () => { setText(""); step({ view: undefined, q: undefined }); };
   const tabs = (Object.keys(VIEWS) as View[]).map((value) => ({ value, label: VIEWS[value][0], count: all?.filter(VIEWS[value][1]).length }));
   const list = (
@@ -67,5 +69,6 @@ function IncidentsPage() {
       />
     </Block>
   );
-  return <><BarNew kind="secondary" to="/alerts/new">New alert</BarNew><Split label="Incidents" lead={list} open={at !== undefined}>{(here || !all) && <Reading of={here} />}</Split></>;
+  const isFirst = first || (alerts?.length === 0 && all?.length === 0);
+  return <><BarNew kind="secondary" to="/alerts/new">New alert</BarNew>{isFirst ? <NothingWatched stay={stay} /> : <Split label="Incidents" lead={list} open={at !== undefined}>{(here || !all) && <Reading of={here} />}</Split>}</>;
 }

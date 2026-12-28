@@ -7,6 +7,7 @@ import { incidentList, incidentPage } from "@server/api/incidents.ts";
 import { objectivePage } from "@server/api/objectives.ts";
 import { deleteProductionRule, updateAlert } from "@server/api/reliability.ts";
 import { tryAddress } from "@server/api/uptime.ts";
+import { worthWatching } from "@server/api/worth-watching.ts";
 import { checkAddressLive, mayUsePrivateAddress } from "@server/lib/checked-url.ts";
 import { readable } from "@server/state/readable.ts";
 import { may } from "./auth.ts";
@@ -20,6 +21,8 @@ export const incidentPageFn = createServerFn().middleware([may("telemetry:read")
 export const objectivePageFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ env: z.string(), id: z.string() })).handler(({ data }) => objectivePage(data));
 export const deleteRuleFn = createServerFn({ method: "POST" }).middleware([may("alerts:write")]).validator(alertIn).handler(({ data, context }) => deleteProductionRule(data.id, context.actor));
 export const alertListFn = createServerFn().middleware([may("telemetry:read")]).handler(() => alertList());
+/** While nothing is watched: what could be, and how it stands now. */
+export const worthWatchingFn = createServerFn().middleware([may("telemetry:read")]).handler(() => worthWatching());
 export const alertPageFn = createServerFn().middleware([may("telemetry:read")]).validator(alertIn).handler(({ data }) => alertPage(data));
 export const alertTargetsFn = createServerFn().middleware([may("telemetry:read")]).handler(() => alertTargets());
 export const alertTrialFn = createServerFn({ method: "POST" }).middleware([may("telemetry:read")]).validator(z.object({ rule: ruleIn })).handler(({ data, context }) => alertTrial(data, context.actor));

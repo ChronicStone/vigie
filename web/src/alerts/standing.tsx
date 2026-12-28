@@ -6,7 +6,8 @@ import { titleOver } from "./words.ts";
 
 const row = columnsOf<AlertRow>();
 /** It fires or would: its bar and its figure say so. */
-const isPast = ({ stands }: AlertRow) => stands === "firing" || stands === "untold";
+type Stood = Pick<AlertRow, "name" | "stands" | "against">;
+export const isPast = ({ stands }: Pick<AlertRow, "stands">) => stands === "firing" || stands === "untold";
 /** What it is now, how far that has gone, and the limit at the end: read from the left, it is the way to the limit. */
 export const STANDING: Columns<AlertRow> = [
   row.accessor("name", { header: "Alert", enableSorting: false, cell: ({ row: { original } }) => <Titled kind={original.kind} bad={isPast(original)} title={<span title={original.name}><Read>{titleOver(original.name, original.only)}</Read></span>}>{original.mono ? <Ident>{original.only}</Ident> : <span>{original.only}</span>}</Titled>, meta: { width: "minmax(226px, 1fr)", phone: "minmax(0, 1fr)", waits: "pair" } }),
@@ -16,11 +17,11 @@ export const STANDING: Columns<AlertRow> = [
 ];
 
 /** One that was just written is looked at within seconds: its place waits, and nothing says that there is none. */
-function NowIs({ of }: { of: AlertRow }) {
+export function NowIs({ of }: { of: Stood }) {
   if (of.against.why === "waiting") return <Hole w={40} />;
   return <span className={isPast(of) ? css.now : undefined}><Amount>{nowSaid(of.against)}</Amount></span>;
 }
-function Against({ of }: { of: AlertRow }) {
+export function Against({ of }: { of: Stood }) {
   const { against, name } = of;
   if (against.why === "waiting") return <Hole w="100%" as="bar" />;
   const limit = limitSaid(against);
