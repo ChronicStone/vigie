@@ -40,8 +40,8 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
   const drawn = useRef(plan);
   const opened = useRef(false);
   const pointed = useRef<string | null>(null);
-  const now = useRef({ size, onView, covered });
-  useLayoutEffect(() => { now.current = { size, onView, covered }; });
+  const now = useRef({ size, onView, covered, lit });
+  useLayoutEffect(() => { now.current = { size, onView, covered, lit }; });
 
   useLayoutEffect(() => {
     const place = room.current!;
@@ -70,7 +70,7 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
       for (const { head, top, room: most } of sticks) head.style.transform = `translateY(${Math.min(most, Math.max(0, -view.y / view.z - top))}px)`;
       if (!byHand) return;
       // What goes by under a pointer that rests is not pointed at.
-      if (pointed.current) { pointed.current = null; painted.light(null); }
+      if (pointed.current) { pointed.current = null; painted.light(now.current.lit); }
       clearTimeout(soon);
       soon = setTimeout(() => now.current.onView(view), 300);
     });
@@ -113,7 +113,7 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
     else if (typeof first !== "string" || whole.z === 1) camera.current!.set(whole);
     else { camera.current!.set({ ...whole, z: 1 }); to(first, false); }
   }, [plan, first, to, room, camera, wires]);
-  useEffect(() => wires.current!.light(lit), [lit, wires]);
+  useEffect(() => { pointed.current = null; wires.current!.light(lit); }, [lit, wires]);
   /* Pointed at, a block shows its own road: the wires alone change, the blocks stay as they are. */
   const point = (target: EventTarget | null) => {
     if (lit) return;

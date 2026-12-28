@@ -22,7 +22,7 @@ describe("the plan of", () => {
         expect(boxes.filter(([, { x, y, w, h }]) => x < 0 || y < 0 || x + w > plan.width || y + h > plan.height).map(([id]) => id)).toEqual([]);
       });
       test("every wire goes along or down, ends on its two blocks, and crosses none", () => {
-        const wrong = plan.wires.flatMap((one) => [one, ...(one.own ? [{ ...one, points: one.own }] : [])]).flatMap(({ id, from, to, points }) => {
+        const wrong = plan.wires.flatMap((one) => [one, ...(one.own ? [{ ...one, points: one.own, isDrop: false }] : [])]).flatMap(({ id, from, to, points, isDrop = false }) => {
           const said: string[] = [];
           if (points.length < 2) said.push(`${id} has no road`);
           for (const [i, [x, y]] of points.slice(1).entries()) {
@@ -33,7 +33,9 @@ describe("the plan of", () => {
           }
           const touches = (box: Box | undefined, [x, y]: readonly [number, number]) => box !== undefined && x >= box.x - 1 && x <= box.x + box.w + 1 && y >= box.y - 1 && y <= box.y + box.h + 1;
           const ends = (block: string, point: readonly [number, number]) => (block === "called" ? plan.called.some(({ box }) => touches(box, point)) : block === "shared" ? plan.shared.some(({ box }) => touches(box, point)) : touches(plan.boxes.get(block), point));
-          if (!ends(from, points[0]!) || !ends(to, points.at(-1)!)) said.push(`${id} ends beside a block`);
+          // One that drops into a road, and the road itself, touch a block at one end.
+          const [begins, stops] = [from === "road" || (isDrop && from === "called") || ends(from, points[0]!), to === "road" || (isDrop && to === "shared") || ends(to, points.at(-1)!)];
+          if (!begins || !stops) said.push(`${id} ends beside a block`);
           return said;
         });
         expect(wrong.slice(0, 6)).toEqual([]);
@@ -66,15 +68,15 @@ test("each service has its street, and what all of them use runs along the stree
   const ys = ["gateway", "catalogue-api", "cart-api"].map((name) => plan.boxes.get(`service:${name}`)!.y);
   expect(new Set(ys).size).toBe(1);
   // One queue and its worker are one block beside their service.
-  expect(city.streets.find(({ id }) => id === "service:catalogue-api")).toMatchObject({ workers: [], queues: { name: "catalogue-api.sync", facts: [{ label: "Running", value: "3", unit: "of 4" }, { label: "Oldest" }] } });
-  // All the callers of a row come along one road.
-  const roads = plan.wires.filter(({ from }) => from === "called");
-  const rows = new Set(roads.map(({ to }) => plan.boxes.get(to)!.y)).size;
-  expect(new Set(roads.map(({ points }) => points[0]![1])).size).toBe(rows);
-  // And all of a row goes to what they share by one, that comes in once. Only what goes wrong has its own.
-  const shared = plan.wires.filter(({ to, tone }) => to === "shared" && tone === "blue");
-  expect(new Set(shared.map(({ points }) => points.at(-1)!.join())).size).toBeLessThanOrEqual(rows + 1);
-  expect(shared.every(({ own }) => own)).toBeTrue();
+  expect(city.streets.find(({ id }) => id === "service:catalogue-api")).toMatchObject({ workers: [], queues: { name: "Sync", rows: [{ name: "catalogue-api.sync" }], facts: [{ label: "Running", value: "3", unit: "of 4" }, { label: "Oldest" }] } });
+  // One road over each row for who calls, and one under it to what all of them use, straight. The blocks only drop into them.
+  const [over, under] = [plan.wires.filter(({ to }) => to === "road"), plan.wires.filter(({ from }) => from === "road")];
+  expect([over.length, under.length]).toEqual([plan.rows.length - 1, plan.rows.length]);
+  expect(under.every(({ points }) => points.length === 2)).toBeTrue();
+  expect(plan.wires.filter(({ from, to, tone }) => (from === "called" || to === "shared") && to !== "road" && from !== "road" && tone === "blue").every(({ isDrop, own }) => isDrop && own)).toBeTrue();
+  // What it lists there begins at the height of the road.
+  const [postgres] = plan.shared;
+  expect(postgres!.parts.get("service:gateway")!.y).toBe(under[0]!.points[0]![1] - 12.5);
 });
 
 test("a city is no higher than twice its width, whatever its size", () => {

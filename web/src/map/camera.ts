@@ -21,7 +21,7 @@ export function fitOf(room: Size, map: Size): View {
   return { z, x: at(room.w, map.w), y: Math.min(0, at(room.h, map.h)) };
 }
 /** Over the first row in view: the road that comes to it, and some air. */
-const AIR = 56;
+const AIR = 44;
 /** One block in the middle of the room, and the row it stands in from its beginning, so that nothing in it is cut. */
 export function viewOf(room: Size, { x, y, w, h }: Box, z: number, rows: readonly number[]): View {
   const row = rows.findLast((one) => one <= y) ?? y;

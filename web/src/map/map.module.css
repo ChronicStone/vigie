@@ -26,10 +26,8 @@
 .head:not(:last-child) { height: 41px; border-bottom: 1px solid var(--k-line); }
 .head:not(:last-child) + .facts { height: 53px; }
 .head > span { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
-.room:not([data-far]) .head em { display: none; }
-.head em { font-style: normal; }
 .head > b, .line > b, .part b { flex: none; margin-left: auto; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
-.block small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+.block small, .column small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
 .block[data-bad] > .head, .head[data-bad] { background: var(--k-bad-head); }
 .block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-bad], .part[data-bad] > p > b { color: var(--k-bad-ink); }
 .course { flex: none; display: block; height: 52px; }
@@ -67,14 +65,17 @@
 .column[data-on] { background: var(--k-selected); }
 .column > .head { position: relative; z-index: 1; height: 41px; border-bottom: 1px solid var(--k-line); background-color: var(--k-ground); }
 .column > .head[data-bad] { background-color: var(--k-bad-head); }
-.part { position: absolute; right: 0; left: 0; overflow: clip; border-block: 1px solid var(--k-line); font-size: var(--k-text-small); content-visibility: auto; contain: strict; }
+.column > .facts { flex-direction: column; align-items: start; gap: 0; height: auto; padding-block: 8px; border: 0; }
+.column > .facts > div { flex: none; padding-block: 8px; }
+.part { position: absolute; right: 0; left: 0; overflow: clip; font-size: var(--k-text-small); content-visibility: auto; contain: strict; }
+.part[data-first] { border-top: 1px solid var(--k-line); }
 .part[data-bad] { background: var(--k-bad-head); }
-.part > p { display: flex; align-items: center; gap: var(--k-gap); height: 40px; margin: 0; padding: 0 14px; white-space: nowrap; }
+.part > p { display: flex; align-items: center; gap: var(--k-gap); height: 25px; margin: 0; padding: 0 14px; white-space: nowrap; }
 .part span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.part > p > span { color: var(--k-text-2); }
+.part > p > span { color: var(--k-lit); }
 .part > p > b { color: var(--k-lit); }
-.part button { height: 24px; }
-.part button > b { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.part button { height: 25px; }
+.part button > b { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 
 /* ---- From far ---- */
 /* The same block at the same place says its name and its figure, as large as they can be read. */
@@ -84,9 +85,8 @@
 .room[data-far] .block > .head small, .room[data-far] .block > .head > svg, .room[data-far] .block[data-small] > .head > b { display: none; }
 .room[data-far] .block[data-long] > .head { flex-direction: column; align-items: start; justify-content: center; }
 .room[data-far] .block[data-long] > .head > :is(span, b) { flex: none; margin: 0; }
-.room[data-far] .head > [data-has] > :not(em) { display: none; }
 
-.room[data-far] .part > * { opacity: 0; }
+.room[data-far] :is(.part > *, .column > .facts) { opacity: 0; }
 .room[data-far] .part { border-color: transparent; }
 .room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: min(12px / var(--z), (var(--wide) * 1px - 10px / var(--z)) / (var(--letters) * 0.6)); line-height: 1.4; }
 .room[data-far] .column > .head > :is(svg, b) { display: none; }

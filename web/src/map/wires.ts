@@ -49,10 +49,10 @@ export class Wires {
       const [xs, ys] = [wire.points.map(([x]) => x), wire.points.map(([, y]) => y)];
       return { ...wire, gap: wire.tone === "bad" ? 8 : gapOf(wire.rate), left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) };
     };
-    this.own = new Map(wires.flatMap((wire) => (wire.own ? [[wire.id, laneOf({ ...wire, points: wire.own })] as const] : [])));
+    this.own = new Map(wires.flatMap((wire) => (wire.own ? [[wire.id, laneOf({ ...wire, points: wire.own, isDrop: false })] as const] : [])));
     this.lanes = wires.map(laneOf).toSorted((a, b) => order[a.tone] - order[b.tone]);
     // Where several come together on their way into the same block.
-    const turns = Map.groupBy(this.lanes.filter(({ points }) => points.length > 3).map(({ to, points }) => ({ to, point: points.at(-2)! })), ({ to, point }) => `${to} ${point}`);
+    const turns = Map.groupBy(this.lanes.filter(({ points, isDrop }) => points.length > 3 && !isDrop).map(({ to, points }) => ({ to, point: points.at(-2)! })), ({ to, point }) => `${to} ${point}`);
     this.joins = [...turns.values()].filter((those) => those.length > 1).map(([one]) => one!.point);
     this.stale = true;
   }
@@ -87,7 +87,7 @@ export class Wires {
     const { lit } = this;
     for (const lane of lit ? [...this.lanes.filter(({ id }) => !lit.has(id)), ...this.lanes.filter(({ id }) => lit.has(id)).map((one) => this.own.get(one.id) ?? one)] : this.lanes) {
       if (lane.right < left || lane.left > right || lane.foot < top || lane.top > foot) continue;
-      const { tone, points } = lane;
+      const { tone, points, isDrop } = lane;
       const isDim = lit !== null && !lit.has(lane.id);
       pen.strokeStyle = tone === "blue" ? (isDim ? ink.wireDim : ink.wire) : isDim ? ink.badDim : ink.badWire;
       pen.lineWidth = 1;
@@ -95,7 +95,7 @@ export class Wires {
       pen.beginPath();
       for (const [i, point] of points.entries()) { const [sx, sy] = at(point); pen[i ? "lineTo" : "moveTo"](sx + 0.5, sy + 0.5); }
       pen.stroke();
-      if (tone !== "silent") {
+      if (tone !== "silent" && !isDrop) {
         // Seen from far the squares keep their distance on the screen.
         const gap = lane.gap * Math.max(1, Math.ceil(5 / (lane.gap * z)));
         pen.fillStyle = tone === "bad" ? (isDim ? ink.badDim : ink.bad) : isDim ? ink.blueDim : ink.blue;
@@ -115,8 +115,9 @@ export class Wires {
       }
       pen.fillStyle = tone === "blue" ? (isDim ? ink.wireDim : ink.port) : isDim ? ink.badDim : ink.bad;
       pen.beginPath();
-      dot(points[0]!, port);
-      dot(points.at(-1)!, port);
+      // No port where a wire only joins a road.
+      if (lane.from !== "road" && !(isDrop && lane.from === "called")) dot(points[0]!, port);
+      if (lane.to !== "road" && !(isDrop && lane.to === "shared")) dot(points.at(-1)!, port);
       pen.fill();
     }
     pen.fillStyle = this.lit ? ink.wireDim : ink.port;

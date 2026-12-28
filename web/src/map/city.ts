@@ -1,7 +1,7 @@
 import type { Place, TrafficMap } from "@server/api/map.ts";
 import type { Kind } from "../kit/index.ts";
 import * as say from "@web/lib/say.ts";
-import { lasts, shapeOf, total } from "./words.ts";
+import { shapeOf, total } from "./words.ts";
 
 /**
  * What stands on the map before it has a place: one block for each thing, and one street for each service with what only it uses.
@@ -13,8 +13,6 @@ export interface Block {
   id: string;
   icon: Kind;
   name: string;
-  /** The end of its name, where its street says the rest: "sync" of "orders-api.sync". */
-  short?: string;
   figure: string;
   unit?: string;
   bad: boolean;
@@ -46,8 +44,8 @@ export interface Part { /** The service whose street it is. */ name: string; fig
 /** `callers` and the leans of a street are blocks. From three services on, what is used by several is in `shared` and who calls them in `called`. */
 export interface City { callers: Block[]; called: Column[]; streets: Street[]; shared: Column[]; ties: Tie[]; blockOf: ReadonlyMap<string, string>; blocks: ReadonlyMap<string, Block> }
 
-/** So many lines in a block, with the one that says how many more there are. */
-const LINES = 4;
+/** So many lines in a block, with the one that says how many more there are. Fewer where many stand together. */
+const [LINES, HOUSE] = [4, 2];
 /** A queue block is what one looks into: it has one more. */
 const QUEUES = 5;
 /** So many callers, and so many providers one under the other. */
@@ -140,11 +138,13 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
   const p95 = (place: Place): Fact => ({ label: "p95", ...unitOf(place.p95) });
 
   const plain = (place: Place): Block => ({ id: place.id, icon: shapeOf(place), name: place.name, ...wrong(place), facts: [], rows: [], code: false, holds: [place.id] });
+  /** Of many, one that is in trouble says how slow it is and since when. */
+  const hostBlock = (place: Place): Block => ({ ...plain(place), facts: many && place.trouble ? [p95(place), { label: "Since", value: say.at(place.trouble.at, "short", map.times.at(-1)) }] : [] });
   const serviceBlock = (place: Place): Block => {
     const modules = inside.get(place.id)!.filter(({ kind }) => kind === "module");
     const failed = total(place.failed) / Math.max(1, total(place.calls));
     return {
-      ...plain(place), course: place.calls, holds: [place.id, ...modules.map(({ id }) => id)], ...linesOf(place.id, modules, LINES),
+      ...plain(place), course: place.calls, holds: [place.id, ...modules.map(({ id }) => id)], ...linesOf(place.id, modules, many ? HOUSE : LINES),
       facts: [p95(place), { label: "Failed", value: say.share(failed).replace("%", ""), unit: "%", bad: failed > 0.01 }, ...(place.machines ? [{ label: "Machines", value: say.count(place.machines) }] : [])],
     };
   };
@@ -166,14 +166,15 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     if (those.length > 1) return { id: `queues:${id}`, icon: "queue", name: "Queues", figure: say.count(waitingOf(those)), unit: "waiting", bad: false, facts: [], code: true, holds: [`queues:${id}`, ...those.map((queue) => queue.id)], ...linesOf(`queues:${id}`, those, QUEUES, (queue) => (queue.waiting ?? 0) + rate(queue)) };
     // One queue and those that do nothing else are one block.
     const worker = workerBlock({ ...hands[0]!, processes: hands.flatMap(({ processes = [] }) => processes) });
-    return { ...plain(one), short: one.name.split(".").at(-1), figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker.slots, facts: [...worker.facts, ...(one.oldest ? [{ label: "Oldest", value: lasts(0, one.oldest) }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
+    const [called = one.name] = one.name.split(".").slice(-1);
+    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker.slots, facts: [...worker.facts, ...(one.oldest ? [{ label: "Oldest", ...unitOf(Math.max(60_000, one.oldest)), bad: Boolean(one.trouble) }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
   };
   const foldedOf = (id: string, icon: Kind, all: readonly Place[], most: number): Block[] => {
     const sorted = all.toSorted(byTraffic(rate));
     const shown = open.has(id) || all.length <= most ? all.length : Math.max(most - 1, sorted.filter(({ trouble }) => trouble).length);
     const left = sorted.slice(shown);
     // A trouble that comes or goes moves nothing: they stand by what passes.
-    return [...sorted.slice(0, shown).toSorted((a, b) => step(rate(b)) - step(rate(a)) || a.name.localeCompare(b.name)).map(plain), ...(left.length ? [{ id, icon, name: `${left.length} more`, figure: say.rate(total(left.map(rate))), bad: false, facts: [], rows: [], code: false, holds: left.map((one) => one.id) }] : [])];
+    return [...sorted.slice(0, shown).toSorted((a, b) => step(rate(b)) - step(rate(a)) || a.name.localeCompare(b.name)).map(hostBlock), ...(left.length ? [{ id, icon, name: `${left.length} more`, figure: say.rate(total(left.map(rate))), bad: false, facts: [], rows: [], code: false, holds: left.map((one) => one.id) }] : [])];
   };
 
   for (const { id } of answers) streets.get(id)!.service = put(serviceBlock(places.get(id)!));
