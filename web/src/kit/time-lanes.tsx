@@ -14,7 +14,7 @@ import { withUnit } from "./unit.tsx";
 
 /** One call, or `times` that ran together or too close to be told apart: they have a name when it is the same for all. */
 type Bar = { step: string; at: number; took: number; /** On the clock, without the pauses that are too short to be seen. */ spent: number; name: string; times: number; bad: boolean; longest: boolean };
-type Lane = { id: string; kind: "code" | "database" | "provider" | "model" | "cache" | "queue"; name: string; /** How often it was asked. None for the code itself. */ times: number; /** On the clock. */ took: number; bad: boolean; bars: readonly Bar[] };
+type Lane = { id: string; kind: "code" | "database" | "provider" | "model" | "cache" | "queue" | "page"; name: string; /** How often it was asked. None for the code itself. */ times: number; /** On the clock. */ took: number; bad: boolean; bars: readonly Bar[] };
 type Known = { /** Whose times these are, for who cannot see them: "Slowest request". */ label: string };
 type Props = Known & ({ waiting: true } | {
   waiting?: false;
@@ -29,8 +29,8 @@ type Props = Known & ({ waiting: true } | {
   open: (step: string) => Address;
 });
 
-const ICON: Record<Lane["kind"], Kind> = { code: "steps", database: "database", provider: "provider", model: "agent", cache: "cache", queue: "queue" };
-const HUE: Record<Lane["kind"], string> = { code: "code", database: "database", provider: "provider", model: "provider", cache: "cache", queue: "queue" };
+const ICON: Record<Lane["kind"], Kind> = { code: "steps", database: "database", provider: "provider", model: "agent", cache: "cache", queue: "queue", page: "browser" };
+const HUE: Record<Lane["kind"], string> = { code: "code", database: "database", provider: "provider", model: "provider", cache: "cache", queue: "queue", page: "database" };
 /** Under this part of the whole a bar has no room for a word: it is drawn in one path with the others of its lane. */
 const THIN = 1 / 100;
 /** How far from a bar a hand still takes it, in pixels. */
@@ -108,7 +108,7 @@ function OneLane({ lane: { kind, name, times, took, bars }, whole, format, many,
           // The code itself is one step, in as many bars as there were calls between.
           <i key={`${one.step} ${one.at}`} data-comes="along" data-look={looks(one)} style={{ ...fullOf(one), left: left(one), width: `${(one.took / whole) * 100}%` }}>
             {/* What has no room goes on a second line, which nobody sees: first the name, then the time. */}
-            {kind !== "code" && <><s /><b>{format(one.spent)}</b>{one.name && <em>{nameIn(one.name)}</em>}</>}
+            {(kind !== "code" || bars.length === 1) && <><s /><b>{format(one.spent)}</b>{one.name && <em>{nameIn(one.name)}</em>}</>}
           </i>
         ))}
         {under && isRead && <u ref={setSpot} key={under.step} className={css.spot} style={{ left: left(under), width: `${(under.took / whole) * 100}%` }} />}
