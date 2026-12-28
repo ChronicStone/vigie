@@ -80,7 +80,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
       {name && <PageName>{name}</PageName>}
       <ObjectHeader kind="boards" as="text" name={name} actions={<><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <Button onClick={() => setOpened("archive")}>Archive</Button>}</>}><Read>{slug}</Read></ObjectHeader>
       <Block kind="service" title="Environments" actions={<Button onClick={() => setOpened("add")}>Add an environment</Button>}>
-        {!environments || environments.length ? <Rows label={`Environments of ${slug}`} columns={ENVIRONMENTS} rows={environments} rowId={(one) => one.key} open={(one) => () => setKey(one.key)} /> : <Empty>No environment yet</Empty>}
+        {!environments || environments.length ? <Rows first={1} label={`Environments of ${slug}`} columns={ENVIRONMENTS} rows={environments} rowId={(one) => one.key} open={(one) => () => setKey(one.key)} /> : <Empty>No environment yet</Empty>}
       </Block>
       <Block kind="agent" title="Agents">
         <Card><Value name="May at most">{!agents ? <Choice /> : <Select label={`Agents may at most, in ${name}`} hideLabel options={MAY} value={agents} onChange={(next) => change.run({ id, agents: next })} disabled={change.working} />}</Value></Card>

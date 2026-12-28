@@ -37,7 +37,7 @@ export function Hidden({ data }: { data: Data | undefined }) {
   const [adds, setAdds] = useState(false);
   const save = useDo(saveRulesFn);
   const all = hidden && rulesOf(hidden);
-  const plan = usePlan("hidden", all && { rules: all.length, examples: hidden.broken ? 0 : examples.length }, { rules: 6, examples: 2 });
+  const plan = usePlan("hidden", all && { rules: all.length, examples: hidden.broken ? 0 : examples.length }, { rules: 8, examples: 4 });
   const rule = all?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); save.reset(); };
   return (

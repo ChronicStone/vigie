@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_app/settings/security")({ validateSearch
 
 function SecurityPage() {
   const asked = useFn(securityPageFn, undefined, { refetchInterval: false });
-  const plan = usePlan("security", asked.data && planOf(asked.data), { companies: 0, onlyOwners: false, grace: true, missing: false, sharing: true });
+  const plan = usePlan("security", asked.data && planOf(asked.data), { companies: 0, onlyOwners: false, grace: false, missing: false, sharing: true });
   const page = (data?: Security) => <Parts><SignIn data={data} plan={plan} /><TwoFactor data={data} plan={plan} /><Limits data={data} plan={plan} /></Parts>;
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }

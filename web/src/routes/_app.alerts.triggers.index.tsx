@@ -93,7 +93,7 @@ function Triggers({ rows, may }: { rows: TriggerRow[] | undefined; may: Page["ma
   ], [rows, turn, may]);
   return (
     <Block span={12} kind="steps" title="Triggers" meta={rows?.length} actions={rows?.some(({ limits }) => limits) && <span className={css.did}><Squares of={["good"]} says="Told, or fixed" isSaid /><Squares of={["held"]} says="No fix" isSaid /></span>}>
-      <Table fit label="Triggers" columns={columns} rows={inGroups} group={groupOf} rowId={({ id }) => id} onOpen={(id) => go(`/alerts/triggers/${encodeURIComponent(id)}`)} empty="" />
+      <Table fit first={2} label="Triggers" columns={columns} rows={inGroups} group={groupOf} rowId={({ id }) => id} onOpen={(id) => go(`/alerts/triggers/${encodeURIComponent(id)}`)} empty="" />
     </Block>
   );
 }
@@ -127,7 +127,7 @@ function Sessions({ span: wide, rows, total, empty, hasAct }: { span: 8 | 12; ro
       session.accessor("at", { header: "Started", cell: ({ getValue }) => quiet(when(getValue())), meta: { width: "minmax(84px, 1fr)", align: "end", phone: false } }),
     ];
   }, [rows]);
-  const { some, acts } = usePlan("sessions", rows && { some: rows.length > 0, acts: !rows.length && hasAct }, { some: true, acts: false });
+  const { some, acts } = usePlan("sessions", rows && { some: rows.length > 0, acts: !rows.length && hasAct }, { some: false, acts: true });
   // None last time: it waits on the room of its few words, not of a list.
   const awaited = !rows && !some;
   const more = Math.min(rows?.length ?? 0, most + MOST) - most;

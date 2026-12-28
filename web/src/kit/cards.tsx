@@ -65,7 +65,7 @@ const PAGE = 50;
  * A table in a card. A choice in it is words and a caret. The whole row opens its thing: `open` gives what a press does, or the link, and the first cell holds it.
  * Its columns give way to the width of the card, not of the window.
  */
-export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stood = false, size = "row", bare = false, most = PAGE }: { label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; size?: "row" | "face" | "check"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
+export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stood = false, size = "row", bare = false, most = PAGE, first = 3 }: { /** How many rows the very first wait has, when nothing is known of the last time. */ first?: number; label: string; columns: readonly Column<T>[]; /** Undefined while loading: as many rows as last time. */ rows: readonly T[] | undefined; /** So many, when the page knows it better than the list. */ waiting?: number; /** Its names were there while it waited: they do not arrive a second time. */ stood?: boolean; rowId: (row: T) => string; open?: (row: T) => ReactElement | (() => void) | undefined; /** It waits for an answer: a blue ground. */ asks?: (row: T) => boolean; size?: "row" | "face" | "check"; /** Its cells say what they are: the heads are only said to a screen reader. */ bare?: boolean; most?: number }) {
   const [whole, setWhole] = useState(false);
   const table = useRef<HTMLDivElement>(null);
   useArrival(table, { waiting: rows === undefined });
@@ -78,7 +78,7 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
       <div ref={table} role="table" aria-label={label} aria-busy={!rows || undefined} className={css.table} data-size={size} style={style}>
         <div role="row" className={css.heads} data-bare={bare || undefined}>{columns.map((column) => <span key={column.head} role="columnheader" {...hides(column)}>{column.title ?? (column.isBare ? <Hidden>{column.head}</Hidden> : column.head)}</span>)}</div>
         {!shown && <Light rank={1} top={bare ? 0 : "var(--k-row-head)"} />}
-        {!shown && Array.from({ length: Math.max(1, waiting ?? lastTime(`card ${label}`) ?? 3) }, (_, row) => (
+        {!shown && Array.from({ length: Math.max(1, waiting ?? lastTime(`card ${label}`) ?? first) }, (_, row) => (
           <div key={row} className={css.row} data-wait="" data-opens={open && ""} aria-hidden="true">
             {columns.map((column, index) => <span key={column.head} {...hides(column)}>{column.waits !== undefined ? column.waits : column.isBare ? null : <Hole w={index ? 48 + ((row * 23 + index * 31) % 25) : 120 + ((row * 37) % 61)} />}</span>)}
           </div>

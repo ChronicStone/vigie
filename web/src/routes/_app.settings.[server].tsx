@@ -21,8 +21,8 @@ function ServerPage() {
   return <Answer of={asked} waiting={<Page />}>{(data) => <Page data={data} />}</Answer>;
 }
 
-/** As it was last time, so that nothing moves when the answer comes. `toFix`: for each, whether something is said beside its name. */
-const FIRST = { toFix: [] as boolean[], isBackedUp: true, isQuiet: false, isFilling: false, refused: false };
+/** As it was last time, so that nothing moves when the answer comes. The first time is a new server, and it has no backup yet. `toFix`: for each, whether something is said beside its name. */
+const FIRST = { toFix: [true], isBackedUp: false, isQuiet: false, isFilling: false, refused: false };
 const planOf = ({ store, room, backup, broken, waiting, refused, lastEventAt }: Server): typeof FIRST => ({
   isQuiet: isQuietSince(lastEventAt), isFilling: Boolean(waiting), refused: refused.length > 0,
   toFix: [...(store === "there" ? [] : [false]), ...(vigiesOwn(room) ? [false] : []), ...(backup.late ? [true] : []), ...broken.definitions.map(() => true), ...broken.secrets.map(() => true)],
@@ -137,7 +137,7 @@ const ROOM: Column<Place>[] = [
   { head: "Now", width: "170px", mid: "136px", align: "end", cell: (one) => <span className={css.now}><span className={one.tight ? form.bad : form.lit}>{size(one.size.used)}</span>{` of ${size(one.size.of)}`}</span> },
 ];
 function Room({ data }: { data?: Server }) {
-  return <Block kind="database" title="Room"><Rows label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} /></Block>;
+  return <Block kind="database" title="Room"><Rows first={4} label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} /></Block>;
 }
 
 type Program = { name: string; version: string; since: number };
@@ -148,7 +148,7 @@ const RUNNING: Column<Program>[] = [
 ];
 function Running({ data }: { data?: Server }) {
   const rows = data && [{ name: "Vigie", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", ...data.runs.store }] : [])];
-  return <Block kind="run" title="Running"><Rows label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></Block>;
+  return <Block kind="run" title="Running"><Rows first={2} label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></Block>;
 }
 
 const BACKED_UP = "Accounts, alerts, settings";

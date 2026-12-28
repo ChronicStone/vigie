@@ -59,7 +59,7 @@ type Item = number | string | { is: "day"; says: string };
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, first = 7, tall = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -82,6 +82,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   heads?: Readonly<Record<string, GroupHead>>;
   /** Only the first ones, once sorted: the top of a longer list whose page is a link away. */
   most?: number;
+  /** How many rows the very first wait has, when nothing is known of the last time. */
+  first?: number;
   /** Rows of 44 px, when they hold a drawing. */
   tall?: boolean;
   /** Its first cell says two things of each row, one under the other. `drawn`: a line of words over a drawing, `<OneLine>`. */
@@ -238,7 +240,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   // Nothing found is no shape to wait in, but for a block of a page: it stays as low as it was.
   useLastTime(onPage(`rows ${label}`), model.length ? Math.min(model.length, 40) : fit && rows ? 0 : undefined);
   useEffect(() => { if (model.length) keepTime(onPage(`groups ${label}`), opened); }, [label, model.length, opened]);
-  const before = lastTime(onPage(`rows ${label}`)) ?? 7;
+  const before = lastTime(onPage(`rows ${label}`)) ?? first;
   const awaited = Math.max(1, Math.min(most ?? 40, before));
 
   const isEmpty = rows?.length === 0;

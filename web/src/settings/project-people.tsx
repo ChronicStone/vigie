@@ -27,7 +27,7 @@ export function PeopleHere() {
     { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ held }) => placeOf(held[0]!, data!) },
     { head: "Through", width: "minmax(0, 0.8fr)", slim: false, cell: ({ held }) => through(held[0]!) },
   ];
-  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : <Empty>Nobody can open this project yet</Empty>);
+  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" first={1} most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : <Empty>Nobody can open this project yet</Empty>);
   return (
     <Block kind="people" title="People" meta={data ? data.people.length : <Hole w={8} />} actions={(!data || data.places.length > 0) && <Button onClick={() => setOpened("new")}>Add a person</Button>}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
