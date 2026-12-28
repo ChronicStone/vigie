@@ -11,5 +11,6 @@
 .trend .none { inset: auto 0 1px; }
 .bars { fill: var(--k-blue); }
 .bars[data-bad] { fill: var(--k-bad); }
+.bars[data-warn] { fill: var(--k-warn); }
 .bars[data-quiet] { fill: var(--k-muted); }
 .bars [data-none] { fill: var(--k-unlit); }

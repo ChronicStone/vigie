@@ -22,9 +22,9 @@ export const hasNews = (rows: readonly LogPattern[], usual: number) => rows.some
 const row = columnsOf<LogPattern>();
 /** The lines by shape: what is logged, how often, what is new. */
 export const patternColumns = (usual: number, news: boolean): Columns<LogPattern> => [
-  row.accessor("level", { header: "Level", enableSorting: false, cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "80px", phone: "60px" } }),
+  row.accessor("level", { header: "Level", enableSorting: false, cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "80px", phone: "72px" } }),
   row.accessor("pattern", { header: "Pattern", enableSorting: false, cell: (cell) => <LogShape>{cell.getValue()}</LogShape>, meta: { width: "minmax(220px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(news ? [row.accessor((one) => newsOf(one, usual) ?? "", { id: "change", header: "Change", enableSorting: false, cell: (cell) => cell.getValue() && <Tag tone="quiet">{cell.getValue()}</Tag>, meta: { width: "156px", phone: false, waits: "nothing" } })] : []),
-  row.accessor((one) => one.curve.join(), { id: "curve", header: "Over the period", enableSorting: false, cell: ({ row: { original } }) => <MiniBars values={original.curve} bad={original.level === "error"} height={22} />, meta: { width: "180px", phone: false, waits: "bar" } }),
+  row.accessor((one) => one.curve.join(), { id: "curve", header: "Over the period", enableSorting: false, cell: ({ row: { original } }) => <MiniBars whole values={original.curve} bad={original.level === "error"} warn={original.level === "warn"} height={24} />, meta: { width: "236px", phone: false, waits: "bar" } }),
   row.accessor("lines", { header: "Lines", cell: (cell) => count(cell.getValue()), meta: { width: "92px", align: "end", phone: "64px" } }),
 ];

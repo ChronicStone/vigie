@@ -278,7 +278,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     const head = aside?.parentElement;
     if (!head || !size) return;
     const taken = [...head.children].filter((child) => child !== aside).reduce((sum, child) => sum + child.scrollWidth + 10, 0);
-    const wanted = [...(legendRef.current?.children ?? [])].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth + 16, 24);
+    const wanted = [...(legendRef.current?.children ?? [])].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth + 16, 0);
     setFits(head.clientWidth - 28 - taken >= wanted);
   }, [aside, size, said, waiting]);
 

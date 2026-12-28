@@ -42,20 +42,33 @@ export function Trend({ values }: { values: Values }) {
   return <span className={css.trend}><StepArea values={thin(values, 16)} height={22} /></span>;
 }
 
-/** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. */
-export function MiniBars({ values, bad = false, quiet = false, counts = false, height = 18, waiting }: { values: readonly number[]; bad?: boolean; /** It is over: in grey. */ quiet?: boolean; /** One block is one of them, for as long as they have room: once is not as high as ten times. */ counts?: boolean; height?: number; waiting?: false } | { /** How many moments are to come. */ waiting: number; values?: undefined; bad?: boolean; quiet?: boolean; counts?: boolean; height?: number }) {
+interface MiniProps {
+  bad?: boolean;
+  /** To be seen, and not a failure. */
+  warn?: boolean;
+  /** It is over: in grey. */
+  quiet?: boolean;
+  /** One block is one of them, for as long as they have room: once is not as high as ten times. */
+  counts?: boolean;
+  /** Each a bar of 6 px and not a stack: where they have a wide column of their own, and their shape is what is read. */
+  whole?: boolean;
+  height?: number;
+}
+/** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. `waiting`: how many moments are to come. */
+export function MiniBars({ values, waiting, height = 18, ...drawn }: MiniProps & ({ values: readonly number[]; waiting?: false } | { waiting: number; values?: undefined })) {
   const place = useRef<HTMLSpanElement>(null);
   useArrival(place, { waiting: Boolean(waiting) });
-  if (values === undefined) return <span ref={place} className={css.mini} data-wait="" style={{ height }} aria-hidden="true"><Bars values={Array.from({ length: waiting }, () => 0)} height={height} /></span>;
-  return <span ref={place} className={css.mini} style={{ height }} aria-hidden="true"><Bars values={values} bad={bad} quiet={quiet} counts={counts} height={height} /></span>;
+  return <span ref={place} className={css.mini} data-wait={values ? undefined : ""} style={{ height }} aria-hidden="true"><Bars values={values ?? Array.from({ length: waiting || 0 }, () => 0)} height={height} {...drawn} /></span>;
 }
 
-function Bars({ values, bad, quiet, counts, height }: { values: readonly number[]; bad?: boolean; quiet?: boolean; counts?: boolean; height: number }) {
+function Bars({ values, bad, warn, quiet, counts, whole, height }: MiniProps & { values: readonly number[]; height: number }) {
   const top = Math.max(...values, counts ? Math.floor((height + 1) / 4) : 0) || 1;
+  const [pitch, wide] = whole ? [8, 6] : [5, 4];
+  const drawn = (value: number, x: number) => (value === 0 ? "" : whole ? block(x, height - Math.max(3, Math.round((value / top) * height)), wide, Math.max(3, Math.round((value / top) * height))) : stack(x, height, Math.max(1, Math.round((value / top) * Math.floor((height + 1) / 4)))));
   return (
-    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} data-quiet={quiet || undefined} width={values.length * 5 - 1} height={height}>
-      <path data-none="" d={values.map((value, i) => (value === 0 ? block(i * 5, height - 2, 4, 2) : "")).join("")} />
-      <path d={values.map((value, i) => stack(i * 5, height, value === 0 ? 0 : Math.max(1, Math.round((value / top) * Math.floor((height + 1) / 4))))).join("")} />
+    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} data-warn={warn || undefined} data-quiet={quiet || undefined} width={values.length * pitch - (pitch - wide)} height={height}>
+      <path data-none="" d={values.map((value, i) => (value === 0 ? block(i * pitch, height - 2, wide, 2) : "")).join("")} />
+      <path d={values.map((value, i) => drawn(value, i * pitch)).join("")} />
     </svg>
   );
 }
