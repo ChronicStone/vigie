@@ -15,7 +15,7 @@ export function Tag({ tone = "bad", kind, link, children }: { tone?: Tone; /** I
 }
 
 /** A state in a row, where a ground on each would be a wall of them: the square says it, the word confirms it. */
-export function State({ tone = "quiet", children }: { tone?: Tone; children: ReactNode }) {
+export function State({ tone = "quiet", children }: { /** "open": it has not come yet, its square is empty. */ tone?: Tone | "open"; children: ReactNode }) {
   return <span className={css.state} data-tone={tone}><span>{nameIn(children)}</span></span>;
 }
 

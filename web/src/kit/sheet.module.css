@@ -194,6 +194,7 @@
 @media (max-width: 900px) {
   .split:not([data-drawer]) { display: flex; flex: none; flex-direction: column; }
   .split:not([data-drawer]) > .column { overflow: visible; }
+  .split:not([data-drawer]) > .rail:has(> .block[data-first]) { order: -1; }
   .handle { display: none; }
 }
 @media (max-width: 860px) {

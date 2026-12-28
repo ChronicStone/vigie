@@ -18,5 +18,6 @@ a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .state[data-tone="warn"]::before { background: var(--k-warn); }
 .state[data-tone="good"]::before { background: var(--k-ok); }
 .state[data-tone="new"]::before { background: var(--k-blue); }
+.state[data-tone="open"]::before { background: none; box-shadow: inset 0 0 0 1px var(--k-muted); }
 
 .avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }

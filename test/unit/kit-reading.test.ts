@@ -118,4 +118,10 @@ test("words for an agent: a command is read as one, and a variable that is set t
   expect(lines[0]![0]).toEqual({ text: "With AdonisJS, run: " });
   expect(inkOf(lines[1]!, "VIGIE_KEY")).toBe("json-key");
   expect(lines[3]!.every(({ ink }) => !ink)).toBe(true);
+
+  const short = "# Its server\nNestJS     npx @vigiejs/nestjs init\nVite     vigie() from '@vigiejs/web/vite', last in vite.config";
+  const [part, server, site] = read(short);
+  expect([part, server, site].map((line) => whole(line!)).join("\n")).toBe(short);
+  expect([part![0]!.ink, server![0]!.ink, inkOf(server!, "npx")]).toEqual(["code-comment", "code-comment", "shell-command"]);
+  expect([inkOf(site!, "vigie()"), site!.find(({ text }) => text.startsWith("'"))?.ink]).toEqual(["code-variable", "code-string"]);
 });

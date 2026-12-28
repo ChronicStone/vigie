@@ -67,7 +67,7 @@ export interface BlockProps {
   footer?: ReactNode;
   /** A line above the footer, when what is over it scrolls or is a list. */
   ruled?: boolean;
-  /** Goes first on a phone, for what needs a person. */
+  /** Goes first on a phone, for what needs a person, and its rail with it. */
   first?: boolean;
   /** A list whose names would be cut in a third: on a tablet it has the whole line. */
   names?: boolean;
