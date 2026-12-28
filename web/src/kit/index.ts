@@ -22,6 +22,7 @@ export { Live } from "./live.tsx";
 export { Field } from "./field.tsx";
 export { FieldRow, FieldRows, FieldRowsToCome, type FieldDeeds, type FieldGroup, type RecordedValue } from "./field-row.tsx";
 export { BrokeAt, type Frame } from "./broke-at.tsx";
+export { Lives, type Came, type Life } from "./lives.tsx";
 export { Sketch, type SketchAxis, type SketchOf } from "./sketch.tsx";
 export { Figures, toCome, type Figure, type FigureToCome, type Reading } from "./figures.tsx";
 export { FlowWaits, type FlowColumn } from "./flow.tsx";

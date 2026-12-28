@@ -70,10 +70,19 @@
 .limit[data-on] rect { fill: var(--k-blue-dim); }
 .limit[data-on] rect[data-gap] { fill: var(--k-data-1); }
 
+/* Many of them, close to each other: they scroll over their hours. */
+.beats[data-low] { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
+.beats[data-low] > .beat { flex: 1 0 var(--k-row-dense); height: auto; max-height: var(--k-row); }
+.beats[data-low] > .beat b { font-weight: var(--k-weight-plain); }
+.beats[data-low] > .beat > .note { color: var(--k-lit); }
+.beats[data-low] > .hours { position: sticky; bottom: 0; flex: none; margin-top: auto; border-top: 1px solid var(--k-line); background: var(--k-ground); }
+/* A page that scrolls has no list that scrolls in it. */
+@media (max-width: 900px) { [data-piece="block"]:has(> .beats[data-low]) { flex: none; } }
 /* In a rail and on a phone the beats go under the name. */
 @container (max-width: 560px) {
   .beat { grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--k-gap); height: auto; padding-block: 8px; }
-  .beat > :is(svg, .pulse) { grid-row: 2; grid-column: 1 / -1; }
+  .beat > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+  .beats[data-low] > .beat { flex: none; max-height: none; }
   .hours { padding-inline: var(--k-edge); }
 }
 .among { padding: 12px var(--k-edge) var(--k-pad); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }

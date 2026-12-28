@@ -13,6 +13,8 @@ export type SketchOf =
   | { is: "steps"; values: Values; usual?: number }
   /** How many in each moment, and of those how many went wrong. */
   | { is: "columns"; values: Values; bad?: readonly number[] }
+  /** What somebody did in each moment, from 0 to 1. 0 is there and idle, null is not there. `gone`: it stopped without a word. */
+  | { is: "signs"; values: Values; gone?: boolean }
   /** So few that each one can be seen. */
   | { is: "moments"; values: Values }
   /** Something that went wrong, and did not. */
@@ -47,10 +49,10 @@ export function Sketch({ of, axis, height, bad }: { of?: SketchOf; axis?: Sketch
 
 function Drawn({ of, axis, height, width, edge }: { of: SketchOf; axis?: SketchAxis; height: number; width: number; edge: number }) {
   const id = useId();
-  const [base, right] = [axis ? height - FOOT : of.is === "steps" ? height : height - 12, of.is === "cloud" ? width - edge - NAME : of.is === "steps" || axis ? width : width - edge];
+  const [base, right] = [axis ? height - FOOT : of.is === "steps" || of.is === "signs" ? height : height - 12, of.is === "signs" ? width : of.is === "cloud" ? width - edge - NAME : of.is === "steps" || axis ? width : width - edge];
   const values = "values" in of ? of.values : [];
   const top = Math.max(0, ...values.map((value) => value ?? 0)) || 1;
-  const left = axis && of.is !== "cloud" ? edge + Math.ceil(Math.max(axis.format(top).length, axis.format(0).length) * LETTER) + 12 : of.is === "steps" ? 0 : edge;
+  const left = of.is === "signs" ? 0 : axis && of.is !== "cloud" ? edge + Math.ceil(Math.max(axis.format(top).length, axis.format(0).length) * LETTER) + 12 : of.is === "steps" ? 0 : edge;
   const roof = axis && of.is !== "cloud" ? ROOF : 2;
   const slot = (right - left) / Math.max(1, "moments" in of ? of.moments.length : of.is === "calm" ? of.many : values.length);
   const x = (i: number) => Math.round(left + i * slot);
@@ -63,6 +65,7 @@ function Drawn({ of, axis, height, width, edge }: { of: SketchOf; axis?: SketchA
       {of.is === "steps" && <Steps {...{ id, values, x, y, base, left, peak }} usual={of.usual} right={right} />}
       {of.is === "columns" && <Columns {...{ values, x, y, base, peak, slot }} bad={of.bad} />}
       {of.is === "moments" && <Moments {...{ values, x, base, top, slot, peak, left, right }} tall={base - roof} />}
+      {of.is === "signs" && <Signs {...{ values, base, left, right }} gone={of.gone} tall={base - roof} />}
       {of.is === "calm" && <Calm {...{ x, base, slot }} many={of.many} tall={base - roof} />}
       {of.is === "cloud" && <Cloud {...{ x, base, slot, left, right }} moments={of.moments} slow={of.slow} tall={base - roof} />}
       {axis && <Axis {...{ axis, top, x, y, base, left, right, edge, peak, height }} many={"moments" in of ? of.moments.length : values.length} isSized={of.is !== "cloud"} />}
@@ -104,6 +107,31 @@ function Moments({ values, x, base, top, slot, peak, left, right, tall }: Place 
   const [wide, high] = [Math.max(4, Math.min(14, Math.floor(slot) - 2)), Math.floor((tall - 6) / 3)];
   const draw = (isMine: (i: number) => boolean) => values.map((value, i) => (value && isMine(i) ? Array.from({ length: Math.max(1, Math.round((value / top) * 3)) }, (_, nth) => block(x(i), base - 5 - (nth + 1) * high, wide, high - 3)).join("") : "")).join("");
   return <><path className={css.usual} d={`M${left} ${base - 0.5}H${right}`} /><g data-comes="up"><path className={css.on} d={draw((i) => i !== peak)} /><path className={css.lit} d={draw((i) => i === peak)} /></g></>;
+}
+
+/** A column for each moment, in cells over one line. The busiest one is white: the nearest to now, when several were. */
+function Signs({ values: all, gone, base, left, right, tall }: { values: Values; gone?: boolean; base: number; left: number; right: number; tall: number }) {
+  // Narrower than a cell, several moments are one: the most of what they did.
+  const many = Math.max(1, Math.min(all.length, Math.floor((right - left) / CELL)));
+  const from = (i: number) => Math.floor((i * all.length) / many);
+  const values = Array.from({ length: many }, (_, i) => { const some = all.slice(from(i), from(i + 1)).filter((value) => value !== null); return some.length ? Math.max(...some) : null; });
+  const last = values.findLastIndex((value) => value !== null);
+  const peak = gone ? -1 : values.findLastIndex((value) => value !== null && value === Math.max(...values.map((one) => one ?? 0)) && value > 0);
+  const step = (right - left) / values.length;
+  const x = (i: number) => Math.round(left + i * step);
+  const paths = { on: "", lit: "", none: "" };
+  values.forEach((value, i) => {
+    if (value === null) return;
+    const cells = value > 0 ? Math.max(1, Math.round((value * tall) / CELL)) : 1;
+    for (let cell = 0; cell < cells; cell++) paths[value === 0 ? "none" : i === peak ? "lit" : "on"] += block(x(i), base - 2 - cell * CELL - TALL, Math.max(2, Math.round(step) - 2), TALL);
+  });
+  return (
+    <>
+      <path className={css.axis} d={`M${left} ${base - 0.5}H${right}`} />
+      <g data-comes="up"><path className={css.none} d={paths.none} /><path className={css.on} d={paths.on} /><path className={css.lit} d={paths.lit} /></g>
+      {gone && <><path className={css.wrong} d={Array.from({ length: Math.floor(tall / CELL) }, (_, cell) => block(x(last + 1), base - 2 - cell * CELL - TALL, 4, TALL)).join("")} /><path className={css.gone} d={`M${x(last + 1) + 8} ${base - 4.5}H${right}`} /></>}
+    </>
+  );
 }
 
 const Calm = ({ many, x, base, slot, tall }: Place & { many: number; tall: number }) => {

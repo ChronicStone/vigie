@@ -1,0 +1,21 @@
+.lives { container-type: inline-size; padding: 4px var(--k-edge) 12px; }
+.area { position: relative; padding-top: 24px; }
+.lane { position: relative; height: var(--k-lead); }
+.lane + .lane { margin-top: var(--k-in); }
+.lane > span { position: absolute; inset-block: 0; box-sizing: border-box; overflow: hidden; background: var(--k-blue-tag); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; }
+/* The one that is there now. */
+.lane > [data-here] { background: var(--k-blue); color: var(--k-ground); font-weight: var(--k-weight-strong); }
+.lane > [data-here] * { color: inherit; }
+.lane > [data-named] { padding: 0 8px; }
+.lane > i { position: absolute; top: calc(50% - 1px); right: 0; height: 2px; background: repeating-linear-gradient(90deg, transparent 0 3px, var(--k-bad-dim) 0 6px); }
+.came { position: absolute; inset-block: 0; z-index: 1; border-left: 1px dashed var(--k-lit); }
+.came > span { position: absolute; top: 0; right: 8px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; }
+.came[data-after] > span { right: auto; left: 8px; }
+.came b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.hours { position: relative; height: var(--k-lead); margin-top: 8px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.hours > span { position: absolute; translate: -50% 0; }
+.hours > span:first-child { translate: 0 0; }
+.hours > [data-now] { right: 0; translate: 0 0; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.wait { height: var(--k-lead); }
+.wait + .wait { margin-top: var(--k-in); }
+@media (forced-colors: active) { .lane > span { outline: 1px solid; outline-offset: -1px; } }

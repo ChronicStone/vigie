@@ -74,7 +74,7 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
   return (
     <div ref={box} className={css.awaited} role={has || trouble ? undefined : "status"} aria-label={has || trouble ? undefined : isSlow ? "Still loading" : "Loading"} data-still={trouble ? "" : undefined}>
       {own && <InTrouble of={own} />}
-      <Awaited value={has ? HERE : wait}><Tell value={above ?? tell}><Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
+      <Awaited value={!has ? wait : rests ? RESTS : HERE}><Tell value={above ?? tell}><Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
     </div>
   );
 }

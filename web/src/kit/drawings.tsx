@@ -3,6 +3,8 @@ import { Go } from "../lib/go.tsx";
 import { count } from "../lib/say.ts";
 import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
+import { narrowed } from "../lib/bars.ts";
+import { Bars } from "./bars.tsx";
 import { block, blocksOf, stack } from "./blocks.ts";
 import blocks from "./blocks.module.css";
 import { clock } from "./chart/format.ts";
@@ -31,25 +33,25 @@ export function Jam({ waiting, kind, name, why, opens }: { waiting: number; /** 
 export interface BeatRow { name: string; kind?: Kind; /** How much it did in each step, 0 to 1. null: it said nothing. */ beats: readonly (number | null)[]; /** On the right: "64 jobs/min", "silent 41 min". */ note: string; bad?: boolean }
 
 /** Who answers and who stopped: one lane each, on one time. Where the beats end, the line of trouble starts. `waiting`: how many lanes are to come. */
-export function Beats({ rows = [], from, to, now, waiting }: { rows: readonly BeatRow[]; from: number; to: number; /** `to` is this moment. */ now?: boolean; waiting?: undefined } | { waiting: number; rows?: undefined; from: number; to: number; now?: boolean }) {
+export function Beats({ rows = [], from, to, now, low, waiting }: { rows: readonly BeatRow[]; from: number; to: number; /** `to` is this moment. */ now?: boolean; /** Many rows, close to each other, with nothing but their name before them: they take the height there is and scroll over the hours. */ low?: boolean; waiting?: undefined } | { waiting: number; rows?: undefined; from: number; to: number; now?: boolean; low?: boolean }) {
   const place = useRef<HTMLDivElement>(null);
   useArrival(place, { waiting: waiting !== undefined });
   const known = onPage("beats");
   const named = waiting === undefined ? Math.min(280, Math.max(150, 24 + 8.4 * Math.max(0, ...rows.map(({ name }) => name.length)))) : (lastTime(known) ?? 150);
   useEffect(() => { if (waiting === undefined) keepTime(known, named); }, [waiting, known, named]);
   return (
-    <div ref={place} data-piece="beats" className={css.beats} style={{ "--named": `${named}px` } as CSSProperties}>
+    <div ref={place} data-piece="beats" className={css.beats} data-low={low || undefined} style={{ "--named": `${named}px` } as CSSProperties}>
       {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={beside.named}><Hole w={96} /></span><span className={css.pulse}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
       {rows.map((row) => {
         return (
           <div key={row.name} className={css.beat}>
-            <span className={beside.named}>{<PixelIcon kind={row.kind ?? "worker"} bad={row.bad} />}<b data-line="" title={row.name}><Ends>{row.name}</Ends></b></span>
-            <BeatLine beats={row.beats} bad={row.bad} />
+            <span className={beside.named}>{!low && <PixelIcon kind={row.kind ?? "worker"} bad={row.bad} />}<b data-line="" title={row.name}><Ends>{row.name}</Ends></b></span>
+            {low && !row.bad ? <Bars low values={narrowed(row.beats, 60)} /> : <BeatLine beats={row.beats} bad={row.bad} />}
             <span className={css.note} data-bad={row.bad || undefined}>{row.note}</span>
           </div>
         );
       })}
-      <div className={css.hours} aria-hidden="true"><span>{clock.format(from)}</span><span>{clock.format((from + to) / 2)}</span><span data-now={now || undefined}>{now ? "Now" : clock.format(to)}</span></div>
+      <div className={css.hours} aria-hidden="true">{(low ? [0, 1, 2, 3] : [0, 2]).map((quarter) => <span key={quarter}>{clock.format(from + (quarter * (to - from)) / 4)}</span>)}<span data-now={now || undefined}>{now ? "Now" : clock.format(to)}</span></div>
     </div>
   );
 }
