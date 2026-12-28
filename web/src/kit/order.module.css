@@ -12,3 +12,7 @@
 @media (hover: hover) { .grip:hover { color: var(--k-text); } }
 .grip:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; color: var(--k-text); }
 @media (prefers-reduced-motion: reduce) { .order[data-moving] > li { transition: none; } }
+.order[data-quiet] > li:has(> .grip), .order[data-quiet] > li { padding: 0; }
+.order[data-quiet] .grip { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--k-edge); height: auto; margin: 0; padding: 0; opacity: 0; transition: opacity var(--k-release); }
+.order[data-quiet] :is(li:hover > .grip, li[data-held] > .grip, .grip:focus-visible) { opacity: 1; }
+@media (hover: none) { .order[data-quiet] .grip { display: none; } }
