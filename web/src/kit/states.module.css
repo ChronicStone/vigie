@@ -20,6 +20,7 @@
 
 /* The lines of its rows, one pixel above each. */
 .room { flex: none; height: calc(var(--k-row-head) + var(--rows) * var(--k-row)); border-top: var(--k-row-head) solid var(--k-band); background: repeating-linear-gradient(transparent 0 calc(var(--k-row) - 1px), var(--k-hair) calc(var(--k-row) - 1px) var(--k-row)); }
+.room[data-tall] { --k-row: var(--k-row-tall); }
 
 .note { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px var(--k-edge) 20px; color: var(--k-text-2); }
 /* Under a list that fills its page it is a line, and the list keeps the room. */

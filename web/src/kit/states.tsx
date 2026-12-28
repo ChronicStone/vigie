@@ -82,7 +82,7 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
 const HERE = {};
 
 /** The place of a `<Table fit>` whose code has not come yet, as tall as it was the last time. */
-export const Room = ({ label, most }: { /** The one of the table. */ label: string; most: number }) => <div className={css.room} style={{ "--rows": Math.max(1, Math.min(most, lastTime(onPage(`rows ${label}`)) ?? most)) } as CSSProperties} aria-busy="true" />;
+export const Room = ({ label, most, tall }: { /** The one of the table. */ label: string; most: number; /** As the rows of the table. */ tall?: boolean }) => <div className={css.room} data-tall={tall || undefined} style={{ "--rows": Math.max(1, Math.min(most, lastTime(onPage(`rows ${label}`)) ?? most)) } as CSSProperties} aria-busy="true" />;
 
 /** 500 when nothing answered, or what did is no answer. */
 export const statusOf = (error: unknown) => Number((error instanceof Error ? error.message : "").match(/^(\d{3})\|/)?.[1] ?? 500);
