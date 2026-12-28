@@ -1,11 +1,10 @@
 import type { StatementFault, StatementPage, StatementRow } from "@server/api/statements.ts";
 import { useOpen } from "@web/lib/go.tsx";
-import { at, count, figure, length, rate, share, size } from "@web/lib/say.ts";
+import { count, figure, length, rate, share, size } from "@web/lib/say.ts";
 import type { Subject } from "@web/lib/subject.ts";
-import { Block, Code, columnsOf, Compared, CopyButton, Hole, Ident, Measure, Name, sqlLines, StepArea, Table, Tag, type Columns } from "../kit/index.ts";
+import { Block, Code, columnsOf, CopyButton, Hole, Ident, Meter, Name, sqlLines, Table, Tag, type Columns } from "../kit/index.ts";
 import { Lines, linesOf } from "./route.tsx";
 import { shortSql, tidySql } from "./sql.ts";
-import { newAt } from "./plan.ts";
 
 /** 1.4 ms and 38.7 s: under ten, the digit after the point is half of the answer. */
 export const ran = (ms: number) => (ms >= 1 && ms < 9.95 ? `${count(ms)} ms` : length(ms));
@@ -39,26 +38,17 @@ const one = columnsOf<StatementRow>();
 /** `faults`: a phone has room for one figure, and this list is about what is wrong. */
 export const statementColumns = (top: number, narrow = false, faults = false): Columns<StatementRow> => [
   one.accessor("statement", { header: "Query", enableSorting: false, cell: ({ row: { original } }) => <Name of={queryOf(original)} plain bare after={original.fault && !narrow ? <StatementTag fault={original.fault} /> : undefined} />, meta: { width: "minmax(240px, 1fr)", phone: "minmax(180px, 1fr)" } }),
-  one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "92px", align: "end", phone: false } }),
+  one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "86px", align: "end", phone: false } }),
   ...(narrow && faults ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "116px" } })] : []),
-  one.accessor("each", { header: "Each", cell: (cell) => ran(cell.getValue()), meta: { width: "84px", align: "end", phone: faults ? false : "84px" } }),
-  one.accessor("share", { header: "Of the time", cell: (cell) => <Compared share={cell.getValue() / (top || 1)}>{share(cell.getValue())}</Compared>, meta: { width: "minmax(142px, 0.4fr)", phone: false, waits: "compared" } }),
+  one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "78px", align: "end", phone: faults ? false : "84px" } }),
+  one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "minmax(80px, 150px)", phone: false, waits: "bar" } }),
+  one.accessor("share", { header: "DB time", cell: (cell) => <strong>{share(cell.getValue())}</strong>, meta: { width: "88px", align: "end", phone: false } }),
 ];
-
-/** The figure that matters for this statement now. */
-export function StatementOpening({ one }: { one: StatementPage | undefined }) {
-  if (!one) return <><Measure /><StepArea waiting /></>;
-  const { fault, born, previous, change, series } = one;
-  if (fault?.kind === "failing") return <><Measure value={share(one.failed / one.calls)} label="fail" aside={change?.failing && `since ${at(change.at)}`} /><StepArea values={series.failed.slice(0, -1)} /></>;
-  if (fault?.kind === "queries") return <><Measure value={count(fault.n)} label={one.callers[0]?.job ? "times in one run" : "times in one request"} aside={born ? newAt(born.at) : change?.queries ? `was ${count(change.before.queries)}` : `${rate(one.perMinute)} a minute`} /><StepArea values={series.calls.slice(0, -1)} /></>;
-  if (fault?.kind === "stuck") return <><Measure value={length(fault.took)} label="the longest" aside={`${count(fault.n)} over a second`} /><StepArea values={series.p95} /></>;
-  return <><Measure value={ran(one.each)} label="each" aside={previous && `was ${ran(previous.each)}`} /><StepArea values={series.each} /></>;
-}
 
 /** How long each block about a statement is: what a wait draws. */
 export type Around = { sql: number; places: number[]; callers: boolean };
 export const AROUND: Around = { sql: 5, places: [], callers: true };
-const readable = (statement: string) => sqlLines(tidySql(statement));
+export const readable = (statement: string) => sqlLines(tidySql(statement));
 const MOST_PLACES = { short: 1, whole: 2 };
 export const aroundOf = ({ statement, places, callers }: StatementPage, short = false): Around => ({ sql: readable(statement).split("\n").length, places: places.slice(0, short ? MOST_PLACES.short : MOST_PLACES.whole).map(({ source }) => (source ? linesOf(source, short) : 0)), callers: callers.length > 0 });
 

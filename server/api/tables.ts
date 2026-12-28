@@ -73,7 +73,8 @@ export async function tablePage(input: ScopeInput & { table: string }, by: Doer)
   const series = queries.length
     ? await query<{ t: number; reads: number; writes: number }>(`SELECT ${bucketOf("Minute")} AS t, sumIf(Calls, has({reads:Array(String)}, toString(Hash))) AS reads, sumIf(Calls, has({writes:Array(String)}, toString(Hash))) AS writes FROM query_1m WHERE ${minuteWhere(scope)} AND has(arrayConcat({reads:Array(String)}, {writes:Array(String)}), toString(Hash)) GROUP BY t`, { params: { ...scopeParams(scope), reads: hashes(true), writes: hashes(false) } })
     : [];
-  const lined = linedOn(bucketTimes(scope));
+  const slots = bucketTimes(scope);
+  const lined = linedOn(slots);
   const sum = (reads: boolean) => queries.reduce((all, one) => all + (one.reads === reads ? one.perMinute : 0), 0);
   return {
     name: input.table,
@@ -83,6 +84,7 @@ export async function tablePage(input: ScopeInput & { table: string }, by: Doer)
     writes: sum(false),
     share: queries.reduce((all, { share }) => all + share, 0),
     series: { reads: lined(series, (row) => row.reads, 0), writes: lined(series, (row) => row.writes, 0) },
+    start: slots[0] ?? scope.from, step: scope.bucket * 1000,
     minutes: minutesOf(scope),
     about,
     /** It could be asked and did not answer: its columns are not known now. */

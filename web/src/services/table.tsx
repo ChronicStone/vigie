@@ -27,7 +27,7 @@ type Field = About["columns"][number];
 const field = columnsOf<Field>();
 /** What Postgres calls it, in as few letters as people do. */
 const typeOf = (type: string) => type.replace("timestamp with time zone", "timestamptz").replace("timestamp without time zone", "timestamp").replace("character varying", "varchar").replace("character(", "char(").replace("double precision", "float8");
-const FIELDS: Columns<Field> = [
+export const FIELDS: Columns<Field> = [
   field.accessor("name", { header: "Column", enableSorting: false, cell: ({ row: { original: { name, primary } } }) => (primary ? <Name of={{ is: "field", field: name, value: name }} plain bare after={<Tag tone="quiet">Key</Tag>} /> : <Ident>{name}</Ident>), meta: { width: "minmax(130px, 1fr)" } }),
   field.accessor("type", { header: "Type", enableSorting: false, cell: ({ row: { original: { type, enum: values, references, nullable } } }) => (references ? <Name of={{ is: "table", name: references.table }} bare /> : <span title={values?.join(", ")}>{`${typeOf(type)}${nullable ? ", or null" : ""}`}</span>), meta: { width: "minmax(120px, 0.9fr)" } }),
 ];
@@ -51,7 +51,7 @@ function figuresOf({ reads, writes, share: part, series, about }: TablePage, per
     ...(about ? [] : [{ id: "share", label: "Share of the database", value: share(part) }]),
   ];
 }
-const worstOf = ({ queries }: TablePage) => queries.find(({ fault }) => statementWrong(fault));
+export const worstOf = ({ queries }: Pick<TablePage, "queries">) => queries.find(({ fault }) => statementWrong(fault));
 const planOf = (page: TablePage, period: readonly [number, number]): Plan => ({
   figures: toCome(figuresOf(page, period)), tag: worstOf(page) !== undefined, columns: page.about !== null || page.away, links: Boolean(page.about?.links.length), indexes: Boolean(page.about?.indexes.length), ruled: Boolean(page.about?.indexes.some(({ note }) => note)),
 });

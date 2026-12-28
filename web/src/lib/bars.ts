@@ -28,3 +28,18 @@ export function roundTimes(whole: number): { at: number; says: string }[] {
   const step = [1, 2, 5, 10].map((one) => one * ten).find((one) => one >= least * 0.999)!;
   return Array.from({ length: Math.floor(whole / unit / step + 1e-9) + 1 }, (_, i) => ({ at: i * step * unit, says: `${Number((i * step).toPrecision(6))}` }));
 }
+
+const [MINUTE, HOUR] = [60_000, 3_600_000];
+const LENGTHS = [1, 2, 5, 10, 15, 30].map((n) => n * MINUTE).concat([1, 2, 3, 6, 12, 24, 48, 168].map((n) => n * HOUR));
+/** The average of many short steps, in at most so many of a round length that begin on the round hour: every 5 minutes of an hour. `many`: how much each value counts. */
+export function averaged({ start, step, values, many }: { start: number; step: number; values: readonly (number | null)[]; many: readonly (number | null)[] }, most = 14) {
+  if (values.length <= most) return { start, step, values };
+  const long = LENGTHS.find((one) => one >= step && one % step === 0 && (values.length * step) / one <= most) ?? step;
+  const from = Math.floor(start / long) * long;
+  const slots = Array.from({ length: Math.ceil((start + values.length * step - from) / long) }, () => ({ sum: 0, n: 0 }));
+  values.forEach((value, i) => {
+    const slot = slots[Math.floor((start + i * step - from) / long)]!;
+    if (value !== null && many[i]) { slot.sum += value * many[i]; slot.n += many[i]; }
+  });
+  return { start: from, step: long, values: slots.map(({ sum, n }) => (n ? sum / n : null)) };
+}
