@@ -190,7 +190,7 @@
   "ask/panel.tsx": 1,
   "boards/board.tsx": 1,
   "boards/chosen.tsx": 2,
-  "jobs/many.tsx": 1,
+  "jobs/ask-many.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 2,
   "shell/act.tsx": 1,
   "shell/find.tsx": 1,

@@ -10,7 +10,7 @@ import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Chart, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, ObjectHeader, Pairs, Tag, ThingMenu, usePlan } from "../kit/index.ts";
 import { RunButton, useCanAct } from "../shell/act.tsx";
 import { Team } from "../shell/team.tsx";
-import { RunsOfQueue } from "./list.tsx";
+import { RunsOfQueue } from "./few.tsx";
 import { ManyButtons } from "./many.tsx";
 import { endedAt, isStuck, stateOf } from "./words.ts";
 
@@ -18,7 +18,8 @@ const opens = (of: Subject, label = "Open") => <ButtonLink render={<Go {...toOf(
 const sum = (values: readonly (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
 type Plan = { state: number; acts: number; facts: number };
-const FIRST: Plan = { state: 0, acts: 0, facts: 1 };
+/** The first of the list needs a person more often than not: who is in its way, and the alert that rings for it. */
+const FIRST: Plan = { state: 0, acts: 0, facts: 2 };
 /** What waits is drawn over the runs, or the runs have all the room: which of the two is only known with its file, and nothing under them moves. */
 const [WAITS, TRIES, BOTH] = [88, 168, 280];
 /** How wide a letter of a tag is, more or less. */

@@ -6,7 +6,8 @@ import { quietSuggestion, wouldFire } from "../../server/answers/would-fire.ts";
 import type { Metric } from "../../server/boards/catalog.ts";
 import { aboutOf, against, asking, at, choiceIn, conditionOf, facing, fits, limited, limitOf, limitSaid, nameOf, ruleOn, settled } from "../../web/src/alerts/limit.ts";
 import { askInAddress } from "../../web/src/question/address.ts";
-import { codeOf, plainName, usualLine } from "../../web/src/alerts/rule.ts";
+import { usualLine } from "../../web/src/alerts/rule.ts";
+import { codeOf, plainName } from "../../web/src/alerts/written.ts";
 import { type Choice, FAIL, firstWay } from "../../web/src/question/ask.ts";
 
 const MIN = 60_000;

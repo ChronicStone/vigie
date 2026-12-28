@@ -7,7 +7,7 @@ import { everything } from "../../server/mcp/tools/more.ts";
 import { GONE, GONE_ON_SCREEN, type Kept, ROOT, type Said, said, saidIn, wordsGone } from "./words.ts";
 
 const KEPT: Kept[] = [
-  { words: /^Objectives?$/g, in: /^web\/src\/alerts\/rule\.ts/, why: "a kind of alert" },
+  { words: /^Objectives?$/g, in: /^web\/src\/alerts\/written\.ts/, why: "a kind of alert" },
   // What is on the wire and in the stores keeps its name: apps on V1 send it, and a year of events carries it.
   { words: /\b(?:vigie\.|mirror\.)?tasks?\.[\w.*…]+|^task$|\btask(?=: \{ key)|\/v1\/tasks\//g, in: /./, why: "the fields of a run, its metrics, the name of its step, and the address an app answers at" },
   { words: /\btasks:act\b/g, in: /./, why: "the name of a right, held by roles and tokens" },

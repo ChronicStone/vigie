@@ -13,7 +13,7 @@ import { Cells, CellsWait } from "../alerts/cells.tsx";
 import { finished, useEditing } from "../alerts/editing.ts";
 import { settled } from "../alerts/limit.ts";
 import { AlertBody, isMeasured } from "../alerts/page.tsx";
-import { codeOf } from "../alerts/rule.ts";
+import { codeOf } from "../alerts/written.ts";
 import { useTelling } from "../alerts/then.tsx";
 import { NOT_YET } from "../alerts/trial.ts";
 import { Watches } from "../alerts/watches.tsx";
