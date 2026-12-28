@@ -1,10 +1,12 @@
 import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import type { Cause, RunLine, RunState } from "@server/api/runs.ts";
+import { runListFn } from "@web/fns/jobs.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { Bar, Block, Button, Chip, Field, type Figure, Figures, type FigureToCome, Segmented, Split, Table, Unmatched, usePicks, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { useCanAct, type Verb } from "../shell/act.tsx";
+import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { CauseRail, codeOf } from "./cause.tsx";
@@ -78,6 +80,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   const wanted = useDeferredValue(text.trim());
   const grouped = by === "grouped";
   const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by }, of);
+  const before = useBefore(runListFn, { state, ...(kind && { kind }) }, { part: "run", isEmpty: state === "done" && !wanted && rows?.length === 0 });
   const here = grouped ? (causes?.find(({ id }) => id === cause) ?? causes?.[0]) : undefined;
   const first = grouped ? (causes && null) : rows && (rows[0] ? keyOf(rows[0]) : null);
   useEffect(() => onFirst(first === undefined ? undefined : { id: first, cause: here }), [first, here, onFirst]);
@@ -111,6 +114,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
           of={asked}
           columns={columns}
           rows={rows}
+          before={before && { rows: before.data.rows, says: before.says, onOpen: (key) => open(runOf(key)) }}
           rowId={keyOf}
           picks={picks}
           selected={selected}
