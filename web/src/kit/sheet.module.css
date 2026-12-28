@@ -29,6 +29,11 @@
   .block[data-fills="window"] > [data-piece="table"] { flex: none; max-height: calc(var(--k-row-head) + max(3 * var(--k-row-bar), round(down, 100% - var(--k-block-head) - var(--k-row-head) - 254px - var(--foot), var(--k-row-bar)))); }
 }
 .block[data-fills] > .within:has(+ :not(.footer)) { flex: none; }
+/* Its last block is a list that scrolls: the sheet ends with the window, and so does the list. */
+@media (min-width: 901px) {
+  .sheet[data-fills="window"]:has(> .parts > .block[data-list]:last-child > [data-piece="table"]:not([data-fit])) { flex: none; grid-template-rows: minmax(0, 1fr); height: 100%; }
+  .sheet[data-fills="window"] > .parts:not(:has(> [data-fills])) > .block[data-list]:last-child:has(> [data-piece="table"]:not([data-fit])) { flex: 1 1 0; }
+}
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 
@@ -114,6 +119,8 @@
 /* Nothing but buttons. */
 .head + .footer { padding-top: 16px; }
 .footer[data-ruled] { margin-top: auto; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
+/* Its line lies on that of the last row that is seen. */
+.block[data-fills="window"] > [data-piece="table"] + .footer[data-ruled] { margin-top: -1px; }
 
 /* The curve lies on the bottom edge, under the buttons too. */
 .block > [data-edge] { order: 1; }

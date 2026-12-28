@@ -12,6 +12,8 @@ export const exploreSearch = z
     by: z.string().optional().catch(undefined),
     vs: z.enum(["day", "week"]).optional().catch(undefined),
     top: z.number().int().min(1).max(50).optional().catch(undefined),
+    /** How the answer is drawn. In steps, unless it says otherwise. */
+    as: z.enum(["bars", "table"]).optional().catch(undefined),
     /** Lines taken off the chart. */
     off: z.array(z.string()).optional().catch(undefined),
     /** Written by hand, on the page of SQL. */

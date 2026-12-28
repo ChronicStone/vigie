@@ -79,7 +79,7 @@ export interface ChartProps {
   /** Which events are drawn, each as a dashed line with its name: what went wrong. "all": each of them, where the page is about them. The others are said under the cursor only. */
   names?: boolean | "all";
   /**
-   * Several lines on one plot are a hedge: this one is read, in full and over the others, which stand behind it, in 48 steps at most.
+   * Several lines on one plot are a hedge: this one is read, in full and over the others, which stand behind it, in 42 steps at most, and its highest is said.
    * `onPoint`: the mouse is on a line, or has left them all.
    */
   lead?: { id: string; onPoint?: (id: string | null) => void };
@@ -101,7 +101,7 @@ const COMBINE = { line: "mean", steps: "last", count: "sum", bars: "sum" } as co
 /** Under this a curve says nothing more. */
 const LEAST = 120;
 /** Lines that cross can be followed up to so many steps. */
-const FOLLOWED = 48;
+const FOLLOWED = 42;
 /** How near a line the mouse is on it. */
 const NEAR = 16;
 /** Pixels one mark needs before it can be told from the next. */
@@ -120,11 +120,12 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
   const aside = useBlockAside();
   const adds = kind === "count" || kind === "bars";
+  const isLed = lead !== undefined && !adds;
   const id = useId();
   const [size, setSize] = useState<Size | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  const alone = series.length > 1 ? (lead?.id ?? hovered ?? pinned) : null;
+  const alone = series.length > 1 || lead ? (lead?.id ?? hovered ?? pinned) : null;
 
   // While the limit is held the scale stays still, or the line would run away from the hand.
   const [still, setStill] = useState<number>();
@@ -152,7 +153,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 && !lead ? ROOM.line : ROOM[kind];
   const length = every || bucketSize(step, (frame.to[1] - frame.to[0]) * Math.max(room / Math.max(80, size?.width ?? 600), lead ? 1 / FOLLOWED : 0));
   const buckets = useMemo(() => {
-    const all = bucketize(adds ? series.map((one) => one.values) : untilOver(series.map((one) => one.values), start, step, combine, now), start, step, length, combine);
+    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, now), start, step, length, combine);
     levelled(all, series, start, step);
     if (combine === "sum" && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
     // A line through a sum that misses some of its points would fall at the edge. A bar says it is incomplete instead.
@@ -170,8 +171,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     return past ? Math.max(own, own > 0 ? usual(past.values[0]!, on) : highest(past.values, on)) : own;
   };
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
-  const readAt = lead ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;
-  const most = readAt !== null && !limit && !wrong?.length ? peakOf(buckets.values[readAt] ?? NOTHING, touching(buckets, frame.view), lead !== undefined) : null;
+  const readAt = isLed ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;
+  const most = readAt !== null && !limit && !wrong?.length ? peakOf(buckets.values[readAt] ?? NOTHING, touching(buckets, frame.view), isLed) : null;
   const peakAt = buckets.origin + (most?.index ?? 0) * length;
   const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value), near: (from: number, to: number) => highest([buckets.values[readAt ?? 0]!], touching(buckets, [from, to])) };
   // Orders cannot be cut, dollars can.
@@ -391,8 +392,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && waiting && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
         {layout && !waiting && (
           <>
-            <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={lead ? "" : undefined} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, isMin: combine === "min", frame, format, parts, peak, low, leads: lead !== undefined }} />
+            <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={isLed ? "" : undefined} aria-hidden="true">
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, isMin: combine === "min", frame, format, parts, peak, low, leads: isLed }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />

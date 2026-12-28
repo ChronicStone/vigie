@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { markersFn } from "@web/fns/sending.ts";
 import { useFn } from "@web/lib/api.ts";
 import { useGo, useZoom } from "@web/lib/go.tsx";
 import { at as moment } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { aboutAsked } from "../../../server/lib/asked.ts";
-import { AGAINST, Answer, Asks, Block, Button, Cell, Crumbs, Empty, Hole, Parts, Past, Pick, Question, Sheet } from "../kit/index.ts";
+import { AGAINST, Answer, Asks, Block, Button, Cell, Crumbs, Empty, Hole, Parts, Past, Pick, Question, Segmented, Sheet, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { askOf, type Choice, onlyOf, readOf, wholeNameOf } from "../question/ask.ts";
 import { drawnOf, EACH, NOTHING as WHY } from "../question/figures.ts";
@@ -13,8 +13,8 @@ import { Second } from "../question/second.tsx";
 import { useQuestion } from "../question/use.ts";
 import { BarName } from "../shell/bar.tsx";
 import { Nothing } from "../shell/nothing.tsx";
-import { useAsked } from "./asked.ts";
-import { Lines, LinesWait, LineTable, useRead } from "./lines.tsx";
+import { ALL, useAsked } from "./asked.ts";
+import { Lines, LinesWait, LineTable, type Look, useRead } from "./lines.tsx";
 import { Questions } from "./rail.tsx";
 import { AsMetric, InExplore, KeepMenu, type Keeps, ToBoard, ToBoardButton } from "./save.tsx";
 import { type Asking, type ExploreSearch, NOTHING } from "./search.ts";
@@ -33,6 +33,7 @@ export function Way({ on }: { on: "Builder" | "SQL" }) {
 /** The least of it: it takes what the rows leave of the window. */
 const TALL = [280, 230] as const;
 const NO_FIELD: readonly string[] = [];
+const LOOKS = [{ value: "steps", label: "Stepped", icon: "stepped" }, { value: "bars", label: "Bars", icon: "bars" }, { value: "table", label: "Table", icon: "table" }] as const;
 
 export function Builder({ at, step, set }: Address) {
   const scope = useScope();
@@ -53,6 +54,7 @@ export function Builder({ at, step, set }: Address) {
   const off = useMemo(() => new Set(at.off), [at.off]);
   const drawn = useMemo(() => seen && drawnOf(seen.lines, off), [seen, off]);
   const one = useRead(drawn);
+  const hasMore = usePlan("more lines", data && Boolean(data.more), true);
   const isDrawn = data !== undefined && data.problem === null;
   const isSilent = isDrawn && seen!.lines.length === 0;
   if (metrics?.length === 0) return <><Way on="Builder" /><Nothing part="event" kind="chart" waiting={null} /></>;
@@ -60,19 +62,25 @@ export function Builder({ at, step, set }: Address) {
   const against = at.vs && AGAINST[at.vs];
   const vs = { value: at.vs, onChange: (next: typeof at.vs) => step({ vs: next }) };
   const isNarrowed = Boolean(data?.asked.where?.length || scope.services);
-  const kept = JSON.stringify({ ask, vs: at.vs, top: at.top });
+  const look = at.as ?? "steps";
+  const looks = <Segmented label="Drawn as" options={LOOKS} value={look} onChange={(next) => set({ as: next === "steps" ? undefined : next })} />;
+  const kept = JSON.stringify({ ask, vs: at.vs, top: at.top, as: at.as });
   const keeping = keeps ?? (at.save ? "board" : null);
   const close = () => { setKeeps(null); if (at.save) set({ save: undefined }); };
   const everything = isNarrowed && <Button onClick={() => ask && step({ ...NOTHING, vs: at.vs, ask: { ...ask, where: undefined }, svc: undefined })}>Show everything</Button>;
   const names = data ? { name: data.name, onClose: close } : null;
+  const isTable = look === "table" && !data?.problem;
+  const head = data?.split?.label ?? "Metric";
+  const note = before && <Empty note={`Last one ${moment(before.last.from, "full")}`} action={<>{everything}<Button onClick={() => zoom([before.last.from, before.last.to])}>{`Go to ${moment(before.last.from, "full")}`}</Button></>}>{WHY["nothing matched"]}</Empty>;
+  const lines = <LineTable scrolls={isTable} alone={isTable} asked={answer} of={seen} drawn={drawn} row={one.row} head={head} fields={data?.asked.by ?? NO_FIELD} change={against && data?.split ? `vs ${against.toLowerCase()}` : undefined} onToggle={(id) => toggle(id)} onOnly={choice?.by ? (value) => change(onlyOf({ ...choice, by: null }, [...choice.only.filter(({ field }) => field.id !== choice.by!.id), { field: choice.by!, value }])) : undefined} empty={null} />;
   return (
     <>
       <Way on="Builder" />
       <Sheet fills="window"><Parts>
-        {!isKnown ? <AsksWait />
-          : read ? <Asks><Pick label="Show" hint="Find" empty="None" value={question.show.label} groups={question.show.groups} chosen={new Set()} onChoose={question.show.onChange} onTyped={question.show.onTyped} /><Cell isFixed mono={read.only !== undefined} label="Only" value={read.only ?? "All"} /><Cell isFixed label="Split by" value={read.by ?? "None"} /><Cell isFixed label="Against" value={against ?? "None"} /></Asks>
-          : <Question layout="line" {...question} against={vs}>{choice && <Second layout="line" {...{ choice, metrics, more, around }} onChange={change} onMeet={meet} />}</Question>}
-        <Block fills kind={data?.about ?? "chart"} title={data?.title ?? gone ?? <Hole w={148} />} meta={data && ([data.split && `by ${data.split.label.toLowerCase()}`, data.per && EACH[data.per]].filter(Boolean).join(", ") || undefined)} actions={
+        {!isKnown ? <AsksWait end={looks} />
+          : read ? <Asks end={looks}><Pick label="Show" hint="Find" empty="None" value={question.show.label} groups={question.show.groups} chosen={new Set()} onChoose={question.show.onChange} onTyped={question.show.onTyped} /><Cell isFixed mono={read.only !== undefined} label="Only" value={read.only ?? "All"} /><Cell isFixed label="Split by" value={read.by ?? "None"} /><Cell isFixed label="Against" value={against ?? "None"} /></Asks>
+          : <Question layout="line" {...question} against={vs} end={looks}>{choice && <Second layout="line" {...{ choice, metrics, more, around }} onChange={change} onMeet={meet} />}</Question>}
+        <Block list={isTable} fills={!isTable} kind={data?.about ?? "chart"} title={data?.title ?? gone ?? <Hole w={148} />} meta={data && ([data.split && `by ${data.split.label.toLowerCase()}`, data.per && EACH[data.per]].filter(Boolean).join(", ") || undefined)} actions={
           <>
             {against && data?.past && !isSlim && <Past>{data.split ? `All of them, ${against.toLowerCase()}` : against}</Past>}
             <Button onClick={() => go("/explore/sql", elsewhere(at))}>View SQL</Button>
@@ -81,14 +89,15 @@ export function Builder({ at, step, set }: Address) {
             <KeepMenu onKeep={setKeeps} />
           </>
         }>
-          <Answer of={answer} waiting={<LinesWait period={[scope.from, scope.to]} height={height} />}>
+          {/* A table holds all there is of each: it takes the place of the chart, and has its own rows while it waits. */}
+          {isTable && !isSilent ? <>{note}{lines}</> : <Answer of={answer} waiting={<LinesWait period={[scope.from, scope.to]} now={!scope.custom} height={height} />}>
             {(said) => said.problem ? <Empty>{said.problem.says}</Empty>
-              : before ? <Lines of={before} drawn={drawn!} lead={one.lead} period={before.period} live={false} against={against} height={height} />
-              : said.lines.length === 0 ? <Empty action={everything}>{WHY[said.nothing ?? "silent"]}</Empty>
-              : <Lines of={said} drawn={drawn!} lead={one.lead} period={[scope.from, scope.to]} live={scope.live} events={events} against={against} height={height} />}
-          </Answer>
+              : before ? <Lines of={before} look={look as Look} drawn={drawn!} read={one} period={before.period} now against={against} height={height} />
+              : said.lines.length === 0 ? <><Empty action={everything}>{WHY[said.nothing ?? "silent"]}</Empty><Lines of={said} drawn={[]} read={one} period={[scope.from, scope.to]} now={!scope.custom} height={height} /></>
+              : <Lines of={said} look={look as Look} drawn={drawn!} read={one} period={[scope.from, scope.to]} now={!scope.custom} events={events} against={against} height={height} />}
+          </Answer>}
         </Block>
-        {!isSilent && <Block list title={data?.split?.label ?? "Metric"} ruled footer={data?.more && at.top === undefined && <Button onClick={() => set({ top: 50 })}>Show more</Button>}>{before && <Empty note={`Last one ${moment(before.last.from, "full")}`} action={<>{everything}<Button onClick={() => zoom([before.last.from, before.last.to])}>{`Go to ${moment(before.last.from, "full")}`}</Button></>}>{WHY["nothing matched"]}</Empty>}<LineTable asked={answer} of={seen} drawn={drawn} row={one.row} head={data?.split?.label ?? "Metric"} fields={data?.asked.by ?? NO_FIELD} change={against && data?.split ? `vs ${against.toLowerCase()}` : undefined} onToggle={(id) => toggle(id)} onOnly={choice?.by ? (value) => change(onlyOf({ ...choice, by: null }, [...choice.only.filter(({ field }) => field.id !== choice.by!.id), { field: choice.by!, value }])) : undefined} empty={null} /></Block>}
+        {!isSilent && !isTable && <Block list title={head} ruled footer={hasMore && at.top === undefined && (data ? <Button onClick={() => set({ top: ALL })}>Show more</Button> : <Hole w={92} as="control" />)}>{note}{lines}</Block>}
       </Parts></Sheet>
       <Questions isWide onAsk={step} />
       {names && keeping === "board" && <ToBoard {...names} at={kept} question={{ ask: data!.ask }} />}
@@ -106,4 +115,4 @@ export function Builder({ at, step, set }: Address) {
 }
 
 const HOLES = { Show: 148, Only: 32, "Split by": 56, Against: 40, With: 40 };
-const AsksWait = () => <Asks>{Object.entries(HOLES).map(([label, w]) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={w} /></span>} />)}</Asks>;
+const AsksWait = ({ end }: { end: ReactNode }) => <Asks end={end}>{Object.entries(HOLES).map(([label, w]) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={w} /></span>} />)}</Asks>;

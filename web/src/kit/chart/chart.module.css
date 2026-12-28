@@ -57,9 +57,10 @@
 .axis { stroke: var(--k-axis); }
 
 .series { transition: opacity var(--k-release) var(--k-ease); }
-.series[data-dim] { opacity: var(--k-chart-dim); }
-.layer[data-lead] .series[data-dim] { opacity: var(--k-chart-behind); }
+.layer:not([data-lead]) .series[data-dim] { opacity: var(--k-chart-dim); }
 .line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
+/* Where two cross the one under it stops, and both can be followed. */
+.clear { fill: none; stroke: var(--k-ground); stroke-width: 6px; }
 .solid { fill: var(--tone); }
 .wash { fill: var(--soft); }
 .series [data-part] { opacity: 0.4; }

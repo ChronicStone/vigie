@@ -81,7 +81,7 @@
   .table[data-press] .row:hover { background-color: var(--k-hover); }
 }
 /* The block under a short list, or the end of its own, draws the line. */
-.table[data-fit]:last-child :is(.row[data-last], .waiting:last-child) { border-bottom: 0; }
+.table[data-fit]:is(:last-child, :has(+ footer[data-ruled])) :is(.row[data-last], .waiting:last-child) { border-bottom: 0; }
 /* The keys are here: j and k move this row. */
 .table:focus-visible .row[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--k-focus); }
 .row[data-bad] { background-color: var(--k-bad-ground); }

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { dropSavedViewFn } from "@web/fns/explore.ts";
 import { exploreAskFn, exploreKeptFn, madeMetricsFn, sqlTablesFn } from "@web/fns/explore-page.ts";
 import { useAct, useFn, useScoped } from "@web/lib/api.ts";
-import { Block, type Columns, columnsOf, IconButton, Ident, Line, Lines, Select, Sheet, type Span, Table, toast, Trend, usePlan } from "../kit/index.ts";
+import { Block, type Columns, columnsOf, Hole, IconButton, Ident, Line, Lines, Select, Sheet, type Span, Table, toast, Trend, usePlan } from "../kit/index.ts";
 import { Metrics } from "./made.tsx";
 import { type Asking, NOTHING } from "./search.ts";
 import { refused } from "../shell/refused.ts";
@@ -53,9 +53,9 @@ export function Tables({ sql, table: chosen, onTable, onWrite }: { sql: string |
   const { data } = useFn(sqlTablesFn, undefined, { staleTime: 300_000, refetchInterval: false });
   const names = useMemo(() => Object.keys(data ?? {}), [data]);
   const written = useMemo(() => /\bfrom\s+(\w+)/i.exec(sql ?? "")?.[1], [sql]);
-  const table = chosen ?? (written && names.includes(written) ? written : names[0]);
+  const table = chosen ?? (sql === undefined ? undefined : written && names.includes(written) ? written : names[0]);
   return (
-    <Block kind="database" title="Table" actions={table && <Select label="Table" hideLabel options={names.map((name) => ({ value: name, label: name }))} value={table} onChange={onTable} />}>
+    <Block kind="database" title="Table" actions={!table ? <Hole w={94} as="control" /> : <Select label="Table" hideLabel options={names.map((name) => ({ value: name, label: name }))} value={table} onChange={onTable} />}>
       <Lines label="Columns" waiting={!data || !table}>{table && data?.[table]?.map(({ name, type }, i) => <Line key={name} nth={i} name={<Ident as="column">{name}</Ident>} figure={type ? <span className={css.muted} title={type}><Ident>{typeIn(type)}</Ident></span> : undefined} onPress={() => onWrite(name)} />)}</Lines>
     </Block>
   );

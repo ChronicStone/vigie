@@ -7,7 +7,7 @@ import type { ChartProps, ChartSeries } from "./chart.tsx";
 import css from "./chart.module.css";
 import type { Frame } from "./clock.ts";
 import { moment, tickLabel } from "./format.ts";
-import { Ground } from "./ground.tsx";
+import { Fringe, Ground } from "./ground.tsx";
 import { sayEvent, type ChartEvent } from "./group.tsx";
 import { placeLabels, type Placed } from "./labels.ts";
 import { Blocks, Few, Whole } from "./low.tsx";
@@ -64,7 +64,7 @@ export function layOut({ size, frame, low, axes, names, room, whole, events, max
   const lines = height < 170 ? 2 : 4;
   // Nothing is nothing in every unit, and so is what its unit is too large to say.
   const mark = (value: number) => { const label = formatTick(value); return label === formatTick(0) ? "0" : label; };
-  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? mark((is! * i) / lines) : null })) : [];
+  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 && (i === 0 || highest[1] > 0 || room !== undefined) ? mark((is! * i) / lines) : null })) : [];
   // Two marks never say the same: half of a second is no second one.
   const ends = [ticks[0]?.label, ticks.at(-1)?.label];
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
@@ -190,7 +190,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
       })}
       <g clipPath={`url(#${id}clip)`}><g data-comes={kind === "bars" ? "up" : undefined} style={{ "--base": `${base}px` } as CSSProperties}>
         {past && <path className={css.before} d={runs(Array.from({ length: Math.max(0, end - first + 1) }, (_, i) => beforeAt(first + i))).map((run) => stepped(run, wide)).join("")} />}
-        <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
+        <Series {...{ id, series, buckets, layout, shown, parts, leads }} range={[first, end]} />
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
         {peak && !leads && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
         {low && <Blocks {...{ series, buckets, layout, shown }} range={[first, end]} />}
@@ -262,7 +262,7 @@ function Summit({ peak: { value, from, to, when, much }, layout: { x, y, left, r
   return (
     <>
       <rect className={css.peak} x={middle - 4} y={high - 4} width={8} height={8} />
-      <text className={css.name} data-summit="" x={isAfter ? Math.max(middle + 4, x(to)) + 12 : Math.min(middle - 4, x(from)) - 12} y={high + 5} textAnchor={isAfter ? "start" : "end"}><tspan className={css.strong}>{much}</tspan>{` ${when}`}</text>
+      <text className={css.name} data-summit="" x={isAfter ? Math.max(middle + 4, x(to)) + 12 : Math.min(middle - 4, x(from)) - 12} y={high + 5} textAnchor={isAfter ? "start" : "end"}><tspan className={css.strong}>{much}</tspan><tspan dx={8}>{when}</tspan></text>
     </>
   );
 }
@@ -283,6 +283,7 @@ export function courseOf(values: readonly (number | null)[], buckets: Buckets, {
 }
 
 export interface SeriesProps extends Pick<MarksProps, "id" | "series" | "buckets" | "layout" | "shown" | "parts"> {
+  leads?: boolean;
   range: [first: number, last: number];
 }
 
@@ -300,21 +301,27 @@ function wordsAt(i: number, series: readonly ChartSeries[], buckets: Buckets, { 
   return now ? { now, y: y(Math.max(now, ...stacked(buckets.values, series).at(-1)!.slice(-Math.ceil(WORDS / wide)).map(Number))) - 8 } : null;
 }
 
-/** Durations, levels, queues: a line. `only`: over bars, those that are one. */
-function Levels({ id, series, buckets, layout, shown, only, range: [first, last] }: SeriesProps & { only?: boolean }) {
-  const { base, x, y } = layout;
+/** Lines side by side jump at the same moments: each has its own place there, as far as the next step leaves room. */
+const ASIDE = [0, 4, -4, 8, -8];
+/** Durations, levels, queues: a line. `only`: over bars, those that are one. `leads`: the one that is read is over the others, on its dots, and each is clear of those under it. */
+function Levels({ id, series, buckets, layout, shown, only, leads = false, range: [first, last] }: SeriesProps & { only?: boolean }) {
+  const { base, x, y, left, right } = layout;
   const width = x(buckets.size) - x(0);
   // One mark past each edge, so a line leaves the plot instead of stopping in it.
   const from = Math.max(0, first - 1);
   const to = Math.min(buckets.count - 1, last + 1);
-  return series.map((one, i) => {
+  const order = [...series.keys()];
+  const drawn = leads ? order.toReversed().toSorted((a, b) => Number(a === shown) - Number(b === shown)) : order;
+  return drawn.map((i) => {
+    const one = series[i]!;
     // Nothing went wrong: a line in the red along the ground would say that something did.
     if ((only && !one.level) || (one.tone === "bad" && !buckets.values[i]!.some(Boolean))) return null;
     const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, n): Point | null => {
       const value = buckets.values[i]![from + n];
       return value == null ? null : [x(buckets.origin + (from + n) * buckets.size), y(value)];
     });
-    const parts = runs(points).map((run) => ({ run, path: stepped(run, width) }));
+    const parts = runs(points).map((run) => ({ run, path: stepped(run, width, leads && width > 20 ? ASIDE[i % ASIDE.length] : 0) }));
+    const line = parts.map(({ path }) => path).join("");
     return (
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
         {one.fill && (
@@ -323,7 +330,9 @@ function Levels({ id, series, buckets, layout, shown, only, range: [first, last]
             <path fill={`url(#${id}ground${i})`} d={parts.map(({ run, path }) => under(path, run[0]![0], run.at(-1)![0] + width, base)).join("")} />
           </>
         )}
-        <path className={css.line} d={parts.map(({ path }) => path).join("")} />
+        {leads && i === shown && <Fringe id={`${id}fringe`} steps={points.filter((point) => point !== null)} wide={width} {...{ left, right, base }} />}
+        {leads && (width > 20 || i === shown) && <path className={css.clear} d={line} />}
+        <path className={css.line} d={line} />
       </g>
     );
   });

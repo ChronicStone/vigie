@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { runSqlFn } from "@web/fns/explore-page.ts";
-import { errorText, useScoped } from "@web/lib/api.ts";
+import { useScoped } from "@web/lib/api.ts";
 import { exported } from "@web/lib/csv.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { length, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Block, Button, Editor, Empty, Hole, Segmented, Split, toast, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Editor, Empty, Hole, saidOf, Segmented, Split, statusOf, toast, usePlan } from "../kit/index.ts";
 import { drawnOf, limitFor, PER } from "../question/figures.ts";
 import { AnswerRows } from "../shell/answer-rows.tsx";
-import { useAsked } from "./asked.ts";
+import { ALL, SHOWN, useAsked } from "./asked.ts";
 import { Lines, LinesWait, LineTable, useRead } from "./lines.tsx";
 import { type Address, elsewhere, Way } from "./page.tsx";
 import { Questions, Tables } from "./rail.tsx";
@@ -17,7 +17,6 @@ import { InExplore, type Keeps, ToBoard, ToBoardButton } from "./save.tsx";
 
 /** What it opens on when a question has no short SQL of its own. */
 const START = `select\n  toStartOfInterval(Timestamp, interval 1 minute) as at,\n  count() as requests\nfrom requests\nwhere $__timeFilter(Timestamp) and Environment = $__env\ngroup by at\norder by at`;
-const SHOWN = 7;
 const TALL = 230;
 const NO_FIELD: readonly string[] = [];
 
@@ -26,7 +25,7 @@ export function SqlPage({ at, step, set }: Address) {
   const go = useGo();
   const scope = useScope();
   const { data: built, answer } = useAsked(at, { refetchInterval: false });
-  const own = built ? (built.sql ?? START) : answer.error ? START : undefined;
+  const own = built ? (built.sql ?? START) : answer.error && statusOf(answer.error) < 500 ? START : undefined;
   const asked = at.sql ?? own;
   const [draft, setDraft] = useState<string | null>(null);
   const [from, setFrom] = useState(asked);
@@ -41,7 +40,10 @@ export function SqlPage({ at, step, set }: Address) {
 
   /** It is still what the builder asks: what is known of it stays known. */
   const same = built && asked === built.sql ? built : null;
-  const result = told.error ? undefined : told.data;
+  /** What was written cannot be read, and the server says why. */
+  const refused = told.error && statusOf(told.error) < 500 ? saidOf(told.error) : undefined;
+  const asking = asked === undefined ? { ...answer, data: undefined } : told;
+  const result = refused ? undefined : told.data;
   const reading = useMemo(() => (result ? readingOf(result) : null), [result]);
   const title = same ? same.title : "Result";
   const over = useMemo(() => (result && reading ? linesOf(result, reading, { to: scope.to, per: same?.per ? PER[same.per] : undefined, title: same?.title ?? reading.numbers[0]! }) : null), [result, reading, scope.to, same]);
@@ -50,7 +52,7 @@ export function SqlPage({ at, step, set }: Address) {
   const drawn = useMemo(() => drawnOf(over?.lines.slice(0, top) ?? [], off), [over, top, off]);
   const one = useRead(drawn);
   const of = { title, means: same?.means ?? {}, start: over?.start ?? 0, step: over?.step ?? 60_000, past: null };
-  const plan = usePlan("explore sql", result ? { lines: over !== null } : undefined, { lines: true });
+  const plan = usePlan("explore sql", result ? { lines: over !== null, more: over !== null && over.lines.length > SHOWN } : undefined, { lines: true, more: true });
   const isChart = plan.lines && !isRows;
   const shown = drawn.filter((one) => !one.off).map(({ line }) => line);
 
@@ -81,7 +83,6 @@ export function SqlPage({ at, step, set }: Address) {
   };
   const kept = JSON.stringify(same ? { ask: built!.asked, vs: at.vs } : { sql: asked });
   const names = { name: same ? same.name : "", at: kept, onClose: () => setKeeps(null) };
-  const wait = <LinesWait period={[scope.from, scope.to]} height={TALL} />;
   return (
     <>
       <Way on="SQL" />
@@ -95,20 +96,20 @@ export function SqlPage({ at, step, set }: Address) {
         }>
           <Editor field={field} value={text} waiting={asked === undefined} onChange={setDraft} onRun={run} />
         </Block>
-        <Block fills="window" kind={same?.about ?? "chart"} title={asked === undefined ? <Hole w={148} /> : title} meta={same?.split ? `by ${same.split.label.toLowerCase()}` : result && `${times(result.rows.length, "row")}, ${length(result.elapsed)}`} actions={
+        <Block fills={refused ? undefined : "window"} kind={same?.about ?? "chart"} title={asked === undefined ? <Hole w={148} /> : title} meta={same?.split ? `by ${same.split.label.toLowerCase()}` : result && `${times(result.rows.length, "row")}, ${length(result.elapsed)}`} actions={!refused && (
           <>
             {plan.lines && <Segmented label="Shown as" options={[{ value: "chart", label: "Chart" }, { value: "rows", label: "Rows" }]} value={isRows ? "rows" : "chart"} onChange={(next) => setIsRows(next === "rows")} />}
             <Button onClick={() => result && exported(result)}>Export</Button>
             <Button onClick={alert}>Alert me</Button>
             <ToBoardButton onPress={() => setKeeps("board")} />
           </>
-        } ruled footer={isChart && over && over.lines.length > top && <Button onClick={() => setTop(50)}>Show more</Button>}>
-          {told.error ? <Empty>{errorText(told.error)}</Empty>
-            : !result ? (isChart ? wait : <AnswerRows of={undefined} />)
-            : result.rows.length === 0 ? <Empty>No row in this period</Empty>
-            : isChart ? <Lines of={of} drawn={drawn} lead={one.lead} period={[scope.from, scope.to]} live={scope.live} height={TALL} />
-            : <AnswerRows of={result} />}
-          {isChart && !told.error && result?.rows.length !== 0 && <LineTable scrolls of={of} drawn={over ? drawn : undefined} row={one.row} head={same?.split?.label ?? reading?.split ?? "Metric"} fields={same?.asked.by ?? NO_FIELD} onToggle={toggle} empty={null} />}
+        )} ruled footer={isChart && !refused && plan.more && top === SHOWN && (result ? <Button onClick={() => setTop(ALL)}>Show more</Button> : <Hole w={92} as="control" />)}>
+          {refused ? <Empty>{refused}</Empty> : <Answer of={asking} waiting={isChart ? <LinesWait period={[scope.from, scope.to]} now={!scope.custom} height={TALL} /> : <AnswerRows of={undefined} />}>
+            {(result) => result.rows.length === 0 ? <Empty>No row in this period</Empty>
+              : isChart ? <Lines of={of} drawn={drawn} read={one} period={[scope.from, scope.to]} now={!scope.custom} height={TALL} />
+              : <AnswerRows of={result} />}
+          </Answer>}
+          {isChart && !refused && result?.rows.length !== 0 && <LineTable scrolls asked={asking} of={of} drawn={over ? drawn : undefined} row={one.row} head={same?.split?.label ?? reading?.split ?? "Metric"} fields={same?.asked.by ?? NO_FIELD} onToggle={toggle} empty={null} />}
         </Block>
       </Split>
       {keeps === "board" && result && asked && <ToBoard {...names} question={same ? { ask: same.ask } : { env: scope.env, ...(isChart && reading ? { sql: panelSql(asked, reading, shown), drawn: "lines" } : { sql: asked, drawn: "table" }) }} />}

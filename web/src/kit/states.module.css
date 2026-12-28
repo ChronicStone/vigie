@@ -7,7 +7,7 @@
 .band h2 { flex: 0 1 auto; min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
 .band p { flex: 0 100 auto; min-width: 0; margin: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 .band > svg { flex: none; margin-right: calc(var(--k-beside) - 16px); }
-.action { display: flex; flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.action { display: flex; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* All there is of the page: a block. */
 .band[data-alone] { min-height: calc(var(--k-block-head) + 2px); border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
 .band[data-tone="bad"] { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); min-height: var(--k-block-head); border-color: var(--k-bad-line); background: var(--k-bad-head); color: var(--k-bad-ink); }

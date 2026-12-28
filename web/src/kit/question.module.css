@@ -18,6 +18,7 @@
 .ask[data-tall] > .cell > span::after { content: none; }
 .ask[data-tall] > .cell > b { grid-row: 2; }
 .ask[data-tall] > .cell > svg { grid-row: 1 / 3; grid-column: 2; }
+.end { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; min-height: var(--k-block-head); padding: 0 var(--k-around); box-shadow: -1px -1px 0 var(--k-line); }
 .cell[data-popup-open] { background: var(--k-hover); }
 .cell:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .cell:enabled:hover { background: var(--k-hover); } }
@@ -67,6 +68,9 @@
 /* On a phone one under the other, a name and what it is set to at the two ends. */
 @media (max-width: 600px) {
   .cell { flex: 1 0 100%; height: var(--k-row); padding: 0 var(--k-edge); }
+  .end { flex-basis: 100%; }
+  .end > [role] { display: flex; flex: 1; }
+  .end > [role] > * { flex: 1 1 0; justify-content: center; }
   .cell > b { margin-left: auto; }
   .cell > svg { margin-left: 0; }
   .ask[data-tall] > .cell { display: flex; height: var(--k-row); padding-block: 0; }

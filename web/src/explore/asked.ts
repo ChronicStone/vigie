@@ -18,8 +18,12 @@ function firstOf(metrics: readonly Metric[]): AskJson | undefined {
 
 const NONE: readonly string[] = [];
 const WEEK = 7 * 86_400_000;
+/** So many lines can be followed on one chart, and their rows leave it its room. */
+export const SHOWN = 5;
+/** Of all that a table can hold. */
+export const ALL = 50;
 /** The question of the address, its answer, and all that could be asked in its place. */
-export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearch, options: { refetchInterval?: false } = {}) {
+export function useAsked({ ask: written, show, only, by, vs, as, top = as === "table" ? ALL : SHOWN }: ExploreSearch, options: { refetchInterval?: false } = {}) {
   const { env, from, to } = useScope();
   const around = { env, from, to };
   // One that was found by typing stays, though the list does not have it.

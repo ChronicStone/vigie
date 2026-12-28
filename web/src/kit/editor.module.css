@@ -10,4 +10,4 @@
 .editor > div { counter-reset: line; }
 .editor p { position: relative; margin: 0; }
 .editor p::before { position: absolute; right: calc(100% + 2ch); color: var(--k-muted); counter-increment: line; content: counter(line); }
-.editor i { display: block; height: 1lh; }
+.editor > div > i { display: block; height: 1lh; }

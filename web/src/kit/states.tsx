@@ -83,9 +83,10 @@ const HERE = {};
 /** The place of a `<Table fit>` whose code has not come yet, as tall as it was the last time. */
 export const Room = ({ label, most }: { /** The one of the table. */ label: string; most: number }) => <div className={css.room} style={{ "--rows": Math.max(1, Math.min(most, lastTime(onPage(`rows ${label}`)) ?? most)) } as CSSProperties} aria-busy="true" />;
 
-const statusOf = (error: unknown) => Number((error instanceof Error ? error.message : "").match(/^(\d{3})\|/)?.[1] ?? 500);
+/** 500 when nothing answered, or what did is no answer. */
+export const statusOf = (error: unknown) => Number((error instanceof Error ? error.message : "").match(/^(\d{3})\|/)?.[1] ?? 500);
 /** What the server wrote for a person comes with its status in front. Anything else is a machine talking to another. One sentence alone has no full stop, two have. */
-const saidOf = (error: unknown) => (error instanceof Error ? /^\d{3}\|(.+)/s.exec(error.message)?.[1]!.replace(/^([^.]+)\.$/s, "$1") : undefined);
+export const saidOf = (error: unknown) => (error instanceof Error ? /^\d{3}\|(.+)/s.exec(error.message)?.[1]!.replace(/^([^.]+)\.$/s, "$1") : undefined);
 
 /** The first sentence is the title, which is one line. What follows is read under it. */
 const halvesOf = (words = ""): readonly [string?, string?] => { const at = words.indexOf(". "); return at < 0 ? [words || undefined] : [words.slice(0, at), words.slice(at + 2).replace(/^([^.]+)\.$/s, "$1")]; };

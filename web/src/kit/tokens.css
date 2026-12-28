@@ -298,8 +298,6 @@
   --k-chart-line: 2px;
   /* Of a bar that is neither the first nor in trouble. */
   --k-chart-dim: 0.16;
-  /* Of the lines behind the one that is read. */
-  --k-chart-behind: 0.35;
 }
 
 [data-kit="dark"] { color-scheme: dark; }
