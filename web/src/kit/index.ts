@@ -27,6 +27,7 @@ export { Case, Line, Lines, TwoLines, type LineProps } from "./lines.tsx";
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";
 export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
+export { Over } from "./over.tsx";
 export { MenuEnd, Page } from "./page-head.ts";
 export { Place } from "./place.ts";
 export { PixelCaret, PixelIcon, PixelMore, type Kind } from "./pixel.tsx";

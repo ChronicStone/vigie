@@ -9,10 +9,12 @@
 .entry > [data-piece="code"] { padding-block: 0; }
 .entry > * { min-width: 0; }
 .message header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.message p { margin: 8px 0 0; color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.says { margin: 0; color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message .says { margin-top: 8px; }
 .when { display: flex; align-items: center; gap: 4px; color: var(--k-text-2); }
 .acts { display: flex; flex-wrap: wrap; gap: 4px; }
 /* The event and its trace side by side, where both can be read. */
+.entry[data-drawer] > [data-piece="steps"] { margin: -8px -8px 0; }
 @container (min-width: 720px) {
   .entry:has(> [data-piece="steps"]) { grid-auto-flow: dense; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
   .entry > * { grid-column: 1 / -1; }

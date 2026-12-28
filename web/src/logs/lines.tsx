@@ -27,11 +27,11 @@ export const toldBy = (rows: readonly LogListRow[]): Told => ({
 const line = columnsOf<LogListRow>();
 /** The most letters of a service that a line gives up its words for. */
 const NAMED = 32;
-/** The time is whole on every line, and in one column. On a phone it is followed by the words, and the mark on the edge says the level. */
-export const lineColumns = ({ words, narrow, told: { service, status, took } }: { /** Marked in each line. */ words: readonly string[]; narrow: boolean; told: Told }): Columns<LogListRow> => [
-  line.accessor("t", { header: "Time", enableSorting: false, cell: ({ row: { original: one } }) => <time>{clock(one.t, "thousandth")}{narrow && <Hidden>{levelOf(one)}</Hidden>}</time>, meta: { width: "128px", phone: "124px", quiet: true } }),
-  line.accessor("level", { header: "Level", enableSorting: false, cell: ({ row: { original: one } }) => <Level>{levelOf(one)}</Level>, meta: { width: "60px", phone: false } }),
-  ...(service ? [line.accessor("service", { header: "Service", enableSorting: false, cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: `${Math.round(Math.min(NAMED, service) * 7.1) + 24}px`, phone: false, quiet: true } })] : []),
+/** `beside`: a drawer covers the end of the lines, and what is left is for the time and the words. The time is whole on every line, and in one column. On a phone it is followed by the words, and the mark on the edge says the level. */
+export const lineColumns = ({ words, narrow, beside, told: { service, status, took } }: { /** Marked in each line. */ words: readonly string[]; narrow: boolean; beside: boolean; told: Told }): Columns<LogListRow> => [
+  line.accessor("t", { header: "Time", enableSorting: false, cell: ({ row: { original: one } }) => <time>{clock(one.t, "thousandth")}{(narrow || beside) && <Hidden>{levelOf(one)}</Hidden>}</time>, meta: { width: "128px", phone: "124px", quiet: true } }),
+  ...(beside ? [] : [line.accessor("level", { header: "Level", enableSorting: false, cell: ({ row: { original: one } }) => <Level>{levelOf(one)}</Level>, meta: { width: "60px", phone: false } })]),
+  ...(service && !beside ? [line.accessor("service", { header: "Service", enableSorting: false, cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: `${Math.round(Math.min(NAMED, service) * 7.1) + 24}px`, phone: false, quiet: true } })] : []),
   line.accessor("body", { header: "Line", enableSorting: false, cell: ({ row: { original: one } }) => <><Said words={words}>{lineOf(one)}</Said><Beside of={one.tells} also={one.phrases} /></>, meta: { width: "minmax(220px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(status ? [line.accessor("status", { header: "Status", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <Read as="status">{String(cell.getValue())}</Read>, meta: { width: "68px", align: "end", phone: false, spare: true } })] : []),
   ...(took ? [line.accessor("duration", { header: "Duration", enableSorting: false, cell: (cell) => cell.getValue() > 0 && length(cell.getValue()), meta: { width: "88px", align: "end", phone: false } })] : []),

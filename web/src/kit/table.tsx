@@ -47,7 +47,7 @@ const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
 
-export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void }
+export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void }
 
 /** What a list is made of, in order: a row by its index, the name of a group, what a row holds under it, or the day of the rows that follow. */
 type Item = number | string | { is: "under"; of: number; leaves?: true } | { is: "day"; says: string };
@@ -230,7 +230,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     if (!fit) virtual.scrollToIndex(under ? Math.max(0, line - 4) : line, { align: under ? "start" : "auto" });
   }, [lines, line, fit, virtual, under, shownRow]);
 
-  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; } }), []);
   const items = virtual.getVirtualItems();
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
   // More of a group that is folded would change nothing, and be asked for without end.
@@ -245,6 +244,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     reach(row.id);
     virtual.scrollToIndex(lines.indexOf(index));
   };
+  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; }, step: (by) => move(at + by) }));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     if (picks?.press(event, at < 0 ? undefined : model[at]!.original, order)) return event.preventDefault();

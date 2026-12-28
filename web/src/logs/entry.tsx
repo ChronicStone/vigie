@@ -8,22 +8,26 @@ import { handed } from "@web/lib/handed.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { fewSteps, lanesOf } from "@web/lib/steps.ts";
-import { toOf } from "@web/lib/subject.ts";
-import { Answer, Button, ButtonLink, CopyButton, copyText, Hole, IconButton, LogLine, Menu, MenuItem, MenuLine, Pairs, Said, Stack, Timeline, usePlan, Wide } from "../kit/index.ts";
+import { type Subject, toOf } from "@web/lib/subject.ts";
+import { Answer, Button, ButtonLink, CopyButton, copyText, Figures, Hole, IconButton, LogLine, Menu, MenuItem, MenuLine, Over, Pairs, Said, Stack, Tag, Timeline, usePlan, Wide } from "../kit/index.ts";
 import { useScreen } from "../kit/slot.tsx";
 import { Views } from "../definitions/view.tsx";
 import { usePageOf } from "../shell/recorded-fields.tsx";
-import { LEVEL } from "./lines.tsx";
+import { LEVEL, lineOf } from "./lines.tsx";
 import css from "./logs.module.css";
 
 type Event = Awaited<ReturnType<typeof logEventFn>>;
 type Deeds = { words: readonly string[]; onOnly: (field: string, value: string) => void; onWithout: (field: string, value: string) => void; onAround: (event: { service: string; t: number }) => void };
 
+const useEvent = (row: LogListRow | undefined) => {
+  const asked = useFn(logEventFn, { id: row?.id ?? "" }, { enabled: row !== undefined, staleTime: Infinity, refetchInterval: false });
+  return { asked, plan: usePlan(`line of ${row?.kind}`, asked.data && planOf(asked.data), FIRST) };
+};
+
 /** What a line holds, under it: its words whole, why it failed, every field of its event, and beside them the trace it comes from. The list has its words already: they do not wait for the rest. */
 export function Entry({ row, ...deeds }: { row: LogListRow } & Deeds) {
-  const asked = useFn(logEventFn, { id: row.id }, { staleTime: Infinity, refetchInterval: false });
-  const plan = usePlan(`line of ${row.kind}`, asked.data && planOf(asked.data), FIRST);
-  return <Answer of={asked} waiting={<Whole row={row} plan={plan} {...deeds} />}>{(event) => <Whole row={row} event={event} plan={plan} {...deeds} />}</Answer>;
+  const { asked, plan } = useEvent(row);
+  return <Answer of={asked} waiting={<InPlace row={row} plan={plan} {...deeds} />}>{(event) => <InPlace row={row} event={event} plan={plan} {...deeds} />}</Answer>;
 }
 
 const ADDED = /^(error\.stack|error\.why|error\.fix|why|fix|vigie\.fingerprint)$/;
@@ -45,12 +49,52 @@ const FIRST: Plan = { acts: ["Lines around it", "Open trace"], cause: [], trace:
 const planOf = (event: Event): Plan => ({ acts: actsOf(event), cause: causeOf(event).map(([name]) => name), trace: Boolean(event.traceId), fields: fieldsOf(event).map(([name]) => name) });
 const actsOf = ({ taskId, fingerprint, traceId }: Event) => ["Lines around it", taskId && "Open run", fingerprint && "Open issue", traceId && "Open trace"].filter((act): act is string => Boolean(act));
 
-function Whole({ row, event, plan, words, onOnly, onWithout, onAround }: { row: LogListRow; event?: Event; plan: Plan } & Deeds) {
-  const go = useGo();
+type Whole = { row: LogListRow; /** Left out while it is to come. */ event?: Event; plan: Plan } & Deeds;
+function useTrace(event: Event | undefined) {
   const { env } = useScope();
-  const trace = useFn(tracePageFn, { id: event?.traceId ?? "", env }, { enabled: Boolean(event?.traceId), staleTime: 60_000, refetchInterval: false });
+  return useFn(tracePageFn, { id: event?.traceId ?? "", env }, { enabled: Boolean(event?.traceId), staleTime: 60_000, refetchInterval: false });
+}
+const ToTrace = ({ event }: { event: Event }) => !useTrace(event).isError && <ButtonLink render={<Go to={toOf({ is: "trace", id: event.traceId }).to} search={{ span: event.spanId || undefined }} />}>Open trace</ButtonLink>;
+/** Its parts, wherever it is read. */
+function useParts({ row, event, plan, words, onOnly, onWithout }: Whole, { most, long }: { /** Steps of its trace. */ most: number; long: number }) {
+  const go = useGo();
+  const trace = useTrace(event);
   const cause = event && causeOf(event);
   const pageOf = usePageOf();
+  return {
+    says: (row.body.length > long || row.body.includes("\n")) && <p className={css.says}><Said words={words}>{row.body}</Said></p>,
+    cause: (cause ?? plan.cause).length > 0 && (cause ? <Pairs close rows={cause} /> : <Pairs close waiting={plan.cause} />),
+    stack: event?.view.error?.stack && <Stack>{event.view.error.stack}</Stack>,
+    trace: event ? event.traceId && !trace.isError && <Trace of={trace.data} event={event} most={most} /> : plan.trace && <Timeline waiting label="Its trace" />,
+    fields: event ? <Wide groups={familiesOf(fieldsOf(event))} leads={(name, value) => pageOf(name, value) !== undefined} menu={(name, value) => {
+      const page = pageOf(name, value);
+      return (
+        <>
+          {page && <><MenuItem onSelect={() => { const { to, search } = toOf(page); go(to, search); }}>Open</MenuItem><MenuLine /></>}
+          <MenuItem onSelect={() => onOnly(name, value)}>Only this</MenuItem>
+          <MenuItem onSelect={() => onWithout(name, value)}>Without this</MenuItem>
+          <MenuItem onSelect={() => copyText(value)}>Copy</MenuItem>
+        </>
+      );
+    }} /> : <Wide waiting groups={familiesOf(plan.fields.map((name) => [name, ""]))} />,
+    // What the renderers of the first version make of it.
+    drawn: event && event.view.sections.length > 0 && event.view.sections.map(({ title, children }) => <section key={title} aria-label={title}><Views views={children} /></section>),
+  };
+}
+const jsonOf = (event: Event) => JSON.stringify({ timestamp: new Date(event.t).toISOString(), level: event.level, service: event.service, message: event.body, ...event.attrs }, null, 2);
+function useLess({ row, event }: { row?: LogListRow; event?: Event }) {
+  const go = useGo();
+  return row && event && <>
+    <MenuItem onSelect={() => copyText(row.body)}>Copy the line</MenuItem>
+    <MenuItem onSelect={() => copyText(briefOf(event))}>Give to an agent</MenuItem>
+    {event.kind !== "log" && <MenuItem onSelect={() => go("/logs", { kind: event.kind === "operation" ? event.attrs.operation : event.kind, event: event.id, q: undefined, level: undefined })}>Others of its kind</MenuItem>}
+  </>;
+}
+
+function InPlace(whole: Whole) {
+  const { row, event, plan, onAround } = whole;
+  const { says, ...parts } = useParts(whole, { most: 14, long: LONG });
+  const less = useLess(whole);
   const when = say.stamp(row.t);
   const { main } = useScreen({ screen: "log", id: row.id }, {
     blocks: {
@@ -60,50 +104,74 @@ function Whole({ row, event, plan, words, onOnly, onWithout, onAround }: { row: 
             <span className={css.when}><time dateTime={new Date(row.t).toISOString()}><LogLine>{when}</LogLine></time><IconButton kind="quiet" icon="copy" label="Copy the time" onClick={() => copyText(when)} /></span>
             <span className={css.acts}>
               {!event ? plan.acts.map((act) => <Hole key={act} w={act.length * 7 + 24} as="control" />) : <>
-              <Button onClick={() => onAround(event)}>Lines around it</Button>
-              {event.taskId && <ButtonLink render={<Go {...toOf({ is: "run", id: event.taskId, trace: event.traceId })} />}>Open run</ButtonLink>}
-              {event.fingerprint && <ButtonLink render={<Go {...toOf({ is: "issue", id: event.fingerprint })} />}>Open issue</ButtonLink>}
-              {event.traceId && !trace.isError && <ButtonLink render={<Go to={toOf({ is: "trace", id: event.traceId }).to} search={{ span: event.spanId || undefined }} />}>Open trace</ButtonLink>}
-              <CopyButton text={JSON.stringify({ timestamp: new Date(event.t).toISOString(), level: event.level, service: event.service, message: event.body, ...event.attrs }, null, 2)}>Copy as JSON</CopyButton>
-              <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
-                <MenuItem onSelect={() => copyText(row.body)}>Copy the line</MenuItem>
-                <MenuItem onSelect={() => copyText(briefOf(event))}>Give to an agent</MenuItem>
-                {event.kind !== "log" && <MenuItem onSelect={() => go("/logs", { kind: event.kind === "operation" ? event.attrs.operation : event.kind, event: event.id, q: undefined, level: undefined })}>Others of its kind</MenuItem>}
-              </Menu>
-            </>}
-          </span>
-        </header>
-          {(row.body.length > LONG || row.body.includes("\n")) && <p><Said words={words}>{row.body}</Said></p>}
+                <Button onClick={() => onAround(event)}>Lines around it</Button>
+                {event.taskId && <ButtonLink render={<Go {...toOf({ is: "run", id: event.taskId, trace: event.traceId })} />}>Open run</ButtonLink>}
+                {event.fingerprint && <ButtonLink render={<Go {...toOf({ is: "issue", id: event.fingerprint })} />}>Open issue</ButtonLink>}
+                {event.traceId && <ToTrace event={event} />}
+                <CopyButton text={jsonOf(event)}>Copy as JSON</CopyButton>
+                <Menu align="end" trigger={<IconButton icon="more" label="More" />}>{less}</Menu>
+              </>}
+            </span>
+          </header>
+          {says}
         </div>
       ),
-      cause: (cause ?? plan.cause).length > 0 && (cause ? <Pairs close rows={cause} /> : <Pairs close waiting={plan.cause} />),
-      stack: event?.view.error?.stack && <Stack>{event.view.error.stack}</Stack>,
-      trace: event ? event.traceId && !trace.isError && <Trace of={trace.data} event={event} /> : plan.trace && <Timeline waiting label="Its trace" />,
-      fields: event ? <Wide groups={familiesOf(fieldsOf(event))} leads={(name, value) => pageOf(name, value) !== undefined} menu={(name, value) => {
-        const page = pageOf(name, value);
-        return (
-          <>
-            {page && <><MenuItem onSelect={() => { const { to, search } = toOf(page); go(to, search); }}>Open</MenuItem><MenuLine /></>}
-            <MenuItem onSelect={() => onOnly(name, value)}>Only this</MenuItem>
-            <MenuItem onSelect={() => onWithout(name, value)}>Without this</MenuItem>
-            <MenuItem onSelect={() => copyText(value)}>Copy</MenuItem>
-          </>
-        );
-      }} /> : <Wide waiting groups={familiesOf(plan.fields.map((name) => [name, ""]))} />,
-      // What the renderers of the first version make of it.
-      drawn: event && event.view.sections.length > 0 && event.view.sections.map(({ title, children }) => <section key={title} aria-label={title}><Views views={children} /></section>),
+      ...parts,
     },
   });
   return <div className={css.entry}>{main}</div>;
 }
 
+const TONE = { error: "bad", warn: "warn" } as const;
+/** The same in a drawer over the list: its words and what is done with it in the header, four facts, then its trace and its event, one under the other. */
+export function EntryDrawer({ row, onClose, onStep, ...deeds }: { /** Left out: no line is open. */ row: LogListRow | undefined; onClose: () => void; onStep: (by: number) => void } & Deeds) {
+  const { asked, plan } = useEvent(row);
+  const event = row && asked.data;
+  const go = useGo();
+  const less = useLess({ row, event });
+  const level = row && (LEVEL[row.level] ?? row.level);
+  const open = (subject: Subject) => { const { to, search } = toOf(subject); go(to, search); };
+  return (
+    <Over label="This line" of={row?.id ?? null} onClose={onClose} title={row && <Said words={deeds.words}>{lineOf(row)}</Said>} tag={level && <Tag tone={TONE[level as keyof typeof TONE] ?? "quiet"}>{level}</Tag>}
+      actions={<>
+        <IconButton kind="quiet" icon="arrowUp" label="Previous line" onClick={() => onStep(-1)} />
+        <IconButton kind="quiet" icon="arrowDown" label="Next line" onClick={() => onStep(1)} />
+        {event ? event.traceId && <ToTrace event={event} /> : plan.trace && <Hole w={92} as="control" />}
+        <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
+          {event && <>
+            <MenuItem onSelect={() => deeds.onAround(event)}>Lines around it</MenuItem>
+            {event.taskId && <MenuItem onSelect={() => open({ is: "run", id: event.taskId!, trace: event.traceId })}>Open run</MenuItem>}
+            {event.fingerprint && <MenuItem onSelect={() => open({ is: "issue", id: event.fingerprint! })}>Open issue</MenuItem>}
+            <MenuLine />
+            <MenuItem onSelect={() => copyText(jsonOf(event))}>Copy as JSON</MenuItem>
+            <MenuItem onSelect={() => copyText(say.stamp(event.t))}>Copy the time</MenuItem>
+          </>}
+          {less}
+        </Menu>
+      </>}
+      facts={row && <Figures label="Of this line" figures={[
+        { id: "time", label: "Time", value: say.clock(row.t, "thousandth") },
+        { id: "service", label: "Service", value: row.service },
+        ...(row.status > 0 ? [{ id: "status", label: "Status", value: `${row.status}`, as: "status" as const }] : []),
+        ...(row.duration > 0 ? [{ id: "took", label: "Duration", ...say.read(say.length(row.duration)) }] : []),
+      ]} />}>
+      {row && <Answer of={asked} waiting={<InOne row={row} plan={plan} {...deeds} />}>{(its) => <InOne row={row} event={its} plan={plan} {...deeds} />}</Answer>}
+    </Over>
+  );
+}
+function InOne(whole: Whole) {
+  const { says, trace, ...parts } = useParts(whole, { most: 8, long: 40 });
+  const { main } = useScreen({ screen: "log", id: whole.row.id }, { blocks: { message: says, trace, ...parts } });
+  return <div className={css.entry} data-drawer="">{main}</div>;
+}
+
 /** Its trace: the whole, its longest steps, whatever broke, and the step that wrote this line. A mark across them says when it did. */
-function Trace({ of, event }: { of: TracePage | undefined; event: Event }) {
+function Trace({ of, event, most }: { of: TracePage | undefined; event: Event; most: number }) {
   const go = useGo();
   const { to } = toOf({ is: "trace", id: event.traceId });
   if (!of) return <Timeline waiting label="Its trace" />;
   const mine = of.steps.find(({ id, logs }) => id === event.spanId || logs.includes(event.id));
-  const few = new Set([of.steps.find(({ parent, missing }) => parent === null && !missing), mine, ...fewSteps(of.steps, of.lasted, 14)]);
+  const few = new Set([of.steps.find(({ parent, missing }) => parent === null && !missing), mine, ...fewSteps(of.steps, of.lasted, most)]);
   const whole = Math.max(1, of.lasted);
   const at = Math.min(whole, Math.max(0, of.logs.find(({ id }) => id === event.id)?.at ?? event.t - of.at));
   return <Timeline label="Its trace" steps={lanesOf(of.steps.filter((step) => few.has(step)))} whole={whole} format={say.length} hours={{ from: "0", to: say.length(whole), now: { at, label: "This line" } }} picked={mine?.id} onPick={(step) => go(to, { span: step })} />;

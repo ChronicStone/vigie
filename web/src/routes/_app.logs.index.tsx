@@ -15,10 +15,10 @@ import { useScope } from "@web/lib/scope.ts";
 import { EventList } from "../events/list.tsx";
 import { kindName } from "../events/words.ts";
 import { Bar, Block, Button, Chip, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, usePlan } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
+import { useNarrow, useWide } from "../kit/media.ts";
 import { Facets, LEVELS } from "../logs/facets.tsx";
 import { joined, pageAfter } from "../logs/follow.ts";
-import { Entry } from "../logs/entry.tsx";
+import { Entry, EntryDrawer } from "../logs/entry.tsx";
 import { idOf, isError, lineColumns, markOf, toldBy } from "../logs/lines.tsx";
 import css from "../logs/logs.module.css";
 import { hasNews, patternColumns, patternId, usualIn } from "../logs/patterns.tsx";
@@ -41,6 +41,8 @@ const search = z
     pattern: z.string().optional().catch(undefined),
     /** The line that was unfolded last. */
     event: z.string().optional().catch(undefined),
+    /** Where a line is read: under it, or in a drawer. For the choice between the two, then one of them leaves. */
+    detail: z.literal("drawer").optional().catch(undefined),
     /** The filters of V1, still in links people kept: they become words of the search. */
     filters: z.array(z.object({ field: z.string(), op: z.string(), values: z.array(z.string()) })).optional().catch(undefined),
     /** Only events of one kind, in a table of their own: `ssr.render`. */
@@ -68,7 +70,7 @@ const saidIn = (text: string, field: string) => listOf(wordsOf(text).find((word)
 const shapeSaid = (pattern: string) => pattern.replaceAll("<any>", "*").replace(/<(\w+)>/g, "$1");
 
 function LinesPage() {
-  const { at: { q = "", level, view, pattern, event }, step, set } = useAddress(Route);
+  const { at: { q = "", level, view, pattern, event, detail }, step, set } = useAddress(Route);
   const go = useGo();
   const scope = useScope();
   /** Rules of the project leave some lines and requests out: whoever looks for one here is told. */
@@ -113,7 +115,10 @@ function LinesPage() {
   const words = useMemo(() => plainWords(q), [q]);
   const told = usePlan("log columns", rows?.length ? toldBy(rows) : undefined, { service: 12, status: true, took: true });
   const narrow = useNarrow();
-  const columns = useMemo(() => lineColumns({ words, narrow, told }), [words, narrow, told]);
+  // The drawer takes the end of the lines: the filters leave their room to the words while it is open.
+  const drawn = detail && rows?.find(({ id }) => id === event);
+  const beside = !useWide() && drawn !== undefined;
+  const columns = useMemo(() => lineColumns({ words, narrow, beside, told }), [words, narrow, beside, told]);
   const shapes = patterns.data?.rows;
   const usual = usualIn(shapes);
   const isNews = usePlan("log patterns", shapes && hasNews(shapes, usual), false);
@@ -127,21 +132,21 @@ function LinesPage() {
   useEffect(() => {
     const back = (key: globalThis.KeyboardEvent) => {
       if (key.key !== "Escape" || key.defaultPrevented || (key.target as HTMLElement).closest("input, textarea, [role=dialog], [role=menu]")) return;
-      if (open.length) unfold([]);
+      if (detail ? event : open.length) unfold([]);
       else if (pattern) step({ pattern: undefined });
     };
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
-  }, [open, pattern, unfold, step]);
+  }, [open, pattern, unfold, step, detail, event]);
 
-  const unfoldedOf = (row: LogListRow) => <Entry row={row} words={words} onOnly={only} onWithout={(name, value) => step({ q: without(q, name === "route.pattern" ? "route" : name, value) })} onAround={({ service, t }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined })} />;
+  const deeds = { words, onOnly: only, onWithout: (name: string, value: string) => step({ q: without(q, name === "route.pattern" ? "route" : name, value) }), onAround: ({ service, t }: { service: string; t: number }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined }) };
   const narrowed = Boolean(q || level || pattern);
   const empty = narrowed ? <Unmatched text={q} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
   return (
     <>
       {!(volume.data?.never) && <Volume of={volume.data} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
-        <Narrowed by={!folded && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} on={on} onPress={only} onKind={(value) => step({ kind: value, q: undefined, event: undefined, view: undefined, pattern: undefined })} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
+        <Narrowed by={!folded && !drawn && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} on={on} onPress={only} onKind={(value) => step({ kind: value, q: undefined, event: undefined, view: undefined, pattern: undefined })} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
           <Block list title="Lines" tabs={<Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} />}
             actions={<>
               <QueryField label="Filter lines" value={text} onChange={setText} onLeave={() => list.current?.focus()} />
@@ -158,9 +163,10 @@ function LinesPage() {
             {pattern && <Bar><Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip></Bar>}
             {view === "patterns"
               ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
-              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} isNew={({ id }) => news.has(id)} dayOf={dayOf} selected={event ?? null} under={{ open, onOpen: unfold, of: unfoldedOf }} onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={empty} />}
+              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} isNew={({ id }) => news.has(id)} dayOf={dayOf} selected={event ?? null} {...(detail ? { onSelect: (id: string) => set({ event: id }) } : { under: { open, onOpen: unfold, of: (row: LogListRow) => <Entry row={row} {...deeds} /> } })} onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={empty} />}
           </Block>
         </Narrowed>
+      {detail && <EntryDrawer row={drawn} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} {...deeds} />}
     </>
   );
 }

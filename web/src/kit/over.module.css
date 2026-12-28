@@ -1,0 +1,8 @@
+/* A block over the list, where the blocks of the page end, with the room of the canvas around it. */
+.over { position: fixed; top: var(--k-bar); right: var(--k-between); bottom: var(--k-between); z-index: 8; display: flex; width: clamp(480px, 41.7vw, 640px); border-radius: var(--k-radius-block); background: var(--k-canvas); box-shadow: 0 0 0 4px var(--k-canvas); }
+.over[data-slides] { animation: over 200ms var(--k-ease); }
+@keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
+.over:focus-visible { outline: 2px solid var(--k-focus); }
+.over > section { flex: 1; }
+.inside { flex: 1; min-height: 0; overflow-y: auto; padding: 16px var(--k-edge) 20px; border-top: 1px solid var(--k-line); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+@media (prefers-reduced-motion: reduce) { .over[data-slides] { animation: none; } }
