@@ -31,14 +31,14 @@ const planOf = ({ troubled, drawn, rest }: Sorted): Plan => ({ troubled: trouble
 
 function ProvidersPage() {
   const asked = useScoped(providerBoardFn, {});
-  const { from, to, live } = useScope();
+  const { from, to, custom } = useScope();
   const zoom = useZoom();
   const plan = usePlan("providers", asked.data && planOf(sortedOf(asked.data)), FIRST);
   const board = (data?: ProviderBoard) => {
     const { troubled, drawn, rest } = data ? sortedOf(data) : { rest: undefined };
     const span = ([12, 12, 6] as const)[plan.drawn] ?? 4;
     return (
-      <ChartGroup period={[from, to]} events={[]} now={live ? to : undefined} onZoom={zoom}>
+      <ChartGroup period={[from, to]} events={[]} now={custom ? undefined : to} onZoom={zoom}>
         <Sheet>
           {plan.troubled.map((to, nth) => <Troubled key={troubled?.[nth]?.one.host ?? nth} provider={troubled?.[nth]} at={data} held={to.held} isFailing={to.isFailing} />)}
           {Array.from({ length: plan.drawn }, (_, nth) => <Quiet key={drawn?.[nth]?.host ?? nth} provider={drawn?.[nth]} span={span} />)}

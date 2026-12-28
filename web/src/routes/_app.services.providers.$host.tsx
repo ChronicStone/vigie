@@ -38,7 +38,7 @@ const FIRST: Plan = {
 function OneProvider() {
   const { host } = Route.useParams();
   const { at: { about = "asked", show }, step } = useAddress(Route);
-  const { from, to, live } = useScope();
+  const { from, to, custom } = useScope();
   const zoom = useZoom();
   const asked = useScoped(providerPageFn, { host, calls: CALLS[about] }, { moves: ["calls"] });
   const plan = usePlan("provider", asked.data && planOf(asked.data, [from, to]), FIRST);
@@ -47,7 +47,7 @@ function OneProvider() {
     const events = one?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...(release && one.change?.failing && release.version === version && { tone: "bad" as const }) }));
     const common = { label: "This provider", value: about, onChange: (next: string) => step({ about: next === "asked" ? undefined : (next as About), show: undefined }) };
     return (
-      <ChartGroup key={host} period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
+      <ChartGroup key={host} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={one?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : plan.tag && <Hole w={128} as="tag" />} menu={<More host={host} one={one} />} actions={<Held one={one} waits={plan.held} />}
           facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}>{one ? one.name !== one.host && one.host : plan.host && <Hole w={120} />}</ObjectHeader>
         <Split label="Around this provider" rail={<Beside one={one} plan={plan} />}>

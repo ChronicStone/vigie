@@ -67,7 +67,7 @@ function figuresOf(page: ServicePage, period: readonly [number, number]): Figure
 function Service({ name }: { name: string }) {
   const { at: { view, by, fn, q }, step, set } = useAddress(Route);
   const asked = useScoped(servicePageFn, { name });
-  const { from, to, live } = useScope();
+  const { from, to, custom } = useScope();
   const zoom = useZoom();
   const plan = usePlan("service", asked.data && planOf(asked.data, [from, to]), FIRST);
   const file = (page?: ServicePage) => {
@@ -76,7 +76,7 @@ function Service({ name }: { name: string }) {
     const events: ChartEvent[] = [...(page?.releases.inPeriod.map(({ at, version }) => ({ at, label: shortRelease(version) })) ?? []), ...(lost && lost.since >= from ? [{ at: lost.since, label: `${lost.machine} stops`, tone: "bad" as const }] : [])];
     const isAlone = !plan.lanes && !plan.machines && !plan.charts.length;
     return (
-      <ChartGroup period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
+      <ChartGroup period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="service" tone={fault ? "bad" : undefined} name={name} tag={page ? fault && <ServiceTag fault={fault} now={page.now} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />} menu={<ThingMenu of={serviceOf(name)} isOpen kind="secondary" />} actions={<>
           <ButtonLink render={<Go to="/logs" search={{ svc: name }} />}>Logs</ButtonLink>
           {plan.routes && <ButtonLink render={<Go to="/services/routes" search={{ svc: name }} />}>Routes</ButtonLink>}

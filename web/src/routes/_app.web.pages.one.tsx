@@ -30,7 +30,7 @@ const LIMIT = { press: { value: 200, label: "200 ms" }, paint: { value: 2_500, l
 
 function One() {
   const { at: { service, page, about: chosen }, step } = useAddress(Route);
-  const { from, to, live } = useScope();
+  const { from, to, custom } = useScope();
   const zoom = useZoom();
   const asked = useScoped(onePageFn, { service, page });
   const plan = usePlan("page", asked.data && planOf(asked.data), FIRST);
@@ -40,7 +40,7 @@ function One() {
     const common = { label: "This page", value: about, onChange: (next: string) => step({ about: next === plan.about ? undefined : (next as About) }) };
     const issue = its?.issues[0];
     return (
-      <ChartGroup key={`${service} ${page}`} period={[from, to]} events={events} now={live ? to : undefined} onZoom={zoom}>
+      <ChartGroup key={`${service} ${page}`} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader
           kind="browser"
           tone={its?.fault ? "bad" : undefined}
