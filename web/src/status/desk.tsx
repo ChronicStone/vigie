@@ -100,6 +100,7 @@ export function PageButtons({ desk, page, save }: { desk: StatusDesk; page: Stat
   const publish = useAct(setStatusPageFn);
   const [asks, setAsks] = useState<"name" | "write" | null>(null);
   const [said, copy] = useCopied();
+  const narrow = useNarrow();
   const { isPublic, may, code } = desk;
   const address = new URL(desk.path, location.origin).toString();
   const mayPublish = may.set || (code !== null && !code.decidesPublic);
@@ -107,9 +108,9 @@ export function PageButtons({ desk, page, save }: { desk: StatusDesk; page: Stat
   return (
     <>
       {isPublic && <span className={css.wide}><Button icon={said === "Copied" ? "check" : undefined} onClick={() => copy(address)}>{said || "Copy link"}</Button></span>}
-      <ButtonLink render={<a href={desk.path} target="_blank" rel="noreferrer" />}>Open the page</ButtonLink>
-      {!isPublic && mayPublish && <Button working={publish.isPending} onClick={() => publish.mutate({ public: true }, told)}>Make it public</Button>}
-      {(may.write || may.set || (isPublic && mayPublish)) && <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
+      <ButtonLink render={<a href={desk.path} target="_blank" rel="noreferrer" />}>Open<span className={css.wide}>{" the page"}</span></ButtonLink>
+      {!isPublic && mayPublish && <span className={css.wide}><Button working={publish.isPending} onClick={() => publish.mutate({ public: true }, told)}>Make it public</Button></span>}
+      {(may.write || may.set || (mayPublish && (isPublic || narrow))) && <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
         {may.write && <MenuItem onSelect={() => setAsks("write")}>Write to customers</MenuItem>}
         {may.set && (
           <>
@@ -122,7 +123,7 @@ export function PageButtons({ desk, page, save }: { desk: StatusDesk; page: Stat
             <MenuChoice label="Goes back" options={[{ value: "30", label: "30 days" }, { value: "60", label: "60 days" }, { value: "90", label: "90 days" }]} value={String(page.days)} onChange={(days) => save({ ...page, days: Number(days) as 30 | 60 | 90 })} />
           </>
         )}
-        {isPublic && mayPublish && <><MenuLine /><MenuItem onSelect={() => publish.mutate({ public: false }, told)}>Make it private</MenuItem></>}
+        {mayPublish && (isPublic || narrow) && <><MenuLine /><MenuItem onSelect={() => publish.mutate({ public: !isPublic }, told)}>{isPublic ? "Make it private" : "Make it public"}</MenuItem></>}
       </Menu>}
       {asks === "name" && <Name page={page} title={desk.model.title} save={save} onClose={() => setAsks(null)} />}
       {asks === "write" && <Write parts={desk.model.components} onClose={() => setAsks(null)} />}
