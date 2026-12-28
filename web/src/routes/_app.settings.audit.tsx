@@ -8,7 +8,7 @@ import { Answer, Bar, Block, Button, ButtonLink, Chip, Empty, EmptyToCome, Ends,
 import { useNarrow } from "../kit/media.ts";
 import { useAddress } from "../lib/address.ts";
 import { lastOf } from "../lib/api.ts";
-import { count } from "../lib/say.ts";
+import { count, upperFirst } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { AuditDialog, KINDS } from "../settings/audit-dialog.tsx";
 import { folded, type Lines } from "../settings/audit.ts";
@@ -38,7 +38,7 @@ const COLUMNS: Column<Lines>[] = [
   { head: "What", width: "minmax(0, 1.2fr)", slim: "minmax(0, 1fr)", cell: ({ line, times }) => <span className={form.said}><span className={form.named}><b>{saysOf(line).did}</b>{times.length > 1 && <span>{`${times.length} times`}</span>}{line.result !== "done" && <Tag tone="quiet">{line.result === "refused" ? "Refused" : "Failed"}</Tag>}</span><small>{line.who}</small></span> },
   { head: "To", width: "minmax(0, 1fr)", slim: "under", cell: ({ line }) => <span className={form.lit} data-line="" title={saysOf(line).to}><Ends>{saysOf(line).to}</Ends></span> },
   { head: "Who", width: "minmax(0, 0.7fr)", slim: false, cell: ({ line: { by, who } }) => <span className={form.who}><PixelIcon kind={KINDS[by]} plain /><span className={form.lit}>{who}</span></span> },
-  { head: "Where", width: "64px", mid: false, align: "end", cell: ({ line }) => <span className={form.place}>{line.where}</span> },
+  { head: "Where", width: "64px", mid: false, align: "end", cell: ({ line }) => upperFirst(line.where) },
 ];
 
 /** The lines of a day, beside its name. */

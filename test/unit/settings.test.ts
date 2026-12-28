@@ -76,7 +76,7 @@ describe("access, as a person's page shows it and writes it", () => {
 
   test("a place is said in the words of the project", () => {
     const held: Record<string, string>[] = [{}, { PRD: "viewer" }, { PRD: "viewer", STG: "viewer" }];
-    expect(held.map((one) => whereOf(one, environments))).toEqual(["None", "prod", "Every environment"]);
+    expect(held.map((one) => whereOf(one, environments))).toEqual(["None", "Prod", "Every environment"]);
   });
 });
 

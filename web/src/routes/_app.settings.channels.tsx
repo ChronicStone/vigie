@@ -42,7 +42,7 @@ function Page({ data }: { data: Channels | undefined }) {
   const { isMine, started = isMine ? undefined : [] } = useStarted();
   const plan = usePlan("channels", data && { channels: data.channels.length, alerts: data.alerts.length }, { channels: 1, alerts: 4 });
   const more = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 }).n;
-  const bots = started ? started.map(startedRow) : <ToCome n={more} under={40} state={64} />;
+  const bots = started ? started.map(startedRow("Agent")) : <ToCome n={more} under={40} state={64} />;
   const channel = channels?.find(({ id }) => id === open);
   const isBoth = plan.channels > 0 && plan.alerts > 0;
   // In one column, what does not get through is read before the list of all alerts.

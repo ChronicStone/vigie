@@ -5,6 +5,7 @@ import type { InvitedRow, PersonRow } from "@server/api/people-page.ts";
 import { turnOffFn } from "../fns/admin.ts";
 import { changeReachFn, peoplePageFn } from "../fns/settings.ts";
 import { Answer, Bar, Block, Button, Card, Dots, Empty, Face, Field, Hole, MenuItem, MenuLine, Opens, Parts, Read, Rows, Select, Sheet, usePlan, type Column } from "../kit/index.ts";
+import { useSlim } from "../kit/media.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
@@ -13,7 +14,7 @@ import { useDo } from "../settings/again.tsx";
 import form from "../settings/form.module.css";
 import { InvitedDialog, InviteDialog, LetInDialog, NewTeam, RemoveDialog } from "../settings/people-dialogs.tsx";
 import { isAsking, ownOf, secondFactorOf, type People } from "../settings/people.ts";
-import { CardToCome, Chosen } from "../settings/to-come.tsx";
+import { CardToCome, Choice } from "../settings/to-come.tsx";
 import { counted, seen } from "../settings/words.ts";
 import { useShellData } from "../shell/data.ts";
 
@@ -73,10 +74,10 @@ function Page({ data }: { data: People | undefined }) {
       const late = person && secondFactorOf(person).isLate ? secondFactorOf(person).says : undefined;
       return <Face name={person?.name ?? invite!.email} under={person ? <><Read>{person.email}</Read>{late && <em className={form.onPhone}>{`Two-factor: ${late}`}</em>}</> : `by ${invite!.by}`} asks={person && isAsking(person)} />;
     }, waits: <Face name={undefined} under={<Hole w={152} />} /> },
-    { head: "Role", width: "124px", slim: "under", cell: (row) => <RoleCell row={row} data={data!} />, waits: <Chosen w={56} /> },
+    { head: "Role", width: "124px", slim: "under", cell: (row) => <RoleCell row={row} data={data!} />, waits: <Choice /> },
     { head: "Team", width: "88px", slim: false, cell: ({ person }) => person?.teams.map(({ name }) => name).join(", ") },
     { head: "Two-factor", width: "88px", slim: false, cell: ({ person }) => person && !isAsking(person) && <Second person={person} /> },
-    { head: "Seen", width: "80px", slim: false, cell: ({ person }) => (person ? (isAsking(person) ? null : person.isOff ? "Turned off" : seen(person.seen)) : "Invited") },
+    { head: "Seen", width: "80px", slim: false, cell: ({ person }) => (person ? (isAsking(person) ? null : person.isOff ? "Turned off" : seen(person.seen).replace(" ago", "")) : "Invited") },
     { head: "More", isBare: true, width: "76px", align: "end", cell: ({ person, invite }) => (invite ? null : isAsking(person) ? <Button onClick={() => setOpened({ is: "answer", person })}>Answer</Button> : (
       <Dots label={`More about ${person.name}`}>
         <MenuItem onSelect={() => go(`/settings/people/${person.id}`)}>Open</MenuItem>
@@ -118,6 +119,7 @@ function Second({ person }: { person: PersonRow }) {
 /** Changed in place when it is one role, theirs. Anything else is on their page: a team gives it, or it differs from place to place. */
 function RoleCell({ row: { person, invite }, data }: { row: Row; data: People }) {
   const change = useDo(changeReachFn);
+  const slim = useSlim();
   const nameOf = (id: string | undefined) => data.roles.find((role) => role.id === id)?.name ?? id;
   if (invite) return <span className={form.lit}>{nameOf(invite.reach?.role) ?? "None"}</span>;
   if (isAsking(person)) return <span className={form.asks}>Asks to come in</span>;
@@ -130,7 +132,7 @@ function RoleCell({ row: { person, invite }, data }: { row: Row; data: People })
   const offered = data.roles.filter(({ id, level }) => id === role || level === "project" || isEverywhere);
   return (
     <>
-      <Select quiet label={`Role of ${person.name}`} hideLabel options={offered.map(({ id, name }) => ({ value: id, label: name }))} value={role} disabled={change.working} onChange={(next) => next !== role && change.run({ to: { person: person.id }, reaches: own.map((piece) => ({ ...piece, role: next })) })} />
+      <Select quiet={slim} label={`Role of ${person.name}`} hideLabel options={offered.map(({ id, name }) => ({ value: id, label: name }))} value={role} disabled={change.working} onChange={(next) => next !== role && change.run({ to: { person: person.id }, reaches: own.map((piece) => ({ ...piece, role: next })) })} />
       {change.wrong && <span className={form.refused} role="alert">{change.wrong}</span>}
       {change.again}
     </>
@@ -142,7 +144,7 @@ const givenBy = ({ access }: People["teams"][number]) => [...new Set(access.map(
 function Teams({ teams, plan, onAdd }: { teams: People["teams"] | undefined; plan: number; onAdd: () => void }) {
   return (
     <Block kind="people" title="Teams" actions={<Button onClick={onAdd}>Add a team</Button>}>
-      {!teams ? <CardToCome n={plan} mark={null} side={64} /> : teams.length ? <Card>{teams.map((team) => <Opens key={team.id} name={team.name} side={givenBy(team)} state={counted(team.people.length, "person", "people")} render={<Go to={`/settings/people/team/${team.id}`} />} />)}</Card> : <Empty kind="people">No team yet</Empty>}
+      {!teams ? <CardToCome n={plan} mark={null} under={64} /> : teams.length ? <Card>{teams.map((team) => <Opens key={team.id} name={team.name} under={givenBy(team)} state={counted(team.people.length, "person", "people")} render={<Go to={`/settings/people/team/${team.id}`} />} />)}</Card> : <Empty kind="people">No team yet</Empty>}
     </Block>
   );
 }

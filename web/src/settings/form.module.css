@@ -66,9 +66,6 @@
 .day small { display: block; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
 .older { padding-left: calc(108px + var(--k-between)); }
 .hour { color: var(--k-muted); }
-/* An environment. Its key is often written small: "prod". */
-.place { display: inline-block; }
-.place::first-letter { text-transform: uppercase; }
 @media (max-width: 900px) {
   .day { flex-direction: column; align-items: stretch; gap: 4px; }
   .day h2 { position: static; display: flex; gap: 8px; width: auto; }
@@ -87,6 +84,16 @@
 .did small { margin-left: auto; color: var(--k-muted); font-size: inherit; text-align: right; overflow-wrap: anywhere; }
 .did:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .did:hover { color: var(--k-lit); } }
+/* What an agent wants, asked aloud, over who asks and where. */
+.wish { padding: 20px var(--k-edge); }
+.wish h3 { margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-strong); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); overflow-wrap: anywhere; }
+.wish p { margin: 4px 0 0; color: var(--k-muted); overflow-wrap: anywhere; }
+.about { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 12px var(--k-edge); border-top: 1px solid var(--k-hair); }
+.about + * { border-top: 1px solid var(--k-line); }
+.about dt { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead); }
+.about dd { margin: 0; color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .about { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+.many { margin-right: 8px; color: var(--k-text); }
 .quiet { color: var(--k-muted); }
 .who { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
 .who > svg { flex: none; color: var(--k-muted); }

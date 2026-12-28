@@ -1,5 +1,6 @@
 import type { Held } from "@server/access/grants.ts";
 import type { Reach } from "@server/access/reach.ts";
+import { upperFirst } from "../lib/say.ts";
 
 export type Project = { id: string; name: string; environments: { key: string; label: string }[] };
 export type RoleName = { id: string; name: string; level: "org" | "project"; permissions: readonly string[] };
@@ -50,5 +51,5 @@ const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
 export function whereOf(held: Roles, environments: Project["environments"]) {
   const here = environments.filter(({ key }) => held[key]);
   if (!here.length) return "None";
-  return here.length === environments.length && here.length > 1 ? "Every environment" : and.format(here.map(({ label }) => label));
+  return here.length === environments.length && here.length > 1 ? "Every environment" : and.format(here.map(({ label }) => upperFirst(label)));
 }

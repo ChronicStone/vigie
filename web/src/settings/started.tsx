@@ -13,9 +13,10 @@ export function useStarted() {
 }
 
 type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
-export const startedRow = ({ id, name, trouble, heard, sessions }: Started) => {
+/** `under`: what it is, in a list that has others than agents. */
+export const startedRow = (under?: string) => ({ id, name, trouble, heard, sessions }: Started) => {
   const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
   return (
-  <Opens key={id} mark={<PixelIcon kind="agent" plain={!isBad} bad={isBad} />} name={name} under="Agent" state={trouble ?? counted(sessions, "session")} tone={isBad ? "bad" : "quiet"} render={<Go to="/alerts/triggers/connect" search={{ id }} />} />
+  <Opens key={id} mark={<PixelIcon kind="agent" plain={!isBad} bad={isBad} />} name={name} under={under} state={trouble ?? counted(sessions, "session")} tone={isBad ? "bad" : "quiet"} render={<Go to="/alerts/triggers/connect" search={{ id }} />} />
 );
 };
