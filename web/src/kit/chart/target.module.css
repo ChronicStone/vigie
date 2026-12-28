@@ -1,0 +1,32 @@
+.target { position: relative; display: flex; flex: none; min-width: 0; margin: 0; }
+.plot { position: relative; flex: 1; min-width: 0; font-size: var(--k-text-small); cursor: crosshair; touch-action: pan-y; }
+.plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plot text { fill: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; }
+.plot text[data-lit] { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
+.plot :is(text[data-name], text[data-end]) { paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
+.plot text[data-name] { fill: var(--k-text); }
+.plot text[data-end] { fill: var(--k-blue-ink); font-weight: var(--k-weight-strong); }
+.plot text[data-end][data-bad] { fill: var(--k-bad-ink); }
+.plot g { --tone: var(--k-blue); --soft: var(--k-blue-soft); --dots: var(--k-blue-dim); }
+.plot g[data-bad] { --tone: var(--k-bad); --soft: var(--k-bad-soft); --dots: var(--k-bad-dim); }
+.ground { fill: var(--soft); }
+.plot pattern path { fill: var(--dots); }
+.line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
+.grid { stroke: var(--k-grid); }
+.axis { stroke: var(--k-axis); }
+.goal { stroke: var(--k-lit); stroke-dasharray: 4 3; }
+.bars { fill: var(--k-blue); }
+.bars[data-bad] { fill: var(--k-bad); }
+.plot line { stroke: var(--k-lit); stroke-opacity: 0.5; visibility: hidden; }
+.sides { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--k-edge); height: var(--k-lead); overflow: hidden; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.sides > span { display: flex; align-items: center; gap: var(--k-gap); }
+.sides i:not([data-hole]) { width: var(--k-mark); height: var(--k-mark); background: var(--k-blue); }
+.sides [data-bad] i { background: var(--k-bad); }
+.sides b { color: var(--k-text); font-weight: var(--k-weight-strong); }
+.tip { position: absolute; top: 0; left: 0; z-index: 5; display: grid; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }
+.tip[data-on] { visibility: visible; }
+.tip b { color: var(--k-text); font-weight: var(--k-weight-strong); }
+.tip span:empty { display: none; }
+/* Both sides have to be read: how long each lasted is on the drawing. */
+@media (max-width: 600px) { .sides { flex-wrap: nowrap; } .sides b { display: none; } }
+@media (forced-colors: active) { .sides i, .plot svg { forced-color-adjust: none; } .tip { border: 1px solid; } }

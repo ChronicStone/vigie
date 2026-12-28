@@ -94,10 +94,10 @@
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .called h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
-.object .meta { white-space: normal; }
+.called .meta { white-space: normal; }
 /* Several facts beside a name: each stands apart, and its amount is what is read. */
-.object .meta:has(> span + span) { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.object .meta b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.called .meta:has(> span + span) { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.called .meta b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .split[data-lead] .called h2 { font-size: var(--k-text-body); }
 .split[data-lead] .top > svg { width: 14px; height: 14px; }
 .called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }

@@ -4,7 +4,7 @@ export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } f
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Bars, Sides } from "./bars.tsx";
 export { Card, Dots, Face, Head, Opens, Rows, Value, type Column } from "./cards.tsx";
-export { Chart, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, type Span as TimeSpan, type Values } from "./chart/index.ts";
+export { Chart, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, Target, type TargetProps, type Span as TimeSpan, type Values } from "./chart/index.ts";
 export { Chip } from "./chip.tsx";
 export { Chips } from "./chips.tsx";
 export { Beside, Code, CodeLine, Inked, Level, LogLine, LogShape, Pieces, Said, Stack } from "./code.tsx";
@@ -25,7 +25,6 @@ export { Ends, Ident, nameWidth, Read, Recorded } from "./ident.tsx";
 export { Icon, type IconName } from "./icon.tsx";
 export { Kbd } from "./kbd.tsx";
 export { Cells, HourMap, type CellOf, type DayOf } from "./cells.tsx";
-export { Hours } from "./hours.tsx";
 export { Hidden, Kit, type Theme } from "./kit.tsx";
 export { Case, OneLine, Line, Lines, TwoLines, type LineProps } from "./lines.tsx";
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";

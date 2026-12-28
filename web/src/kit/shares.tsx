@@ -5,10 +5,10 @@ import { blocksOf } from "./blocks.ts";
 import css from "./shares.module.css";
 
 /** One part of a whole. `as`: what time is spent on has its own shade, the same in a bar, in a chart and in a trace. Left out: the shades of the data, in their order. */
-export type Part = { id: string; label: string; value: number; as?: "code" | "database" | "provider" | "queue" | "cache" | /** To be seen, and not a failure. */ "warn" | /** The same at another time, behind the curve of a chart. */ "before"; bad?: boolean };
+export type Part = { id: string; label: string; value: number; as?: "code" | "database" | "provider" | "queue" | "cache" | /** To be seen, and not a failure. */ "warn" | /** The same at another time, behind the curve of a chart, or all the others. */ "before" | /** Wrong too, after the one that is read. */ "less"; bad?: boolean };
 /** Shades that stay apart side by side, for parts that have none of their own. */
 const DATA = [1, 2, 4, 7, 6, 5, 8, 3];
-const shadeOf = ({ as, bad }: Pick<Part, "as" | "bad">, nth: number) => (bad ? "var(--k-bad)" : as === "before" ? "var(--k-muted)" : as === "warn" ? "var(--k-warn)" : as ? `var(--k-step-${as})` : `var(--k-data-${DATA[nth % DATA.length]})`);
+const shadeOf = ({ as, bad }: Pick<Part, "as" | "bad">, nth: number) => (bad ? "var(--k-bad)" : as === "before" ? "var(--k-muted)" : as === "less" ? "var(--k-bad-dim)" : as === "warn" ? "var(--k-warn)" : as ? `var(--k-step-${as})` : `var(--k-data-${DATA[nth % DATA.length]})`);
 
 /**
  * What a whole is made of: where the time went, what the runs were. One bar, or one bar per row on the same scale: `of` is then the longest of them.
