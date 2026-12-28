@@ -142,6 +142,17 @@ test("a line in the logs, found and opened", async () => {
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=columnheader]")))).toBe(false);
 });
 
+test("far down a list, the row that is reached is in sight", async () => {
+  await visit("/traces");
+  const list = page.locator("main [role=grid][data-press]");
+  await list.locator("[role=row][id]").first().waitFor();
+  await list.focus();
+  for (let i = 0; i < 30; i++) await type("j");
+  // The address follows each step, and the place of the list is not to be the one of the step before.
+  await page.waitForTimeout(400);
+  expect(await list.evaluate((all) => { const [box, row] = [all.getBoundingClientRect(), all.querySelector("[aria-selected=true]")!.getBoundingClientRect()]; return row.top >= box.top && row.bottom <= box.bottom + 1; })).toBe(true);
+});
+
 test("a dashboard, changed without a mouse", async () => {
   await visit(board);
   if (!(await page.getByRole("button", { name: "Edit" }).count())) return;
