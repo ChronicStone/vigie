@@ -1,4 +1,4 @@
-.things { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.things { position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
 .thing { --mark: var(--k-blue); --chip: var(--k-blue-tag); position: relative; display: grid; grid-template-columns: 36px var(--lanes, minmax(0, 1fr)) auto; align-items: center; gap: var(--k-lane); box-sizing: border-box; min-height: var(--tall, var(--k-row-thing)); padding: 0 var(--k-edge); color: var(--k-text-2); }
 .thing + .thing::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--k-hair); }
 .thing[data-asks] { background: var(--k-blue-tag); }
@@ -24,10 +24,10 @@
 .lane b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .lane [data-soon], .end [data-soon] { color: var(--k-warn-ink); }
 /* A choice in a lane is its words and a caret, and its words stand on the line of the lane. */
-.lane button:global([data-kind="quiet"]) { gap: 8px; margin-left: -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+.lane button:global([data-kind="quiet"]) { gap: 8px; max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
 .lane:has(button) { overflow: visible; }
 
-.end { display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
+.end { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
 .end > [data-phone] { display: grid; justify-items: end; gap: var(--k-in); }
 .more { display: flex; color: var(--k-faint); }
 .dots { display: grid; place-items: center; width: var(--k-control-in); height: var(--k-control-in); margin: 0 calc((var(--k-lane) - var(--k-control-in)) / 2); padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-faint); cursor: pointer; }

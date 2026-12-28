@@ -216,6 +216,8 @@
   --k-side-icons: 60px;
   --k-rail: 400px;
   --k-list: 344px;
+  /* Beside a wide block, on a page of Settings. */
+  --k-column: 398px;
   /* A page of Settings: wider, a name and its value are no longer read together. */
   --k-settings: 1160px;
   /* The box of what is set: the same on every page. */
