@@ -260,6 +260,11 @@ const newTask = () => `tsk_${hex(6)}`;
 const STUCK = 7781;
 const orderKey = (number: number) => `order:order_${number}`;
 let order = 0;
+/** The number before the first, for so many orders before the worker stops. With room for a busy day: once the numbers before 7781 are used up, two orders would have the same one. A demo shorter than that trouble has none before it. */
+export function firstOrder(expected: number) {
+  const before = Math.max(0, expected);
+  return Math.max(1000, Math.round(STUCK - before - 4 * Math.sqrt(before)));
+}
 /** Cards asked since the newest release. */
 let charged = 0;
 /** Orders paid since the last time the metrics were sent. */
@@ -637,9 +642,7 @@ export async function seed(options: SeedOptions) {
   readAt = 0;
   [mails, parcels, charged, paid, freed] = [mailQueue(), parcelQueue(), 0, 0, false];
   const checkouts = CHECKOUT.weight / WORK.reduce((sum, { weight }) => sum + weight, 0);
-  // With room for a busy day: once the numbers before it are used up, two orders would have the same one.
-  const expected = (hours * 60 - TROUBLE.workerLost) * rate * 0.8 * checkouts;
-  order = Math.max(1000, Math.round(STUCK - expected - 4 * Math.sqrt(expected)));
+  order = firstOrder((hours * 60 - TROUBLE.workerLost) * rate * 0.8 * checkouts);
   const deliver = delivery(options.arrived);
   let [produced, measured] = [0, 0];
 
