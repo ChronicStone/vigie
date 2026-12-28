@@ -50,7 +50,7 @@ export function BodyToCome({ tile, w, quiet }: Room & { tile: Tile }) {
   if (lines.length === 0) return <EmptyToCome />;
   if (tile.as === "top" || tile.as === "table") return <Ranked tile={tile} w={w} />;
   if (tile.as === "spread") return <Heat waiting title={tile.title} quiet={quiet} />;
-  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length === 1 ? "count" : "bars"} series={lines.map((label, i) => ({ id: String(i), label, tone: TONES[i % TONES.length]! }))} /></div>;
+  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((label, i) => ({ id: String(i), label, tone: TONES[i % TONES.length]! }))} /></div>;
 }
 const linesOf = ({ id }: Tile) => `chart names ${id}`;
 
