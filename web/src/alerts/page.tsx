@@ -5,7 +5,7 @@ import type { Around } from "@server/api/alert-times.ts";
 import { at, count, day, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
-import { Amount, Block, ButtonLink, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, Failed, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { Good } from "./address.tsx";
@@ -45,7 +45,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   const was = usePlan<Plan>("one alert", undefined, FIRST);
   const shown = all.length ? rows : nearest;
   const has = (is: (one: Around) => boolean, before: "around" | "who") => (shown.every(({ around }) => around === undefined) ? was[before] : shown.some(({ around }) => around && is(around)));
-  const plan = usePlan<Plan>("one alert", isKnown ? { fires: Math.min(Math.max(1, all.length), 8), did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
+  const plan = usePlan<Plan>("one alert", isKnown && !trial.lost ? { fires: Math.min(Math.max(1, all.length), 8), did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
   const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who, narrow }), [rule?.unit, under, plan.did, plan.around, plan.who, narrow]);
   const hasFires = isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0;
   const good = rule?.when.source === "address" ? <Good rule={rule} when={rule.when} change={change} saved={saved} /> : null;
@@ -53,7 +53,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
     <Split label="Around this alert" rail={<>
       {!beats && <LimitBlock rule={rule} change={change} line={trial.line} metrics={metrics} />}
       <ThenBlock of={tells} />
-      <Quiet rule={rule} set={setQuiet} fired={rows} />
+      <Quiet rule={rule} set={setQuiet} fired={trial.lost ? undefined : rows} />
     </>}>
       {!saved && good}
       {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
@@ -90,14 +90,15 @@ function columnsFor({ unit, under, did, near, who, narrow }: { unit: string | un
 }
 
 /** Thirty days of what it measures. Its limit is pulled by hand, and each time past it is red. */
-function Past({ alone, rule, change, trial: { curve, line, was, refused, again, isWaiting }, fires, fired, name, silent }: { /** Nothing is under it: it goes down to the end of the page. */ alone: boolean; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
+function Past({ alone, rule, change, trial: { curve, line, was, refused, lost, isWaiting }, fires, fired, name, silent }: { /** Nothing is under it: it goes down to the end of the page. */ alone: boolean; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
   const height = HEIGHT[useSlim() ? "slim" : "wide"];
   const legend = fires && <Legend of={[{ id: "fires", label: fired === undefined ? "Fires" : "Would fire", bad: true, says: count(fires.length) }, ...(fired === undefined ? [] : [{ id: "fired", label: "Fired", as: "before" as const, says: count(fired) }])]} />;
-  if (!rule || (!curve && isWaiting) || !fires) return <Block kind="chart" title="Last 30 days"><ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup></Block>;
+  const wait = <ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup>;
+  if (!rule || (!curve && isWaiting) || !fires) return <Block kind="chart" title="Last 30 days">{wait}</Block>;
   const isKept = rule.when.source === "budget";
   const say = sayer(rule.unit);
   // A schedule ran or it did not: there is no height to draw, only the times it did not.
-  const none = isBeat(rule) ? <Empty>Never late, never failed</Empty> : again ? <><Failed title="Vigie does not answer" onRetry={again} working={isWaiting} /><ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup></> : refused ? <Empty note={refused}>Nothing to draw</Empty> : !curve ? <Empty>Nothing to watch yet</Empty> : !curve.values.length ? <Empty>It is only read now</Empty> : curve.values.every((value) => value === null) ? <Empty>{curve.few ? `Never ${count(curve.few)} in ${length(secondsOf(rule.window) * 1000)}` : "Nothing measured in 30 days"}</Empty> : null;
+  const none = isBeat(rule) ? <Empty>Never late, never failed</Empty> : lost ? <Answer of={lost} waiting={wait}>{() => null}</Answer> : refused ? <Empty note={refused}>Nothing to draw</Empty> : !curve ? <Empty>Nothing to watch yet</Empty> : !curve.values.length ? <Empty>It is only read now</Empty> : curve.values.every((value) => value === null) ? <Empty>{curve.few ? `Never ${count(curve.few)} in ${length(secondsOf(rule.window) * 1000)}` : "Nothing measured in 30 days"}</Empty> : null;
   if (none || !curve) return <Block fills={alone} kind="chart" title="Last 30 days" actions={fires.length > 0 && legend}>{none}</Block>;
   const end = curve.start + curve.values.length * curve.step;
   const canMove = line !== null && !rule.sigma && rule.when.source !== "late" && !(rule.when.source === "question" && rule.when.than);
@@ -149,8 +150,9 @@ function LimitBlock({ rule, change, line, metrics }: Partial<Editing> & Pick<Edi
 }
 
 /** The hours it only writes down, over those it fires at. While it has none, those that stand there are the hours it fires at when nobody acts, else the night. */
-function Quiet({ rule, set, fired }: { rule: AlertRule | undefined; set: (quiet: AlertRule["quiet"]) => void; fired: readonly Fire[] }) {
+function Quiet({ rule, set, fired: found }: { rule: AlertRule | undefined; set: (quiet: AlertRule["quiet"]) => void; /** Left out: nothing said it. */ fired?: readonly Fire[] }) {
   const quiet = rule?.quiet;
+  const fired = found ?? NONE;
   const hours = useMemo(() => quietSuggestion(fired.filter(({ right }) => !right).map(({ from }) => minuteOf(from))), [fired]);
   // Off, the two hours can be tried: what they would keep quiet is said, and nothing is kept.
   const [tried, setTried] = useState<{ from: string; to: string } | null>(null);
@@ -161,10 +163,10 @@ function Quiet({ rule, set, fired }: { rule: AlertRule | undefined; set: (quiet:
   const inside = fired.filter((one) => within(minuteOf(one.from), from, to)).length;
   return (
     <Block fills kind="clock" title="Quiet hours" actions={<span><Switch hideLabel on={quiet !== undefined} disabled={!rule} onChange={(on) => (on ? keep(now) : set(undefined))}>Quiet hours</Switch></span>} ruled>
-      <div className={css.hours}><ByHour title="Fires by hour" at={fired.map((one) => minuteOf(one.from))} quiet={rule ? [from, to] : [0, 0]} says={`${count(inside)} of ${count(fired.length)} from ${now.from} to ${now.to}`} /></div>
+      <div className={css.hours}><ByHour title="Fires by hour" at={fired.map((one) => minuteOf(one.from))} quiet={rule ? [from, to] : [0, 0]} says={found ? `${count(inside)} of ${count(fired.length)} from ${now.from} to ${now.to}` : `${now.from} to ${now.to}`} /></div>
       <Lines label="Quiet hours">
         {(["from", "to"] as const).map((end) => <Line key={end} name={end === "from" ? "From" : "To"} control={rule ? <Hour label={end === "from" ? "From" : "To"} value={now[end]} onChange={(next) => change({ ...now, [end]: next })} /> : <Hole w={96} as="control" />} />)}
-        <Line name="Fired then" figure={rule ? (fired.length ? `${count(inside)} of ${count(fired.length)}` : "0") : <Hole w={48} />} />
+        <Line name="Fired then" figure={rule && found ? (fired.length ? `${count(inside)} of ${count(fired.length)}` : "0") : <Hole w={48} />} />
       </Lines>
     </Block>
   );

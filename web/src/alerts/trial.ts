@@ -2,9 +2,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { AlertRule } from "@sdk";
 import type { AlertPage } from "@server/api/alerts.ts";
+import type { Around } from "@server/api/alert-times.ts";
 import { alertTimesFn, alertTrialFn } from "@web/fns/alerts.ts";
 import { errorStatus, errorText } from "@web/lib/api.ts";
 import { useResting } from "@web/lib/resting.ts";
+import type { Asked } from "../kit/index.ts";
 import { isUnder } from "./limit.ts";
 import { hostOf, secondsOf, usualLine } from "./rule.ts";
 import { asksOf, failedOver, type Firing, type Hourly, type Measured, spoke, wouldFire } from "./would-fire.ts";
@@ -30,7 +32,8 @@ export type Trial = {
   isWaiting: boolean;
   /** Its question cannot be asked, and why. */
   refused: string | null;
-  again: (() => void) | null;
+  /** Nothing answered: what to ask again. */
+  lost: Asked<unknown> | null;
   /** The same rule in the words of today, when an older version wrote it. */
   asks: AlertRule | null;
 };
@@ -41,7 +44,8 @@ export function useTrial(rule: AlertRule | undefined, saved?: AlertPage): Trial 
   // What an address answered stays its past, whatever a good answer becomes.
   const isSaved = saved !== undefined && rule !== undefined && (isAddress || same(asks, measuredOf(saved.asks ?? saved.rule)));
   const unfinished = !rule || isAddress || isUnfinished(rule);
-  const { data, error, isFetching, refetch } = useQuery({ queryKey: ["alert-trial", asks], queryFn: () => alertTrialFn({ data: { rule: asks! } }), enabled: !isSaved && !unfinished, placeholderData: keepPreviousData, staleTime: 60_000 });
+  const asked = useQuery({ queryKey: ["alert-trial", asks], queryFn: () => alertTrialFn({ data: { rule: asks! } }), enabled: !isSaved && !unfinished, placeholderData: keepPreviousData, staleTime: 60_000 });
+  const { data, error, isFetching } = asked;
   const read: { weeks: Measured; hourly: Hourly | null; line: number | null } | undefined = isSaved ? saved : unfinished ? undefined : data;
   const curve = useMemo(() => (read?.hourly ? failedOver(read.hourly) : read?.weeks), [read]);
   const usual = useMemo(() => (curve ? usualLine(curve.values) : null), [curve]);
@@ -54,18 +58,22 @@ export function useTrial(rule: AlertRule | undefined, saved?: AlertPage): Trial 
   const hold = secondsOf(rule?.for) * 1000;
   const fired = useMemo(() => (keep !== null ? (read?.hourly ? spoke(read.hourly, keep) : []) : curve && line !== null ? wouldFire(curve, { at: line, under, hold }) : []), [keep, read, curve, line, under, hold]);
   const status = !isSaved && error ? errorStatus(error) : 0;
-  return { curve, line, was, fired, isWaiting: !isSaved && !unfinished && isFetching, refused: status && status < 500 ? errorText(error) : null, again: status >= 500 && !data ? () => void refetch() : null, asks: data?.asks ?? null };
+  // Asked again, its error is gone until the next one: it stays lost until something answers.
+  const lost = !isSaved && !unfinished && !data && (status >= 500 || (isFetching && asked.errorUpdateCount > 0)) ? asked : null;
+  return { curve, line, was, fired, isWaiting: !isSaved && !unfinished && isFetching && !lost, refused: status && status < 500 ? errorText(error) : null, lost, asks: data?.asks ?? null };
 }
 
+const NOTHING: Around = { at: null, customers: null };
 /** What stood around each time, asked once the hand rests on a limit. By the moment it began. */
 export function useTimes(rule: AlertRule | undefined, spans: readonly { from: number; to: number | null }[]) {
   const wanted = useResting(useMemo(() => JSON.stringify({ rule: rule && { ...rule, notify: undefined, quiet: undefined, condition: undefined }, spans: spans.slice(-500).map(({ from, to }) => ({ from, to })) }), [rule, spans]), 350);
   const asked = JSON.parse(wanted) as { rule: AlertRule; spans: { from: number; to: number | null }[] };
-  const { data } = useQuery({ queryKey: ["alert-times", wanted], queryFn: async () => { const found = await alertTimesFn({ data: asked }); return new Map(asked.spans.map(({ from }, i) => [from, found[i]!])); }, enabled: rule !== undefined && asked.spans.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 });
-  return data;
+  const { data, isError } = useQuery({ queryKey: ["alert-times", wanted], queryFn: async () => { const found = await alertTimesFn({ data: asked }); return new Map(asked.spans.map(({ from }, i) => [from, found[i]!])); }, enabled: rule !== undefined && asked.spans.length > 0, placeholderData: keepPreviousData, staleTime: 60_000 });
+  // Nobody says what stood around: it is left out, since what waits is to come.
+  return useMemo(() => data ?? (isError ? new Map(spans.map(({ from }) => [from, NOTHING])) : undefined), [data, isError, spans]);
 }
 
 /** The step of a limit pulled by hand: two digits that mean something, and three close to a hundred. */
 export const pulled = (rule: AlertRule) => (value: number) => (rule.when.source === "budget" ? Math.round(Math.min(99, Math.max(0.01, value)) * 100) / 100 : Number(value.toPrecision(2)));
 /** Before the alert itself came. */
-export const NOT_YET: Trial = { curve: undefined, line: null, was: null, fired: [], isWaiting: true, refused: null, again: null, asks: null };
+export const NOT_YET: Trial = { curve: undefined, line: null, was: null, fired: [], isWaiting: true, refused: null, lost: null, asks: null };

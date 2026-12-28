@@ -3,12 +3,11 @@ import { useCallback, useMemo, useState } from "react";
 import type { SessionRow, triggerChoices } from "@server/api/triggers.ts";
 import type { Only, Rights, Trigger } from "@server/triggers/model.ts";
 import { askAgentFn, triggerPastFn } from "@web/fns/triggers.ts";
-import { errorStatus } from "@web/lib/api.ts";
 import { at, count, day, times } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { HELD, heldInPast } from "../../../server/triggers/limits.ts";
 import { kindOf as channelKind, type Then, ThenBlock } from "../alerts/then.tsx";
-import { Asks, Block, Button, ButtonLink, Cell, columnsOf, Confirm, CopyButton, Empty, Failed, Hole, Legend, Line, Lines, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Split, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Asks, Block, Button, ButtonLink, Cell, columnsOf, Confirm, CopyButton, Empty, Hole, Legend, Line, Lines, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Split, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { type Held, PastBars, PastWait } from "./past.tsx";
@@ -85,13 +84,13 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
         {agent && <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></>}
       </>}>
         <Block kind="chart" title="Last 30 days" meta={things} actions={all && all.length > 0 && <Legend of={[{ id: "starts", label: word, says: count(starts) }, { id: "held", label: LEFT, as: "code", says: count(all.length - starts) }]} />}>
-          {asked.error && !past ? <Failed title={errorStatus(asked.error) === 403 ? "Not allowed" : "Vigie does not answer"} onRetry={() => void asked.refetch()} working={asked.isFetching} />
-            : !all || !past ? <PastWait />
-            : all.length === 0 ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty>
-            : <PastBars of={all} to={past.to} over={over} was={isMoved ? (saved.only.over ?? 0) : undefined} word={word} unit={isAlert ? "minute" : "customer"} onOver={isAlert || fixed.rule ? undefined : move} />}
+          <Answer of={asked} waiting={<PastWait />}>
+            {({ to }) => (!all?.length ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty>
+              : <PastBars of={all} to={to} over={over} was={isMoved ? (saved.only.over ?? 0) : undefined} word={word} unit={isAlert ? "minute" : "customer"} onOver={isAlert || fixed.rule ? undefined : move} />)}
+          </Answer>
         </Block>
         {sessions && sessions.length > 0 && <Sessions rows={sessions} />}
-        {!(asked.error && !past) && all?.length !== 0 && <Starts rows={all} draft={draft} agent={agent && mayStart ? agent : undefined} word={word} />}
+        {(past || !asked.errorUpdateCount) && all?.length !== 0 && <Starts rows={all} draft={draft} agent={agent && mayStart ? agent : undefined} word={word} />}
       </Split>
     </>
   );
