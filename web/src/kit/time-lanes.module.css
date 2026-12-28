@@ -29,6 +29,8 @@
 
 .track { position: relative; height: 24px; }
 .track > i, .track path { --drawn: color-mix(in srgb, var(--hue) var(--full, 100%), var(--k-ground)); }
+/* White words need a darker bar than a drawing does, on a light page. */
+.track > i { --drawn: color-mix(in srgb, light-dark(color-mix(in srgb, var(--hue), var(--k-lit) 14%), var(--hue)) var(--full, 100%), var(--k-ground)); }
 .track [data-look="longest"] { --drawn: var(--k-lit); }
 .track [data-look="bad"] { --drawn: var(--k-bad); }
 .track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; padding: 0 8px; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: var(--k-ground); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
