@@ -5,7 +5,6 @@ import { forBuild } from "../lib/site-key.ts";
 import { addTokenFn, dropTokenFn, renewTokenFn } from "../fns/admin.ts";
 import { keyCallsFn, type keysPageFn } from "../fns/settings.ts";
 import { Button, Chips, Code, Confirm, CopyButton, Field, MenuItem, PixelIcon, Select } from "../kit/index.ts";
-import { upperFirst } from "../lib/say.ts";
 import { useFn } from "../lib/api.ts";
 import type { Project } from "./access.ts";
 import { useDo } from "./again.tsx";
@@ -26,7 +25,7 @@ export function doesOf({ kind, permissions }: Pick<KeyRow, "kind" | "permissions
 export function whereOf({ project, environments }: Pick<KeyRow, "project" | "environments">, projects: readonly Project[]) {
   const on = projects.find(({ id }) => id === project);
   const names = environments?.map((key) => on?.environments.find((one) => one.key === key)?.label ?? key) ?? on?.environments.map(({ label }) => label) ?? [];
-  return [...(projects.length > 1 ? [on?.name ?? project] : []), ...(environments || projects.length < 2 ? names.map(upperFirst) : [])].join(", ");
+  return [...(projects.length > 1 ? [on?.name ?? project] : []), ...(environments || projects.length < 2 ? names : [])].join(", ");
 }
 export const hasStopped = ({ revoked, expires }: KeyRow, now = Date.now()) => revoked !== null || (expires !== null && expires <= now);
 

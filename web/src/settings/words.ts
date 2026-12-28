@@ -1,5 +1,3 @@
-import { weekday } from "../lib/say.ts";
-
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const MINUTE = 60_000;
@@ -14,9 +12,6 @@ export const when = (at: number, now = Date.now()) => (isToday(at, now) ? time :
 
 /** "Today", "Yesterday", "22 Dec", over the lines of a day. */
 export const dayOf = (at: number, now = Date.now()) => (isToday(at, now) ? "Today" : isToday(at, now - DAY) ? "Yesterday" : day.format(at));
-
-/** What its name leaves out: "27 Dec" under Today, "Tuesday" under 22 Dec. */
-export const underDay = (at: number, now = Date.now()) => (dayOf(at, now) === day.format(at) ? weekday(at) : day.format(at));
 
 /** "Today 08:02", "Yesterday 22:41", "23 Dec 09:10". */
 export const moment = (at: number, now = Date.now()) => `${dayOf(at, now)} ${time.format(at)}`;

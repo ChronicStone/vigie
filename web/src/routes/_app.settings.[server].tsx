@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Card, Chart, ChartGroup, Hole, Ident, Measure, Meter, Opens, Rows, Sheet, Tag, Value, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Card, Chart, ChartGroup, Hole, Ident, Meter, Opens, CardPart, Cards, Rows, Total, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { count, rate, size } from "../lib/say.ts";
 import { Facts, Give, ReadDialog } from "../settings/form.tsx";
 import form from "../settings/form.module.css";
+import css from "../settings/server.module.css";
 import { counted, left, moment, seen, when } from "../settings/words.ts";
 import { Go } from "../shell/go.tsx";
 
@@ -20,27 +21,16 @@ function ServerPage() {
   return <Answer of={asked} waiting={<Page />}>{(data) => <Page data={data} />}</Answer>;
 }
 
-/** As it was last time, so that nothing moves when the answer comes. The first time is a new server, and it has no backup yet. `toFix`: for each, whether something is said beside its name. */
-const FIRST = { toFix: [true], isBackedUp: false, isFilling: false, refused: false, isTight: false };
-const planOf = ({ store, room, backup, broken, waiting, refused }: Server): typeof FIRST => ({
-  isFilling: Boolean(waiting), refused: refused.length > 0, isTight: room.disks.some(({ tight }) => tight),
-  toFix: [...(store === "there" ? [] : [false]), ...(backup.late ? [true] : []), ...broken.definitions.map(() => true), ...broken.secrets.map(() => true)],
+/** As it was last time, so that nothing moves when the answer comes. `toFix`: for each, whether something is said beside its name. */
+const FIRST = { toFix: [] as boolean[], isBackedUp: true, isQuiet: false, isFilling: false, refused: false };
+const planOf = ({ store, room, backup, broken, waiting, refused, lastEventAt }: Server): typeof FIRST => ({
+  isQuiet: isQuietSince(lastEventAt), isFilling: Boolean(waiting), refused: refused.length > 0,
+  toFix: [...(store === "there" ? [] : [false]), ...(vigiesOwn(room) ? [false] : []), ...(backup.late ? [true] : []), ...broken.definitions.map(() => true), ...broken.secrets.map(() => true)],
   isBackedUp: !backup.late,
 });
 function Page({ data }: { data?: Server }) {
-  const { toFix, isBackedUp, isFilling, refused, isTight } = usePlan("server", data && planOf(data), FIRST);
-  const room = <Room data={data} isTight={isTight} />;
-  return (
-    <Sheet>
-      {toFix.length > 0 && (data ? <ToFix data={data} /> : <Block kind="alert" title="To fix"><Card size="fact">{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></Block>)}
-      {isTight && room}
-      <Events data={data} isFilling={isFilling} />
-      {!isTight && room}
-      {refused && <Refused rows={data?.refused} />}
-      <Running data={data} isWhole={!isBackedUp} />
-      {isBackedUp && <Backup data={data} />}
-    </Sheet>
-  );
+  const { toFix, isBackedUp, ...plan } = usePlan("server", data && planOf(data), FIRST);
+  return <Cards>{toFix.length > 0 && (data ? <ToFix data={data} /> : <CardPart title="To fix"><Card>{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></CardPart>)}<Events data={data} {...plan} />{plan.refused && <Refused rows={data?.refused} />}<Room data={data} /><Running data={data} />{isBackedUp && <Backup data={data} />}</Cards>;
 }
 
 const PLACES: Record<Server["broken"]["secrets"][number]["kind"], { side: string; to: string }> = {
@@ -50,53 +40,69 @@ const PLACES: Record<Server["broken"]["secrets"][number]["kind"], { side: string
   github: { side: "GitHub", to: "/settings/github" },
   codes: { side: "Two-factor", to: "/settings/people" },
 };
+/** The disk that events do not fill, once it is tight. What they fill has its way out in Room. */
+const vigiesOwn = ({ disks }: Server["room"]) => disks.find(({ of, tight }) => of === "vigie" && tight);
 /** What `vigie doctor` finds, each with the way to where it is put right. */
 function ToFix({ data }: { data: Server }) {
-  const { store, broken, mode, backup } = data;
-  const [opened, setOpened] = useState<"store" | "backup" | null>(null);
+  const { store, broken, mode, backup, room } = data;
+  const [opened, setOpened] = useState<"store" | "disk" | "backup" | null>(null);
+  const disk = vigiesOwn(room);
   return (
-    <Block tone="bad" kind="alert" title="To fix">
-      <Card size="fact">
-        {store !== "there" && <Opens name="ClickHouse" state={store === "away" ? "Does not answer" : "Busy"} tone="bad" onOpen={() => setOpened("store")} />}
-        {backup.late && <Opens name="Backup" side={BACKED_UP} state={backup.last === null ? "Never made" : `${counted(Math.floor((Date.now() - backup.last) / 86_400_000), "day")} old`} tone="bad" onOpen={() => setOpened("backup")} />}
-        {broken.definitions.map(({ file }) => <Opens key={file} name={file} side="Definition" state="Did not load" tone="bad" render={<Go to="/settings/projects" />} />)}
-        {broken.secrets.map(({ kind, name }) => <Opens key={`${kind} ${name}`} name={name} side={PLACES[kind].side} state="Secret unreadable" tone="bad" render={<Go to={PLACES[kind].to} />} />)}
-      </Card>
-      {opened === "backup" && <BackupDialog data={data} onClose={() => setOpened(null)} />}
-      {opened === "store" && (
-        <ReadDialog title="ClickHouse" onClose={() => setOpened(null)} actions={<Button kind="primary" onClick={() => setOpened(null)}>Done</Button>}>
-          {mode === "local" ? <Give label="Start it again">vigie up</Give> : <><Give label="What it says">docker compose -f deploy/compose.yml logs --tail 50 clickhouse</Give><Give label="Start it again">docker compose -f deploy/compose.yml restart clickhouse</Give></>}
-        </ReadDialog>
-      )}
-    </Block>
+    // The line above every page says the same of the store: here is enough.
+    <div data-away={store !== "there" || undefined}>
+      <CardPart title="To fix">
+        <Card>
+          {store !== "there" && <Opens name="ClickHouse" state={store === "away" ? "Does not answer" : "Busy"} tone="bad" onOpen={() => setOpened("store")} />}
+          {disk && <Opens name={DISKS.vigie} state={`${Math.floor((disk.size.used / disk.size.of) * 100)}% full`} tone="bad" onOpen={() => setOpened("disk")} />}
+          {backup.late && <Opens name="Backup" side={BACKED_UP} state={backup.last === null ? "Never made" : `${counted(Math.floor((Date.now() - backup.last) / 86_400_000), "day")} old`} tone="bad" onOpen={() => setOpened("backup")} />}
+          {broken.definitions.map(({ file }) => <Opens key={file} name={file} side="Definition" state="Did not load" tone="bad" render={<Go to="/settings/projects" />} />)}
+          {broken.secrets.map(({ kind, name }) => <Opens key={`${kind} ${name}`} name={name} side={PLACES[kind].side} state="Secret unreadable" tone="bad" render={<Go to={PLACES[kind].to} />} />)}
+        </Card>
+        {opened === "backup" && <BackupDialog data={data} onClose={() => setOpened(null)} />}
+        {opened === "disk" && (
+          <ReadDialog title={DISKS.vigie} onClose={() => setOpened(null)} actions={<Button kind="primary" onClick={() => setOpened(null)}>Done</Button>}>
+            <Give label="What fills it">{`${mode === "local" ? "" : "docker compose -f deploy/compose.yml exec vigie "}du -h -d 1 ${room.folder}`}</Give>
+          </ReadDialog>
+        )}
+        {opened === "store" && (
+          <ReadDialog title="ClickHouse" onClose={() => setOpened(null)} actions={<Button kind="primary" onClick={() => setOpened(null)}>Done</Button>}>
+            {mode === "local" ? <Give label="Start it again">vigie up</Give> : <><Give label="What it says">docker compose -f deploy/compose.yml logs --tail 50 clickhouse</Give><Give label="Start it again">docker compose -f deploy/compose.yml restart clickhouse</Give></>}
+          </ReadDialog>
+        )}
+      </CardPart>
+    </div>
   );
 }
 
+/** The place of a Meter, as high as it is. */
+const METER = <span className={css.meter}><Hole as="bar" w="100%" /></span>;
 const EVENTS = { id: "events", label: "Events", tone: 1, fill: true } as const;
 const QUIET = 5 * 60_000;
+const isQuietSince = (last: number | null) => Boolean(last) && Date.now() - last! > QUIET;
 const LAST_DAY: [number, number] = [Date.now() - 86_400_000, Date.now()];
-const HIGH = 260;
 /** Whether they arrive, and whether they are stored. */
-function Events({ data, isFilling }: { data?: Server; isFilling: boolean }) {
+function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean; isFilling: boolean }) {
   const { waiting, arrived, lastEventAt } = data ?? {};
+  const end = arrived ? arrived.start + arrived.values.length * arrived.step : LAST_DAY[1];
   // Away, with nothing sent since: there is nothing to say of them.
   if (data && !waiting && !arrived) return null;
-  const isQuiet = Boolean(lastEventAt) && Date.now() - lastEventAt! > QUIET;
-  const end = arrived ? arrived.start + arrived.values.length * arrived.step : LAST_DAY[1];
   return (
-    <Block kind="chart" title="Events">
-      {(waiting || (!data && isFilling)) && (
-        <Card>
-          <Value name={waiting ? `Waiting since ${when(waiting.since)}` : <Hole w={168} />} fill={waiting ? { value: waiting.part, of: 1, bad: true, now: count(waiting.rows), whole: waiting.fullIn == null ? "" : untilFull(Date.now() + waiting.fullIn) } : {}}>{null}</Value>
-        </Card>
-      )}
-      {(!data || arrived) && (
-        <>
-          <Measure value={arrived && rate(arrived.perMinute)} label="a minute" aside={isQuiet && <span className={form.bad}>{`Last one ${seen(lastEventAt!)}`}</span>} />
-          <ChartGroup period={arrived ? [arrived.start, end] : LAST_DAY} now={end}>{arrived ? <Chart title="Events a minute" quiet inset start={arrived.start} step={arrived.step} height={HIGH} series={[{ ...EVENTS, values: arrived.values }]} /> : <Chart waiting title="Events a minute" quiet inset height={HIGH} series={[EVENTS]} />}</ChartGroup>
-        </>
-      )}
-    </Block>
+    <CardPart title="Events">
+      <Card>
+        {!data && isFilling && <Total value={undefined} unit={<Hole w={168} />}>{METER}</Total>}
+        {waiting && (
+          <Total value={count(waiting.rows)} unit={`waiting since ${when(waiting.since)}`} side={waiting.fullIn == null ? undefined : untilFull(Date.now() + waiting.fullIn)} wrong>
+            <Meter value={waiting.part} of={1} bad label="How full their place on disk is" />
+          </Total>
+        )}
+        {(!data || arrived) && (
+          <>
+            <Total value={arrived ? rate(arrived.perMinute) : <Hole w={72} as="figure" />} unit={arrived && "a minute"} side={!isQuiet ? undefined : data ? `Last one ${seen(lastEventAt!)}` : <Hole w={124} />} wrong />
+            <ChartGroup period={arrived ? [arrived.start, end] : LAST_DAY} now={end}>{arrived ? <Chart title="Events a minute" quiet inset start={arrived.start} step={arrived.step} height={170} series={[{ ...EVENTS, values: arrived.values }]} /> : <Chart waiting title="Events a minute" quiet inset height={170} series={[EVENTS]} />}</ChartGroup>
+          </>
+        )}
+      </Card>
+    </CardPart>
   );
 }
 
@@ -111,11 +117,11 @@ const REFUSED: Column<Refusal>[] = [
 ];
 /** What ClickHouse will never take. The events themselves are in that file, on the server. */
 function Refused({ rows }: { rows: Refusal[] | undefined }) {
-  return <Block kind="issue" title="Refused" meta="refused.ndjson"><Rows label="Refused by ClickHouse" columns={REFUSED} rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} /></Block>;
+  return <CardPart title="Refused" side="refused.ndjson"><Rows label="Refused by ClickHouse" columns={REFUSED} rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} /></CardPart>;
 }
 
 type Size = { used: number; of: number };
-type Place = { name: string; size: Size; /** Too little is left. */ tight: boolean; to?: string };
+type Place = { name: string; size: Size; /** Too little is left. */ tight: boolean; fullAt?: number | null; to?: string };
 const DISKS = { both: "Disk", store: "Disk of ClickHouse", vigie: "Disk of Vigie" };
 const MEMORY = 0.95;
 const memory = (name: string, one: Size): Place => ({ name, size: one, tight: one.used >= one.of * MEMORY });
@@ -126,38 +132,23 @@ const placesOf = ({ room, mayStore }: Server): Place[] => [
 ];
 const untilFull = (at: number) => (at <= Date.now() ? "Full" : `Full in ${left(at)}`);
 const ROOM: Column<Place>[] = [
-  { head: "What", width: "250px", mid: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
-  { head: "Used", width: "minmax(0, 1fr)", slim: "under", waits: <Hole as="bar" w="100%" />, cell: (one) => <Meter value={one.size.used} of={one.size.of} bad={one.tight} label={`${one.name}, used`} /> },
-  { head: "Now", width: "214px", mid: "160px", align: "end", cell: (one) => <span className={form.quiet}><span className={one.tight ? form.bad : form.lit}>{size(one.size.used)}</span>{` of ${size(one.size.of)}`}</span> },
+  { head: "What", width: "minmax(0, 1fr)", cell: ({ name, fullAt }) => <span className={css.place}><b className={form.strong}>{name}</b>{fullAt && <span className={form.bad}>{untilFull(fullAt)}</span>}</span> },
+  { head: "Used", width: "minmax(0, 1fr)", slim: "under", waits: METER, cell: (one) => <Meter value={one.size.used} of={one.size.of} bad={one.tight} label={`${one.name}, used`} /> },
+  { head: "Now", width: "170px", mid: "136px", align: "end", cell: (one) => <span className={css.now}><span className={one.tight ? form.bad : form.lit}>{size(one.size.used)}</span>{` of ${size(one.size.of)}`}</span> },
 ];
-/** A disk that ends is what is wrong: the page opens on it, with the way out. */
-function Room({ data, isTight }: { data?: Server; isTight: boolean }) {
-  const [opened, setOpened] = useState(false);
-  const { disks, folder } = data?.room ?? {};
-  const disk = disks?.find(({ tight }) => tight);
-  const close = () => setOpened(false);
-  const out = disk && (disk.of === "vigie" ? <Button onClick={() => setOpened(true)}>What fills it</Button> : data?.mayStore && <ButtonLink render={<Go to="/settings/storage" />}>Open Storage</ButtonLink>);
-  return (
-    <Block tone={isTight ? "bad" : undefined} kind="database" title="Room" tag={disk && <Tag tone="bad">{disk.fullAt ? untilFull(disk.fullAt) : `${Math.floor((disk.size.used / disk.size.of) * 100)}% full`}</Tag>} actions={out}>
-      <Rows bare size="fact" first={4} label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} />
-      {opened && data && (
-        <ReadDialog title={DISKS.vigie} onClose={close} actions={<Button kind="primary" onClick={close}>Done</Button>}>
-          <Give label="What fills it">{`${data.mode === "local" ? "" : "docker compose -f deploy/compose.yml exec vigie "}du -h -d 1 ${folder}`}</Give>
-        </ReadDialog>
-      )}
-    </Block>
-  );
+function Room({ data }: { data?: Server }) {
+  return <CardPart title="Room"><Rows label="Room left" columns={ROOM} rows={data && placesOf(data)} rowId={({ name }) => name} open={({ to }) => (to ? <Go to={to} /> : undefined)} /></CardPart>;
 }
 
 type Program = { name: string; version: string; since: number };
 const RUNNING: Column<Program>[] = [
-  { head: "What", width: "250px", mid: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
-  { head: "Version", width: "minmax(0, 1fr)", cell: ({ version }) => <Ident as="text">{version}</Ident> },
-  { head: "Started", width: "140px", slim: "104px", align: "end", cell: ({ since }) => <span className={form.quiet}>{`Since ${when(since)}`}</span> },
+  { head: "What", width: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
+  { head: "Version", width: "minmax(0, 1fr)", cell: ({ version }) => <Ident as="release">{version}</Ident> },
+  { head: "Started", width: "180px", mid: "150px", slim: "88px", align: "end", cell: ({ since }) => when(since) },
 ];
-function Running({ data, isWhole }: { data?: Server; isWhole: boolean }) {
+function Running({ data }: { data?: Server }) {
   const rows = data && [{ name: "Vigie", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", ...data.runs.store }] : [])];
-  return <Block span={isWhole ? 12 : 8} kind="run" title="Running"><Rows bare size="fact" first={2} label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></Block>;
+  return <CardPart title="Running"><Rows label="What runs" columns={RUNNING} rows={rows} rowId={({ name }) => name} /></CardPart>;
 }
 
 const BACKED_UP = "Accounts, alerts, settings";
@@ -165,13 +156,10 @@ const COMMAND = { local: "vigie backup", server: "docker compose -f deploy/compo
 function Backup({ data }: { data?: Server }) {
   const [opened, setOpened] = useState(false);
   return (
-    <Block span={4} kind="lock" title="Backup">
-      <Card size="fact">
-        <Opens name={BACKED_UP} onOpen={() => data && setOpened(true)} />
-        <Value name={<span className={form.quiet}>Last one</span>}>{data ? <span className={form.lit}>{data.backup.last === null ? "None yet" : seen(data.backup.last)}</span> : <Hole w={56} />}</Value>
-      </Card>
+    <CardPart title="Backup">
+      <Card><Opens name={BACKED_UP} state={data && (data.backup.last === null ? "None yet" : seen(data.backup.last))} onOpen={() => data && setOpened(true)} /></Card>
       {opened && data && <BackupDialog data={data} onClose={() => setOpened(false)} />}
-    </Block>
+    </CardPart>
   );
 }
 function BackupDialog({ data: { backup: { last, folder }, mode }, onClose }: { data: Server; onClose: () => void }) {

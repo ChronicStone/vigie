@@ -1,5 +1,7 @@
 .crumbs { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; font-size: var(--k-text-title); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
 .here { margin: 0; overflow: hidden; color: var(--k-lit); font: inherit; text-overflow: ellipsis; }
+.place { display: none; }
+@media (min-width: 1181px) { .place { display: inline; } .place + span { display: none; } }
 .up { flex: none; border-radius: var(--k-radius-chip); color: var(--k-text-2); text-decoration: none; }
 @media (hover: hover) { .up:hover { color: var(--k-lit); } }
 .up:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }

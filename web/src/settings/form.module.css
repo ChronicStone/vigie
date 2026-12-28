@@ -30,14 +30,17 @@
 .counted { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
 .counted b { color: var(--k-text); font-weight: var(--k-weight-strong); }
 .counted > :not(b) { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border-radius: var(--k-radius-control); color: var(--k-muted); text-decoration: none; }
-.counted > a:not(b) { color: var(--k-blue-ink); }
 .counted a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .counted a:hover { background: var(--k-here); color: var(--k-lit); } }
 .link { color: inherit; text-decoration: none; }
 .link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .link:hover { color: var(--k-text); text-decoration: underline; text-underline-offset: 3px; } }
-.more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
+.more { display: grid; place-items: center; min-height: var(--k-row-set); border-top: 1px solid var(--k-hair); }
 
+.find { flex: 0 1 260px; min-width: 0; }
+.team { flex: 0 1 auto; min-width: 130px; }
+.team button { width: 100%; }
+@media (max-width: 600px) { .find { flex: 1 1 100%; } .team { flex: 1; } }
 .late { color: var(--k-warn-ink); }
 .bad { color: var(--k-bad-ink); }
 .lit { color: var(--k-text); }
@@ -51,56 +54,27 @@
 .checks label { align-items: center; min-height: 44px; }
 .checks label + label { border-top: 1px solid var(--k-hair); }
 .checks small { display: block; color: var(--k-muted); font-size: var(--k-text-small); }
-.named { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
-.named b { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.named > span { color: var(--k-muted); }
+.named { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.named b { color: var(--k-text); font-weight: var(--k-weight-plain); }
+.named span { color: var(--k-muted); }
+.held { display: inline-grid; min-width: 18px; place-items: center; color: var(--k-blue); }
 /* What changed, a field at a time. */
 .change { display: grid; gap: 4px; }
 .change > code { color: var(--k-muted); font-family: var(--k-mono); font-size: var(--k-text-small); }
-.days { display: grid; gap: var(--k-between); }
-/* The day stands beside its lines, on the canvas. */
-.day { display: flex; align-items: start; gap: var(--k-between); }
-.day > section { flex: 1; }
-.day h2 { position: sticky; top: 0; flex: none; width: 108px; margin: 0; padding-top: 12px; color: var(--k-text); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
-.day small { display: block; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
-.older { padding-left: calc(108px + var(--k-between)); }
-.hour { color: var(--k-muted); }
-@media (max-width: 900px) {
-  .day { flex-direction: column; align-items: stretch; gap: 4px; }
-  .day h2 { position: static; display: flex; gap: 8px; width: auto; }
-  .older { padding-left: 0; }
-}
-/* Who did it, where its column has no room. */
-.said { display: flex; justify-content: space-between; gap: 12px; color: var(--k-text); }
-.said > small { display: none; flex: none; max-width: 50%; color: var(--k-muted); font-size: inherit; text-align: right; }
-@container card (max-width: 480px) {
-  .said { margin-right: -16px; padding-block: 8px; }
-  .said > small { display: block; }
-}
+.days { display: grid; gap: 28px; }
+.older { display: grid; place-items: center; }
 .did { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 8px 0; border: 0; background: none; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
 .did time { flex: none; width: 44px; color: var(--k-muted); }
 .did span { min-width: 0; overflow-wrap: anywhere; }
 .did small { margin-left: auto; color: var(--k-muted); font-size: inherit; text-align: right; overflow-wrap: anywhere; }
 .did:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .did:hover { color: var(--k-lit); } }
-/* What an agent wants, asked aloud, over who asks and where. */
-.wish { padding: 20px var(--k-edge); }
-.wish h3 { margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-strong); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); overflow-wrap: anywhere; }
-.wish p { margin: 4px 0 0; color: var(--k-muted); overflow-wrap: anywhere; }
-.about { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 12px var(--k-edge); border-top: 1px solid var(--k-hair); }
-.about + * { border-top: 1px solid var(--k-line); }
-.about dt { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead); }
-.about dd { margin: 0; color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
-@media (max-width: 600px) { .about { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
-.many { margin-right: 8px; color: var(--k-text); }
 .quiet { color: var(--k-muted); }
-.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.who > svg { flex: none; color: var(--k-muted); }
-.who[data-lit] > svg { color: var(--k-blue); }
+.wrongly { margin-left: 8px; color: var(--k-muted); font-style: normal; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.who > svg { flex: none; }
 /* On a phone a name starts where the line under it does. */
 @container card (max-width: 480px) { .who > svg { display: none; } }
-/* What it is now, and what is done to it. */
-.ends { display: inline-flex; align-items: center; gap: 12px; color: var(--k-text); }
 
 /* A few lines to paste, on the ground of what is read. */
 .shown > .code { display: block; padding: 0; overflow: hidden; }
@@ -110,5 +84,6 @@
 .found > :first-child { margin-bottom: 8px; }
 .found p { margin: 0; padding: 8px 0; color: var(--k-muted); }
 /* The forms of the sign-in page bring their own margins. */
-.asked { margin: -4px calc(-1 * var(--k-edge)) -24px; }
+.asked { margin: -4px calc(-1 * var(--k-pad)) -24px; }
+.asked > * { border-top: 0; }
 .chosen { display: inline-flex; align-items: center; height: var(--k-control); vertical-align: middle; }

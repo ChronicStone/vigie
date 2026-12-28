@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type { Held } from "@server/access/grants.ts";
 import { changeReachFn } from "../fns/settings.ts";
-import { Block, Button, Card, Hole, Menu, MenuCheck, MenuItem, MenuLine, Select, Value, usePlan } from "../kit/index.ts";
+import { Button, Card, Hole, Menu, MenuCheck, MenuItem, MenuLine, CardPart, Select, usePlan, Value } from "../kit/index.ts";
 import { Go } from "../lib/go.tsx";
 import { type Access as Accesses, pieceOf, type Project, readAccess, type RoleName, type Roles, rolesIn, whereOf, withRole, writeAccess } from "./access.ts";
 import { useDo } from "./again.tsx";
 import form from "./form.module.css";
 import { FormDialog } from "./form.tsx";
 import { ownOf } from "./people.ts";
-import { Choice } from "./to-come.tsx";
+import { Chosen } from "./to-come.tsx";
 import { date } from "./words.ts";
 
 const [NONE, SEVERAL] = ["", "*"];
@@ -23,14 +23,14 @@ export function AccessCard({ to, held, data, children }: Partial<AccessProps> & 
   const { places, more } = usePlan(PLACES, undefined, FIRST);
   if (held && data) return <Access to={to} held={held} data={data}>{children}</Access>;
   return (
-    <Block kind="roles" title={titleOf(to)}>
+    <CardPart title={titleOf(to)}>
       <Card>
-        <Value wide name="Role" side={<Hole w={88} />}><Choice /></Value>
+        <Value name="Role" side={<Hole w={88} />}><Chosen w={64} /></Value>
         {children}
-        {Array.from({ length: places }, (_, i) => <Value key={i} wide name={<Hole w={96 + ((i * 31) % 43)} />}><Choice /></Value>)}
+        {Array.from({ length: places }, (_, i) => <Value key={i} name={<Hole w={96 + ((i * 31) % 43)} />}><Chosen w={96} /></Value>)}
         {more && <div className={form.more}><Hole w={128} /></div>}
       </Card>
-    </Block>
+    </CardPart>
   );
 }
 const PLACES = "places of access";
@@ -84,19 +84,19 @@ function Access({ to, held, data, children }: AccessProps) {
   const rights = byId(role) && `${byId(role)!.permissions.length} of ${total} rights`;
   const open = places.find(({ id }) => id === each);
   return (
-    <Block kind="roles" title={titleOf(to)}>
+    <CardPart title={titleOf(to)}>
       <Card>
-        <Value wide name="Role" side={byId(role) && <><Go className={form.link} to={`/settings/roles/${role}`}>{rights}</Go>{expires ? `, to ${date(expires)}` : ""}</>}>
-          <Select label="Role" hideLabel disabled={save.working} options={[...(role === NONE || used.length || org ? [{ value: NONE, label: given.length ? "As the team" : "None" }] : []), ...(role === SEVERAL ? [{ value: SEVERAL, label: `${used.length} roles` }] : []), ...offered.map(({ id, name }) => ({ value: id, label: name }))]} value={role} onChange={choose} />
+        <Value name="Role" side={byId(role) && <><Go className={form.link} to={`/settings/roles/${role}`}>{rights}</Go>{expires ? `, to ${date(expires)}` : ""}</>}>
+          <Select quiet label="Role" hideLabel disabled={save.working} options={[...(role === NONE || used.length || org ? [{ value: NONE, label: given.length ? "As the team" : "None" }] : []), ...(role === SEVERAL ? [{ value: SEVERAL, label: `${used.length} roles` }] : []), ...offered.map(({ id, name }) => ({ value: id, label: name }))]} value={role} onChange={choose} />
         </Value>
         {children}
         {shown.map(({ id, name, environments, held: mine, theirs: through }) => {
           const says = rolesHere(mine, role === SEVERAL, roles);
           const reach = Object.keys(mine).length ? `${says}${whereOf(mine, environments)}` : Object.keys(through).length ? "As the team" : "No access";
           return (
-            <Value key={id} wide name={name} side={throughOf(given, id, through, roles)}>
+            <Value key={id} name={name} side={throughOf(given, id, through, roles)}>
               {org ? <span>Every environment</span> : (
-                <Menu align="end" trigger={<Button caret disabled={save.working} aria-label={`${name}: ${reach}`}>{reach}</Button>}>
+                <Menu align="end" trigger={<Button caret kind="quiet" disabled={save.working} aria-label={`${name}: ${reach}`}>{reach}</Button>}>
                   {environments.map(({ key, label }) => <MenuCheck key={key} on={Boolean(mine[key])} onChange={(on) => change(id, on ? { ...mine, [key]: Object.values(mine)[0] ?? main } : without(mine, key))}>{label}</MenuCheck>)}
                   <MenuLine />
                   {environments.length > 1 && <MenuItem onSelect={() => change(id, Object.fromEntries(environments.map(({ key }) => [key, mine[key] ?? Object.values(mine)[0] ?? main])))}>Every environment</MenuItem>}
@@ -112,7 +112,7 @@ function Access({ to, held, data, children }: AccessProps) {
       {save.wrong && <p className={form.refused} role="alert">{save.wrong}</p>}
       {open && <Each key={open.id} title={open.name} environments={open.environments} held={open.held} roles={offered.filter(({ level }) => level === "project")} working={save.working} onClose={() => setEach(null)} onSave={(next) => { change(open.id, next); setEach(null); }} />}
       {save.again}
-    </Block>
+    </CardPart>
   );
 }
 

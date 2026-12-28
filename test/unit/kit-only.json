@@ -4,7 +4,6 @@
   "alerts/alerts.module.css": 1,
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 2,
-  "settings/settings.module.css": 1,
   "status/status.module.css": 3
  },
  "hover": {
@@ -87,7 +86,6 @@
   "ask/panel.module.css": 1
  },
  "format": {
-  "settings/hidden.tsx": 2,
   "settings/project-people.tsx": 1,
   "settings/words.ts": 3
  },
@@ -168,8 +166,6 @@
   "jobs/causes.tsx": 1,
   "jobs/heartbeat.tsx": 1,
   "routes/_app.flows.index.tsx": 1,
-  "routes/_app.settings.agents.tsx": 1,
-  "routes/_app.settings.github.tsx": 2,
   "routes/connect.tsx": 1,
   "traces/apart-rail.tsx": 1
  },

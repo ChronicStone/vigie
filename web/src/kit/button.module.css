@@ -29,7 +29,7 @@
 .button:is([data-kind="quiet"], [data-kind="act"], [data-kind="wrong"]) { background: none; box-shadow: none; color: var(--k-text-2); }
 /* A link goes to the page of what it names. */
 .button:is([data-kind="act"], a[data-kind="quiet"]) { color: var(--k-blue-ink); }
-.button[data-kind="wrong"] { color: var(--k-bad-ink); }
+.button[data-kind="wrong"] { color: var(--k-warn-ink); }
 
 .label { overflow: hidden; text-overflow: ellipsis; }
 /* Without an icon to take the place of, its squares take the place of its word: it stays as wide. */

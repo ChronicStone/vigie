@@ -6,6 +6,7 @@ import css from "./button.module.css";
 import { Icon, type IconName } from "./icon.tsx";
 import { Kbd } from "./kbd.tsx";
 import { spoken } from "./shortcut.ts";
+import { PixelCaret } from "./pixel.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { Working } from "./working.tsx";
 
@@ -13,7 +14,7 @@ import { Working } from "./working.tsx";
  * primary: the one action that solves it. At most one per area of the page.
  * secondary: everything else you can press.
  * quiet: words alone, for a way out ("Cancel") or in a row, where a frame would be noise. A link of it is blue.
- * act: blue words, in the sidebar. wrong: red words in the title of a part, how many are wrong, and they lead to them.
+ * act: blue words, in the sidebar. wrong: amber words in the title of a section of Settings, how many still lack something, and they lead to them.
  * Its height comes from its place: 32 in the bar and the header of an object, 30 in the header of a block and in a tool bar.
  */
 export type ButtonKind = "primary" | "secondary" | "quiet" | "act" | "wrong";
@@ -35,14 +36,10 @@ export function Button({ icon, caret = false, children, ...press }: Press & { ic
     <Frame {...press} data-icon={icon && ""}>
       {press.working ? <Working /> : icon && <Icon name={icon} size={16} />}
       <span className={css.label}>{children}</span>
-      {caret && <Caret />}
+      {caret && <span className={css.caret}>{press.kind === "quiet" ? <PixelCaret /> : <Icon name="chevron" size={12} />}</span>}
       {press.shortcut && <span className={css.key} aria-hidden="true"><Kbd keys={press.shortcut} /></span>}
     </Frame>
   );
-}
-
-function Caret() {
-  return <span className={css.caret}><Icon name="chevron" size={12} /></span>;
 }
 
 /** A link that looks like a button: it opens a page, in a new tab too. `render` is the router's link. */

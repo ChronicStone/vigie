@@ -1,19 +1,18 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useDeferredValue, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import type { AuditLine } from "@server/api/audit-page.ts";
 import { auditListFn } from "../fns/settings.ts";
-import { Answer, Bar, Block, Button, ButtonLink, Chip, Empty, EmptyToCome, Ends, Field, Hole, IconButton, Menu, MenuChoice, MenuItem, MenuLine, Parts, PixelIcon, Rows, Select, Tag, usePlan, type Column } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
+import { Answer, Button, ButtonLink, Ends, Field, Hole, Nothing, CardPart, Cards, PixelIcon, Rows, Select, Tools, usePlan, type Column } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { lastOf } from "../lib/api.ts";
-import { count, upperFirst } from "../lib/say.ts";
+import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { AuditDialog, KINDS } from "../settings/audit-dialog.tsx";
 import { folded, type Lines } from "../settings/audit.ts";
 import form from "../settings/form.module.css";
-import { dayOf, hour, underDay } from "../settings/words.ts";
+import { dayOf, hour } from "../settings/words.ts";
 
 const search = z.object({
   is: z.enum(["access", "changes", "refused"]).optional().catch(undefined),
@@ -31,18 +30,13 @@ const DAY = 86_400_000;
 const EVERY = "";
 const TIMES = [{ value: EVERY, label: "Any time" }, { value: "1", label: "Today" }, { value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }];
 
-/** What was refused is named by what was wanted. */
-const saysOf = ({ did, to }: AuditLine) => (did === "Was refused" ? { did: to, to: "" } : { did, to });
 const COLUMNS: Column<Lines>[] = [
-  { head: "Time", width: "64px", slim: "56px", cell: ({ line: { at } }) => <span className={`${form.mono} ${form.hour}`}>{hour(at)}</span> },
-  { head: "What", width: "minmax(0, 1.2fr)", slim: "minmax(0, 1fr)", cell: ({ line, times }) => <span className={form.said}><span className={form.named}><b>{saysOf(line).did}</b>{times.length > 1 && <span>{`${times.length} times`}</span>}{line.result !== "done" && <Tag tone="quiet">{line.result === "refused" ? "Refused" : "Failed"}</Tag>}</span><small>{line.who}</small></span> },
-  { head: "To", width: "minmax(0, 1fr)", slim: "under", cell: ({ line }) => <span className={form.lit} data-line="" title={saysOf(line).to}><Ends>{saysOf(line).to}</Ends></span> },
-  { head: "Who", width: "minmax(0, 0.7fr)", slim: false, cell: ({ line: { by, who } }) => <span className={form.who}><PixelIcon kind={KINDS[by]} plain /><span className={form.lit}>{who}</span></span> },
-  { head: "Where", width: "64px", mid: false, align: "end", cell: ({ line }) => upperFirst(line.where) },
+  { head: "Time", width: "68px", slim: "56px", cell: ({ line: { at } }) => <span className={form.quiet}>{hour(at)}</span> },
+  { head: "What", width: "minmax(0, 1.2fr)", slim: "minmax(0, 1fr)", cell: ({ line: { did, result }, times }) => <span className={form.lit}>{did}{times.length > 1 && <em className={form.wrongly}>{`${times.length} times`}</em>}{result !== "done" && !/refused/i.test(did) && <em className={form.wrongly}>{result === "refused" ? "Refused" : "Failed"}</em>}</span> },
+  { head: "To", width: "minmax(0, 1.2fr)", slim: "under", cell: ({ line: { to } }) => to && <span data-line="" title={to}><Ends>{to}</Ends></span> },
+  { head: "Who", width: "minmax(0, 1fr)", mid: "minmax(0, 0.8fr)", slim: false, cell: ({ line: { by, who } }) => <span className={form.who}><PixelIcon kind={KINDS[by]} size={12.6} plain />{who}</span> },
+  { head: "Where", width: "96px", mid: false, cell: ({ line }) => line.where },
 ];
-
-/** The lines of a day, beside its name. */
-const Day = ({ says, under, children }: { says: React.ReactNode; under: React.ReactNode; children: React.ReactNode }) => <div className={form.day}><h2>{says}<small>{under}</small></h2><Block list title="What was done">{children}</Block></div>;
 
 function AuditPage() {
   const { at: { is, who, days, line }, step } = useAddress(Route);
@@ -61,42 +55,32 @@ function AuditPage() {
   });
   const first = asked.data?.pages[0];
   const actors = first?.actors ?? [];
-  const isNarrow = useNarrow();
-  const file = `/api/audit?${new URLSearchParams({ format: "csv", ...Object.fromEntries(Object.entries(filter).map(([key, value]) => [key, String(value)])) })}`;
+  const exported = new URLSearchParams({ format: "csv", ...Object.fromEntries(Object.entries(filter).map(([key, value]) => [key, String(value)])) });
   const people = [...(who && !actors.some(({ id }) => id === who) ? [{ id: who, name: first?.rows[0]?.who ?? "One person" }] : []), ...actors];
-  const byDay = (rows: readonly AuditLine[]) => [...Map.groupBy(rows, ({ at }) => dayOf(at))].map(([day, lines]) => ({ day, under: underDay(lines[0]!.at), lines: folded(lines) }));
-  const choices = [
-    { label: "What", options: [{ value: EVERY, label: "Everything" }, { value: "access", label: "Access" }, { value: "changes", label: "Changes" }, { value: "refused", label: first?.refused ? `Refused ${count(first.refused)}` : "Refused" }], value: is ?? EVERY, onChange: (next: string) => step({ is: (next || undefined) as Search["is"] }) },
-    { label: "Who", options: [{ value: EVERY, label: "Anyone" }, ...people.map(({ id, name }) => ({ value: id, label: name }))], value: who ?? EVERY, onChange: (next: string) => step({ who: next || undefined }) },
-    { label: "When", options: days && !TIMES.some(({ value }) => value === String(days)) ? [...TIMES, { value: String(days), label: `${days} days` }] : TIMES, value: String(days ?? EVERY), onChange: (next: string) => step({ days: next ? Number(next) : undefined }) },
-  ];
+  const byDay = (rows: readonly AuditLine[]) => [...Map.groupBy(rows, ({ at }) => dayOf(at))].map(([day, lines]) => ({ day, lines: folded(lines) }));
   // How many lines each day had, down to where nobody has scrolled yet.
   const plan = usePlan("audit", first && !Object.keys(filter).length ? { days: byDay(first.rows).map(({ lines }) => lines.length).slice(0, 12) } : undefined, { days: [6, 6] });
   const row = { bare: true, size: "check", most: Infinity, columns: COLUMNS, rowId: ({ line: { id } }: Lines) => String(id) } as const;
   return (
-    <Parts>
-      <Bar end={isNarrow ? undefined : <ButtonLink render={<a href={file} download />}>Export</ButtonLink>}>
-        <Field label="Find an action, a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-        {isNarrow ? (
-          <Menu align="end" trigger={<IconButton icon="filter" label="Show only" />}>
-            {choices.map((choice) => <Fragment key={choice.label}><MenuChoice {...choice} /><MenuLine /></Fragment>)}
-            <MenuItem onSelect={() => location.assign(file)}>Export</MenuItem>
-          </Menu>
-        ) : choices.map((choice) => <Select key={choice.label} hideLabel {...choice} />)}
-        {isNarrow && choices.filter(({ value }) => value !== EVERY).map(({ label, options, value, onChange }) => <Chip key={label} onRemove={() => onChange(EVERY)}>{options.find((option) => option.value === value)!.label}</Chip>)}
-      </Bar>
-      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={<div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <Day key={i} says={<Hole w={48} />} under={<Hole w={40} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></Day>) : <EmptyToCome />}</div>}>
+    <Cards>
+      <Tools end={<ButtonLink render={<a href={`/api/audit?${exported}`} download />}>Export</ButtonLink>}>
+        <span className={form.find}><Field label="Find an action, a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
+        <span className={form.team}><Select label="What" hideLabel options={[{ value: EVERY, label: "Everything" }, { value: "access", label: "Access" }, { value: "changes", label: "Changes" }, { value: "refused", label: first?.refused ? `Refused ${count(first.refused)}` : "Refused" }]} value={is ?? EVERY} onChange={(next) => step({ is: (next || undefined) as Search["is"] })} /></span>
+        <span className={form.team}><Select label="Who" hideLabel options={[{ value: EVERY, label: "Anyone" }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} value={who ?? EVERY} onChange={(next) => step({ who: next || undefined })} /></span>
+        <span className={form.team}><Select label="When" hideLabel options={days && !TIMES.some(({ value }) => value === String(days)) ? [...TIMES, { value: String(days), label: `${days} days` }] : TIMES} value={String(days ?? EVERY)} onChange={(next) => step({ days: next ? Number(next) : undefined })} /></span>
+      </Tools>
+      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={<div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <CardPart key={i} title={<Hole w={56} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></CardPart>) : <Nothing><Hole w={136} /></Nothing>}</div>}>
         {(rows) => (
           <div className={form.days}>
-            {byDay(rows).map(({ day, under, lines }) => (
-              <Day key={day} says={day} under={under}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></Day>
+            {byDay(rows).map(({ day, lines }) => (
+              <CardPart key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></CardPart>
             ))}
-            {!rows.length && <Empty>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Empty>}
+            {!rows.length && <Nothing>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
             {asked.hasNextPage && <div className={form.older}><Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button></div>}
           </div>
         )}
       </Answer>
       {line !== undefined && <AuditDialog key={line} id={line} times={folded(asked.data?.pages.flatMap(({ rows }) => rows) ?? []).find(({ times }) => times.some(({ id }) => id === line))?.times ?? []} onSelect={(id) => step({ line: id })} onClose={() => step({ line: undefined })} />}
-    </Parts>
+    </Cards>
   );
 }

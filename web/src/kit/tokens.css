@@ -57,6 +57,11 @@
   --k-data-8: var(--k-blue-dim);
   /* The steps of a trace. The broken one is bad. */
   --k-step-code: var(--k-data-7);
+  /* What the disk holds, in the order of Storage. */
+  --k-kept-traces: var(--k-blue);
+  --k-kept-logs: light-dark(#8fc4ff, #8fc4ff);
+  --k-kept-metrics: light-dark(#1d5fae, #c9e2ff);
+  --k-kept-totals: light-dark(#0d3c73, #2f6db3);
   --k-step-database: var(--k-blue);
   --k-step-provider: var(--k-data-2);
   --k-step-queue: var(--k-blue-dim);
@@ -181,11 +186,8 @@
   --k-row: 40px;
   /* Holds a drawing. */
   --k-row-tall: 51px;
-  /* A row of Settings: what is set, what opens, a person. The second holds choices laid out side by side. */
-  --k-row-set: 54px;
-  --k-row-choice: 60px;
-  /* A thing and its facts, on one line. */
-  --k-row-fact: 48px;
+  /* A row of Settings: what is set, what opens. */
+  --k-row-set: 52px;
   /* Holds a bar, on the line of its words. */
   --k-row-bar: 44px;
   /* Of a list with other blocks under it, on one screen. */
@@ -211,6 +213,8 @@
   --k-side-icons: 60px;
   --k-rail: 400px;
   --k-list: 344px;
+  /* A page of Settings: wider, a name and its value are no longer read together. */
+  --k-settings: 1160px;
 
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;
@@ -225,10 +229,12 @@
   --k-in: 6px;
   --k-beside: 10px;
 
-  /* Three corners: a tag or a key, what is pressed or filled in, a block or what floats. A mark of a chart is square. */
+  /* Five corners: a face, a tag or a key, what is pressed or filled in, a block or what floats, a card of Settings, which has no edge. A mark of a chart is square. */
   --k-radius-chip: 3px;
   --k-radius-control: 4px;
   --k-radius-block: 5px;
+  --k-radius-card: 6px;
+  --k-radius-round: 50%;
 
   /* A press answers at once. Only the release takes time. */
   --k-release: 120ms;
@@ -242,6 +248,10 @@
   /* The page behind the blocks, and the ground of a block. */
   --k-canvas: light-dark(#f1f2f5, #060608);
   --k-ground: light-dark(#ffffff, #111114);
+  /* Settings is forms, not blocks: its cards have no edge, on a page one step lighter than the places. */
+  --k-page-set: light-dark(#f1f2f5, #111114);
+  --k-card: light-dark(#ffffff, #1a1b20);
+  --k-card-line: light-dark(#eceef2, #27282e);
   /* The header of a block, its tool bar and the heads of its columns. */
   --k-head: light-dark(#f6f7f9, #111114);
   /* The head of a group of rows, and what is quiet inside a block. */

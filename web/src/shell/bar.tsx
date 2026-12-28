@@ -270,8 +270,8 @@ function Title({ at }: { at: ReturnType<typeof whereIs> }) {
   if (!at) return <Crumbs>{place}</Crumbs>;
   const to = ({ label, to: address }: Up) => ({ label, render: <Go to={address} /> });
   if (drawn) return <><Crumbs up={[to(at.place)]} /><span ref={setHere} className={css.here} /></>;
-  // The sidebar says that this is Settings.
-  if (isSettings) return at.view && name ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named}>{name}</Crumbs> : <Crumbs>{at.view?.label ?? place}</Crumbs>;
+  // The sidebar says which page of Settings this is, where it has the room.
+  if (isSettings) return at.view && name ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named}>{name}</Crumbs> : <Crumbs place={place}>{at.view?.label ?? place}</Crumbs>;
   if (!name) return at.view ? <Crumbs within={to(at.place)}>{at.view.label}</Crumbs> : <Crumbs>{place}</Crumbs>;
   if (up === null) return <Crumbs kind={kind}>{name}</Crumbs>;
   if (up) return <Crumbs up={[to(up)]} kind={kind} named={named}>{name}</Crumbs>;

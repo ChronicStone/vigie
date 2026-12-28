@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HerePerson, Known } from "@server/api/project-people.ts";
 import { placePersonFn, projectPeopleFn } from "../fns/people.ts";
-import { Answer, Block, Button, Confirm, Empty, Field, Hole, Read, Rows, Select, type Column } from "../kit/index.ts";
+import { Answer, Button, type Column, Confirm, Face, Field, Hole, Nothing, CardPart, Read, Rows, Select } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { whereOf, type Roles } from "./access.ts";
 import { useDo } from "./again.tsx";
@@ -22,18 +22,18 @@ export function PeopleHere() {
   const data = asked.data;
   const person = data?.people.find(({ id }) => id === opened);
   const columns: Column<HerePerson>[] = [
-    { head: "Person", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
-    { head: "Role", width: "minmax(0, 0.5fr)", slim: "104px", cell: ({ held, isOff }) => (isOff ? "Turned off" : held[0]!.role.name) },
-    { head: "Where", width: "minmax(0, 0.7fr)", slim: false, cell: ({ held }) => placeOf(held[0]!, data!) },
-    { head: "Through", width: "minmax(0, 0.6fr)", slim: false, align: "end", cell: ({ held }) => <span className={form.quiet}>{through(held[0]!)}</span> },
+    { head: "Person", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ name, email }) => <Face name={name} under={email} />, waits: <Face name={undefined} under={<Hole w={152} />} /> },
+    { head: "Role", width: "minmax(0, 0.8fr)", slim: "104px", cell: ({ held, isOff }) => <span className={form.lit}>{isOff ? "Turned off" : held[0]!.role.name}</span> },
+    { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ held }) => placeOf(held[0]!, data!) },
+    { head: "Through", width: "minmax(0, 0.8fr)", slim: false, cell: ({ held }) => through(held[0]!) },
   ];
-  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" bare size="name" first={1} most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : <Empty>Nobody can open this project yet</Empty>);
+  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : <Nothing>Nobody can open this project yet</Nothing>);
   return (
-    <Block kind="people" title="People" actions={<><span className={form.many}>{data ? data.people.length : <Hole w={8} />}</span>{(!data || data.places.length > 0) && <Button onClick={() => setOpened("new")}>Add a person</Button>}</>}>
+    <CardPart title="People" count={data ? data.people.length : <Hole w={8} />} act={(!data || data.places.length > 0) && <Button kind="act" onClick={() => setOpened("new")}>Add a person</Button>}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
       {data && opened === "new" && <Add data={data} onClose={() => setOpened(null)} />}
       {data && person && <One key={person.id} person={person} data={data} onClose={() => setOpened(null)} />}
-    </Block>
+    </CardPart>
   );
 }
 

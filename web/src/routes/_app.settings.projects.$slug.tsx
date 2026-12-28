@@ -3,18 +3,18 @@ import { useState } from "react";
 import type { ProjectRow } from "@server/api/projects-page.ts";
 import { editProjectFn, setProjectArchivedFn } from "../fns/people.ts";
 import { projectsPageFn, readDefinitionsAgainFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Card, Code, Confirm, Empty, Hole, Ident, Measure, ObjectHeader, Opens, Parts, Read, Rows, Select, Sheet, Tag, Value, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Card, Code, type Column, Confirm, Head, Nothing, Opens, CardPart, Cards, PixelIcon, Read, Rows, Select, usePlan, Value } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go } from "../lib/go.tsx";
 import { projectHere, projects } from "../lib/project.ts";
-import { count, times, upperFirst } from "../lib/say.ts";
+import { count } from "../lib/say.ts";
 import type { RootSearch } from "../lib/scope.ts";
 import { useDo } from "../settings/again.tsx";
 import form from "../settings/form.module.css";
 import { ReadDialog } from "../settings/form.tsx";
 import { EnvironmentDialog, NewEnvironment, RenameProject } from "../settings/project-dialogs.tsx";
 import { PeopleHere } from "../settings/project-people.tsx";
-import { CardToCome, Choice } from "../settings/to-come.tsx";
+import { CardToCome, Chosen } from "../settings/to-come.tsx";
 import { counted, seen } from "../settings/words.ts";
 import { PageName } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
@@ -33,12 +33,12 @@ function ProjectPage() {
   // Whoever may only give access to it sees who has it, and nothing of how it is run.
   const isGiver = may.includes("project-access:manage") && !may.includes("project:manage");
   const asked = useFn(projectsPageFn, undefined, { enabled: !isGiver });
-  if (isGiver) return <Parts><ObjectHeader kind="boards" as="text" name={projectHere()?.name ?? slug}><Read>{slug}</Read></ObjectHeader><PeopleHere key={slug} /></Parts>;
+  if (isGiver) return <Cards><Head name={projectHere()?.name ?? slug} under={slug} /><PeopleHere key={slug} /></Cards>;
   return (
     <Answer of={asked} waiting={<Page key={slug} slug={slug} mayGive={may.includes("project-access:manage")} />}>
       {({ projects: all, canCreate, code }) => {
         const project = all.find((one) => one.slug === slug);
-        if (!project) return <Empty action={<ButtonLink render={<Go to="/settings/projects" />}>Projects</ButtonLink>}>There is no such project here</Empty>;
+        if (!project) return <Nothing action={<ButtonLink render={<Go to="/settings/projects" />}>Projects</ButtonLink>}>There is no such project here</Nothing>;
         return <Page key={slug} slug={slug} project={project} canCreate={canCreate} code={code.files > 0 && project === all[0] ? code : undefined} mayGive={may.includes("project-access:manage")} />;
       }}
     </Answer>
@@ -48,29 +48,16 @@ function ProjectPage() {
 type Environment = ProjectRow["environments"][number];
 type Files = Awaited<ReturnType<typeof projectsPageFn>>["code"];
 const MAY = [{ value: "off", label: "Nothing" }, { value: "read", label: "Read" }, { value: "write", label: "Read and change" }] as const;
-/** What an environment sends, and which of its services send the most. */
-const SHOWN = 6;
-function Received({ of, half, onOpen }: { of: Environment | undefined; half: boolean; onOpen: () => void }) {
-  const { label = "", day = 0, last = 0, services } = of ?? {};
-  const others = services && services.length - SHOWN;
-  return (
-    <Block span={half ? 6 : 12} kind="service" title={of ? upperFirst(label) : <Hole w={40} />} called={label || "Environments"} meta={of && last > 0 && seen(last)} actions={of && <Button onClick={onOpen}>Open</Button>}>
-      {of && !day ? <Empty>Nothing yet</Empty> : <>
-        <Measure value={of && count(day, "short")} label="events a day" />
-        <Rows bare size="name" first={2} most={SHOWN + 1} label={`Services of ${label}`} columns={SERVICES} rows={services && [...services.slice(0, SHOWN), ...(others! > 0 ? [{ name: `${times(others!, "other")}`, day: services.slice(SHOWN).reduce((sum, one) => sum + one.day, 0) }] : [])]} rowId={({ name }) => name} />
-      </>}
-    </Block>
-  );
-}
-const SERVICES: Column<Environment["services"][number]>[] = [
-  { head: "Service", width: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
-  { head: "Events a day", width: "88px", align: "end", cell: ({ day }) => count(day, "short") },
+const ENVIRONMENTS: Column<Environment>[] = [
+  { head: "Environment", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ label }) => <b className={form.strong}>{label}</b> },
+  { head: "Services", width: "minmax(0, 1fr)", slim: false, cell: ({ services }) => services.length },
+  { head: "Events a day", width: "minmax(0, 1fr)", slim: "104px", cell: ({ day }) => count(day, "short") },
+  { head: "Last", width: "minmax(0, 0.8fr)", slim: "96px", cell: ({ last }) => (last ? seen(last) : "Nothing yet") },
 ];
 
 type Known = { project: ProjectRow; canCreate: boolean; /** The files belong to the server: they are said once, with its first project. */ code: Files | undefined };
 function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGive: boolean } & (Known | { project?: undefined; canCreate?: undefined; code?: undefined })) {
-  const plan = usePlan(`project ${slug}`, project && { archives: Boolean(canCreate && project.canArchive), code: code !== undefined, environments: project.environments.length, gives: mayGive }, { archives: false, code: false, environments: 1, gives: false });
-  const gives = project ? mayGive : plan.gives;
+  const plan = usePlan(`project ${slug}`, project && { archives: Boolean(canCreate && project.canArchive), code: code !== undefined }, { archives: false, code: false });
   const { id = "", agents, archived, environments } = project ?? {};
   // The frame of the page knows the projects by their names.
   const name = project?.name ?? projects().find((one) => one.slug === slug)?.name;
@@ -81,29 +68,27 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
   const close = () => setOpened(null);
   const environment = environments?.find((one) => one.key === key);
   if (archived) return (
-    <Parts>
-      {name && <PageName up={null}>{name}</PageName>}
-      <ObjectHeader kind="boards" as="text" name={name} tag={<Tag tone="quiet">Archived</Tag>} actions={canCreate && <Button working={archive.working} onClick={() => archive.run({ id, archived: false })}>Bring it back</Button>}><Read>{slug}</Read></ObjectHeader>
+    <Cards>
+      {name && <PageName>{name}</PageName>}
+      <Head name={name} under={`${slug}, archived`}>{canCreate && <Button working={archive.working} onClick={() => archive.run({ id, archived: false })}>Bring it back</Button>}</Head>
       {archive.wrong && <p className={form.refused} role="alert">{archive.wrong}</p>}
       {archive.again}
-    </Parts>
+    </Cards>
   );
-  const shown = environments ?? Array.from({ length: plan.environments }, () => undefined);
   return (
-    <Sheet>
-      {name && <PageName up={null}>{name}</PageName>}
-      <Block kind="module" title={<Ident>{slug}</Ident>} called={slug} actions={<><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <Button onClick={() => setOpened("archive")}>Archive</Button>}<Button onClick={() => setOpened("add")}>Add an environment</Button></>} />
-      {shown.map((one, i) => <Received key={one?.key ?? i} of={one} half={shown.length > 1} onOpen={() => setKey(one!.key)} />)}
-      {environments?.length === 0 && <Block kind="service" title="Environments"><Empty>No environment yet</Empty></Block>}
-      {gives && <Parts span={8}><PeopleHere key={slug} /></Parts>}
-      <Parts span={gives ? 4 : 12}>
-        <Block kind="agent" title="Agents">
-          <Card><Value name="May at most">{!agents ? <Choice /> : <Select label={`Agents may at most, in ${name}`} hideLabel options={MAY} value={agents} onChange={(next) => change.run({ id, agents: next })} disabled={change.working} />}</Value></Card>
-          {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
-        </Block>
-        {!project && plan.code && <Block kind="file" title="In code"><CardToCome n={1} mark={null} side={40} state={48} /></Block>}
-        {code && <Block kind="file" title="In code"><Card size="fact"><Opens name="Definitions" side={counted(code.files, "file")} state={code.failed.length ? `${code.failed.length} failed` : "All read"} tone={code.failed.length ? "bad" : "lit"} onOpen={() => setOpened("code")} /></Card></Block>}
-      </Parts>
+    <Cards>
+      {name && <PageName>{name}</PageName>}
+      <Head name={name} under={slug}><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <Button onClick={() => setOpened("archive")}>Archive</Button>}</Head>
+      <CardPart title="Environments" act={<Button kind="act" onClick={() => setOpened("add")}>Add an environment</Button>}>
+        {!environments || environments.length ? <Rows label={`Environments of ${slug}`} columns={ENVIRONMENTS} rows={environments} rowId={(one) => one.key} open={(one) => () => setKey(one.key)} /> : <Nothing>No environment yet</Nothing>}
+      </CardPart>
+      <CardPart title="Agents">
+        <Card><Value name="May at most">{!agents ? <Chosen w={112} /> : <Select quiet label={`Agents may at most, in ${name}`} hideLabel options={MAY} value={agents} onChange={(next) => change.run({ id, agents: next })} disabled={change.working} />}</Value></Card>
+        {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
+      </CardPart>
+      {mayGive && <PeopleHere key={slug} />}
+      {!project && plan.code && <CardPart title="In code"><CardToCome n={1} mark={<PixelIcon kind="file" size={18} plain />} side={40} state={48} /></CardPart>}
+      {code && <CardPart title="In code"><Card><Opens mark={<PixelIcon kind="file" size={18} plain={!code.failed.length} bad={code.failed.length > 0} />} name="Definitions" side={counted(code.files, "file")} state={code.failed.length ? `${code.failed.length} failed` : "All read"} tone={code.failed.length ? "bad" : "quiet"} onOpen={() => setOpened("code")} /></Card></CardPart>}
       {project && opened === "rename" && <RenameProject project={project} onClose={close} />}
       {project && opened === "add" && <NewEnvironment project={project} onClose={close} />}
       {opened === "code" && code && <Definitions code={code} onClose={close} />}
@@ -112,7 +97,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
         {archive.wrong || "Its keys stop working now. Its data stays until it is too old, and you can bring it back."}
       </Confirm>
       {change.again}{archive.again}
-    </Sheet>
+    </Cards>
   );
 }
 

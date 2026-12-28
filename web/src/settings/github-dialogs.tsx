@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { chooseRepositoryFn, disconnectGithubFn, type githubFn, githubRepositoriesFn } from "../fns/github.ts";
-import { Answer, Button, ButtonLink, Confirm, Field, Hole, MenuItem, Select } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Confirm, Field, Hole, MenuItem, Nothing, Select } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { namedProject } from "../lib/project.ts";
 import { useDo } from "./again.tsx";
+import { Comment } from "./comment.tsx";
 import { UNREADABLE } from "./company.ts";
 import form from "./form.module.css";
-import { Facts, FormDialog, ReadDialog, Shown } from "./form.tsx";
+import { Divide, Facts, FormDialog, ReadDialog, Shown } from "./form.tsx";
 import { date, inWords } from "./words.ts";
 
 export type Github = Awaited<ReturnType<typeof githubFn>>;
@@ -25,6 +26,8 @@ export function ConnectGithub({ problem, onClose }: { problem: string; onClose: 
     <FormDialog title="Connect GitHub" save="Go to GitHub" wrong={problem} onSave={send} onClose={onClose}>
       <Select label="The repository belongs to" options={[{ value: "organisation", label: "An organisation" }, { value: "me", label: "Me" }]} value={owner} onChange={setOwner} />
       {owner === "organisation" && <Field label="Organisation" autoFocus autoComplete="off" placeholder="comptoir-lune" error={missing ? "Its name in the address on GitHub" : undefined} value={name} onValueChange={(text: string) => { setName(text); setMissing(false); }} />}
+      <Divide />
+      <Facts rows={[["Vigie writes", "Checks and one comment on a pull request"], ["It reads", "The code and its commits"], ["Where", "The repositories you choose"], ["Its key", "Kept on this server, sealed"]]} />
     </FormDialog>
   );
 }
@@ -75,6 +78,14 @@ export function RepositoryDialog({ github: { app, mayChange, mayConnect }, conne
       </Confirm>
       {leave.again}
     </>
+  );
+}
+
+export function LastSaid({ last: { number, at, address, says }, onClose }: { last: NonNullable<Connected["last"]>; onClose: () => void }) {
+  return (
+    <ReadDialog title={`On #${number}, ${inWords(at)}`} onClose={onClose} actions={<ButtonLink kind="primary" render={<a href={address} target="_blank" rel="noreferrer" />}>Open on GitHub</ButtonLink>}>
+      {says ? <Comment>{says}</Comment> : <Nothing>Only a check, no comment</Nothing>}
+    </ReadDialog>
   );
 }
 

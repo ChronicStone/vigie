@@ -73,7 +73,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | **One left edge and one right edge in a block** | The eye goes down one line. An edge 3 px off reads as a mistake | `--k-edge`, held by `Block`, `Table`, `Lines`, `Pairs`. A first cell under another keeps it too | `kit-tokens`: only the steps 1 2 4 8 12 16 20 24 |
 | **Air**, and no block that is empty for half its height | An empty half is the wrong block, or the wrong neighbour | `Sheet`: a row is as high as its highest block | By eye |
 | **One white button on a screen**, for the next move | Two of them are a question put to the reader | `Button kind="primary"` | `looks`: two main buttons |
-| **Settings is of the same material**: the same blocks on the same sheet, a name and what it is set to in each row. What is chosen holds at once, so no block has a Save | One comes to change one thing, not to watch, but it is the same tool | `Block`, `Parts span`, `Card`, `Rows` | By eye |
+| **Settings is forms, not blocks**: a title and its one action over a calm card without an edge, one section under the other, on a ground one step lighter than the places. What is chosen holds at once, so no section has a Save | One comes to change one thing, not to watch: a name and what it is set to are read on one line | `Cards`, `CardPart`, `Card`, `Rows` | By eye |
 | **A place without room is laid as on a phone**, whatever the window: a list beside a rail, figures beside a list | The window is wide and the column is not: two rows fell on one another, a note was cut | `Table` (tight), `Figures`, `Reached`: they ask the room they have | `looks` at 1100 and 768 |
 
 ## 4. Type
@@ -182,14 +182,14 @@ On light: the same hue, dark enough for 4.5 to 1.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| **One control per row**, always at the same place. A row is a value with its control, or a thing that opens with its state in a word. What fills up has its bar under it: `Value fill` | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value` | By eye |
+| **One control per row**, always at the same place. A row is a value with its control, words and a caret on the right line of the card, or a thing that opens with its state in a word | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value`, `Select quiet` | By eye |
 | On, off, test, edit, remove are inside what opens; adding is in the header of the block | A row says what it is, and its page does the rest | `Opens`, `Block actions` | By eye |
 | A list, or several lists in one block, are cut by `Tabs` in its header, a view in a bar by `Segmented` | Two looks for two things, and never two for one | `Tabs`, `Segmented` | `kit-only`: raw |
 | A limit is set where it is seen, an order by hand | A number in a field does not say how often it would have fired | `Chart limit.onMove`, `Order` | `kit-things.e2e` |
 | **A question is one line of cells**: "Show: Requests", "Only: All", "Split by: Route". A cell opens what sets it. How the answer is drawn stands at its right end, `end`: a `Segmented` whose choices have an icon | It is read as the sentence it is, over the drawing that answers it | `Question`, `Asks`, `QuestionPart` | `kit-things.e2e` |
 | **An icon is nine squares by nine**, for what a thing is as for what is done. Only the caret of a list is a line | One hand drew them all | `PixelIcon`, `Icon` | `kit-only`: raw |
 | In a table a choice is words and a caret | Ten boxes in a column are a wall | `Pick`, `Select` in a `Table` | By eye |
-| **Who may do what is a square or a dash**, one column per role, one band per group of rights | A tick and an empty box are two things to compare; a lit square is seen from the other side of the room | `Has`, `Rows band` | By eye |
+| **What is on is blue, what is not is an outline**, in a box to tick as in a switch. One that is set in code keeps its state at half strength | It is seen from the other side of the room, and nobody presses what cannot be changed here | `Checkbox`, `Switch` | By eye |
 | A menu offers only what has an answer: on a page about visitors, the services that have some | One picks a service and gets an empty page: the menu said it was there | `BarServices` | By eye |
 | **A form is a dialog**: labels above the fields, Cancel and one white button | It is a short stop, and the page behind says where one comes back | `FormDialog` | `kit-things.e2e` |
 | **The main button always answers**: it says what is missing, it is never asleep | A grey button does not say why | `FormDialog`, `Button working` | `kit-only`: asleep. `kit-things.e2e` |

@@ -6,7 +6,7 @@ import type { Agent } from "@server/access/agents.ts";
 import { endSessionOfFn, signOutEverywhereFn, turnOffFn } from "../fns/admin.ts";
 import { setTeamMemberFn } from "../fns/people.ts";
 import { onePersonFn, peoplePageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Card, Empty, Head, Hole, Menu, MenuCheck, Opens, Parts, PixelIcon, Sheet, Value, usePlan } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Card, Head, Hole, Menu, MenuCheck, Nothing, Opens, CardPart, Cards, PixelIcon, usePlan, Value } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { AccessCard } from "../settings/access-card.tsx";
@@ -17,7 +17,7 @@ import { Facts, ReadDialog } from "../settings/form.tsx";
 import { GoogleMark } from "../settings/marks.tsx";
 import { PasswordDialog, RemoveDialog, SecondFactorDialog } from "../settings/people-dialogs.tsx";
 import { secondFactorOf, type People } from "../settings/people.ts";
-import { CardToCome, Choice, STILL, ToCome } from "../settings/to-come.tsx";
+import { CardToCome, Chosen, STILL, ToCome } from "../settings/to-come.tsx";
 import { browserOf, left, moment, seen, when } from "../settings/words.ts";
 import { PageName } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
@@ -31,7 +31,7 @@ function PersonPage() {
     <Answer of={asked} waiting={<Page key={id} id={id} />}>
       {(data) => {
         const person = data.people.find((one) => one.id === id);
-        return person ? <Page key={id} id={id} person={person} data={data} /> : <Empty action={<ButtonLink render={<Go to="/settings/people" />}>People</ButtonLink>}>Nobody has this account any more</Empty>;
+        return person ? <Page key={id} id={id} person={person} data={data} /> : <Nothing action={<ButtonLink render={<Go to="/settings/people" />}>People</ButtonLink>}>Nobody has this account any more</Nothing>;
       }}
     </Answer>
   );
@@ -44,17 +44,17 @@ function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data:
   const isMe = useShellData().data?.me.id === id;
   const { teams } = usePlan("teams of a person", data && { teams: data.teams.length > 0 }, { teams: false });
   return (
-    <Sheet>
+    <Cards>
       {person && <PageName>{person.name}</PageName>}
-      <Parts span={5}>
-        <Head name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />} actions={!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>} />
-        {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
-        <AccessCard to={{ person: id }} held={person?.held} data={data}>{person ? <TeamsOf person={person} data={data} /> : teams && <Value wide name="Team"><Choice /></Value>}</AccessCard>
-      </Parts>
-      <Parts span={7}><SignedIn id={id} person={person} /></Parts>
+      <Head face name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />}>
+        {!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>}
+      </Head>
+      {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
+      <AccessCard to={{ person: id }} held={person?.held} data={data}>{person ? <TeamsOf person={person} data={data} /> : teams && <Value name="Team"><Chosen w={56} /></Value>}</AccessCard>
+      <SignedIn id={id} person={person} />
       {removing && person && <RemoveDialog person={person} onClose={() => setRemoving(false)} onGone={() => go("/settings/people")} />}
       {turn.again}
-    </Sheet>
+    </Cards>
   );
 }
 
@@ -65,8 +65,8 @@ function TeamsOf({ person, data }: { person: PersonRow; data: People }) {
   if (!data.teams.length) return null;
   const words = and.format(person.teams.map(({ name }) => name)) || "None";
   return (
-    <Value wide name="Team">
-      <Menu align="end" trigger={<Button caret disabled={member.working} aria-label={`Team: ${words}`}>{words}</Button>}>
+    <Value name="Team">
+      <Menu align="end" trigger={<Button caret kind="quiet" disabled={member.working} aria-label={`Team: ${words}`}>{words}</Button>}>
         {data.teams.map(({ id, name }) => <MenuCheck key={id} on={mine.has(id)} onChange={(on) => member.run({ id, person: person.id, member: on })}>{name}</MenuCheck>)}
       </Menu>
       {member.again}
@@ -75,7 +75,7 @@ function TeamsOf({ person, data }: { person: PersonRow; data: People }) {
 }
 
 type Opened = { is: "password" | "second" } | { is: "session"; session: OwnSession } | { is: "agent"; agent: Agent };
-const icon = (kind: "key" | "lock" | "browser" | "agent") => <PixelIcon kind={kind} plain />;
+const icon = (kind: "key" | "lock" | "browser" | "agent") => <PixelIcon kind={kind} size={18} plain />;
 
 type One = Awaited<ReturnType<typeof onePersonFn>>;
 /** Each way to sign in, but the app of the second factor: it has its own row. */
@@ -98,13 +98,13 @@ function SignedIn({ id, person }: { id: string; person: PersonRow | undefined })
   );
   return (
     <>
-      <Block kind="browser" title="Signed in" actions={plan.sessions > 0 && <Button working={leave.working} onClick={() => leave.run({ id })}>Sign out everywhere</Button>}>
+      <CardPart title="Signed in" act={plan.sessions > 0 && <Button kind="act" working={leave.working} onClick={() => leave.run({ id })}>Sign out everywhere</Button>}>
         <Answer of={asked} waiting={signedIn()}>{signedIn}</Answer>
         {leave.wrong && <p className={form.refused} role="alert">{leave.wrong}</p>}
-      </Block>
-      <Block kind="file" title="Last actions" actions={<ButtonLink render={<Go to="/settings/audit" search={{ who: id }} />}>Audit</ButtonLink>}>
-        <Answer of={asked} waiting={<CardToCome n={plan.did} timed state={104} />}>{({ did }) => (did.length ? <Card>{did.map(({ id: line, at, action, target, agent }) => <Opens key={line} time={when(at)} name={action} side={agent ? `by ${agent}` : undefined} state={target} render={<Go to="/settings/audit" search={{ who: id, line }} />} />)}</Card> : <Empty>Nothing yet</Empty>)}</Answer>
-      </Block>
+      </CardPart>
+      <CardPart title="Last actions" act={<ButtonLink kind="act" render={<Go to="/settings/audit" search={{ who: id }} />}>Audit</ButtonLink>}>
+        <Answer of={asked} waiting={<CardToCome n={plan.did} timed state={104} />}>{({ did }) => (did.length ? <Card>{did.map(({ id: line, at, action, target, agent }) => <Opens key={line} time={when(at)} name={action} side={agent ? `by ${agent}` : undefined} state={target} render={<Go to="/settings/audit" search={{ who: id, line }} />} />)}</Card> : <Nothing>Nothing yet</Nothing>)}</Answer>
+      </CardPart>
       {person && opened?.is === "password" && <PasswordDialog person={person} onClose={close} />}
       {person && opened?.is === "second" && <SecondFactorDialog person={person} second={asked.data?.second} onClose={close} />}
       {person && opened?.is === "session" && <SessionDialog person={person} session={opened.session} onClose={close} />}

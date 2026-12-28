@@ -1,15 +1,15 @@
 import { useDeferredValue, useState } from "react";
 import { addLeaveOutFn, removeLeaveOutFn, tryLeaveOutFn } from "../fns/settings.ts";
-import { Answer, Block, Button, Empty, EmptyToCome, Field, Hole, Rows, Select, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Button, Card, Field, Hole, Nothing, Opens, CardPart, Select, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { useDo } from "./again.tsx";
 import type { Data } from "./data.ts";
-import form from "./form.module.css";
 import { Facts, FormDialog, ReadDialog } from "./form.tsx";
 import css from "./privacy.module.css";
 import { TriedToCome } from "./hidden.tsx";
+import { CardToCome } from "./to-come.tsx";
 import { inWords, moment } from "./words.ts";
 
 type Row = Data["leftOut"]["rules"][number];
@@ -24,26 +24,19 @@ const CHOICES = (Object.keys(KINDS) as Kind[]).map((value) => ({ value, label: K
 const PARTS = [{ value: "0", label: "Only what failed" }, { value: "1", label: "1%, and what failed" }, { value: "10", label: "10%, and what failed" }, { value: "50", label: "Half, and what failed" }];
 const keptOf = ({ kind, keep }: Pick<Row, "kind" | "keep">) => (kind === "metric" ? "None" : keep ? `${keep}%, and what failed` : "Only what failed");
 
-const COLUMNS: Column<Row>[] = [
-  { head: "Name", width: "minmax(0, 1fr)", cell: ({ name }) => <span className={css.code}>{name}</span> },
-  { head: "What", width: "minmax(0, 0.74fr)", slim: "80px", cell: ({ kind }) => KINDS[kind].many },
-  { head: "Left out", width: "88px", slim: "64px", align: "end", cell: ({ n }) => <span className={form.lit}>{count(n)}</span> },
-];
-
 /** What the project chose not to keep. The count is here with no rule too: nobody loses events without a place that says so. */
 export function LeftOut({ left }: { left: Data["leftOut"] | undefined }) {
   const { rules, total, since = null } = left ?? {};
-  const plan = usePlan("left out", left && { n: left.rules.length, says: !left.rules.length && left.total > 0 && left.since !== null }, { n: 0, says: false });
+  const plan = usePlan("left out", left && { n: left.rules.length, says: left.total > 0 && left.since !== null }, { n: 0, says: false });
   const [opened, setOpened] = useState<string | null>(null);
   const [adds, setAdds] = useState(false);
   const remove = useDo(removeLeaveOutFn);
   const rule = rules?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); remove.reset(); };
-  // Each rule says its own; without any, what went before still has a place that says so.
-  const gone = total && !rules?.length && since !== null ? `${count(total)} left out since ${inWords(since)}` : undefined;
+  const gone = total && since !== null ? `${count(total)} left out since ${inWords(since)}` : undefined;
   return (
-    <Block kind="out" title="Left out" meta={!left && plan.says ? <Hole w={184} /> : gone} actions={<Button onClick={() => setAdds(true)}>Leave something out</Button>}>
-      {(rules?.length ?? plan.n) ? <Rows bare size="check" waiting={plan.n} label="What is left out" columns={COLUMNS} rows={rules} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : !rules ? <EmptyToCome /> : <Empty>Every event is kept</Empty>}
+    <CardPart title="Left out" side={!left && plan.says ? <Hole w={184} /> : gone} act={<Button kind="act" onClick={() => setAdds(true)}>Leave something out</Button>}>
+      {!rules ? <CardToCome n={plan.n} mark={null} side={64} state={80} /> : rules.length ? <Card>{rules.map((one) => <Opens key={one.id} name={<span className={css.code}>{one.name}</span>} side={KINDS[one.kind].many} state={`${count(one.n)} left out`} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>Every event is kept</Nothing>}
       {adds && <LeaveOut onClose={() => setAdds(false)} />}
       {rule && (
         <ReadDialog title={rule.name} onClose={close} wrong={remove.wrong} actions={<><Button working={remove.working} onClick={() => remove.run({ id: rule.id }, close)}>Keep them again</Button><Button kind="primary" onClick={close}>Done</Button></>}>
@@ -51,7 +44,7 @@ export function LeftOut({ left }: { left: Data["leftOut"] | undefined }) {
         </ReadDialog>
       )}
       {remove.again}
-    </Block>
+    </CardPart>
   );
 }
 
