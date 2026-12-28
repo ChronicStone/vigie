@@ -10,7 +10,7 @@ import { GROUPS, HEADS } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { STANDING } from "../alerts/standing.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { Block, ButtonLink, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
+import { Bar, Block, ButtonLink, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -47,9 +47,11 @@ function AlertsPage() {
     <>
       <BarTools><Watches />{add}</BarTools>
       <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here ? <Rail row={here} isChosen={at !== undefined} /> : rows || asked.error ? null : <RailWaits isChosen={at !== undefined} />}>
-        <Block list title="Alerts" tabs={<Tabs<Kind | "all"> label="Which alerts" waiting={!found && !asked.error} tabs={kinds} value={of ?? "all"} onChange={(next) => step({ of: next === "all" ? undefined : next, at: undefined })} />} actions={<Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
+        <Block list title="Alerts" tabs={<Tabs<Kind | "all"> label="Which alerts" waiting={!found && !asked.error} tabs={kinds} value={of ?? "all"} onChange={(next) => step({ of: next === "all" ? undefined : next, at: undefined })} />}>
+          <Bar><Field label="Find an alert" hideLabel icon="search" type="search" placeholder="Find an alert" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></Bar>
           <Table
             of={asked}
+            bare
             pair
             label="Alerts"
             columns={STANDING}
