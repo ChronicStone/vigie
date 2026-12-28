@@ -74,7 +74,7 @@ function AuditPage() {
           {byDay(rows).map(({ day, lines }) => (
             <CardPart key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></CardPart>
           ))}
-          {!rows.length && <Nothing>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
+          {!rows.length && <Nothing>{!Object.keys(filter).length ? "Nothing yet" : is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
           {asked.hasNextPage && <div className={form.older}><Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button></div>}
         </div>
       )}

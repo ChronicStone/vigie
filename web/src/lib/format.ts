@@ -46,15 +46,6 @@ export const ago = (t: number | null | undefined) => {
   if (s < 2 * 86_400) return "Yesterday";
   return dayMonth(t);
 };
-export const inFuture = (t: number | null | undefined) => {
-  if (!t) return "";
-  const s = (t - Date.now()) / 1000;
-  if (s <= 5) return "now";
-  if (s < 60) return `in ${Math.round(s)} s`;
-  if (s < 3600) return `in ${Math.round(s / 60)} min`;
-  const h = Math.floor(s / 3600);
-  return `in ${h} h ${Math.round((s - h * 3600) / 60)} min`;
-};
 /** How long something lasted or waited: 12 s, 41 min, 1 h 20 min, 3 days. */
 export const span = (ms: number) => {
   if (ms < 59_500) return `${Math.max(0, Math.round(ms / 1000))} s`;
