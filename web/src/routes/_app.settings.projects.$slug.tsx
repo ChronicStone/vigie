@@ -77,10 +77,11 @@ function One({ environment, span, mark }: { environment?: Environment; span: 3 |
 
 type Known = { project: ProjectRow; canCreate: boolean; /** The files belong to the server: they are said once, with its first project. */ code: Files | undefined };
 function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGive: boolean } & (Known | { project?: undefined; canCreate?: undefined; code?: undefined })) {
-  const plan = usePlan(`project ${slug}`, project && { archives: Boolean(canCreate && project.canArchive), code: code !== undefined, environments: project.environments.map((one) => Boolean(one.protected)) }, { archives: false, code: false, environments: [true] });
+  // The frame of the page knows the projects, by their names and their environments.
+  const known = projects().find((one) => one.slug === slug);
+  const plan = usePlan(`project ${slug}`, project && { archives: Boolean(canCreate && project.canArchive), code: code !== undefined, environments: project.environments.map((one) => Boolean(one.protected)) }, { archives: false, code: known === projects()[0], environments: known?.environments.map((one) => Boolean(one.protected)) ?? [true] });
   const { id = "", agents, archived, environments, connected } = project ?? {};
-  // The frame of the page knows the projects by their names.
-  const name = project?.name ?? projects().find((one) => one.slug === slug)?.name;
+  const name = project?.name ?? known?.name;
   const [opened, setOpened] = useState<"rename" | "add" | "archive" | "code" | null>(null);
   const { environment: key } = Route.useSearch();
   const step = useStep();

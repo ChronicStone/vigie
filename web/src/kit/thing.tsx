@@ -3,6 +3,7 @@ import { Fragment, use, useRef, useState, type CSSProperties, type ReactElement,
 import { Awaited } from "./answer.ts";
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
+import { Icon } from "./icon.tsx";
 import { nameIn } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { Menu } from "./menu.tsx";
@@ -32,7 +33,7 @@ export interface ThingProps {
   lanes?: readonly Lane[];
   /** At its end: a button, <Who>, a short fact. */
   end?: ReactNode;
-  /** MenuItems, behind its `…`. */
+  /** MenuItems, behind its `…`. A row that only opens ends on a chevron. */
   menu?: ReactNode;
   /** The whole row is pressed: what that does, or a link. */
   open?: ReactElement | (() => void);
@@ -55,9 +56,9 @@ export function Thing({ icon, sign, who, tone, name, tag, under, lanes, end, men
       </span>
       {lanes?.map(([called, says]) => <span key={called} className={css.lane}>{says ? <><Hidden>{`${called}: `}</Hidden>{typeof says === "string" ? <span className={css.words} title={says}>{says}</span> : says}</> : null}</span>)}
       <span className={css.end}>
-        {phone?.end !== undefined && <span data-phone="">{typeof phone.end === "string" ? <span className={css.words}>{phone.end}</span> : phone.end}</span>}
+        {phone?.end !== undefined && <span data-phone="">{phone.end}</span>}
         {end}
-        {menu ? <Menu align="end" trigger={<button type="button" className={css.dots} aria-label={`More about ${name}`}><PixelMore /></button>}>{menu}</Menu> : open && !end && <span className={css.more} aria-hidden="true"><PixelMore /></span>}
+        {menu ? <Menu align="end" trigger={<button type="button" className={css.dots} aria-label={`More about ${name}`}><PixelMore /></button>}>{menu}</Menu> : open && <span className={css.on} aria-hidden="true"><Icon name="chevron" size={16} /></span>}
       </span>
     </div>
   );

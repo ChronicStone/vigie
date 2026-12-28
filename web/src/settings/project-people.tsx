@@ -13,7 +13,8 @@ type Held = HerePerson["held"][number];
 
 const through = ({ holder, project }: Held) => (holder.type === "team" ? `Team ${holder.name}` : project ? "" : "Every project");
 /** "prod and staging", when it is not the whole project. */
-const placeOf = ({ environments }: Pick<Held, "environments">, { project }: Data) => (environments === null ? "Every environment" : whereOf(Object.fromEntries(environments.map((key) => [key, "held"])) satisfies Roles, project.environments));
+const EVERYWHERE = "Every environment";
+const placeOf = ({ environments }: Pick<Held, "environments">, { project }: Data) => (environments === null ? EVERYWHERE : whereOf(Object.fromEntries(environments.map((key) => [key, "held"])) satisfies Roles, project.environments));
 
 /** Who can open this project and as what, for whoever runs it, and what they may give there. */
 export function PeopleHere() {
@@ -26,7 +27,8 @@ export function PeopleHere() {
   const page = (all?: Data) => (!all || all.people.length ? (
     <Things label="People of this project" rows={all?.people} rowId={({ id }) => id} lanes={LANES} thing={({ id, name, email, held, isOff }) => {
       const role = isOff ? "Turned off" : held[0]!.role.name;
-      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role" title={role}>{role}</b>], ["Where", placeOf(held[0]!, all!)]], phone: { end: role }, open: () => setOpened(id) };
+      const where = placeOf(held[0]!, all!);
+      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role" title={role}>{role}</b>], ["Where", where]], phone: { under: `${role}, ${where === EVERYWHERE ? where.toLowerCase() : where}` }, open: () => setOpened(id) };
     }} />
   ) : <NothingYet icon="people" action={mayAdd && add}>Nobody can open this project yet</NothingYet>);
   return (
@@ -48,7 +50,7 @@ const firstOf = ({ places }: Data): Choice => ({ place: places[0]!.environment ?
 
 /** Where, among the places this person may give, and which of the roles they may give there. */
 function PlaceFields({ data, value, onChange }: { data: Data; value: Choice; onChange: (next: Choice) => void }) {
-  const labelOf = (key: string | null) => (key === null ? "Every environment" : (data.project.environments.find((one) => one.key === key)?.label ?? key));
+  const labelOf = (key: string | null) => (key === null ? EVERYWHERE : (data.project.environments.find((one) => one.key === key)?.label ?? key));
   const rolesAt = (place: string) => data.places.find(({ environment }) => (environment ?? WHOLE) === place)?.roles ?? [];
   const put = (place: string) => onChange({ place, role: rolesAt(place).includes(value.role) ? value.role : rolesAt(place).at(-1)! });
   const nameOf = (id: string) => data.roles.find((role) => role.id === id)?.name ?? id;

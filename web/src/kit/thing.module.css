@@ -31,7 +31,7 @@
 .open:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 /* What is pressed in a row lies over the row. */
 .thing :is(button, a, label):not(.open) { position: relative; z-index: 1; }
-@media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } }
+@media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } .thing:has(.open):hover .on { color: var(--k-lit); } }
 
 .lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .words { overflow: hidden; text-overflow: ellipsis; }
@@ -44,7 +44,10 @@
 .thing:not([data-main]) > .end { --k-control: var(--k-control-in); }
 .end { display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
 .end > [data-phone] { display: grid; justify-items: end; gap: var(--k-in); }
-.more { display: flex; color: var(--k-faint); }
+.on { display: flex; margin: 0 calc((var(--k-lane) - 16px) / 2); color: var(--k-muted); }
+.on > svg { rotate: -90deg; }
+/* What it opens is on its button. */
+.end:has(button, a) > .on { display: none; }
 .dots { display: grid; place-items: center; width: var(--k-control-in); height: var(--k-control-in); margin: 0 calc((var(--k-lane) - var(--k-control-in)) / 2); padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-faint); cursor: pointer; }
 .dots:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 .dots[data-popup-open] { background: var(--k-here); color: var(--k-lit); }
@@ -96,10 +99,8 @@
   .lane, .thing [data-wide] { display: none; }
   .name > small[data-phone] { display: block; }
   .end > [data-phone] { display: grid; }
-  /* A long role leaves the name its room. */
-  .end > [data-phone]:has(> .words) { max-width: 136px; }
   .thing[data-main] { padding-block: 16px; }
   .thing[data-main] > .name > :first-child { white-space: normal; }
-  .end:has(> [data-phone]) > :not([data-phone], .dots, .more) { display: none; }
+  .end:has(> [data-phone]) > :not([data-phone], .dots, .on) { display: none; }
 }
 @media (forced-colors: active) { .mark, .who > i { border: 1px solid; } }
