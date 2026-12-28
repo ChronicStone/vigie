@@ -105,7 +105,8 @@ export function figure(value: number, unit = "", how?: "short"): string {
   if (Object.hasOwn(IN, unit)) return value < 0 ? `−${IN[unit]!(-value, how)}` : IN[unit]!(value, how);
   const big = Math.abs(value);
   const said = big >= 10_000 && how ? short.format(value) : big >= 1000 ? whole.format(value) : cut(value, big >= 10 ? 1 : 2);
-  return unit && unit !== "1" ? `${said} ${unit}` : said;
+  // A percentage touches its figure, whatever it is a part of.
+  return unit && unit !== "1" ? `${said}${unit.startsWith("%") ? "" : " "}${unit}` : said;
 }
 
 /** What was said, with its last unit apart: "1.24 s" is 1.24 and s, "1 min 15 s" is "1 min 15" and s. */

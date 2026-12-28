@@ -4,8 +4,8 @@ import blocks from "./blocks.module.css";
 import { blocksOf } from "./blocks.ts";
 import css from "./unit.module.css";
 
-/** A percent and a multiple belong to the number: 4.8%, 30.7K. */
-const PART = /^[%KMBT]$/;
+/** A percent and a multiple belong to the number: 4.8%, 30.7K, 74% of its budget. */
+const PART = /^(?:%|[KMBT]$)/;
 /** 319 ms, 212 e-mails: a unit is a word after its figure, in the same size and in grey. */
 export const withUnit = (value: ReactNode, unit?: string): ReactNode => (unit ? typeof value === "string" && /\p{L}{2}/u.test(value) ? <Amount key="amount">{`${value}\u00a0${unit}`}</Amount> : [value, PART.test(unit) ? unit : <span key="unit" className={css.unit}>{`\u00a0${unit}`}</span>] : typeof value === "string" ? <Amount key="amount">{value}</Amount> : value);
 
