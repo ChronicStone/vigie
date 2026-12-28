@@ -1,7 +1,8 @@
 import { useLocation, useMatches, useParams, useSearch } from "@tanstack/react-router";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, copyText, Crumbs, IconButton, type Kind, Live, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied, useMore } from "../kit/index.ts";
+import { Button, ButtonLink, type ButtonKind, copyText, Crumbs, Hidden, Icon, IconButton, type Kind, Live, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied, useMore } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { clock, day, days, times } from "@web/lib/say.ts";
 import { rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
 import css from "./bar.module.css";
@@ -140,6 +141,12 @@ export function BarTools({ alone = false, last = false, children }: { /** Instea
   }, [setOwn]);
   const place = last ? end : tools;
   return place && isHere ? createPortal(children, place) : null;
+}
+
+/** What one makes on this page: the last thing of the bar. On a phone it is a plus, so the name of the page and the others keep their room. */
+export function BarNew({ kind = "primary", to, onPress, children }: { kind?: ButtonKind; /** Its page, or what it does here. */ to?: string; onPress?: () => void; /** "New alert" */ children: string }) {
+  const said = useNarrow() ? <><Icon name="plus" size={16} /><Hidden>{children}</Hidden></> : children;
+  return <BarTools last><span className={css.new}>{to ? <ButtonLink kind={kind} render={<Go to={to} />}>{said}</ButtonLink> : <Button kind={kind} onClick={onPress}>{said}</Button>}</span></BarTools>;
 }
 
 /** The one More menu of a page. Where the bar folds it is the last thing in it, and what no longer fits there is at its end: a page never has two. */

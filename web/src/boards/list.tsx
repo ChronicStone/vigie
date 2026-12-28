@@ -7,7 +7,7 @@ import { useAct, useFn, useScoped } from "@web/lib/api.ts";
 import { Answer, Block, Button, Dialog, Empty, Field, Hole, Measure, Meter, Read, Segmented, Sheet, Sketch, type SketchAxis, type SketchOf, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { saidOf } from "../question/drawn.tsx";
 import { tickerOf } from "../question/figures.ts";
-import { BarTools } from "../shell/bar.tsx";
+import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
 import { Import } from "./elsewhere.tsx";
@@ -59,11 +59,10 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
   const count = (which: Made) => kept?.filter((one) => madeIn(one) === which).length;
   const all = () => set({ q: undefined, of: undefined });
   const tabs = [{ value: "all" as const, label: "All", count: kept?.length }, ...(["code", "custom", "vigie"] as const).filter((which) => !list.data || which === of || list.data.some((one) => madeIn(one) === which)).map((which) => ({ value: which, label: MADE[which], count: count(which) }))];
-  const make = <Button kind="primary" onClick={() => setMaking(true)}>New dashboard</Button>;
   const isList = as === "list";
   return (
     <>
-      <BarTools last>{make}</BarTools>
+      <BarNew onPress={() => setMaking(true)}>New dashboard</BarNew>
       <Block
         list={isList}
         title="Dashboards"

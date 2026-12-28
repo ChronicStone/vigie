@@ -9,6 +9,8 @@
 .own { display: contents; }
 .own > :has(input) { min-width: 0; }
 .wide { display: flex; flex: none; }
+/* After the menu, whichever came first. */
+.new { display: flex; flex: none; order: 1; }
 .narrow { display: none; }
 
 /* What a page draws after its place: an icon, a name, and the menu of the others. */
@@ -63,6 +65,8 @@
   .bar:has(> .here:not(:empty)) > nav:first-of-type { flex: none; }
   .here:not(:empty) { flex: 1 1 0; margin-left: 0; }
   .space { display: none; }
+  .new > * { width: var(--k-control); padding: 0; }
+  .new > * > * { display: flex; }
 }
 @media (forced-colors: active) {
   .tab[aria-current] { background: Highlight; color: HighlightText; forced-color-adjust: none; }

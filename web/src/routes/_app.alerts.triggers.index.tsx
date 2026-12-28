@@ -8,7 +8,7 @@ import { span } from "@web/lib/format.ts";
 import { useAct, useFn } from "@web/lib/api.ts";
 import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
 import { date, left, when } from "../settings/words.ts";
-import { BarTools } from "../shell/bar.tsx";
+import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
 import css from "../triggers/triggers.module.css";
@@ -36,7 +36,7 @@ function TriggersPage() {
   };
   return (
     <>
-      <BarTools>{asked.data && (asked.data.mayChange.people || asked.data.mayChange.agents) && <ButtonLink render={<Go to="/alerts/triggers/new" />}>New trigger</ButtonLink>}</BarTools>
+      {asked.data && (asked.data.mayChange.people || asked.data.mayChange.agents) && <BarNew kind="secondary" to="/alerts/triggers/new">New trigger</BarNew>}
       <Answer of={asked} waiting={page()}>{page}</Answer>
     </>
   );

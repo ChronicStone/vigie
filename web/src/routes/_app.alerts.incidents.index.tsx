@@ -9,10 +9,10 @@ import { FIRED } from "../alerts/fired.tsx";
 import { NoIncident } from "../alerts/incident.tsx";
 import { Reading } from "../alerts/reading.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { Bar, Block, Button, ButtonLink, Chip, Empty, Field, IconButton, Menu, MenuCheck, Split, Table, Tabs, Unmatched, type GroupHead } from "../kit/index.ts";
+import { Bar, Block, Button, Chip, Empty, Field, IconButton, Menu, MenuCheck, Split, Table, Tabs, Unmatched, type GroupHead } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
-import { BarTools } from "../shell/bar.tsx";
-import { Go, useGo } from "../shell/go.tsx";
+import { BarNew } from "../shell/bar.tsx";
+import { useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 
 const search = z.object({
@@ -67,5 +67,5 @@ function IncidentsPage() {
       />
     </Block>
   );
-  return <><BarTools><ButtonLink icon="plus" render={<Go to="/alerts/new" />}>New alert</ButtonLink></BarTools><Split label="Incidents" lead={list} open={at !== undefined}>{(here || !all) && <Reading of={here} />}</Split></>;
+  return <><BarNew kind="secondary" to="/alerts/new">New alert</BarNew><Split label="Incidents" lead={list} open={at !== undefined}>{(here || !all) && <Reading of={here} />}</Split></>;
 }

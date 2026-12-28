@@ -11,7 +11,7 @@ import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { STANDING } from "../alerts/standing.tsx";
 import { Watches } from "../alerts/watches.tsx";
 import { Bar, Block, ButtonLink, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
-import { BarTools } from "../shell/bar.tsx";
+import { BarNew, BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 
@@ -41,7 +41,6 @@ function AlertsPage() {
   const rows = useMemo(() => (of ? found?.filter(({ sort }) => sort === of) : found), [found, of]);
   const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
   const kinds = [{ value: "all" as const, label: "All", count: found?.length }, ...KIND.map((value) => ({ value, label: KINDS[value], count: found?.filter(({ sort }) => sort === value).length }))];
-  const add = <ButtonLink kind="primary" render={<Go to="/alerts/new" />}>New alert</ButtonLink>;
   const page = (shown: AlertRow[] | undefined) => (
     <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here && shown ? <Rail row={here} isChosen={at !== undefined} /> : shown || asked.error ? null : <RailWaits isChosen={at !== undefined} />}>
       <Block list title="Alerts" tabs={<Tabs<Kind | "all"> label="Which alerts" waiting={!shown && !asked.error} tabs={kinds} value={of ?? "all"} onChange={(next) => step({ of: next === "all" ? undefined : next, at: undefined })} />}>
@@ -67,7 +66,8 @@ function AlertsPage() {
   const clear = () => { setText(""); step({ of: undefined, q: undefined }); };
   return (
     <>
-      <BarTools><Watches />{add}</BarTools>
+      <BarTools><Watches /></BarTools>
+      <BarNew to="/alerts/new">New alert</BarNew>
       {asked.data?.length === 0 ? <Empty kind="bell" behind={page(undefined)}>Nothing is watched yet</Empty> : page(rows)}
     </>
   );
