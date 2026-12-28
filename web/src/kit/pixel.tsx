@@ -82,11 +82,6 @@ export function PixelBoard({ kind, bad = false }: { kind: Kind; bad?: boolean })
   );
 }
 
-/** How careful to be there: a square that is full, half full, or empty. */
-const ENVIRONMENTS = { full: "M0 0h5v5H0z", half: path("1.1.1 .1.1. 1.1.1 .1.1. 1.1.1"), empty: "M0 0h5v5H0zM1 1v3h3V1z" } as const;
-export type EnvironmentLook = keyof typeof ENVIRONMENTS;
-export const EnvironmentMark = ({ look }: { look: EnvironmentLook }) => <svg aria-hidden="true" width="10" height="10" viewBox="0 0 5 5" style={{ flex: "none" }}><path fill="currentColor" fillRule="evenodd" d={ENVIRONMENTS[look]} /></svg>;
-
 const small = { "aria-hidden": true, fill: "currentColor", style: { flex: "none" } } as const;
 /** It opens a list. */
 export const PixelCaret = () => <svg {...small} width="8" height="5" viewBox="0 0 8 5"><path d="M0 0h2v1H0zM6 0h2v1H6zM1 1h2v1H1zM5 1h2v1H5zM2 2h4v1H2zM3 3h2v1H3z" /></svg>;

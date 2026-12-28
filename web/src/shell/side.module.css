@@ -1,44 +1,72 @@
-/* The frame speaks the language of the sheet: ruled cells, and a filled place touches the lines around it. */
-.side { container-type: inline-size; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; overflow-y: auto; scrollbar-width: none; background: var(--k-ground); }
+/* Rounded rows on the ground of the page, all on one lane: an icon of 13.5 px, then its word. */
+.side { --lane: 13.5px; container-type: inline-size; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; padding: 0 0 12px 12px; }
 
-.project, .find, .person { display: flex; flex: none; align-items: center; box-sizing: border-box; border: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; white-space: nowrap; cursor: pointer; }
-.words { overflow: hidden; text-overflow: ellipsis; }
-.end { display: flex; margin-left: auto; color: var(--k-muted); }
+.project, .find, .person { display: flex; flex: none; align-items: center; gap: 12px; box-sizing: border-box; min-width: 0; padding: 0 12px; border: 0; background: none; color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.end { display: flex; color: var(--k-faint); }
 
-.project { gap: var(--k-beside); width: 100%; height: var(--k-bar); padding: 0 16px 0 20px; border-bottom: 1px solid var(--k-line); background: var(--k-head); font-weight: var(--k-weight-name); text-decoration: none; }
+/* Wider than an icon, the lighthouse and the face stand on the middle of its lane. */
+:is(.project > svg, .person > i) { --over: calc((var(--lane) - 20px) / 2); margin: 0 var(--over); }
+.person > i { width: 20px; height: 20px; border-radius: var(--k-radius-chip); }
+.project { height: var(--k-bar); }
+:is(.project, .count) { font-weight: var(--k-weight-name); }
 
-.finding { flex: none; padding: 12px; border-bottom: 1px solid var(--k-line); }
-.find { gap: var(--k-gap); width: 100%; height: var(--k-control); padding: 0 var(--k-in) 0 8px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-muted); }
-.find > svg { color: var(--k-text-2); }
-.key { display: flex; margin-left: auto; }
+.find { height: var(--k-control); margin-bottom: 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-muted); font-weight: var(--k-weight-plain); }
+.find > svg { color: var(--k-faint); }
+.key { font-size: var(--k-text-caption); }
 
-.places[data-waits] { visibility: hidden; }
-.places ul { margin: 0; padding: 0; border-bottom: 1px solid var(--k-line); list-style: none; }
-.title { overflow: hidden; padding: 12px 16px 4px 20px; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
-.place > svg { color: var(--c); }
-.place { --c: var(--k-faint); display: flex; align-items: center; gap: 12px; height: var(--k-row-nav); padding: 0 16px 0 20px; color: var(--k-text-2); text-decoration: none; white-space: nowrap; }
-.place[aria-current] { --c: var(--k-lit); background: var(--k-here); color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.count { margin-left: auto; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
-.count[data-wrong] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.rows[data-waits] { visibility: hidden; }
+.rows ul { margin: 0; padding: 0; list-style: none; }
+/* 18 px from the rows above to its words. */
+.title { display: flex; align-items: flex-end; justify-content: space-between; box-sizing: border-box; height: 40px; padding: 0 4px var(--k-in) 12px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead-caption); white-space: nowrap; }
+.title > span { overflow: hidden; text-overflow: ellipsis; }
+.title > button { height: var(--k-lead); padding: 0 8px; }
 
-.person { gap: var(--k-beside); width: 100%; height: var(--k-bar); margin-top: auto; padding: 0 16px; border-top: 1px solid var(--k-line); color: var(--k-text-2); }
+.row, .page { display: flex; align-items: center; box-sizing: border-box; padding: 0 12px; border-radius: var(--k-radius-control); color: var(--k-text-2); font-weight: var(--k-weight-strong); text-decoration: none; white-space: nowrap; }
+.row { gap: 12px; height: var(--k-row-nav); }
+.row > svg { width: var(--lane); color: var(--k-faint); }
+.row[aria-current] { color: var(--k-lit); }
+.row[aria-current] > svg { color: var(--k-blue); }
+/* Of a place that shows its pages, the page is the one you are on. */
+:is(li:not([data-open]) > .row, .page)[aria-current="page"] { background: var(--k-here); color: var(--k-lit); }
+.count { color: var(--k-lit); font-size: var(--k-text-small); }
+.count[data-wrong] { color: var(--k-bad-ink); }
+small.count { color: var(--k-muted); font-weight: var(--k-weight-plain); }
+
+/* The pages of the open place, on their rail. */
+.rows .pages { position: relative; padding: 2px 0 4px; }
+.pages::before { content: ""; position: absolute; inset: 2px auto 4px 18px; width: 1px; background: var(--k-press-line); }
+.page { height: 28px; margin-left: calc(12px + var(--lane)); }
+
+.foot { display: flex; flex: none; align-items: center; box-sizing: border-box; height: 40px; margin-top: 12px; padding-right: 4px; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+/* Its edge is on the lane too. */
+.person { flex: 1; height: 100%; padding-left: calc(12px - 1px); }
+.settings { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: var(--k-radius-control); color: var(--k-faint); }
+.settings[aria-current] { background: var(--k-here); }
+.settings[aria-current] > svg { color: var(--k-blue); }
 
 @media (hover: hover) {
-  .place:hover:not([aria-current]) { --c: var(--k-text-2); background: var(--k-hover); color: var(--k-lit); }
+  :is(.row, .page, .settings):hover:not([aria-current]) { background: var(--k-hover); color: var(--k-lit); }
   .find:hover { box-shadow: var(--k-well-edge-hover); }
-  .project:hover, .person:hover { color: var(--k-lit); }
 }
-.project[data-popup-open], .person[data-popup-open] { color: var(--k-lit); }
-:is(.project, .find, .person, .place):focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+:is(.project, .find, .person, .row, .page, .settings):focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
 /* Icons only, wherever there is no room for more. The names stay for a screen reader, and under the pointer. */
 @container (max-width: 100px) {
   .words, .count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .end, .key, .title { display: none; }
-  .project, .find, .place, .person { justify-content: center; padding: 0; }
-  .places li { position: relative; }
+  .end, .key, .title > *, .pages, .settings { display: none; }
+  .title { height: 16px; }
+  .project, .find, .row, .person { justify-content: center; padding: 0; }
+  .rows li { position: relative; }
+  .row[aria-current] { background: var(--k-here); }
   /* The number itself has no room: its square stays. */
-  .count[data-wrong] { inset: 8px 14px auto auto; width: 6px; height: 6px; background: var(--k-fill-bad); clip-path: none; color: transparent; }
+  .count[data-wrong] { inset: 4px 4px auto auto; width: 6px; height: 6px; background: var(--k-bad); clip-path: none; color: transparent; }
 }
 
+/* A phone: larger words, and the search has no key to say. */
+.side[data-phone] { padding: 0 8px 8px; }
+.side[data-phone] .key { display: none; }
+.side[data-phone] :is(.project, .row, .person) { font-size: var(--k-text-title); }
+.side[data-phone] :is(.row, .page) { height: 36px; }
 .side[data-phone] .project { padding-right: 60px; }

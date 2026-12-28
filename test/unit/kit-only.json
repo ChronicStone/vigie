@@ -26,7 +26,6 @@
   "boards/list.module.css": 1,
   "customers/customers.module.css": 1,
   "settings/form.module.css": 3,
-  "settings/nav.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
@@ -37,9 +36,7 @@
   "access/connect.module.css": 1,
   "status/status.module.css": 2
  },
- "bar": {
-  "shell/side.module.css": 1
- },
+ "bar": {},
  "square": {
   "settings/storage.module.css": 1,
   "shell/side.module.css": 1,
@@ -50,7 +47,6 @@
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 5,
   "settings/form.module.css": 1,
-  "shell/bar.module.css": 1,
   "shell/base.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
@@ -59,7 +55,6 @@
  "scroll": {
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 4,
-  "settings/nav.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/shell.module.css": 1,

@@ -40,6 +40,15 @@ test("sidebar definition links keep web, relative and mailto addresses and drop 
   ]);
 });
 
+test("the definitions move a place out of its group, and the group keeps its title", () => {
+  const PLACES = [{ places: [{ label: "Home" }] }, { title: "System", places: [{ label: "Jobs" }, { label: "Releases" }] }, { title: "Product", places: [{ label: "Web" }, { label: "Status page" }] }];
+  const seen = (sidebar?: Parameters<typeof menuOf>[1]["screens"][string]) => menuOf(PLACES, { ...EMPTY_LAYOUTS, screens: sidebar ? { sidebar } : {} }).map(({ title, items }) => [title, ...items.map((item) => ("place" in item ? item.place.label : item.link.label))]);
+  expect(seen()).toEqual([[undefined, "Home"], ["System", "Jobs", "Releases"], ["Product", "Web", "Status page"]]);
+  expect(seen([{ built: "home" }, { group: "Shop", items: [{ built: "statusPage" }, { link: "Docs", to: ["https://docs.example"] }] }, { built: "jobs" }, { link: "Wiki", to: ["https://wiki.example"] }, { built: "releases" }, { built: "web" }])).toEqual([
+    [undefined, "Home"], ["Shop", "Status page", "Docs"], ["System", "Jobs"], [undefined, "Wiki"], [undefined, "Releases"], ["Product", "Web"],
+  ]);
+});
+
 test("custom page url views only link to http or https addresses", () => {
   const safe = renderToStaticMarkup(createElement(Viewed, { view: { t: "link", kind: "url", id: "https://shop.example/orders/1", text: "Order" } }));
   expect(safe).toContain('href="https://shop.example/orders/1"');

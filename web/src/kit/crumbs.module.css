@@ -1,9 +1,17 @@
-.crumbs { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
+.crumbs { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; font-size: var(--k-text-title); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
 .here { margin: 0; overflow: hidden; color: var(--k-lit); font: inherit; text-overflow: ellipsis; }
-.up { flex: none; border-radius: var(--k-radius-chip); color: var(--k-muted); font-weight: var(--k-weight-strong); text-decoration: none; }
+.up { flex: none; border-radius: var(--k-radius-chip); color: var(--k-text-2); text-decoration: none; }
 @media (hover: hover) { .up:hover { color: var(--k-lit); } }
 .up:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+.within { flex: none; }
 .slash { margin: 0 8px; color: var(--k-faint); font-weight: var(--k-weight-plain); }
+
+/* The sidebar has no room for the pages of a place: they are tabs in the bar, and this is the place. */
+@media (max-width: 1180px) {
+  .within .slash { display: none; }
+  .within .up { color: var(--k-lit); }
+  .within ~ .here { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
 
 /* On a phone the name keeps the room: the way up is an arrow, still called by its place. */
 @media (max-width: 600px) {
@@ -11,6 +19,8 @@
   .up:nth-last-child(3) { position: relative; display: block; width: 32px; height: var(--k-control); margin-left: -8px; overflow: hidden; color: inherit; text-indent: 60px; }
   .up:nth-last-child(3)::before { content: ""; position: absolute; top: 15px; display: block; left: 10px; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; rotate: 45deg; }
   .slash { display: none; }
+  .within .up:nth-last-child(n) { display: inline; width: auto; height: auto; margin: 0; text-indent: 0; }
+  .within .up::before { display: none; }
   /* The name is under the bar: here is where back leads, in words. Read aloud, it is still the title. */
   .crumbs[data-named] > .up:nth-last-child(3) { width: auto; padding-left: 28px; line-height: var(--k-control); text-indent: 0; }
   .crumbs[data-named] > .up ~ .here { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }

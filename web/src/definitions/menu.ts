@@ -5,24 +5,25 @@ import { orderOf, spoken, type Placed } from "./order.ts";
 
 /** Something of the project in the sidebar: the list of one entity, a dashboard, a way out. */
 export type MenuLink = { label: string; to: string; kind: Kind; out?: true };
-/** One ruled part of the sidebar. Vigie's own places are given back as they came. */
+/** One group of the sidebar. Vigie's own places are given back as they came. */
 export type MenuPart<Place> = { title?: string; items: ({ place: Place } | { link: MenuLink })[] };
 
-const ownName = (label: string) => label.toLowerCase();
+/** "Status page" is `statusPage` in the definitions. */
+const ownName = (label: string) => label.toLowerCase().replace(/ (\w)/g, (_, letter: string) => letter.toUpperCase());
 
 /**
  * The sidebar, in the order the definitions give: `screen("sidebar", (menu) => [menu.home, { Shop: [order, sales] }, ...menu])`.
- * Places that stood together stay together, and what was put between them stands apart.
+ * Places that stood together stay together under their title, and what was put between them stands apart. A title is said once.
  */
-export function menuOf<Place extends { label: string }>(groups: readonly (readonly Place[])[], layouts: Layouts): MenuPart<Place>[] {
+export function menuOf<Place extends { label: string }>(groups: readonly { title?: string; places: readonly Place[] }[], layouts: Layouts): MenuPart<Place>[] {
   const layout = layouts.screens.sidebar;
-  if (!layout) return groups.map((places) => ({ items: places.map((place) => ({ place })) }));
-  const placed = groups.flatMap((places, group) => places.map((place) => ({ name: ownName(place.label), group, place })));
-  const parts: (MenuPart<Place> & { from?: number })[] = [];
-  const add = (item: MenuPart<Place>["items"][number], from: number, title?: string) => {
+  if (!layout) return groups.map(({ title, places }) => ({ title, items: places.map((place) => ({ place })) }));
+  const placed = groups.flatMap(({ places }, group) => places.map((place) => ({ name: ownName(place.label), group, place })));
+  const parts: (MenuPart<Place> & { from: number })[] = [];
+  const add = (item: MenuPart<Place>["items"][number], from: number, title = groups[from]?.title) => {
     const last = parts.at(-1);
-    if (last && last.from === from && last.title === title) last.items.push(item);
-    else parts.push({ from, title, items: [item] });
+    if (last?.from === from) last.items.push(item);
+    else parts.push({ from, title: parts.some((part) => part.from === from) ? undefined : title, items: [item] });
   };
   const visit = (item: Placed, title?: string, group = -1): void => {
     if (!("at" in item)) {
@@ -36,7 +37,7 @@ export function menuOf<Place extends { label: string }>(groups: readonly (readon
     if (link) add({ link }, group, title);
   };
   for (const item of orderOf(placed.map(({ name }) => name), { at: ["screens", "sidebar"], blocks: layout })) visit(item);
-  return parts.map(({ title, items }) => ({ ...(title && { title }), items }));
+  return parts.map(({ title, items }) => ({ title, items }));
 }
 
 function linkOf(block: Extract<Placed, { at: unknown }>["block"], { entities, dashboards }: Layouts): MenuLink | undefined {

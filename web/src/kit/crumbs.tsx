@@ -8,9 +8,10 @@ import css from "./crumbs.module.css";
 export interface Crumb { label: string; /** The router's link. */ render: ReactElement }
 
 /** Where you are: the page's title, and the way up to what it belongs to. */
-export function Crumbs({ up = [], kind, named, children }: { up?: readonly Crumb[]; /** The page says its name itself and it is on the screen: a phone says here where back leads instead. */ named?: boolean; /** What it is, when its name alone does not say how to read it: a query, a release. */ kind?: Kind; /** Left out when the page draws its name itself, right after. */ children?: string }) {
+export function Crumbs({ up = [], within, kind, named, children }: { up?: readonly Crumb[]; /** The place this list is one of. Where the pages of the place are tabs beside it, this alone is said. */ within?: Crumb; /** The page says its name itself and it is on the screen: a phone says here where back leads instead. */ named?: boolean; /** What it is, when its name alone does not say how to read it: a query, a release. */ kind?: Kind; /** Left out when the page draws its name itself, right after. */ children?: string }) {
   return (
     <nav className={css.crumbs} data-named={named || undefined} aria-label="Where you are">
+      {within && <span className={css.within}><Up {...within} /></span>}
       {up.map((crumb) => <Up key={crumb.label} {...crumb} />)}
       {children !== undefined && <h1 key={children} className={css.here} title={children}><Read as={asOf(kind)}>{children}</Read></h1>}
     </nav>

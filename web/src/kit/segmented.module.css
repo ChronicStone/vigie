@@ -26,8 +26,8 @@
 .usual { display: none; }
 @media (max-width: 600px) {
   .option { padding: 0 8px; }
-  .track[data-compact] > .group { display: none; }
-  .track[data-compact] > .option { padding-right: 4px; color: var(--k-text); }
+  .track[data-period] > .group { display: none; }
+  .track[data-period] > .option { padding-right: 4px; color: var(--k-text); }
   .usual { display: revert; }
   .whole { display: none; }
 }

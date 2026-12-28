@@ -4,7 +4,7 @@
  */
 export const SCREENS = {
   home: ["chart", "now", "routes", "issues", "jobs", "machines"],
-  sidebar: ["home", "issues", "alerts", "logs", "traces", "explore", "dashboards", "services", "jobs", "flows", "customers"],
+  sidebar: ["home", "issues", "alerts", "automations", "logs", "traces", "explore", "dashboards", "services", "jobs", "releases", "web", "flows", "customers", "statusPage"],
   /** `source`, `error`, `rounds` and `asked` are beside the rest. `later`: each time it was put off, `rounds`: the other runs that have its id. */
   run: ["waits", "others", "tries", "later", "steps", "logs", "source", "error", "rounds", "asked"],
   /** What is beside the drawing of a trace, for its request and for any other step of it. */

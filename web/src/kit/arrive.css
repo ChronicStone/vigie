@@ -37,14 +37,16 @@
 [data-head]::before { content: ""; position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; background: var(--k-lit); }
 
 /* ---- Going somewhere: 160 ms to come, nothing to leave ---- */
-[data-slides] { animation: k-slides var(--k-appear) var(--k-ease) backwards; }
+[data-slides] { --from: 8px; animation: k-slides var(--k-appear) var(--k-ease) backwards; }
+/* The way back comes from the other side. */
+[data-slides="back"] { --from: -8px; }
 
 @keyframes k-shows { from { opacity: 0; } }
 @keyframes k-runs { to { transform: none; } }
 @keyframes k-draws { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px 0 -8px -8px); } }
 @keyframes k-up { from { transform: scaleY(0); } }
 @keyframes k-along { from { transform: scaleX(0); } }
-@keyframes k-slides { from { opacity: 0; transform: translateX(8px); } }
+@keyframes k-slides { from { opacity: 0; transform: translateX(var(--from)); } }
 
 /* Everything is simply there. What is empty still waits its 120 ms. */
 @media (prefers-reduced-motion: reduce) {
