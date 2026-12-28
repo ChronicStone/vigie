@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Go } from "../lib/go.tsx";
 import type { Reading } from "../lib/say.ts";
 import { type Address, type Subject, toOf } from "../lib/subject.ts";
-import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
+import { Hole, keepTime, lastTime, Light, useArrival } from "./arrive.tsx";
 import { Line, nameIn } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { asStep, type NameOf } from "./names.ts";
@@ -93,6 +93,7 @@ export function Timeline(props: TimelineProps) {
               </div>
             ))}
         {more && <p className={css.more} data-wait={there ? undefined : ""}>{more === true ? <Hole w={96} /> : more}</p>}
+        {!there && <span className={css.light}><Light rank={1} /></span>}
       </div>
     </div>
   );

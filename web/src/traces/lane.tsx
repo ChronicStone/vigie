@@ -3,6 +3,7 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type C
 import type { Step } from "@server/answers/trace-steps.ts";
 import { count, length as said, often } from "@web/lib/say.ts";
 import { iconOf, shadeOf, tookOf } from "@web/lib/steps.ts";
+import { Light } from "../kit/arrive.tsx";
 import { Hidden, asStep, Ends, Hole, Read } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { ticksOf, tickLabel } from "./reading.ts";
@@ -195,6 +196,7 @@ export function LaneToCome({ rows, tools }: { rows: readonly RowToCome[]; tools:
             <span className={css.took}><Hole w={40} /></span>
           </div>
         ))}
+        <span className={css.light}><Light rank={1} /></span>
       </div>
     </div>
   );

@@ -117,7 +117,7 @@ export function Field({ of, from, to, now, box, here, onBox, onDot }: {
         {ticks.filter((tick) => x(tick) > SCALE + 24 && x(tick) < last).map((tick) => <text key={tick} x={x(tick)} y={tall - 8} textAnchor="middle">{tickLabel(tick, step)}</text>)}
         {now && <text data-now="" x={room - EDGE} y={tall - 8} textAnchor="end">Now</text>}
       </svg>
-      {!of && <Wire left={SCALE} right={EDGE} bottom={FOOT} />}
+      {!of && <Wire left={SCALE} right={EDGE} bottom={FOOT} tall={tall - FOOT - TOP} />}
       {box && <div className={css.box} style={placed(box)} />}
       <div ref={drawn} className={css.box} data-drawing="" />
     </div>
