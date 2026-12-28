@@ -27,25 +27,24 @@ export function Cause({ issue, plan }: Of) {
 }
 
 const own = (stack: string) => stack.split("\n").filter((line, i) => i === 0 || !/node_modules|node:/.test(line));
-const linesIn = ({ source, stack }: Pick<IssuePage, "source" | "stack">, short: boolean) => (source ? source.lines.filter(({ n }) => !short || Math.abs(n - source.line) <= 2) : []).length || (stack ? (short ? own(stack).slice(0, 4) : stack.split("\n")).length : 0);
 /** Whether Vigie can read the code, and on how many lines it is shown. */
-export const placeOf = (issue: IssuePage) => ({ source: issue.source !== null, whole: linesIn(issue, false), short: linesIn(issue, true), frames: issue.source !== null && framesOf(issue.stack).length > 0 });
+export const placeOf = (issue: IssuePage) => ({ source: issue.source !== null, lines: issue.source?.lines.length || (issue.stack ? issue.stack.split("\n").length : 0), frames: issue.source !== null && framesOf(issue.stack).length > 0 });
 
 /** The line that failed when Vigie can read the code, the stack otherwise. */
-export function Place({ issue, plan, short = false }: Of & { short?: boolean }) {
+export function Place({ issue, plan }: Of) {
   const narrow = useNarrow();
   if (!issue) {
-    const { source, frames, [short ? "short" : "whole"]: lines } = plan.place;
-    return lines > 0 && <Block kind="file" title={source ? <Hole w={150} /> : "Stack"}><Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />{!short && frames && <Frames />}</Block>;
+    const { source, frames, lines } = plan.place;
+    return lines > 0 && <Block kind="file" title={source ? <Hole w={150} /> : "Stack"}><Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />{frames && <Frames />}</Block>;
   }
   const { source, stack } = issue;
-  if (!source) return stack ? <Block kind="file" title="Stack"><Stack>{short ? own(stack).slice(0, 4).join("\n") : stack}</Stack></Block> : null;
-  const lines = short ? source.lines.filter(({ n }) => Math.abs(n - source.line) <= 2) : source.lines;
+  if (!source) return stack ? <Block kind="file" title="Stack"><Stack>{stack}</Stack></Block> : null;
+  const { lines } = source;
   const frames = framesOf(stack);
   return (
-    <Block kind="file" title={<Ident>{`${short || narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
+    <Block kind="file" title={<Ident>{`${narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
       <Code lang="ts" from={lines[0]?.n} hit={source.line}>{lines.map(({ text }) => text).join("\n")}</Code>
-      {!short && frames.length > 0 && <Frames rows={frames} />}
+      {frames.length > 0 && <Frames rows={frames} />}
     </Block>
   );
 }

@@ -29,13 +29,12 @@ export function useIssueActs(issue: IssuePage | undefined) {
   return {
     working: update.isPending || judge.isPending || linear.isPending || unmute.isPending,
     mine: Boolean(me) && issue?.assignee === me,
-    take: () => me && update.mutate({ fp, assignee: me }, told),
-    give: (assignee: string | null) => update.mutate({ fp, assignee }, told),
-    rank: (priority: Priority | null) => update.mutate({ fp, priority }, told),
-    note: (comment: string, then: () => void) => update.mutate({ fp, comment }, { ...told, onSuccess: then }),
-    fixed: () => judge.mutate({ fp, verdict: "fixed" }, told),
-    watch: () => judge.mutate({ fp, verdict: "watch" }, told),
-    undo: () => (issue?.muted ? unmute.mutate({ id: issue.muted.id }, told) : judge.mutate({ fp, verdict: "undo" }, told)),
+    take: () => me && update.mutate({ fps: [fp], assignee: me }, told),
+    rank: (priority: Priority | null) => update.mutate({ fps: [fp], priority }, told),
+    note: (comment: string, then: () => void) => update.mutate({ fps: [fp], comment }, { ...told, onSuccess: then }),
+    fixed: () => judge.mutate({ fps: [fp], verdict: "fixed" }, told),
+    watch: () => judge.mutate({ fps: [fp], verdict: "watch" }, told),
+    undo: () => (issue?.muted ? unmute.mutate({ id: issue.muted.id }, told) : judge.mutate({ fps: [fp], verdict: "undo" }, told)),
     ticket: () => linear.mutate({ fp }, told),
     handOver: () => issue && copy(briefOf(issue, beganWith(issue), `${location.origin}/issues/${fp}${location.search}`)),
     copied,
@@ -95,42 +94,43 @@ export function MoreActs({ issue, acts, kind, makeup }: { issue: IssuePage; acts
         {(issue.ticket || issue.ticketReady) && <MenuLine />}
         {issue.ticket ? <MenuItem icon="open" onSelect={() => window.open(issue.ticket!, "_blank", "noopener")}>Open in Linear</MenuItem> : issue.ticketReady && <MenuItem onSelect={acts.ticket}>File in Linear</MenuItem>}
       </Menu>
-      {asks === "expected" && <Expected issue={issue} onClose={() => setAsks(null)} />}
+      {asks === "expected" && <Expected fps={[issue.fp]} onClose={() => setAsks(null)} />}
       {asks === "merge" && <MergeInto issue={issue} onClose={() => setAsks(null)} />}
       {asks === "split" && makeup && <Split issue={issue} makeup={makeup} onClose={() => setAsks(null)} />}
       {asks === "priority" && <Rank issue={issue} acts={acts} onClose={() => setAsks(null)} />}
-      {asks === "give" && <Give issue={issue} acts={acts} onClose={() => setAsks(null)} />}
+      {asks === "give" && <Give fps={[issue.fp]} has={issue.assignee} onClose={() => setAsks(null)} />}
     </>
   );
 }
 
 /** The next person must be able to trust that it is expected, so the reason is asked. */
-function Expected({ issue, onClose }: { issue: IssuePage; onClose: () => void }) {
+export function Expected({ fps, onClose, onDone = onClose }: { fps: readonly string[]; onClose: () => void; onDone?: () => void }) {
   const judge = useAct(judgeIssueFn);
   const mute = useAct(muteIssuesFn);
   const [why, setWhy] = useState("");
   const [alike, setAlike] = useState(false);
   const [error, setError] = useState<string>();
   const save = () => {
-    if (!why.trim()) return setError("Say why it is expected");
-    const done = { onSuccess: onClose, onError: (failed: Error) => setError(errorText(failed)) };
-    if (alike) mute.mutate({ fp: issue.fp, reason: why.trim() }, done);
-    else judge.mutate({ fp: issue.fp, verdict: "expected", note: why.trim() }, done);
+    if (!why.trim()) return setError(`Say why ${fps.length > 1 ? "they are" : "it is"} expected`);
+    const done = { onSuccess: onDone, onError: (failed: Error) => setError(errorText(failed)) };
+    if (alike) mute.mutate({ fp: fps[0]!, reason: why.trim() }, done);
+    else judge.mutate({ fps: [...fps], verdict: "expected", note: why.trim() }, done);
   };
   return (
-    <FormDialog kind="issue" title="It is expected" doing={{ working: judge.isPending || mute.isPending }} onSave={save} onClose={onClose}>
+    <FormDialog kind="issue" title={fps.length > 1 ? `${fps.length} issues are expected` : "It is expected"} doing={{ working: judge.isPending || mute.isPending }} onSave={save} onClose={onClose}>
       <Field label="Why" value={why} error={error} onValueChange={(next: string) => { setWhy(next); setError(undefined); }} />
-      <Checkbox on={alike} onChange={setAlike}>Every error like it</Checkbox>
+      {fps.length === 1 && <Checkbox on={alike} onChange={setAlike}>Every error like it</Checkbox>}
     </FormDialog>
   );
 }
 
-function Give({ issue, acts, onClose }: { issue: IssuePage; acts: IssueActs; onClose: () => void }) {
+export function Give({ fps, has = null, onClose, onDone = onClose }: { fps: readonly string[]; /** Who has it now. */ has?: string | null; onClose: () => void; onDone?: () => void }) {
   const people = useFn(assigneesFn, undefined).data;
-  const [who, setWho] = useState(issue.assignee ?? NOBODY);
-  const names = people ?? (issue.assignee ? [issue.assignee] : []);
+  const give = useAct(updateIssueFn);
+  const [who, setWho] = useState(has ?? NOBODY);
+  const names = people ?? (has ? [has] : []);
   return (
-    <FormDialog kind="person" title="Give it to" onSave={() => { acts.give(who || null); onClose(); }} onClose={onClose}>
+    <FormDialog kind="person" title={fps.length > 1 ? `Give ${fps.length} issues to` : "Give it to"} doing={{ working: give.isPending, wrong: give.error ? errorText(give.error) : undefined }} onSave={() => give.mutate({ fps: [...fps], assignee: who || null }, { onSuccess: onDone })} onClose={onClose}>
       <Select label="Person" disabled={!people} options={[{ value: NOBODY, label: "Nobody" }, ...names.map((name) => ({ value: name, label: name }))]} value={who} onChange={setWho} />
     </FormDialog>
   );

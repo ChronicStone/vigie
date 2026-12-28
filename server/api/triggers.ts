@@ -17,7 +17,7 @@ import { customersHit } from "../triggers/customers.ts";
 import { agentIn, agentsOf, type AgentKind, isAgent, type Limits, type Only, type Rights, type Trigger, triggersOf } from "../triggers/model.ts";
 import { t3Text } from "../triggers/paste.ts";
 import { type Happened, isAbout, isOfAnyPage } from "../triggers/react.ts";
-import { busyWith, endSession, heldBy, LOCAL, newKey, openSession, type Session, session, SILENT, standsAt } from "../triggers/sessions.ts";
+import { busyWith, endSession, heldBy, LOCAL, newKey, openSession, type Result, resultOf, type Session, session, SILENT, standsAt } from "../triggers/sessions.ts";
 import { promptFor, startDue } from "../triggers/start.ts";
 import { subjectOf } from "./alerts.ts";
 import { channelsPage, tellWith } from "./channels-page.ts";
@@ -35,17 +35,6 @@ const issuesNamed = () => new Map(readable().query<IssueName, []>("SELECT finger
 const alertsNamed = () => new Map(readable().query<{ id: string; name: string; rule: string }, []>("SELECT id, name, rule FROM alerts").all().map((alert) => [alert.id, alert]));
 type Names = { issues: ReturnType<typeof issuesNamed>; alerts: ReturnType<typeof alertsNamed> };
 
-export type Result = { word: string; bad?: true; pull?: number; url?: string; release?: string };
-/** What came of a session: its own word, until what it did is out and holds. */
-function resultOf(one: Session, { issues }: Names, now: number): Result {
-  const stands = standsAt(one, now);
-  const pull = one.pull && one.pull_url ? { pull: one.pull, url: one.pull_url } : {};
-  if (one.state !== "fix" || !one.ended_at) return { ...stands, ...pull };
-  const fix = one.pull && readable().query<{ version: string; state: string }, [number, string]>("SELECT version, state FROM github_fix WHERE number = ? AND issue = ?").get(one.pull, one.about);
-  if (fix && fix.state === "came back") return { word: "Came back", release: fix.version };
-  if (issues.get(issueOf(one.about))?.status === "resolved") return { word: "Fixed", ...(fix ? { release: fix.version } : pull) };
-  return { ...stands, ...pull };
-}
 const aboutName = (one: Pick<Session, "about_kind" | "about">, { issues, alerts }: Names) => {
   if (one.about_kind === "test") return "Test";
   if (one.about_kind === "alert") return alerts.get(one.about)?.name ?? one.about;
@@ -53,12 +42,13 @@ const aboutName = (one: Pick<Session, "about_kind" | "about">, { issues, alerts 
   return issue ? titleOf(issue) : one.about;
 };
 
+export type { Result };
 export type SessionRow = { id: string; about: { kind: Session["about_kind"]; id: string; title: string }; result: Result; trigger: string | null; agent: string; took: number | null; at: number };
 const rowOf = (one: Session, names: Names, triggers: readonly Trigger[], now: number): SessionRow => {
   const began = one.heard_at ?? one.sent_at;
   return {
     id: one.id, about: { kind: one.about_kind, id: one.about_kind === "issue" ? issueOf(one.about) : one.about, title: aboutName(one, names) },
-    result: resultOf(one, names, now), trigger: triggers.find(({ id }) => id === one.trigger_id)?.name ?? null, agent: one.agent,
+    result: resultOf(one, names.issues.get(issueOf(one.about))?.status === "resolved", now), trigger: triggers.find(({ id }) => id === one.trigger_id)?.name ?? null, agent: one.agent,
     took: began && one.heard_at ? (one.ended_at ?? (standsAt(one, now).word === "Working" ? now : (one.last_at ?? now))) - began : null, at: one.created_at,
   };
 };

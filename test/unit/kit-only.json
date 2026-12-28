@@ -197,7 +197,6 @@
   "boards/chosen.tsx": 2,
   "jobs/many.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 2,
-  "routes/_app.issues.index.tsx": 1,
   "shell/act.tsx": 1,
   "shell/find.tsx": 1,
   "shell/finder.tsx": 2,

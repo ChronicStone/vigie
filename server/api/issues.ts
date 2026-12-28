@@ -3,6 +3,8 @@ import { inCommon, type Held } from "../answers/in-common.ts";
 import { proofOfFix } from "../answers/proof-of-fix.ts";
 import { explained, isExpected, knowsError } from "../definitions/known.ts";
 import { valuesOn } from "../definitions/one.ts";
+import { can } from "../access/can.ts";
+import { DEFAULT_PROJECT } from "../access/store.ts";
 import { type Doer } from "../access/types.ts";
 import { config } from "../config.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
@@ -15,14 +17,17 @@ import { authDb } from "../state/auth-db.ts";
 import { db } from "../state/db.ts";
 import { issueOf, issueSql, partsOf, TIMES, timesIf } from "../state/grouping.ts";
 import { readable } from "../state/readable.ts";
+import { lastOnIssues, resultOf } from "../triggers/sessions.ts";
 import { dt, HttpError, scopeOf, scopeParams, type Actor, type ScopeInput } from "./http.ts";
-import { toChange } from "./place.ts";
+import { projectHere, toChange } from "./place.ts";
 import type { Breadcrumb } from "../ingest/sentry/convert.ts";
 import { givenPriorities, type IssueDb, updateIssue } from "./reliability.ts";
 import { type SpanRow, readTrace } from "./traces.ts";
 
-export type IssueView = "open" | "expected" | "fixed";
+/** "mine" is what of the open ones was given to whoever asks. */
+export type IssueView = "open" | "mine" | "expected" | "fixed";
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const BARS = 16;
 const MOST = 500;
 
@@ -85,7 +90,17 @@ export function stateOf({ back, first, bars }: { back: boolean; first: number; b
   return isGrowing(bars) ? ("Growing" as const) : null;
 }
 
-function viewOf(issue: IssueDb, verdict: Verdict | undefined, perDay: number): IssueView {
+/** Where an open issue stands in the list: what began today, what else failed today, and the rest. */
+const GROUPS = ["new", "active", "quiet"] as const;
+const groupOf = (state: ReturnType<typeof stateOf>, last: number, now: number): (typeof GROUPS)[number] => (state === "New" ? "new" : state !== null || last >= now - DAY ? "active" : "quiet");
+
+/** The last agent on each issue, and what came of it. */
+function agentsOn(env: string, now: number) {
+  const last = new Map(lastOnIssues(env).map((one) => [issueOf(one.about), one]));
+  return (fp: string, isResolved: boolean) => { const one = last.get(fp); return one ? { agent: one.agent, isOpen: !one.ended_at && !one.refused, ...resultOf(one, isResolved, now) } : null; };
+}
+
+function viewOf(issue: IssueDb, verdict: Verdict | undefined, perDay: number): Exclude<IssueView, "mine"> {
   if (issue.status === "resolved") return "fixed";
   if (issue.status === "archived" || issue.muted_by || isExpected(issue.name)) return "expected";
   return verdict?.verdict === "expected" && !worseThanUsual(verdict, perDay) ? "expected" : "open";
@@ -93,23 +108,21 @@ function viewOf(issue: IssueDb, verdict: Verdict | undefined, perDay: number): I
 
 type Seen = { fp: string; n: number; customers: number; last: number };
 
-export async function issueList(input: ScopeInput & { view?: IssueView; q?: string }) {
+export async function issueList(input: ScopeInput & { view?: IssueView; q?: string }, actor?: Actor) {
   const { env, from, to } = input;
   const now = Date.now();
   const hits = HITS_OF(env);
   const services = (input.services ?? "").split(",").filter(Boolean);
   const wanted = input.q?.trim().toLowerCase();
-  const all = readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE environment = ? ORDER BY last_seen DESC LIMIT 20000").all(env).filter((issue) => (!services.length || services.includes(issue.service)) && (!wanted || `${issue.name} ${issue.message} ${issue.entry} ${issue.assignee ?? ""}`.toLowerCase().includes(wanted)));
+  const all = readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE environment = ? ORDER BY last_seen DESC LIMIT 20000").all(env).filter((issue) => !services.length || services.includes(issue.service));
+  const isWanted = (issue: IssueDb) => !wanted || `${issue.name} ${issue.message} ${issue.entry} ${issue.assignee ?? ""}`.toLowerCase().includes(wanted);
   const params = { from: dt(from), to: dt(to), env };
   const slot = Math.max(1, Math.round((to - from) / BARS));
   const [seen, bars] = await Promise.all([
     query<Seen>(`SELECT Fingerprint AS fp, ${TIMES} AS n, uniqExactIf(Customer, Customer != '') AS customers, ${MS("max(Timestamp)")} AS last FROM ${hits} GROUP BY fp`, { params }),
     query<{ fp: string; slot: number; n: number }>(`SELECT Fingerprint AS fp, least(${BARS - 1}, intDiv(${MS("Timestamp")} - {start:Int64}, {slot:Int64})) AS slot, ${TIMES} AS n FROM ${hits} GROUP BY fp, slot`, { params: { ...params, start: from, slot } }),
   ]);
-  // Ingestion may lag or replay: the first event says when it began, not the first time Vigie heard of it.
-  const began = all.filter((issue) => issue.first_seen >= from && issue.status === "open").slice(0, 1000).map(({ fingerprint }) => fingerprint);
-  const firsts = new Map(began.length ? (await query<{ fp: string; first: number }>(`SELECT Fingerprint AS fp, ${MS("min(Timestamp)")} AS first FROM ${hits} WHERE Fingerprint IN {fps:Array(String)} GROUP BY fp`, { params: { ...params, from: dt(now - 30 * DAY), fps: began } })).map((row) => [row.fp, row.first]) : []);
-    const seenBy = new Map(seen.map((row) => [row.fp, row]));
+  const seenBy = new Map(seen.map((row) => [row.fp, row]));
   const barsBy = new Map<string, number[]>();
   for (const { fp, slot, n } of bars) {
     if (!barsBy.has(fp)) barsBy.set(fp, Array<number>(BARS).fill(0));
@@ -117,25 +130,54 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
   }
   const verdicts = verdictsHere(env, now);
   const priorities = givenPriorities();
+  const agentOn = agentsOn(env, now);
   const days = Math.max((to - from) / DAY, 1 / 24);
-  const counts: Record<IssueView, number> = { open: 0, expected: 0, fixed: 0 };
-  const view = input.view ?? "open";
-  const rows = all.flatMap((issue) => {
+  const placed = all.map((issue) => {
     const here = seenBy.get(issue.fingerprint);
     const verdict = verdicts.get(`issue:${issue.fingerprint}`);
-    const at = viewOf(issue, verdict, (here?.n ?? 0) / days);
-    counts[at]++;
-    if (at !== view) return [];
-    const trend = barsBy.get(issue.fingerprint) ?? Array<number>(BARS).fill(0);
-    const state = at !== "open" ? null : stateOf({ back: Boolean(issue.regressed) && issue.last_seen >= from, first: firsts.get(issue.fingerprint) ?? 0, bars: trend }, input, now);
-    return [{
-      fp: issue.fingerprint, title: titleOf(issue), kind: kindOf(issue.entry), where: workOf(issue.entry) || issue.service, service: issue.service, assignee: issue.assignee, priority: priorities.get(issue.fingerprint) ?? null,
-      state, said: at === "open" && verdict && verdict.verdict !== "fixed" && verdict.verdict !== "expected" ? (verdict.verdict === "watch" ? "Watched" : "In a ticket") : null,
-      n: here?.n ?? 0, customers: here?.customers ?? 0, began: firsts.get(issue.fingerprint) ?? issue.first_seen, last: here?.last || issue.last_seen, trend,
-    }];
+    return { issue, here, verdict, at: viewOf(issue, verdict, (here?.n ?? 0) / days) };
   });
-  rows.sort((a, b) => Number(Boolean(b.state)) - Number(Boolean(a.state)) || b.customers - a.customers || b.n - a.n || b.last - a.last);
-  return { counts, total: rows.length, rows: rows.slice(0, MOST) };
+  const open = placed.filter(({ at }) => at === "open").map(({ issue }) => issue.fingerprint);
+  // Ingestion may lag or replay: the first event says when it began, not the first time Vigie heard of it.
+  const began = all.filter((issue) => issue.first_seen >= from && issue.status === "open").slice(0, 1000).map(({ fingerprint }) => fingerprint);
+  const [first, [reached]] = await Promise.all([
+    began.length ? query<{ fp: string; first: number }>(`SELECT Fingerprint AS fp, ${MS("min(Timestamp)")} AS first FROM ${hits} WHERE Fingerprint IN {fps:Array(String)} GROUP BY fp`, { params: { ...params, from: dt(now - 30 * DAY), fps: began } }) : [],
+    // One customer can meet several of them.
+    open.length ? query<{ customers: number }>(`SELECT uniqExactIf(Customer, Customer != '') AS customers FROM ${hits} WHERE Fingerprint IN {fps:Array(String)}`, { params: { ...params, fps: open } }) : [],
+  ]);
+  const firsts = new Map(first.map((row) => [row.fp, row.first]));
+  const read = placed.map(({ issue, here, at, ...one }) => {
+    const trend = barsBy.get(issue.fingerprint) ?? Array<number>(BARS).fill(0);
+    const last = here?.last || issue.last_seen;
+    const state = at !== "open" ? null : stateOf({ back: Boolean(issue.regressed) && issue.last_seen >= from, first: firsts.get(issue.fingerprint) ?? 0, bars: trend }, input, now);
+    return { ...one, issue, at, trend, last, state, n: here?.n ?? 0, customers: here?.customers ?? 0, group: at === "open" ? groupOf(state, last, now) : null, agent: agentOn(issue.fingerprint, at === "fixed"), isMine: at === "open" && actor !== undefined && issue.assignee === actor.name };
+  });
+  const counts: Record<IssueView, number> = { open: 0, mine: 0, expected: 0, fixed: 0 };
+  // Of all that is open, whatever is searched.
+  const groups = { new: 0, active: 0, quiet: 0 };
+  /** What agents do about the open ones: a fix that waits for someone, and work that goes on. */
+  const fixes = { ready: 0, running: 0 };
+  const errors = Array<number>(BARS).fill(0);
+  for (const { issue, at, isMine, group, agent, trend } of read) {
+    if (isWanted(issue)) {
+      counts[at]++;
+      if (isMine) counts.mine++;
+    }
+    if (!group) continue;
+    groups[group]++;
+    if (agent?.isOpen) fixes.running++;
+    else if (agent?.pull) fixes.ready++;
+    trend.forEach((n, i) => { errors[i]! += n; });
+  }
+  const view = input.view ?? "open";
+  const rows = read.filter(({ issue, at, isMine }) => (view === "mine" ? isMine : at === view) && isWanted(issue)).map(({ issue, verdict, at, isMine: _, ...one }) => ({
+    ...one, fp: issue.fingerprint, title: titleOf(issue), kind: kindOf(issue.entry), where: workOf(issue.entry) || issue.service, service: issue.service, assignee: issue.assignee, priority: priorities.get(issue.fingerprint) ?? null, began: firsts.get(issue.fingerprint) ?? issue.first_seen,
+    said: at === "open" && verdict && verdict.verdict !== "fixed" && verdict.verdict !== "expected" ? (verdict.verdict === "watch" ? "Watched" : "In a ticket") : null,
+  }));
+  const rankOf = ({ group }: (typeof rows)[number]) => (group ? GROUPS.indexOf(group) : 0);
+  const isStill = ({ last }: (typeof rows)[number]) => Number(last >= now - HOUR);
+  rows.sort((a, b) => rankOf(a) - rankOf(b) || isStill(b) - isStill(a) || b.customers - a.customers || b.n - a.n || b.last - a.last);
+  return { counts, open: { groups, fixes, errors, customers: reached?.customers ?? 0 }, mayChange: actor !== undefined && can(actor.access, "issues:write", { project: projectHere() ?? DEFAULT_PROJECT, environment: env }), total: rows.length, rows: rows.slice(0, MOST) };
 }
 export type IssueRow = Awaited<ReturnType<typeof issueList>>["rows"][number];
 

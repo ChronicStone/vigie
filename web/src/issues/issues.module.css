@@ -1,13 +1,15 @@
-/* The table keeps its place in the column; this only hears a double press and Enter. */
-.list { display: contents; }
-/* The titles take what a list has: beside this one the rail is a little narrower, until someone drags it. */
-.page { display: contents; }
-@media (min-width: 1181px) { .page { --k-rail: 400px; } }
-/* The bars go up to the edge of their narrow column. */
-.trend { display: inline-block; margin-inline-end: -8px; vertical-align: middle; }
 .choices { display: grid; gap: 4px; max-height: 320px; overflow: auto; }
 /* A note is written on the whole line, its button beside it. */
 .write { display: flex; flex: 1; gap: var(--k-beside); min-width: 0; }
 .write > :first-child { flex: 1; min-width: 0; }
 /* When it was last there. */
 .quiet { color: var(--k-text-2); }
+/* Who has it: their letters, then their name. */
+.who { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+/* How many are picked, in the place of the tabs. */
+.picked { flex: none; font-weight: var(--k-weight-strong); }
+/* Offered on the row under the pointer and on the one the keys are on. Hidden, the Tab key does not stop at it. */
+.take { visibility: hidden; }
+[role="row"]:is(:hover, [aria-selected="true"]) .take, .take:is(:focus-within, [data-going]) { visibility: visible; }
+/* Without a pointer it is always there. */
+@media (hover: none) { .take { visibility: visible; } }
