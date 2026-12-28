@@ -25,7 +25,7 @@ import { readable } from "../state/readable.ts";
 import { type Address, foundOf, hostOf, monitorOf, watchedIn } from "../state/addresses.ts";
 import { DOWN_METRIC, type Heartbeat, planOf } from "../state/heartbeats.ts";
 import { inFull } from "./made-metrics.ts";
-import { type Against, againstOf, isClocked, isHeartbeat, planWords, saidAfter, sortOf, spentBy, type Stands, standsOf } from "./alert-standing.ts";
+import { type Against, againstOf, type Checked, isClocked, isHeartbeat, planWords, saidAfter, sortOf, spentBy, type Stands, standsOf } from "./alert-standing.ts";
 import { type Objective, unwatched } from "./objectives.ts";
 import { dt, HttpError, type Actor } from "./http.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -108,7 +108,7 @@ const lineOf = async (rule: AlertRule) => (rule.sigma ? ((await anomalyBaseline(
 const COUNTS = new Set<AlertWhen["source"]>(["task-failure-rate", "absence", "request-error-rate", "log-count", "new-error"]);
 /** These add up over the window. Half a window holds half of it, so the one being filled says nothing yet. */
 const ADDS_UP = new Set<AlertWhen["source"]>(["absence", "log-count", "new-error"]);
-const isLevel = (rule: AlertRule) => rule.when.source === "address" || rule.when.source === "metric" || rule.when.source === "oldest-due";
+export const isLevel = (rule: AlertRule) => rule.when.source === "address" || rule.when.source === "metric" || rule.when.source === "oldest-due";
 export const seconds = (window: string | undefined) => (window ? (Number.parseInt(window) || 0) * ({ s: 1, m: 60, h: 3600, d: 86400 }[window.at(-1)!] ?? 1) : 0);
 
 /** Too few requests to say how long they take reads as 0. */
@@ -205,14 +205,18 @@ export function caughtSince(from: number, alert?: string): Map<string, Caught[]>
 
 const beatOf = ({ id, rule }: Pick<AlertDb, "id"> & { rule: AlertRule }) => (isHeartbeat(rule.when) ? (readable().query<Heartbeat, [string]>("SELECT * FROM heartbeats WHERE alert_id = ?").get(id) ?? undefined) : undefined);
 const seenOf = ({ seen }: AlertDb) => (seen === null ? null : (JSON.parse(seen) as Seen));
+/** How its last check stands against its limit. `usual`: what a limit far from the usual is measured from. */
+export function howOf(alert: AlertDb, now: number, usual: Checked["usual"] = null): Against {
+  const rule = JSON.parse(alert.rule) as AlertRule;
+  return againstOf({ rule, value: alert.value, last_checked: alert.last_checked, seen: seenOf(alert), usual, beat: beatOf({ id: alert.id, rule }) }, now);
+}
 /** What an alert is, and how it stands against its limit: the same for its row, its rail and its page. */
-async function standing(alert: AlertDb, now: number, caught: readonly Caught[], triggers = triggersOf(alert.project_id)) {
+export async function standing(alert: AlertDb, now: number, caught: readonly Caught[], triggers = triggersOf(alert.project_id)) {
   const rule = JSON.parse(alert.rule) as AlertRule;
   const { watches, ...subject } = subjectOf(rule.when);
-  const beat = beatOf({ id: alert.id, rule });
   const sort = sortOf(rule.when);
   const usual = rule.sigma ? await anomalyBaseline(rule, config.alertEnvironment).catch(() => null) : null;
-  const found = againstOf({ rule, value: alert.value, last_checked: alert.last_checked, seen: seenOf(alert), usual, beat }, now);
+  const [beat, found] = [beatOf({ id: alert.id, rule }), howOf(alert, now, usual)];
   const against: Against = found.now === null && (found.why === "none" || found.why === "few") && alert.error !== null ? { ...found, why: "unknown" } : found;
   const [paused, firing] = [alert.paused === 1, alert.state === "firing" && alert.paused === 0];
   const stands = standsOf({ paused, firing, unchecked: alert.unchecked_since !== null, watched: true, sort, against, clocked: isClocked(rule.when) });
@@ -294,8 +298,7 @@ export async function alertPage({ id }: { id: string }, now = Date.now()) {
   const open = words.caught.findLast(({ to }) => to === null);
   // One that cannot be checked has no history to draw either. The page says why, and is where it is repaired.
   const orNothing = (error: unknown): Measured => { if (alert.error === null) throw error; return { start: now - DAYS * DAY, step: DAY, values: Array<null>(DAYS).fill(null) }; };
-  const asks = inWords(rule);
-  const kept = rule.when.source === "budget" ? { ask: rule.when.ask, over: rule.window } : asks?.when.source === "budget" ? { ask: asks.when.ask, over: asks.window } : null;
+  const [asks, kept] = [inWords(rule), keptIn(rule)];
   const [hourly, days, weeks, recent] = await Promise.all([kept && hourlyOf(kept.ask, kept.over, now).catch(() => null), failedEachDay(rule.when, now).catch(() => null), measured(rule, now, id).catch(orNothing), lately(rule, Math.min(now - 120 * MINUTE, (open?.from ?? now) - 60 * MINUTE), now, id, open ? words.value : null).catch(orNothing)]);
   const incident = open && readable().query<{ owner: string | null; notified: number }, [number]>("SELECT owner, notified FROM incidents WHERE id = ?").get(open.id);
   return {
@@ -312,6 +315,11 @@ export async function alertPage({ id }: { id: string }, now = Date.now()) {
     unreached: unreached(id).map(({ channel, error }) => ({ channel, error })),
     address: rule.when.source === "address" ? addressFound(id, rule.when) : null,
   };
+}
+/** The share it keeps, and over how long. Null: it keeps none. */
+export function keptIn(rule: AlertRule) {
+  const said = rule.when.source === "budget" ? rule : inWords(rule);
+  return said?.when.source === "budget" ? { ask: said.when.ask, over: said.window } : null;
 }
 /** The same alert in the words of today, for the page that changes it: an objective is a share to keep, and what an older version wrote is a question. Null: nothing it is made of is a question. */
 export function inWords(rule: AlertRule): AlertRule | null {
@@ -331,7 +339,7 @@ export function inWords(rule: AlertRule): AlertRule | null {
 }
 const HOUR = 60 * MINUTE;
 /** For a share to keep, hour by hour: how many there were and how many of them failed, from one length of it before what is drawn. */
-async function hourlyOf(ask: AskJson, over: string, now: number): Promise<Hourly> {
+export async function hourlyOf(ask: AskJson, over: string, now: number): Promise<Hourly> {
   const window = seconds(over) * 1000;
   const start = Math.floor((now - DAYS * DAY - window) / HOUR) * HOUR;
   const { by: _by, top: _top, ...whole } = ask;
