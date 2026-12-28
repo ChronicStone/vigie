@@ -42,6 +42,7 @@
   .bar[data-short][data-tabs] { flex-wrap: wrap; row-gap: 0; height: auto; }
   .bar[data-short][data-tabs] > nav:first-of-type { display: flex; align-items: center; min-height: var(--k-bar); }
   .bar[data-short] > .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs[data-more] { mask: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
 }
 /* The panel takes its side of the bar. On a small screen it lies over all of it. */
 @media (min-width: 1000px) { :global([data-asking]) .bar { padding-right: calc(var(--k-rail) + var(--k-between)); } }

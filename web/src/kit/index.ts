@@ -40,6 +40,7 @@ export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
 export { type Fact, Happened, Over, Section } from "./over.tsx";
 export { TimeSplit, type TimePart } from "./time-split.tsx";
+export { useMore } from "./more.ts";
 export { MenuEnd, Page } from "./page-head.ts";
 export { Place } from "./place.ts";
 export { PixelCaret, PixelIcon, PixelMore, type Kind } from "./pixel.tsx";

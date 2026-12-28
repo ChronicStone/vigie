@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import { lazy, type ReactNode, type RefObject, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLayouts } from "@web/lib/definitions.ts";
 import { menuOf, type MenuPart } from "../definitions/menu.ts";
-import { Avatar, Button, glide, Hidden, Hole, type Kind, Menu, MenuChoice, MenuItem, MenuLine, PixelCaret, PixelIcon, usePlan } from "../kit/index.ts";
+import { Avatar, Button, glide, Hidden, Hole, type Kind, Menu, MenuChoice, MenuItem, MenuLine, PixelCaret, PixelIcon, useMore, usePlan } from "../kit/index.ts";
 import * as say from "@web/lib/say.ts";
 import { projectHere, projects } from "@web/lib/project.ts";
 import { useScope } from "@web/lib/scope.ts";
@@ -65,9 +65,7 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
   // What the project put here is nearer to the page than the place that would hold it.
   const own = parts.flatMap(({ items }) => items).find((item) => "link" in item && (path === item.link.to || path.startsWith(`${item.link.to}/`)));
   // The definitions may move every group, and a menu never moves under the pointer: until they are here it stands as it did the last time, and the first time of all it is not drawn.
-  const rows = useRef<HTMLElement>(null);
-  // In a low window the last places are under the edge: the open one never is.
-  useEffect(() => { void rows.current?.querySelector("[aria-current]")?.closest("li")?.scrollIntoView({ block: "nearest" }); }, [path]);
+  const rows = useRows(path, isKnown);
   useUnfolds(rows, at?.place.to);
   return (
     <nav ref={rows} className={css.rows} data-waits={(!isKnown && !stood) || undefined} data-slides={comes} aria-label="Places">
@@ -84,6 +82,14 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
       ))}
     </nav>
   );
+}
+
+/** In a low window the last rows are under the edge, which says so. The open one never is, also when the definitions move it. */
+function useRows(path: string, isKnown = true) {
+  const rows = useRef<HTMLElement>(null);
+  useMore(rows);
+  useEffect(() => { void rows.current?.querySelector("[aria-current]")?.closest("li")?.scrollIntoView({ block: "nearest" }); }, [path, isKnown]);
+  return rows;
 }
 
 /** A place that opens shows its pages, and the one that is left puts its own away: what stands under them goes to its new place, and is not suddenly there. */
@@ -111,12 +117,13 @@ function Settings({ comes, onLeave }: { comes: string | undefined; onLeave?: () 
   const path = useLocation({ select: ({ pathname }) => pathname });
   const at = whereIs(path)?.view;
   const [adds, setAdds] = useState(false);
+  const rows = useRows(path);
   return (
-    <nav className={css.rows} data-slides={comes} aria-label={SETTINGS.label}>
+    <nav ref={rows} className={css.rows} data-slides={comes} aria-label={SETTINGS.label}>
       <Go to={left.to} search={left.search} className={css.row} aria-label={`${SETTINGS.label}, back to ${left.label}`} title={`Back to ${left.label}`} onClick={onLeave}><PixelIcon kind="back" size={13.5} plain /><span className={css.words}>{SETTINGS.label}</span></Go>
-      {useSettingsRows().map(({ title, rows, toCome, adds: mayAdd }, i) => (
+      {useSettingsRows().map(({ title, rows: its, toCome, adds: mayAdd }, i) => (
         <Group key={i} title={title} toCome={toCome} end={mayAdd && <Button kind="act" onClick={() => setAdds(true)}>New</Button>}>
-          {rows.map(({ label, to, kind, isOff }) => <Row key={to} label={label} to={to} kind={kind} isHere={to === at?.to || path === to || path.startsWith(`${to}/`)} count={isOff && <small className={css.count}>Archived</small>} onLeave={onLeave} />)}
+          {its.map(({ label, to, kind, isOff }) => <Row key={to} label={label} to={to} kind={kind} isHere={to === at?.to || path === to || path.startsWith(`${to}/`)} count={isOff && <small className={css.count}>Archived</small>} onLeave={onLeave} />)}
         </Group>
       ))}
       {adds && <Suspense fallback={null}><NewProject onClose={() => setAdds(false)} /></Suspense>}

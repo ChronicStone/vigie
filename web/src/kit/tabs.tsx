@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { glide, Hole, useCounts } from "./arrive.tsx";
 import { Read } from "./ident.tsx";
+import { useMore } from "./more.ts";
 import css from "./tabs.module.css";
 
 /** Two to seven lists in one block, in its header: `<Block title="Alerts" tabs={<Tabs … />}>`. The one that is on is a filled cell. On a phone they slide. `waiting`: their names are here, how many are in each is not. */
@@ -22,6 +23,7 @@ export function Tabs<Value extends string>({ label, tabs, value, onChange, waiti
   }, [id, value]);
   // The next wait leaves each of them the room it takes now.
   const strip = useRef<HTMLSpanElement>(null);
+  useMore(strip);
   const last = useCounts(strip, label, tabs.map(({ count }) => (waiting ? undefined : count)));
   const at = tabs.findIndex((tab) => tab.value === value);
   const onKeyDown = (event: KeyboardEvent) => {

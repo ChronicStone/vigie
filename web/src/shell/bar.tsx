@@ -1,7 +1,7 @@
 import { useLocation, useMatches, useParams, useSearch } from "@tanstack/react-router";
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, copyText, Crumbs, IconButton, type Kind, Live, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied } from "../kit/index.ts";
+import { Button, copyText, Crumbs, IconButton, type Kind, Live, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied, useMore } from "../kit/index.ts";
 import { clock, day, days, times } from "@web/lib/say.ts";
 import { rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
 import css from "./bar.module.css";
@@ -255,6 +255,7 @@ function Title({ at }: { at: ReturnType<typeof whereIs> }) {
 /** The pages of the open place, where the sidebar has no room for them. Each has its own address, so these are links. */
 function Pages({ place, view }: { place: Place; view: View | undefined }) {
   const row = useRef<HTMLElement>(null);
+  useMore(row);
   // The row slides: the page you are on is never past its edge.
   useLayoutEffect(() => {
     const here = row.current?.querySelector<HTMLElement>("[aria-current]");
