@@ -101,6 +101,8 @@ function averageOf({ parts, calls }: RoutePage["series"], part: PartName) {
   const steps = parts.flatMap((one, i) => (one ? [[one[part], calls[i] ?? 0] as const] : []));
   return steps.reduce((sum, [took, n]) => sum + took * n, 0) / Math.max(1, steps.reduce((sum, [, n]) => sum + n, 0));
 }
+/** The shades they have in every bar of time. */
+const WAITED = { code: 7, database: 1, provider: 2, cache: 6 } as const satisfies Record<PartName, ChartSeries["tone"]>;
 function Plot({ route, about, within, waits }: { route: RoutePage | undefined; about: About; within: number; waits: readonly PartName[] }) {
   const fault = route?.fault?.kind;
   const { series, start = 0, step = 60_000 } = route ?? {};
@@ -108,7 +110,7 @@ function Plot({ route, about, within, waits }: { route: RoutePage | undefined; a
     calls: { title: "Requests", kind: "count" as const, series: [{ id: "calls", label: "Requests", tone: 1 as const, values: series?.calls ?? [] }] },
     failed: { title: "Failed requests", kind: "bars" as const, series: [{ id: "failed", label: "Failed", tone: "bad" as const, values: series?.failed ?? [] }] },
     queries: { title: "Queries a request", kind: "steps" as const, series: [{ id: "queries", label: "Queries", tone: fault === "queries" ? ("bad" as const) : (1 as const), values: series?.queries ?? [], whole: route?.queries, fill: true }] },
-    p95: { title: "p95, and what an average request waits for", kind: "line" as const, series: [{ id: "p95", label: "p95", tone: 1 as const, values: series?.p95 ?? [], whole: route?.p95, fill: true }, ...waits.map((part) => ({ id: part, label: `${partName(part)}, average`, tone: part === "database" ? (2 as const) : (4 as const), values: series?.parts.map((one) => one && one[part]) ?? [], whole: route && averageOf(route.series, part) }))] },
+    p95: { title: "p95, and what an average request waits for", kind: "line" as const, series: [{ id: "p95", label: "p95", tone: 5 as const, values: series?.p95 ?? [], whole: route?.p95, fill: true }, ...waits.map((part) => ({ id: part, label: `${partName(part)}, average`, tone: WAITED[part], values: series?.parts.map((one) => one && one[part]) ?? [], whole: route && averageOf(route.series, part) }))] },
   }[about];
   if (!route) return <Chart waiting {...drawn} height={220} names />;
   return <Chart {...drawn} start={start} step={step} height={220} names {...(about === "p95" && { format: length, limit: within ? { value: within, label: `at most ${length(within)}` } : undefined })} />;
