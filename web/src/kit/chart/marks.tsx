@@ -117,6 +117,7 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
 export type Layout = ReturnType<typeof layOut>;
 
 interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "framed" | "parts" | "low"> {
+  range: readonly [number, number];
   format: (value: number) => string;
   id: string;
   kind: NonNullable<ChartProps["kind"]>;
@@ -179,13 +180,10 @@ function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { 
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], framed, frame, format, parts, peak, low, leads, isMin }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], framed, frame, format, parts, peak, low, leads, isMin, range: [first, end] }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
-  const [first, last] = touching(buckets, frame.view);
   const wide = x(buckets.size) - x(0);
-  // What there is of the step still filling is a column, or it is not drawn: a sliver of it is a speck over the last one.
-  const end = last > first && buckets.partial[last] && right - x(buckets.origin + last * buckets.size) < COLUMN ? last - 1 : last;
   // A step still filling would make last week seem to fall at the edge. What is over the scale is closed at its top, or its two sides would be two lines.
   const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), y(past.values[0]![i]!)]);
   // Over a scale that ends under the highest, what goes out stops at its top, clear of the words there.
@@ -238,6 +236,12 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
 
 /** The least that is read as a column. */
 const COLUMN = 8;
+/** The first step that is drawn and the last. What there is of the one still filling is a column, or it is not drawn: a sliver of it is a speck over the last one. */
+export function drawnOf(buckets: Buckets, view: readonly [number, number], width: number): readonly [number, number] {
+  const [first, last] = touching(buckets, view);
+  const wide = ((view[1] - buckets.origin - last * buckets.size) / (view[1] - view[0])) * width;
+  return [first, last > first && buckets.partial[last] && wide < COLUMN ? last - 1 : last];
+}
 
 /** What happened, beside its line: a commit in the face of code. */
 export function EventName({ event, place, x, y }: { event: ChartEvent; place: Placed; x: number; y: number }) {

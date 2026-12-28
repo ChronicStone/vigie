@@ -11,7 +11,7 @@ import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type C
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { sayEvent, useChartGroup } from "./group.tsx";
-import { courseOf, layOut, Marks, NUMBER, peakOf, Scale, stacked, type Layout, type Size } from "./marks.tsx";
+import { courseOf, drawnOf, layOut, Marks, NUMBER, peakOf, Scale, stacked, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
 import { toneStyle } from "./tone.ts";
 
@@ -182,7 +182,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   };
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const readAt = isLed ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;
-  const most = readAt !== null && !limit && !wrong?.length ? peakOf(buckets.values[readAt] ?? NOTHING, touching(buckets, frame.view), isLed) : null;
+  const range = drawnOf(buckets, frame.view, size?.width ?? 600);
+  const most = readAt !== null && !limit && !wrong?.length ? peakOf(buckets.values[readAt] ?? NOTHING, range, isLed) : null;
   const peakAt = buckets.origin + (most?.index ?? 0) * length;
   const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value), near: (from: number, to: number) => highest([buckets.values[readAt ?? 0]!], touching(buckets, [from, to])) };
   // Orders cannot be cut, dollars can.
@@ -413,7 +414,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={isLed ? "" : undefined} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, framed, isMin: combine === "min", frame, format, parts, peak, low, leads: isLed }} />
+              <Marks {...{ id, kind, series, range, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, framed, isMin: combine === "min", frame, format, parts, peak, low, leads: isLed }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
