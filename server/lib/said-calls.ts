@@ -10,6 +10,25 @@ const TABLE = `\\b(?:from|into|update|join)\\s+(?:(?:only|ignore)\\s+)?(?:${NAME
 const ABOUT = new RegExp(TABLE, "i");
 export const tableOf = (statement: string) => ABOUT.exec(statement)?.[1] ?? "";
 
+/** What a `with` is for comes after all that it names, however deep that goes: a word inside of its brackets or its quotes is not it. */
+const WORDS = /'(?:[^']|'')*'|"[^"]*"|[()]|\b(?:select|insert|update|delete|merge)\b/gi;
+function afterWith(statement: string) {
+  let depth = 0;
+  for (const { 0: word, index } of statement.matchAll(WORDS)) {
+    if (word === "(") depth++;
+    else if (word === ")") depth--;
+    else if (!depth && /^\w/.test(word)) return statement.slice(index);
+  }
+  return statement;
+}
+/** `SELECT` and `products`: the verb of a statement, and what it is about. One that writes is about what it writes in, and one that reads by names of its own about what those read. */
+export function doesOf(statement: string) {
+  const isWith = /^\s*with\b/i.test(statement);
+  const does = isWith ? afterWith(statement) : statement;
+  const verb = /^\s*(\w+)/.exec(does)?.[1]?.toUpperCase() ?? "";
+  return { verb, table: tableOf(verb === "SELECT" ? statement : does) };
+}
+
 /** `insert into shop.products`, for a list: its columns say little, and push the rest out of sight. */
 const INSERTS = new RegExp(`^(insert (?:ignore )?into )(${NAME}(?:\\.${NAME})*)(?=[\\s(]|$).*$`, "is");
 export const shortInsert = (statement: string) => statement.replace(INSERTS, (_, verb: string, name: string) => verb + name.replace(/["`[\]]/g, ""));
@@ -17,7 +36,7 @@ export const shortInsert = (statement: string) => statement.replace(INSERTS, (_,
 /** Each in turn, on what the one before left. A script and its hash say nothing, and what follows the key is what was written there. */
 const CACHE: readonly (readonly [from: string, to: string])[] = [
   ["^\\s*(eval(?:_ro)?)\\s.*$", "\\1"],
-  ["^\\s*(evalsha(?:_ro)?)\\s+\\S+\\s+0(?:\\s.*)?$", "\\1"],
+  ["^\\s*(evalsha(?:_ro)?)\\s+\\S+(?:\\s+(?:0|\\?|\\[).*|\\s+\\d+(?:\\s+\\[.*)?)?$", "\\1"],
   ["^\\s*((?:evalsha(?:_ro)?|fcall(?:_ro)?))\\s+\\S+\\s+\\d+\\s+(\\S+).*$", "\\1 \\2"],
   ["^\\s*(xread(?:group)?)\\s.*\\sstreams\\s+(\\S+).*$", "\\1 \\2"],
   ["^\\s*(\\S+)\\s+(\\S+).*$", "\\1 \\2"],

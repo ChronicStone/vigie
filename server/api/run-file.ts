@@ -9,11 +9,12 @@ import { accountName, appDb, loadPeople, readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { sourceAround } from "../lib/source.ts";
 import { opensRows } from "./app-rows.ts";
-import { ACTS, actsIn, actWords, isAct, putBackIn } from "./acts.ts";
+import { actsIn, actWords, isAct, putBackIn } from "./acts.ts";
 import { deliveredIn, receivedIn, refusalIn, type Delivered, type Received } from "./deliveries.ts";
 import { HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 import { APPLICATION } from "./place.ts";
 import { thingOf } from "./process-board.ts";
+import { olderOf } from "./older-tries.ts";
 import { type Depth, longGone, openWork, workerLife } from "./open-runs.ts";
 import { stepsOf, type CallStep } from "./parts.ts";
 import { nounOf, stillFailed } from "./queues.ts";
@@ -73,7 +74,7 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
   const acts = actsIn(said);
   const later = putOff(tries);
   // More was said of it than is read here: it is older than its first try in this list.
-  const unread = nth === 0 && latest.length === MOST ? await unreadOf(id, env, all[0]!.at) : { began: 0, putOff: 0 };
+  const unread = nth === 0 && latest.length === MOST ? (await olderOf(env, [{ id, before: all[0]!.at }])).get(id) : undefined;
   const newer = tries.at(-1);
   if (isLast && newer && !newer.ended) await longGone(scope, life, [newer]);
   const stands = isLast ? (await standing({ env, to }, [id], life)).get(id) : undefined;
@@ -115,9 +116,9 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     recorded: recorded ? { at: recorded.at, later: recorded.runAt, by: recorded.by, trace: recorded.trace } : null,
     of: triesOf(),
     /** It looked, found that it had to come back, and did: how many times, how often, and what it waits for when it said the same each time. null: it did not, or once. */
-    putOff: later.length > 1 ? { times: later.length + unread.putOff, pace: paceOf(later.map(({ start }) => start)), why: new Set(later.map(({ code }) => code)).size === 1 ? later[0]!.code : "" } : null,
+    putOff: later.length > 1 ? { times: later.length + (unread?.putOff ?? 0), pace: paceOf(later.map(({ start }) => start)), why: new Set(later.map(({ code }) => code)).size === 1 ? later[0]!.code : "" } : null,
     /** When it was first heard of. */
-    began: unread.began || (tries[0]?.start ?? 0),
+    began: unread?.began ?? tries[0]?.start ?? 0,
     tries: tries.map(({ span: _, ...one }) => one),
     /** The runs that have this same id, the last one first. Empty when it is the only one. */
     rounds: rounds.length > 1 ? listed.toReversed() : [],
@@ -162,17 +163,6 @@ const linesOf = (id: string, env: string): Lines => async (of = "", params = {},
   const rows = await query<Said>(`SELECT ${SAID} FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started')${of} ORDER BY Timestamp ${way}, Kind = 'task' ${way}, Outcome = 'succeeded' ${way} LIMIT ${of ? AROUND : MOST}`, { params: { id, env, ...params } });
   return first ? rows : rows.toReversed();
 };
-/** What a run said before the first line that was read of it: since when, and how many times it was put off. Others with the same id that ended before it are not of it. */
-async function unreadOf(id: string, env: string, before: number) {
-  const [one] = await query<{ began: number; putOff: number }>(
-    `WITH LogAttributes['taskOutcome.type'] AS type, LogAttributes['action'] AS action, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at,
-      (SELECT max(at) FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND Kind = 'task' AND at < {before:Int64} AND action NOT IN {acts:Array(String)} AND type NOT IN {goesOn:Array(String)} AND (Outcome != 'failed' OR type != '')) AS over
-    SELECT toInt64(min(at)) AS began, toUInt32(countIf(Kind = 'task' AND type = 'WAIT')) AS putOff
-    FROM logs WHERE TaskId = {id:String} AND Environment = {env:String} AND (Kind = 'task' OR action = 'task.started') AND action NOT IN {acts:Array(String)} AND at < {before:Int64} AND at > over`,
-    { params: { id, env, before: String(before), acts: ACTS, goesOn: [...GOES_ON] } },
-  );
-  return { began: Number(one?.began ?? 0), putOff: Number(one?.putOff ?? 0) };
-}
 const keyOf = ({ at, trace, task }: Said) => `${at} ${trace} ${task}`;
 const isOf = ({ trace, at }: Said, of: string) => (trace ? trace === of : String(at) === of);
 /** One of long ago, that somebody kept a link to: with what came just before and after it. */

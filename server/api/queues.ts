@@ -51,6 +51,8 @@ export type Queue = {
   /** How long the first of them waits, in ms. */
   oldest: number;
   running: number;
+  /** Those of them that a silent worker holds, or that nobody took. */
+  blocked: number;
   slots?: number;
   finished: number;
   gaveUp: number;
@@ -121,6 +123,7 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
       waiting,
       oldest: Math.max(0, oldest),
       running: open.size ? known.running : (lastOf(trend.running) ?? 0),
+      blocked: here.filter(({ state }) => state === "held").length,
       slots: registry.catalog.tasks[id]?.concurrency,
       // With the minute that is not over, which the curve leaves out: the last run is said beside it.
       finished: sum(done.map((row) => row.finished)),

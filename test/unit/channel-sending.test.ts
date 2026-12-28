@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addChannel } from "../../server/api/settings.ts";
 import { type Actor } from "../../server/api/http.ts";
@@ -107,7 +107,7 @@ test("one secret that cannot be read stops one channel, and giving its address a
 });
 
 test("an upgrade seals the channels that are there, and wipes what they were", () => {
-  const path = join(mkdtempSync(join(homedir(), "vigie-channels-")), "vigie.db");
+  const path = join(mkdtempSync(join(tmpdir(), "vigie-channels-")), "vigie.db");
   const old = new Database(path);
   const step = VIGIE_MIGRATIONS.findIndex(({ name }) => name === "addresses of channels, sealed");
   upgrade(old, VIGIE_MIGRATIONS.slice(0, step));

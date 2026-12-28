@@ -22,8 +22,8 @@ export function columnsFor(plan: Plan, period: readonly [from: number, to: numbe
     seen,
   ];
   return [
-    row.accessor("name", { header: "Customer", enableSorting: false, meta: { width: "minmax(192px, 2fr)", waits: "name" } }),
-    ...(plan.trouble ? [row.accessor((one) => one.trouble?.says ?? "", { id: "trouble", header: "Trouble", enableSorting: false, cell: ({ row: { original: { trouble } } }) => trouble && <span className={css.pair}><Named kind={trouble.kind} bad>{trouble.says}</Named><span>{trouble.waits ? say.since(trouble.at, period[1]) : trouble.times > 1 ? `×${say.count(trouble.times)}` : ""}</span></span>, meta: { width: "minmax(268px, 3fr)", waits: "name" } })] : []),
+    row.accessor("name", { header: "Customer", enableSorting: false, meta: { width: "minmax(212px, 3fr)", waits: "name" } }),
+    ...(plan.trouble ? [row.accessor((one) => one.trouble?.says ?? "", { id: "trouble", header: "Trouble", enableSorting: false, cell: ({ row: { original: { trouble } } }) => trouble && <span className={css.pair}><Named kind={trouble.kind} bad>{trouble.says}</Named><span>{trouble.waits ? say.since(trouble.at, period[1]) : trouble.times > 1 ? `×${say.count(trouble.times)}` : ""}</span></span>, meta: { width: "minmax(248px, 4fr)", waits: "name" } })] : []),
     row.accessor("visits", { id: "day", header: () => <PresenceHours period={period} />, enableSorting: false, cell: ({ row: { original: one } }) => <Presence visits={one.visits} marks={one.marks} period={period} />, meta: { width: "minmax(92px, 2fr)", phone: false, waits: "bar" } }),
     row.accessor((one) => (plan.worth ? (one.worth ?? -1) : one.requests), { id: "worth", header: plan.worth?.label ?? "Requests", cell: ({ row: { original: one } }) => (plan.worth ? worthIn(one, plan) : say.count(one.requests)), meta: { width: "100px", align: "end", phone: false } }),
     seen,

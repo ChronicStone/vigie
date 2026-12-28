@@ -25,6 +25,16 @@ function sorted({ processes, visits }: Board, wanted: string) {
   return all.length > BLOCKS ? { loud, calm: calm.filter(({ isLive }) => isLive), quiet: calm.filter(({ isLive }) => !isLive) } : { loud, calm, quiet: [] };
 }
 
+/** So many steps keep their names in half of the page. */
+const FITS_HALF = 3;
+/** Which flows stand two by two: those next to each other that are both short enough. */
+export function halvesOf(places: readonly Pick<Place, "steps">[]) {
+  const fits = places.map(({ steps }) => steps.length <= FITS_HALF);
+  const halves: boolean[] = [];
+  while (halves.length < fits.length) halves.push(...(fits[halves.length] && fits[halves.length + 1] ? [true, true] : [false]));
+  return halves;
+}
+
 function FlowsPage() {
   const { at: { q = "" }, step } = useAddress(Route);
   const page = (board?: Board) => <Flows board={board} q={q} onClear={() => step({ q: undefined })} />;
@@ -41,12 +51,13 @@ function Flows({ board, q, onClear }: { board?: Board; q: string; onClear: () =>
   const plan = usePlan("flows", seen && { loud: seen.loud.map(placeOf), calm: seen.calm.map(placeOf), quiet: seen.quiet.length > 0 }, FIRST);
   const found = board?.found ?? [];
   if (seen && !plan.loud.length && !plan.calm.length && !plan.quiet && !found.length) return <Unmatched text={q} onClear={onClear} />;
-  const block = (flows: Seen[] | undefined, half: boolean) => (place: Place, i: number, { length }: Place[]) => <FlowBlock key={flows?.[i]!.id ?? i} flow={flows?.[i]} place={place} half={half && !(length % 2 === 1 && i === length - 1)} />;
+  const halves = halvesOf(plan.calm);
+  const block = (flows: Seen[] | undefined, half?: readonly boolean[]) => (place: Place, i: number) => <FlowBlock key={flows?.[i]!.id ?? i} flow={flows?.[i]} place={place} half={half?.[i] ?? false} />;
   return (
     <Sheet>
       {found.length > 0 && <FoundBlock rows={found} />}
-      {plan.loud.map(block(seen?.loud, false))}
-      {plan.calm.map(block(seen?.calm, true))}
+      {plan.loud.map(block(seen?.loud))}
+      {plan.calm.map(block(seen?.calm, halves))}
       {plan.quiet && <QuietFlows flows={seen?.quiet} />}
     </Sheet>
   );
