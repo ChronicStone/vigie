@@ -7,19 +7,17 @@
 }
 /* The page is being changed: the places are icons, and it has their room. */
 .shell[data-tight] { grid-template-columns: calc(var(--k-side-icons) - var(--k-between)) minmax(0, 1fr); }
-/* Settings is forms: they stand on a ground of their own, edge to edge, beside the places. */
-.shell[data-set] { grid-template-columns: var(--k-side) minmax(0, 1fr); }
-.shell[data-set] > .side { box-sizing: border-box; padding-right: var(--k-between); }
-.shell[data-set] > .page { background: var(--k-page-set); box-shadow: -1px 0 var(--k-line); }
-.shell[data-set] .sheet { padding: 12px 32px 32px; }
 .width { display: contents; }
-/* As wide with a scroll bar as without: it comes in the margin, and nothing moves. */
+/* Settings is forms: they stand on a ground of their own, edge to edge, beside the places. Its page is the box of every other page, and the ground begins where their blocks do: from one to the other nothing moves. */
+.shell[data-set] > .page { --from: var(--k-between); background: linear-gradient(90deg, transparent calc(var(--from) - 1px), var(--k-line) 0 var(--from), var(--k-page-set) 0); }
 @media (min-width: 601px) {
   .shell[data-set] > .page { container-type: inline-size; }
-  .shell[data-set] .sheet { padding-right: 0; }
-  .shell[data-set] .width { display: flex; flex: 1 0 auto; flex-direction: column; gap: inherit; width: calc(100cqw - 64px); }
+  .shell[data-set] .sheet { padding: 12px 0 32px calc(var(--from) + 32px); }
+  /* As wide with a scroll bar as without: it comes in the margin. */
+  .shell[data-set] .width { display: flex; flex: 1 0 auto; flex-direction: column; gap: inherit; width: calc(100cqw - var(--from) - 64px); }
+  .shell[data-set] .page > header { padding-left: calc(var(--from) + 32px); }
+  .shell[data-set]:not([data-asking]) .page > header { padding-right: 32px; }
 }
-@media (min-width: 601px) { .shell[data-set] .page > header { padding-left: 32px; } .shell[data-set]:not([data-asking]) .page > header { padding-right: 32px; } }
 .side { min-height: 0; }
 .page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -34,10 +32,10 @@
 
 @media (max-width: 1180px) {
   .shell { grid-template-columns: calc(var(--k-side-icons) - var(--k-between)) minmax(0, 1fr); }
-  .shell[data-set] { grid-template-columns: var(--k-side-icons) minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .shell, .shell:is([data-tight], [data-set]) { grid-template-columns: minmax(0, 1fr); }
+  .shell, .shell[data-tight] { grid-template-columns: minmax(0, 1fr); }
+  .shell[data-set] > .page { background: var(--k-page-set); }
   .shell[data-set] .sheet { padding: 8px 12px 24px; }
   .side { display: none; }
 }
