@@ -7,7 +7,7 @@
 .top b { color: var(--k-text); font-weight: var(--k-weight-plain); }
 @media (max-width: 600px) {
   .top { height: 104px; }
-  .top > div { width: calc(100% - 48px); padding-top: 34px; }
+  .top > div { width: calc(100% - 48px); padding-top: 27px; }
   .top h1 { font-size: var(--k-text-object); }
   .top p { gap: 0 16px; padding-right: 64px; }
 }
