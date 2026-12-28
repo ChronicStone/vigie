@@ -16,8 +16,12 @@ export const dayOf = (at: number, now = Date.now()) => (isToday(at, now) ? "Toda
 /** "Today 08:02", "Yesterday 22:41", "23 Dec 09:10". */
 export const moment = (at: number, now = Date.now()) => `${dayOf(at, now)} ${time.format(at)}`;
 
+/** Inside a sentence: "now", "yesterday". A month keeps its capital. */
+const said = (word: string) => word.replace(/^(Today|Yesterday|Now|Never)/, (first) => first.toLowerCase());
+/** "today", "yesterday", "22 Dec". */
+export const dayInWords = (at: number, now = Date.now()) => said(dayOf(at, now));
 /** The same inside a sentence: "yesterday, 22:41", "23 Dec, 09:10". */
-export const inWords = (at: number, now = Date.now()) => `${dayOf(at, now).replace(/^[TY]/, (first) => first.toLowerCase())}, ${time.format(at)}`;
+export const inWords = (at: number, now = Date.now()) => `${dayInWords(at, now)}, ${time.format(at)}`;
 
 /** When someone was here: "Now", "12 min ago", "Yesterday", "22 Dec". */
 export function seen(at: number | null, now = Date.now()) {
@@ -28,6 +32,9 @@ export function seen(at: number | null, now = Date.now()) {
   if (since < 12 * HOUR || isToday(at, now)) return `${Math.round(since / HOUR)} h ago`;
   return isToday(at, now - DAY) ? "Yesterday" : day.format(at);
 }
+
+/** "now", "12 min ago", "yesterday". */
+export const seenInWords = (at: number | null, now = Date.now()) => said(seen(at, now));
 
 /** What is left before an end: "8 min", "5 h", "78 days". */
 export function left(until: number, now = Date.now()) {
@@ -54,3 +61,5 @@ export function browserOf(userAgent: string | null) {
   const [browser, system] = [BROWSERS, SYSTEMS].map((known) => known.find(([mark]) => userAgent.includes(mark))?.[1]);
   return [browser ?? userAgent.split(/[/\s]/)[0]!, system].filter(Boolean).join(", ");
 }
+/** Of what browserOf said after the browser. */
+export const isHandheld = (system: string | undefined) => /iPhone|iPad|Android/.test(system ?? "");

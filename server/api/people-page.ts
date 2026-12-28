@@ -68,7 +68,7 @@ export function mySelf({ id, name }: Actor) {
 
 const PROVIDERS: Record<string, string> = ownNames({ credential: "Password", app: config.auth.oidcName });
 /** When they were last here through it: a session that goes on, or the last time they signed in with their company. */
-function cameThrough(person: string, way: string) {
+export function cameThrough(person: string, way: string) {
   const session = authDb.query<{ seen: string | number | null }, [string, string]>("SELECT max(updatedAt) AS seen FROM session WHERE userId = ? AND coalesce(through, 'password') = ?").get(person, way === "credential" ? "password" : way);
   const signed = db.query<{ at: number | null }, [string, string]>("SELECT max(at) AS at FROM audit_event WHERE actor_id = ? AND target_type = 'company sign-in' AND target_id = ? AND action LIKE 'Signed in%' AND result = 'done'").get(person, way);
   return Math.max(time(session?.seen ?? null) ?? 0, signed?.at ?? 0) || null;

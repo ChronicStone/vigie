@@ -16,7 +16,7 @@ import form from "../settings/form.module.css";
 import { Facts, ReadDialog } from "../settings/form.tsx";
 import { PasswordDialog, RemoveDialog, SecondFactorDialog } from "../settings/people-dialogs.tsx";
 import { secondFactorOf, type People } from "../settings/people.ts";
-import { browserOf, dayOf, hour, isSoon, left, moment, seen } from "../settings/words.ts";
+import { browserOf, dayOf, hour, isHandheld, isSoon, left, moment, seen, seenInWords } from "../settings/words.ts";
 import { BarNew, BarTools, PageName } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
 
@@ -95,16 +95,15 @@ const DID = [
 function doorsOf({ ways, sessions, agents }: One, person: PersonRow, open: (what: Opened) => void): (ThingProps & { id: string })[] {
   const second = secondFactorOf(person);
   return [
-    ...ways.filter(({ id }) => id !== "app").map(({ id, name, seen: last }): ThingProps & { id: string } => ({ id, icon: id === "credential" ? "key" : "lock", tone: "quiet", name, under: last === null ? "Never used" : `Used ${lower(seen(last))}`, open: id === "credential" ? () => open({ is: "password" }) : <Go to="/settings/security" search={{ company: id }} /> })),
+    ...ways.filter(({ id }) => id !== "app").map(({ id, name, seen: last }): ThingProps & { id: string } => ({ id, icon: id === "credential" ? "key" : "lock", tone: "quiet", name, under: last === null ? "Never used" : `Used ${seenInWords(last)}`, open: id === "credential" ? () => open({ is: "password" }) : <Go to="/settings/security" search={{ company: id }} /> })),
     { id: "second", icon: "lock", tone: second.isLate ? "soon" : "quiet", name: "Two-factor", under: person.twoFactor ? "Authenticator app, on" : second.says, open: () => open({ is: "second" }) },
     ...sessions.map((session): ThingProps & { id: string } => {
       const [browser, system] = browserOf(session.userAgent).split(", ");
-      return { id: session.id, icon: /iPhone|Android/.test(system ?? "") ? "device" : "browser", name: browser, under: system, end: seen(Date.parse(session.seen)), open: () => open({ is: "session", session }) };
+      return { id: session.id, icon: isHandheld(system) ? "device" : "browser", name: browser, under: system, end: seen(Date.parse(session.seen)), open: () => open({ is: "session", session }) };
     }),
     ...agents.map((agent): ThingProps & { id: string } => ({ id: agent.id, icon: "agent", tone: isSoon(agent.expires) ? "soon" : undefined, name: nameOf(agent), under: `${mayOf(agent)}, ${left(agent.expires)} left`, open: () => open({ is: "agent", agent }) })),
   ];
 }
-const lower = (said: string) => said.replace(/^(Now|Yesterday)/, (word) => word.toLowerCase());
 
 const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
 function TeamsOf({ person, data }: { person: PersonRow; data: People }) {
