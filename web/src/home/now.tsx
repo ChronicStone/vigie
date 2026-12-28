@@ -4,7 +4,7 @@ import { decideFn } from "@web/fns/approvals.ts";
 import { useAct } from "@web/lib/api.ts";
 import { cellsOf } from "@web/lib/cells.ts";
 import { count, figure, length } from "@web/lib/say.ts";
-import { Answer, type Asked, asOf, Block, Button, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
+import { Answer, type Asked, asOf, Block, Button, Case, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
 import { filled, LIMIT_AT, limitSaid, nowSaid } from "@web/lib/limit.ts";
 import { Go } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
@@ -53,11 +53,11 @@ export function Now({ of, plan, to }: { of: Asked<{ needs: Need[] }>; /** Each r
 const Rows = ({ isFull, isWhole = false, children }: { isFull: boolean; isWhole?: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-full={isFull || undefined} data-whole={isWhole || undefined}>{children}</ul>;
 
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
-  <li data-wait="" aria-hidden="true">
+  <Case waiting>
     <i /><span className={css.called}><Hole w={128 + ((nth * 37) % 60)} /></span><time><Hole w={40} /></time><p><Hole w={`${72 - ((nth * 13) % 27)}%`} /></p>
     {has === "cells" && <span className={css.drawn}><Hole w="60%" as="bar" /></span>}
     {has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}
-  </li>
+  </Case>
 );
 
 function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
@@ -66,15 +66,15 @@ function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
   return needs.map((need) => {
     const { against, value, label, asks } = need;
     return (
-      <li key={need.id}>
+      <Case key={need.id}>
         <PixelIcon kind={ABOUT[need.about]} bad={!asks} />
-        <Go to={need.to} className={css.called}><Read as={asOf(ABOUT[need.about])}>{need.title}</Read></Go>
+        <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(ABOUT[need.about])}>{need.title}</Read></Go>
         <time>{length(to - need.since)}</time>
         <p><b>{against ? nowSaid(against) : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
         {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
         {hasCells(need) && !asks && <span className={css.drawn}>{against ? <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(against)}`} /> : <Squares of={Array<"bad">(cells(value!)).fill("bad")} says={`${value} ${label}`} />}</span>}
         {asks && <span className={css.answers}>{asks.after && <Tag tone="quiet">{`After ${asks.after}`}</Tag>}<Decide id={asks.id} first={need === asked} /></span>}
-      </li>
+      </Case>
     );
   });
 }

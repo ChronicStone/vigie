@@ -36,8 +36,9 @@ const nameOf = (data: FiguresData | undefined, id: Shown) => (id === "own" ? (da
 
 const short = (n: number): Reading => ({ value: count(n, "short") });
 const took = (ms: number) => apart(length(ms));
-const part = (of: number) => apart(share(of));
-const readRoute = ({ totals }: RouteData, id: Shown): Reading => (id === "requests" ? short(totals.requests) : id === "failed" ? part(totals.failed / Math.max(1, totals.requests)) : totals.took ? took(totals.took[1]) : { value: "\u2013" });
+/** None of none is no share. */
+const part = (n: number, of: number): Reading => (of ? apart(share(n / of)) : { value: "\u2013" });
+const readRoute = ({ totals }: RouteData, id: Shown): Reading => (id === "requests" ? short(totals.requests) : id === "failed" ? part(totals.failed, totals.requests) : totals.took ? took(totals.took[1]) : { value: "\u2013" });
 const level = (n: number): Reading => ({ value: figure(n, "", "short") });
 
 function read(data: FiguresData, id: Shown): Reading & Pick<Figure, "note" | "trend" | "at"> {
@@ -51,7 +52,7 @@ function read(data: FiguresData, id: Shown): Reading & Pick<Figure, "note" | "tr
   const note = change(data.changes[id]);
   switch (id) {
     case "requests": return { ...short(totals.requests), note, trend: requests.all, at: at(requests.all, each(MINUTE, "/min")) };
-    case "failed": return { ...part(totals.failed / Math.max(1, totals.requests)), note, trend: requests.share, at: at(requests.share, (value) => part(value / 100)) };
+    case "failed": return { ...part(totals.failed, totals.requests), note, trend: requests.share, at: at(requests.share, (value) => part(value, 100)) };
     case "took": return { ...(totals.took ? took(totals.took[1]) : { value: "\u2013" }), note, trend: requests.p95, at: at(requests.p95, took) };
     case "jobs": return { ...short(totals.finished), note, trend: data.jobs.finished, at: at(data.jobs.finished, each(MINUTE, "/min")) };
     case "own": return data.reads ? { ...level(totals.own?.n ?? 0), trend: data.own, at: at(data.own, level) } : { ...short(totals.own?.n ?? 0), note, trend: data.own, at: at(data.own, each(60 * MINUTE, "/h")) };

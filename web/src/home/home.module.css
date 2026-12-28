@@ -8,7 +8,7 @@
 
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
 .needs { display: flex; flex: 1 0 auto; flex-direction: column; margin: 0; padding: 0; overflow: auto; list-style: none; }
-.needs > li { position: relative; display: grid; flex: none; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px var(--k-edge); }
+.needs > li { display: grid; flex: none; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px var(--k-edge); }
 /* All of them take the place of the first five, and pass in it. */
 .needs[data-whole] { flex: 1 1 0; min-height: calc(5 * (3 * var(--k-lead) + 28px) + 4px); }
 .needs[data-full] > li { flex-grow: 1; }
@@ -21,8 +21,6 @@
 .needs > li > svg { min-height: 0; }
 .needs .reason { white-space: normal; }
 .called { min-width: 0; overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-/* The whole row opens it, but for its buttons. */
-a.called::after { content: ""; position: absolute; inset: 0; }
 .drawn { display: flex; grid-column: 2 / -1; align-items: center; }
 .drawn > [role="meter"] { width: 180px; }
 .answers { position: relative; z-index: 1; display: flex; grid-column: 2 / -1; align-items: center; justify-content: flex-end; gap: var(--k-beside); margin-top: 8px; }
