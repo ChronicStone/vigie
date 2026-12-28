@@ -29,11 +29,11 @@ function Disk({ data }: { data: Data | undefined }) {
   const { disk, kept = [] } = data ?? {};
   // On the first day nothing tells yet how much a day brings: the bar is then what there is.
   const full = disk ? Math.max(disk.whenFull, disk.bytes, 1) : 1;
-  const isShort = disk && disk.whenFull > disk.size;
+  const isShort = disk && disk.whenFull > disk.bytes + disk.free;
   return (
     <CardPart title="Disk">
       <Card>
-        <Total value={disk ? size(disk.bytes) : <Hole w={72} as="figure" />} unit="now" side={disk ? `${disk.whenFull ? `${size(disk.whenFull)} when full, ` : ""}of ${size(disk.size)}` : <Hole w={176} />} wrong={isShort} parts={inOrder(kept).map(({ kind, bytes }) => ({ kind: KEPT[kind], value: bytes }))} may={full} />
+        <Total value={disk ? size(disk.bytes) : <Hole w={72} as="figure" />} unit="now" side={disk ? `${disk.whenFull ? `${size(disk.whenFull)} when full, ` : ""}of ${size(disk.bytes + disk.free)}` : <Hole w={176} />} wrong={isShort} parts={inOrder(kept).map(({ kind, bytes }) => ({ kind: KEPT[kind], value: bytes }))} may={full} />
       </Card>
     </CardPart>
   );

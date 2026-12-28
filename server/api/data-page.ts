@@ -40,18 +40,34 @@ export function fullAt(parts: readonly Part[], free: number, now: number, kept: 
 }
 export const diskFullAt = async (free: number, now: number) => fullAt(await partsByDay(), free, now, longestKept());
 
+/** What each day left on the disk, by kind, from the oldest day there is of any to today. */
+export function dayByDay(parts: readonly Part[], now: number, kept: Record<Kind, number>) {
+  const today = Math.floor(now / DAY);
+  const nth = ({ day }: Part) => Math.floor(Date.parse(day) / DAY);
+  // A clock that was wrong once leaves a day years away: nothing is kept that long, nor comes from tomorrow.
+  const oldest = today - Math.max(...Object.values(kept));
+  const known = parts.filter((part) => nth(part) > oldest && nth(part) <= today);
+  const first = Math.min(today, ...known.map(nth));
+  const none = () => Array<number>(today - first + 1).fill(0);
+  const kinds: Record<Kind, number[]> = { traces: none(), logs: none(), metrics: none(), summaries: none() };
+  for (const part of known) kinds[KEPT[part.table].as][nth(part) - first]! += Number(part.bytes);
+  return { start: first * DAY, step: DAY, kinds };
+}
+
 async function disk(now: number) {
   const [parts, [space]] = await forVigie(() => Promise.all([
     partsByDay(),
-    query<{ free: number }>("SELECT sum(free_space) AS free FROM system.disks"),
+    query<{ free: number; total: number }>("SELECT sum(free_space) AS free, sum(total_space) AS total FROM system.disks"),
   ]));
   const full = longestKept();
   const bytes = parts.reduce((sum, { bytes }) => sum + Number(bytes), 0);
   return {
     bytes,
     whenFull: broughtBy(parts, now).reduce((sum, { table, bytes }) => sum + bytes * full[KEPT[table].as], 0),
-    /** What telemetry may take: what others hold on the same disk is not for it. */
-    size: bytes + Number(space?.free ?? 0),
+    free: Number(space?.free ?? 0),
+    /** The whole disk: what is neither free nor of Vigie is of others. */
+    total: Number(space?.total ?? 0),
+    days: dayByDay(parts, now, full),
   };
 }
 

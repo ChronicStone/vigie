@@ -109,7 +109,7 @@ export function endSessionOf({ id, session }: { id: string; session: string }, a
 }
 
 /** The definitions Vigie read from the folder, and what is wrong with those it could not. */
-export const definitionFiles = () => ({ files: registry.loaded.length, failed: registry.loaded.flatMap(({ file, ok, error }) => (ok ? [] : [{ file, error: error ?? "It did not load" }])) });
+export const definitionFiles = () => ({ files: registry.loaded.length, /** What each holds: "14 alerts". */ read: registry.loaded.flatMap(({ file, ok, label }) => (ok ? [{ file, holds: label }] : [])), failed: registry.loaded.flatMap(({ file, ok, error }) => (ok ? [] : [{ file, error: error ?? "It did not load" }])) });
 
 export async function readDefinitionsAgain(actor: Actor) {
   await loadExtensions();
