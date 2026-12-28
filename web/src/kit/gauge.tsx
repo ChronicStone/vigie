@@ -42,7 +42,7 @@ export function DiskSquares({ own, other }: { own?: Holder; other?: Holder }) {
 export function Filled({ figure, label, aside, under, part, tone, bad, tall }: { figure?: string; /** After it: "of 452 GB". */ label?: string; /** At the end of its line: "20 MB a day". */ aside?: ReactNode; /** Under its cells, at the end. */ under?: ReactNode; part?: number; tone?: Tone; /** There is too little left. */ bad?: boolean; /** Several rooms side by side, each on its own scale: cells that are high and narrow. */ tall?: boolean }) {
   return (
     <div data-piece="filled" className={css.filled} data-tall={tall || undefined} data-bad={bad || undefined}>
-      <p><b>{figure === undefined ? <Hole w={72} as="figure" /> : withUnit(figure)}</b>{label && <span>{label}</span>}{aside && <small>{aside}</small>}</p>
+      <p><b>{figure === undefined ? <Hole w={72} as="figure" /> : tall ? figure : withUnit(figure)}</b>{label && <span>{label}</span>}{aside && <small>{aside}</small>}</p>
       <Gauge size={tall ? "tall" : "wide"} part={part} tone={bad ? "bad" : tone} />
       {!tall && <small>{under}</small>}
     </div>

@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from "react";
 import { saveRulesFn, tryRulesFn } from "../fns/settings.ts";
 import { Answer, Block, Button, Counts, Field, Hole, Masked, type MaskedLine, Pad, Select, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { useFn } from "../lib/api.ts";
 import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
@@ -36,6 +37,7 @@ function rulesOf({ always, rules, code, files, counts }: Data["hidden"]): Rule[]
 export function Hidden({ hidden }: { hidden: Data["hidden"] | undefined }) {
   const [opened, setOpened] = useState<string | null>(null);
   const [adds, setAdds] = useState(false);
+  const narrow = useNarrow();
   const save = useDo(saveRulesFn);
   const all = hidden && rulesOf(hidden).toSorted((a, b) => b.acts - a.acts);
   const most = Math.max(1, all?.[0]?.acts ?? 0);
@@ -43,7 +45,7 @@ export function Hidden({ hidden }: { hidden: Data["hidden"] | undefined }) {
   const rule = all?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); save.reset(); };
   return (
-    <Block kind="hidden" title="Hidden" meta={total ? `${count(total)} since the start` : undefined} actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
+    <Block kind="hidden" title="Hidden" meta={total ? `${count(total)}${narrow ? "" : " since the start"}` : undefined} actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
       <Counts gauges label="Hidden" rows={all?.map(({ id, name, mono, from, acts }) => ({ id, name, code: mono, kind: FROM[from], n: count(acts), part: acts / most, open: () => setOpened(id) }))} />
       {hidden?.broken && <Pad><p className={form.refused} role="alert">{hidden.broken}</p></Pad>}
       {hidden && adds && <NewRule rules={hidden.rules} onClose={() => setAdds(false)} />}

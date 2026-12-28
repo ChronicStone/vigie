@@ -120,6 +120,7 @@
 .measure:has(+ [data-axes]:not([data-low])) { padding-bottom: 0; }
 .measure[data-main] { column-gap: 12px; padding-bottom: 0; }
 .measure[data-main] > b { font-size: var(--k-text-main); line-height: var(--k-lead-main); }
+.measure[data-small] > b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .measure span { flex: 1 1 auto; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
 .measure[data-bad] > b, .measure > [data-bad] b { color: var(--k-bad-ink); }
 .measure:has(> [data-also]) > span { flex: none; max-width: 100%; }

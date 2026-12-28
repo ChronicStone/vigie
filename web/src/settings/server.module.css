@@ -1,5 +1,0 @@
-.now { white-space: nowrap; }
-.meter, .meter > i { display: block; }
-.meter { margin-block: 4px; }
-.meter > i { height: 7px; }
-.place { display: flex; flex-wrap: wrap; gap: 0 8px; }

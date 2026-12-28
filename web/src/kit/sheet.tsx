@@ -142,10 +142,10 @@ function Named({ link, children }: { link: ReactElement; children: ReactNode }) 
 }
 
 /** The figure a block opens on: how much, of what, and since when or against what. Without a value it waits for it, and says no more: its words stand after a figure whose length is not known. */
-export function Measure({ value, unit, label, also, aside, bad, main }: { /** The one a page opens on, over its chart. */ main?: boolean; /** Another one after it, where there is room for the two. */ also?: { value: ReactNode; unit?: string; label: ReactNode; bad?: boolean }; value?: ReactNode; unit?: string; label?: ReactNode; /** At the end of the line. An amount in it stands out in a <strong>. */ aside?: ReactNode; /** It counts what is wrong now. */ bad?: boolean }) {
+export function Measure({ value, unit, label, also, aside, bad, main, small }: { /** The one a page opens on, over its chart. */ main?: boolean; /** Over a low chart, beside blocks that say as much. */ small?: boolean; /** Another one after it, where there is room for the two. */ also?: { value: ReactNode; unit?: string; label: ReactNode; bad?: boolean }; value?: ReactNode; unit?: string; label?: ReactNode; /** At the end of the line. An amount in it stands out in a <strong>. */ aside?: ReactNode; /** It counts what is wrong now. */ bad?: boolean }) {
   const isQuiet = use(Quiet) !== null;
-  if (value === undefined && !isQuiet) return <p data-piece="measure" className={css.measure} data-main={main || undefined} data-wait=""><b><Hole w={72} as="figure" /></b></p>;
-  return <p data-piece="measure" className={css.measure} data-main={main || undefined} data-bad={bad || undefined}><b>{value === undefined ? "–" : withUnit(value, unit)}</b>{label && <span>{label}</span>}{also && <span data-also="" data-bad={also.bad || undefined}><b>{withUnit(also.value, also.unit)}</b><span>{also.label}</span></span>}{aside && <i>{aside}</i>}</p>;
+  if (value === undefined && !isQuiet) return <p data-piece="measure" className={css.measure} data-main={main || undefined} data-small={small || undefined} data-wait=""><b><Hole w={72} as="figure" /></b></p>;
+  return <p data-piece="measure" className={css.measure} data-main={main || undefined} data-small={small || undefined} data-bad={bad || undefined}><b>{value === undefined ? "–" : withUnit(value, unit)}</b>{label && <span>{label}</span>}{also && <span data-also="" data-bad={also.bad || undefined}><b>{withUnit(also.value, also.unit)}</b><span>{also.label}</span></span>}{aside && <i>{aside}</i>}</p>;
 }
 
 /** Words or controls inside a block, on its margins. Text alone, never a drawing or a table: those go to the edges. */
