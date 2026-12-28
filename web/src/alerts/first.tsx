@@ -9,7 +9,7 @@ import * as say from "@web/lib/say.ts";
 import { Amount, Block, Button, ButtonLink, type Columns, columnsOf, type GroupHead, Ident, Read, Table, Titled } from "../kit/index.ts";
 import { refused } from "../shell/refused.ts";
 import { Against, isPast, NowIs } from "./standing.tsx";
-import { familyOf } from "./written.ts";
+import { familyOf } from "./rule.ts";
 
 const [PAST, UNDER] = ["Would fire now", "Under the limit"];
 const HEADS: Record<string, GroupHead> = { [PAST]: { tone: "bad" }, [UNDER]: { tone: "new" } };

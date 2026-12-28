@@ -1,4 +1,4 @@
-import type { AlertRule } from "@sdk";
+import type { AlertRule, AlertWhen } from "@sdk";
 
 /** What people call an address: without its https, and without a path when there is none. */
 export const hostOf = (url: string) => {
@@ -26,3 +26,6 @@ export function usualLine(values: readonly (number | null)[]): number | null {
   // Of what is counted there is never a half.
   return known.every(Number.isInteger) ? Math.ceil(line) : line;
 }
+
+const FAMILY: Record<AlertWhen["source"], string> = { question: "Metric", budget: "Objective", late: "No activity", "route-p95": "Route", "request-error-rate": "Requests", "task-failure-rate": "Jobs", "oldest-due": "Jobs", absence: "No activity", "log-count": "Log pattern", "new-error": "New error", metric: "Metric", "slo-burn": "Objective", "rule-violation": "Each request", sql: "SQL", address: "Address" };
+export const familyOf = (rule: AlertRule) => (rule.sigma ? "Anomaly" : FAMILY[rule.when.source]);

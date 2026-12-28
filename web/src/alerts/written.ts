@@ -1,4 +1,4 @@
-import type { AlertRule, AlertWhen } from "@sdk";
+import type { AlertRule } from "@sdk";
 import { alertFile } from "../../../server/definitions/as-code.ts";
 import { oneLine } from "../../../server/lib/as-name.ts";
 import { aboutAsked } from "../../../server/lib/asked.ts";
@@ -18,9 +18,6 @@ export function plainName({ when, below }: AlertRule): string {
     default: return "New alert";
   }
 }
-
-const FAMILY: Record<AlertWhen["source"], string> = { question: "Metric", budget: "Objective", late: "No activity", "route-p95": "Route", "request-error-rate": "Requests", "task-failure-rate": "Jobs", "oldest-due": "Jobs", absence: "No activity", "log-count": "Log pattern", "new-error": "New error", metric: "Metric", "slo-burn": "Objective", "rule-violation": "Each request", sql: "SQL", address: "Address" };
-export const familyOf = (rule: AlertRule) => (rule.sigma ? "Anomaly" : FAMILY[rule.when.source]);
 
 /** The file that would make this alert, as `vigie export` writes it, or why no code can. The words of its message are Vigie's own. */
 export function codeOf(id: string, name: string, { condition: _condition, ...rule }: AlertRule): string {
