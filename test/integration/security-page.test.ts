@@ -13,8 +13,9 @@ const { personAccess } = await import("../../server/access/can.ts");
 const DAY = 86_400_000;
 const NOW = Date.now();
 type Actor = Parameters<typeof securityPage>[0];
+const ada = owner as unknown as Actor;
 /** They set how people sign in, and read nothing else. */
-const guard = { ...owner, id: "noor", name: "Noor", access: personAccess({ userId: "noor" }, [{ project: null, environments: null, permissions: new Set(["sign-in:manage"]) }]) } as Actor;
+const guard: Actor = { ...ada, id: "noor", name: "Noor", access: personAccess({ userId: "noor" }, [{ project: null, environments: null, permissions: new Set(["sign-in:manage"]) }]) };
 const rule = (twoFactor: string) => authDb.query("UPDATE org SET policy = json_set(policy, '$.twoFactor', ?)").run(twoFactor);
 
 beforeAll(async () => {
@@ -33,13 +34,13 @@ beforeAll(async () => {
 });
 
 test("who comes in through each way", async () => {
-  const { companies, password } = await securityPage(owner, NOW);
+  const { companies, password } = await securityPage(ada, NOW);
   expect(companies.map(({ who }) => who)).toEqual([[{ id: "chloe", name: "Chloé" }]]);
   expect(password).toEqual([{ id: "bram", name: "Bram" }]);
 });
 
 test("a second factor is theirs or that of their company, and is asked of those the rule is about", async () => {
-  const having = async () => (await securityPage(owner, NOW)).secondFactors.map(({ id, has }) => [id, has]);
+  const having = async () => (await securityPage(ada, NOW)).secondFactors.map(({ id, has }) => [id, has]);
   rule("everyone");
   expect(await having()).toEqual([["ada", true], ["chloe", true], ["bram", false]]);
   expect(withoutSecondFactor().map(({ id }) => id)).toEqual(["bram"]);
@@ -52,7 +53,7 @@ test("a second factor is theirs or that of their company, and is asked of those 
 });
 
 test("of all that opens a door, the four that end first", async () => {
-  const { doors } = await securityPage(owner, NOW);
+  const { doors } = await securityPage(ada, NOW);
   expect(doors.sessions.n).toBe(5);
   expect(doors.sessions.next.map(({ id }) => id)).toEqual(["soon", "second", "third", "fourth"]);
   expect(doors.sessions.next[0]).toEqual({ id: "soon", name: "Ada", from: NOW - 10 * DAY, to: NOW + DAY });
@@ -67,13 +68,13 @@ test("a key without an end comes after those that have one", async () => {
   key.run("never", account, null, null);
   key.run("one", account, NOW + DAY, null);
   key.run("stopped", account, NOW + DAY, NOW - 1);
-  expect((await securityPage(owner, NOW)).doors.keys).toEqual({ n: 2, next: [{ id: "one", name: "one", from: 0, to: NOW + DAY }, { id: "never", name: "never", from: 0, to: null }] });
+  expect((await securityPage(ada, NOW)).doors.keys).toEqual({ n: 2, next: [{ id: "one", name: "one", from: 0, to: NOW + DAY }, { id: "never", name: "never", from: 0, to: null }] });
 });
 
 test("someone who only sets how people sign in learns how many there are, and no name of what they may not see", async () => {
   const cols = "id, project_id, environment, kind, title, query, from_at, to_at, audience, shows_people, bytes, owner, created_by, created_at, expires_at";
   db.query(`INSERT INTO snapshots (${cols}) VALUES ('c', 'default', 'production', 'issue', 'A page of theirs', '{}', 0, 0, 'team', 0, 0, 'ada', 'Ada', 0, ?)`).run(NOW + DAY);
-  expect((await securityPage(owner, NOW)).doors.copies.next.map(({ name }) => name)).toEqual(["A page of theirs"]);
+  expect((await securityPage(ada, NOW)).doors.copies.next.map(({ name }) => name)).toEqual(["A page of theirs"]);
   const { doors } = await securityPage(guard, NOW);
   expect([doors.copies, doors.agents, doors.keys]).toEqual([{ n: 1, next: [] }, { n: 1, next: [] }, { n: 2, next: [] }]);
 });
