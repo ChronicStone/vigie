@@ -4,6 +4,7 @@ import { forVigie } from "../../server/access/reading.ts";
 import { processBoard, processFile } from "../../server/api/process-board.ts";
 import { troubles } from "../../server/api/customers.ts";
 import { queueBoard } from "../../server/api/queues.ts";
+import { queuesLast } from "../../server/api/queues-last.ts";
 import { runList, runsThatMatch, runTotals } from "../../server/api/runs.ts";
 import { wentThrough } from "../../server/api/standing.ts";
 import { scheduleBoard } from "../../server/api/schedules.ts";
@@ -96,6 +97,12 @@ afterAll(async () => {
 });
 
 describe.skipIf(!CH)("jobs", () => {
+  test("a queue with nothing in the period says when it last ran, and only one that did", async () => {
+    const minute = (at: number) => Math.floor(at / MINUTE) * MINUTE;
+    expect(await queuesLast({ env: "PRD" })).toEqual({ "shop.pay": minute(ago(20)), "shop.mail": minute(ago(18)) });
+    expect(await queuesLast({ env: "STG" })).toEqual({});
+  });
+
   test("a run is open until a try settles it, and one that was only written down waits too", async () => {
     const open = await openRuns(scopeOf(input));
     expect(open.map(({ id }) => id).toSorted()).toEqual(["mail-2", "mail-3"]);
