@@ -87,7 +87,8 @@ function ReleasesPage() {
 /** How many of what it broke the rail has room for. */
 const MOST = 4;
 type Plan = { broken: BrokenPlan[]; calls: FigureToCome[]; facts: string[] };
-const FIRST: Plan = { broken: [], calls: ["Requests a minute", "Failed", "p95"].map((label) => ({ id: label, label })), facts: ["Commit", "Runs in", "Before it"] };
+/** What it broke stands over who made it: until it is known neither has its place. */
+const FIRST: Plan = { broken: [], calls: ["Requests a minute", "Failed", "p95"].map((label) => ({ id: label, label })), facts: [] };
 /** All its requests since it went out, each figure with what it was. */
 const callsOf = (page: ReleasePage): Figure[] => (allCallsOf(page) ?? []).map(({ id, before, after }) => ({ id, label: id, value: after || "None", note: before && `was ${before}` }));
 const planOf = (page: ReleasePage): Plan => ({ broken: page.broke.slice(0, MOST).map((one) => brokenPlan(one, true)), calls: toCome(callsOf(page)), facts: factsOf(page).map(([name]) => name) });
@@ -107,7 +108,7 @@ function Beside({ row: release, page, plan }: { row: ReleaseRow | undefined; pag
         {plan.calls.length > 0 && (page ? <Figures label="All requests" figures={callsOf(page)} /> : <Figures label="All requests" waiting figures={plan.calls} />)}
       </Block>
       {plan.broken.map((each, nth) => <Broken key={nth} nth={nth} one={page?.broke[nth]} plan={each} now={page?.now ?? false} short />)}
-      <MadeBy page={page} waiting={plan.facts} />
+      {(page || plan.facts.length > 0) && <MadeBy page={page} waiting={plan.facts} />}
     </>
   );
 }
