@@ -13,6 +13,8 @@
 :is([role="gridcell"], h2, [data-line]) :is(.whole, .start, .end) { display: inline-block; vertical-align: top; white-space: pre; }
 :is([role="gridcell"], h2, [data-line]) .whole { max-width: calc(100% - var(--lead, 0px)); overflow: hidden; }
 :is([role="gridcell"], h2, [data-line]) .start { max-width: calc(100% - var(--end, var(--tail)) + 1px); overflow: hidden; text-overflow: ellipsis; }
+/* In mono it is cut after a whole letter, or what is left of one would read as a space before the end. */
+:is([role="gridcell"], h2, [data-line]) [data-name] > .start { max-width: calc(round(down, 100% - var(--end) + 1px, 1ch + var(--k-track-code)) + 0.5px); }
 :is([role="gridcell"], h2, [data-line]) .end { width: var(--end, var(--tail)); }
 /* A line of a language is cut where the row ends. */
 :is([role="gridcell"], h2, [data-line]) .line { display: inline-block; max-width: calc(100% - var(--lead, 0px)); overflow: hidden; vertical-align: top; text-overflow: ellipsis; white-space: pre; }
