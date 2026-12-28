@@ -24,7 +24,8 @@
 /* 14 px from the rows above to its words, whichever place is open: with its pages the menu still has room in a window of 900 px. */
 .title { display: flex; align-items: flex-end; justify-content: space-between; box-sizing: border-box; height: 36px; padding: 0 4px var(--k-in) 12px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); line-height: var(--k-lead-caption); white-space: nowrap; }
 .title > span { overflow: hidden; text-overflow: ellipsis; }
-.title > button { height: var(--k-lead); padding: 0 8px; }
+/* Its words stand on the line of the name. */
+.title > button { height: var(--k-lead); margin-bottom: -2px; padding: 0 8px; }
 
 .row, .page { display: flex; align-items: center; box-sizing: border-box; padding: 0 12px; border-radius: var(--k-radius-control); color: var(--k-text-2); font-weight: var(--k-weight-strong); text-decoration: none; white-space: nowrap; }
 .row { gap: 12px; height: var(--k-row-nav); }

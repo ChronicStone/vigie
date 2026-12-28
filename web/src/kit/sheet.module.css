@@ -12,8 +12,8 @@
 .sheet[data-beside] > * { display: flex; flex: 999 1 660px; flex-direction: column; }
 .sheet[data-beside] > * + * { flex: 1 1 var(--k-column); }
 /* A long list beside does not make a tall empty block of a short one. */
-.sheet[data-beside] > .parts > :last-child { flex: 1 0 auto; max-height: calc-size(max-content, size + 2 * var(--k-row-thing)); }
-.sheet[data-beside] > * + .parts > :last-child { max-height: calc-size(max-content, size + 48px); }
+.sheet[data-beside] > .parts > :last-child, .sheet[data-beside] > .parts > :last-child > .block { flex: 1 0 auto; max-height: calc-size(max-content, size + 2 * var(--k-row-thing)); }
+.sheet[data-beside] > * + .parts > :last-child, .sheet[data-beside] > * + .parts > :last-child > .block { max-height: calc-size(max-content, size + 48px); }
 
 /* ---- Block ---- */
 /* Everything in it goes to its edges, so it is what cuts the corners. */
@@ -246,12 +246,13 @@
   .block[data-first] { order: -1; }
   /* On a phone they are one list, and what needs a person is first. */
   .sheet[data-beside] > .parts { display: contents; }
-  .sheet[data-beside] > .parts > :nth-child(n) { flex: 1 0 100%; box-sizing: border-box; width: 100%; max-height: none; }
+  .sheet[data-beside] > .parts:nth-child(n) .block { flex: 1 0 100%; box-sizing: border-box; width: 100%; max-height: none; }
   /* What does not fit beside the name goes under it. */
   .head:has(> .actions):not(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child)) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
   .head h2 { flex-shrink: 1; max-width: calc(100% - 28px); }
   .head:has(> .actions) { row-gap: 0; }
-  .head:has(> .actions) > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
+  .head:has(> .actions) > h2, .block[data-under] > .head > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
+  .block[data-under] > .head { flex-wrap: wrap; height: auto; padding-block: 4px; }
   .block[data-under] > .head > h2 { flex: 1 1 0; }
   .block[data-under] > .head > .meta { order: 1; flex: 1 0 100%; height: calc(var(--k-lead) + 8px); padding: 0 8px 8px 24px; }
   /* Tabs slide under the finger instead, and a search has the line under them. */

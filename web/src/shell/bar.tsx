@@ -243,7 +243,7 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
     <span key="read in" className={css.own}><EnvironmentHere /><Tools tools={alone ? NONE : tools} services={services} merged={menus > 0} /></span>,
   ];
   return (
-    <header ref={bar} className={css.bar} data-short={short ? "" : undefined} data-folds={folds ? "" : undefined} data-tabs={tabs ? "" : undefined} data-list={at && !at.one ? "" : undefined}>
+    <header ref={bar} className={css.bar} data-short={short ? "" : undefined} data-folds={folds ? "" : undefined} data-tabs={tabs ? "" : undefined} data-list={at && !at.one && !(at.place === SETTINGS && name !== "") ? "" : undefined}>
       <span className={css.menu}><IconButton kind="quiet" icon="menu" label="Menu" onClick={onMenu} /></span>
       <Title at={at} />
       {tabs && <Pages key={tabs.to} place={tabs} view={at?.view} />}

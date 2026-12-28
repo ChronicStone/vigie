@@ -1,4 +1,4 @@
-.things { position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.things { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .thing { --mark: var(--k-blue); --chip: var(--k-blue-tag); position: relative; display: grid; grid-template-columns: var(--wide, 36px) var(--lanes, minmax(0, 1fr)) auto; align-items: center; gap: var(--k-lane); box-sizing: border-box; min-height: var(--tall, var(--k-row-thing)); padding: 0 var(--k-edge); color: var(--k-text-2); }
 .thing + .thing::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--k-hair); }
 /* One thing to answer has the room of a block. */
@@ -63,13 +63,14 @@
 
 .setting { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--k-row-setting); padding: 0 var(--k-beside) 0 var(--k-edge); }
 .setting[data-snug] { min-height: var(--k-row-set); }
+.setting[data-tall] { min-height: var(--k-row-thing); }
 .setting + .setting { border-top: 1px solid var(--k-hair); }
 .setting > :first-child { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .setting[data-quiet] > :first-child { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
 .setting > small { flex: 1; min-width: 0; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-body); text-overflow: ellipsis; white-space: nowrap; }
 .value { flex: none; }
-.value > :has(> [role="combobox"]), .value [role="combobox"] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }
-.value [role="combobox"] { justify-content: space-between; background: var(--k-press-filled); }
+.value > :has(> [role="combobox"]), .value [aria-haspopup] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }
+.value [aria-haspopup] { justify-content: space-between; background: var(--k-press-filled); }
 
 .nothing { display: grid; align-content: center; justify-items: center; gap: 16px; min-height: 219px; padding: 16px var(--k-edge); text-align: center; }
 .nothing > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); }
