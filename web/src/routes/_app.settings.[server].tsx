@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
 import { Answer, Button, ButtonLink, Card, Chart, ChartGroup, Hole, Ident, Meter, Opens, CardPart, Cards, Rows, Total, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
@@ -30,7 +30,13 @@ const planOf = ({ store, room, backup, broken, waiting, refused, lastEventAt }: 
 });
 function Page({ data }: { data?: Server }) {
   const { toFix, isBackedUp, ...plan } = usePlan("server", data && planOf(data), FIRST);
-  return <Cards>{toFix.length > 0 && (data ? <ToFix data={data} /> : <CardPart title="To fix"><Card>{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></CardPart>)}<Events data={data} {...plan} />{plan.refused && <Refused rows={data?.refused} />}<Room data={data} /><Running data={data} />{isBackedUp && <Backup data={data} />}</Cards>;
+  // The first time, nothing says before the answer that something is to fix: what stands under it comes there, and is not pushed down.
+  return (
+    <Cards>
+      {toFix.length > 0 && (data ? <ToFix data={data} /> : <CardPart title="To fix"><Card>{toFix.map((isSaid, nth) => <Opens key={nth} name={<Hole w={96} />} side={isSaid ? <Hole w={130} /> : undefined} state={<Hole w={72} />} />)}</Card></CardPart>)}
+      <Fragment key={String(toFix.length > 0)}><Events data={data} {...plan} />{plan.refused && <Refused rows={data?.refused} />}<Room data={data} /><Running data={data} />{isBackedUp && <Backup data={data} />}</Fragment>
+    </Cards>
+  );
 }
 
 const PLACES: Record<Server["broken"]["secrets"][number]["kind"], { side: string; to: string }> = {
