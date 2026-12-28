@@ -1,44 +1,43 @@
-import type { ProviderBoard } from "@server/api/providers.ts";
-import { useOpen } from "@web/lib/go.tsx";
-import { at, count, length, rate } from "@web/lib/say.ts";
-import { type Subject } from "@web/lib/subject.ts";
-import { Block, Chart, columnsOf, Hole, Measure, Name, Table, Tag, type ChartSeries, type Columns } from "../kit/index.ts";
+import type { ProviderPage } from "@server/api/providers.ts";
+import { Go } from "@web/lib/go.tsx";
+import { at, count, length } from "@web/lib/say.ts";
+import { type Subject, toOf } from "@web/lib/subject.ts";
+import { Block, ButtonLink, Hole, Line, Lines, Measure, Meter, Name, Pad, Squares, Tag } from "../kit/index.ts";
+import { askerOf } from "./statement.tsx";
 
 export const providerOf = (host: string) => ({ is: "provider", name: host }) satisfies Subject;
-type Trouble = NonNullable<ProviderBoard["providers"][number]["trouble"]>;
+type Trouble = NonNullable<ProviderPage["trouble"]>;
 
 /** One call in six that fails is not a provider that is down. */
 const isDown = ({ asked, refused }: Trouble) => refused * 2 >= asked;
 /** It said no, or it did not answer: two troubles, two words. */
 export const TroubleTag = ({ trouble }: { trouble: Trouble | null }) => (trouble ? <Tag tone="bad">{`${trouble.status !== 0 && trouble.status < 500 ? "Refuses" : isDown(trouble) ? "Down" : "Failing"} since ${at(trouble.since)}`}</Tag> : null);
 
-/** The header speaks of the whole period, as the figure under it does. */
-const mean = (values: readonly number[]) => values.reduce((sum, n) => sum + n, 0) / Math.max(1, values.length);
-type AskedOf = { start: number; step: number; asked: readonly number[]; refused: readonly number[]; trouble: Trouble | null };
-export function Asked({ of, isFailing, height }: { of: AskedOf | undefined; /** Two lines to come, not one. */ isFailing: boolean; height: number }) {
-  const drawn = { title: "Calls a minute", kind: "bars", height } as const;
-  const series = (asked: readonly number[], refused: readonly number[], both: boolean): ChartSeries[] => [{ id: "asked", label: "Asked", tone: 1, values: asked, whole: mean(asked) }, ...(both ? [{ id: "refused", label: "Failed", tone: "bad" as const, values: refused, whole: mean(refused) }] : [])];
-  if (!of) return <Chart waiting {...drawn} series={series([], [], isFailing)} />;
-  return <Chart {...drawn} combine="mean" start={of.start} step={of.step} format={rate} limit={of.trouble?.allowed ? { value: of.trouble.allowed, label: "" } : undefined} series={series(of.asked, of.refused, isRefused(of.refused))} />;
-}
-export const isRefused = (refused: readonly number[]) => refused.some((n) => n > 0);
+/** One square for each that waits, as many in a row as the narrowest place of the block has room for. More than four rows say nothing more: the figure does. */
+const [ROW, ROWS] = [28, 4];
+const rowsOf = (many: number) => Array.from({ length: Math.min(ROWS, Math.ceil(many / ROW)) }, (_, i) => Math.min(ROW, many - i * ROW));
 
-type Held = { id: string; noun: string; waiting: number; oldest: number };
 const jobOf = (id: string) => ({ is: "job", name: id }) satisfies Subject;
-const held = columnsOf<Held>();
-const HELD: Columns<Held> = [
-  held.accessor("id", { header: "Job", enableSorting: false, cell: (cell) => <Name of={jobOf(cell.getValue())} plain bare />, meta: { width: "minmax(140px, 1fr)" } }),
-  held.accessor("waiting", { header: "Waiting", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "80px", align: "end" } }),
-];
-/** What cannot leave because of it. */
-export function WaitingFor({ name, queues, span }: { name?: string; /** Left out while they are on their way, and the name with them. */ queues?: readonly Held[]; span: 6 | 12 }) {
-  const open = useOpen();
+type Held = ProviderPage["waiting"][number];
+/** What cannot leave because of it: the longest queue, one square for each that waits, then the others. */
+export function WaitingFor({ queues }: { /** Left out while they are on their way. */ queues?: readonly Held[] }) {
   const [first, ...others] = queues ?? [];
-  const noun = others.every((queue) => queue.noun === first?.noun) ? first?.noun : "";
   return (
-    <Block span={span} kind="queue" title={name === undefined ? <Hole w={148} /> : `Waiting for ${name}`}>
-      {queues ? <Measure value={count(queues.reduce((sum, { waiting }) => sum + waiting, 0))} label={noun || "jobs"} aside={`oldest ${length(Math.max(...queues.map(({ oldest }) => oldest)))}`} /> : <Measure />}
-      <Table label="Queues that wait" fit bare columns={HELD} rows={queues && [...queues]} rowId={({ id }) => id} onOpen={(id) => open(jobOf(id))} empty="" />
+    <Block kind="queue" title="Waiting for it" actions={first ? <ButtonLink render={<Go {...toOf(jobOf(first.id))} />}>Open queue</ButtonLink> : <Hole w={96} as="control" />}>
+      <Pad>{first ? <Name of={jobOf(first.id)} bare /> : <p><Hole w={120} /></p>}</Pad>
+      {first ? <Measure value={count(first.waiting)} bad label={first.noun || "jobs"} aside={`oldest ${length(first.oldest)}`} /> : <Measure />}
+      <Pad>{first ? rowsOf(first.waiting).map((many, i) => <div key={i}><Squares of={Array.from({ length: many }, () => "bad")} says={`${count(many)} of ${count(first.waiting)} wait`} /></div>) : <p><Hole w="60%" /></p>}</Pad>
+      {others.length > 0 && <Lines label="Other queues that wait">{others.map(({ id, waiting }) => <Line key={id} name={<Name of={jobOf(id)} plain bare />} figure={count(waiting)} to={jobOf(id)} />)}</Lines>}
+    </Block>
+  );
+}
+
+/** Who calls it, the most first: where nothing waits for it. */
+export function CalledBy({ of }: { of: readonly ProviderPage["callers"][number][] | undefined }) {
+  const most = Math.max(1, ...(of ?? []).map(({ calls }) => calls));
+  return (
+    <Block kind="service" title="Called by">
+      <Lines label="Called by" waiting={!of}>{of?.slice(0, 4).map((one) => <Line key={one.entry} name={<Name of={askerOf(one)} plain bare />} state={<Meter value={one.calls} of={most} label={`${count(one.calls)} calls`} />} figure={count(one.calls)} to={askerOf(one)} />)}</Lines>
     </Block>
   );
 }

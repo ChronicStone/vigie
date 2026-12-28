@@ -109,9 +109,9 @@ describe.skipIf(!CH)("many rows", () => {
   }, 30_000);
 
   test("who calls a provider adds up to what it was asked, within a few in a hundred", async () => {
-    const { calls, callers, perMinute } = await providerPage({ ...day, host: "api.pay.example" });
+    const { calls, callers } = await providerPage({ ...day, host: "api.pay.example" });
     expect(calls).toBe(60_000);
-    const share = (entry: string) => callers.find((one) => one.entry === entry)!.perMinute / perMinute;
+    const share = (entry: string) => callers.find((one) => one.entry === entry)!.calls / calls;
     expect(share("GET /v1/pay")).toBeWithin(0.63, 0.7);
     expect(share("GET /v1/cart")).toBeWithin(0.3, 0.37);
   }, 30_000);
