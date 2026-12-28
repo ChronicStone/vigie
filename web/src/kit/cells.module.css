@@ -2,7 +2,8 @@
 .cells { display: block; flex: none; max-width: 100%; }
 .cells path, .map path { fill: var(--k-blue); }
 .cells [data-is="off"] { fill: var(--k-unlit); }
-.map [data-is="off"] { fill: var(--k-track); }
+:is(.map, .cells[data-month]) [data-is="off"] { fill: var(--k-track); }
+.cells [data-is="dim"] { fill: var(--k-blue-dim); }
 :is(.cells, .map) [data-is="bad"] { fill: var(--k-bad); }
 .map [data-is="refused"] { fill: var(--k-warn); }
 .map [data-is="top"] { fill: var(--k-lit); }

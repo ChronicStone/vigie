@@ -4,17 +4,17 @@ import { Hole, useArrival } from "./arrive.tsx";
 import { block } from "./blocks.ts";
 import css from "./cells.module.css";
 
-/** One hour or one day of somebody. bad: something went wrong in it. */
-export interface CellOf { /** When it starts. */ at: number; is: "on" | "off" | "bad" }
-/** In a row of a list, was there anything: one cell for each day, or for each hour. `waiting`: how many are to come. */
-export function Cells({ cells, says, waiting = 0 }: { cells: readonly CellOf[]; /** The same in words, for who cannot see it and on hover. */ says: string; waiting?: undefined } | { waiting: number; cells?: undefined; says?: undefined }) {
+/** One hour or one day of somebody. bad: something went wrong in it. dim: there was something, and nothing came of it. */
+export interface CellOf { /** When it starts. */ at: number; is: "on" | "off" | "bad" | "dim" }
+/** In a row of a list, was there anything: one cell for each day, or for each hour. `month`: thirty days in a column of their own, under the dates of its head. `waiting`: how many are to come. */
+export function Cells({ cells, says, waiting = 0, month }: { month?: boolean } & ({ cells: readonly CellOf[]; /** The same in words, for who cannot see it and on hover. */ says: string; waiting?: undefined } | { waiting: number; cells?: undefined; says?: undefined })) {
   const many = cells?.length ?? waiting;
-  const [wide, apart] = many > 12 ? [4, 6] : [8, 11];
+  const [wide, apart] = month ? [11, 13] : many > 12 ? [4, 6] : [8, 11];
   const drawn = (is: CellOf["is"]) => (cells ?? Array.from({ length: waiting }, () => ({ is: "off" }))).map((one, i) => (one.is === is ? block(i * apart, 0, wide, 13) : "")).join("");
   return (
-    <svg data-piece="cells" className={css.cells} width={many * apart - (apart - wide)} height={13} viewBox={`0 0 ${many * apart - (apart - wide)} 13`} preserveAspectRatio="none" role={says === undefined ? undefined : "img"} aria-label={says} aria-hidden={says === undefined || undefined}>
+    <svg data-piece="cells" data-month={month || undefined} className={css.cells} width={many * apart - (apart - wide)} height={13} viewBox={`0 0 ${many * apart - (apart - wide)} 13`} preserveAspectRatio="none" role={says === undefined ? undefined : "img"} aria-label={says} aria-hidden={says === undefined || undefined}>
       {says && <title>{says}</title>}
-      {(["off", "on", "bad"] as const).map((is) => { const d = drawn(is); return d && <path key={is} data-is={is} d={d} />; })}
+      {(["off", "dim", "on", "bad"] as const).map((is) => { const d = drawn(is); return d && <path key={is} data-is={is} d={d} />; })}
     </svg>
   );
 }
