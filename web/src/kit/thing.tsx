@@ -128,7 +128,8 @@ export function LifeCells({ spent, tone, of = 24 }: { spent: number; /** first: 
 
 /** What ends, the first one first: its name, how much of its life is spent, and its day. In a quarter of the page, with room for five lines. */
 export function Endings({ label, rows, more, none }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly { id: string; name: string; /** null: it has no end. */ spent: number | null; ends: string }[] | undefined; /** "5 more". */ more?: ReactNode; /** Said when there is none: "No agent". */ none: string }) {
-  useLastTime(`ends ${label}`, rows?.length);
+  // The line under them counts too: how many more, or that there is none.
+  useLastTime(`ends ${label}`, rows && rows.length + (more || rows.length === 0 ? 1 : 0));
   return (
     <ul aria-label={label} aria-busy={!rows || undefined} className={css.endings}>
       {!rows && Array.from({ length: lastTime(`ends ${label}`) ?? 3 }, (_, i) => <li key={i} aria-hidden="true"><Hole w="70%" /><Hole w={96} as="bar" /><Hole w={36} /></li>)}
