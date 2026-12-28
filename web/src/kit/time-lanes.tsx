@@ -35,7 +35,8 @@ const HUE: Record<Lane["kind"], string> = { code: "code", database: "database", 
 const THIN = 1 / 100;
 /** How far from a bar a hand still takes it, in pixels. */
 const NEAR = 6;
-const FIRST = 3;
+/** Lanes that wait on a first visit: the code, its database, its cache and a provider. After it, as many as last time. */
+const FIRST = 4;
 
 /** What one call waited for, on one scale of time: a lane for each thing, however often it was asked, the longest first, and one for the code between. The longest call of all is white, and one that failed is in the red. A press opens its trace on that call. */
 export function TimeLanes(props: Props) {
