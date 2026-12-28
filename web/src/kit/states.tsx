@@ -125,7 +125,7 @@ export function StateBand({ tone, kind, detail, action, children }: { tone?: "ba
 export function InTrouble({ of: { away, says, working, retry, close }, title }: { of: Trouble; title?: ReactNode }) {
   const [said, more] = halvesOf(says);
   const alone = !away && !close && title;
-  return <StateBand tone="bad" detail={alone ? (said ?? "did not load") : more} action={<>{retry && <Button icon="retry" working={working} onClick={retry}>Try again</Button>}{close && <IconButton kind="quiet" icon="close" label="Close" onClick={close} />}</>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
+  return <StateBand tone="bad" detail={alone ? (said ?? "did not load") : more} action={<>{retry && <Button icon="retry" working={working} onClick={retry}><span className={css.again}>Try again</span></Button>}{close && <IconButton kind="quiet" icon="close" label="Close" onClick={close} />}</>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
 }
 
 /** Nothing to show, and that is fine. The words say what is absent: "No run failed". The action is the way to have some, if there is one. `behind`: the page to come, in its own pieces, each with `waiting`. It stands still under what is said. */
