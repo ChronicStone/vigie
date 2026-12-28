@@ -4,7 +4,7 @@ import { thingFileFn } from "@web/fns/processes.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
+import { toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
 import { linesOf, linesOfError, RunError, useRun, useRunHead } from "../jobs/run.tsx";
 import { LogsBlock, StepsBlock } from "../jobs/tries.tsx";

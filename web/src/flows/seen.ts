@@ -2,24 +2,32 @@ import type { ProcessNow, StepNow } from "@server/api/process-board.ts";
 import type { VisitFile, VisitFlow } from "@server/api/visits.ts";
 import * as say from "@web/lib/say.ts";
 import { came, codeOf, daysOf, endsOf, kindOfKey, stepsOf } from "@web/lib/reached.ts";
-import type { Figure, Kind, ReachedStep } from "../kit/index.ts";
+import type { Kind, ReachedStep } from "../kit/index.ts";
 
 /** A flow as it is drawn, whatever goes through it: orders that must all arrive, or visits of which many leave. */
 export type Seen = {
   id: string; title: string;
-  tag: { says: string; bad: boolean } | null;
-  /** Somebody or something is lost now. */
-  isBad: boolean;
+  /** Somebody or something is lost in it now, and how: "22 stuck". */
+  tag: string | null;
+  /** How many. */
+  lost: number;
   /** Something went through it in this period. */
   isLive: boolean;
-  /** Its figures in one line, for one where nothing is wrong. */
-  said: string[];
-  figures: Figure[];
+  /** Beside its name: how many, and what of them. */
+  said: { n: string; of: string }[];
   steps: ReachedStep[];
+  /** All its other steps begin where the first one ends. */
+  isFan: boolean;
   /** The first and the last day that its steps are drawn over. */
   ends?: readonly [string, string];
-  began: number; done: number;
+  /** Those that stand somewhere in it. */
+  underWay: number; done: number;
+  /** What one of them is called, for things: "order". */
+  one?: string;
 };
+/** What the wait of its page keeps of a flow. One of visits has a list of another kind. */
+export type FlowPlan = { title: string; tag: boolean; acts: number; one: string; visits: boolean; fan: boolean; steps: string[] };
+export const planOf = ({ title, tag, isFan, steps, one }: Seen, acts: number): FlowPlan => ({ title, tag: tag !== null, acts, one: one ?? "", visits: one === undefined, fan: isFan, steps: steps.map(({ label }) => label) });
 
 export const kindOf = ({ provider, on = "" }: { provider: boolean; on?: string }): Kind => (provider ? "provider" : on.includes(":") ? kindOfKey(on) : "queue");
 
@@ -28,21 +36,14 @@ export const isStuck = ({ blocker, waiting }: StepNow) => blocker !== null && wa
 const whyOf = ({ blocker, waiting, failedAt }: StepNow) => (blocker && waiting ? `${blocker.name}: ${blocker.why}` : failedAt ? `last failure ${say.at(failedAt)}` : undefined);
 
 export function ofThings(process: ProcessNow): Seen {
-  const { id, title, steps, failed, late, underWay, stuck, finished, usual, since, trend, began, noun, one, clock } = process;
-  const still = steps.filter(isStuck);
-  const isBad = still.length > 0;
-  const howMany = (n: number) => (one ? say.read(say.times(n, one, noun)) : { value: say.count(n) });
-  const figures: Figure[] = [
-    // When none of them moves, they are said once.
-    ...(stuck && stuck === underWay ? [] : [{ id: "underWay", label: "Under way", ...howMany(underWay), trend: trend?.underWay }]),
-    { id: "stuck", label: "Stuck", ...(stuck && stuck === underWay ? howMany(stuck) : { value: say.count(stuck) }), note: since ? `since ${say.at(since, "full")}` : undefined, tone: stuck ? "bad" : undefined, trend: trend?.stuck },
-    { id: "late", label: "Late", value: say.count(late), tone: late && since ? "bad" : undefined, trend: trend?.late },
-    { id: "finished", label: "Finished", value: say.count(finished), note: usual ? `${say.length(usual)} each` : undefined, trend: trend?.finished },
-  ];
+  const { id, title, one, steps, failed, late, underWay, stuck, finished, began, clock } = process;
   return {
-    id, title, isBad, isLive: underWay > 0 || began > 0, figures, began, done: finished,
-    tag: isBad ? { bad: true, says: `Stuck at ${still[1] ? say.times(still.length, "step") : still[0]!.label}` } : failed ? { bad: false, says: `${say.count(failed)} failed` } : late ? { bad: false, says: `${say.count(late)} late` } : null,
-    said: [`${say.count(underWay)} under way`, `${say.count(finished)} finished`],
+    id, title, one, isLive: underWay > 0 || began > 0, underWay, done: finished,
+    // One that gave up is said as its step says it, unless others are held as well.
+    tag: steps.some(isStuck) ? `${say.count(stuck)} stuck` : failed ? `${say.count(failed)} failed` : late ? `${say.count(late)} late` : null,
+    lost: failed || late,
+    said: [{ n: say.count(underWay), of: "under way" }, { n: say.count(finished), of: "finished" }],
+    isFan: steps.length > 2 && steps.every(({ stage }, i) => stage === Math.min(i, 1)),
     ends: steps[0]?.passed ? endsOf({ passed: steps[0].passed }, clock) : undefined,
     steps: steps.map((step): ReachedStep => {
       const { kind, label, through, waiting, failed: gone, on = kind, passed, usual, blocker } = step;
@@ -56,39 +57,20 @@ export function ofThings(process: ProcessNow): Seen {
   };
 }
 
-/** A week worked out for one day is no exact number. */
-const about = (n: number) => `usually ${say.count(n < 100 ? Math.round(n) : Number(n.toPrecision(3)))}`;
 const through = (began: number, done: number) => (began ? say.share(done / began) : "None");
-
-export function ofVisits(flow: VisitFlow): Seen {
-  const { id, title, began, done, follow, drop, clock } = flow;
+/** `usual`: what part of them comes to the end on the days before, when it is known. */
+export function ofVisits({ id, title, began, done, follow, drop, clock, steps }: VisitFlow, usual?: number | null): Seen {
+  const [n, of] = came(began, follow).split(" ");
   return {
-    id, title, began, done, isBad: drop !== null, isLive: began > 0,
-    tag: drop ? { bad: true, says: `Drop at ${drop}` } : null,
-    said: [came(began, follow), ...(began ? [`${through(began, done)} through`] : [])],
-    figures: [
-      { id: "through", label: "Through", value: through(began, done), tone: drop ? "bad" : undefined },
-      { id: "began", label: follow === "user" ? "People" : "Visits", value: say.count(began) },
-      { id: "done", label: flow.steps.at(-1)!.label, value: say.count(done) },
-    ],
-    ends: endsOf(flow.steps[0]!, clock),
-    steps: stepsOf(flow.steps.map((step, i) => ({ ...step, share: i && flow.steps[i - 1]!.reached ? step.reached / flow.steps[i - 1]!.reached : null, drop: step.label === drop })), clock, follow),
+    id, title, underWay: 0, done, isLive: began > 0, isFan: false,
+    tag: drop ? `Drop at ${drop}` : null, lost: 0,
+    said: [{ n: n!, of: of! }, { n: through(began, done), of: usual ? `through, usually ${say.share(usual)}` : "through" }],
+    ends: endsOf(steps[0]!, clock),
+    steps: stepsOf(steps.map((step, i) => ({ ...step, share: i && steps[i - 1]!.reached ? step.reached / steps[i - 1]!.reached : null, drop: step.label === drop })), clock, follow),
   };
 }
-
-/** The same with all that its own page knows: what is usual, and its curves. */
+/** The same with all that its own page knows. */
 export function ofVisitFile(file: VisitFile): Seen {
-  const { series, usual, began, done, took, steps, follow, clock } = file;
-  const drop = steps.find((step) => step.drop)?.label ?? null;
-  const tone = drop ? "bad" as const : undefined;
-  return {
-    ...ofVisits({ ...file, drop }),
-    figures: [
-      { id: "through", label: "Through", value: through(began, done), note: usual?.through ? `usually ${say.share(usual.through)}` : undefined, tone, trend: series.through },
-      { id: "began", label: follow === "user" ? "People" : "Visits", value: say.count(began), note: usual ? about(usual.began) : undefined, trend: series.began },
-      { id: "done", label: steps.at(-1)!.label, value: say.count(done), note: usual ? about(usual.done) : undefined, trend: series.done },
-      { id: "took", label: "Half take less", ...(took === null ? { value: "None" } : say.read(say.length(took))), trend: series.took },
-    ],
-    steps: stepsOf(steps, clock, follow),
-  };
+  const { steps, clock, follow, usual } = file;
+  return { ...ofVisits({ ...file, drop: steps.find((step) => step.drop)?.label ?? null }, usual?.through), steps: stepsOf(steps, clock, follow) };
 }

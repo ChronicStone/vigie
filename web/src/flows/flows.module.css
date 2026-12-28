@@ -1,1 +1,6 @@
 .quiet { color: var(--k-text-2); }
+.lit { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.said { display: flex; gap: 16px; white-space: nowrap; }
+.said b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* On a phone the name of the flow comes first, and its own page says the rest. */
+@media (max-width: 600px) { .said { display: none; } }

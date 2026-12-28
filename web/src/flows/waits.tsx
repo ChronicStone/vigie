@@ -1,108 +1,92 @@
 import type { ProcessFile, StepFile, Waiting } from "@server/api/process-board.ts";
 import { useMemo } from "react";
-import { Go, useOpen } from "@web/lib/go.tsx";
 import { useBriefs } from "@web/lib/definitions.ts";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
-import { written } from "@web/lib/write.ts";
+import { spoken } from "@web/lib/spoken.ts";
+import { type Subject, toOf } from "@web/lib/subject.ts";
+import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, type GroupHead, Ident, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { RunButton, useMay } from "../shell/act.tsx";
 import { useTyped } from "../shell/typed.ts";
-import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, Hole, IconButton, Ident, Jam, Line, Lines, Measure, Menu, MenuItem, Pairs, Read, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
 import { subjectOf } from "./blocks.tsx";
-import css from "./flows.module.css";
-import { isStuck, kindOf } from "./seen.ts";
+import { isStuck } from "./seen.ts";
 
-/** One of them, where it stands. */
-type One = { key: string; name: string; customer: string; worth: string; step: string; label: string; says: string; bad: boolean; late: boolean; since: number; planned: boolean; subject: Subject };
-/** Which columns have something to say, so that none is empty. `worth`: what the project calls it. `name`: how many letters, so that it is not cut. */
-type Told = { name: number; customer: boolean; worth: string; says: boolean };
-const FIRST: Told = { name: 12, customer: true, worth: "", says: false };
+export type Which = "stuck" | "waiting" | "finished";
+/** One of them. `group`: why it is stuck, or the step where it waits. */
+type One = { key: string; name: string; customer: string; group: string; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
+/** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. */
+type Told = { name: number; customer: boolean; trace: boolean };
+const FIRST: Told = { name: 12, customer: true, trace: true };
 const longest = (all: readonly string[], most: number) => Math.min(most, Math.ceil(Math.max(0, ...all.map((one) => one.length)) / 4) * 4);
-
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-/** Why it failed is on its own page: a code in one row of fifty takes the room of the names. */
-const saysOf = ({ state, late }: Waiting) => (state === "failed" ? "Failed" : state === "held" ? "Blocked" : state === "scheduled" ? "Planned" : late ? "Late" : "");
-const row = columnsOf<One>();
-const columnsFor = (one: string, { name, customer, worth, says }: Told, now: number, narrow: boolean): Columns<One> => [
-  row.accessor("name", { header: one ? upper(one) : "Name", cell: ({ row: { original } }) => (narrow && original.bad ? <State tone="bad"><Ident>{original.name}</Ident></State> : <Ident>{original.name}</Ident>), meta: { width: `minmax(${name * 8 + 36}px, 0.4fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
-  ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.3fr)", phone: "under", waits: "name" } })] : []),
-  ...(worth ? [row.accessor("worth", { header: worth, enableSorting: false, meta: { width: "112px", align: "end", phone: "88px" } })] : []),
-  ...(says ? [row.accessor("says", { header: "State", cell: ({ row: { original } }) => original.says && <State tone={original.bad ? "bad" : "quiet"}>{original.says}</State>, meta: { width: "minmax(96px, 0.4fr)", phone: false } })] : []),
-  row.accessor("since", { header: "For", cell: ({ row: { original } }) => <span className={original.late ? undefined : css.quiet}><Read>{original.planned ? (original.since > now ? say.ahead(original.since, now) : "planned") : say.since(original.since, now)}</Read></span>, meta: { width: "124px", align: "end", phone: "108px" } }),
-];
-const stepOf = ({ label }: One) => label;
+/** "TEMPLATE_MISSING" as people say it. */
+const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? spoken(code) : code);
 
-/** Everyone who stands somewhere in the flow, step by step, or at one step of it, the longest first. While someone is looked for, those who are through as well. */
-export function WhoWaits({ flow, asked, file, at, one, noun, q, onClear }: { flow: string; asked: Asked<unknown>; file?: ProcessFile; at?: string; /** "order" */ one: string; /** "orders" */ noun: string; q: string; onClear: () => void }) {
-  const open = useOpen();
-  const narrow = useNarrow();
-  const [text, setText] = useTyped(q);
-  const what = one ? `Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : "Find one";
-  const { process, steps, finished = [], now = 0 } = file ?? {};
-  const waits = useMemo(() => steps?.filter(({ kind }) => !at || kind === at).flatMap((step) => step.waits.map((wait) => ({ wait, step }))), [steps, at]);
-  const things = useMemo(() => [...(waits ?? []).flatMap(({ wait }) => wait.thing ?? []), ...finished.flatMap(({ thing }) => thing ?? [])], [waits, finished]);
-  const { of } = useBriefs(things, true);
-  const worthOf = (thing: Waiting["thing"]) => (thing ? of(thing)?.facts?.find(({ kind, hidden }) => kind === "money" && !hidden) : undefined);
-  const about = ({ name, customer, thing }: Pick<Waiting, "name" | "customer" | "thing">) => {
-    const [brief, worth] = [thing && of(thing), worthOf(thing)];
-    const called = brief?.name ?? name;
-    // "Order 7821" under a column called Order.
-    return { name: one && called.toLowerCase().startsWith(`${one.toLowerCase()} `) ? called.slice(one.length + 1) : called, customer, worth: worth ? written(worth.value, worth) : "" };
-  };
-  const rows = waits && process && [
-    ...waits.map(({ wait, step }): One => ({ key: `${step.kind} ${wait.key}`, ...about(wait), step: step.kind, label: step.label, says: saysOf(wait), bad: wait.state === "failed" || wait.state === "held", late: wait.late, since: wait.since, planned: wait.state === "scheduled", subject: subjectOf(process.id, wait) })),
-    ...(at ? [] : finished.map((done): One => ({ key: `done ${done.key}`, ...about(done), step: "", label: "Finished", says: "", bad: false, late: false, since: done.at, planned: false, subject: subjectOf(process.id, done) }))),
-  ];
-  const told = usePlan(`who waits ${flow}${at ? " at a step" : ""}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), worth: worthOf(things.find((thing) => worthOf(thing)) ?? null)?.label ?? "", says: rows.some(({ says }) => says) } : undefined, FIRST);
-  const shape = JSON.stringify(told);
-  const columns = useMemo(() => columnsFor(one, JSON.parse(shape) as Told, now, narrow), [one, shape, now, narrow]);
-  const heads = useMemo(() => Object.fromEntries((steps ?? []).map((step) => [step.label, { tone: isStuck(step) ? "bad" as const : undefined, count: step.waiting + step.failed }])), [steps]);
-  return (
-    <Block list kind="file" title={noun ? upper(noun) : "Waiting"} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
-      <Table label="Who waits" of={asked} columns={columns} rows={rows} group={at ? undefined : stepOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: false }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{at ? "Nobody waits at this step" : "Nobody waits"}</Empty>} />
-    </Block>
-  );
+const SINCE = { stuck: "Last try", waiting: "Since", finished: "Finished" };
+const row = columnsOf<One>();
+const columnsFor = (which: Which, one: string, { name, customer, trace }: Told, now: number): Columns<One> => [
+  row.accessor("name", { header: one ? upper(one) : "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: `minmax(${name * 8 + 36}px, 0.8fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
+  ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.2fr)", phone: "under", waits: "name" } })] : []),
+  row.accessor("since", { header: SINCE[which], cell: (cell) => `${say.day(cell.getValue(), now)} ${say.clock(cell.getValue())}`, meta: { width: "minmax(130px, 0.8fr)", phone: "118px" } }),
+  ...(which === "stuck" ? [row.accessor((it) => it.took ?? -1, { id: "took", header: "Duration", cell: ({ row: { original: { took } } }) => (took === null ? "" : say.length(took)), meta: { width: "104px", align: "end", phone: false } })] : []),
+  ...(which === "waiting" ? [row.accessor((it) => now - it.since, { id: "for", header: "For", cell: ({ row: { original: { late, since } } }) => (late ? <State tone="warn">{say.since(since, now)}</State> : say.since(since, now)), meta: { width: "124px", align: "end", phone: false } })] : []),
+  ...(trace ? [row.accessor("trace", { header: "Trace", enableSorting: false, cell: ({ row: { original } }) => original.trace && <Ident>{original.trace.slice(0, 8)}</Ident>, meta: { width: "minmax(120px, 0.6fr)", align: "end", phone: false } })] : []),
+];
+const groupOf = ({ group }: One) => group;
+
+/** Who is in the way of a step, or what one that gave up died of. */
+const causeOf = ({ state, why }: Waiting, { blocker }: StepFile) => (state === "failed" ? worded(why) || "No reason given" : blocker ? `${blocker.name}: ${blocker.why}` : null);
+const jobOf = ({ on, kind }: StepFile) => (on ? (on.startsWith("job:") ? on.slice(4) : undefined) : kind);
+const holderOf = ({ blocker }: StepFile): Subject | undefined => blocker ? (blocker.kind === "worker" ? { is: "worker", name: blocker.name } : { is: "provider", name: blocker.host ?? blocker.name }) : undefined;
+
+/** What gets them on again: they are handed over to another worker, or else the way to who holds them. */
+function Unblock({ step }: { step: StepFile }) {
+  const [job, holder] = [jobOf(step), holderOf(step)];
+  const mayHand = useMay(["requeue"], step.blocker?.run && job ? { job, stands: "held" } : undefined)?.length === 1;
+  if (mayHand) return <RunButton id={step.blocker!.run!} about={step.label} verb="requeue" on={{ job: job!, stands: "held" }} kind="act">Hand over</RunButton>;
+  return holder && <ButtonLink kind="act" render={<Go {...toOf(holder)} />}>{holder.is === "worker" ? "Open worker" : "Open provider"}</ButtonLink>;
 }
 
-/** What a step says of itself in the rail, kept for its wait. */
-export type Around = { label: string; tag: boolean; jam: boolean; facts: string[]; acts: number; causes: number };
-const factsOf = ({ waiting, late, failed, through, limit }: StepFile): (readonly [string, string])[] => [
-  ...(late ? [["Late", `${say.count(late)} of ${say.count(waiting)}`] as const] : []),
-  ...(failed && waiting ? [["Failed", say.count(failed)] as const] : []),
-  ["Went through", say.count(through)],
-  ...(limit ? [["Allowed", say.length(limit)] as const] : []),
-];
-const isJob = ({ on, kind }: StepFile) => (on ? on.startsWith("job:") && on.slice(4) : kind);
-/** Who holds it, as a page that can be opened. */
-const holderOf = ({ blocker }: StepFile): Subject | undefined => (!blocker ? undefined : blocker.kind === "worker" ? { is: "worker", name: blocker.name } : { is: "provider", name: blocker.host ?? blocker.name });
-export const aroundOf = (step: StepFile): Around => ({ label: step.label, tag: isStuck(step), jam: isStuck(step), facts: factsOf(step).map(([name]) => name), acts: Number(Boolean(isJob(step))) + (isStuck(step) ? 1 + Number(step.blocker?.run !== undefined) : 0), causes: step.causes.length });
-/** Those a person should look at: the ones that do not move, or else the ones where some gave up. */
-export const loudOf = (steps: readonly StepFile[]) => { const stuck = steps.filter(isStuck); return stuck.length ? stuck : steps.filter(({ failed }) => failed > 0); };
-
-/** One step: who is in its way, how many it holds, what those that gave up died of. */
-export function StepAround({ step, place, now }: { step?: StepFile; place: Around; now: number }) {
-  const job = step && isJob(step);
-  const [stuck, holder] = [step !== undefined && isStuck(step), step && holderOf(step)];
-  const { blocker } = step ?? {};
+/** Everyone in the flow, or at one step of it: those that are stuck by what holds them, those that wait by their step, and those that are through. */
+export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, one, q, onClear }: { flow: string; asked: Asked<unknown>; /** The question of those that are through. */ over: Asked<unknown>; file?: ProcessFile; done?: ProcessFile["finished"]; at?: string; which?: Which; onWhich: (which: Which) => void; /** "order" */ one: string; q: string; onClear: () => void }) {
   const open = useOpen();
-  const mayHand = useMay(["requeue"], stuck && blocker!.run && job ? { job, stands: "held" } : undefined)?.length === 1;
-  const opens = [...(stuck && holder ? [{ says: blocker!.kind === "worker" ? "Open worker" : "Open provider", of: holder }] : []), ...(job ? [{ says: "Open queue", of: { is: "job", name: job } as const }] : [])];
-  // One in the header, and the others in its menu.
-  const [first, ...others] = mayHand ? [undefined, ...opens] : opens;
+  const [text, setText] = useTyped(q);
+  const what = one ? `Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : "Find one";
+  const list = "In this flow";
+  const { process, steps, now = 0 } = file ?? {};
+  const step = steps?.find(({ kind }) => kind === at);
+  const waits = useMemo(() => (step ? [step] : steps)?.flatMap((step) => step.waits.map((wait) => ({ wait, step, cause: causeOf(wait, step) }))), [steps, step]);
+  const things = useMemo(() => [...(waits ?? []).flatMap(({ wait }) => wait.thing ?? []), ...(done ?? []).flatMap(({ thing }) => thing ?? [])], [waits, done]);
+  const { of } = useBriefs(things, true);
+  const nameOf = ({ name, thing }: Pick<Waiting, "name" | "thing">) => {
+    const called = (thing && of(thing)?.name) ?? name;
+    // "Order 7821" under a column called Order.
+    return one && called.toLowerCase().startsWith(`${one.toLowerCase()} `) ? called.slice(one.length + 1) : called;
+  };
+  const [stuck, waiting] = [waits?.filter(({ cause }) => cause !== null) ?? [], waits?.filter(({ cause }) => cause === null) ?? []];
+  // One that is at two steps is one.
+  const here = step ? step.waiting + step.failed : (process?.underWay ?? 0);
+  const lost = step ? step.failed + (isStuck(step) ? step.waiting : 0) : (process?.stuck ?? 0);
+  const counts = q ? { stuck: stuck.length, waiting: waiting.length, finished: done?.length ?? 0 } : { stuck: lost, waiting: here - lost, finished: step?.through ?? process?.finished ?? 0 };
+  const shown = which ?? (["stuck", "waiting", "finished"] as const).find((tab) => counts[tab] > 0) ?? "stuck";
+  const rows = !process ? undefined : shown === "finished"
+    ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
+    : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
+  const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
+  const shape = JSON.stringify(told);
+  const columns = useMemo(() => columnsFor(shown, one, JSON.parse(shape) as Told, now), [shown, one, shape, now]);
+  const heads: Record<string, GroupHead> = shown === "stuck"
+    ? Object.fromEntries([...Map.groupBy(stuck, ({ cause }) => cause!)].map(([cause, those]) => {
+      const { step: held, wait } = those[0]!;
+      const issue = wait.state === "failed" && wait.last?.issue;
+      return [cause, { tone: "bad", count: those.length, act: wait.state !== "failed" ? <Unblock step={held} /> : issue ? <ButtonLink kind="act" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink> : undefined }];
+    }))
+    : Object.fromEntries((steps ?? []).map((step) => [step.label, { tone: step.late ? "warn" : "new", count: step.waiting, note: step.limit ? `${say.length(step.limit)} allowed` : undefined }]));
+  const tabs = [{ value: "stuck", label: "Stuck", count: counts.stuck, isBad: counts.stuck > 0 }, { value: "waiting", label: "Waiting", count: counts.waiting }, { value: "finished", label: "Finished", count: counts.finished }] as const;
+  const NONE = { stuck: "Nothing is stuck", waiting: "Nothing waits", finished: "None in this period" };
   return (
-    <Block
-      kind={step ? kindOf(step) : "queue"}
-      tone={stuck ? "bad" : undefined}
-      title={place.label || <Hole w={72} />}
-      tag={stuck ? <Tag>{`Stuck ${say.since(blocker!.since, now)}`}</Tag> : !step && place.tag && <Hole w={104} as="tag" />}
-      actions={!step ? place.acts > 0 && <Hole w={96} as="control" /> : mayHand ? <RunButton id={blocker!.run!} about={step.label} verb="requeue" on={{ job: job as string, stands: "held" }} kind="primary">Hand over</RunButton> : first && <ButtonLink render={<Go {...toOf(first.of)} />}>{first.says}</ButtonLink>}
-      more={others.length > 0 && <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${place.label}`} />}>{others.map(({ says, of }) => <MenuItem key={says} onSelect={() => open(of)}>{says}</MenuItem>)}</Menu>}
-    >
-      {place.jam ? stuck ? <Jam waiting={step!.waits.some(({ state }) => state === "held") ? step!.waiting - 1 : step!.waiting} kind={blocker!.kind} name={blocker!.name} why={blocker!.why} opens={whoIs(blocker!)} /> : <Jam /> : null}
-      <Measure value={step && say.count(step.waiting || step.failed)} label={step && !step.waiting && step.failed ? "failed here" : stuck ? "stuck" : "waiting"} aside={stuck && step!.oldest ? `oldest ${say.since(0, step!.oldest)}` : undefined} />
-      {step ? <Pairs rows={factsOf(step)} /> : <Pairs waiting={place.facts} />}
-      {place.causes > 0 && <Lines label="What they died of" waiting={step ? false : place.causes}>{step?.causes.map(({ why, count }, nth) => <Line key={why} nth={nth} name={why ? <Ident>{why}</Ident> : "No reason given"} figure={say.count(count)} />)}</Lines>}
+    <Block list title={list} meta={step && `at ${step.label}`} tabs={<Tabs label={list} waiting={!file} tabs={tabs} value={shown} onChange={onWhich} />} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
+      <Table key={shown} label={list} of={shown === "finished" ? over : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
     </Block>
   );
 }

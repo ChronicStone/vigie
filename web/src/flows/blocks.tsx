@@ -1,54 +1,59 @@
 import type { ThingId } from "@server/api/process-board.ts";
-import { Go, useGo, useOpen } from "@web/lib/go.tsx";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, ButtonLink, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, Ident, MiniBars, Name, Reached, State, Table, Tag } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
+import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, Reached, type Span, State, Table, Tag } from "../kit/index.ts";
 import css from "./flows.module.css";
 import type { Seen } from "./seen.ts";
 
-/** What the wait of a flow keeps of it: its names, and how loud it was. */
-export type Place = { title: string; isBad: boolean; figures: FigureToCome[]; steps: string[] };
-export const toCome = (figures: readonly Figure[]) => figures.map(({ id, label, trend }): FigureToCome => ({ id, label, ...(trend && { trend: true }) }));
-export const placeOf = ({ title, isBad, figures, steps }: Seen): Place => ({ title, isBad, figures: isBad ? toCome(figures) : [], steps: steps.map(({ label }) => label) });
-export const CALM: Place = { title: "", isBad: false, figures: [], steps: ["", "", ""] };
-export const LOUD: Place = { title: "", isBad: true, figures: ["Under way", "Stuck", "Late", "Finished"].map((label) => ({ id: label, label, trend: true })), steps: ["", "", "", "", ""] };
+/** What the wait of a flow keeps of it. `lost`: how many are named under its steps, as `called`. */
+export type Place = { title: string; isBad: boolean; steps: string[]; lost: number; called: string };
+export const placeOf = ({ title, tag, steps }: Seen, lost: readonly Found[] = []): Place => ({ title, isBad: tag !== null, steps: steps.map(({ label }) => label), lost: lost.length, called: lost.some(({ failed }) => failed) ? "Failed" : "Late" });
+export const FIRST: Place = { title: "", isBad: true, steps: ["", "", "", "", ""], lost: 0, called: "" };
 
-const names = (steps: readonly string[]) => (steps.every(Boolean) ? steps : steps.length);
-/** One flow in the list. The same drawing for all of them: tall under its figures when something is wrong, low with one line when nothing is. */
-export function FlowBlock({ flow, place, half }: { flow?: Seen; place: Place; /** Another one stands beside it. */ half: boolean }) {
-  const go = useGo();
-  const { isBad } = place;
-  const narrow = useNarrow();
-  const link = flow && toOf({ is: "flow", id: flow.id });
+export const namesOf = (steps: readonly string[]) => (steps.every(Boolean) ? steps : steps.length);
+export const Said = ({ of }: { of?: Seen["said"] }) => <span className={css.said}>{of ? of.map(({ n, of: what }) => <span key={what}><b>{n}</b> {what}</span>) : <><Hole w={88} /><Hole w={88} /></>}</span>;
+
+/** One flow, in full: at each step how many came day by day, and who stands there. */
+export function FlowBlock({ flow, place }: { flow?: Seen; place: Place }) {
   return (
-    <Block
-      span={half ? 6 : undefined}
-      kind="steps"
-      tone={flow && isBad ? "bad" : undefined}
-      title={flow?.title ?? (place.title || <Hole w={120} />)}
-      tag={isBad && (flow?.tag ? <Tag>{flow.tag.says}</Tag> : <Hole w={96} as="tag" />)}
-      link={link && <Go {...link} />}
-      meta={isBad ? undefined : (flow ? (narrow ? flow.said[0] : flow.said.join(", ")) : <Hole w={narrow ? 72 : 140} />)}
-      actions={link && isBad && <ButtonLink render={<Go {...link} />}>Open</ButtonLink>}
-    >
-      {isBad && (flow ? <Figures label={flow.title} figures={flow.figures} /> : <Figures waiting label={place.title} figures={place.figures} />)}
-      <Reached label={`Steps of ${place.title}`} as={half ? "rows" : "lanes"} high={isBad || half ? undefined : 12} ends={flow?.ends} steps={flow?.steps} waiting={names(place.steps)} onPick={link && ((step) => go(link.to, { at: step }))} />
+    <Block kind="steps" tone={flow?.tag ? "bad" : undefined} title={flow?.title ?? (place.title || <Hole w={120} />)} tag={flow ? flow.tag && <Tag>{flow.tag}</Tag> : place.isBad && <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens actions={<Said of={flow?.said} />}>
+      <Reached label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={namesOf(place.steps)} />
     </Block>
   );
 }
 
-const row = columnsOf<Seen>();
-const COLUMNS: Columns<Seen> = [
-  row.accessor("title", { header: "Flow", cell: ({ row: { original } }) => <Name of={{ is: "flow", id: original.id, name: original.title }} plain />, meta: { width: "minmax(180px, 1fr)", waits: "name" } }),
-  row.accessor((one) => one.steps.length, { id: "steps", header: "Steps", enableSorting: false, cell: ({ row: { original } }) => <MiniBars values={original.steps.map(({ reached }) => reached)} />, meta: { width: "120px", phone: false, waits: "bar" } }),
-  row.accessor("began", { header: "Began", cell: (cell) => say.count(cell.getValue()), meta: { width: "96px", align: "end", phone: "80px" } }),
-  row.accessor("done", { header: "Finished", cell: (cell) => say.count(cell.getValue()), meta: { width: "96px", align: "end", phone: "80px" } }),
-];
-/** Those nothing goes through now, when there are many. */
-export function QuietFlows({ flows }: { flows?: Seen[] }) {
+/** Another one where something is wrong: its steps one under the other, then the first of those that are lost in it. */
+export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Place; lost?: Found[]; now: number }) {
+  return (
+    <Block kind="steps" tone={flow ? "bad" : undefined} title={flow?.title ?? place.title} tag={flow ? <Tag>{flow.tag}</Tag> : <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens>
+      <Reached as="rows" label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={namesOf(place.steps)} />
+      {place.lost > 0 && <Lines label={place.called} headed={{ tone: "bad", count: flow?.lost }} waiting={lost ? false : place.lost}>{lost?.map((one, nth) => <Line key={one.key} nth={nth} name={<Ident>{one.name}</Ident>} note={one.customer} figure={say.since(one.at, now)} to={subjectOf(one.process, one)} />)}</Lines>}
+    </Block>
+  );
+}
+
+/** How many squares the highest day of all of them has. */
+const HIGH = 24;
+/** The flows where all is well, one row each: how many came to its end, day by day. */
+export function HealthyBlock({ flows, names, span }: { flows?: Seen[]; names: readonly string[]; span?: Span }) {
   const open = useOpen();
-  return <Block kind="steps" title="Quiet" meta={flows && say.count(flows.length)}><Table label="Quiet flows" fit columns={COLUMNS} rows={flows} rowId={({ id }) => id} onOpen={(id) => open({ is: "flow", id })} empty="None" /></Block>;
+  const rows = flows?.map(({ id, title, steps, done, underWay }) => { const last = steps.at(-1)!; return { ...last, id, label: title, reached: done || underWay, unit: done || !underWay ? "finished" : "under way", held: undefined, half: undefined }; });
+  return (
+    <Block span={span} kind="steps" title="Healthy" actions={<Count of={flows?.length} />}>
+      <Reached as="rows" label="Healthy" high={Math.max(5, Math.floor(HIGH / names.length))} ends={flows?.[0]?.ends} steps={rows} waiting={names} onPick={(id) => open({ is: "flow", id })} />
+    </Block>
+  );
+}
+
+const Count = ({ of }: { of?: number }) => <span>{of === undefined ? <Hole w={16} /> : <b className={css.lit}>{say.count(of)}</b>}</span>;
+/** Those nothing went through. */
+export function QuietBlock({ flows, names, span, over }: { flows?: Seen[]; names: readonly string[]; span?: Span; /** For how long: "7 days". */ over: string }) {
+  return (
+    <Block span={span} kind="steps" title="Quiet" meta={`nothing in ${over}`} actions={<Count of={flows?.length} />}>
+      <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} to={{ is: "flow", id }} />)}</Lines>
+    </Block>
+  );
 }
 
 /** Its own page when the project describes such things, or else its road in this flow. */
