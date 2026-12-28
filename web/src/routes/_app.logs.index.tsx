@@ -187,7 +187,7 @@ function LinesPage() {
               {chips.map((term) => <Chip key={term} of={saidOf(term).of} onRemove={() => step({ q: wordsOf(q).filter((word) => word !== term).join(" ") || undefined })}>{saidOf(term).value}</Chip>)}
             </Bar>}
             {view === "patterns"
-              ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
+              ? <Table key="patterns" label="Patterns" pair={narrow} of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
               : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={found} before={before} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dated ? undefined : dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
           </Block>
         </Narrowed>

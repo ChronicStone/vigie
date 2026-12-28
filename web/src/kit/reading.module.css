@@ -119,3 +119,5 @@
 [data-ink][data-ink="release-build"] { color: var(--release-build); }
 /* In a stack, the file is what one looks for. */
 .code [data-ink="code-file"] { font-weight: var(--k-weight-strong); }
+/* A shape is read by its first words. On a phone it has two lines, in a row made for two. */
+@media (max-width: 600px) { .shape { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: var(--k-lead); white-space: normal; overflow-wrap: anywhere; } }

@@ -125,5 +125,5 @@ export const Beside = ({ of, also, children }: { of: readonly (readonly [name: s
 const BLANK = /(<\w+>|\{\w+\})/;
 /** The shape of many lines: what changes from one to the next stands in orange, by its name. */
 export function LogShape({ children }: { children: string }) {
-  return <code className={css.inline} data-read="" title={children}>{readLog(children).flatMap((piece, i) => written(piece).split(BLANK).map((part, j) => part && <span key={`${i} ${j}`} data-ink={j % 2 ? "log-varies" : piece.ink}>{j % 2 ? (part === "<any>" ? "*" : part.slice(1, -1)) : part}</span>))}</code>;
+  return <code className={`${css.inline} ${css.shape}`} data-read="" title={children}>{readLog(children).flatMap((piece, i) => written(piece).split(BLANK).map((part, j) => part && <span key={`${i} ${j}`} data-ink={j % 2 ? "log-varies" : piece.ink}>{j % 2 ? (part === "<any>" ? "*" : part.slice(1, -1)) : part}</span>))}</code>;
 }
