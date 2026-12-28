@@ -62,12 +62,13 @@ export function VisitAbout({ of, asked }: { of?: VisitLine; asked: Asked }) {
     its.release !== "" && ["Release", factRead("release", its.release)] as const,
   ].filter((fact) => fact !== false);
   // Who came by a campaign has a line more.
-  const names = usePlan(isBad ? "visit facts, met an error" : "visit facts", facts?.map(([name]) => name), isBad ? ["From", "Browser", "System", "At", "Release"] : ["From", "Browser", "System", "Release"]);
+  const plan = usePlan(isBad ? "visit facts, met an error" : "visit facts", facts && { names: facts.map(([name]) => name), lines: fault ? Math.ceil(fault.says.length / 72) : 0 }, isBad ? { names: ["From", "Browser", "System", "At", "Release"], lines: 1 } : { names: ["From", "Browser", "System", "Release"], lines: 0 });
   if (asked.error) return null;
   return (
     <Block kind={isBad ? "issue" : "provider"} tone={isBad ? "bad" : undefined} title={isBad ? "Met an error" : "Came from"} actions={isBad && (its ? its.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: its.issue })} />}>Open issue</ButtonLink> : <Hole w={96} as="control" />)}>
       {fault && <div className={css.fault}><b>{fault.says}</b><Ident>{fault.page}</Ident></div>}
-      {facts ? <Pairs rows={facts} /> : <Pairs waiting={names} />}
+      {!its && plan.lines > 0 && <div className={css.fault} aria-hidden="true"><b>{Array.from({ length: plan.lines }, (_, i) => <div key={i}><Hole w={i ? "40%" : "80%"} /></div>)}</b><span><Hole w={96} /></span></div>}
+      {facts ? <Pairs rows={facts} /> : <Pairs waiting={plan.names} />}
     </Block>
   );
 }
