@@ -9,6 +9,12 @@
 .line[data-on], .line[data-on]:hover { background: var(--k-selected); }
 .line[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
+.case { position: relative; }
+.case [data-press]::after { content: ""; position: absolute; inset: 0; }
+@media (hover: hover) { .case:has([data-press]:hover) { background: var(--k-hover); } }
+.case [data-press]:focus-visible { outline: 0; }
+.case [data-press]:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
 .headed { position: sticky; top: 0; z-index: 1; margin: 0; }
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
 .under > p { margin: 0; padding: 4px var(--k-edge) 0; }

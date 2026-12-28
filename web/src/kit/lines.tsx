@@ -31,6 +31,9 @@ export function Lines({ label, headed, waiting = false, children }: { label: str
   );
 }
 
+/** One thing said in several lines, in a list: its link, marked `data-press`, lies under all of it. What is pressed in it besides stands over that link. `waiting`: nothing to press yet. */
+export const Case = ({ waiting, children }: { waiting?: boolean; children: ReactNode }) => <li className={css.case} data-wait={waiting ? "" : undefined} aria-hidden={waiting || undefined}>{children}</li>;
+
 export type LineProps = {
   name: ReactNode;
   /** After it, quiet. Where the line is narrow it goes under the name. */

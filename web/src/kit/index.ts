@@ -23,7 +23,7 @@ export { Icon, type IconName } from "./icon.tsx";
 export { Kbd } from "./kbd.tsx";
 export { Hours } from "./hours.tsx";
 export { Hidden, Kit, type Theme } from "./kit.tsx";
-export { Line, Lines, type LineProps } from "./lines.tsx";
+export { Case, Line, Lines, type LineProps } from "./lines.tsx";
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";
 export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
