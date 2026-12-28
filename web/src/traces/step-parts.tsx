@@ -3,7 +3,7 @@ import type { Step } from "@server/answers/trace-steps.ts";
 import type { TracePage } from "@server/api/trace-page.ts";
 import * as say from "@web/lib/say.ts";
 import { iconOf, tookOf } from "@web/lib/steps.ts";
-import { Among, Amount, asStep, Block, Button, Code, copyText, Hole, IconButton, Pairs, Read, Scrolls, Section, sqlLines, Tag } from "../kit/index.ts";
+import { Among, Amount, asStep, Block, Button, Code, copyText, Hole, IconButton, lettersOf, Pairs, Read, Scrolls, Section, sqlLines, Tag, Words } from "../kit/index.ts";
 import { among, causeOf } from "./reading.ts";
 import css from "./trace.module.css";
 
@@ -32,15 +32,18 @@ export function StepBlockToCome({ tag, closes, children }: { tag: boolean; close
 }
 
 /** Why it broke, in its own words, and what they say to do. */
-export function Cause({ step, trace }: { step: Step; trace: TracePage }) {
-  const isWhole = step.depth === 0 && trace.failed;
-  if (!isBroke(step) && !isWhole) return null;
+function whyOf(step: Step, trace: TracePage): string[] {
+  if (!isBroke(step) && !(step.depth === 0 && trace.failed)) return [];
   const said = causeOf(trace).map(([, words]) => words);
-  const own = step.why.replace(CODE, "").trim();
-  if (!said.length && !own) return null;
-  return <div className={css.cause}>{(said.length ? said : [own]).map((words) => <p key={words}>{words}</p>)}</div>;
+  return said.length ? said : [step.why.replace(CODE, "").trim()].filter(Boolean);
 }
-export const CauseToCome = ({ lines }: { lines: number }) => <div className={css.cause}>{Array.from({ length: lines }, (_, i) => <p key={i}><Hole w={i ? "72%" : "56%"} /></p>)}</div>;
+export function Cause({ step, trace }: { step: Step; trace: TracePage }) {
+  const said = whyOf(step, trace);
+  return said.length > 0 && <div className={css.cause}>{said.map((words) => <p key={words}>{words}</p>)}</div>;
+}
+/** What its wait keeps of it: the letters of each word. */
+export const causeToCome = (step: Step, trace: TracePage) => whyOf(step, trace).map(lettersOf);
+export const CauseToCome = ({ said }: { said: readonly number[][] }) => said.length > 0 && <div className={css.cause}>{said.map((letters, i) => <p key={i}><Words of={letters} wide={i ? 7.2 : 7.9} /></p>)}</div>;
 
 const CopyIt = ({ of }: { of: string }) => <IconButton kind="quiet" icon="copy" label="Copy" onClick={() => copyText(of)} />;
 /** More lines than that push what is under them out of sight. */

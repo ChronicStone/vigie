@@ -14,12 +14,12 @@ import { useScreen } from "../kit/slot.tsx";
 import { LogLines } from "../shell/log-lines.tsx";
 import { PairsToCome, RecordedPairs } from "../shell/recorded-fields.tsx";
 import { Proof, ProofToCome, shownOf, tokensOf, type Shown } from "./proof.tsx";
-import { atOnce, causeOf, diffOf } from "./reading.ts";
-import { Address, addressOf, AddressToCome, Cause, CauseToCome, Facts, factsOf, hasUsual, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual, UsualToCome } from "./step-parts.tsx";
+import { atOnce, diffOf } from "./reading.ts";
+import { Address, addressOf, AddressToCome, Cause, causeToCome, CauseToCome, Facts, factsOf, hasUsual, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual, UsualToCome } from "./step-parts.tsx";
 
 const LOGS = 12;
-type Plan = { tag: boolean; cause: number; sql: number; address: boolean; usual: boolean; proof: Shown; facts: string[]; tokens?: string[]; answer?: number; logs: number; fields: string[] };
-const FIRST: Plan = { tag: false, cause: 0, sql: 0, address: false, usual: true, proof: null, facts: ["Started", "Share of the trace"], logs: 0, fields: ["http.request.method", "url.full", "server.address"] };
+type Plan = { tag: boolean; cause: number[][]; sql: number; address: boolean; usual: boolean; proof: Shown; facts: string[]; tokens: string[]; answer: number; logs: number; fields: string[] };
+const FIRST: Plan = { tag: false, cause: [], sql: 0, address: false, usual: true, proof: null, facts: ["Started", "Share of the trace"], tokens: [], answer: 0, logs: 0, fields: ["http.request.method", "url.full", "server.address"] };
 const linkTo = (of: Subject, words: string) => <ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>{words}</ButtonLink>;
 
 /** A trace of a few steps has room under them for what it said and for the line of code that broke it: its page is full, and the step beside them does not say it again. */
@@ -43,8 +43,7 @@ export function StepRail({ trace, step, broken, onSelect, onClose }: { trace: Tr
   const go = useGo();
   // That of the whole of a short trace stands under its steps.
   const showsUsual = hasUsual(step) && !(root && isShort(trace) && !trace.failed);
-  const cause = isBroke(step) || (root && trace.failed) ? Math.max(isBroke(step) ? 1 : 0, causeOf(trace).length) : 0;
-  usePlan<Plan>("step beside", { tag: isBroke(step), cause, sql: sql ? sqlLines(sql).split("\n").length : 0, address: !sql && address !== undefined, usual: showsUsual, proof: shownOf(step, inside), facts: factsOf(step, trace).map(([name]) => name), tokens: tokens.map(([name]) => name), answer: answer ? pretty(answer).split("\n").length : 0, logs: logs.length, fields: fields.map(([name]) => name) }, FIRST);
+  usePlan<Plan>("step rail", { tag: isBroke(step), cause: causeToCome(step, trace), sql: sql ? sqlLines(sql).split("\n").length : 0, address: !sql && address !== undefined, usual: showsUsual, proof: shownOf(step, inside), facts: factsOf(step, trace).map(([name]) => name), tokens: tokens.map(([name]) => name), answer: answer ? pretty(answer).split("\n").length : 0, logs: logs.length, fields: fields.map(([name]) => name) }, FIRST);
   const query = step.hash !== "0" && step.statement ? linkTo({ is: "query", hash: step.hash }, "Open query") : undefined;
   const { main } = useScreen(
     root && trace.route ? { screen: "request", id: trace.id, name: [event?.attrs["route.name"], `${trace.method} ${trace.route}`, trace.route] } : { screen: "step", id: `${trace.id}:${step.id}` },
@@ -73,10 +72,10 @@ export function StepRail({ trace, step, broken, onSelect, onClose }: { trace: Tr
 
 /** The same parts as the step that was read last, before this one comes. */
 export function StepToCome() {
-  const { tag, cause, sql, address, usual, proof, facts, tokens = [], answer = 0, logs, fields } = usePlan<Plan>("step beside", undefined, FIRST);
+  const { tag, cause, sql, address, usual, proof, facts, tokens, answer, logs, fields } = usePlan<Plan>("step rail", undefined, FIRST);
   return (
     <StepBlockToCome tag={tag} closes>
-      {cause > 0 && <CauseToCome lines={cause} />}
+      <CauseToCome said={cause} />
       {sql > 0 ? <StatementToCome lines={sql} /> : address && <AddressToCome />}
       {usual && <UsualToCome />}
       <ProofToCome shown={proof} />

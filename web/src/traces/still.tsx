@@ -4,14 +4,14 @@ import { Block, Code, Hole, ObjectHeader, Section, Split, sqlLines, Tag, usePlan
 import { useSlim } from "../kit/media.ts";
 import { Lane, LaneToCome, rowsToCome, type RowToCome, type Zoom } from "./lane.tsx";
 import { Proof, ProofToCome, shownOf, type Shown } from "./proof.tsx";
-import { causeOf, mainStep, shownSteps } from "./reading.ts";
-import { Address, addressOf, Cause, CauseToCome, Facts, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual } from "./step-parts.tsx";
+import { mainStep, shownSteps } from "./reading.ts";
+import { Address, addressOf, Cause, causeToCome, CauseToCome, Facts, isBroke, Statement, StatementToCome, StepBlock, StepBlockToCome, Usual } from "./step-parts.tsx";
 import { shapeOf, Strip, StripToCome, type StripShape } from "./strip.tsx";
 
 type Step = TracePage["steps"][number];
 /** What the next wait must know of a copy to stand where it will. */
-type Plan = { job: boolean; tag: boolean; facts: number; strip: StripShape; rows: RowToCome[]; step: { tag: boolean; proof: Shown; cause: number; sql: number; fields: number } | null };
-const FIRST: Plan = { job: false, tag: false, facts: 220, strip: { facts: ["Duration", "Usual", "Started", "Release"], parts: 3 }, rows: [0, 1, 1, 2, 1].map((depth, i) => ({ depth, name: 18 + ((i * 7) % 12) })), step: { tag: false, proof: null, cause: 0, sql: 0, fields: 6 } };
+type Plan = { job: boolean; tag: boolean; facts: number; strip: StripShape; rows: RowToCome[]; step: { tag: boolean; proof: Shown; cause: number[][]; sql: number; fields: number } | null };
+const FIRST: Plan = { job: false, tag: false, facts: 220, strip: { facts: ["Duration", "Usual", "Started", "Release"], parts: 3 }, rows: [0, 1, 1, 2, 1].map((depth, i) => ({ depth, name: 18 + ((i * 7) % 12) })), step: { tag: false, proof: null, cause: [], sql: 0, fields: 6 } };
 
 const factsOf = (trace: TracePage) => [(trace.customer ?? trace.user)?.name, trace.service].filter(Boolean).join(", ");
 const insideOf = ({ steps }: TracePage, step: Step) => steps.filter(({ parent }) => parent === step.id);
@@ -21,13 +21,13 @@ const linesIn = (text: string) => (text ? text.split("\n").length : 0);
 function planOf(trace: TracePage, step: Step | undefined): Plan {
   return {
     job: Boolean(trace.job), tag: trace.failed, facts: Math.min(420, factsOf(trace).length * 7), strip: shapeOf(trace), rows: rowsToCome(trace.steps),
-    step: step ? { tag: isBroke(step), proof: shownOf(step, insideOf(trace, step)), cause: isBroke(step) || (step.depth === 0 && trace.failed) ? causeOf(trace).length : 0, sql: linesIn(sqlOf(step)), fields: linesIn(fieldsOf(step)) } : null,
+    step: step ? { tag: isBroke(step), proof: shownOf(step, insideOf(trace, step)), cause: causeToCome(step, trace), sql: linesIn(sqlOf(step)), fields: linesIn(fieldsOf(step)) } : null,
   };
 }
 
 /** A trace as it was: its steps and the one that matters beside them, without what asks the server for more. Without its content it waits. */
 export function StillTrace({ trace }: { trace: TracePage | undefined }) {
-  const plan = usePlan("shared trace", trace && planOf(trace, mainStep(trace.steps)), FIRST);
+  const plan = usePlan("copy of a trace", trace && planOf(trace, mainStep(trace.steps)), FIRST);
   return trace ? <There trace={trace} /> : <ToCome plan={plan} />;
 }
 
@@ -36,7 +36,7 @@ function ToCome({ plan: { job, tag, facts, strip, rows, step } }: { plan: Plan }
   const top = <ObjectHeader kind={job ? "queue" : "traces"} mono={!job} tag={tag && <Hole w={76} as="tag" />} facts={<StripToCome {...strip} />}><Hole w={facts} /></ObjectHeader>;
   const rail = step && !slim && (
     <StepBlockToCome tag={step.tag}>
-      {step.cause > 0 && <CauseToCome lines={step.cause} />}
+      <CauseToCome said={step.cause} />
       {step.sql > 0 && <StatementToCome lines={step.sql} />}
       <ProofToCome shown={step.proof} />
       {step.fields > 0 && <Section title="Fields"><Code lang="json" waiting={step.fields} /></Section>}
