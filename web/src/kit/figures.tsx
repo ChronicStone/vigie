@@ -82,5 +82,5 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
   return <div className={css.room}><div ref={row} data-piece="figures" className={css.figures} data-cards={cards || undefined} data-figures={figures.length} data-noted={noted || undefined} data-list={list || undefined} role={onChange && value !== null ? "tablist" : "group"} aria-label={label} style={last?.tall ? { minHeight: last.tall } : undefined} onKeyDown={onKeyDown}>{cells}</div></div>;
 }
 
-/** The names of the figures a page had, for the next time it waits. */
-export const toCome = (figures: readonly Figure[]): FigureToCome[] => figures.map(({ id, label, note, trend }) => ({ id, label, ...(note && { note: true as const }), ...(trend && { trend: true as const }) }));
+/** The names of the figures a page had and how wide each stood, for the next time it waits. */
+export const toCome = (figures: readonly Figure[]): FigureToCome[] => figures.map(({ id, label, as, beside, note, trend }) => ({ id, label, ...(as && { as }), ...(beside && { beside: true as const }), ...(note && { note: true as const }), ...(trend && { trend: true as const }) }));

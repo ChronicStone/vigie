@@ -1,5 +1,5 @@
 /* The names, one scale, and how long it all took. */
-.lanes { --names: clamp(140px, 24cqi, 236px); container-type: inline-size; min-width: 0; }
+.lanes { --names: clamp(172px, 26cqi, 236px); container-type: inline-size; min-width: 0; }
 .head, .lane { display: grid; grid-template-columns: var(--names) minmax(0, 1fr) 90px; align-items: center; }
 .head { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); }
 .about { display: flex; gap: var(--k-gap); min-width: 0; padding-left: var(--k-edge); overflow: hidden; color: var(--k-text); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -19,10 +19,11 @@
 @media (hover: hover) { .lane[data-press]:hover { background: var(--k-hover); } }
 .lane[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 .rest { display: flex; align-items: center; height: var(--k-row-head); border-top: 1px solid var(--k-hair); }
-.name { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; padding: 0 12px 0 var(--k-edge); overflow: hidden; white-space: nowrap; }
+/* Where they have no room for both, the count goes on a line that is not seen: the name is whole. */
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--k-gap); min-width: 0; height: var(--k-lead); padding: 0 12px 0 var(--k-edge); overflow: hidden; line-height: var(--k-lead); white-space: nowrap; }
 .name > svg { color: var(--hue); }
 .lane[data-kind="code"] .name > svg { color: var(--k-text-2); }
-.name b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-plain); text-overflow: ellipsis; }
+.name b { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 24px); overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-plain); text-overflow: ellipsis; }
 .name small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
 
 .track { position: relative; height: 24px; }
