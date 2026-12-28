@@ -13,7 +13,7 @@ import form from "../settings/form.module.css";
 import { ReadDialog } from "../settings/form.tsx";
 import { ChooseRepository, ConnectGithub, type Connected, type Github, LostApp, NamedCode, RepositoryDialog } from "../settings/github-dialogs.tsx";
 import { CardToCome, Choice } from "../settings/to-come.tsx";
-import { counted, date, inWords, when } from "../settings/words.ts";
+import { counted, date, inWords, seen, when } from "../settings/words.ts";
 
 const search = z.object({ /** What went wrong on the way back from GitHub. */ problem: z.string().max(300).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/settings/github")({ validateSearch: search, component: GithubPage });
@@ -104,8 +104,8 @@ function Repository({ of, onOpen }: { of?: Connected; onOpen?: () => void }) {
   const fact = (name: string, says: string | undefined) => <Value name={<span className={form.quiet}>{name}</span>}>{says === undefined ? <Hole w={96} /> : <span className={form.lit}>{says}</span>}</Value>;
   return (
     <Block kind="release" title="Repository" tone={of?.problem ? "bad" : undefined} tag={of?.problem && <Tag tone="bad">{`Shut out ${inWords(of.problem.at)}`}</Tag>} actions={of && <ButtonLink render={<a href={of.address} target="_blank" rel="noreferrer" />}>Open</ButtonLink>}>
-      <Card>
-        <Opens name={of?.repository} state={of && !of.problem && <State tone="good">Connected</State>} onOpen={onOpen} />
+      <Card size="fact">
+        <Opens name={of && <>{of.repository}</>} state={of && !of.problem && <State tone="good"><span className={form.lit}>Connected</span></State>} onOpen={onOpen} />
         {fact("Read by", of && (of.private ? "Who may open it" : "Anyone"))}
         {fact("Since", of && `${date(of.at)}, by ${of.by}`)}
       </Card>
@@ -115,7 +115,7 @@ function Repository({ of, onOpen }: { of?: Connected; onOpen?: () => void }) {
 
 function LastSaid({ last }: { last: Connected["last"] }) {
   return (
-    <Block kind="message" title="Last said" meta={last && `#${last.number}, ${inWords(last.at)}`} actions={last && <ButtonLink render={<a href={last.address} target="_blank" rel="noreferrer" />}>Open on GitHub</ButtonLink>}>
+    <Block kind="message" title="Last said" meta={last && `#${last.number}, ${seen(last.at)}`} actions={last && <ButtonLink render={<a href={last.address} target="_blank" rel="noreferrer" />}>Open on GitHub</ButtonLink>}>
       {!last ? <Empty>The next release is the first</Empty> : last.says ? <Pad><Comment>{last.says}</Comment></Pad> : <Empty>Only a check, no comment</Empty>}
     </Block>
   );

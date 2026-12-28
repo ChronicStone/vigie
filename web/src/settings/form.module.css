@@ -54,7 +54,6 @@
 .named { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
 .named b { color: var(--k-text); font-weight: var(--k-weight-strong); }
 .named > span { color: var(--k-muted); }
-.held { display: inline-grid; min-width: 18px; place-items: center; color: var(--k-blue); }
 /* What changed, a field at a time. */
 .change { display: grid; gap: 4px; }
 .change > code { color: var(--k-muted); font-family: var(--k-mono); font-size: var(--k-text-small); }
@@ -95,8 +94,11 @@
 @media (max-width: 600px) { .about { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
 .many { margin-right: 8px; color: var(--k-text); }
 .quiet { color: var(--k-muted); }
-.who { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .who > svg { flex: none; color: var(--k-muted); }
+.who[data-lit] > svg { color: var(--k-blue); }
+/* What it is now, and what is done to it. */
+.ends { display: inline-flex; align-items: center; gap: 12px; color: var(--k-text); }
 
 /* A few lines to paste, on the ground of what is read. */
 .shown > .code { display: block; padding: 0; overflow: hidden; }

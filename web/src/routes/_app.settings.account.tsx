@@ -5,7 +5,7 @@ import { NewCodes, SetSecondFactor } from "../access/second-factor.tsx";
 import { signIn } from "../access/sign-in.ts";
 import { changeMyNameFn, youPageFn } from "../fns/settings.ts";
 import { connectMyselfFn, endMyOtherSessionsFn, endMySessionFn } from "../fns/sign-in.ts";
-import { Answer, Block, Button, ButtonLink, Card, Dialog, Empty, Field, Head, Hole, Opens, Parts, PixelIcon, Rows, Segmented, Sheet, Value, usePlan, type Column, type Kind } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Card, Dialog, Empty, EmptyToCome, Field, Head, Hole, Opens, Parts, PixelIcon, Rows, Segmented, Sheet, Value, usePlan, type Column, type Kind } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { useDo } from "../settings/again.tsx";
 import { AgentDialog, mayOf, nameOf } from "../settings/agent-dialog.tsx";
@@ -51,9 +51,8 @@ function Who({ you, plan }: { you: You | undefined; plan: Plan }) {
   const close = () => { setName(null); save.reset(); };
   return (
     <>
-      <Head name={you?.name ?? known} under={!plan.signedIn ? "On this machine" : you ? you.email : <Hole w={184} />} actions={plan.signedIn && <Button onClick={() => you && setName(you.name)}>Rename</Button>}>
+      <Head name={you?.name ?? known} under={!plan.signedIn ? "On this machine" : you ? [you.email, ...new Set(you.roles.map((role) => role.name))].join(", ") : <Hole w={184} />} actions={plan.signedIn && <Button onClick={() => you && setName(you.name)}>Rename</Button>}>
         <Card>
-          {plan.signedIn && <Value name="Role">{you ? <b className={form.strong}>{[...new Set(you.roles.map((role) => role.name))].join(", ") || "None"}</b> : <Hole w={64} />}</Value>}
           <Value name="Theme"><Segmented label="Theme" options={THEMES} value={theme} onChange={setTheme} /></Value>
         </Card>
       </Head>
@@ -121,7 +120,7 @@ function Company({ company: { id, name, connected } }: { company: You["companies
   });
   return (
     <>
-      <Value mark={/google/i.test(name) ? <GoogleMark /> : icon("lock")} name={name}>{connected ? "Connected" : <Button working={connect.working || going} onClick={leave}>Connect</Button>}</Value>
+      <Value mark={/google/i.test(name) ? <GoogleMark /> : icon("lock")} name={name}>{connected ? <span className={form.lit}>Connected</span> : <Button working={connect.working || going} onClick={leave}>Connect</Button>}</Value>
       {(wrong || connect.wrong) && <p className={form.refused} role="alert">{wrong || connect.wrong}</p>}
       {connect.again}
     </>
@@ -142,10 +141,9 @@ function SignedIn({ sessions, plan }: { sessions: You["sessions"] | undefined; p
   const session = sessions?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); end.reset(); };
   const columns: Column<Session>[] = [
-    { head: "Browser", width: "minmax(0, 160fr)", slim: "minmax(0, 1fr)", waits: DEVICE, cell: (one) => <span className={form.who}>{icon(PHONES.test(one.userAgent ?? "") ? "device" : "browser")}<b className={form.strong}>{partOf(one)[0]}</b></span> },
-    { head: "System", width: "minmax(0, 200fr)", slim: "under", cell: (one) => partOf(one)[1] },
-    { head: "Seen", width: "112px", slim: "92px", align: "end", cell: (one) => (one.isThis ? "This one" : seen(Date.parse(one.seen))) },
-    { head: "Sign out", isBare: true, width: "88px", align: "end", waits: null, cell: ({ id, isThis }) => !isThis && <Button working={end.working && leaving === id} onClick={() => { setLeaving(id); end.run({ id }); }}>Sign out</Button> },
+    { head: "Browser", width: "148px", slim: "minmax(0, 1fr)", waits: DEVICE, cell: (one) => <span className={form.who} data-lit={one.isThis || undefined}>{icon(PHONES.test(one.userAgent ?? "") ? "device" : "browser")}<b className={form.strong}>{partOf(one)[0]}</b></span> },
+    { head: "System", width: "minmax(0, 1fr)", slim: "under", cell: (one) => partOf(one)[1] },
+    { head: "Seen", width: "188px", slim: "172px", align: "end", cell: ({ id, isThis, seen: last }) => (isThis ? <span className={form.lit}>This one</span> : <span className={form.ends}>{seen(Date.parse(last))}<Button working={end.working && leaving === id} onClick={() => { setLeaving(id); end.run({ id }); }}>Sign out</Button></span>) },
   ];
   return (
     <Block kind="browser" title="Signed in" actions={plan.sessions > 1 && <Button working={others.working} onClick={() => sessions && others.run(undefined as never)}>Sign out the others</Button>}>
@@ -170,12 +168,17 @@ function Reaches({ channels, plan }: { channels: You["reaches"] | undefined; pla
   );
 }
 
+const AGENTS: Column<You["agents"][number]>[] = [
+  { head: "Agent", width: "148px", slim: "minmax(0, 1fr)", waits: <span className={form.who}>{icon("agent")}<Hole w={80} /></span>, cell: (one) => <span className={form.who}>{icon("agent")}<b className={form.strong}>{nameOf(one)}</b></span> },
+  { head: "May", width: "minmax(0, 1fr)", slim: "under", cell: mayOf },
+  { head: "Left", width: "108px", align: "end", cell: ({ expires }) => <span className={form.lit}>{`${left(expires)} left`}</span> },
+];
 function Agents({ agents, plan }: { agents: You["agents"] | undefined; plan: Plan }) {
   const [opened, setOpened] = useState<string | null>(null);
   const agent = agents?.find(({ id }) => id === opened);
   return (
     <Block kind="agent" title="Agents" actions={<ButtonLink render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>}>
-      {!agents ? <CardToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : agents.length ? <Card>{agents.map((one) => <Opens key={one.id} mark={icon("agent")} name={nameOf(one)} side={mayOf(one)} state={`${left(one.expires)} left`} onOpen={() => setOpened(one.id)} />)}</Card> : <Empty>No agent acts for you</Empty>}
+      {(agents?.length ?? plan.agents) ? <Rows label="Your agents" bare columns={AGENTS} rows={agents} waiting={plan.agents} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : agents ? <Empty>No agent acts for you</Empty> : <EmptyToCome />}
       {agent && <AgentDialog agent={agent} onClose={() => setOpened(null)} />}
     </Block>
   );

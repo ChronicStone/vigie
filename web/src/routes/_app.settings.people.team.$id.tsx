@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { deleteTeamFn, nameTeamFn, setTeamMemberFn } from "../fns/people.ts";
 import { peoplePageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Checkbox, Confirm, Dots, Empty, EmptyToCome, Face, Field, Hole, MenuItem, ObjectHeader, Parts, Read, Rows, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Checkbox, Confirm, Dots, Empty, EmptyToCome, Face, Field, Head, Hole, MenuItem, Parts, Read, Rows, Sheet, usePlan, type Column } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { AccessCard } from "../settings/access-card.tsx";
@@ -43,19 +43,23 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
     { head: "More", isBare: true, width: "76px", align: "end", cell: ({ id: person, name }) => <Dots label={`More about ${name}`}><MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem></Dots>, waits: <Hole w={16} /> },
   ];
   return (
-    <Parts>
+    <Sheet>
       {team && <PageName>{team.name}</PageName>}
-      <ObjectHeader kind="people" as="text" name={team?.name} actions={<><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}>{team ? counted(team.people.length, "person", "people") : <Hole w={56} />}</ObjectHeader>
-      <AccessCard to={{ team: id }} held={team?.access} data={data} />
-      <Block kind="person" title="People" actions={<Button onClick={() => setOpened("people")}>Add people</Button>}>
-        {n ? <Rows label="People of this team" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : team ? <Empty>Nobody yet</Empty> : <EmptyToCome />}
-        {member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>}
-      </Block>
+      <Parts span={5}>
+        <Head name={team?.name} under={team ? counted(team.people.length, "person", "people") : <Hole w={56} />} actions={<><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>} />
+        <AccessCard to={{ team: id }} held={team?.access} data={data} />
+      </Parts>
+      <Parts span={7}>
+        <Block kind="person" title="People" actions={<Button onClick={() => setOpened("people")}>Add people</Button>}>
+          {n ? <Rows bare label="People of this team" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : team ? <Empty>Nobody yet</Empty> : <EmptyToCome />}
+          {member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>}
+        </Block>
+      </Parts>
       {team && opened === "name" && <Rename team={team} onClose={close} />}
       {team && opened === "people" && <Members team={team} people={data.people} onClose={close} />}
       {team && <Confirm open={opened === "delete"} onOpenChange={(open) => { if (!open) close(); drop.reset(); }} title={`Delete ${team.name}?`} action="Delete" keep="Keep" working={drop.working} onConfirm={() => drop.run({ id }, () => go("/settings/people"))}>{drop.wrong || `${counted(team.people.length, "person loses", "people lose")} what this team gives. Their own access stays.`}</Confirm>}
       {drop.again}{member.again}
-    </Parts>
+    </Sheet>
   );
 }
 

@@ -1,12 +1,16 @@
 /* What Vigie wrote on a pull request, as GitHub shows it: its lines, its links and its code. */
-.comment { display: grid; gap: 12px; color: var(--k-text-2); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.comment { display: grid; gap: 12px; color: var(--k-text); line-height: var(--k-lead); overflow-wrap: anywhere; }
 .comment > * { margin: 0; }
-.comment ul { display: grid; gap: 8px; padding: 0; list-style: none; }
-.comment li { display: grid; grid-template-columns: 14px minmax(0, 1fr); }
-.comment li::before { content: ""; width: 4px; height: 4px; margin-top: 8px; background: var(--k-muted); }
+.comment h3 { color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-strong); }
+.comment ul { display: grid; gap: 12px; padding: 0; list-style: none; }
+/* Where the code under it stands. */
+.comment > p:has(+ .source) > code { color: var(--k-muted); }
+/* How a fix goes, after what the release broke. */
+.comment > [data-next] { padding-top: 16px; border-top: 1px solid var(--k-line); font-size: var(--k-text-body); }
+.comment > [data-next] + p { margin-top: -8px; }
 .comment b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .comment code { color: var(--k-lit); font-family: var(--k-mono); font-size: var(--k-text-small); }
 .comment a { color: var(--k-blue-ink); text-decoration: none; }
 .comment a code { color: inherit; }
 @media (hover: hover) { .comment a:hover { text-decoration: underline; text-underline-offset: 3px; } }
-.source { overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-band); }
+.source { overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-canvas); }

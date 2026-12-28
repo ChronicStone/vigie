@@ -1,8 +1,12 @@
 import { Code } from "../kit/index.ts";
 import css from "./comment.module.css";
 
-type Part = { list: string[] } | { source: string } | { text: string };
-/** The paragraphs, lists and code that server/github/words.ts writes, and nothing more of Markdown. */
+type Part = { list: string[] } | { source: string } | { title: string; isNext?: boolean } | { text: string };
+/** A line that is bold from end to end. */
+const TITLE = /^\*\*[^*]+\*\*$/;
+/** What opens a line: "**The fix holds:** its issue". */
+const LEAD = /^\*\*([^*]+?)[:.]?\*\* (.+)$/;
+/** The titles, paragraphs, lists and code that server/github/words.ts writes, and nothing more of Markdown. */
 export function partsOf(body: string): Part[] {
   const parts: Part[] = [];
   let fence: { mark: string; lines: string[] } | null = null;
@@ -16,6 +20,8 @@ export function partsOf(body: string): Part[] {
     const mark = /^`{3,}/.exec(line)?.[0];
     if (mark) fence = { mark, lines: [] };
     else if (line.startsWith("- ")) { if (last && "list" in last) last.list.push(line.slice(2)); else parts.push({ list: [line.slice(2)] }); }
+    else if (TITLE.test(line)) parts.push({ title: line.slice(2, -2) });
+    else if (LEAD.test(line)) { const [, title, text] = LEAD.exec(line)!; parts.push({ title: title!, isNext: parts.length > 0 }, { text: text! }); }
     else if (line.trim()) parts.push({ text: line });
     open = !mark && line.trim() !== "";
   }
@@ -44,6 +50,7 @@ export function Comment({ children }: { children: string }) {
       {partsOf(children).map((part, i) => {
         if ("list" in part) return <ul key={i}>{part.list.map((line, n) => <li key={n}><span><Words>{line}</Words></span></li>)}</ul>;
         if ("source" in part) return <div key={i} className={css.source}><Code lang="ts">{part.source}</Code></div>;
+        if ("title" in part) return <h3 key={i} data-next={part.isNext}><Words>{part.title}</Words></h3>;
         return <p key={i}><Words>{part.text}</Words></p>;
       })}
     </div>

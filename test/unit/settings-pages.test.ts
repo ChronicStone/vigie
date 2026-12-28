@@ -97,10 +97,11 @@ test("a name is changed by the person who has it, never by an agent or a key", (
 
 test("a comment on GitHub is read as Vigie writes it, and its code is never taken for a list", () => {
   expect(partsOf("<!-- vigie -->\n\n**8d1e07 made 2 things worse**\n\n- `POST /pay` fails 30%\n- `GET /cart` takes 2 s\n\n`src/pay.ts:12`\n````ts\n- 1\n```\n````\n\nReleased with #2.")).toEqual([
-    { text: "**8d1e07 made 2 things worse**" },
+    { title: "8d1e07 made 2 things worse" },
     { list: ["`POST /pay` fails 30%", "`GET /cart` takes 2 s"] },
     { text: "`src/pay.ts:12`" },
     { source: "- 1\n```" },
     { text: "Released with #2." },
   ]);
+  expect(partsOf("**8d1e07 made 2 things worse**\n\n**The fix holds:** `Stock goes below zero`. 0 errors since 8d1e07.")).toEqual([{ title: "8d1e07 made 2 things worse" }, { title: "The fix holds", isNext: true }, { text: "`Stock goes below zero`. 0 errors since 8d1e07." }]);
 });

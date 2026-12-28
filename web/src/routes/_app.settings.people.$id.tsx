@@ -6,7 +6,7 @@ import type { Agent } from "@server/access/agents.ts";
 import { endSessionOfFn, signOutEverywhereFn, turnOffFn } from "../fns/admin.ts";
 import { setTeamMemberFn } from "../fns/people.ts";
 import { onePersonFn, peoplePageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Card, Empty, Head, Hole, Menu, MenuCheck, Opens, Parts, PixelIcon, Value, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Card, Empty, Head, Hole, Menu, MenuCheck, Opens, Parts, PixelIcon, Sheet, Value, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { AccessCard } from "../settings/access-card.tsx";
@@ -44,15 +44,17 @@ function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data:
   const isMe = useShellData().data?.me.id === id;
   const { teams } = usePlan("teams of a person", data && { teams: data.teams.length > 0 }, { teams: false });
   return (
-    <Parts>
+    <Sheet>
       {person && <PageName>{person.name}</PageName>}
-      <Head name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />} actions={!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>} />
-      {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
-      <AccessCard to={{ person: id }} held={person?.held} data={data}>{person ? <TeamsOf person={person} data={data} /> : teams && <Value wide name="Team"><Choice /></Value>}</AccessCard>
-      <SignedIn id={id} person={person} />
+      <Parts span={5}>
+        <Head name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />} actions={!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>} />
+        {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
+        <AccessCard to={{ person: id }} held={person?.held} data={data}>{person ? <TeamsOf person={person} data={data} /> : teams && <Value wide name="Team"><Choice /></Value>}</AccessCard>
+      </Parts>
+      <Parts span={7}><SignedIn id={id} person={person} /></Parts>
       {removing && person && <RemoveDialog person={person} onClose={() => setRemoving(false)} onGone={() => go("/settings/people")} />}
       {turn.again}
-    </Parts>
+    </Sheet>
   );
 }
 
