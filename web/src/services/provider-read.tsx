@@ -100,7 +100,7 @@ const answerOf = (status: number, failed: boolean) => (status ? <Read as="status
 type Call = ProviderPage["list"][number];
 const call = columnsOf<Call>();
 const callsOf = (narrow: boolean): Columns<Call> => [
-  call.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), narrow ? "short" : "full"), meta: { width: "132px", phone: "72px", waits: "word" } }),
+  call.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), narrow ? "short" : "full"), meta: { width: "136px", phone: "72px", waits: "word" } }),
   call.accessor("call", { header: "Call", enableSorting: false, cell: ({ row }) => <CallName of={row.original} />, meta: { width: "minmax(180px, 1.5fr)", waits: "call" } }),
   call.accessor("entry", { header: "From", enableSorting: false, cell: ({ row: { original } }) => original.entry && <Name of={askerOf(original)} plain bare />, meta: { width: "minmax(170px, 1fr)", phone: false, waits: "call" } }),
   call.accessor("status", { header: "Answer", enableSorting: false, cell: ({ row: { original } }) => (original.failed ? <State tone="bad">{answerOf(original.status, true)}</State> : answerOf(original.status, false)), meta: { width: "72px", align: "end" } }),
@@ -120,7 +120,7 @@ function Calls({ one, list, most }: { one: ProviderPage | undefined; list: List;
 type FirstCall = ProviderPage["first"][number];
 const one = columnsOf<FirstCall>();
 const FIRST_CALLS: Columns<FirstCall> = [
-  one.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), "full"), meta: { width: "124px", waits: "word" } }),
+  one.accessor("at", { header: "At", enableSorting: false, cell: (cell) => when(cell.getValue(), "full"), meta: { width: "136px", waits: "word" } }),
   one.accessor("call", { header: "Call", enableSorting: false, cell: (cell) => <Ident>{cell.getValue() || "Unnamed"}</Ident>, meta: { width: "minmax(120px, 1fr)", waits: "call" } }),
   one.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => length(cell.getValue()), meta: { width: "88px", align: "end" } }),
 ];
