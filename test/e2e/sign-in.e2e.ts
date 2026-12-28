@@ -149,7 +149,7 @@ test("someone turned off is out at once", async () => {
   await ada.goto("/settings/people");
   await ada.getByRole("button", { name: `More about ${NOOR.name}` }).click();
   await ada.getByRole("menuitem", { name: "Turn off" }).click();
-  await ada.getByRole("table", { name: "People" }).getByText("Turned off", { exact: true }).waitFor();
+  await ada.getByRole("list", { name: "People" }).getByRole("listitem").filter({ hasText: NOOR.name }).getByText("Turned off", { exact: true }).waitFor();
   await expect(whoIs(noor)).resolves.toBeUndefined();
   await noor.goto("/logs");
   await noor.waitForURL(/\/login/);

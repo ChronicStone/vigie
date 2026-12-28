@@ -26,9 +26,9 @@ export function PeopleHere() {
   const mayAdd = !data || data.places.length > 0;
   const page = (all?: Data) => (!all || all.people.length ? (
     <Things label="People of this project" rows={all?.people} rowId={({ id }) => id} lanes={LANES} thing={({ id, name, email, held, isOff }) => {
-      const role = isOff ? "Turned off" : held[0]!.role.name;
+      const role = held[0]!.role.name;
       const where = placeOf(held[0]!, all!);
-      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role" title={role}>{role}</b>], ["Where", where]], phone: { under: `${role}, ${where === EVERYWHERE ? where.toLowerCase() : where}` }, open: () => setOpened(id) };
+      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", isOff ? <span key="role" data-soon="">Turned off</span> : <b key="role" title={role}>{role}</b>], ["Where", where]], phone: { under: isOff ? <span data-soon="">Turned off</span> : `${role}, ${where === EVERYWHERE ? where.toLowerCase() : where}` }, open: () => setOpened(id) };
     }} />
   ) : <NothingYet icon="people" action={mayAdd && add}>Nobody can open this project yet</NothingYet>);
   return (

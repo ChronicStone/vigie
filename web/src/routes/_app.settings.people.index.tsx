@@ -76,17 +76,17 @@ function Page({ data }: { data: People | undefined }) {
   const teams = [{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))];
 
   const thing = (person: PersonRow): ThingProps => {
-    const [second, last] = [secondFactorOf(person), person.isOff ? "Turned off" : seen(person.seen)];
+    const [second, last] = [secondFactorOf(person), seen(person.seen)];
     const given = [...new Set(person.held.map((held) => held.role.name))][0] ?? "None";
     return {
-      who: person.name, name: person.name, under: person.email, open: <Go to={`/settings/people/${person.id}`} />,
+      who: person.name, tone: person.isOff ? "quiet" : undefined, name: person.name, under: person.email, open: <Go to={`/settings/people/${person.id}`} />,
       lanes: [
         ["Role", <Role key="role" person={person} data={data!} change={change} />],
         ["Team", person.teams.map(({ name }) => name).join(", ")],
         ["Two-factor", second.isLate ? <span data-soon="">{second.says}</span> : <>{person.twoFactor && <PixelIcon kind="lock" head />}{second.says}</>],
-        ["Seen", last],
+        ["Seen", person.isOff ? <span data-soon="">Turned off</span> : last],
       ],
-      phone: { under: `${given}, ${second.isLate ? `two-factor ${second.says.toLowerCase().replace(/^(.*) left$/, "in $1")}` : last.replace(/^[A-Z](?=[a-z]+( off)?$)/, (first) => first.toLowerCase())}` },
+      phone: { under: person.isOff ? <>{given}, <span data-soon="">turned off</span></> : `${given}, ${second.isLate ? `two-factor ${second.says.toLowerCase().replace(/^(.*) left$/, "in $1")}` : last.replace(/^[A-Z](?=[a-z]+( off)?$)/, (first) => first.toLowerCase())}` },
       menu: <>
         <MenuItem onSelect={() => go(`/settings/people/${person.id}`)}>Open</MenuItem>
         {person.id !== data?.me && <><MenuLine /><MenuItem onSelect={() => turn.run({ id: person.id, off: !person.isOff })}>{person.isOff ? "Turn on" : "Turn off"}</MenuItem><MenuItem onSelect={() => setOpened({ is: "remove", person })}>Remove</MenuItem></>}

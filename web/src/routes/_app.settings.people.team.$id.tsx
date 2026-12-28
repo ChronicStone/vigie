@@ -39,7 +39,8 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
   const member = useDo(setTeamMemberFn);
   const { n } = usePlan(`team ${id}`, team && { n: team.people.length }, { n: 1 });
   const close = () => setOpened(null);
-  const lastSeen = new Map(data?.people.map((one) => [one.id, one.isOff ? "Turned off" : seen(one.seen)]));
+  const known = new Map(data?.people.map((one) => [one.id, one]));
+  const lastSeen = (id: string) => { const one = known.get(id); return one && (one.isOff ? <span data-soon="">Turned off</span> : seen(one.seen)); };
   return (
     <Sheet beside>
       <PageName up={PEOPLE}>{team?.name}</PageName>
@@ -47,7 +48,7 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
       <BarNew kind="secondary" whole onPress={() => setOpened("delete")}>Delete</BarNew>
       <Parts>
         <Block kind="people" title="People" meta={team?.people.length || undefined} actions={<Button onClick={() => setOpened("people")}>Add people</Button>} footer={member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>} ruled>
-          {n ? <Things label="People of this team" lanes={[536, 86]} rows={team?.people} rowId={({ id: person }) => person} thing={({ id: person, name, email }) => ({ who: name, name, under: email, lanes: [["Seen", lastSeen.get(person)]], phone: { end: lastSeen.get(person) }, open: <Go to={`/settings/people/${person}`} />, menu: <MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem> })} /> : <NothingYet icon="people">Nobody yet</NothingYet>}
+          {n ? <Things label="People of this team" lanes={[536, 86]} rows={team?.people} rowId={({ id: person }) => person} thing={({ id: person, name, email }) => ({ who: name, tone: known.get(person)?.isOff ? "quiet" : undefined, name, under: email, lanes: [["Seen", lastSeen(person)]], phone: { end: lastSeen(person) }, open: <Go to={`/settings/people/${person}`} />, menu: <MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem> })} /> : <NothingYet icon="people">Nobody yet</NothingYet>}
         </Block>
       </Parts>
       <Parts><AccessBlock to={{ team: id }} held={team?.access} data={data} /></Parts>
