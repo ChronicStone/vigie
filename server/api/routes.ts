@@ -144,7 +144,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
     query<Side & { version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at, count() AS calls, countIf(Status >= 500) AS failed, quantileTDigest(0.95)(DurationMs) AS p95, avg(DbQueries) AS queries FROM logs WHERE ${MINE} AND ServiceVersion != '' GROUP BY version ORDER BY at DESC LIMIT 10`, { params }),
     query<{ version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at FROM logs WHERE ${where(scope)} AND ServiceName IN (SELECT ServiceName FROM req_1m WHERE ${minuteWhere(scope)} AND ${ONE}) AND ServiceVersion != '' GROUP BY version ORDER BY at`, { params }),
     query<{ trace: string; at: number; took: number; status: number; queries: number; account: string; user: string }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries, AccountId AS account, UserId AS user FROM logs WHERE ${MINE} ${ORDER[input.calls ?? "slow"]} LIMIT ${CALLS}`, { params }),
-    query<{ trace: string; took: number; status: number; queries: number }>(`SELECT TraceId AS trace, DurationMs AS took, Status AS status, DbQueries AS queries FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS + 1}`, { params }),
+    query<{ trace: string; at: number; took: number; status: number; queries: number }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS + 1}`, { params }),
     query<{ status: number; why: string; n: number }>(`SELECT Status AS status, anyIf(LogAttributes['reason'], LogAttributes['reason'] != '') AS why, count() AS n FROM logs WHERE ${MINE} GROUP BY status ORDER BY n DESC LIMIT 12`, { params }),
     query<{ name: string; calls: number; failed: number; p95: number }>(`SELECT InstanceId AS name, count() AS calls, countIf(Status >= 500) AS failed, quantileTDigest(0.95)(DurationMs) AS p95 FROM logs WHERE ${MINE} AND InstanceId != '' AND Timestamp >= toDateTime64({late:String}, 3) GROUP BY name ORDER BY name LIMIT 50`, { params }),
     query<{ most: number; hash: string }>(`SELECT quantileExact(0.5)(most) AS most, topK(1)(hash)[1] AS hash FROM (${WAITS(`SELECT TraceId FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS}`)})`, { params }),
@@ -165,7 +165,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const middle = latest.filter(({ status }) => status < 400).toSorted((a, b) => (fault?.kind === "queries" ? a.queries - b.queries : a.took - b.took));
   const example = (fault?.kind === "failing" && latest.find(({ status }) => status >= 500)) || (fault?.kind === "failing" && calls.find(({ status }) => status >= 500)) || middle[Math.floor(middle.length / 2)] || latest[0];
   const story = example?.trace ? await readTrace(example.trace) : null;
-  const call = story?.spans.length ? { trace: example!.trace, status: example!.status, ...stepsOf(story.spans) } : null;
+  const call = story?.spans.length ? { trace: example!.trace, status: example!.status, service: (story.spans.find(({ parent }) => !parent) ?? story.spans[0]!).service, ...stepsOf(story.spans) } : null;
 
   const issue = problem?.fp ? readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE fingerprint = ?").get(problem.fp) : null;
   const again = call?.steps.toSorted((a, b) => b.times - a.times)[0];
@@ -174,7 +174,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const change = changeOf(versions, scope.from);
   return {
     method, route,
-    perMinute: all.calls / minutesOf(scope), calls: all.calls, failed: all.failed, hit: asked.hit, p95: all.p95, queries: asked.queries,
+    perMinute: all.calls / minutesOf(scope), calls: all.calls, failed: all.failed, hit: asked.hit, p95: all.p95, queries: asked.queries, last: latest[0]?.at ?? calls.reduce((most, { at }) => Math.max(most, at), 0),
     previous: previous && previous.calls >= FEWEST && heardWhole(previous.first, scope) ? { perMinute: previous.calls / minutesOf(scope), p95: previous.p95, failed: previous.failed / previous.calls } : null,
     fault, change,
     start: times[0] ?? scope.from, step: scope.bucket * 1000,
