@@ -156,7 +156,7 @@
   /* key: a key, a face. caption: heads of columns, axes, tags. small: times, code. body: everything. title: a dialog. object: the thing a page is about. name: a page with one thing on it. figure: how much. */
   --k-text-key: 11px;
   --k-text-caption: 12px; --k-lead-caption: 16px;
-  --k-text-small: 13px;
+  --k-text-small: 13px; --k-lead-small: 18px;
   --k-text-body: 14px;
   --k-lead: 20px;
   --k-text-title: 16px;
@@ -188,6 +188,9 @@
   --k-row-tall: 51px;
   /* A row of Settings: what is set, what opens. */
   --k-row-set: 52px;
+  /* A thing of Settings, its name over what it is; and one thing that is set, with its box. */
+  --k-row-thing: 73px;
+  --k-row-setting: 57px;
   /* Holds a bar, on the line of its words. */
   --k-row-bar: 44px;
   /* Of a list with other blocks under it, on one screen. */
@@ -215,6 +218,8 @@
   --k-list: 344px;
   /* A page of Settings: wider, a name and its value are no longer read together. */
   --k-settings: 1160px;
+  /* The box of what is set: the same on every page. */
+  --k-value: 176px;
 
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;
@@ -228,6 +233,8 @@
   /* Two steps between those, each for one thing. in: inside a control, and from a control to its own label. beside: from an icon or a face to the name it stands for. */
   --k-in: 6px;
   --k-beside: 10px;
+  /* From the mark of a thing to its name, and from one of its facts to the next. */
+  --k-lane: 14px;
 
   /* Five corners: a face, a tag or a key, what is pressed or filled in, a block or what floats, a card of Settings, which has no edge. A mark of a chart is square. */
   --k-radius-chip: 3px;
@@ -248,8 +255,6 @@
   /* The page behind the blocks, and the ground of a block. */
   --k-canvas: light-dark(#f1f2f5, #060608);
   --k-ground: light-dark(#ffffff, #111114);
-  /* Settings is forms, not blocks: its cards have no edge, on a page one step lighter than the places. */
-  --k-page-set: light-dark(#f1f2f5, #111114);
   --k-card: light-dark(#ffffff, #1a1b20);
   --k-card-line: light-dark(#eceef2, #27282e);
   /* The header of a block, its tool bar and the heads of its columns. */
@@ -282,6 +287,7 @@
   --k-press: light-dark(#ffffff, #141519);
   --k-press-hover: light-dark(#eef0f4, #232429);
   --k-press-down: light-dark(#e3e5eb, #1c1d22);
+  --k-press-filled: light-dark(#ffffff, #232429);
   --k-press-line: light-dark(#d4d8e0, #2a2c33);
   --k-primary: light-dark(#09090b, #ffffff);
   --k-primary-hover: light-dark(#2c2c31, #dddee3);

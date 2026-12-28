@@ -73,13 +73,13 @@ function Frame() {
   return (
     <BarSlots>
       {(setTools, alone) => (
-        <div className={css.shell} data-tight={alone || undefined} data-set={isSettings || undefined} data-asking={asking || undefined}>
+        <div className={css.shell} data-tight={alone || undefined} data-asking={asking || undefined}>
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
           <div className={css.page}>
             <TopBar services={shell.data?.services ?? NO_SERVICES} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
-              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "cards" : "page"}><div className={css.width}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></div></Place>}
+              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "cards" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>
             <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
           </div>

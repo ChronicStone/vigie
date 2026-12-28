@@ -64,6 +64,7 @@ export { Answer, Empty, EmptyToCome, Failed, Idle, None, Note, QuietBand, Room, 
 export { type Stage, Stages } from "./stages.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";
+export { type Lane, LifeCells, NothingYet, RightCells, Setting, Thing, Things, type ThingProps, Who } from "./thing.tsx";
 export { DeedMenu, ThingMenu } from "./things.tsx";
 export { Ticker } from "./ticker.tsx";
 export { Narrow, Narrowed, Ticks, type Tick } from "./ticks.tsx";

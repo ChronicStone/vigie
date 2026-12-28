@@ -1,0 +1,75 @@
+.things { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.thing { --mark: var(--k-blue); --chip: var(--k-blue-tag); position: relative; display: grid; grid-template-columns: 36px var(--lanes, minmax(0, 1fr)) auto; align-items: center; gap: var(--k-lane); box-sizing: border-box; min-height: var(--tall, var(--k-row-thing)); padding: 0 var(--k-edge); color: var(--k-text-2); }
+.thing + .thing::before { content: ""; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--k-hair); }
+.thing[data-asks] { background: var(--k-blue-tag); }
+.thing[data-tone="quiet"] { --mark: var(--k-text); --chip: var(--k-chip); }
+.thing[data-tone="soon"] { --mark: var(--k-warn); --chip: var(--k-warn-tag); --said: var(--k-warn-ink); }
+.thing[data-tone="wrong"] { --mark: var(--k-bad); --chip: var(--k-bad-ground); --said: var(--k-bad-ink); }
+
+.mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--k-radius-control); background: var(--chip); }
+.mark > svg { color: var(--mark); }
+.mark[data-who] { background: var(--k-chip); color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-name); }
+.name { display: grid; min-width: 0; }
+.name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name > :first-child { color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.name > small { color: var(--said, var(--k-text-2)); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
+.open { margin: 0; padding: 0; border: 0; outline: 0; background: none; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.open::after { content: ""; position: absolute; inset: 0; }
+.open:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+/* What is pressed in a row lies over the row. */
+.thing :is(button, a, label):not(.open) { position: relative; z-index: 1; }
+@media (hover: hover) { .thing:has(.open):hover { background: var(--k-hover); } .thing[data-asks]:hover { background: var(--k-blue-tag); } }
+
+.lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.lane b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.lane [data-soon], .end [data-soon] { color: var(--k-warn-ink); }
+/* A choice in a lane is its words and a caret, and its words stand on the line of the lane. */
+.lane button:global([data-kind="quiet"]) { gap: 8px; margin-left: -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+.lane:has(button) { overflow: visible; }
+
+.end { display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
+.end > [data-phone] { display: grid; justify-items: end; gap: var(--k-in); }
+.more { display: flex; color: var(--k-faint); }
+.dots { display: grid; place-items: center; width: var(--k-control-in); height: var(--k-control-in); margin: 0 calc((var(--k-lane) - var(--k-control-in)) / 2); padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-faint); cursor: pointer; }
+.dots:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.dots[data-popup-open] { background: var(--k-here); color: var(--k-lit); }
+@media (hover: hover) { .dots:hover { background: var(--k-here); color: var(--k-lit); } }
+.all { display: grid; place-items: center; height: var(--k-row-set); border-top: 1px solid var(--k-hair); }
+.thing [data-phone] { display: none; }
+
+.who { display: flex; align-items: center; gap: 4px; color: var(--k-text-2); font-size: var(--k-text-small); }
+.who > i { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
+.who > span { margin-left: 4px; }
+
+.life, .rights svg { flex: none; fill: var(--k-blue); }
+.life { max-width: 100%; }
+.life[data-tone="soon"] { fill: var(--k-warn); }
+.life[data-tone="wrong"] { fill: var(--k-bad); }
+.life[data-tone="first"] { fill: var(--k-lit); }
+:is(.life, .rights) [data-off] { fill: var(--k-track); }
+.rights { display: grid; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); font-size: var(--k-text-small); }
+.rights > div { display: flex; align-items: center; justify-content: space-between; height: var(--k-row-line); }
+.rights > [data-none] { color: var(--k-muted); }
+.rights dd { display: flex; margin: 0; }
+
+.setting { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--k-row-setting); padding: 0 var(--k-beside) 0 var(--k-edge); }
+.setting[data-snug] { min-height: var(--k-row-set); }
+.setting + .setting { border-top: 1px solid var(--k-hair); }
+.setting > :first-child { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.setting > small { flex: 1; min-width: 0; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-body); text-overflow: ellipsis; white-space: nowrap; }
+.value { flex: none; }
+.value > :has(> [role="combobox"]), .value [role="combobox"] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }
+.value [role="combobox"] { justify-content: space-between; background: var(--k-press-filled); }
+
+.nothing { display: grid; align-content: center; justify-items: center; gap: 16px; min-height: 219px; padding: 16px var(--k-edge); text-align: center; }
+.nothing > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); }
+.nothing > b { color: var(--k-lit); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+
+@media (max-width: 860px) {
+  .thing { --lanes: minmax(0, 1fr); min-height: var(--k-row-thing); }
+  .lane, .thing [data-wide] { display: none; }
+  .name > small[data-phone] { display: block; }
+  .end > [data-phone] { display: grid; }
+  .end:has(> [data-phone]) > :not([data-phone], .dots, .more) { display: none; }
+}
+@media (forced-colors: active) { .life, .rights svg { forced-color-adjust: none; } .mark, .who > i { border: 1px solid; } }
