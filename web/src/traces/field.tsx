@@ -3,7 +3,8 @@ import type { TraceBox, TraceField, TraceIs, TraceSum } from "@server/api/trace-
 import { count, length as said, times } from "@web/lib/say.ts";
 import { useArrival } from "../kit/arrive.tsx";
 import { tickLabel } from "../kit/chart/format.ts";
-import { timeTicks } from "../kit/chart/scale.ts";
+import { Framed } from "../kit/chart/marks.tsx";
+import { type Span, timeTicks } from "../kit/chart/scale.ts";
 import { Amount, Hole, Legend, usePlan, Wire } from "../kit/index.ts";
 import css from "./traces.module.css";
 
@@ -28,12 +29,12 @@ const FIRST = [0.7, 4.2] as const;
 const MARKS = [{ id: "ok", label: "OK", of: ({ traces, failed, refused }: TraceSum) => traces - failed - refused }, { id: "4xx", label: "4xx", as: "warn", of: ({ refused }: TraceSum) => refused }, { id: "failed", label: "Failed", bad: true, of: ({ failed }: TraceSum) => failed }] as const;
 
 /** The same traces in a few figures, over their picture. */
-export function FieldFacts({ of }: { of?: TraceSum }) {
+export function FieldFacts({ of, over }: { of?: TraceSum; /** How long it is, where it is not the period that was asked. */ over?: string }) {
   const shown = usePlan("trace marks", of && MARKS.filter((mark) => mark.of(of) > 0).map(({ id }) => id as string), ["ok", "failed"]);
   const figure = (ms: number | undefined) => <b>{ms === undefined ? <Hole w={40} /> : <Amount>{said(ms)}</Amount>}</b>;
   return (
     <div className={css.facts}>
-      <strong>Duration</strong>
+      <strong>Duration</strong>{over && <span>{over}</span>}
       {of?.traces !== 0 && <><span>p50 {figure(of?.p50)}</span><span>p95 {figure(of?.p95)}</span></>}
       <i><Legend of={MARKS.filter(({ id }) => shown.includes(id)).map(({ of: many, ...mark }) => ({ ...mark, says: of ? count(many(of)) : <Hole w={32} /> }))} /></i>
     </div>
@@ -41,8 +42,8 @@ export function FieldFacts({ of }: { of?: TraceSum }) {
 }
 
 /** Every trace: when it began, and how long it took on a scale where each line is ten times the one below. Press a dot, or draw a box around some. While it waits, its hours are known and its scale is the one of last time. */
-export function Field({ of, is, from, to, now, box, here, onBox, onDot }: {
-  of: TraceField | undefined; /** Only these. */ is?: TraceIs; from: number; to: number; /** `to` is this moment. */ now?: boolean;
+export function Field({ of, is, from, to, framed, now, box, here, onBox, onDot }: {
+  of: TraceField | undefined; /** Only these. */ is?: TraceIs; from: number; to: number; /** The period that was asked, where the picture is of a longer one. */ framed?: Span; /** `to` is this moment. */ now?: boolean;
   box: TraceBox | null; /** The trace in the rail. */ here: { t: number; duration: number } | null;
   onBox: (box: TraceBox | null) => void; /** The part of the picture its dot stands for. */ onDot: (box: TraceBox) => void;
 }) {
@@ -132,6 +133,7 @@ export function Field({ of, is, from, to, now, box, here, onBox, onDot }: {
       <svg width={room} height={tall} aria-hidden="true">
         <path d={`${lines.map(({ at }) => `M${SCALE} ${at}H${room - EDGE}`).join("")}M${SCALE} ${tall - FOOT + 0.5}H${room - EDGE}`} data-line="" />
         {dots}
+        {framed && <Framed layout={{ x, left: SCALE, right: room - EDGE, base: tall - FOOT, plotTop: TOP - 8 }} of={framed} />}
         {picked && <><path d={`M${picked.x} ${picked.y - 6}v-12`} data-stem="" /><rect x={picked.x - 5} y={picked.y - 5} width={10} height={10} /><text data-here="" x={picked.x} y={picked.y - 24} textAnchor={picked.x > room - 80 ? "end" : picked.x < SCALE + 60 ? "start" : "middle"}>{said(here!.duration)}</text></>}
         {lines.map(({ ms, at }) => <text key={ms} x={SCALE - 12} y={at + 4} textAnchor="end">{said(ms)}</text>)}
         {ticks.filter((tick) => x(tick) > SCALE + 24 && x(tick) < last).map((tick) => <text key={tick} x={x(tick)} y={tall - 8} textAnchor="middle">{tickLabel(tick, step)}</text>)}

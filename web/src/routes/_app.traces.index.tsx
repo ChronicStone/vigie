@@ -6,7 +6,7 @@ import type { TraceBox, TraceField, TraceIs } from "@server/api/trace-list.ts";
 import { traceApartFn, traceFieldFn, traceLinesFn, traceNearFn } from "@web/fns/traces.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { lastOf, useFn } from "@web/lib/api.ts";
-import { useGo } from "@web/lib/go.tsx";
+import { useGo, useStep } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useHeld, useStill, withNewest } from "@web/lib/held.ts";
 import { toggled } from "@web/lib/query.ts";
@@ -45,7 +45,7 @@ const search = z
   .transform(({ f, sel, sort, trace, ...rest }) => ({ ...rest, sort: sort ?? (f === "error" ? ("failed" as const) : undefined), trace: trace ?? sel }));
 export const Route = createFileRoute("/_app/traces/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: TracesPage });
 
-const DAY = 86_400_000;
+const [MINUTE, DAY] = [60_000, 86_400_000];
 /** What is kept of this list under a name. A part drawn on the picture belongs to its moment. */
 const KEPT = ["q", "sort", "is"] as const;
 const LOUD = ["failed"];
@@ -64,6 +64,7 @@ const idOf = ({ id }: { id: string }) => id;
 function TracesPage() {
   const { at: { q = "", is: only, sort, box: drawn, trace }, step, set } = useAddress(Route);
   const go = useGo();
+  const zoom = useStep();
   const scope = useScope();
   const [narrow, slim] = [useNarrow(), useSlim()];
   const list = useRef<TableHandle>(null);
@@ -106,7 +107,15 @@ function TracesPage() {
   const rows = before?.rows ?? found;
   const isNarrowed = Boolean(q || by === "failed");
   const whole = useFn(traceFieldFn, seen, { enabled: isEmpty && isNarrowed, refetchInterval: false });
-  const pictured = isEmpty && isNarrowed && whole.data ? whole : field;
+  // There is none at all, whatever is looked for: the picture is of the day that ends with the period, or of the day of the last one.
+  const isQuiet = isEmpty && (!isNarrowed || whole.data?.sums[shown].traces === 0);
+  const end = latest && latest.t < seen.to - DAY ? latest.t + MINUTE : seen.to;
+  // A minute less: the last good answer of a page is looked for by its length, and this is never one of a period.
+  const day = { from: end - DAY + MINUTE, to: end };
+  const quiet = useFn(traceFieldFn, { ...seen, ...day }, { enabled: isQuiet && (isNarrowed || latest !== undefined) && seen.to - seen.from < DAY, refetchInterval: false, staleTime: Infinity });
+  const isPast = isQuiet && (quiet.data?.sums[shown].traces ?? 0) > 0;
+  const pictured = isPast ? quiet : isEmpty && isNarrowed && whole.data ? whole : field;
+  const span = isPast ? day : { from: seen.from, to: seen.to };
 
   // The dot that was pressed: its row may be far down the list.
   const [dot, setDot] = useState<{ id: string; t: number; duration: number } | null>(null);
@@ -118,8 +127,8 @@ function TracesPage() {
 
   const select = (id: string) => { set({ trace: id, box: undefined }); setOpen(true); };
   const filter = (name: string, value: string) => { step({ q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
-  const near = (part: TraceBox) => void traceNearFn({ data: { ...seen, ...asked, box: part } }).then((found) => { if (!found) return; setDot(found); select(found.id); });
-  const surround = (next: TraceBox | null) => { step({ box: next ? writeBox(next) : undefined, trace: undefined, ...(next && { live: undefined }) }); setOpen(next !== null); };
+  const near = (part: TraceBox) => void traceNearFn({ data: { ...seen, ...asked, ...span, box: part } }).then((found) => { if (!found) return; setDot(found); select(found.id); });
+  const surround = (next: TraceBox | null) => { if (next && isPast) return zoom({ range: undefined, from: next.from, to: next.to }); step({ box: next ? writeBox(next) : undefined, trace: undefined, ...(next && { live: undefined }) }); setOpen(next !== null); };
   const close = () => { set({ box: undefined, trace: undefined }); setOpen(false); };
   useEffect(() => {
     const back = (key: globalThis.KeyboardEvent) => {
@@ -132,15 +141,15 @@ function TracesPage() {
   }, [drawn, trace, slim, set]);
 
   if (field.data?.never) return <Nothing one="trace" part="trace" kind="traces" />;
-  const none = isNarrowed || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one={is ?? "trace"} part={PART[shown]} kind="traces" />;
-  const picture = (of?: TraceField) => <><FieldFacts of={of?.sums[shown]} /><Field of={of} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} /></>;
+  const none = (isNarrowed && !isQuiet) || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one={is ?? "trace"} part={PART[shown]} kind="traces" />;
+  const picture = (of?: TraceField) => <><FieldFacts of={of?.sums[shown]} over={isPast ? `${scope.custom ? "" : "Last "}24 h` : undefined} /><Field of={of} is={is} {...span} framed={isPast && seen.from < end ? [seen.from, seen.to] : undefined} now={!scope.custom && span.to === seen.to} box={box} here={here} onBox={surround} onDot={near} /></>;
   const rail = box ? <ApartRail of={apart} box={box} onOnly={filter} onClose={slim ? undefined : close} /> : trace !== undefined ? <TraceRail id={trace} onOnly={filter} onClose={slim ? undefined : close} /> : null;
   const orderBy = (next: string) => step({ sort: orderOf(next), trace: undefined });
   return (
     <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
       <Block
         title="Traces"
-        tabs={<Tabs label="Traces" waiting={!pictured.data} tabs={KINDS.map(([value, label]) => ({ value, label, count: pictured.data?.sums[value].traces }))} value={shown} onChange={(next) => step({ is: kindOf(next), box: undefined, trace: undefined })} />}
+        tabs={<Tabs label="Traces" waiting={!pictured.data} tabs={KINDS.map(([value, label]) => ({ value, label, count: (isPast ? field : pictured).data?.sums[value].traces }))} value={shown} onChange={(next) => step({ is: kindOf(next), box: undefined, trace: undefined })} />}
         actions={<>
           <QueryField label="Find traces" hint="Search traces" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
           <Segmented label="Which first" options={ORDERS} value={by} onChange={orderBy} />

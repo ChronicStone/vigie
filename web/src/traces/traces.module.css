@@ -6,6 +6,7 @@
 .field { position: relative; flex: none; height: 274px; overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .field svg { display: block; }
 .field path { fill: var(--k-blue); }
+.field path[data-framed] { fill: none; }
 .field path[data-dense="0"] { opacity: 0.4; }
 .field path[data-dense="1"] { opacity: 0.6; }
 .field path[data-dense="2"] { opacity: 0.8; }
