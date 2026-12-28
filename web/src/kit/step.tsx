@@ -17,7 +17,7 @@ export function StepArea({ values: given = NONE, behind: behindGiven, height = 5
   useArrival(place, { waiting, course: () => courseOf(values, top) });
   return (
     <span ref={place} data-piece="area" className={css.step} data-edge="" style={{ "--tall": `${height}px` } as CSSProperties} aria-hidden="true">
-      {waiting ? <Wire /> : values.length > 0 && values.every((value) => value === 0) ? <span className={css.none} /> : (
+      {waiting ? <Wire /> : (
         <svg data-comes="curve" viewBox={`0 0 600 ${height}`} preserveAspectRatio="none">
           {behind && <Area values={behind} top={top} height={height} isBehind />}
           <Area values={values} top={top} height={height} />

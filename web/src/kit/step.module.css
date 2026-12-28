@@ -5,10 +5,7 @@
 /* At zero nothing happened: the line goes on, and is not lit. */
 .rest { fill: none; stroke: var(--dim, var(--k-blue-dim)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
 .step [data-behind] { --c: var(--k-blue-dim); --dim: var(--k-unlit); --soft: var(--k-blue-soft); }
-/* Never more than zero: a row of dots, above the edge. */
-.none { position: absolute; inset: auto 12px 11px; height: 3px; background: repeating-linear-gradient(90deg, var(--k-blue-dim) 0 3px, transparent 3px 6px); }
 .trend, .mini, .bars { display: block; }
-.trend .none { inset: auto 0 1px; }
 .bars { fill: var(--k-blue); }
 .bars[data-bad] { fill: var(--k-bad); }
 .bars[data-warn] { fill: var(--k-warn); }

@@ -1,5 +1,6 @@
 import { useRender } from "@base-ui/react/use-render";
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Hushed } from "./hushed.tsx";
 import { Icon } from "./icon.tsx";
 import { Line, nameIn, Read } from "./ident.tsx";
@@ -12,7 +13,7 @@ import { useRefusal } from "./refusal.ts";
 import { Awaited, Quiet, Tell, type Trouble } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
-import { InTrouble, QuietBand } from "./states.tsx";
+import { Idle, InTrouble, QuietBand } from "./states.tsx";
 import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
@@ -31,6 +32,12 @@ export function Parts({ span, children }: { span?: Span; children: ReactNode }) 
 const Aside = createContext<HTMLElement | null>(null);
 /** The right side of the header, where a chart puts its legend. null outside a block. */
 export const useBlockAside = () => use(Aside);
+
+/** What fills a block that has nothing in the period: its drawing, still, with its axis and its hours. The end of its header says it, once. `says`: "No data" */
+export function AtRest({ says, children }: { says: string; children: ReactNode }) {
+  const aside = useBlockAside();
+  return <Idle says={says}>{aside && createPortal(<span className={css.none}>{says}</span>, aside)}{children}</Idle>;
+}
 
 export interface BlockProps {
   /** Its width on the sheet, out of 12. In a rail it is left out. */
@@ -157,9 +164,10 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   const wide = onPage(`name of the ${kind}`);
   const page = use(Page);
   const [refusal, place] = useRefusal();
-  // While its name is not known there is nothing to keep of its header: that is where it says that nothing answers.
+  // While nothing of it is known there is nothing to keep of its header: that is where it says that nothing answers. Its name may be known already, and is in the bar too.
   const [missing, tell] = useState<Trouble | null>(null);
-  const isLost = name === undefined && missing !== null;
+  const waits = name === undefined || menu === "waits";
+  const isLost = waits && missing !== null;
   const narrow = useNarrow();
   useLayoutEffect(() => {
     if (!page || !narrow) return;
@@ -191,7 +199,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
         </div>
         <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
       </div>
-      {name === undefined ? <Tell value={tell}>{facts}<Light rank={2} top="var(--k-block-head)" /></Tell> : facts}
+      {waits ? <Tell value={tell}>{facts}<Light rank={2} top="var(--k-block-head)" /></Tell> : facts}
       <QuietBand />
       {tabs}
     </header>
