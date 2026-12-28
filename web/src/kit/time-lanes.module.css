@@ -29,11 +29,12 @@
 .track > i, .track path { --drawn: color-mix(in srgb, var(--hue) var(--full, 100%), var(--k-ground)); }
 .track [data-look="longest"] { --drawn: var(--k-lit); }
 .track [data-look="bad"] { --drawn: var(--k-bad); }
-.track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; padding: 0 8px; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: light-dark(var(--k-lit), var(--k-canvas)); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
+.track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; padding: 0 8px; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: var(--k-ground); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
 .track > i > s { width: 0; height: 24px; }
 .track > i > b { font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
 .track > i > em { flex: 1 0 auto; margin-right: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
-.track > i[data-look="longest"] { color: var(--k-ground); }
+/* A paler bar is too light for white words on a light page. */
+.track > i:is([data-look="75"], [data-look="55"]) { color: light-dark(var(--k-lit), var(--k-canvas)); }
 /* An edge around each, so that the shortest is still seen. */
 .track > svg { position: absolute; inset: 1px 0; width: 100%; height: calc(100% - 2px); overflow: visible; }
 .track path { fill: var(--drawn); stroke: var(--drawn); stroke-width: 2px; vector-effect: non-scaling-stroke; }

@@ -105,7 +105,8 @@ function OneLane({ lane: { kind, name, times, took, bars }, whole, format, many,
           </svg>
         )}
         {wide.map((one) => (
-          <i key={one.step} data-comes="along" data-look={looks(one)} style={{ ...fullOf(one), left: left(one), width: `${(one.took / whole) * 100}%` }}>
+          // The code itself is one step, in as many bars as there were calls between.
+          <i key={`${one.step} ${one.at}`} data-comes="along" data-look={looks(one)} style={{ ...fullOf(one), left: left(one), width: `${(one.took / whole) * 100}%` }}>
             {/* What has no room goes on a second line, which nobody sees: first the name, then the time. */}
             {kind !== "code" && <><s /><b>{format(one.spent)}</b>{one.name && <em>{one.name}</em>}</>}
           </i>
