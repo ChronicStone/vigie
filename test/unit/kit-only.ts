@@ -78,7 +78,7 @@ const isOut = (file: string) => file.startsWith("kit/page/") || file === "routeT
 
 /** A drawing of one page and of no other: it puts its marks where the answer says and follows the pointer, so it has places, an <svg> and gestures of its own. Its colours, its words and its waits come from the kit as everywhere. */
 const DRAWINGS: Record<string, string> = {
-  "map/map.tsx": "the boxes of the map", "map/coming.tsx": "the same boxes, waiting", "events/dots.tsx": "one mark for each event", "services/around.tsx": "what failed on each side of a release",
+  "map/map.tsx": "the boxes of the map", "map/coming.tsx": "the same boxes, waiting", "events/dots.tsx": "one mark for each event",
   "traces/lane.tsx": "the steps of a trace on its time", "traces/field.tsx": "the traces of a period, one dot each", "traces/proof.tsx": "one step among all the times it ran",
   "map/map.module.css": "the boxes of the map, and the traffic between them", "traces/trace.module.css": "the steps of a trace on its time",
   "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand",
