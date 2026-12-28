@@ -96,7 +96,8 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong"> {
 }
 
 /** Its ink, and what stands under its curve: a wash, and the dots on it. */
-export const toneStyle = (tone: ChartSeries["tone"]) => { const of = tone === "bad" ? "bad" : "blue"; return { "--tone": tone === "bad" || tone === "warn" ? `var(--k-${tone})` : `var(--k-data-${tone})`, "--soft": `var(--k-${of}-soft)`, "--dots": `var(--k-${of}-dots)` } as CSSProperties; };
+export const hueOf = (tone: ChartSeries["tone"]) => (tone === "bad" || tone === "warn" ? `var(--k-${tone})` : `var(--k-data-${tone})`);
+export const toneStyle = (tone: ChartSeries["tone"]) => { const of = tone === "bad" ? "bad" : "blue"; return { "--tone": hueOf(tone), "--soft": `var(--k-${of}-soft)`, "--dots": `var(--k-${of}-dots)` } as CSSProperties; };
 const crisp = (n: number) => Math.round(n) + 0.5;
 
 /** What is known before anything has come: the lines of the scale and the hours. Its numbers are known with the answer: until then their places are empty. */

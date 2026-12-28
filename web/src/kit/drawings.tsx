@@ -4,8 +4,10 @@ import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
 import { block, blocksOf, stack } from "./blocks.ts";
 import blocks from "./blocks.module.css";
+import type { Tone } from "./chart/chart.tsx";
 import { clock } from "./chart/format.ts";
 import { Ground } from "./chart/ground.tsx";
+import { hueOf } from "./chart/marks.tsx";
 import css from "./drawings.module.css";
 import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
@@ -177,9 +179,10 @@ type Fact = readonly [name: string, value: ReactNode, /** Its page: the value op
 const ANSWERS = /^(?:answer|answered|status|it says)$/i;
 /**
  * Facts, name on the left, value on one edge, whole on as many lines as it takes. `waiting`: the names of the facts to come.
+ * `close`: near one another, in what a line unfolds.
  * `onPress`: a fact is pressed, to keep only what has it: one stop for Tab, then the arrows or j and k. A value that has a page still opens it.
  */
-export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fact | null | false | undefined)[]; waiting?: undefined } | { waiting: readonly string[]; rows?: undefined }) & { onPress?: (name: string) => void; /** Which one it is, where a page has several of the same facts. */ of?: string }) {
+export function Pairs({ rows, waiting, onPress, close, of = "" }: ({ rows: readonly (Fact | null | false | undefined)[]; waiting?: undefined } | { waiting: readonly string[]; rows?: undefined }) & { onPress?: (name: string) => void; close?: boolean; /** Which one it is, where a page has several of the same facts. */ of?: string }) {
   const list = useRef<HTMLUListElement & HTMLDListElement>(null);
   const keys = useOneStop(list);
   // The same facts on another page, or in its rail, are as high as what they say there.
@@ -195,7 +198,7 @@ export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fa
   const facts = waiting?.map((name, i): Fact => [name, <span key={name} data-wait=""><Hole w={`${50 - ((i * 13) % 27)}%`} /></span>]) ?? rows!.filter((row) => row !== null && row !== false && row !== undefined);
   const read = (value: ReactNode, name = "") => (typeof value === "string" ? <Read wraps as={ANSWERS.test(name) && statusInk(value) ? "status" : undefined}>{value}</Read> : value);
   const valueOf = ([name, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value, name)}</Go> : read(value, name));
-  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <Fragment key={fact[0]}><dt>{read(fact[0])}</dt><dd style={heightOf(i)}>{valueOf(fact)}</dd></Fragment>)}</dl>;
+  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} data-close={close || undefined} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <Fragment key={fact[0]}><dt>{read(fact[0])}</dt><dd style={heightOf(i)}>{valueOf(fact)}</dd></Fragment>)}</dl>;
   return (
     <ul ref={list} data-piece="pairs" className={css.facts} aria-busy={waiting ? true : undefined} {...keys}>
       {facts.map((fact, i) => {
@@ -213,11 +216,11 @@ const ALIGNED = 0.77;
  * `of`: the end of the bar. Left out, it is the furthest of the others, with a little air after it. `under`: the limit is a least, and it is crossed from above. `usual`: where it stands on other days, a fainter tick.
  * `aligned`: in a column of them, each limit stands under the one above, so that how close each one is can be compared.
  */
-export function Meter({ value, of, limit, usual, under, bad, aligned, label }: { value: number; of?: number; limit?: number; usual?: number; under?: boolean; bad?: boolean; aligned?: boolean; label: string }) {
+export function Meter({ value, of, limit, usual, under, bad, tone, aligned, label }: { value: number; of?: number; limit?: number; usual?: number; under?: boolean; bad?: boolean; /** Of the line it stands for in a chart. */ tone?: Tone; aligned?: boolean; label: string }) {
   const end = aligned && limit ? limit / ALIGNED : of ?? (Math.max(value, limit ?? 0, usual ?? 0) * (limit === undefined || value > limit ? 1 : 1.12) || 1);
   const at = (one: number) => `${Math.min(100, Math.max(0, (one / (end || 1)) * 100))}%`;
   const crossed = bad ?? (limit !== undefined && (under ? value < limit : value > limit));
-  const fill = crossed ? "var(--k-bad)" : "var(--k-blue)";
+  const fill = crossed ? "var(--k-bad)" : hueOf(tone ?? 1);
   const cells = !crossed || limit === undefined ? { "--near": fill, "--far": fill, "--first": at(value), "--last": at(value) } : { "--near": value > limit ? "var(--k-bad-dim)" : fill, "--far": value > limit ? fill : "var(--k-bad-dim)", "--first": at(Math.min(value, limit)), "--last": at(Math.max(value, limit)) };
   return (
     <span className={css.meter} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={end} aria-valuenow={Math.min(value, end)} style={{ ...cells, "--least": value > 0 ? "var(--cell)" : "0px" } as CSSProperties}>

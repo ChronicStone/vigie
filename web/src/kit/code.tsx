@@ -79,7 +79,8 @@ export const Pieces = ({ of }: { of: readonly Piece[] }) => <>{inked(of)}</>;
 /** The words alone, in their inks and on their lines, to be drawn under a field where they are typed: as they are typed, letter for letter. */
 export function Inked({ lang, children }: { lang: Lang; children: string }) {
   const read = useReader(lang);
-  return read ? read(children).map((line, index) => <Fragment key={index}>{line.map((piece, i) => <span key={i} data-ink={piece.ink}>{piece.text}</span>)}{"\n"}</Fragment>) : `${children}\n`;
+  const lines = read?.(children) ?? children.split("\n").map((text): Piece[] => [{ text }]);
+  return lines.map((line, index) => <p key={index}>{line.map((piece, i) => <span key={i} data-ink={piece.ink}>{piece.text}</span>)}{"\n"}</p>);
 }
 
 /** An error and where it came from. Your own frames are bright, those of libraries are dim. */
@@ -113,6 +114,9 @@ function marked(text: string, [word]: readonly string[]): ReactNode {
   }
   return parts.length ? [...parts, text.slice(from)] : text;
 }
+
+/** After the words of a line, in what is left of it and quieter: a few of its fields, `order=order_7816`. */
+export const Beside = ({ of, also }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[] }) => (of.length + also.length > 0 ? <span className={css.beside}>{[...of.map(([name, value]) => `${name}=${/\s/.test(value) ? `"${value}"` : value}`), ...also].join("  ")}</span> : null);
 
 const BLANK = /(<\w+>|\{\w+\})/;
 /** The shape of many lines: what changes from one to the next stands in orange, by its name. */

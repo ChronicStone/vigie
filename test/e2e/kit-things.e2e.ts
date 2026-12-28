@@ -233,7 +233,7 @@ describe("lanes, ticks, picked rows and dense lines", () => {
     await lanes.keyboard.press("k");
     await lanes.keyboard.press("Space");
     expect(await narrow.getByRole("checkbox", { checked: true }).allInnerTexts()).toEqual([expect.stringContaining("warn")]);
-    const lines = lanes.getByRole("grid", { name: "Log lines" });
+    const lines = lanes.getByRole("treegrid", { name: "Log lines" });
     await lines.focus();
     for (let i = 0; i < 40; i++) await lanes.keyboard.press("j");
     await lanes.waitForTimeout(100);

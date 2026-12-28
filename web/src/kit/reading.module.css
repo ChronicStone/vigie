@@ -41,6 +41,7 @@
 .line[data-sign="-"] .sign { color: var(--k-bad-ink); }
 
 .inline { color: inherit; font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.beside { margin-left: 16px; color: var(--k-muted); font: inherit; white-space: pre; }
 .inline[data-wraps] { overflow-wrap: anywhere; }
 /* What was looked for keeps its ink, on a ground of its own. */
 :where([data-read], [data-says], [data-name]) mark { background: color-mix(in oklab, var(--k-blue) 34%, transparent); color: inherit; }

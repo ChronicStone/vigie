@@ -82,6 +82,9 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .facts button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .facts button[data-press]:hover { background: var(--k-hover); } }
 
+/* In what a line unfolds. */
+.pairs[data-close] { gap: 2px var(--k-pad); padding-block: 0; font-size: var(--k-text-small); }
+
 .rank { vertical-align: middle; fill: var(--k-chip); }
 .rank path[data-on] { fill: var(--k-blue); }
 .rank[data-quiet] path { fill: currentColor; }

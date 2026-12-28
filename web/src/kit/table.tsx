@@ -21,6 +21,8 @@ type Layout = {
   phone?: string | false;
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
+  /** The first to leave where the columns have no room: the row says it once it is unfolded. */
+  spare?: boolean;
   /** Read after the others: its words are grey, until its row is the one you are on. */
   quiet?: boolean;
   /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
@@ -40,20 +42,25 @@ function heightOf(token: string) {
   const kit = document.querySelector("[data-kit]");
   return kit ? Number.parseFloat(getComputedStyle(kit).getPropertyValue(token)) : 0;
 }
-const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), dense: () => heightOf("--k-row-dense"), two: () => heightOf("--k-row-two"), pair: () => heightOf("--k-row-pair"), head: () => heightOf("--k-row-head") };
+const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), head: () => heightOf("--k-row-head") };
 
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
-/** A dense list shows more of them at once: there it is one in five. */
-const tellsDense = (bad: readonly boolean[]) => { const first = bad.slice(0, 200); return first.filter(Boolean).length * 5 < first.length; };
 
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void }
 
+/** What a list is made of, in order: a row by its index, the name of a group, what a row holds under it, or the day of the rows that follow. */
+type Item = number | string | { is: "under"; of: number; leaves?: true } | { is: "day"; says: string };
+/** How long a row takes to unfold, and the time in which what came after it finds its height. */
+const [TURN, SETTLES] = [180, 700];
+/** Unfolded at the bottom of the list, it shows at least this much of itself. */
+const GLIMPSE = 240;
+
 /**
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
- * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
+ * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. With `under` Enter and the arrow to the right unfold it, the one to the left folds it, Escape folds them all. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, under, dayOf, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -67,7 +74,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   /** Goes to its page: a click, or Enter. With `onSelect` a click selects, and a double click or Enter opens. */
   onOpen?: (id: string) => void;
   /** This row is wrong now: its ground takes the tint. For a few rows among good ones: when they are many no row takes it, <State tone="bad"> is enough. */
-  isBad?: (row: T) => boolean;
+  isBad?: (row: T) => boolean | "warn";
   /** The pale bar behind a row, from 0 to 1: its share of the largest. It follows the sorted column when you give it the sort. */
   share?: (row: T, sort: string | undefined) => number;
   /** Names the group of a row: "Firing". The groups stand in the order their first rows come. Each opens with its head, which folds it, and a sort is one inside each. */
@@ -80,8 +87,12 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   tall?: boolean;
   /** Its first cell says two things of each row, one under the other. */
   pair?: boolean;
-  /** Rows of 26 px without rules between them, for lines that are read one after the other: logs. */
+  /** Rows of one line and 24 px, in mono, without rules between them: logs. A wrong one has a mark on its edge, and no ground. */
   dense?: boolean;
+  /** What a row holds: a press unfolds it in place, another folds it, and several can be open. It is drawn once it is open and in sight. */
+  under?: { of: (row: T) => ReactNode; open: readonly string[]; onOpen: (open: readonly string[]) => void };
+  /** The day of a row. Where it changes a quiet line says it. */
+  dayOf?: (row: T) => string;
   /** As tall as its rows, for a short list in a block. Otherwise it fills its container and scrolls. */
   fit?: boolean;
   /** Without heads, for two or three columns that speak for themselves. */
@@ -116,9 +127,10 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   // Back from what a row opened: it is still the row you are on, and the keys go on from there.
   const [reached, setReached] = useState(() => (onSelect ? null : leftOn(label)));
   const returned = useRef(reached !== null);
+  const placed = useRef(false);
   const open = onOpen && ((id: string) => { leave(label, id); onOpen(id); });
   const selected = onSelect ? shownRow : (reached ?? shownRow);
-  const reach = onSelect ?? (onOpen && setReached);
+  const reach = onSelect ?? ((onOpen || under) && setReached);
   const acting = actions !== undefined;
   const [phone, wide, room] = [useNarrow(), useWide(), useRoom(scroller)];
   const { shown, tight } = useMemo(() => (phone ? { shown: columns.filter(({ meta }) => meta?.phone !== false), tight: true } : fitting(columns.filter(({ meta }) => wide || !meta?.roomy), room - (acting ? 76 : 0))), [columns, phone, wide, room, acting]);
@@ -132,10 +144,47 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   // Folded or opened by a hand, for as long as the page is here.
   const [turned, setTurned] = useState<readonly string[]>([]);
   const isFolded = useCallback((name: string) => (said?.[name]?.isFolded ?? false) !== turned.includes(name), [said, turned]);
-  /** What is drawn, in order: the name of a group, or the index of a row. The rows of a folded group are not there, for the keys either. */
+  const unfolded = under?.open;
+  // What is being folded stays until it is closed, and what stands below slides over it.
+  const [leaves, setLeaves] = useState<readonly string[]>(NOTHING);
+  const [slides, setSlides] = useState(0);
+  const justOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!slides) return;
+    const show = () => {
+      setLeaves(NOTHING);
+      const [list, its] = [scroller.current, justOpened.current && document.getElementById(`${base}under${justOpened.current}`)];
+      justOpened.current = null;
+      if (!list || !its || fit) return;
+      const [box, held] = [list.getBoundingClientRect(), its.getBoundingClientRect()];
+      const short = Math.min(GLIMPSE, held.height) - (box.bottom - held.top);
+      if (short > 0) list.scrollBy({ top: short, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    };
+    const [gone, still] = [setTimeout(show, TURN), setTimeout(() => setSlides(0), SETTLES)];
+    return () => { clearTimeout(gone); clearTimeout(still); };
+  }, [slides, base, fit]);
+  const turn = (id: string, to = !under!.open.includes(id)) => {
+    if (to === under!.open.includes(id)) return;
+    setSlides((n) => n + 1);
+    placed.current = true;
+    if (to) justOpened.current = id;
+    else setLeaves((now) => [...now, id]);
+    under!.onOpen(to ? [...under!.open, id] : under!.open.filter((one) => one !== id));
+  };
+  const foldAll = () => { setSlides((n) => n + 1); setLeaves(under!.open); under!.onOpen(NOTHING); };
+  /** What is drawn, in order. The rows of a folded group are not there, for the keys either. */
   const { model, lines, counts } = useMemo(() => {
-    const drawn: { model: typeof all; lines: (number | string)[]; counts: Record<string, number> } = { model: [], lines: [], counts: {} };
-    const add = (row: (typeof all)[number]) => { drawn.lines.push(drawn.model.length); drawn.model.push(row); };
+    const drawn: { model: typeof all; lines: Item[]; counts: Record<string, number> } = { model: [], lines: [], counts: {} };
+    let day: string | undefined;
+    const add = (row: (typeof all)[number]) => {
+      const its = dayOf?.(row.original);
+      if (day !== undefined && its !== day) drawn.lines.push({ is: "day", says: its! });
+      day = its;
+      drawn.lines.push(drawn.model.length);
+      if (unfolded?.includes(row.id)) drawn.lines.push({ is: "under", of: drawn.model.length });
+      else if (leaves.includes(row.id)) drawn.lines.push({ is: "under", of: drawn.model.length, leaves: true });
+      drawn.model.push(row);
+    };
     if (!group) { all.forEach(add); return drawn; }
     // A sort is one inside each group: they keep their order, and their rows.
     const under = new Map((rows ?? []).map((row) => [group(row), [] as typeof all]));
@@ -147,14 +196,14 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       if (!isFolded(name)) its.forEach(add);
     }
     return drawn;
-  }, [all, rows, group, isFolded]);
+  }, [all, rows, group, isFolded, dayOf, unfolded, leaves]);
   /** How many are in it, when it is known: what is here may be the first of many. */
   const countOf = (name: string) => said?.[name]?.count ?? (onEnd || most !== undefined ? undefined : counts[name]);
-  const tints = useMemo(() => isBad !== undefined && (dense ? tellsDense : tells)(model.map(({ original }) => isBad(original))), [model, isBad, dense]);
+  const tints = useMemo(() => isBad !== undefined && (dense || tells(model.map(({ original }) => isBad(original) === true))), [model, isBad, dense]);
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
-  const two = tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? (two ? heights.pair : heights.dense) : two || pair ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
+  const height = useSyncExternalStore(watchTouch, dense ? heights.line : two || pair ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
@@ -165,8 +214,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => (typeof lines[index] === "string" ? named : height),
-    getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : `group ${one}`; },
+    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named : typeof one === "object" && one.is === "under" ? (one.leaves ? 0 : 240) : height; },
+    getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? (one.is === "day" ? `day ${one.says}` : `${one.leaves ? "leaves" : "under"} ${model[one.of]?.id}`) : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,
     scrollPaddingStart: above,
@@ -175,14 +224,14 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   });
 
   // The first time there are rows, the one that was chosen is in view: by a link, or on the way back.
-  const placed = useRef(false);
   useEffect(() => {
     if (placed.current || !lines.length) return;
+    // One that was asked for and is not here yet may come with other rows.
+    if (line < 0) return void (placed.current = shownRow === null);
     placed.current = true;
-    if (line < 0) return;
     if (returned.current) scroller.current?.focus({ preventScroll: true });
-    if (!fit) virtual.scrollToIndex(line);
-  }, [lines, line, fit, virtual]);
+    if (!fit) virtual.scrollToIndex(under ? Math.max(0, line - 4) : line, { align: under ? "start" : "auto" });
+  }, [lines, line, fit, virtual, under, shownRow]);
 
   useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; } }), []);
   const items = virtual.getVirtualItems();
@@ -212,7 +261,9 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       PageUp: () => move(at - page),
       Home: () => move(0),
       End: () => move(model.length - 1),
-      Enter: () => selected !== null && at >= 0 && open?.(selected),
+      Enter: () => at >= 0 && (under ? turn(model[at]!.id) : open?.(model[at]!.id)),
+      ...(under && at >= 0 && { ArrowRight: () => turn(model[at]!.id, true), ArrowLeft: () => turn(model[at]!.id, false) }),
+      ...(under?.open.length && { Escape: foldAll }),
     };
     const step = steps[event.key];
     if (!step) return;
@@ -229,7 +280,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
 
   const isEmpty = rows?.length === 0;
   const heads = table.getHeaderGroups()[0]?.headers ?? [];
-  const isUnder = (layout: Layout) => (tight && isAcross(layout.phone) ? layout.phone : undefined);
+  const isUnder = (layout: Layout) => (two && isAcross(layout.phone) ? layout.phone : undefined);
   const widths = heads.filter((head) => !isUnder(layoutOf(head.column))).map((head) => {
     const layout = layoutOf(head.column);
     return tight ? (layout.phone || (layout.width ?? "minmax(0, 1fr)")) : trackOf(layout);
@@ -242,7 +293,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const isPicking = picks !== undefined && picks.picked.size > 0;
   const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} acting={acting} />);
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen || under ? "" : undefined} data-unfolds={under && ""} role={under ? "treegrid" : "grid"} aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={isEmpty} style={tracks}>
           {heads.map((head, column) => {
@@ -272,7 +323,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           {acting && <span aria-hidden="true" />}
         </div>
         {of ? <Answer of={of} waiting={toCome}>{() => toCome}</Answer> : toCome}
-        <div className={css.body} role="rowgroup" style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
+        <div className={css.body} role="rowgroup" data-slides={slides ? "" : undefined} style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
           {items.map((item, nth) => {
             const one = lines[item.index];
             const place = `translateY(${item.start - above}px)`;
@@ -281,6 +332,12 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
+            if (typeof one === "object") {
+              if (one.is === "day") return <div key={item.key} className={css.day} role="row" style={{ transform: place }}><span role="gridcell">{one.says}</span></div>;
+              const its = model[one.of]!;
+              // It keeps its key while it is folded: what it shows is not drawn again to leave.
+              return <div key={`under ${its.id}`} id={`${base}under${its.id}`} ref={one.leaves ? undefined : virtual.measureElement} data-index={item.index} className={css.under} role="row" data-leaves={one.leaves} style={{ transform: place }}><div role="gridcell">{under!.of(its.original)}</div></div>;
+            }
             const row = one === undefined ? undefined : model[one];
             if (!row) return null;
             const here = row.id === selected;
@@ -293,16 +350,17 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 data-comes=""
                 aria-rowindex={(one ?? 0) + 2}
                 aria-selected={here}
+                aria-expanded={under ? unfolded!.includes(row.id) : undefined}
                 data-last={item.index === lines.length - 1 || undefined}
                 data-bad={(tints && isBad!(row.original)) || undefined}
                 data-new={isNew?.(row.original) || undefined}
                 style={{ ...tracks, "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
                 onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(row.id)}
                 // Words that were just selected in it are to be copied.
-                onClick={() => { if (!getSelection()?.toString()) (onSelect ?? open)?.(row.id); }}
+                onClick={() => { if (!getSelection()?.toString()) if (under) { setReached(row.id); turn(row.id); } else (onSelect ?? open)?.(row.id); }}
                 onDoubleClick={() => onSelect && open?.(row.id)}
               >
-                <Cells row={row} layouts={layouts} box={picks && <PickBox of={picks} row={row.original} order={order} />} />
+                <Cells row={row} layouts={layouts} box={under ? <span className={css.turn} aria-hidden="true"><Icon name="chevron" size={14} /></span> : picks && <PickBox of={picks} row={row.original} order={order} />} />
                 {/* Its cell is there before them: nothing moves when they come. */}
                 {actions && <div role="gridcell" className={css.actions} onClick={(event) => event.stopPropagation()}>{(here || row.id === hovered) && actions(row.original)}</div>}
               </div>
@@ -348,7 +406,7 @@ export function fitting<C extends { meta?: Layout }>(columns: C[], room: number)
   const least = (some: C[]) => some.reduce((sum, { meta }) => sum + leastOf(meta ?? {}), 0);
   let shown = columns;
   while (room > 0 && least(shown) > room) {
-    const last = shown.findLast(({ meta }) => meta?.phone === false);
+    const last = shown.find(({ meta }) => meta?.spare) ?? shown.findLast(({ meta }) => meta?.phone === false);
     if (!last) return { shown, tight: true };
     shown = shown.filter((one) => one !== last);
   }

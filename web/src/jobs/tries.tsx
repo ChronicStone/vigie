@@ -151,8 +151,8 @@ type Log = RunFile["logs"][number];
 const log = columnsOf<Log>();
 const linesOf = (dated: boolean): Columns<Log> => [
   log.accessor("at", { header: "At", cell: (cell) => <Read>{(dated ? endedAt : (at: number) => say.clock(at, "second"))(cell.getValue())}</Read>, meta: { width: dated ? "132px" : "104px", phone: dated ? "112px" : "88px", waits: "word" } }),
-  log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "72px", phone: "minmax(0, 1fr)" } }),
-  log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "under", waits: "name" } }),
+  log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "72px", phone: false } }),
+  log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
 ];
 const [LINES, DATED] = [linesOf(false), linesOf(true)];
 export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string) => void }) {
@@ -163,7 +163,7 @@ export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string)
   const shown = many && !all ? logs.slice(-FEW) : logs;
   return (
     <Block kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
-      <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} onOpen={onOpen} empty="No log" />
+      <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} isBad={({ level }) => level === "error" || (level === "warn" && "warn")} onOpen={onOpen} empty="No log" />
     </Block>
   );
 }

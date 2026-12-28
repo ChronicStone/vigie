@@ -39,11 +39,14 @@
 .table[data-pair] :is(.row, .waiting) { height: var(--k-row-two); }
 .pair { display: grid; gap: 8px; }
 /* Lines that are read one after the other: no rule, and the ground of the one you are on goes from edge to edge. */
-.table[data-dense] :is(.row, .waiting) { height: var(--k-row-dense); border-bottom: 0; }
+.table[data-dense] { --k-text-small: var(--k-text-caption); }
+.table[data-dense] :is(.row, .waiting) { height: var(--k-row-line); border-bottom: 0; }
 .table[data-dense] :is(.row, .waiting) > .cell { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+/* Many of them may be wrong: a mark on the edge of each, and the words stay what is read. */
+.table[data-dense] .row[data-bad] { background-color: transparent; box-shadow: inset 2px 0 var(--k-bad); }
+.table[data-dense] .row[data-bad="warn"] { box-shadow: inset 2px 0 var(--k-warn); }
 /* Where there is no room a row can have a second line, for what needs the whole width. */
-.table[data-dense][data-two] :is(.row, .waiting) { height: var(--k-row-pair); }
-.table[data-two]:not([data-dense]) :is(.row, .waiting) { height: var(--k-row-two); row-gap: 4px; }
+.table[data-two] :is(.row, .waiting) { height: var(--k-row-two); row-gap: 4px; }
 .table[data-two] :is(.row, .waiting) { grid-template-rows: var(--k-lead) var(--k-lead); align-content: center; }
 .cell[data-under] { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); }
 /* The next one is then the first of its line. */
@@ -66,6 +69,21 @@
 .table:focus-visible .row[aria-selected="true"] { box-shadow: inset 0 0 0 1px var(--k-focus); }
 .row[data-bad] { background-color: var(--k-bad-ground); }
 .row[aria-selected="true"], .table[data-press] .row[aria-selected="true"]:hover { background-color: var(--k-selected); }
+
+/* A row that unfolds: what it holds stands under its words, on a ground of its own, and what follows makes room. */
+.table[data-unfolds] .cell:first-child { padding-left: 28px; }
+.turn { position: absolute; inset: 0 auto 0 8px; display: flex; align-items: center; color: var(--k-muted); }
+.turn > svg { rotate: -90deg; transition: rotate 160ms var(--k-ease); }
+.row[aria-expanded="true"] .turn > svg { rotate: 0deg; }
+.row[aria-expanded="true"] { background-color: var(--k-selected); }
+.under { position: absolute; inset: 0 0 auto; padding: 12px var(--k-edge) 16px 28px; container-type: inline-size; overflow: clip; background: var(--k-canvas); clip-path: inset(0); }
+.body[data-slides] :is(.row, .under, .day) { transition: transform 180ms var(--k-ease); }
+.body[data-slides] .under { animation: unfolds 180ms var(--k-ease); }
+.body[data-slides] .under[data-leaves] { animation: folds 180ms var(--k-ease) forwards; pointer-events: none; }
+@keyframes unfolds { from { clip-path: inset(0 0 100% 0); } }
+@keyframes folds { to { clip-path: inset(0 0 100% 0); } }
+@media (prefers-reduced-motion: reduce) { .turn > svg, .body[data-slides] :is(.row, .under, .day) { transition: none; } .body[data-slides] .under { animation-duration: 1ms; } }
+.day { position: absolute; inset: 0 0 auto; display: flex; align-items: center; height: var(--k-row-line); padding: 0 var(--k-edge) 0 28px; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); }
 
 .group { position: absolute; inset: 0 0 auto; height: var(--k-row-dense); }
 .group[data-to-come] { position: static; display: flex; align-items: center; padding: 0 var(--k-edge); background: var(--k-band); }

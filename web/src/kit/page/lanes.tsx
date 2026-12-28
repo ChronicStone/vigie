@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Figures, Hole, IconButton, Level, LogLine, Lines, Line, MenuItem, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, Timeline, usePicks, Wide, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -10,15 +10,22 @@ const WAITING: readonly ReachedStep[] = [
   { id: "paid", label: "Order paid", reached: 412, share: null }, { id: "sent", label: "Sent to the accounts of the shop", reached: 409, share: 0.99, there: { count: 3, says: "3 waiting" } },
   { id: "packed", label: "Packed", reached: 356, share: 0.87, there: { count: 53, says: "53 stuck", bad: true } }, { id: "shipped", label: "Shipped", reached: 0, share: 0 },
 ];
-type Log = { id: string; at: string; level: string; service: string; says: string };
+type Log = { id: string; day: string; at: string; level: string; service: string; says: string };
 const SAID = ["POST /v1/orders/:id/checkout answered 500 in 409 ms", "Paynest refused the charge of order_7862: card_declined", "Cart cart_19f2 was priced again: 3 lines, 148.20 EUR", "Slow query: select from warehouse_reservation_adjustments took 1.2 s, 44 times in this request", "Job order.confirm.email started, try 2 of 5"];
-const LOGS = Array.from({ length: 10_000 }, (_, i): Log => ({ id: `${i}`, at: `14:${String(59 - (Math.floor(i / 60) % 60)).padStart(2, "0")}:${String(59 - (i % 60)).padStart(2, "0")}`, level: i % 23 === 5 ? "error" : i % 7 === 3 ? "warn" : i % 5 === 2 ? "debug" : "info", service: ["api", "orders-worker", "storefront"][i % 3]!, says: SAID[(i * 7) % SAID.length]! }));
+const LOGS = Array.from({ length: 10_000 }, (_, i): Log => ({ id: `${i}`, day: i < 9 ? "28 Dec" : "27 Dec", at: `14:${String(59 - (Math.floor(i / 60) % 60)).padStart(2, "0")}:${String(59 - (i % 60)).padStart(2, "0")}`, level: i % 23 === 5 ? "error" : i % 7 === 3 ? "warn" : i % 5 === 2 ? "debug" : "info", service: ["api", "orders-worker", "storefront"][i % 3]!, says: SAID[(i * 7) % SAID.length]! }));
+/** Its fields, as many and as long as the worst event has. */
+const eventOf = ({ level, service, says }: Log): [string, string][][] => [
+  [["version", "9c41f2ab"], ["requestId", "req_f56bee3a34ab"]],
+  [["order.id", "order_7862"], ["order.total", "148.20"], ["order.warehouse.reservation.adjustments", LONG]],
+  [["db.queries", "47"], ["db.repeatedStatement", 'SELECT "amount" FROM "price" WHERE "product_id" = $1 AND "list_id" = $2 ORDER BY "valid_from" DESC LIMIT 1']],
+  [["message", `${says}. `.repeat(6).trim()], ["level", level], ["service", service]],
+];
 const log = columnsOf<Log>();
 const LINES: Columns<Log> = [
   log.accessor("at", { header: "At", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "96px", phone: "96px", waits: "word" } }),
-  log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "64px", phone: "64px" } }),
-  log.accessor("service", { header: "Service", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "132px", phone: "minmax(0, 1fr)" } }),
-  log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "under", waits: "name" } }),
+  log.accessor("level", { header: "Level", cell: (cell) => <Level>{cell.getValue()}</Level>, meta: { width: "64px", phone: false } }),
+  log.accessor("service", { header: "Service", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "132px", phone: false } }),
+  log.accessor("says", { header: "Line", cell: (cell) => <LogLine>{cell.getValue()}</LogLine>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
 ];
 
 type Run = { id: string; job: string; day: string; took: number; held: boolean };
@@ -64,7 +71,7 @@ export function Lanes() {
   const [shown, setShown] = useState<(typeof CASES)[number]["value"]>("there");
   const [picked, setPicked] = useState("3");
   const [on, setOn] = useState<readonly string[]>(["error"]);
-  const [line, setLine] = useState<string | null>("4");
+  const [unfolded, setUnfolded] = useState<readonly string[]>(["4"]);
   const [only, setOnly] = useState<string>();
   const [page, setPage] = useState("overview");
   const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
@@ -101,7 +108,7 @@ export function Lanes() {
           <Ticks title="Event" {...(waiting ? { waiting: true } : { rows: [{ id: "cart", name: "cart.paid", figure: "394" }, { id: "render", name: "ssr.render", figure: "12,004" }] })} />
         </Narrow>}>
         <Block list title="Log lines">
-          <Table label="Log lines" dense bare columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} selected={line} onSelect={setLine} isBad={(one) => one.level === "error"} empty="No line" />
+          <Table label="Log lines" dense columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} dayOf={(one) => one.day} under={{ open: unfolded, onOpen: setUnfolded, of: (one) => <Wide groups={eventOf(one)} leads={(name) => name === "order.id"} menu={() => <MenuItem onSelect={() => {}}>Copy</MenuItem>} /> }} isBad={(one) => one.level === "error" || (one.level === "warn" && "warn")} empty="No line" />
         </Block>
       </Narrowed></div>
     </>
