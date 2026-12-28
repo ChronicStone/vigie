@@ -6,8 +6,8 @@ import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { AGAINST, SHOWN, type Against, type Shown } from "./choices.ts";
 
-export type FiguresData = Awaited<ReturnType<typeof homeFiguresFn>>;
-export type RouteData = Awaited<ReturnType<typeof homeRouteFn>>;
+type FiguresData = Awaited<ReturnType<typeof homeFiguresFn>>;
+type RouteData = Awaited<ReturnType<typeof homeRouteFn>>;
 /** Those one route has too. */
 export const OF_A_ROUTE: readonly Shown[] = ["requests", "failed", "took"];
 

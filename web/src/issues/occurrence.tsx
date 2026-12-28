@@ -8,9 +8,9 @@ import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Answer, Block, Button, ButtonLink, Code, Hole, type Kind, Line, Lines, Named, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
 
-export type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
+type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
 /** What the last one had, for the next that waits. */
-export type ToldPlan = { before: boolean; steps: boolean; /** Of what the app recorded. */ names: string[] };
+type ToldPlan = { before: boolean; steps: boolean; /** Of what the app recorded. */ names: string[] };
 export const TOLD: ToldPlan = { before: false, steps: true, names: ["operation", "outcome", "path", "reason", "requestId"] };
 type Head = { isRun: boolean; hasTrace: boolean };
 export const toldOf = ({ before, steps, attributes }: OneTime): ToldPlan => ({ before: Boolean(before?.length), steps: steps.length > 0, names: Object.keys(attributes) });
