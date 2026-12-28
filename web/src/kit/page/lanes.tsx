@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Fields, Figures, Hole, IconButton, Level, LogLine, Lines, Line, MenuItem, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Fields, Figures, Hole, IconButton, Level, LogLine, Lines, Line, MenuItem, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -59,6 +59,17 @@ const STEPS: TimelineStep[] = [
   { id: "4", name: "insert orders", kind: "database", as: "database", start: 550, took: 38, figure: "38 ms", limit: { at: 900, label: "900 ms" } },
   { id: "5", name: "order.confirm.email", kind: "queue", as: "queue", start: 598, took: 6, figure: "6 ms" },
 ];
+/** A call that waited for four things: one of them again and again, and one that refused. */
+const bar = (step: string, at: number, took: number, name = "", more: object = {}) => ({ step, at, took, spent: took, name, times: 1, bad: false, longest: false, ...more });
+const WAITED = {
+  lasted: 604, more: 3,
+  lanes: [
+    { id: "db", kind: "database", name: "Postgres", times: 45, took: 238, bad: false, bars: Array.from({ length: 44 }, (_, i) => bar(`q${i}`, 12 + i * 7, 4 + (i % 3))).concat(bar("insert", 550, 38, "INSERT orders")) },
+    { id: "pay", kind: "provider", name: "Paynest", times: 2, took: 213, bad: true, bars: [bar("quote", 330, 80, "quote", { bad: true }), bar("charge", 411, 132, "createCharge", { longest: true })] },
+    { id: "own", kind: "code", name: "api", times: 0, took: 148, bad: false, bars: [bar("own", 0, 12), bar("own2", 320, 10), bar("own3", 588, 16)] },
+    { id: "cache", kind: "cache", name: "Redis", times: 1, took: 3, bad: false, bars: [bar("get", 2, 3, "GET session:8f2c1d:cart")] },
+  ],
+} as const;
 const LEVELS: Tick[] = [{ id: "error", name: <Level>error</Level>, figure: "412", bad: true }, { id: "warn", name: <Level>warn</Level>, figure: "1,204" }, { id: "info", name: <Level>info</Level>, figure: "98,310" }, { id: "debug", name: <Level>debug</Level>, figure: "0" }];
 const ROUTES: Tick[] = [{ id: "a", name: "POST /v1/orders/:id/checkout", figure: "9,310" }, { id: "b", name: `DELETE ${LONG}`, figure: "12" }];
 const TALL = `TypeError: Cannot read properties of undefined (reading 'organisationId')
@@ -102,7 +113,7 @@ export function Lanes() {
         <Block span={6} kind="run" title="Last runs">{waiting ? <Lines label="Last runs" waiting /> : <Lines label="Last runs"><Line name="order_7862" note="Manufacture d'instruments de précision" figure="14:32" onPress={() => {}} /><Line name="order_7861" figure="14:31" onPress={() => {}} /><Line name="order_7860" note="Hôtel des Trois Écluses" figure="14:09" onPress={() => {}} /></Lines>}</Block>
         <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
-        <Block span={6} kind="steps" title="In brief">{waiting ? <Timeline waiting brief label="In brief" /> : <Timeline brief label="In brief" steps={STEPS} whole={604} format={ms} more="12 more" />}</Block>
+        <Block kind="service" title="POST /v1/orders/:id/checkout">{waiting ? <TimeLanes waiting label="One request" /> : <TimeLanes label="One request" of={WAITED} format={ms} many={(n) => `${n} calls`} open={() => ({ to: "/kit" })} about={<><small>Slowest</small>22:58:17<Read as="status">200</Read></>} />}</Block>
         <Block span={6} kind="logs" title="Fields of a line"><Fields waiting={waiting} of={EVENT} leads={(name) => name === "accountId"} menu={() => <MenuItem onSelect={() => {}}>Copy</MenuItem>} tools={() => <IconButton kind="quiet" icon="copy" label="Copy" tabIndex={-1} onClick={() => {}} />} /></Block>
         <Block span={4} kind="steps" title="In a rail"><Reached as="rows" label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block span={7} kind="issue" title="Stack of the longest names"><Stack>{TALL}</Stack></Block>

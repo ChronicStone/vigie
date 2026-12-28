@@ -1,17 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { z } from "@web/lib/search.ts";
-import type { RoutePage, RouteRow, TurnedAway } from "@server/api/routes.ts";
-import { routeListFn, routePageFn, turnedAwayFn } from "@web/fns/routes.ts";
+import type { RouteRow, TurnedAway } from "@server/api/routes.ts";
+import { routeCallFn, routeListFn, turnedAwayFn } from "@web/fns/routes.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import { at as when, count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Nothing } from "../shell/nothing.tsx";
-import { Amount, Answer, Block, ButtonLink, columnsOf, Empty, Field, Figures, Hole, Ident, longestOf, Meter, Name, Pairs, Read, State, Table, Tabs, ThingMenu, TwoSides, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Meter, Name, State, Table, Tabs, ThingMenu, TimeLanes, Unmatched, type Columns } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { CallBrief } from "../services/call.tsx";
+import { CallLanes } from "../services/call.tsx";
 import { Fault, isWrong, nameOf, routeOf } from "../services/route.tsx";
 
 const VIEWS = ["trouble", "slow", "busy", "refused", "unknown"] as const;
@@ -39,6 +39,8 @@ function columnsFor(rows: readonly RouteRow[], by: string, narrow: boolean): Col
 }
 const ORDER = { trouble: undefined, slow: { column: "p95", desc: true }, busy: { column: "calls", desc: true } } as const;
 
+const RANKS = { slow: "p95", busy: "calls" } as const;
+
 function RoutesPage() {
   const { at: { by = "trouble", q = "", at }, step, set } = useAddress(Route);
   const go = useGo();
@@ -48,7 +50,9 @@ function RoutesPage() {
   const { data } = asked;
   const rows = useMemo(() => data?.rows.filter(({ id }) => id.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
   const columns = useMemo(() => columnsFor(data?.rows ?? [], by, narrow), [data, by, narrow]);
-  const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
+  // The first of the list is read, and each tab has an order of its own.
+  const first = by === "slow" || by === "busy" ? rows?.reduce<RouteRow | undefined>((most, one) => (!most || one[RANKS[by]] > most[RANKS[by]] ? one : most), undefined) : rows?.[0];
+  const here = rows?.find(({ id }) => id === at) ?? first;
   const list = {
     list: true,
     title: by === "refused" ? "Refused requests" : by === "unknown" ? "Addresses without a route" : "Routes",
@@ -81,33 +85,22 @@ function RoutesPage() {
   );
 }
 
-/** What a wait of it draws: the names of its facts. */
-type Plan = { facts: string[]; act: boolean };
-const FIRST: Plan = { facts: ["Queries a request", "Answers", "Last"], act: true };
-
-/** The route that is chosen, under the list: its p95 and the facts that go with it beside one of its calls, on one scale. */
+/** The route that is chosen, under the list: what its slowest request waited for, or the last that failed when it fails. */
 function Under({ route, called }: { route: RouteRow | undefined; called: string | undefined }) {
-  const asked = useScoped(routePageFn, { method: route?.method ?? "", route: route?.route ?? "" }, { enabled: route !== undefined });
-  const plan = usePlan("route under", asked.data && { facts: factsOf(asked.data).map(([name]) => name), act: asked.data.call !== null }, FIRST);
+  const fails = route?.fault?.kind === "failing";
+  const asked = useScoped(routeCallFn, { method: route?.method ?? "", route: route?.route ?? "", ...(fails && { failed: true }) }, { enabled: route !== undefined });
   const of = route && routeOf(route);
-  const file = (page?: RoutePage) => {
-    const fault = page ? page.fault : (route?.fault ?? null);
-    return (
-      <Block kind="service" tone={isWrong(fault) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} tag={<Fault fault={fault} />}
-        actions={of && <><ThingMenu of={of} />{page ? page.call && <ButtonLink icon="traces" render={<Go {...toOf({ is: "trace", id: page.call.trace })} />}>Open trace</ButtonLink> : plan.act && <Hole w={104} as="control" />}<ButtonLink render={<Go {...toOf(of)} />}>Open</ButtonLink></>}>
-        <TwoSides narrow={<><Figures label="This route" {...(page ? { figures: [{ id: "p95", label: "p95", value: length(page.p95), note: page.previous ? `was ${length(page.previous.p95)}` : undefined }] } : { waiting: true, figures: [{ id: "p95", label: "p95", note: true }] })} />{page ? <Pairs of="route" rows={factsOf(page)} /> : <Pairs of="route" waiting={plan.facts} />}</>}>
-          {page && !page.call ? <Empty kind="traces">No trace of it was kept</Empty> : <CallBrief call={page?.call ?? undefined} hot={(step) => fault?.kind === "queries" && step.id === page?.repeated?.id} />}
-        </TwoSides>
-      </Block>
-    );
-  };
-  return <Answer of={asked} waiting={file()}>{file}</Answer>;
+  const block = (drawn: ReactNode, acts?: ReactNode) => (
+    <Block kind="service" tone={isWrong(route?.fault ?? null) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} tag={<Fault fault={route?.fault ?? null} />}
+      actions={of && <><ThingMenu of={of} />{acts}<ButtonLink render={<Go {...toOf(of)} />}>Open route</ButtonLink></>}>{drawn}</Block>
+  );
+  return (
+    <Answer of={asked} waiting={block(<TimeLanes waiting label={ONE} />, <Hole w={104} as="control" />)}>
+      {(call) => block(<CallLanes label={ONE} call={call} />, call?.lanes && <ButtonLink icon="traces" render={<Go {...toOf({ is: "trace", id: call.trace })} />}>Open trace</ButtonLink>)}
+    </Answer>
+  );
 }
-const factsOf = ({ queries, statuses, last }: RoutePage) => [
-  ["Queries a request", count(queries)] as const,
-  ["Answers", <>{statuses.slice(0, 4).map(({ status }, i) => <Fragment key={status}>{i > 0 && " "}<Read as="status">{String(status)}</Read></Fragment>)}</>] as const,
-  ["Last", when(last, "full")] as const,
-];
+const ONE = "One request";
 
 const away = columnsOf<TurnedAway>();
 const AWAY: Columns<TurnedAway> = [

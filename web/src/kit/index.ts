@@ -53,6 +53,7 @@ export { Checkbox, Switch } from "./switch.tsx";
 export { DeedMenu, ThingMenu } from "./things.tsx";
 export { Ticker } from "./ticker.tsx";
 export { Narrow, Narrowed, Ticks, type Tick } from "./ticks.tsx";
+export { TimeLanes } from "./time-lanes.tsx";
 export { Timeline, type TimelineHours, type TimelineStep } from "./timeline.tsx";
 export { Tabs } from "./tabs.tsx";
 export type { GroupHead } from "./group.tsx";

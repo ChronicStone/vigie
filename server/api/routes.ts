@@ -165,7 +165,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const middle = latest.filter(({ status }) => status < 400).toSorted((a, b) => (fault?.kind === "queries" ? a.queries - b.queries : a.took - b.took));
   const example = (fault?.kind === "failing" && latest.find(({ status }) => status >= 500)) || (fault?.kind === "failing" && calls.find(({ status }) => status >= 500)) || middle[Math.floor(middle.length / 2)] || latest[0];
   const story = example?.trace ? await readTrace(example.trace) : null;
-  const call = story?.spans.length ? { trace: example!.trace, status: example!.status, service: (story.spans.find(({ parent }) => !parent) ?? story.spans[0]!).service, ...stepsOf(story.spans) } : null;
+  const call = story?.spans.length ? { trace: example!.trace, status: example!.status, ...stepsOf(story.spans) } : null;
 
   const issue = problem?.fp ? readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE fingerprint = ?").get(problem.fp) : null;
   const again = call?.steps.toSorted((a, b) => b.times - a.times)[0];
@@ -174,7 +174,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const change = changeOf(versions, scope.from);
   return {
     method, route,
-    perMinute: all.calls / minutesOf(scope), calls: all.calls, failed: all.failed, hit: asked.hit, p95: all.p95, queries: asked.queries, last: latest[0]?.at ?? calls.reduce((most, { at }) => Math.max(most, at), 0),
+    perMinute: all.calls / minutesOf(scope), calls: all.calls, failed: all.failed, hit: asked.hit, p95: all.p95, queries: asked.queries,
     previous: previous && previous.calls >= FEWEST && heardWhole(previous.first, scope) ? { perMinute: previous.calls / minutesOf(scope), p95: previous.p95, failed: previous.failed / previous.calls } : null,
     fault, change,
     start: times[0] ?? scope.from, step: scope.bucket * 1000,
