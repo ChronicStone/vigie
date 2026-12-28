@@ -12,6 +12,7 @@ import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
 import { Import } from "./elsewhere.tsx";
 import { kindOf } from "./kind.ts";
+import { afterOf } from "./said.ts";
 import css from "./list.module.css";
 
 /** Where one is made. A draft is on screen too: only its author sees it. */
@@ -105,11 +106,11 @@ function Board({ of }: { of: Listed & { large?: true } }) {
 function Card({ of: { title, by, made, main, period, large, ...of }, glance, says, place }: { of: Coming & { to?: string }; glance?: Glance; says?: string; place?: React.Ref<HTMLDivElement> }) {
   const isWrong = glance?.main?.is === "curve" && glance.main.bad;
   const bad = isWrong || glance?.figures.some((one) => one.bad);
-  const height = large ? 176 : 72;
+  const height = large ? 138 : 62;
   return (
     <Block span={4} kind={main ? kindOf(main) : "boards"} tone={bad ? "bad" : undefined} title={title ?? <Hole w={96} />} link={of.to ? <Go to={of.to} /> : undefined} tag={made === "draft" ? <Tag tone="quiet">Draft</Tag> : undefined} meta={title && (by ?? MADE[madeIn({ made })])} actions={period && <span>{LONG[period]}</span>}>
       <div ref={place} className={css.card} data-large={large}>
-        <div className={css.figures}>{says ? <p>{says}</p> : glance ? glance.figures.map(({ title: name, value, means, bad: isBad }) => <Measure key={name} bad={isBad} value={value === null ? "–" : tickerOf(means)(value)} unit={value === null ? undefined : unitOf(name, means)} label={name} />) : <Measure />}</div>
+        <div className={css.figures}>{says ? <p>{says}</p> : glance ? glance.figures.map(({ title: name, value, means, bad: isBad }) => <Measure key={name} bad={isBad} value={value === null ? "–" : tickerOf(means)(value)} unit={value === null ? undefined : unitOf(name, means)} label={afterOf(name, value, means)} />) : <Measure />}</div>
         {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && <Sketch height={height} />}
       </div>
     </Block>

@@ -1,3 +1,4 @@
+import type { Meaning } from "../../../server/boards/draw.ts";
 import type { AskJson } from "../../../sdk/json/index.ts";
 import type { Look, Tile } from "../../../server/boards/board.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
@@ -24,4 +25,13 @@ export function saidOf(op: Op, was: Tile | undefined, metrics: readonly Metric[]
     }
     default: return "Changed";
   }
+}
+
+/** The name of a figure when it comes after it: "12 errors", "1 receipt made", "34.4K queries". A short name in capitals stays one: "CPU now". */
+export function afterOf(name: string, value: number | null, { kind, unit }: Meaning): string {
+  const [first = "", ...rest] = name.split(" ");
+  const said = /^\p{Lu}(?!\p{Lu})/u.test(first) ? first[0]!.toLowerCase() + first.slice(1) : first;
+  const isCount = value !== null && !unit && kind !== "duration" && kind !== "money";
+  const word = !isCount ? said : value === 1 ? said.replace(/ies$/, "y").replace(/(?<![su])s$/, "") : said === "error" ? "errors" : said;
+  return [word, ...rest].join(" ");
 }

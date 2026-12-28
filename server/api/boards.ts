@@ -95,11 +95,13 @@ export async function boardGlance({ id, env, from, to }: { id: string } & ScopeI
   return glance;
 }
 
+/** "p95" for what 5% go over: in a list it is short, on its page it has the name its author gave it. */
+const shareOf = (tile: Tile) => ("ask" in tile && typeof tile.ask.measure === "object" ? Object.keys(tile.ask.measure).find((how) => /^p\d\d$/.test(how)) : undefined);
 async function glanceOf(tiles: readonly Tile[], scope: { env: string; from: number; to: number }, by: Actor): Promise<Glance> {
   const main = mainOf(tiles);
   const numbers = tiles.filter(({ as }) => as === "number").slice(0, 2);
   const [drawn, ...counted] = await Promise.all([main && main.as !== "number" ? drawnIn(main, scope, by) : null, ...numbers.map((tile) => drawnIn(tile, scope, by))]);
-  const figures = numbers.flatMap(({ title }, i) => { const { drawing, means } = counted[i]!; return drawing.is === "number" ? [{ title, value: drawing.value, means, bad: isWorse(numbers[i]!, drawing.bad) }] : []; });
+  const figures = numbers.flatMap(({ title }, i) => { const { drawing, means } = counted[i]!; return drawing.is === "number" ? [{ title: shareOf(numbers[i]!) ?? title, value: drawing.value, means, bad: isWorse(numbers[i]!, drawing.bad) }] : []; });
   const shown = drawn ?? counted[0];
   return { figures: figures.length || !main || !drawn ? figures : await figuresIn(main, drawn, scope, by), main: main && shown ? glimpseOf(main, shown, scope) : null };
 }
@@ -121,7 +123,7 @@ async function figuresIn(main: Tile, { drawing, means }: Drawn, scope: { env: st
   // What does not add up is asked for the whole period: a mean of its points would be another figure than the one on its page.
   if ("ask" in main && !drawing.adds && drawing.lines.every(({ whole: level }) => level == null)) {
     const { drawing: over, means: meant } = await drawnIn({ ...main, as: "number", ask: { ...main.ask, by: undefined, top: undefined } }, scope, by);
-    return over.is === "number" ? [{ title, value: over.value, means: meant, bad: isWorse(main, over.bad) }] : [];
+    return over.is === "number" ? [{ title: shareOf(main) ?? title, value: over.value, means: meant, bad: isWorse(main, over.bad) }] : [];
   }
   // In SQL there is no asking again: how it stands now.
   if ("sql" in main && !drawing.adds) return scope.to < Date.now() - HOUR / 60 ? [] : drawing.lines.slice(0, 2).map(({ label, values }) => ({ title: `${label} now`, value: values.findLast((value) => value !== null) ?? null, means, bad: false }));
