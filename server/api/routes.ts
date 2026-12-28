@@ -110,11 +110,13 @@ export function changeOf(versions: readonly (Side & { version: string; at: numbe
 /** How many moments a chart of this many calls has: with a call or two in each, a line is only noise and holes. */
 export const momentsFor = (calls: number) => Math.min(60, Math.max(12, Math.floor(calls / 6)));
 
-/** One value for each moment of the period, and `none` where nothing was read. A time or a share is not said of the step that still fills: two calls of it are not a fall. */
+/** One value for each moment of the period, and `none` where nothing was read. A time or a share is not said of the step that still fills: two calls of it are not a fall. What began in it has no other step to fall from, and is said. */
 export const linedOn = (times: readonly number[], now = Date.now()) => <T extends { t: number }, V>(rows: readonly T[], read: (row: T) => V, none: V) => {
   const by = new Map(rows.map((row) => [row.t, row]));
   const step = times.length > 1 ? times[1]! - times[0]! : 0;
-  return times.map((t) => (by.has(t) && (none !== null || t + step <= now) ? read(by.get(t)!) : none));
+  const over = times.map((t) => (by.has(t) && (none !== null || t + step <= now) ? read(by.get(t)!) : none));
+  const last = by.get(times.at(-1)!);
+  return last && over.every((value) => value === none) ? over.with(-1, read(last)) : over;
 };
 
 export type CallsOrder = "slow" | "failed" | "latest" | "queries";
