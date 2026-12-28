@@ -100,7 +100,8 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       /** What it looks like, and which inks it may wear there. `at`: the group that is looked at. */
       const KINDS: { is: string; looks: RegExp; wears: RegExp; /** The word beside it that makes it one. */ beside?: RegExp }[] = [
         { is: "method", looks: /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)(?= +\/)|^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/g, wears: /^http-/ },
-        { is: "path", looks: /(?<![\w.:/~"'=@<>#-])\/(?:[a-z:[*{][\w:.*[\]{}-]*)(?:\/[\w:.*[\]{}-]*)*/gi, wears: /^(?:path|code)-/ },
+        // "7.2 /min" is a pace.
+        { is: "path", looks: /(?<![\w.:/~"'=@<>#-])(?!\/min\s*$)\/(?:[a-z:[*{][\w:.*[\]{}-]*)(?:\/[\w:.*[\]{}-]*)*/gi, wears: /^(?:path|code)-/ },
         { is: "what varies in a path", looks: /(?<=\/)(?::\w+|\[\w+\])/g, wears: /^path-param$/ },
         { is: "statement", looks: /^\s*(?:select .+ from|select from|insert into|update \S+ set|delete from|create (?:unique )?(?:table|index)|alter table) |^(?:SELECT|INSERT|UPDATE|DELETE) [^\s/]+$/gi, wears: /^sql-/ },
         { is: "host", looks: new RegExp(String.raw`(?<![\w@./-])${HOST}(?![\w.@-])`, "gi"), wears: /^host-/ },
