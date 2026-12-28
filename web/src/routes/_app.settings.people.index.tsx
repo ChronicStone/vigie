@@ -38,12 +38,13 @@ export const Route = createFileRoute("/_app/settings/people/")({
 
 /** Whoever runs one project, and not the company, sees the people of that project on its page. */
 function PeoplePage() {
-  const may = useShellData().data?.me.may;
+  const { data: shell, error } = useShellData();
+  const may = shell?.me.may;
   const asked = useFn(peoplePageFn, undefined, { refetchInterval: false });
   if (may && !may.includes("people:manage") && may.includes("project-access:manage")) return <Navigate replace to="/settings/projects" />;
   const page = (data?: People) => <Page data={data} />;
-  // Until it is known who asks, a refusal may be a page to go to.
-  return <Answer of={may ? asked : { ...asked, error: null }} waiting={page()}>{page}</Answer>;
+  // Until it is known who asks, a refusal may be a page to go to. When nobody can say who, it is said.
+  return <Answer of={may || error ? asked : { ...asked, error: null }} waiting={page()}>{page}</Answer>;
 }
 
 type Row = { person: PersonRow; invite?: never } | { invite: InvitedRow; person?: never };

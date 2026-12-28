@@ -65,6 +65,8 @@
 .cell[data-under] { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); }
 /* The next one is then the first of its line. */
 .cell[data-under]:nth-child(1 of .cell) + .cell { padding-left: var(--k-edge); }
+/* What stands under a name is quieter than it. A state keeps its colour, code its own. */
+.row > .cell[data-under="under"], .row:not([aria-selected="true"]) > .cell[data-under="under"] :is(b, strong) { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
 .cell[data-under="over"] { grid-row: 1; }
 .head .cell[data-under] { display: none; }
 /* The last of the first line stands on the edge as well. */
