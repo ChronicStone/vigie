@@ -31,7 +31,7 @@ const ownOf = ({ when }: AlertRule): Own | null => (when.source === "address" ? 
 const IS = "own:";
 
 /** The one line that says what an alert is: a question, its limit, how long, and who hears of it. `rule`: undefined while it is not known. */
-export function Cells({ rule, change, line, saved, name, metrics, more, around, onMeet, tells }: Omit<Editing, "rule"> & { rule: AlertRule | undefined; saved?: AlertPage; name: string; metrics: readonly Metric[] | undefined; more: boolean; around: Around; onMeet: (metric: Metric) => void; tells: Then }) {
+export function Cells({ isNew = false, rule, change, line, saved, name, metrics, more, around, onMeet, tells }: Omit<Editing, "rule"> & { /** It is being made. */ isNew?: boolean; rule: AlertRule | undefined; saved?: AlertPage; name: string; metrics: readonly Metric[] | undefined; more: boolean; around: Around; onMeet: (metric: Metric) => void; tells: Then }) {
   const isKnown = rule !== undefined && (metrics !== undefined || !askIn(rule));
   const choice = isKnown && metrics ? choiceIn(rule, metrics) : null;
   const own = rule ? ownOf(rule) : null;
@@ -39,8 +39,9 @@ export function Cells({ rule, change, line, saved, name, metrics, more, around, 
   const read = ask && !choice && metrics ? readOf(ask, metrics) : undefined;
   const isMoved = saved !== undefined && rule !== undefined && limitSaid(rule, line) !== limitSaid(saved.asks ?? saved.rule, saved.line);
   const question = useQuestion({ choice, called: own ? OWN[own] : ask ? (read?.called ?? aboutAsked(ask).watches) : rule?.when.source === "log-count" ? "Logs" : name, metrics, more, around, whole: true, onMeet, onChange: (next) => rule && change(asking(rule, next, choice)) });
-  usePlan(PLAN, isKnown ? namesOf(rule) : undefined, QUESTION);
-  if (!isKnown) return <CellsWait />;
+  const only = !isKnown ? undefined : read ? read.only : ask ? Object.values(question.only?.chosen ?? {}).join(", ") : saved?.only;
+  const plan = usePlan<Plan>(isNew ? "the line of a new alert" : "the line of an alert", isKnown ? { cells: namesOf(rule), only: Math.min(LONGEST, only?.length ?? 0) } : undefined, FIRST);
+  if (!isKnown) return <Asks tall>{plan.cells.map((label) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={label === "Only" ? Math.max(HOLES.Only, LETTER * plan.only) : HOLES[label]} /></span>} />)}</Asks>;
   // What an address answered belongs to its alert: another thing to watch is another alert.
   const isStuck = saved?.rule.when.source === "address";
   const owns: Choices = { label: "Vigie looks by itself", items: (Object.keys(OWN) as Own[]).filter((id) => id !== "address" || !saved).map((id) => ({ id: `${IS}${id}`, label: OWN[id] })) };
@@ -66,7 +67,10 @@ export function Cells({ rule, change, line, saved, name, metrics, more, around, 
       return <Asks tall><Cell isFixed label="Show" value={isBeat(rule) ? "A schedule" : (saved?.measure ?? name)} /><Cell isFixed mono label="Only" value={saved?.only ?? "All"} />{isBeat(rule) ? <Cell isFixed label="Limit" value="Late or failed" /> : <><LimitCell rule={rule} change={change} line={line} choice={null} isMoved={isMoved} />{when.source === "metric" && <ForCell rule={rule} change={change} />}</>}<ThenCell of={tells} /></Asks>;
   }
 }
-const HOLES = { Show: 128, Only: 96, Address: 128, Every: 40, "Split by": 40, With: 40, Limit: 56, For: 40, Then: 88 };
+/** As wide as what is said there, with its chevron: the cells that wait break into the same lines. */
+const HOLES = { Show: 136, Only: 48, Address: 128, Every: 56, "Split by": 56, With: 56, Limit: 80, For: 56, Then: 88 };
+/** What it is narrowed to may be long. Past so many letters it has a line of its own. */
+const [LETTER, LONGEST] = [8, 24];
 type Name = keyof typeof HOLES;
 const QUESTION: Name[] = ["Show", "Only", "Split by", "With", "Limit", "For", "Then"];
 /** The cells of the line, in their order: the next wait has the same ones. */
@@ -77,8 +81,9 @@ function namesOf(rule: AlertRule): Name[] {
   if (source === "oldest-due" || source === "log-count" || (source === "metric" && !isBeat(rule))) return ["Show", "Only", "Limit", "For", "Then"];
   return askIn(rule) ? QUESTION : ["Show", "Only", "Limit", "Then"];
 }
-const PLAN = "the line of an alert";
-export const CellsWait = () => <Asks tall>{usePlan<Name[]>(PLAN, undefined, QUESTION).map((label) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={HOLES[label]} /></span>} />)}</Asks>;
+/** What the next wait keeps of it. `only`: how many letters that one has. */
+type Plan = { cells: Name[]; only: number };
+const FIRST: Plan = { cells: QUESTION, only: 0 };
 
 // ── The limit ────────────────────────────────────────────────────────────────────────────────────────────────────────
 

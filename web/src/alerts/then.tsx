@@ -21,7 +21,7 @@ const agentTrigger = (alert: string, name: string, agent: string) => ({ name: na
 
 /** Whom an alert tells and which agents it starts. `agents`: those of one that is not saved yet, started once it is. */
 export function useThen({ rule, change, saved, agents, setAgents }: { rule: AlertRule | undefined; /** Tells others: at once when it is saved, with the rest while it is not. */ change: (notify: string[] | undefined) => void; saved?: AlertPage; agents: readonly string[]; setAgents: (next: readonly string[]) => void }): Then {
-  const targets = useFn(alertTargetsFn, undefined, { staleTime: 60_000, enabled: saved === undefined }).data;
+  const targets = useFn(alertTargetsFn, undefined, { staleTime: 60_000, enabled: saved === undefined && rule !== undefined }).data;
   const choices = useFn(triggerChoicesFn, undefined, { staleTime: 60_000 }).data;
   const mayStart = useShellData().data?.me.may.includes("project:manage") ?? false;
   const [save, turn] = [useAct(saveTriggerFn), useAct(turnTriggerFn)];

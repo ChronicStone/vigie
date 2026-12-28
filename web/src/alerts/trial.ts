@@ -75,5 +75,3 @@ export function useTimes(rule: AlertRule | undefined, spans: readonly { from: nu
 
 /** The step of a limit pulled by hand: two digits that mean something, and three close to a hundred. */
 export const pulled = (rule: AlertRule) => (value: number) => (rule.when.source === "budget" ? Math.round(Math.min(99, Math.max(0.01, value)) * 100) / 100 : Number(value.toPrecision(2)));
-/** Before the alert itself came. */
-export const NOT_YET: Trial = { curve: undefined, line: null, was: null, fired: [], isWaiting: true, refused: null, lost: null, asks: null };

@@ -77,8 +77,8 @@ function NewAlert() {
         <BarLeave to="/alerts" />
         <Button kind="primary" working={create.isPending} onClick={save}>Turn on</Button>
       </BarTools>
-      <Cells rule={rule} change={setDraft} line={trial.line} name={name} {...editing} />
-      <AlertBody rule={rule} change={setDraft} trial={trial} name={name} metrics={editing.metrics} tells={editing.tells} setQuiet={(quiet) => rule && setDraft({ ...rule, quiet })} />
+      <Cells isNew rule={rule} change={setDraft} line={trial.line} name={name} {...editing} />
+      <AlertBody isNew rule={rule} change={setDraft} trial={trial} name={name} metrics={editing.metrics} tells={editing.tells} setQuiet={(quiet) => rule && setDraft({ ...rule, quiet })} />
       {asks && <Rename name={name} onClose={() => setAsks(false)} onSave={(next) => { setNamed(next); setAsks(false); }} />}
     </>
   );

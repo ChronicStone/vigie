@@ -5,7 +5,7 @@ import type { Around } from "@server/api/alert-times.ts";
 import { at, count, day, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
-import { Amount, Answer, Block, ButtonLink, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, EmptyToCome, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { Good } from "./address.tsx";
@@ -20,12 +20,12 @@ import { closest, quietSuggestion } from "./would-fire.ts";
 type Editing = { rule: AlertRule; change: (rule: AlertRule) => void };
 type Fire = { id: string; from: number; to: number | null; top: number | null; right: boolean; did: string; around?: Around; /** It fired, and with this limit it would not. */ isOff?: boolean; /** It never fired: a day it came closest. */ isNear?: boolean };
 /** What the next wait keeps of this page: how many times it fired, and what it has. */
-type Plan = { fires: number; did: boolean; around: boolean; who: boolean };
-const FIRST: Plan = { fires: 3, did: false, around: true, who: true };
+type Plan = { fires: number; /** It never fired: those are the days it came closest. */ none: boolean; did: boolean; around: boolean; who: boolean };
+const FIRST: Plan = { fires: 3, none: false, did: false, around: true, who: true };
 const HEIGHT = { slim: 240, wide: 300 };
 
 /** What is under the line of an alert: thirty days with its limit, each time it fires, and beside them the kinds of limit and who hears of it. `rule`: undefined while it is not known. */
-export function AlertBody({ rule, change, trial, saved, name, metrics, tells, setQuiet }: { rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; saved?: AlertPage; name: string; metrics: readonly Metric[] | undefined; tells: Then; setQuiet: (quiet: AlertRule["quiet"]) => void }) {
+export function AlertBody({ isNew = false, rule, change, trial, saved, name, metrics, tells, setQuiet }: { /** It is being made. */ isNew?: boolean; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; saved?: AlertPage; name: string; metrics: readonly Metric[] | undefined; tells: Then; setQuiet: (quiet: AlertRule["quiet"]) => void }) {
   const go = useGo();
   const narrow = useNarrow();
   // What happened is the truth, until the rule is another one. Then those it would share keep what was done about them.
@@ -42,10 +42,11 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   const { beats } = usePlan("an alert on a beat", rule && { beats: isBeat(rule) }, { beats: false });
   const isKnown = rule !== undefined && !(trial.curve === undefined && trial.isWaiting);
   // What stood around comes after the rest. A column that would be empty all the way down is not one.
-  const was = usePlan<Plan>("one alert", undefined, FIRST);
+  const page = isNew ? "a new alert" : "one alert";
+  const was = usePlan<Plan>(page, undefined, FIRST);
   const shown = all.length ? rows : nearest;
   const has = (is: (one: Around) => boolean, before: "around" | "who") => (shown.every(({ around }) => around === undefined) ? was[before] : shown.some(({ around }) => around && is(around)));
-  const plan = usePlan<Plan>("one alert", isKnown && !trial.lost ? { fires: Math.min(Math.max(1, all.length), 8), did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
+  const plan = usePlan<Plan>(page, isKnown && !trial.lost ? { fires: Math.min(Math.max(1, all.length || nearest.length), 8), none: !all.length && nearest.length > 0, did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
   const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who, narrow }), [rule?.unit, under, plan.did, plan.around, plan.who, narrow]);
   const hasFires = isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0;
   const good = rule?.when.source === "address" ? <Good rule={rule} when={rule.when} change={change} saved={saved} /> : null;
@@ -57,7 +58,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
     </>}>
       {!saved && good}
       {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
-      {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={narrow && saved?.open ? <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(saved.open.id) })} />}>Open incident</ButtonLink> : saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}><Table fit={!isKnown || all.length > 0} before={{ rows: nearest, says: "Closest" }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
+      {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={narrow && saved?.open ? <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(saved.open.id) })} />}>Open incident</ButtonLink> : saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}>{!isKnown && plan.none && <EmptyToCome />}<Table fit={isKnown ? all.length > 0 : !plan.none} group={!isKnown && plan.none ? closestOf : undefined} before={{ rows: nearest, says: CLOSEST }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
       {saved && good}
     </Split>
   );
@@ -68,6 +69,8 @@ const failedAt = ({ when }: AlertRule, top: number | null) => (top !== null && w
 export const isMeasured = (was: AlertRule, now: AlertRule) => same(apart(was), apart(now));
 const apart = ({ notify: _notify, quiet: _quiet, condition: _condition, ...rule }: AlertRule) => Object.fromEntries(Object.entries(rule).toSorted(([a], [b]) => a.localeCompare(b)));
 const NONE: readonly never[] = [];
+const CLOSEST = "Closest";
+const closestOf = () => CLOSEST;
 const NEAR = 10 * 60_000;
 const meets = (one: Pick<Fire, "from" | "to">, other: Pick<Fire, "from" | "to">) => one.from < (other.to ?? Infinity) + NEAR && (one.to ?? Infinity) > other.from - NEAR;
 function sharedWith(one: Trial["fired"][number], caught: readonly Caught[]): Omit<Fire, "around"> {
