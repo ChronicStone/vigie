@@ -154,7 +154,7 @@ const ONE: Record<Work, string> = { calls: "requests", jobs: "jobs", events: "ev
 /** Each machine and what it did, on one scale for all of them. `isStill`: none did anything in the period, so each says when it was last seen, over an empty axis. */
 function EachMachine({ page, many, isStill }: { page: ServicePage | undefined; many: number; isStill: boolean }) {
   const height = TALL[many as 1 | 2 | 3];
-  if (!page) return <Lines label="Its machines">{Array.from({ length: many }, (_, nth) => <Line key={nth} nth={nth} name={<Hole w={112} />} figure={<Hole w={64} />} under={<Chart waiting quiet title={`Machine ${nth + 1}`} height={height} />} />)}</Lines>;
+  if (!page) return <Lines label="Its machines">{Array.from({ length: many }, (_, nth) => <Line key={nth} nth={nth} name={<Hole w={112} />} note={<Hole w={72} />} figure={<Hole w={64} />} under={<Chart waiting quiet title={`Machine ${nth + 1}`} height={height} />} />)}</Lines>;
   const { name, work, start, step } = page;
   const does = new Map([[name, work]]);
   if (isStill) return <Lines label="Its machines">{thereOf(page).map((one, nth) => <Line key={one.name} nth={nth} to={pageOf(one, does)} name={<Named kind={kindOf(work)}>{machineOf(one)}</Named>} note={`last seen ${when(one.last)}`} under={<Chart waiting quiet title={machineOf(one)} height={height} />} />)}</Lines>;
