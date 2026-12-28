@@ -57,7 +57,7 @@ function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread }: { /**
 function inWords(pieces: readonly Piece[], isCommand: boolean): ReactNode {
   const words: Piece[][] = [[]];
   for (const piece of pieces) for (const text of written(piece).split(/(\s+)/)) if (/\s/.test(text)) words.push([{ ...piece, text }], []); else if (text) words.at(-1)!.push({ ...piece, text });
-  return words.map((word, i) => { const said = word.map(({ text }) => text).join(""); return /^--/.test(said) || (isCommand && /\S/.test(said)) ? <span key={i} className={css.word}>{inked(word)}</span> : <Fragment key={i}>{inked(word)}</Fragment>; });
+  return words.map((word, i) => { const said = word.map(({ text }) => text).join(""); return said.startsWith("--") || (isCommand && /\S/.test(said)) ? <span key={i} className={css.word}>{inked(word)}</span> : <Fragment key={i}>{inked(word)}</Fragment>; });
 }
 
 /** Code, a statement, a payload, a command, or `text` and `brief`: words to paste, and the names of code in them, never cut. In a diff each line starts with +, - or a space, and is read as `lang`. */
