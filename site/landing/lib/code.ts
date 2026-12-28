@@ -1,6 +1,6 @@
 /** A block of code in the inks of the app, by the app's own grammars. It is read when the page is made: the browser gets the words and their inks, never a grammar. */
 import { CODE, type Inks, readerBy, readerOf, type Reader } from '../../../web/src/kit/highlighter.ts'
-import { readLog } from '../../../web/src/kit/log.ts'
+import { readLog, readSearch } from '../../../web/src/kit/log.ts'
 import { readName } from '../../../web/src/kit/names.ts'
 import type { Piece } from '../../../web/src/kit/reading.ts'
 import { inked, readHttp } from './read.ts'
@@ -41,6 +41,7 @@ const readers = (): Record<string, () => Reader | Promise<Reader>> => ({
   http: () => byLine(readHttp),
   ini: () => printed,
   text: () => printed,
+  search: () => byLine((line) => readSearch(line)),
   python: other('python', () => import('@shikijs/langs/python')),
   go: other('go', () => import('@shikijs/langs/go')),
   yaml: other('yaml', () => import('@shikijs/langs/yaml'), DATA),
