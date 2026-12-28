@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Go } from "../lib/go.tsx";
 import { count } from "../lib/say.ts";
 import { type Subject, toOf } from "../lib/subject.ts";
@@ -180,7 +180,7 @@ export function Among(props: AmongProps | { waiting: true; name?: string }) {
     <div className={css.among} role="img" aria-label={label}>
       <span style={{ left: at, translate: `-${at}` }}>{name ? <>{name} <b>{withUnit(format(value))}</b></> : "this one"}</span>
       <i className={blocks.blocks} style={blocksOf([...(p50 === undefined ? [] : [{ to: p50 / whole, hue: "var(--k-blue)" }]), { to: p95 / whole, hue: p50 === undefined ? "var(--k-blue)" : "var(--k-blue-dim)" }])}><u style={{ left: at }} /></i>
-      <p>{([["p50", p50], ["p95", p95], ["Max", most]] as const).map(([name, took]) => took !== undefined && <span key={name}>{name} <b>{withUnit(format(took))}</b></span>)}</p>
+      <p>{([["p50", p50, 0], ["p95", p95, p50 ?? 0], ["Max", most]] as const).map(([name, took, before]) => took !== undefined && <Fragment key={name}>{before !== undefined && <i style={{ flexBasis: `calc(${((took - before) / whole) * 100}% - ${before ? 88 : 36}px)` }} />}<span>{name} <b>{withUnit(format(took))}</b></span></Fragment>)}</p>
     </div>
   );
 }

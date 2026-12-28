@@ -38,7 +38,7 @@ export { Case, OneLine, Line, Lines, TwoLines, type LineProps } from "./lines.ts
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";
 export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
-export { type Fact, Happened, Over, Section } from "./over.tsx";
+export { type Fact, Happened, Over, Scrolls, Section } from "./over.tsx";
 export { TimeSplit, type TimePart } from "./time-split.tsx";
 export { useMore } from "./more.ts";
 export { MenuEnd, Page } from "./page-head.ts";

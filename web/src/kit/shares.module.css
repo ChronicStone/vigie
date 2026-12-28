@@ -6,11 +6,12 @@
 .fits { position: relative; display: block; width: 100%; min-width: 0; overflow: hidden; line-height: var(--k-lead); text-align: start; white-space: nowrap; }
 .fits .legend { display: inline-flex; flex-wrap: nowrap; vertical-align: top; }
 .fits[data-fits="no"] .legend { position: absolute; visibility: hidden; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; color: var(--k-text-2); font-size: var(--k-text-small); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px var(--apart, 16px); min-width: 0; color: var(--k-text-2); font-size: var(--k-text-small); }
 .legend > * { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); }
 .legend > * > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--shade); }
 .legend span > span, .legend button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend b { color: var(--k-lit); font-weight: var(--k-weight-strong); white-space: nowrap; }
+.legend b small { margin-left: 8px; color: var(--k-muted); font-size: inherit; font-weight: var(--k-weight-plain); }
 .legend button { cursor: pointer; }
 .legend button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
 .legend button[aria-pressed="false"] { color: var(--k-muted); }

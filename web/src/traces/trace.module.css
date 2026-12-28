@@ -1,27 +1,47 @@
-/* What is said of a trace under its name: each fact whole, on as many lines as it takes. */
+/* What is said of a trace beside its name: each fact whole. */
 .facts { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); min-width: 0; }
 
-/* ---- Steps on a lane of time ---- */
-/* The names take what the longest needs, up to half: the bars have the rest. As tall as its rows, and never more than the page. */
-.lane { --name: clamp(312px, var(--need), 48%); --took: 88px; position: relative; flex: 0 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); outline: 0; background: var(--k-ground); scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; user-select: none; }
-.fixed { position: sticky; top: 0; z-index: 5; background: var(--k-ground); }
-.heads, .row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--took); align-items: center; }
-.heads { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); color: var(--k-muted); font-size: var(--k-text-small); }
-.heads > :first-child { padding-left: var(--k-edge); }
-.heads > :last-child { padding-right: var(--k-edge); text-align: end; }
-.axis { position: relative; height: 100%; }
-.axis i { position: absolute; top: 50%; translate: -50% -50%; font-style: normal; white-space: nowrap; }
-.axis i[data-edge] { translate: 0 -50%; }
+/* ---- What is known of it, on one line ---- */
+.strip { position: relative; display: flex; flex-wrap: wrap; }
+.says { position: absolute; inset: 0; visibility: hidden; }
+.strip dl { display: flex; flex: none; margin: 0; }
+.strip dl > div { min-width: 104px; padding: 12px var(--k-edge); border-right: 1px solid var(--k-line); }
+.strip dt { color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
+.strip dd { margin: 2px 0 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-strong); line-height: var(--k-lead-name); white-space: nowrap; }
+.strip dd:has([data-hole]) { height: var(--k-lead-name); }
+/* The name of a release, read as the figures beside it. */
+.strip [data-of="Release"] dd :is([data-name], span):is([data-name], span) { color: inherit; font-size: var(--k-text-title); }
+.strip small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+.made { --apart: 24px; display: flex; flex: 1 1 320px; flex-direction: column; justify-content: center; gap: var(--k-beside); min-width: 0; padding: 12px var(--k-edge); }
+.holes { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.holes > * { height: var(--k-lead); }
+@media (max-width: 1180px) { .made { flex-basis: 100%; border-top: 1px solid var(--k-line); } }
 
-.tools { display: flex; align-items: center; min-height: var(--k-block-head); border-bottom: 1px solid var(--k-line); --k-control: var(--k-control-in); }
-.find { display: flex; flex: none; align-items: center; gap: var(--k-gap); width: var(--name); padding: 0 12px 0 var(--k-edge); }
-.find > :first-child { flex: 1; min-width: 0; }
-.overview { position: relative; flex: 1; height: 28px; margin-right: var(--took); overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); cursor: crosshair; touch-action: none; }
+/* ---- Steps on a lane of time ---- */
+/* The names take what the longest needs, up to half: the bars have the rest. The rows, and what is under them, scroll under one head. */
+.lane { --name: clamp(312px, var(--need), 48%); --took: 88px; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; user-select: none; }
+.heads, .row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--took); align-items: center; }
+.heads { --k-control: var(--k-control-in); position: sticky; top: 0; z-index: 5; flex: none; height: var(--k-block-head); border-bottom: 1px solid var(--k-line); background: linear-gradient(var(--k-head), var(--k-head)), var(--k-ground); color: var(--k-text-2); font-size: var(--k-text-small); }
+.heads > span { padding-right: var(--k-edge); text-align: end; }
+.head { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; padding: 0 12px 0 var(--k-edge); }
+.head h2 { flex: 1; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
+.head h2 span { margin-left: 8px; color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.head > :has(input:not([type="radio"])) { flex: 1; min-width: 0; }
+/* A number stands where its line comes down, and the last one ends on the last line. */
+.axis { position: relative; height: 100%; }
+.axis > i { position: absolute; top: calc(50% - var(--k-lead) / 2); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
+.axis > i[data-end] { translate: -100% 0; }
+.axis:has(> .overview) > i { top: 2px; }
+
+/* The whole trace under its scale, when it has more steps than one sees, or when one looks closer. */
+.overview { position: absolute; inset: 22px 0 6px; overflow: hidden; cursor: crosshair; touch-action: none; }
 .overview svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .overview path { stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .overview b { position: absolute; inset-block: 0; background: var(--k-track); box-shadow: 0 0 0 1px var(--k-unlit); }
 
-.rows { position: relative; outline: 0; }
+.rows { position: relative; flex: 1 0 auto; outline: 0; }
+/* The lines of the scale go down to the end of the block, whatever the number of rows. */
+.rows::before { content: ""; position: absolute; inset: 0 calc(var(--took) - 1px) 0 var(--name); background: repeating-linear-gradient(90deg, transparent 0 var(--first), var(--k-grid) var(--first) calc(var(--first) + 1px), transparent calc(var(--first) + 1px) var(--every)); }
 .rows:focus-visible:not(:has([aria-selected="true"])) { box-shadow: inset 0 0 0 2px var(--k-focus); }
 .row { position: relative; height: var(--k-row-dense); cursor: default; }
 @media (hover: hover) { .row:hover { background: var(--k-hover); } }
@@ -29,15 +49,16 @@
 .rows:focus-visible .row[aria-selected="true"] { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
 /* A line down from each step that holds this one: one drawing for all of them. */
-.name { --in: calc(var(--depth) * 16px); position: relative; display: flex; align-items: center; gap: var(--k-beside); height: 100%; min-width: 0; padding: 0 12px 0 calc(var(--k-edge) + var(--in)); color: var(--k-text); }
-.name::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--k-edge) + 4px); width: calc(var(--in) - 1px); background: repeating-linear-gradient(90deg, var(--k-line) 0 1px, transparent 1px 16px); }
+.name { --in: calc(var(--depth) * 13px); position: relative; display: flex; align-items: center; gap: var(--k-beside); height: 100%; min-width: 0; padding: 0 12px 0 calc(var(--k-edge) + var(--in)); color: var(--k-text); font-size: var(--k-text-caption); }
+.name::before { content: ""; position: absolute; inset-block: 0; left: calc(var(--k-edge) + 3px); width: calc(var(--in) - 1px); background: repeating-linear-gradient(90deg, var(--k-line) 0 1px, transparent 1px 13px); }
+.rows[data-apart] .name::before { display: none; }
 .name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
 .name small[data-many] { color: var(--k-warn-ink); }
 .row[data-missing] :is(.name, em) { color: var(--k-muted); }
 .took { padding-right: var(--k-edge); color: var(--k-lit); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.track { position: relative; height: 100%; overflow: hidden; background: repeating-linear-gradient(90deg, var(--k-grid) var(--first) calc(var(--first) + 1px), transparent calc(var(--first) + 1px) calc(var(--first) + var(--every))); }
+.track { position: relative; height: 100%; overflow: hidden; }
 .track i { position: absolute; top: calc(50% - 5px); height: 10px; min-width: 3px; background: var(--hue); }
 .row[aria-selected="true"] .track i { background: var(--k-lit); }
 .took:has([data-hole]) { display: flex; justify-content: flex-end; }
@@ -50,19 +71,43 @@
 /* The light of the wait goes over the lanes, never over the names. */
 .light { position: absolute; inset: 0 var(--took) 0 var(--name); }
 .cursor { position: absolute; inset-block: 0; z-index: 3; width: 1px; background: var(--k-unlit); pointer-events: none; }
-.cursor b { position: sticky; top: 88px; display: block; width: max-content; padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--k-float); box-shadow: 0 0 0 1px var(--k-unlit); color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-tag); translate: -50% 0; }
+.cursor b { position: sticky; top: 48px; display: block; width: max-content; padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--k-float); box-shadow: 0 0 0 1px var(--k-unlit); color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-tag); translate: -50% 0; }
 .picked { position: absolute; inset-block: 0; z-index: 2; background: var(--k-selected); opacity: 0.6; pointer-events: none; }
-.none { margin: 0; padding: 24px var(--k-edge); color: var(--k-muted); }
+/* The last lines of the block stand off its edge. */
+.lane > section:last-child { padding-bottom: 8px; }
+.none { position: relative; margin: 0; padding: 16px var(--k-edge); color: var(--k-muted); }
+
+/* ---- One step, beside the lanes ---- */
+.step { color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); white-space: nowrap; }
+.step:last-child { padding-right: calc(var(--k-edge) - var(--k-around)); }
+/* Why it broke is the first thing one reads of it, and what to do about it the second. */
+.cause { flex: none; padding: 16px var(--k-edge); border-bottom: 1px solid var(--k-line); }
+.cause:has(+ :is(section, dl)) { border-bottom: 0; }
+.cause p { margin: 0; color: var(--k-text-2); overflow-wrap: anywhere; }
+.cause p:first-child { color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-strong); line-height: var(--k-lead-name); }
+.statement { --k-text-small: var(--k-text-caption); --k-control: var(--k-control-in); position: relative; flex: none; background: var(--k-well); }
+.statement > :last-child:is(button) { position: absolute; top: 8px; right: 8px; background: var(--k-well); }
+.statement > .more { padding: 0 var(--k-edge) 12px; }
+.address { margin: 0; padding: 12px 48px 12px var(--k-edge); overflow-wrap: anywhere; }
 
 @media (max-width: 1180px) {
   .lane { --name: clamp(250px, var(--need), 48%); --took: 80px; }
 }
 /* On a phone a name has the width to itself, and its bar runs below it. */
 @media (max-width: 600px) {
-  .lane { --took: 80px; flex: none; overflow: visible; }
-  .fixed { position: static; }
-  .heads { display: block; padding: 0 var(--k-edge); }
-  .heads > span { display: none; }
+  .strip dl { display: grid; flex: 1 0 100%; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+  .strip dl > div { min-width: 0; }
+  .strip dl > div:last-child, .strip dl > div:has(+ [data-of="Release"]) { border-right: 0; }
+  /* It stands beside the name there. */
+  .strip dl > [data-of="Release"] { display: none; }
+  .made small { display: none; }
+  .lane { --took: 80px; flex: 1 0 auto; overflow: visible; }
+  .heads { position: static; display: block; height: 88px; padding: 0 var(--k-edge); background: none; }
+  .heads > :not(.axis) { display: none; }
+  .axis > i, .axis:has(> .overview) > i { top: 64px; }
+  .overview { inset: 12px 0 26px; touch-action: pan-y; }
+  /* There a line would cross the names. */
+  .rows::before { display: none; }
   .row { grid-template: minmax(0, 1fr) 20px / minmax(0, 1fr) var(--took); height: 52px; }
   .name { --in: calc(min(var(--depth), 6) * 12px); padding: 4px 0 0 calc(var(--k-edge) + var(--in)); }
   .name::before { display: none; }
@@ -72,8 +117,5 @@
   .track i { top: 2px; }
   .track u { top: 0; height: 16px; }
   .light { inset-inline: var(--k-edge); }
-  .tools { flex-wrap: wrap; padding: 8px 0; }
-  .find { width: 100%; }
-  .overview { flex: 0 0 calc(100% - 2 * var(--k-edge)); height: 72px; margin: 8px var(--k-edge) 0; background: none; box-shadow: none; touch-action: pan-y; }
 }
 @media (forced-colors: active) { .track i { forced-color-adjust: none; } .row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }

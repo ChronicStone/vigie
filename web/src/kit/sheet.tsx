@@ -156,6 +156,9 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   const wide = onPage(`name of the ${kind}`);
   const page = use(Page);
   const [refusal, place] = useRefusal();
+  // While its name is not known there is nothing to keep of its header: that is where it says that nothing answers.
+  const [missing, tell] = useState<Trouble | null>(null);
+  const isLost = name === undefined && missing !== null;
   const narrow = useNarrow();
   useLayoutEffect(() => {
     if (!page || !narrow) return;
@@ -177,7 +180,8 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
     <header ref={place} data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
       {over && <div className={css.over}>{over}</div>}
       {refusal && <Place value="block"><InTrouble of={refusal} /></Place>}
-      <div className={css.top}>
+      {isLost && <Place value="block"><InTrouble of={missing} /></Place>}
+      <div className={css.top} hidden={isLost}>
         <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />
         <div ref={called} className={css.called} style={name === undefined ? { minHeight: lastTime(`object ${kind}`) } : undefined}>
           <h2 data-mono={mono || undefined}>{name === undefined ? <Hole w={lastTime(wide) ?? "min(240px, 48vw)"} as="figure" /> : <Read as={as} wraps>{name}</Read>}</h2>
@@ -186,7 +190,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
         </div>
         <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
       </div>
-      {facts}
+      {name === undefined ? <Tell value={tell}>{facts}</Tell> : facts}
       <QuietBand />
       {tabs}
     </header>

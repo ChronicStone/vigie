@@ -6,6 +6,7 @@
 [data-piece="block"][data-fills] > .pairs:last-child { display: flex; flex: 1; flex-direction: column; }
 [data-piece="block"][data-fills] > .pairs:last-child > * { flex: 1 0 auto; }
 :not(header) + .pairs { border-top: 1px solid var(--k-line); }
+[data-piece="pairs"] + .pairs { border-top: 0; }
 /* Beside its name a value is only as wide as it is, so it ends on the edge. Under it, it has the whole line. */
 .pairs :is(dt, button > span) { flex: 99999 0 auto; max-width: 100%; color: var(--k-muted); overflow-wrap: anywhere; }
 .pairs :is(dd, b) { flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }

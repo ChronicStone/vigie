@@ -5,6 +5,9 @@
 @keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
 .over > section { flex: 1; }
 .inside { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+/* A block the project adds is one more part of it, not a block in a block. */
+.inside > [data-piece="block"] { border-width: 1px 0 0; border-radius: 0; }
+.inside > :first-child { border-top: 0; }
 .steps { display: flex; margin-left: 12px; }
 .when + code * { font-weight: var(--k-weight-name); }
 .when { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
@@ -29,6 +32,10 @@
 
 .section { flex: none; border-top: 1px solid var(--k-line); }
 .section > header { --k-control: 28px; --k-text-field: var(--k-text-small); display: flex; align-items: center; gap: var(--k-beside); height: 44px; padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text-2); font-size: var(--k-text-small); }
+.section[data-plain] > header { height: 40px; border-bottom: 0; }
+.section[data-plain] > header + [role="img"] { padding-top: 0; }
+/* The last fact has its own line. */
+[data-piece="pairs"] + .section { border-top: 0; }
 .section h3 { margin: 0; color: var(--k-lit); font-size: inherit; font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 .actions { display: flex; align-items: center; gap: var(--k-gap); margin-left: auto; }
 .actions > :has(input) { width: 220px; }

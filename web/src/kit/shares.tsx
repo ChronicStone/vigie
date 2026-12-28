@@ -35,7 +35,7 @@ export function longestOf(all: readonly number[]) {
 }
 
 /** What each shade is. With `onPick` each one can be taken off the drawing, and put back. Where there is no room it leaves: each mark says its own name. In the head of a column it has one line: when the names do not fit, `else` stands there, whole. */
-export function Legend({ of, off, onPick, else: word }: { /** One word for all of them: "Time". */ else?: string; of: readonly (Pick<Part, "id" | "label" | "as" | "bad"> & { /** How much of it. */ says?: ReactNode; /** The field whose value it is. */ field?: string })[]; off?: ReadonlySet<string>; onPick?: (id: string) => void }) {
+export function Legend({ of, off, onPick, else: word }: { /** One word for all of them: "Time". */ else?: string; of: readonly (Pick<Part, "id" | "label" | "as" | "bad"> & { /** How much of it. */ says?: ReactNode; /** After it, quiet: "73%". */ also?: string; /** The field whose value it is. */ field?: string })[]; off?: ReadonlySet<string>; onPick?: (id: string) => void }) {
   const place = useRef<HTMLSpanElement>(null);
   const [short, setShort] = useState(false);
   useLayoutEffect(() => {
@@ -50,7 +50,7 @@ export function Legend({ of, off, onPick, else: word }: { /** One word for all o
   const drawn = (
     <span className={css.legend}>
       {of.map((part, nth) => {
-        const inside = <><i style={{ "--shade": shadeOf(part, nth) } as CSSProperties} aria-hidden="true" /><span>{part.field === undefined ? <Read>{part.label}</Read> : <Recorded name={part.field}>{part.label}</Recorded>}</span>{part.says && <b>{part.says}</b>}</>;
+        const inside = <><i style={{ "--shade": shadeOf(part, nth) } as CSSProperties} aria-hidden="true" /><span>{part.field === undefined ? <Read>{part.label}</Read> : <Recorded name={part.field}>{part.label}</Recorded>}</span>{part.says && <b>{part.says}{part.also && <small>{part.also}</small>}</b>}</>;
         return onPick ? <button key={part.id} type="button" aria-pressed={!off?.has(part.id)} onClick={() => onPick(part.id)}>{inside}</button> : <span key={part.id}>{inside}</span>;
       })}
     </span>

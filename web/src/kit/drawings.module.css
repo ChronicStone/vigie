@@ -95,8 +95,12 @@
 .among > span:has(b) { color: inherit; }
 .among > i { position: relative; margin-block: 8px; }
 .among u { position: absolute; inset-block: -4px; width: 4px; translate: -100% 0; background: var(--k-lit); box-shadow: 0 0 0 2px var(--k-ground); }
-.among p { display: flex; gap: var(--k-pad); justify-content: flex-end; margin: 0; }
-.among p > :nth-last-child(3) { margin-right: auto; }
+/* Each figure under its mark, as long as they have room: the space before it gives way, never its words. */
+.among p { display: flex; margin: 0; white-space: nowrap; }
+.among p > span { flex: none; }
+.among p > i { flex: 0 1 auto; }
+.among p > i + span:not(:last-child) { margin-right: var(--k-pad); }
+.among p > span:last-child { margin-left: auto; }
 .among b { color: var(--k-text); font-weight: var(--k-weight-name); }
 
 @media (forced-colors: active) { .bars { forced-color-adjust: none; } }

@@ -77,7 +77,7 @@ export function Ends({ as, children: recorded }: { as?: NameOf; children: string
   const pieces = readName(children, as);
   const [first, last] = pieces ? cutAt(pieces, at).map((side) => inked(side)) : [children.slice(0, at), end];
   // Words that end on a name end in its face, whose letters are all as wide.
-  const tail = pieces && cutAt(pieces, at)[1].every(({ ink }) => ink) ? (end.length + 0.5) * 0.6 : widthOf(end);
+  const tail = pieces && cutAt(pieces, at)[1].every(({ text, ink }) => ink || text === " ") ? (end.length + 0.5) * 0.6 : widthOf(end);
   return <span className={css.whole} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length } as CSSProperties}><span className={css.start}>{first}</span><span className={css.end}>{last}</span></span>;
 }
 
