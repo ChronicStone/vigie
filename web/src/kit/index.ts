@@ -50,7 +50,7 @@ export { Asks, Question, QuestionPart, type QuestionProps, Row } from "./questio
 export { Ranks, type Ranked, type RankHead } from "./ranks.tsx";
 export { Reached, type ReachedStep } from "./reached.tsx";
 export { Range } from "./range.tsx";
-export { sqlLines } from "./reading.ts";
+export { isForeign, sqlLines } from "./reading.ts";
 export { Segmented } from "./segmented.tsx";
 export { Select, type Option } from "./select.tsx";
 export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx";

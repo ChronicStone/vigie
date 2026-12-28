@@ -55,6 +55,7 @@
 .actions { display: flex; flex: none; align-items: center; gap: var(--k-in); }
 /* Words at the end of a header stop where the content does: a fact, and a link to the page of it. */
 .actions > span:last-child { padding-right: calc(var(--k-edge) - var(--k-around)); color: var(--k-muted); }
+.actions > span[data-red]:last-child { color: var(--k-bad-ink); }
 /* Its tabs are cells of the header, from its first pixel to its line. What is searched or chosen in them takes the rest of it. */
 .head > [role="tablist"] { align-self: stretch; height: auto; margin-left: calc(-1 * var(--k-edge)); }
 .head > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }

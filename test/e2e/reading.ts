@@ -10,7 +10,7 @@ export const ALLOWED: { is: string; said: RegExp; where?: RegExp; why: string }[
   { is: "unit of a duration", said: /./, where: /< svg|< div\._dots_/, why: "The scale of a chart steps back whole, its numbers too." },
 ];
 
-/** What is off, one line each: PLAIN has no ink, INK has that of another kind, COLOUR is not its token, SANS is not in mono, CAPITALS is a statement that is not in small letters. */
+/** What is off, one line each: PLAIN has no ink, INK has that of another kind, COLOUR is not its token, or on a bar not that of the bar, SANS is not in mono, CAPITALS is a statement that is not in small letters. */
 export const readingOf = async (page: Page, tokens: readonly string[]): Promise<string[]> => (await inPage(page, tokens, [undefined]))[0]!.filter(isOff);
 /** The same in the dark, then in the light, of one page that stands still between the two. */
 export const readingInBoth = async (page: Page, tokens: readonly string[]): Promise<{ theme: "dark" | "light"; line: string }[]> => {
@@ -62,8 +62,10 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
         const ink = inked?.dataset.ink ?? "";
         const style = getComputedStyle(element);
         const mono = /mono/i.test(style.fontFamily.split(",")[0]!);
+        const bar = element.closest("[data-piece=time-lanes] [data-look]");
         if (ink && !colours.has(ink)) out.add(`INK ${ink} is no kind "${text}"`);
-        else if (ink && style.color !== colours.get(ink)) out.add(`COLOUR ${style.color} for ${ink} "${text}"`);
+        // On a bar in the colour of its lane there is one ink for all its words, that of the bar.
+        else if (ink && style.color !== (bar ? getComputedStyle(bar).color : colours.get(ink))) out.add(`COLOUR ${style.color} for ${ink} "${text}"`);
         if (ink && !mono) out.add(`SANS "${text}"`);
         if (ink === "sql-keyword" && /[A-Z]/.test(text)) out.add(`CAPITALS "${text}"`);
         const whole = element.closest("[data-cut]") ?? element.closest("pre, [data-read], [data-name], [data-says]") ?? element;

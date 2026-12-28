@@ -34,6 +34,8 @@ export function cut(text: string, pattern: RegExp, read: (match: RegExpExecArray
 const FRAME = /^(?<indent>\s*)at (?:(?<wait>async )?(?<name>(?:new )?[^()]+?) \()?(?<wait2>async )?(?<folder>(?:[^\s()]*\/)?)(?<file>[^\s()/:]+(?::[^\s():\d][^\s():]*)*)(?::(?<line>\d+))?(?::(?<column>\d+))?\)?$/;
 const HEAD = /^(?<lead>Uncaught |Caused by: |\s*\[cause\]: )?(?<name>[A-Za-z_$][\w$.]*)(?<code> \[\w+\])?: (?<message>.*)$/;
 const FOREIGN = /node_modules|\bnode:|\binternal\/|^\s*at .*<anonymous>|\bbun:|\(native/;
+/** A line of a stack in a library, and not in the app. */
+export const isForeign = (line: string) => FOREIGN.test(line);
 
 /** `Payment.charge`: a class and what it does. */
 function calledIn(name: string): Piece[] {
@@ -47,7 +49,7 @@ export type StackLine = { /** A frame of a library or of the runtime: true, fals
 export function readStack(text: string): StackLine[] {
   return text.replace(/\n+$/, "").split("\n").map((line, index): StackLine => {
     if (/^\s*at /.test(line)) {
-      const foreign = FOREIGN.test(line);
+      const foreign = isForeign(line);
       const at = FRAME.exec(line)?.groups;
       if (!at) return { foreign, pieces: [{ text: line, ink: foreign ? "code-comment" : undefined }] };
       const pieces: Piece[] = [
