@@ -16,7 +16,7 @@ export interface Figure extends Reading {
   label: string;
   /** Beside it, muted: "+3%", "of 8 slots", "1 more every 3 min". Left out when it changes nothing. */
   note?: string;
-  /** It is wrong now: its curve is in the red, its figure stays in ink. */
+  /** It is wrong now: its figure and its curve are in the red. */
   tone?: "bad";
   /** It is a name, not an amount: a status, in its ink. */
   as?: NameOf;
@@ -35,8 +35,8 @@ const TALL = 30;
 /** What the next wait keeps of this one. A strip is taller where a note went under its figure. */
 type Room = { noted?: boolean; tall: number | null };
 
-/** One to eight figures, on lines that are always full. With a curve each is a block of its own, that ends on it. Without, they are facts in one ruled strip. With `onChange` they are tabs: each one changes what is under them. In a narrow column beside a chart they stand under each other. `waiting`: their names are here, their values are not. */
-export function Figures({ label, figures, value, onChange, waiting = false }: { /** Said, not drawn. */ label: string; /** null: none of them is shown, and the one that is pressed takes a place elsewhere. */ value?: string | null; onChange?: (id: string) => void } & ({ waiting?: false; /** One that has no value yet waits alone. */ figures: readonly (Figure | FigureToCome)[] } | { waiting: true; figures: readonly FigureToCome[] })) {
+/** One to eight figures, on lines that are always full. With a curve each is a block of its own, that ends on it. Without, they are facts in one ruled strip. With `onChange` they are tabs: each one changes what is under them. In a narrow column beside a chart they stand under each other. `list`: that column on purpose, a name and its figure on each line. `waiting`: their names are here, their values are not. */
+export function Figures({ label, figures, value, onChange, list = false, waiting = false }: { /** Said, not drawn. */ label: string; list?: boolean; /** null: none of them is shown, and the one that is pressed takes a place elsewhere. */ value?: string | null; onChange?: (id: string) => void } & ({ waiting?: false; /** One that has no value yet waits alone. */ figures: readonly (Figure | FigureToCome)[] } | { waiting: true; figures: readonly FigureToCome[] })) {
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
   useArrival(row, { waiting });
@@ -48,7 +48,7 @@ export function Figures({ label, figures, value, onChange, waiting = false }: { 
   const cursor = useCursor();
   const at = Math.max(0, figures.findIndex((figure) => figure.id === value));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: figures.length - 1 }[event.key];
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ...(list && { ArrowUp: at - 1, ArrowDown: at + 1 }), Home: 0, End: figures.length - 1 }[event.key];
     if (to === undefined || !onChange || value === null) return;
     event.preventDefault();
     const next = figures[(to + figures.length) % figures.length]!;
@@ -72,7 +72,7 @@ export function Figures({ label, figures, value, onChange, waiting = false }: { 
     const common = { className: css.figure, style: tinted(figure.tone === "bad"), "data-tone": figure.tone, "data-on": figure.id === value || undefined };
     return onChange && known ? <button key={key} {...common} id={`${id}${figure.id}`} type="button" {...(value !== null && { role: "tab", "aria-selected": figure.id === value, tabIndex: i === at ? 0 : -1 })} onClick={() => onChange(figure.id)}>{inside}</button> : <div key={key} {...common} role="group" aria-label={figure.label}>{inside}</div>;
   });
-  return <div className={css.room}><div ref={row} data-piece="figures" className={css.figures} data-cards={cards || undefined} data-figures={figures.length} data-noted={noted || undefined} role={onChange && value !== null ? "tablist" : "group"} aria-label={label} style={last?.tall ? { minHeight: last.tall } : undefined} onKeyDown={onKeyDown}>{cells}</div></div>;
+  return <div className={css.room}><div ref={row} data-piece="figures" className={css.figures} data-cards={cards || undefined} data-figures={figures.length} data-noted={noted || undefined} data-list={list || undefined} role={onChange && value !== null ? "tablist" : "group"} aria-label={label} style={last?.tall ? { minHeight: last.tall } : undefined} onKeyDown={onKeyDown}>{cells}</div></div>;
 }
 
 /** The names of the figures a page had, for the next time it waits. */

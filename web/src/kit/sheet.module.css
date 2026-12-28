@@ -51,16 +51,21 @@
 .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1000 320px; min-width: 0; }
 .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 0; min-width: 120px; }
 
+/* A search with nothing beside it stands at the end, as wide as what is typed in it. */
+@media (min-width: 601px) { .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])):only-child { flex: 0 1 240px; margin-left: auto; } }
+
 /* A part of a block: a line over it, and no ground of its own. */
 .within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
 :is(.top, .head) + .within { border-top: 0; }
-.within > header { display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); }
+.within > header { display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-row); padding: 0 var(--k-around) 0 var(--k-edge); }
 .within h3 { flex: none; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
 
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
 .measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: normal; }
 .measure span { flex: 1 1 auto; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
+.measure[data-bad] b { color: var(--k-bad-ink); }
 .measure i { color: var(--k-text-2); font-style: normal; }
+.measure i strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .measure b + i { margin-left: auto; }
 .pad { padding: 16px var(--k-edge); }
 .pad p { margin: 0; }
@@ -75,7 +80,8 @@
 
 /* ---- The thing the page is about ---- */
 .object { flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
-.top { display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px 12px 12px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.split[data-lead] .object { --k-object: var(--k-block-head); }
+.top { --k-control: var(--k-control-in); --room: calc((var(--k-object) - 1px - var(--k-control)) / 2); display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: var(--room) var(--room) var(--room) var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .top:last-child { border-bottom: 0; }
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
@@ -84,6 +90,8 @@
 /* Several facts beside a name: each stands apart, and its amount is what is read. */
 .object .meta:has(> span + span) { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .object .meta b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.split[data-lead] .called h2 { font-size: var(--k-text-body); }
+.split[data-lead] .top > svg { width: 14px; height: 14px; }
 .called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
@@ -105,7 +113,8 @@
 .split { position: relative; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
 .split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
-.split[data-lead="wide"] { grid-template-columns: minmax(var(--k-list), 38fr) minmax(0, 62fr); }
+.split[data-lead="third"] { grid-template-columns: minmax(var(--k-list), 1fr) minmax(0, 2fr); }
+.split[data-lead="wide"] { grid-template-columns: minmax(var(--k-list), 2fr) minmax(0, 3fr); }
 .split[data-lead="half"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .column { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 /* The room between the two is what is dragged. */

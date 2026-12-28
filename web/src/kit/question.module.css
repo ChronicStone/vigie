@@ -1,6 +1,6 @@
 /* The question: a block of one line, a cell for each part of it. */
 .ask { display: flex; flex: none; min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
-.cell { display: flex; flex: 0 1 auto; align-items: center; gap: var(--k-in); min-width: 0; height: calc(var(--k-block-head) - 5px); margin: 0; padding: 0 var(--k-pad); border: 0; box-shadow: -1px -1px 0 var(--k-line); background: none; color: var(--k-muted); font: inherit; text-align: left; cursor: pointer; }
+.cell { display: flex; flex: 0 1 auto; align-items: center; gap: var(--k-in); min-width: 0; height: var(--k-block-head); margin: 0; padding: 0 var(--k-pad); border: 0; box-shadow: -1px -1px 0 var(--k-line); background: none; color: var(--k-muted); font: inherit; text-align: left; cursor: pointer; }
 .cell:first-child { padding-left: var(--k-edge); }
 .cell > span { flex: none; }
 /* Drawn, and not said: its name is its words. */

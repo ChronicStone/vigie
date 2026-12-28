@@ -168,24 +168,25 @@
   --k-weight-strong: 500;
   --k-weight-name: 600;
 
-  /* Heights, by place. A header has the line under it in its height, and gives its controls the smaller one: 30 in 48, the same room on three sides. */
+  /* Heights, by place. A header has the line under it in its height, and gives its controls the smaller one: 27 in 43, the same 8 on three sides. */
   --k-bar: 56px;
-  --k-object: 57px;
-  --k-block-head: 49px;
+  /* The page of one thing. Beside the list it was chosen in, its header is that of a block. */
+  --k-object: 50px;
+  --k-block-head: 44px;
   --k-row-head: 34px;
   --k-row: 40px;
   /* Holds a drawing. */
-  --k-row-tall: 52px;
+  --k-row-tall: 51px;
   /* Close to one another: the steps of a trace, the name of a group. */
   --k-row-dense: 30px;
   /* The lines of a log, read one after the other. */
   --k-row-line: 24px;
   /* A row of two lines. */
-  --k-row-two: 60px;
+  --k-row-two: 56px;
   --k-row-nav: 30px;
   --k-row-item: 32px;
   --k-control: 32px;
-  --k-control-in: 30px;
+  --k-control-in: 27px;
   --k-tag: 20px;
   --k-key: 20px;
   --k-mark: 8px;
@@ -194,12 +195,12 @@
   --k-side: 220px;
   --k-side-icons: 60px;
   --k-rail: 440px;
-  --k-list: 340px;
+  --k-list: 344px;
 
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;
   --k-between: 12px;
-  --k-around: 9px;
+  --k-around: 8px;
   --k-cell: 12px;
   --k-gap: 8px;
   --k-pad: 16px;
@@ -287,10 +288,10 @@
 
 /* A finger needs room, and iOS zooms into a field whose text is under 16. */
 @media (pointer: coarse), (max-width: 600px) {
-  [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
+  [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-around: 6px; --k-block-head: 49px; --k-object: 57px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
-@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-row-line: 32px; --k-edge: 14px; --k-between: 8px; --k-around: 6px; --k-cell: 8px; } }
+@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-row-line: 32px; --k-edge: 14px; --k-between: 8px; --k-cell: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
   [data-kit] { --k-release: 0ms; --k-appear: 0ms; --k-arrive: 0ms; }

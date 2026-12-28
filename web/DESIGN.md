@@ -61,7 +61,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | --- | --- | --- | --- |
 | **Separate blocks, 12 px apart**, and as far from the side of the page. On a phone 8 | Each thing is seen whole at once, and the eye finds where it ends | `Sheet`, `Split`, `Parts`: `--k-between` | `kit-tokens`: a radius, a space. The rest by eye |
 | **No box in a box.** A chart, a table, a piece of code goes to the edges of its block, and the block cuts its corners | A second frame costs 40 px and says nothing | `Block`, and `Pad` for words alone | By eye |
-| **A header of 48 px, its buttons of 30 at 9 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`: `--k-around` | `kit-tokens`: only the steps |
+| **A header of 44 px, its buttons of 27 at 8 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`: `--k-around` | `kit-tokens`: only the steps |
 | **Tabs are cells of the header**, from its first pixel to its line, in the place of the icon and the name | They cut the block they are in, and nothing else | `Block tabs`, `Tabs` | By eye |
 | **The top of a page about one thing is one block**: its name and what can be done, its facts, then its pages as cells | What stays true on every page of it is over them, and the top bar only says where it is | `ObjectHeader` with `facts` and `tabs` |
 | **A list fills the window and scrolls inside its block**: its search, its tabs and the heads of its columns stay | One never loses what the figures are, nor the way to find | `Block list` with a `Table` | `places`: what slides |

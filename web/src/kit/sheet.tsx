@@ -63,7 +63,7 @@ export interface BlockProps {
   names?: boolean;
   /** Its title is a sentence somebody wrote, to be answered: it takes a second line before it is cut. */
   asks?: boolean;
-  /** A list that takes the height there is and scrolls inside: a <Bar>, its <Tabs> or a header with something at its end open it, a <Table> fills it. Without such a header its title is only said. */
+  /** A list that takes the height there is and scrolls inside: a <Bar>, its <Tabs> or a header with something at its end open it, a <Table> fills it. Without such a header, or a `kind`, its title is only said. */
   list?: boolean;
   children?: ReactNode;
 }
@@ -84,7 +84,7 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
     <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      {(!list || tabs || actions) && <header className={css.head} hidden={trouble !== null && !tabs}>
+      {(!list || kind || tabs || actions) && <header className={css.head} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
@@ -117,9 +117,9 @@ function Named({ link, children }: { link: ReactElement; children: ReactNode }) 
 }
 
 /** The figure a block opens on: how much, of what, and since when or against what. Without a value it waits for it, and says no more: its words stand after a figure whose length is not known. */
-export function Measure({ value, unit, label, aside }: { value?: ReactNode; unit?: string; label?: ReactNode; aside?: ReactNode }) {
+export function Measure({ value, unit, label, aside, bad }: { value?: ReactNode; unit?: string; label?: ReactNode; /** At the end of the line. An amount in it stands out in a <strong>. */ aside?: ReactNode; /** It counts what is wrong now. */ bad?: boolean }) {
   if (value === undefined) return <p data-piece="measure" className={css.measure} data-wait=""><b><Hole w={72} as="figure" /></b></p>;
-  return <p data-piece="measure" className={css.measure}><b>{withUnit(value, unit)}</b>{label && <span>{label}</span>}{aside && <i>{aside}</i>}</p>;
+  return <p data-piece="measure" className={css.measure} data-bad={bad || undefined}><b>{withUnit(value, unit)}</b>{label && <span>{label}</span>}{aside && <i>{aside}</i>}</p>;
 }
 
 /** Words or controls inside a block, on its margins. Text alone, never a drawing or a table: those go to the edges. */
