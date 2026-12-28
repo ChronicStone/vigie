@@ -63,7 +63,7 @@ function OneRoute() {
         <Sheet fills>
           <Parts span={8}>
             <Plot route={page} about={about} plan={plan} period={[from, to]} />
-            <Block kind="traces" title="Where the time goes" actions={page ? page.call?.lanes && <ButtonLink render={<Go {...toOf({ is: "trace", id: page.call.trace })} />}>Open trace</ButtonLink> : <Hole w={92} as="control" />}>
+            <Block kind="traces" title="Where time goes" actions={page ? page.call?.lanes && <ButtonLink render={<Go {...toOf({ is: "trace", id: page.call.trace })} />}>Open trace</ButtonLink> : <Hole w={92} as="control" />}>
               {page ? <CallLanes label={ONE} call={page.call} one={page.call?.isUsual ? "Usual" : "One"} /> : <TimeLanes waiting label={ONE} />}
             </Block>
           </Parts>
