@@ -1,6 +1,5 @@
 import { useRender } from "@base-ui/react/use-render";
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Hushed } from "./hushed.tsx";
 import { Icon } from "./icon.tsx";
 import { Line, nameIn, Read } from "./ident.tsx";
@@ -13,7 +12,7 @@ import { useRefusal } from "./refusal.ts";
 import { Awaited, Quiet, Tell, type Trouble } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
-import { Idle, InTrouble, QuietBand } from "./states.tsx";
+import { InTrouble, QuietBand } from "./states.tsx";
 import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
@@ -32,12 +31,6 @@ export function Parts({ span, children }: { span?: Span; children: ReactNode }) 
 const Aside = createContext<HTMLElement | null>(null);
 /** The right side of the header, where a chart puts its legend. null outside a block. */
 export const useBlockAside = () => use(Aside);
-
-/** What fills a block that has nothing in the period: its drawing, still, with its axis and its hours. The end of its header says it, once. `says`: "No data" */
-export function AtRest({ says, children }: { says: string; children: ReactNode }) {
-  const aside = useBlockAside();
-  return <Idle says={says}>{aside && createPortal(<span className={css.none}>{says}</span>, aside)}{children}</Idle>;
-}
 
 export interface BlockProps {
   /** Its width on the sheet, out of 12. In a rail it is left out. */
