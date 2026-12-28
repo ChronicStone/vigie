@@ -33,7 +33,8 @@ export const looksOf = (page: Page): Promise<Looks> =>
     const top = [...document.querySelectorAll<HTMLElement>("main [data-piece=object]")].find((one) => isSeen(one) && !one.closest("aside, [role=dialog], [inert]"));
     /** What is said wrong of it. A line of text has room of its own over and under its letters, a button has none. */
     const headerOf = (object: HTMLElement) => {
-      const row = object.firstElementChild!;
+      // Its neighbours may stand in a row of their own over it.
+      const row = object.querySelector("h2")!.closest("[data-piece=object] > *")!;
       const [box, called, actions] = [row, row.querySelector("h2")!.parentElement!, row.lastElementChild!].map((one) => one.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
       const LETTERS = 5;
       const has = actions.height > 0;
