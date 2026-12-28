@@ -14,4 +14,5 @@ button.stage { cursor: pointer; }
 .stage[data-state="ahead"] > svg, .stage[data-state="skipped"] > svg { color: var(--k-muted); }
 .stage[data-bad] > :is(span, svg) { color: var(--k-bad-ink); }
 .stage[data-bad] > span { font-weight: var(--k-weight-strong); }
-@media (max-width: 600px) { .stage { height: var(--k-row); } }
+/* Under a thumb each has the whole width: two on a line would cut their names. */
+@media (max-width: 600px) { .stages { grid-template-columns: 1fr; } .stage { height: var(--k-row); } }
