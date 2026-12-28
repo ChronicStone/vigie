@@ -45,8 +45,9 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .lines:has(> li > .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
 .lines > li:has(> .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
 /* How much of it there is goes with its line. */
-.under:has(> [role="meter"]) { padding: 0 var(--k-edge) 12px; background: none; }
+.under:has(> :is([role="meter"], [data-hole])) { padding: 0 var(--k-edge) 12px; background: none; }
 .under > [role="meter"] { display: block; width: 100%; }
+.under > [data-hole] { display: block; height: 7px; margin-block: 4px; }
 
 /* The name takes what it needs, the note gives way first. The figure stands on the last edge, alone or not. */
 .name { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

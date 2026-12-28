@@ -10,7 +10,7 @@ import { useOneStop } from "./stop.ts";
 import { withUnit } from "./unit.tsx";
 
 /** A short list to read or to press, in a block, a card or a rail: twenty at most, beyond that it is a Table. One stop for Tab, then the arrows or j and k. `waiting`: as many as last time, or as many as are known to come. */
-export function Lines({ label, headed, across, snug, waiting = false, children }: { label: string; /** Lines a little closer: beside others that must stay in sight. */ snug?: boolean; /** Two or three facts side by side with a line between them, where there is room. */ across?: boolean; /** One group of several: its label stands over it, stays in sight while its lines pass, and folds them. */ headed?: GroupHead; waiting?: boolean | number; children?: ReactNode }) {
+export function Lines({ label, headed, across, snug, drawn, waiting = false, children }: { label: string; /** Lines a little closer: beside others that must stay in sight. */ snug?: boolean; /** Each has a Meter under it, and waits with its room. */ drawn?: boolean; /** Two or three facts side by side with a line between them, where there is room. */ across?: boolean; /** One group of several: its label stands over it, stays in sight while its lines pass, and folds them. */ headed?: GroupHead; waiting?: boolean | number; children?: ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
   const [isOpen, setOpen] = useState(!headed?.isFolded);
   useArrival(list, { waiting: waiting !== false });
@@ -25,7 +25,7 @@ export function Lines({ label, headed, across, snug, waiting = false, children }
     <>
     {headed && <h3 className={css.headed}><GroupBand {...headed} name={label} isOpen={isOpen} onPress={() => setOpen(!isOpen)} /></h3>}
     {isOpen && <ul ref={list} data-piece="lines" className={css.lines} data-across={across || undefined} data-snug={snug || undefined} aria-label={label} aria-busy={waiting !== false || undefined} {...keys}>
-      {waiting !== false ? Array.from({ length: many }, (_, i) => <li key={i} data-wait="" aria-hidden="true"><div className={css.line} data-two={Boolean(noted[i]! & 4) || undefined}><span className={css.name}><Hole w={96 + ((i * 47) % 83)} /></span>{Boolean(noted[i]! & 1) && <span className={css.note}><Hole w={64 + ((i * 29) % 41)} /></span>}{!(noted[i]! & 2) && <span className={css.figure}><Hole w={44} /></span>}</div></li>) : children}
+      {waiting !== false ? Array.from({ length: many }, (_, i) => <li key={i} data-wait="" aria-hidden="true"><div className={css.line} data-two={Boolean(noted[i]! & 4) || undefined}><span className={css.name}><Hole w={96 + ((i * 47) % 83)} /></span>{Boolean(noted[i]! & 1) && <span className={css.note}><Hole w={64 + ((i * 29) % 41)} /></span>}{!(noted[i]! & 2) && <span className={css.figure}><Hole w={44} /></span>}</div>{drawn && <div className={css.under}><Hole w="100%" as="bar" /></div>}</li>) : children}
     </ul>}
     </>
   );
