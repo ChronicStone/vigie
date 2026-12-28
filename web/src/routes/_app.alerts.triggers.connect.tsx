@@ -118,7 +118,7 @@ const Words = ({ children }: { children: string }) => <div className={css.prompt
 const mcpFile = (url: string) => JSON.stringify({ mcpServers: { vigie: { type: "http", url, headers: { Authorization: "Bearer ${VIGIE_KEY}" } } } }, null, 2);
 
 function Step({ name, done, value, children }: { name: string; done: boolean; value: ReactNode; /** Its one control. */ children: ReactNode }) {
-  return <li><span className={css.mark} data-done={done || undefined} role="img" aria-label={done ? "Done" : "To do"}>{done && <Icon name="check" size={12} />}</span><b><Read>{name}</Read></b><span data-value="">{value}</span><span data-act="">{children}</span></li>;
+  return <li><span className={css.mark} data-done={done || undefined} role="img" aria-label={done ? "Done" : "To do"}>{done && <Icon name="check" size={15} />}</span><b><Read>{name}</Read></b><span data-value="">{value}</span><span data-act="">{children}</span></li>;
 }
 const Copy = ({ next, done, working, onClick }: { next: boolean; done: boolean; working?: boolean; onClick: () => void }) => <Button kind={next ? "primary" : "secondary"} working={working} onClick={onClick}>{done ? "Copy again" : "Copy"}</Button>;
 

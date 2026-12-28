@@ -8,6 +8,7 @@ import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hol
 import { date, left } from "../settings/words.ts";
 import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
+import { useNarrow } from "../kit/media.ts";
 import { refused } from "../shell/refused.ts";
 import { pageOf, quiet, sessionColumns } from "../triggers/sessions.tsx";
 import css from "../triggers/triggers.module.css";
@@ -19,15 +20,19 @@ type Page = ReturnType<typeof triggersPage>;
 
 function TriggersPage() {
   const asked = useFn(triggersFn, undefined as never, { refetchInterval: 5_000 });
+  const narrow = useNarrow();
+  const { isAsked } = usePlan("what agents ask", asked.data && { isAsked: asked.data.waiting.length > 0 }, { isAsked: false });
   const page = (data?: Page) => {
     const [first, ...others] = data?.waiting ?? [];
+    const asks = data ? first && <Waiting key={first.id} one={first} others={others} /> : isAsked && <Waiting others={[]} />;
     return (
       <Sheet fills>
         <Parts span={12}>
+          {narrow && asks}
           <Triggers rows={data?.triggers} may={data?.mayChange} />
           <Sheet>
-            <Sessions span={first ? 8 : 12} rows={data?.sessions} total={data?.total ?? 0} hasAgent={Boolean(data && (data.agents || data.triggers.some(({ limits }) => limits)))} mayConnect={Boolean(data?.mayChange.agents)} />
-            {first && <Waiting key={first.id} one={first} others={others} />}
+            <Sessions span={isAsked ? 8 : 12} rows={data?.sessions} total={data?.total ?? 0} hasAgent={Boolean(data && (data.agents || data.triggers.some(({ limits }) => limits)))} mayConnect={Boolean(data?.mayChange.agents)} />
+            {!narrow && asks}
           </Sheet>
         </Parts>
       </Sheet>
@@ -43,8 +48,9 @@ function TriggersPage() {
 
 type Asks = Page["waiting"][number];
 /** What agents ask, the oldest first: that one is answered here, each of the others on its page. */
-function Waiting({ one, others }: { one: Asks; others: Asks[] }) {
+function Waiting({ one, others }: { one?: Asks; others: Asks[] }) {
   const decide = useAct(decideFn);
+  if (!one) return <Block span={4} kind="person" title="Waiting for you" first ruled footer={<><Hole w={84} as="control" /><Hole w={72} as="control" /></>}><Measure /><Pairs waiting={["Asked by", "After", "Left"]} /></Block>;
   const { id, says, kind, why, by, about, after, expires } = one;
   const answer = (yes: boolean) => decide.mutate({ id, yes }, { onError: refused });
   const working = (yes: boolean) => decide.isPending && decide.variables.yes === yes;
