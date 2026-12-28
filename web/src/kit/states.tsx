@@ -148,7 +148,7 @@ export function QuietBand() {
   return quiet && <Place value="block"><StateBand detail={quiet.last && `Last one ${quiet.last}`} action={quiet.last && quiet.onGo && <Button onClick={quiet.onGo}>{`Go to ${quiet.last}`}</Button>}>{quiet.says}</StateBand></Place>;
 }
 /** A block that had nothing to show the last time, while it asks again. */
-export const EmptyToCome = () => <div className={css.band} aria-hidden="true"><Hole w={132} /></div>;
+export const EmptyToCome = () => <div data-piece="band" className={css.band} aria-hidden="true"><Hole w={132} /></div>;
 
 /** There are some, and none is what the reader looks for. One sentence for every list, and one way back. */
 export function Unmatched({ text, last, onClear }: { /** What was typed. Left out for filters. */ text?: string; /** When there was one before this period: "27 Dec 13:01". */ last?: string; onClear: () => void }) {
