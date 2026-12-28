@@ -28,7 +28,7 @@ export async function queueFile(input: ScopeInput & { kind: string }) {
     blocker?.kind === "worker" ? null : lastError(scope, kind),
     flag ? switchedOf({ key: flag.key, env: scope.env }) : [],
   ]);
-  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
+  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind).filter(({ since }) => since <= scope.to) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
 }
 export type QueueFile = Awaited<ReturnType<typeof queueFile>>;
 

@@ -51,8 +51,8 @@ export function QueueList({ asked, board, selected, find, onFind, onOpen }: { as
   const rows = queues?.filter((queue) => (view === "All" || groupOf(queue) === view) && queue.id.toLowerCase().includes(words));
   const type = (next: string) => { setText(next); onFind(next.trim()); };
   const countOf = (one: View) => queues?.filter((queue) => one === "All" || groupOf(queue) === one).length;
-  // Who looks for a name, or for one kind of queue, sees all of what is found.
-  const heads = words || view !== "All" ? { ...HEADS, Idle: { tone: "quiet" as const } } : HEADS;
+  // Who looks for a name, or for one kind of queue, sees all of what is found. Nor is there anything to fold for when nothing runs.
+  const heads = words || view !== "All" || rows?.every((queue) => groupOf(queue) === "Idle") ? { ...HEADS, Idle: { tone: "quiet" as const } } : HEADS;
   return (
     <Block list title="Queues" tabs={<Tabs label="Queues" waiting={!board} tabs={VIEWS.map((value) => ({ value, label: value, count: countOf(value), isBad: value === "Blocked" }))} value={view} onChange={setView} />}>
       <Bar><Field label="Find a queue" hideLabel icon="search" type="search" placeholder="Find a queue" shortcut="/" value={text} onValueChange={type} /></Bar>
