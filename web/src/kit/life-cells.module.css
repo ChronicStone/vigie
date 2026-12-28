@@ -1,0 +1,13 @@
+.life, .rights svg { flex: none; fill: var(--k-blue); }
+.life { max-width: 100%; }
+.life[data-tone="soon"] { fill: var(--k-warn); }
+.life[data-tone="wrong"] { fill: var(--k-bad); }
+.life[data-tone="first"] { fill: var(--k-lit); }
+:is(.life, .rights) [data-off] { fill: var(--k-track); }
+
+.rights { display: grid; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); font-size: var(--k-text-small); }
+.rights[data-small] { align-content: center; box-sizing: border-box; min-height: 122px; }
+.rights > div { display: flex; align-items: center; justify-content: space-between; height: var(--k-row-line); }
+.rights > [data-none] { color: var(--k-muted); }
+.rights dd { display: flex; margin: 0; }
+@media (forced-colors: active) { .life, .rights svg { forced-color-adjust: none; } }

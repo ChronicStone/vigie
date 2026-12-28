@@ -1,0 +1,13 @@
+.lines { --k-tick: 100px; margin: 0; padding: 0; list-style: none; }
+.lines > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ticks, 14px); align-items: center; column-gap: var(--k-lane); box-sizing: border-box; min-height: var(--k-row); padding: 8px var(--k-edge); color: var(--k-muted); }
+.lines > li + li { border-top: 1px solid var(--k-hair); }
+.lines > [data-held] { color: var(--k-lit); }
+.lines > .heads { min-height: var(--k-row-head); color: var(--k-text-2); font-size: var(--k-text-small); text-align: end; }
+.heads > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick { display: flex; justify-content: flex-end; }
+.tick > svg { margin-right: -2px; fill: var(--k-blue); }
+.tick > i { width: 9px; height: 2px; background: var(--k-unlit); }
+/* The whole line is pressed, and its box stands where the ticks do. */
+.lines label { grid-column: 1 / span 2; box-sizing: border-box; margin-block: -8px; padding-block: 8px; flex-direction: row-reverse; justify-content: space-between; align-items: center; color: inherit; }
+.lines label > :first-child { top: 0; }
+@media (max-width: 600px) { .lines { --k-tick: 72px; } }
