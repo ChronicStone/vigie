@@ -15,6 +15,12 @@ test.each([["node", "--import"], ["bun", "--preload"]])("on %s, a customer is on
   expect(requests.map(({ attributes: { customerId, plan, "vigie.says": says } }) => [customerId, plan, says])).toEqual([["quick", "team", "customerId,plan"], [undefined, undefined, undefined], ["slow", "team", "customerId,plan"]]);
   for (let i = 0; i < 200 && vigie.events.length < 2; i++) await Bun.sleep(25);
   expect(vigie.events.map(({ orderId, customerId }) => [orderId, customerId])).toEqual([["o_quick", "quick"], ["o_slow", "slow"]]);
+  // Said in no request, once some were answered: it is on none of those that follow.
+  await call("id=alone&wait=1");
+  await call("wait=1");
+  expect((await vigie.until(({ kind }) => kind === 2, 5)).map(({ attributes: { customerId } }) => customerId)).toEqual(["quick", undefined, "slow", "alone", undefined]);
+  for (let i = 0; i < 200 && vigie.events.length < 4; i++) await Bun.sleep(25);
+  expect(vigie.events.slice(2).map(({ orderId, customerId }) => [orderId, customerId])).toEqual([["o_message", "of a message"], ["o_alone", "alone"]]);
   await vigie.stop();
 }, 20_000);
 

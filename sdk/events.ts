@@ -108,7 +108,7 @@ export interface Context<F> {
   readonly fields: { readonly [K in keyof F]: F[K] & Given };
   /** On a server: true for this work and all it awaits, and for nobody else. */
   run<T>(values: Partial<Values<F>>, work: () => T): T;
-  /** On a server, for the rest of this request or this job, and for nobody else. In a page, until it is set again: a function is read each time. */
+  /** On a server, for the rest of this request or this job, and for nobody else: outside of them, only before the first one. In a page, until it is set again: a function is read each time. */
   set(values: Partial<Values<F>> | (() => Partial<Values<F>>)): void;
 }
 /** What your app says once: the customer, the plan, the engine. Its events carry it, and so do the requests, the jobs and the pages that Vigie records. */

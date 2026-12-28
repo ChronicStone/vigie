@@ -2,7 +2,7 @@
  * What the adapter of a framework does with the SDK, the same in each. A request and a run already have an event of their
  * own, which the adapter opens and sends: here it learns what your contexts say, and tells your events what they are in.
  */
-import { ambient, type Ambient, carried, pack, quietly, surround, unpack, type Wire, within } from "./runtime.ts";
+import { ambient, type Ambient, carried, pack, quietly, serves, surround, unpack, type Wire, within } from "./runtime.ts";
 import { eventOf, open, type Put, type Started } from "./start.ts";
 
 /** The event of a request or of a run, as evlog has it. */
@@ -12,6 +12,7 @@ type Traced = { traceId?: string; spanId?: string };
 const held = new WeakMap<Log, Ambient>();
 /** One object for each, from its start to its end: what is learned on the way is known until then, and by nobody else. */
 function heldBy(log: Log): Ambient {
+  serves();
   let mine = held.get(log);
   if (!mine) held.set(log, (mine = { context: {} }));
   return mine;

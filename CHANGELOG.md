@@ -10,7 +10,7 @@
 - **`vigie init` changes the program that is your app.** Of `node migrate.js && node server.js` it took the first one, and `node build` it left to you.
 - **The API routes of SolidStart have a name.**
 - **In Hono, an error in an app inside another is said once.** It was on the request twice.
-- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`.
+- **With Express, Fastify, Hono and Elysia, `customer.set` is for one request.** It was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`. Outside a request, as in a message of a WebSocket, use `customer.run`: a `set` there is left out, and the console says so.
 - **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
 
 ## 2.1.0

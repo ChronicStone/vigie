@@ -4,7 +4,7 @@
  */
 import { quietly } from "./quietly.ts";
 import { type Around, HTTP, SPAN } from "./requests.ts";
-import { carried, type Wire, within } from "./runtime.ts";
+import { carried, serves, type Wire, within } from "./runtime.ts";
 
 type Span = { kind?: number; attributes: Wire };
 const [SERVER, CONSUMER] = [1, 4];
@@ -26,6 +26,7 @@ export const eachSays = {
     void quietly(() => {
       const above = (parent as Around | undefined)?.getValue(SPAN) as object | undefined;
       const { kind } = span as Span;
+      if (kind === SERVER || kind === CONSUMER) serves();
       said.set(span, (kind !== SERVER && kind !== CONSUMER && above && said.get(above)) || {});
     }),
   onEnd: (span: object) =>

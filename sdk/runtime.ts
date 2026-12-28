@@ -69,6 +69,8 @@ type Shared = {
   /** What the values of the contexts are. */
   around: Map<string, Fields>;
   surrounds: (() => Ambient | undefined)[];
+  /** This process has begun a request or a job, so what is said outside of any may be about one person. */
+  serves?: boolean;
   /** What `vigie.job`, `vigie.alert` and the others said, in order. */
   defined: object[];
   /** While definitions are read: hears each one, with the stack that says at which line. */
@@ -147,10 +149,13 @@ export function unpack(text: unknown): Ambient {
 }
 /** The first one around some work also opens its context: one object, so what is learned on the way is known until the end, and by nobody else. */
 export const within = <T>(more: Ambient, work: () => T): T => around.run({ context: {}, ...(around.get() as Ambient | undefined), ...more }, work);
-/** On a server, inside a request or a job: for it alone. Anywhere else, for the whole process. */
+/** For whoever follows the requests and the jobs: one begins. */
+export const serves = () => void (shared().serves = true);
+/** On a server, inside a request or a job: for it alone. In a page, and in a server before its first request, for the whole process. After it, a message of a WebSocket would name its customer on the requests of all the others. */
 export function learn(name: string, read: () => Wire) {
   const here = typeof document === "undefined" ? ambient().context : undefined;
   if (here) Object.assign(here, read());
+  else if (shared().serves) say(`"${name}" was set outside a request and outside a job, so it is not kept: it would be on the requests of others. Around a message of a WebSocket or a loop of your own, use run({ … }, work).`);
   else shared().contexts.set(name, read);
 }
 
