@@ -22,16 +22,16 @@ export function RunsOfQueue({ kind, isChosen, isStuck, asked, state: chosen, onS
       tabs={<Tabs label="Runs" waiting={!totals} tabs={LABELS.map(([value, label]) => ({ value, label, count: counts?.[value], isBad: value === "failed" || (value === "waiting" && isStuck) }))} value={state} onChange={onState} />}
       actions={kind && <ButtonLink kind="quiet" render={<Go {...all()} />}>{counts ? `All ${say.count(counts[state], "short")}` : "All"}</ButtonLink>}
     >
-      {kind ? <Few key={`${kind} ${state}`} kind={kind} state={state} of={plan.of} onCause={all} /> : <Table label="Runs" columns={columnsFor(state, TOLD, { now: 0, queue: false, byNext: false, within: () => 0 })} rows={undefined} rowId={keyOf} empty="" />}
+      {kind ? <Few key={`${kind} ${state}`} kind={kind} state={state} of={plan.of} counted={counts?.[state]} onCause={all} /> : <Table label="Runs" columns={columnsFor(state, TOLD, { now: 0, queue: false, byNext: false, within: () => 0 })} rows={undefined} rowId={keyOf} empty="" />}
     </Block>
   );
 }
 
-function Few({ kind, state, of, onCause }: { kind: string; state: RunState; of: number; onCause: (search: RunSearch) => { to: string; search: object } }) {
+function Few({ kind, state, of, counted, onCause }: { kind: string; counted?: number; state: RunState; of: number; onCause: (search: RunSearch) => { to: string; search: object } }) {
   const [open, go] = [useOpen(), useGo()];
   const { asked, rows, causes, columns, isBad } = useRuns({ state, kind, by: ORDERS[state][0].value }, of);
-  if (state !== "failed") return <Table label="Runs" of={asked} columns={columns} rows={rows} rowId={keyOf} onOpen={(key) => open(runOf(key))} actions={wayIn} isBad={isBad} empty={<Without state={state} />} />;
-  return <Causes asked={asked} causes={causes} whole={false} onOpen={(cause) => { const { to, search } = onCause({ cause }); go(to, { ...search }); }} empty={<Without state={state} />} />;
+  if (state !== "failed") return <Table label="Runs" of={asked} columns={columns} rows={rows} rowId={keyOf} onOpen={(key) => open(runOf(key))} actions={wayIn} isBad={isBad} empty={<Without state={state} counted={counted} />} />;
+  return <Causes asked={asked} causes={causes} whole={false} onOpen={(cause) => { const { to, search } = onCause({ cause }); go(to, { ...search }); }} empty={<Without state={state} counted={counted} />} />;
 }
 
 const wayIn = (one: RunLine) => <ButtonLink kind="quiet" render={<Go {...toOf(runOf(keyOf(one)))} />}>Open run</ButtonLink>;

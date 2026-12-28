@@ -78,4 +78,5 @@ export function useRuns({ state, kind, q = "", cause, by }: Asking, of: number) 
   const isBad = state === "running" ? (one: RunLine) => one.held || (within(one.kind) > 0 && now - one.at > within(one.kind)) : undefined;
   return { asked, rows, causes: asked.data?.causes, all: asked.data?.all ?? 0, columns: shown, isBad };
 }
-export const Without = ({ state }: { state: RunState }) => <Empty kind="run">{NONE[state]}</Empty>;
+/** A list with no run in it. `counted`: how many there were all the same. Of a past moment an app may have said only that. */
+export const Without = ({ state, counted = 0 }: { state: RunState; counted?: number }) => <Empty kind="run">{useScope().custom && counted > 0 ? "Only the count was kept" : NONE[state]}</Empty>;

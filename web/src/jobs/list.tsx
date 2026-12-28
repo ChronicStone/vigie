@@ -29,6 +29,7 @@ function RunFigures({ label, totals, value, onChange }: { label: string; totals?
   };
   return <Figures label={label} figures={LABELS.map(([id, name]) => ({ id, label: name, ...facts[id] }))} value={value} onChange={(next) => onChange(next as RunState)} />;
 }
+const countOf = ({ waiting, running, gaveUp, finished }: Totals): Record<RunState, number> => ({ waiting, running, failed: gaveUp, done: finished });
 const isSilent = ({ waiting, running, gaveUp, finished }: Totals) => !waiting && !running && !gaveUp && !finished;
 /** What can be asked for many at once: what the page of each of them offers. Whoever runs is left alone, unless its worker went silent. */
 const ASKS: Record<RunState, { verbs: readonly Verb[]; able: (run: RunLine) => boolean } | null> = {
@@ -60,16 +61,16 @@ export function Runs({ at, step, set, totals, kind, which }: Props) {
     <>
       <RunFigures label={kind ?? "Runs"} totals={totals} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />
       <Split label={isCause ? "This error" : "This run"} open={open && chosen !== undefined} onClose={() => setOpen(false)} rail={rail}>
-        <RunsList key={state} state={state} at={at} step={step} of={plan.of} silent={totals && isSilent(totals)} kind={kind} which={which} selected={slim ? undefined : (at.at ?? first?.id ?? undefined)} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
+        <RunsList key={state} state={state} at={at} step={step} of={plan.of} silent={totals && isSilent(totals)} counted={totals && countOf(totals)[state]} kind={kind} which={which} selected={slim ? undefined : (at.at ?? first?.id ?? undefined)} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
       </Split>
     </>
   );
 }
 const byOf = (state: RunState, { by }: RunSearch) => ORDERS[state].find(({ value }) => value === by)?.value ?? ORDERS[state][0].value;
 
-type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
+type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; /** How many there were. */ counted?: number; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
 /** The runs in one state, found, ordered, and grouped by what went wrong when they gave up. */
-function RunsList({ state, at: search, step, of, silent, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
+function RunsList({ state, at: search, step, of, silent, counted, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
   const [open, slim, narrow] = [useOpen(), useSlim(), useNarrow()];
   const { q = "", cause } = search;
   const by = byOf(state, search);
@@ -88,7 +89,7 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
   useEffect(clear, [clear, wanted, kind, by]);
   const count = picks.whole ? all : picks.picked.size;
   const which = picks.whole ? { filter: { state: state as "waiting", ...(kind && { kind }), ...(wanted && { q: wanted }), ...(cause && { cause }) } } : { ids: [...picks.picked] };
-  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Without state={state} />;
+  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Without state={state} counted={counted} />;
   return (
     <Block list title="Runs">
       {asks && picks.picked.size > 0 ? (
