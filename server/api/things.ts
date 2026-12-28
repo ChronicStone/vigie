@@ -87,7 +87,7 @@ function straightSql(process: Process, joins: boolean, looked: boolean) {
 
 type Tried = [key: string, tries: number];
 type Same = ReadonlyMap<string, string>;
-const kindsOf = (process: Process) => stagesOf(process).flat().map(({ kind }) => kind);
+export const kindsOf = (process: Process) => stagesOf(process).flat().map(({ kind }) => kind);
 const mine = (process: Process, open: readonly OpenRun[]) => { const kinds = new Set(kindsOf(process)); return open.filter((run) => run.subject && kinds.has(run.kind) && run.key.startsWith(process.keyPrefix ?? "")); };
 const paramsFor = (process: Process, scope: Scope): Params => ({ ...scopeParams(scope), kinds: kindsOf(process), prefix: process.keyPrefix ?? "" });
 /** Without the app's database, two ids of one thing stay apart, so a step that is missing proves nothing. */

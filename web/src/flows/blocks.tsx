@@ -1,8 +1,12 @@
 import type { ThingId } from "@server/api/process-board.ts";
+import { flowsLastFn } from "@web/fns/processes.ts";
+import { useFn } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, Reached, type Span, State, Table, Tag } from "../kit/index.ts";
+import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, Reached, State, Table, Tag } from "../kit/index.ts";
+import { Nothing, since } from "../shell/nothing.tsx";
 import css from "./flows.module.css";
 import type { Seen } from "./seen.ts";
 
@@ -36,22 +40,26 @@ export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Plac
 /** How many squares the highest day of all of them has. */
 const HIGH = 24;
 /** The flows where all is well, one row each: how many came to its end, day by day. */
-export function HealthyBlock({ flows, names, span }: { flows?: Seen[]; names: readonly string[]; span?: Span }) {
+export function HealthyBlock({ flows, names }: { flows?: Seen[]; names: readonly string[] }) {
   const open = useOpen();
   const rows = flows?.map(({ id, title, steps, done, underWay }) => { const last = steps.at(-1)!; return { ...last, id, label: title, reached: done || underWay, unit: done || !underWay ? "finished" : "under way", held: undefined, half: undefined }; });
   return (
-    <Block span={span} kind="steps" title="Healthy" actions={<Count of={flows?.length} />}>
+    <Block kind="steps" title="Healthy" actions={<Count of={flows?.length} />}>
       <Reached as="rows" label="Healthy" high={Math.max(5, Math.floor(HIGH / names.length))} ends={flows?.[0]?.ends} steps={rows} waiting={names} onPick={(id) => open({ is: "flow", id })} />
     </Block>
   );
 }
 
 const Count = ({ of }: { of?: number }) => <span>{of === undefined ? <Hole w={16} /> : <b className={css.lit}>{say.count(of)}</b>}</span>;
-/** Those nothing went through. */
-export function QuietBlock({ flows, names, span, over }: { flows?: Seen[]; names: readonly string[]; span?: Span; /** For how long: "7 days". */ over: string }) {
+/** Those nothing went through, and when something last did. */
+export function QuietBlock({ flows, names, over, isAll }: { flows?: Seen[]; names: readonly string[]; /** For how long: "7 days". */ over: string; /** There are no others: the page has nothing else to say. */ isAll: boolean }) {
+  const { env } = useScope();
+  const last = useFn(flowsLastFn, { env }, { enabled: flows !== undefined, refetchInterval: false });
+  const saidOf = (id: string) => { const at = last.data?.[id]; return last.isPending ? <Hole w={96} /> : at ? `last ran ${since(at)}` : at === 0 ? "not in 30 days" : undefined; };
+  const lines = <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} note={saidOf(id)} to={{ is: "flow", id }} />)}</Lines>;
   return (
-    <Block span={span} kind="steps" title="Quiet" meta={`nothing in ${over}`} actions={<Count of={flows?.length} />}>
-      <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} to={{ is: "flow", id }} />)}</Lines>
+    <Block kind="steps" title={isAll ? "Flows" : "Quiet"} meta={isAll ? undefined : `nothing in ${over}`} actions={<Count of={flows?.length} />}>
+      {isAll && flows ? <Nothing one="flow ran" part="flow" kind="steps" waiting={lines} page={lines} /> : lines}
     </Block>
   );
 }

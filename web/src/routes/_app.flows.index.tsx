@@ -56,7 +56,7 @@ function Flows({ board, q, onClear }: { board?: Board; q: string; onClear: () =>
   if (seen && !plan.first && !plan.quiet.length && !found.length) return <Unmatched text={q} onClear={onClear} />;
   const lost = plan.lost.map((place, i) => <LostBlock key={seen?.lost[i]!.id ?? i} flow={seen?.lost[i]} place={place} lost={lostOf(seen?.lost[i])} now={params.to} />);
   const well = plan.healthy.length > 0 && <HealthyBlock key="healthy" flows={seen?.healthy} names={plan.healthy} />;
-  const quiet = plan.quiet.length > 0 && <QuietBlock key="quiet" flows={seen?.quiet} names={plan.quiet} over={say.length(params.to - params.from)} />;
+  const quiet = plan.quiet.length > 0 && <QuietBlock key="quiet" flows={seen?.quiet} names={plan.quiet} over={say.length(params.to - params.from)} isAll={!plan.first} />;
   // What is wrong has two columns at most, and what is not has the last one.
   const columns = (lost.length > 1 ? [lost.filter((_, i) => i % 2 === 0), lost.filter((_, i) => i % 2), [well, quiet]] : [lost, [well], [quiet]]).filter((column) => column.some(Boolean));
   return (
