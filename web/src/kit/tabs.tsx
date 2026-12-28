@@ -6,12 +6,13 @@ import css from "./tabs.module.css";
 /** Two to seven lists in one block, in its header: `<Block title="Alerts" tabs={<Tabs … />}>`. The one that is on is a filled cell. On a phone they slide. `waiting`: their names are here, how many are in each is not. */
 export function Tabs<Value extends string>({ label, tabs, value, onChange, waiting = false }: { /** Said, not drawn. */ label: string; tabs: readonly { value: Value; label: string; /** How many are in it. */ count?: number; /** Those in it need a person: their number is in the red. */ isBad?: boolean }[]; value: Value; onChange: (value: Value) => void; waiting?: boolean }) {
   const id = useId();
-  // On a phone they slide: the one that is on is never half outside. Only the strip moves, never the page around it.
+  // On a phone they slide: the one that is on is never half outside, nor when others come later. Only the strip moves, never the page around it.
+  const many = tabs.length;
   useEffect(() => {
     const tab = document.getElementById(id + value);
     const strip = tab?.parentElement;
     if (strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;
-  }, [id, value]);
+  }, [id, value, many]);
   // The filled cell goes from the tab one leaves to the one that is pressed.
   const left = useRef(value);
   useLayoutEffect(() => {
