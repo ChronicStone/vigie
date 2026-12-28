@@ -81,7 +81,7 @@ section + section > .of, .parts + .parts { border-top: 1px solid var(--k-line); 
 .write { display: block; }
 /* One set of columns for the heads and for each row. */
 .rows { margin: 0; padding: 0; list-style: none; }
-.heads, .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 3fr) 110px 28px; align-items: center; gap: 16px; min-width: 0; padding: 0 var(--k-around) 0 var(--k-edge); }
+.heads, .row { display: grid; grid-template-columns: minmax(104px, 1fr) minmax(144px, 1.3fr) minmax(0, 3fr) 110px 28px; align-items: center; gap: 16px; min-width: 0; padding: 0 var(--k-around) 0 var(--k-edge); }
 .heads { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-small); }
 .heads[data-foot] { border: 0; background: transparent; }
 .heads[data-foot] > .scale { grid-column: 3; }
