@@ -59,11 +59,6 @@
   --k-data-8: var(--k-blue-dim);
   /* The steps of a trace. The broken one is bad. */
   --k-step-code: var(--k-data-7);
-  /* What the disk holds, in the order of Storage. */
-  --k-kept-traces: light-dark(#1d63b8, var(--k-blue));
-  --k-kept-logs: light-dark(#b3d4f7, #8fc4ff);
-  --k-kept-metrics: light-dark(#5aa2f0, #c9e2ff);
-  --k-kept-totals: light-dark(#0d2f5c, #2f6db3);
   --k-step-database: var(--k-blue);
   --k-step-provider: var(--k-data-2);
   --k-step-queue: var(--k-blue-dim);
@@ -220,8 +215,6 @@
   --k-list: 344px;
   /* Beside a wide block, on a page of Settings. */
   --k-column: 398px;
-  /* A page of Settings: wider, a name and its value are no longer read together. */
-  --k-settings: 1160px;
   /* The box of what is set: the same on every page. */
   --k-value: 176px;
   --k-value-beside: 136px;
@@ -245,8 +238,6 @@
   --k-radius-chip: 3px;
   --k-radius-control: 4px;
   --k-radius-block: 5px;
-  --k-radius-card: 6px;
-  --k-radius-round: 50%;
 
   /* A press answers at once. Only the release takes time. */
   --k-release: 120ms;
@@ -260,8 +251,6 @@
   /* The page behind the blocks, and the ground of a block. */
   --k-canvas: light-dark(#f1f2f5, #060608);
   --k-ground: light-dark(#ffffff, #111114);
-  --k-card: light-dark(#ffffff, #1a1b20);
-  --k-card-line: light-dark(#eceef2, #27282e);
   /* The header of a block, its tool bar and the heads of its columns. */
   --k-head: light-dark(#f6f7f9, #111114);
   /* The head of a group of rows, and what is quiet inside a block. */

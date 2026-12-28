@@ -28,43 +28,18 @@
 .people a { color: var(--k-text); text-decoration: none; }
 @media (hover: hover) { .people a:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
 
-/* A name and how many there are, which leads to them. */
-.counted { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
-.counted b { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.counted > :not(b) { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; border-radius: var(--k-radius-control); color: var(--k-muted); text-decoration: none; }
-.counted a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { .counted a:hover { background: var(--k-here); color: var(--k-lit); } }
 .link { color: inherit; text-decoration: none; }
 .link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .link:hover { color: var(--k-text); text-decoration: underline; text-underline-offset: 3px; } }
 .more { display: grid; place-items: center; min-height: var(--k-row-set); border-top: 1px solid var(--k-hair); }
 
-.find { flex: 0 1 260px; min-width: 0; }
-.team { flex: 0 1 auto; min-width: 130px; }
-.team button { width: 100%; }
-@media (max-width: 600px) { .find { flex: 1 1 100%; } .team { flex: 1; } }
-.late { color: var(--k-warn-ink); }
-.bad { color: var(--k-bad-ink); }
-.lit { color: var(--k-text); }
-.strong { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.asks { color: var(--k-blue-ink); }
-/* What a column says where there is room for it. */
-.onPhone { display: none; color: var(--k-warn-ink); font-style: normal; }
-@container card (max-width: 480px) { .onPhone { display: block; } }
-
 .checks { display: grid; }
 .checks label { align-items: center; min-height: 44px; }
 .checks label + label { border-top: 1px solid var(--k-hair); }
 .checks small { display: block; color: var(--k-muted); font-size: var(--k-text-small); }
-.named { display: flex; flex-wrap: wrap; column-gap: 12px; }
-.named b { color: var(--k-text); font-weight: var(--k-weight-plain); }
-.named span { color: var(--k-muted); }
-.held { display: inline-grid; min-width: 18px; place-items: center; color: var(--k-blue); }
 /* What changed, a field at a time. */
 .change { display: grid; gap: 4px; }
 .change > code { color: var(--k-muted); font-family: var(--k-mono); font-size: var(--k-text-small); }
-.days { display: grid; gap: 28px; }
-.older { display: grid; place-items: center; }
 .did { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 8px 0; border: 0; background: none; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
 .did time { flex: none; width: 44px; color: var(--k-muted); }
 .did span { min-width: 0; overflow-wrap: anywhere; }
@@ -72,11 +47,6 @@
 .did:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .did:hover { color: var(--k-lit); } }
 .quiet { color: var(--k-muted); }
-.wrongly { margin-left: 8px; color: var(--k-muted); font-style: normal; }
-.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.who > svg { flex: none; }
-/* On a phone a name starts where the line under it does. */
-@container card (max-width: 480px) { .who > svg { display: none; } }
 
 /* A few lines to paste, on the ground of what is read. */
 .shown > .code { display: block; padding: 0; overflow: hidden; }
@@ -88,4 +58,3 @@
 /* The forms of the sign-in page bring their own margins. */
 .asked { margin: -4px calc(-1 * var(--k-pad)) -24px; }
 .asked > * { border-top: 0; }
-.chosen { display: inline-flex; align-items: center; height: var(--k-control); vertical-align: middle; }
