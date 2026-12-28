@@ -64,7 +64,7 @@ const planOf = (one: ProviderPage): Plan => ({
 
 /** How many calls failed, over each length of time: all of them, and in the red those that failed. */
 function Asked({ of }: { of: ProviderPage | undefined }) {
-  const drawn = { title: "Calls", kind: "bars", height: 254, quiet: true } as const;
+  const drawn = { title: "Calls", kind: "bars", height: 310, quiet: true } as const;
   if (!of) return <><Measure /><Chart waiting {...drawn} /></>;
   const { calls, failed, p95, start, step, series } = of;
   const wide = lengthsIn(series.asked.length, BARS);
