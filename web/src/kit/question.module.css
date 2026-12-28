@@ -12,6 +12,12 @@
 .mono { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
 .cell > b.mono { font-weight: var(--k-weight-strong); }
 .cell[data-fixed] { cursor: default; }
+.cell[data-moved] { background: var(--k-selected); }
+/* On two lines: its name, then what is chosen. */
+.ask[data-tall] > .cell { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 var(--k-gap); height: auto; padding: var(--k-pad) var(--k-edge); }
+.ask[data-tall] > .cell > span::after { content: none; }
+.ask[data-tall] > .cell > b { grid-row: 2; }
+.ask[data-tall] > .cell > svg { grid-row: 1 / 3; grid-column: 2; }
 .cell[data-popup-open] { background: var(--k-hover); }
 .cell:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .cell:enabled:hover { background: var(--k-hover); } }
@@ -63,4 +69,5 @@
   .cell { flex: 1 0 100%; height: var(--k-row); padding: 0 var(--k-edge); }
   .cell > b { margin-left: auto; }
   .cell > svg { margin-left: 0; }
+  .ask[data-tall] > .cell { display: flex; height: var(--k-row); padding-block: 0; }
 }

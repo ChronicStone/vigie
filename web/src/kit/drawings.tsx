@@ -185,14 +185,43 @@ export function Among(props: AmongProps | { waiting: true; name?: string }) {
   );
 }
 
-/** The four kinds of limit, each as it is read on a chart. `isOn`: the one that is chosen. */
-export function LimitMark({ kind, isOn }: { kind: "value" | "kept" | "each" | "usual"; isOn?: boolean }) {
+const LIMIT = {
+  value: [[0, 11, 16, 2], [3, 8, 10, 3], [5, 5, 6, 3], [7, 1, 2, 4]],
+  kept: [[0, 1, 3, 12], [5, 4, 2, 9], [9, 6, 2, 7], [13, 1, 3, 12]],
+  each: [[0, 11, 16, 2], [3, 8, 2, 2], [7, 8, 2, 2], [11, 8, 2, 2], [7, 5, 2, 2], [7, 2, 2, 2]],
+  usual: [[0, 9, 16, 2], [4, 7, 2, 2], [8, 6, 2, 3], [11, 1, 2, 8]],
+} as const;
+/** The four kinds of limit, each as it is read on a chart, in squares. `isOn`: the one that is chosen. */
+export function LimitMark({ kind, isOn }: { kind: keyof typeof LIMIT; isOn?: boolean }) {
   return (
-    <svg className={css.limit} viewBox="0 0 56 26" data-on={isOn || undefined} aria-hidden="true">
-      {kind === "value" && <><path d="M0 18.5H14V16.5H27.5V5.5H41.5V16.5H56" /><path data-limit="" d="M0 11H56" /></>}
-      {kind === "kept" && <><rect x="0" y="8" width="56" height="13" /><rect data-gap="" x="12" y="8" width="3" height="13" /><rect data-gap="" x="33" y="8" width="5" height="13" /><path data-limit="" d="M0 4.5H56" /></>}
-      {kind === "each" && <><rect x="0" y="4" width="34" height="4" /><rect x="0" y="11" width="46" height="4" /><rect x="0" y="18" width="20" height="4" /><path data-limit="" d="M40 1V25" /></>}
-      {kind === "usual" && <><rect x="0" y="13" width="56" height="9" /><path d="M0 18.5H20V16.5H33.5V4.5H46.5V16.5H56" /></>}
+    <svg className={css.limit} width={16} height={13} data-on={isOn || undefined} aria-hidden="true">
+      <path d={LIMIT[kind].map(([x, y, wide, tall]) => block(x, y, wide, tall)).join("")} />
+      {(kind === "value" || kind === "kept") && <path data-limit="" d={block(0, 3, 16, 1)} />}
     </svg>
+  );
+}
+
+const PLOT = 88;
+/** At which hours of the day something happened, over all days: a block for each time, and a ground behind the hours that are quiet, where they are dim. `at` and `quiet`: minutes since midnight, and what is quiet may pass midnight. */
+export function ByHour({ title, at, quiet: [from, to], says }: { title: string; at: readonly number[]; quiet: readonly [from: number, to: number]; /** The same in words. */ says: string }) {
+  const isQuiet = (minute: number) => (from <= to ? minute >= from && minute < to : minute >= from || minute < to);
+  const hours = Array.from({ length: 24 }, (_, hour) => { const all = at.filter((minute) => Math.floor(minute / 60) === hour); return { all: all.length, dim: all.filter(isQuiet).length }; });
+  const tall = PLOT / Math.max(3, ...hours.map(({ all }) => all));
+  // Too many to be told apart are one bar.
+  const gap = tall < 6 ? 0 : 2;
+  const drawn = (dim: boolean) => hours.map((one, hour) => Array.from({ length: one.all }, (_, i) => (i < one.dim === dim ? block(hour * 10 + 1, PLOT - (i + 1) * tall, 8, tall - gap) : "")).join("")).join("");
+  const grounds = (from <= to ? [[from, to]] : [[0, to], [from, 1440]]) as [number, number][];
+  // The two ends of the quiet hours are said first, then midnight and noon where they have room.
+  const named = [to, from, 0, 720].reduce<number[]>((all, each) => (all.some((one) => Math.abs(one - each) < 180) ? all : [...all, each]), []);
+  return (
+    <div className={css.byhour} role="img" aria-label={says}>
+      <b aria-hidden="true">{title}</b>
+      <svg viewBox={`0 0 240 ${PLOT}`} preserveAspectRatio="none" aria-hidden="true">
+        <path data-ground="" d={grounds.map(([a, b]) => block(a / 6, 0, (b - a) / 6, PLOT)).join("")} />
+        <path d={drawn(false)} />
+        <path data-dim="" d={drawn(true)} />
+      </svg>
+      <p aria-hidden="true">{named.map((minute) => <span key={minute} style={{ left: `${minute / 14.4}%` }} data-last={minute > 1290 || undefined}>{minute % 60 ? `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}` : `${minute / 60} h`}</span>)}</p>
+    </div>
   );
 }

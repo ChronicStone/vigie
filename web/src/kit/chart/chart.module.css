@@ -64,13 +64,17 @@
 .peak { fill: var(--k-lit); }
 .before { fill: none; stroke: var(--k-compare); stroke-width: 1.5px; stroke-dasharray: 4 3; }
 .limit { stroke: var(--k-lit); stroke-dasharray: 4 3; }
+.limit[data-was] { stroke: var(--k-muted); stroke-dasharray: 2 4; }
 .limit[data-bad] { stroke: var(--k-bad); stroke-width: var(--k-chart-line); stroke-dasharray: none; }
 .layer .name[data-bad], .layer .name[data-bad] tspan[data-ink] { fill: var(--k-bad-ink); }
 /* Over the blue, which would mix with the red. */
 .wrong { fill: color-mix(in srgb, var(--k-bad-ground) 55%, var(--k-ground)); }
+.over { fill: var(--k-bad); }
+.leading { fill: color-mix(in srgb, var(--k-blue) 45%, var(--k-ground)); }
 /* The handle of a limit: its value, on its line. */
 .pull { position: absolute; right: var(--k-edge); height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: none; transform: translateY(-50%); cursor: ns-resize; touch-action: none; }
-.pull > i { display: grid; align-items: center; height: 100%; padding: 0 var(--k-gap); border-radius: var(--k-radius-control); background: var(--k-lit); color: var(--k-primary-ink); font: var(--k-weight-name) var(--k-text-small) / 1 var(--k-sans); white-space: nowrap; }
+.pull > i { display: flex; align-items: center; gap: var(--k-in); height: 100%; padding: 0 var(--k-gap); border-radius: var(--k-radius-control); background: var(--k-lit); color: var(--k-primary-ink); font: var(--k-weight-name) var(--k-text-small) / 1 var(--k-sans); white-space: nowrap; }
+.pull svg { fill: var(--k-muted); }
 .pull:focus-visible > i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .event { stroke: var(--k-lit); stroke-dasharray: 3 3; }
 .event[data-bad] { stroke: var(--k-bad); }

@@ -64,9 +64,9 @@ export interface ChartProps {
   max?: number;
   /** Each line of the axis is ten times the one under it: for lines that have no common size, such as the time of a page and of a report. */
   tens?: boolean;
-  /** `passed`: it is over it now, and this is what is wrong. `onMove`: a hand pulls it, or the arrow keys, and `round` keeps it readable. */
-  limit?: { value: number; label: string; passed?: boolean; onMove?: (value: number) => void; round?: (value: number) => number };
-  /** When it was wrong: a red ground behind the curve, and the curve in red over it. */
+  /** `passed`: it is over it now, and this is what is wrong. `onMove`: a hand pulls it, or the arrow keys, and `round` keeps it readable. `was`: where it still is, while it is being moved. */
+  limit?: { value: number; label: string; was?: number; passed?: boolean; onMove?: (value: number) => void; round?: (value: number) => number };
+  /** When it was wrong: the curve is red there. With a limit only what is past it is, and the two furthest are said. */
   wrong?: readonly Span[];
   /** The least height of the plot. It grows with its container, and a legend that has no room in the header takes its lines from it: how many there are is known only with the answer. */
   height?: number;
@@ -392,7 +392,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={lead ? "" : undefined} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak, low, leads: lead !== undefined }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, isMin: combine === "min", frame, format, parts, peak, low, leads: lead !== undefined }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
@@ -438,7 +438,7 @@ function Pull({ limit: { value, round = (next) => Number(next.toPrecision(2)) },
       onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); onHold(true); }}
       onPointerMove={(event) => { event.stopPropagation(); if (isHeld(event)) set(valueAt(event.clientY - event.currentTarget.parentElement!.getBoundingClientRect().top)); }}
       onPointerUp={(event) => { event.stopPropagation(); onHold(false); }} onPointerCancel={() => onHold(false)}
-    ><i>{say(value)}</i></button>
+    ><i><svg width={6} height={11} aria-hidden="true"><path d="M0 0h2v2h-2zM4 0h2v2h-2zM0 4.5h2v2h-2zM4 4.5h2v2h-2zM0 9h2v2h-2zM4 9h2v2h-2z" /></svg>{say(value)}</i></button>
   );
 }
 

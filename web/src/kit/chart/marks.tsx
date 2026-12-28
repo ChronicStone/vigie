@@ -6,7 +6,7 @@ import { touching } from "./buckets.ts";
 import type { ChartProps, ChartSeries } from "./chart.tsx";
 import css from "./chart.module.css";
 import type { Frame } from "./clock.ts";
-import { tickLabel } from "./format.ts";
+import { moment, tickLabel } from "./format.ts";
 import { Ground } from "./ground.tsx";
 import { sayEvent, type ChartEvent } from "./group.tsx";
 import { placeLabels, type Placed } from "./labels.ts";
@@ -111,6 +111,8 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts" | "low
   peak: Peak | null;
   /** The one being read stands over the others, with its highest step said on it. */
   leads: boolean;
+  /** What is wrong of it is what is too low. */
+  isMin: boolean;
 }
 
 const crisp = (n: number) => Math.round(n) + 0.5;
@@ -158,7 +160,7 @@ function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { 
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low, leads }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low, leads, isMin }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
@@ -174,6 +176,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   const nameAt = (at: number, { side, row }: Placed) => { const high = WORDS_AT + row * NAME_ROW; return words && at + (side === "before" ? 0 : WORDS) > right - edge - WORDS && Math.abs(words.y - high) < NAME_ROW ? words.y + NAME_ROW : high; };
   // A mark is wrong or it is not, never half of it.
   const snap = (at: number, round: (n: number) => number) => x(buckets.origin + round((at - buckets.origin) / buckets.size) * buckets.size);
+  const isPast = limit !== undefined && kind === "line" && !low && !limit.passed;
   const bands = wrong.map(([from, to]) => ({ from: snap(from, Math.floor), to: snap(to, Math.ceil) })).map(({ from, to }) => ({ from, wide: to - from })).filter(({ from, wide }) => from < right && from + wide > left);
   return (
     <>
@@ -191,14 +194,17 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
         {peak && !leads && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
         {low && <Blocks {...{ series, buckets, layout, shown }} range={[first, end]} />}
-        {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
+        {bands.length > 0 && isPast && <PastLimit {...{ id, buckets, layout, isMin }} limit={limit.value} range={[first, end]} />}
+        {bands.length > 0 && !isPast && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
       {peak && leads && <Summit peak={peak} layout={layout} />}
       {peak && said && ticks.length > 0 && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
       {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
+      {isPast && shown === null && ticks.length > 0 && <Furthest {...{ wrong, buckets, layout, format, isMin }} view={frame.view} />}
       {limit && (
         <>
+          {limit.was !== undefined && <path className={css.limit} data-was="" d={`M${left} ${crisp(y(limit.was))}H${right}`} />}
           <path className={css.limit} data-bad={limit.passed || undefined} d={`M${left} ${crisp(y(limit.value))}H${right}`} />
           {!limit.onMove && <text className={css.name} data-limit="" data-bad={limit.passed || undefined} x={right - edge} y={y(limit.value) - 7} textAnchor="end">{limit.label}</text>}
         </>
@@ -208,6 +214,45 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
       ); })}
     </>
   );
+}
+
+/** Each time it was past its limit: what is past it in red, and what leads there from the ground. */
+function PastLimit({ id, buckets, layout: { x, y, left, right, base }, limit, isMin, range: [first, last] }: Pick<MarksProps, "id" | "buckets" | "layout" | "isMin"> & { limit: number; range: [number, number] }) {
+  const [wide, line] = [x(buckets.size) - x(0), Math.round(y(limit))];
+  const drawn = runs(Array.from({ length: Math.max(0, last - first + 1) }, (_, n): Point | null => { const value = buckets.values[0]![first + n]; return value == null ? null : [x(buckets.origin + (first + n) * buckets.size), y(value)]; }));
+  const down = (to: number) => drawn.map((run) => under(stepped(run, wide), run[0]![0], run.at(-1)![0] + wide, to)).join("");
+  return (
+    <g clipPath={`url(#${id}wrong)`}>
+      <clipPath id={`${id}past`}><rect x={left} y={isMin ? line : 0} width={Math.max(0, right - left)} height={isMin ? Math.max(0, base - line) : line} /></clipPath>
+      {!isMin && <path className={css.leading} d={down(base)} />}
+      <path className={css.over} clipPath={`url(#${id}past)`} d={down(line)} />
+    </g>
+  );
+}
+
+/** The two that went furthest past the limit: when, and how far. One that has no room beside it is not said. */
+function Furthest({ wrong, buckets, layout: { x, y, left, right, edge, base }, format, isMin, view }: Pick<MarksProps, "buckets" | "layout" | "format" | "isMin"> & { wrong: readonly (readonly [number, number])[]; view: readonly [number, number] }) {
+  const font = pen?.font ?? "13px sans-serif";
+  const values = buckets.values[0]!;
+  const stepAt = (at: number) => Math.floor((at - buckets.origin) / buckets.size);
+  const further = (a: number, b: number) => (isMin ? a - b : b - a);
+  const all = wrong.flatMap(([from, to]) => {
+    const steps = Array.from({ length: Math.max(1, Math.ceil((to - buckets.origin) / buckets.size) - stepAt(from)) }, (_, n) => stepAt(from) + n).filter((i) => values[i] != null);
+    const most = steps.toSorted((a, b) => further(values[a]!, values[b]!))[0];
+    return most === undefined || from < view[0] || from > view[1] ? [] : [{ from: most === stepAt(from) ? from : buckets.origin + most * buckets.size, most, value: values[most]! }];
+  });
+  const said: { from: number; to: number; y: number }[] = [];
+  return all.toSorted((a, b) => further(a.value, b.value)).slice(0, 2).map(({ from, most, value }) => {
+    const [when, much] = [moment(from, 60_000, view, false), format(value)];
+    const [high, wide] = [Math.min(base - 8, Math.round(y(value)) + 13), widthOf(`${when} ${much}`, font) * 1.08];
+    const [start, end] = [x(buckets.origin + most * buckets.size), x(buckets.origin + (most + 1) * buckets.size)];
+    const place = [{ from: end + 8, to: end + 8 + wide, isFirst: true }, { from: start - 8 - wide, to: start - 8, isFirst: false }].find((place) => place.from >= left && place.to <= right - edge
+      && values.every((one, i) => one == null || i === most || x(buckets.origin + (i + 1) * buckets.size) < place.from || x(buckets.origin + i * buckets.size) > place.to || y(one) > high + 4)
+      && said.every((one) => place.from > one.to || place.to < one.from || Math.abs(one.y - high) > NAME_ROW));
+    if (!place) return null;
+    said.push({ ...place, y: high });
+    return <text key={from} className={css.name} x={place.isFirst ? place.from : place.to} y={high} textAnchor={place.isFirst ? "start" : "end"}>{when}<tspan className={css.strong}>{` ${much}`}</tspan></text>;
+  });
 }
 
 /** The highest step of the line being read: a lit pixel on it, and its figure beside it. */

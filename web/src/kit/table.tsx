@@ -48,7 +48,7 @@ function heightOf(token: string) {
   const kit = document.querySelector("[data-kit]");
   return kit ? Number.parseFloat(getComputedStyle(kit).getPropertyValue(token)) : 0;
 }
-const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), bar: () => heightOf("--k-row-bar"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), drawn: () => heightOf("--k-row-drawn"), head: () => heightOf("--k-row-head") };
+const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), bar: () => heightOf("--k-row-bar"), snug: () => heightOf("--k-row-snug"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), drawn: () => heightOf("--k-row-drawn"), head: () => heightOf("--k-row-head") };
 
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
@@ -65,7 +65,7 @@ type Item = number | string | { is: "day"; says: string };
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows: found, before, rowId, selected: chosen = null, onSelect: select, onPoint, onOpen: enter, isBad: wrong, share, group: groupOf, heads: said, most, first = 7, tall = false, bars = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks: picking, fresh, onEnd: more, onAway, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows: found, before, rowId, selected: chosen = null, onSelect: select, onPoint, onOpen: enter, isBad: wrong, share, group: groupOf, heads: said, most, first = 7, tall = false, bars = false, snug = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks: picking, fresh, onEnd: more, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -98,6 +98,8 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   tall?: boolean;
   /** Rows of 44 px, when a bar in each compares them. */
   bars?: boolean;
+  /** Rows of 35 px, for a list whose blocks under it are to be seen as well. */
+  snug?: boolean;
   /** Rows of 30 px, for a long list under a drawing that has most of the page. */
   low?: boolean;
   /** Its first cell says two things of each row, one under the other. `drawn`: a line of words over a drawing, `<OneLine>`. */
@@ -191,7 +193,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : bars ? heights.bar : low ? heights.dense : heights.row, () => 0) || 36;
+  const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : bars ? heights.bar : snug ? heights.snug : low ? heights.dense : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
@@ -282,7 +284,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     <>
     {/* A short list is as high as what it says. A long one keeps the height of the page, under it. */}
     {!fit && none}
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-snug={snug || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={fit && isEmpty} style={tracks}>
           {heads.map((head, column) => {

@@ -16,6 +16,8 @@ const idOf = (part: string, value: string) => JSON.stringify([part, value]);
 export type QuestionProps = {
   /** line: over what it draws, as in Explore. rows: in a rail, one under the other. */
   layout: "line" | "rows";
+  /** As `Asks`. */
+  tall?: boolean;
   /** What is drawn, and all that could be. */
   show: { id: string; label: string; groups: Choices[]; onChange: (id: string) => void; onTyped?: (text: string) => void };
   /** How it is measured, when it is chosen apart: "Count", "Slowest 5%". */
@@ -31,7 +33,7 @@ export type QuestionProps = {
 };
 
 /** One question, asked one way wherever it is asked: Show, Only, Split by, Against. What comes after is of the place: how it is drawn, a limit. */
-export function Question({ layout, show, how, only, by, against, children }: QuestionProps) {
+export function Question({ layout, tall, show, how, only, by, against, children }: QuestionProps) {
   const isLine = layout === "line";
   const chosen = Object.entries(only?.chosen ?? {});
   const [first] = chosen;
@@ -61,19 +63,19 @@ export function Question({ layout, show, how, only, by, against, children }: Que
       </Menu>
     )],
   ] as const;
-  if (isLine) return <Asks>{parts.map(([label, control]) => <Fragment key={label}>{control}</Fragment>)}{children}</Asks>;
+  if (isLine) return <Asks tall={tall}>{parts.map(([label, control]) => <Fragment key={label}>{control}</Fragment>)}{children}</Asks>;
   return <>{parts.map(([label, control]) => control && <Row key={label} label={label}>{control}</Row>)}{children}</>;
 }
 
 /** The line of cells by itself, for what is asked without these four: an address, or a question that has not come yet, whose cells hold a `<Hole>`. */
-export const Asks = ({ children }: { children: ReactNode }) => <div className={css.ask}>{children}</div>;
+export const Asks = ({ tall, children }: { /** Each part on two lines, its name over what is chosen: where the question is the page, and has seven of them. */ tall?: boolean; children: ReactNode }) => <div className={css.ask} data-tall={tall || undefined}>{children}</div>;
 
 /** One more cell of the question, whose answer is not a list: it opens on what sets it, as Rows. "Limit: Over 5%", "For: 5 min". */
-export function QuestionPart({ label, value, layout = "line", isQuiet = false, children }: { label: string; value: ReactNode; /** As its question. */ layout?: QuestionProps["layout"]; /** It is not set. */ isQuiet?: boolean; children: ReactNode }) {
+export function QuestionPart({ label, value, layout = "line", isQuiet = false, isMoved, children }: { /** It is not what is kept. */ isMoved?: boolean; label: string; value: ReactNode; /** As its question. */ layout?: QuestionProps["layout"]; /** It is not set. */ isQuiet?: boolean; children: ReactNode }) {
   const layer = useLayer();
   const part = (
     <Popover.Root>
-      <Popover.Trigger render={layout === "line" ? <Cell label={label} value={value} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>} />
+      <Popover.Trigger render={layout === "line" ? <Cell label={label} value={value} data-moved={isMoved || undefined} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>} />
       <Popover.Portal container={layer}>
         <Popover.Positioner className={css.place} align="start" sideOffset={6} collisionPadding={8}>
           <Popover.Popup className={css.sets} data-keys-stay-here="" aria-label={label}>{children}</Popover.Popup>

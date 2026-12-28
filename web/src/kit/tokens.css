@@ -183,6 +183,8 @@
   --k-row-tall: 51px;
   /* Holds a bar, on the line of its words. */
   --k-row-bar: 44px;
+  /* Of a list with other blocks under it, on one screen. */
+  --k-row-snug: 35px;
   /* Close to one another: the steps of a trace, the name of a group. */
   --k-row-dense: 30px;
   /* The lines of a log, read one after the other. */
@@ -300,7 +302,7 @@
 
 /* A finger needs room, and iOS zooms into a field whose text is under 16. */
 @media (pointer: coarse), (max-width: 600px) {
-  [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-around: 6px; --k-block-head: 49px; --k-object: 57px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
+  [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-around: 6px; --k-block-head: 49px; --k-object: 57px; --k-row: 44px; --k-row-snug: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
 @media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-row-line: 32px; --k-edge: 14px; --k-between: 8px; --k-cell: 8px; } }

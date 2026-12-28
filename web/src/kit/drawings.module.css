@@ -61,14 +61,19 @@
 .rank path[data-on] { fill: var(--k-blue); }
 .rank[data-quiet] path { fill: currentColor; }
 
-.limit { display: block; flex: none; width: 56px; height: 26px; margin-right: 16px; fill: none; stroke: var(--k-muted); stroke-width: 2px; }
-.limit rect { fill: var(--k-unlit); stroke: none; }
-.limit rect[data-gap] { fill: var(--k-faint); }
-.limit path[data-limit] { stroke: var(--k-muted); stroke-width: 1px; }
-.limit[data-on] { stroke: var(--k-data-1); }
-.limit[data-on] path[data-limit] { stroke: var(--k-lit); }
-.limit[data-on] rect { fill: var(--k-blue-dim); }
-.limit[data-on] rect[data-gap] { fill: var(--k-data-1); }
+.limit { display: block; flex: none; margin-right: var(--k-pad); fill: var(--k-faint); }
+.limit [data-limit] { fill: var(--k-muted); }
+.limit[data-on] { fill: var(--k-blue); }
+.limit[data-on] [data-limit] { fill: var(--k-lit); }
+
+/* The hours of a day, and what happened in each. */
+.byhour > b { display: block; margin-bottom: var(--k-in); color: var(--k-text-2); font-weight: var(--k-weight-name); }
+.byhour > svg { display: block; width: 100%; height: 88px; border-bottom: 1px solid var(--k-axis); fill: var(--k-bad); }
+.byhour [data-ground] { fill: var(--k-selected); }
+.byhour [data-dim] { fill: var(--k-bad-dim); }
+.byhour > p { position: relative; height: var(--k-lead); margin: var(--k-gap) 0 0; color: var(--k-muted); font-size: var(--k-text-small); }
+.byhour span { position: absolute; white-space: nowrap; }
+.byhour span[data-last] { right: 0; left: auto !important; }
 
 /* Many of them, close to each other: they scroll over their hours. */
 .beats[data-low] { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
