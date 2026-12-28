@@ -73,8 +73,9 @@ export const offOf = (page: Page): Promise<string[]> =>
       if (element.textContent!.trim().split(/\s+/).length > 4 || element.closest("p, pre, code, textarea, dt, dd, [role=dialog] form")) continue;
       const range = document.createRange();
       range.selectNodeContents(element);
+      // A small unit beside a big figure begins lower, on the same line.
       const boxes = [...range.getClientRects()].filter(({ width }) => width > 1);
-      if (new Set(boxes.map(({ top }) => Math.round(top))).size < 2 || boxes.at(-1)!.top - boxes[0]!.top < 10) continue;
+      if (new Set(boxes.map(({ top }) => Math.round(top))).size < 2 || boxes.at(-1)!.top < boxes[0]!.bottom - 4) continue;
       const mine = element.getBoundingClientRect();
       const row = element.closest("[role=row], tr, li, header, a, button, label") ?? element.parentElement!.parentElement;
       if (texts.some((other) => other.element !== element && row?.contains(other.element) && !element.contains(other.element) && !other.element.contains(element) && other.left >= mine.right - 1 && other.left - mine.right < 60 && other.top + 8 > mine.top && other.top < mine.bottom)) out.push(`BREAKS IN TWO "${said}"`);
