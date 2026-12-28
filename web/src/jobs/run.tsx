@@ -65,7 +65,7 @@ export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has 
   if (id === undefined) return {};
   if (acts && !verbs) return { actions: <Hole w={84} as="control" /> };
   const main = run && verbs?.at(-1);
-  if (!main) return { actions: <ButtonLink render={<Go {...toOf({ is: "run", id })} />}>Open run</ButtonLink> };
+  if (!verbs || !main) return { actions: <ButtonLink render={<Go {...toOf({ is: "run", id })} />}>Open run</ButtonLink> };
   return {
     actions: <><RunButton {...askOf(run, main)} kind={standsStill(run) && !calm && main === "requeue" ? "primary" : undefined}>{wordOf(main, run)}</RunButton>{asked && <RunWhy {...askOf(run, asked)} says={wordOf(asked, run)} onClose={() => setAsked(undefined)} />}</>,
     more: <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${nameOfRun(run)}`} />}><MenuItem onSelect={() => open({ is: "run", id })}>Open run</MenuItem>{verbs.slice(0, -1).map((verb) => <MenuItem key={verb} onSelect={() => setAsked(verb)}>{wordOf(verb, run)}</MenuItem>)}</Menu>,
