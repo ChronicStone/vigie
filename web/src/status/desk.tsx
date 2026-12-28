@@ -37,7 +37,11 @@ function Say({ label, placeholder, text, onText, short, first, working, onSay }:
     </form>
   );
 }
-const SayWaits = ({ short }: { short: boolean }) => <div className={css.say} data-short={short || undefined}><span className={css.write}><Hole w="100%" as="control" /></span></div>;
+/** `isSaid`: words stand in it already. */
+function SayWaits({ short, isSaid }: { short: boolean; isSaid?: boolean }) {
+  const narrow = useNarrow();
+  return <div className={css.say} data-short={(short && !narrow) || undefined} data-said={(isSaid && narrow) || undefined}><span className={css.write}><Hole w="100%" as="control" /></span></div>;
+}
 
 /** It is wrong, and customers only see a red word. */
 export function NotTold({ span, one, now, first, short, may }: { span?: Span; one: Untold; now: number; first: boolean; short: boolean; may: boolean }) {
@@ -54,7 +58,7 @@ export function NotTold({ span, one, now, first, short, may }: { span?: Span; on
   );
 }
 /** One is to come: the same frame. */
-export const NotToldWaits = ({ span, short }: { span?: Span; short: boolean }) => <Block span={span} kind="service" called="Status page" title={<Hole w={96} />} tag={<Hole w={96} as="tag" />}><SayWaits short={short} /></Block>;
+export const NotToldWaits = ({ span, short }: { span?: Span; short: boolean }) => <Block span={span} kind="service" called="Status page" title={<Hole w={96} />} tag={<Hole w={96} as="tag" />}><SayWaits short={short} isSaid /></Block>;
 export const ToldWaits = ({ span, messages, short }: { span?: Span; messages: number; short: boolean }) => <Block span={span} kind="message" called="Status page" title={<Hole w={72} />} meta={<Hole w={84} />} actions={<Button disabled>It works again</Button>} footer={<SayWaits short={short} />}><Feed waiting={messages} /></Block>;
 
 const OVER = "It works again.";

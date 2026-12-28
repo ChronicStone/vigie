@@ -24,7 +24,7 @@ export function Parts({ desk, parts, save, waiting = 0 }: { desk: StatusDesk; pa
   if (!desk) return (
     <Block kind="service" title="Parts" actions={<Button disabled>Add a part</Button>}>
       <Heads />
-      <ul className={css.rows}>{Array.from({ length: waiting }, (_, i) => <li key={i} className={css.row}><b><Hole w={96 - ((i * 29) % 40)} /></b><Hole w={136 - ((i * 37) % 50)} /><Days waiting={SHOWN} /><Hole w={64} /></li>)}</ul>
+      <Order quiet label="Parts" items={Array.from({ length: waiting }, (_, i) => i)} idOf={String} nameOf={String}>{(i) => <div className={css.row}><b><Hole w={96 - ((i * 29) % 40)} /></b><span className={css.source}><span><Hole w={136 - ((i * 37) % 50)} /></span></span><Days waiting={SHOWN} /><span><Hole w={64} /></span><IconButton kind="quiet" icon="more" label="More" disabled /></div>}</Order>
       <div className={css.heads} data-foot=""><DaysScale /></div>
     </Block>
   );

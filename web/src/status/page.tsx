@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { StatusModel } from "@server/api/status.ts";
 import { at as when, clock, day, share as percent, times } from "@web/lib/say.ts";
-import { Hole, PixelIcon, State, usePlan } from "../kit/index.ts";
+import { Hole, lettersOf, PixelIcon, State, usePlan, Words } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import css from "./status.module.css";
 import { headline, lasted, SAID } from "./words.ts";
@@ -74,9 +74,9 @@ function Now({ model, children }: { model: StatusModel; children?: ReactNode }) 
 const FEW = 8;
 /** The same beside its settings, without what stands next to it there: its name, its headline, the last words, and how each part is. */
 export function Brief({ model }: { model?: StatusModel }) {
-  const parts = usePlan("status page in brief", model && Math.min(FEW, model.components.length), 4);
-  if (!model) return <div className={css.brief}><div className={css.said}><small><Hole w={56} /></small><strong><State><Hole w={160} as="figure" /></State></strong></div><ul>{Array.from({ length: parts }, (_, i) => <li key={i}><Hole w={96 - ((i * 29) % 40)} /><Hole w={56} /></li>)}</ul></div>;
-  const last = model.active.flatMap(({ updates }) => updates).toSorted((a, b) => b.at - a.at)[0];
+  const last = model?.active.flatMap(({ updates }) => updates).toSorted((a, b) => b.at - a.at)[0];
+  const plan = usePlan("status page brief", model && { parts: Math.min(FEW, model.components.length), says: lettersOf(headline(model)), last: lettersOf(last?.message ?? "") }, { parts: 4, says: [16], last: [] });
+  if (!model) return <div className={css.brief}><div className={css.said}><small><Hole w={56} /></small><strong><State><Words of={plan.says} wide={10.5} as="figure" /></State></strong>{plan.last.length > 0 && <p><Words of={plan.last} wide={6.9} /></p>}</div><ul>{Array.from({ length: plan.parts }, (_, i) => <li key={i}><Hole w={96 - ((i * 29) % 40)} /><Hole w={56} /></li>)}</ul></div>;
   const more = model.components.length - FEW;
   const isBad = model.components.some(({ trouble }) => trouble !== null && trouble !== "maintenance") || (model.active.length > 0 && model.overall !== "maintenance");
   const isKnown = model.components.some(({ checked }) => checked);

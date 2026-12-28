@@ -71,7 +71,8 @@ section + section > .of, .parts + .parts { border-top: 1px solid var(--k-line); 
 .say > button { position: absolute; right: 8px; bottom: 8px; }
 .say:not(footer > .say) > button { right: calc(var(--k-edge) + 8px); bottom: 24px; }
 .say textarea { padding-right: 88px; }
-.say .write > [data-hole] { height: 78px; }
+.say[data-said] { --lines: 4; }
+.say .write > [data-hole] { height: calc(var(--lines, 3) * var(--k-lead-field) + 18px); }
 /* Several to tell: a line for each, and the button beside it. */
 .say[data-short] { display: flex; gap: 8px; }
 .say[data-short] > .write { flex: 1; min-width: 0; }
