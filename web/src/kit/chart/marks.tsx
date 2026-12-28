@@ -78,7 +78,8 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
   const y = (value: number) => base - (tens ? Math.log(Math.max(value, tens.low) / tens.low) / Math.log(tens.top / tens.low) : value / top) * (base - plotTop);
 
   const last = now !== undefined && to[1] >= now - 1000 ? "Now" : null;
-  const hours = axes ? timeTicks(to, Math.max(2, Math.floor((right - left) / (width < 420 ? 72 : 86)))) : { step: 0, ticks: [] };
+  // A chart that waits for its page has no period yet.
+  const hours = axes && to[0] > 0 ? timeTicks(to, Math.max(2, Math.floor((right - left) / (width < 420 ? 72 : 86)))) : { step: 0, ticks: [] };
   const end = right - edge - (last ? 50 : 16);
   return {
     said, named, left, right, edge, base, plotTop, top, x, y, ticks, last,
