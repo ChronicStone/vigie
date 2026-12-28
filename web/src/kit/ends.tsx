@@ -2,6 +2,7 @@ import { useRender } from "@base-ui/react/use-render";
 import type { ReactElement, ReactNode } from "react";
 import { Hole, lastTime, useLastTime } from "./arrive.tsx";
 import css from "./ends.module.css";
+import { Hidden } from "./kit.tsx";
 import { LifeCells } from "./life-cells.tsx";
 import { initials } from "./thing.tsx";
 
@@ -12,13 +13,14 @@ export function Tiles({ label, people, more }: { label: string; /** Undefined wh
   return (
     <div role="list" aria-label={label} aria-busy={!people || undefined} className={css.tiles}>
       {!people && Array.from({ length: lastTime(`tiles ${label}`) ?? 6 }, (_, i) => <i key={i} data-wait="" aria-hidden="true" />)}
-      {people?.map(({ id, name, lacks, open }) => <span key={id} role="listitem"><Tile open={open} name={name} lacks={lacks}>{initials(name)}</Tile></span>)}
+      {people?.map(({ id, name, lacks, open }) => <span key={id} role="listitem"><Tile open={open} name={name} lacks={lacks} /></span>)}
       {more && <span role="listitem"><Tile open={more} /></span>}
     </div>
   );
 }
-function Tile({ open, name, lacks, children }: { open: ReactElement; name?: string; lacks?: "late" | "still"; children?: string }) {
-  return useRender({ render: open, props: { title: name, "aria-label": name, "data-lacks": lacks, ...(children && { children }) } as Record<string, unknown> });
+/** Read aloud it is who it is, and not two letters. */
+function Tile({ open, name, lacks }: { open: ReactElement; name?: string; lacks?: "late" | "still" }) {
+  return useRender({ render: open, props: { title: name, "data-lacks": lacks, ...(name !== undefined && { children: <><span aria-hidden="true">{initials(name)}</span><Hidden>{name}</Hidden></> }) } as Record<string, unknown> });
 }
 
 /** What ends, the first one first: its name, how much of its life is spent, and its day. In a quarter of the page, with room for five lines. */
