@@ -154,13 +154,14 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // Several lines over each other need more of it, a bare one under a figure less.
   const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 && !lead ? ROOM.line : ROOM[kind];
   const length = every || bucketSize(step, (frame.to[1] - frame.to[0]) * Math.max(room / Math.max(80, size?.width ?? 600), lead ? 1 / FOLLOWED : 0));
+  const isCut = start < frame.to[0];
   const buckets = useMemo(() => {
-    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, now), start, step, length, combine);
+    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, now, isCut), start, step, length, combine);
     levelled(all, series, start, step);
     if (combine === "sum" && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
     // A line through a sum that misses some of its points would fall at the edge. A bar says it is incomplete instead.
     return combine === "sum" && !adds ? { ...all, values: all.values.map((values) => values.map((value, i) => (all.partial[i] ? null : value))) } : all;
-  }, [series, start, step, length, combine, adds, now]);
+  }, [series, start, step, length, combine, adds, now, isCut]);
   const past = useMemo(() => (before ? bucketize([before.values], start, step, length, combine) : null), [before, start, step, length, combine]);
 
   const shown = alone === null ? null : series.findIndex((one) => one.id === alone);

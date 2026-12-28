@@ -206,11 +206,16 @@ describe("figures", () => {
   });
 });
 
-describe("the step that still fills", () => {
+describe("a step cut by the period", () => {
   const start = 0, line = [200, 210, 205, 3];
   test("is not drawn as a fall: a mean and a worst end with the last step that is over", () => {
     expect(untilOver([line], start, MINUTE, "mean", 3.4 * MINUTE)).toEqual([[200, 210, 205]]);
     expect(untilOver([line], start, MINUTE, "max", 3.4 * MINUTE)).toEqual([[200, 210, 205]]);
+  });
+  test("is not drawn as a climb: the first one goes, unless it is all there is", () => {
+    expect(untilOver([line], start, MINUTE, "mean", undefined, true)).toEqual([[null, 210, 205, 3]]);
+    expect(untilOver([[7, null, null]], start, MINUTE, "max", undefined, true)).toEqual([[7, null, null]]);
+    expect(untilOver([line], start, MINUTE, "last", undefined, true)).toEqual([line]);
   });
   test("stays where it says something: the level of now, a sum said to be incomplete, a period that is past, an app of one minute", () => {
     expect(untilOver([line], start, MINUTE, "last", 3.4 * MINUTE)).toEqual([line]);

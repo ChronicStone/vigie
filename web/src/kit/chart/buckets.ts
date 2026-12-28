@@ -46,12 +46,15 @@ export function bucketize(series: readonly Values[], start: number, step: number
 }
 
 /**
- * What may be drawn of steps when the last one still fills: read now, it would look like a fall.
- * A sum says that it is incomplete, a level goes on to now, and a mean or a worst ends with the last step that is over.
+ * What may be drawn of steps when the period begins or ends inside one: read as it is, the first (`isCut`) would look like a climb and the last like a fall.
+ * A sum says that it is incomplete, a level is one at any moment, and a mean or a worst is drawn from the first whole step to the last. When there is no whole one, what is known is drawn.
  */
-export function untilOver(series: readonly Values[], start: number, step: number, combine: Combine, now = Infinity): readonly Values[] {
+export function untilOver(series: readonly Values[], start: number, step: number, combine: Combine, now = Infinity, isCut = false): readonly Values[] {
+  if (combine === "sum" || combine === "last") return series;
   const over = Math.floor((now - start) / step);
-  return combine === "sum" || combine === "last" || over < 1 ? series : series.map((values) => values.slice(0, over));
+  const ended = over < 1 ? series : series.map((values) => values.slice(0, over));
+  const isKnown = ended.some((values) => values.some((value, i) => i > 0 && value !== null));
+  return isCut && isKnown ? ended.map((values) => values.map((value, i) => (i === 0 ? null : value))) : ended;
 }
 
 /** First and last bucket that touch the span. Last is under first when none does. */
