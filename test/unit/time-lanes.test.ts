@@ -40,6 +40,13 @@ test("many calls in one bar say how long they took, and not how long the bar is"
   expect(postgres!.bars.map(({ took, spent, times }) => [took, spent, times])).toEqual([[179, 160, 20]]);
 });
 
+test("the code between many short queries is one bar, and says how much of it was the code", () => {
+  const own = lanes(root(200), ...Array.from({ length: 50 }, (_, i) => select(20 + i * 2, 1))).lanes.find(({ kind }) => kind === "code")!;
+  expect(own.bars.map(({ at, took, spent }) => [at, took, spent])).toEqual([[0, 200, 150]]);
+  const apart = lanes(root(200), select(20, 1), select(60, 40)).lanes.find(({ kind }) => kind === "code")!;
+  expect(apart.bars.map(({ at, took, spent }) => [at, took, spent])).toEqual([[0, 60, 59], [100, 100, 100]]);
+});
+
 test("a call that failed keeps its place among good ones", () => {
   const all = lanes(root(1_000), ...Array.from({ length: 40 }, (_, i) => select(i * 5, 4.8)), select(200, 60, { status: "Error" }));
   const [postgres] = all.lanes.filter(({ name }) => name === "Postgres");

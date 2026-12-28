@@ -14,6 +14,8 @@ export type LaneNames = { engine: (system: string) => string; host: (peer: strin
 const MOST = 5;
 /** A gap under this part of the whole is thinner than a pixel. */
 const GAP = 1 / 600;
+/** The same for the code between many short calls: its pieces that stand closer than that are a comb nobody reads, so they are one. */
+const COMB = 1 / 125;
 /** A bar under this part of it says nothing by itself: its neighbour may take it. */
 const THIN = 1 / 100;
 
@@ -55,7 +57,7 @@ export function lanesOf(spans: readonly LaneSpan[], names: LaneNames): TimeLanes
   const longest = all.reduce<Called | undefined>((most, one) => (!most || one.took > most.took ? one : most), undefined);
   const told = [...lanes].map(([id, { kind, name, calls }]): TimeLane => ({ id, kind, name, times: calls.length, took: clockOf(calls), bad: calls.some(({ bad }) => bad), bars: barsOf(calls, lasted, longest) }));
   const own = betweenOf(all, lasted).map(([at, took]): Called => ({ step: root.id, at, took, name: "", bad: false }));
-  if (own.length) told.push({ id: "code", kind: "code", name: root.service, times: 0, took: own.reduce((sum, { took }) => sum + took, 0), bad: false, bars: barsOf(own, lasted) });
+  if (own.length) told.push({ id: "code", kind: "code", name: root.service, times: 0, took: own.reduce((sum, { took }) => sum + took, 0), bad: false, bars: togetherOf(own, lasted) });
   told.sort((a, b) => b.took - a.took);
   const kept = told.length > MOST ? told.slice(0, MOST - 1) : told;
   return { lasted, lanes: kept, more: told.length - kept.length };
@@ -82,6 +84,16 @@ function betweenOf(calls: readonly Called[], lasted: number) {
   }
   if (lasted - at > 0.05) gaps.push([at, lasted - at]);
   return gaps;
+}
+
+/** The pieces of the code, those that nearly touch as one: how much of it was the code says how pale it is. */
+function togetherOf(own: readonly Called[], lasted: number) {
+  const bars: LaneBar[] = [];
+  for (const { step, at, took } of own) {
+    const last = bars.at(-1);
+    if (last && at - last.at - last.took < lasted * COMB) { last.spent += took; last.took = at + took - last.at; last.times++; } else bars.push({ step, at, took, spent: took, name: "", times: 1, bad: false, longest: false });
+  }
+  return bars;
 }
 
 /** At most one bar for each place that can be seen, so that five thousand calls are never five thousand drawings. */

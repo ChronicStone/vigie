@@ -92,7 +92,7 @@ function Under({ route, called }: { route: RouteRow | undefined; called: string 
   const of = route && routeOf(route);
   const block = (drawn: ReactNode, acts?: ReactNode) => (
     <Block kind="service" tone={isWrong(route?.fault ?? null) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} tag={<Fault fault={route?.fault ?? null} />}
-      actions={of && <><ThingMenu of={of} />{acts}<ButtonLink render={<Go {...toOf(of)} />}>Open route</ButtonLink></>}>{drawn}</Block>
+      actions={of && <><ThingMenu of={of} kind="secondary" />{acts}<ButtonLink render={<Go {...toOf(of)} />}>Open route</ButtonLink></>}>{drawn}</Block>
   );
   return (
     <Answer of={asked} waiting={block(<TimeLanes waiting label={ONE} />, <Hole w={104} as="control" />)}>
