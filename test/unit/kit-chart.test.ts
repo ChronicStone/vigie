@@ -17,6 +17,12 @@ test("what is drawn begins after the numbers of the scale and runs to the edge o
   expect([drawn(51, false).x(0), drawn(51, false).x(HOUR)]).toEqual([0, 400]);
 });
 
+test("two marks of an axis never say the same", () => {
+  const said = (highest: number, formatTick: (value: number) => string) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, room: 28, whole: false, events: [], formatTick, highest: [highest, highest] }).ticks.map(({ label }) => label);
+  expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0 s", null, null, null, "1 s"]);
+  expect(said(12, String)).toEqual(["0", null, "7.5", null, "15"]);
+});
+
 describe("the top of the axis", () => {
   test("is a clean number that leaves room above the peak", () => {
     expect(cleanTop(1240)).toBe(1500);

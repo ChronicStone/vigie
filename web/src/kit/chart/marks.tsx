@@ -54,6 +54,9 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
   // Four lines to follow, three numbers to read.
   const lines = height < 170 ? 2 : 4;
   const ticks = axes && tens ? tens.ticks.map((value) => ({ value, label: formatTick(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? formatTick((is! * i) / lines) : null })) : [];
+  // Two marks never say the same: half of a second is no second one.
+  const ends = [ticks[0]?.label, ticks.at(-1)?.label];
+  ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
 
   // The numbers have their own column. What is drawn begins after it, and runs to the edge of the block.
   const left = axes ? edge + Math.max(NUMBER, room ?? 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
@@ -200,6 +203,8 @@ function Levels({ id, series, buckets, layout, shown, range: [first, last] }: Se
   const from = Math.max(0, first - 1);
   const to = Math.min(buckets.count - 1, last + 1);
   return series.map((one, i) => {
+    // Nothing went wrong: a line in the red along the ground would say that something did.
+    if (one.tone === "bad" && !buckets.values[i]!.some(Boolean)) return null;
     const points = Array.from({ length: Math.max(0, to - from + 1) }, (_, n): Point | null => {
       const value = buckets.values[i]![from + n];
       return value == null ? null : [x(buckets.origin + (from + n) * buckets.size), y(value)];
