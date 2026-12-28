@@ -14,6 +14,7 @@
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
 .needs { display: grid; flex: 1 0 auto; align-content: stretch; grid-auto-rows: max-content; grid-template-rows: repeat(5, auto); margin: 0; padding: 0; overflow: auto; list-style: none; }
 .needs > li { display: grid; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px var(--k-edge); }
+.needs[data-full] { grid-auto-rows: auto; grid-template-rows: none; }
 /* All of them take the place of the first five, and pass in it. */
 .needs[data-whole] { flex: 1 1 0; min-height: 0; }
 .needs > li > *, .needs p { min-height: var(--k-lead); }
@@ -42,6 +43,8 @@
 .many > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .where { min-width: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 
+/* The tabs keep their numbers. */
+@media (min-width: 1181px) and (max-width: 1360px) { .wide { display: none; } }
 @media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs[data-whole] { flex: none; } }
 @media (max-width: 600px) {
   .top { grid-template-columns: minmax(0, 1fr); }

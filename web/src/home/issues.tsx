@@ -34,7 +34,7 @@ export function Issues({ still = false }: { /** Nothing will come, and it only s
       names
       title="Issues"
       tabs={<Tabs label="Issues" tabs={[{ value: "inbox", label: "Inbox", count: counts?.inbox }, { value: "mine", label: "Mine", count: counts?.mine }, { value: "open", label: "Open", count: counts?.open }]} value={which} onChange={setPicked} />}
-      actions={<ButtonLink kind="quiet" render={<Go to="/issues" />}>All issues</ButtonLink>}
+      actions={<ButtonLink kind="quiet" render={<Go to="/issues" />}>All<span className={css.wide}> issues</span></ButtonLink>}
     >
       {still ? waiting : (
         <Answer of={asked} waiting={waiting}>

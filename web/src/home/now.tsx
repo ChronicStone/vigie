@@ -13,8 +13,8 @@ import { useNarrow } from "../kit/media.ts";
 import css from "./home.module.css";
 
 type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
-/** They share the height of the big chart. The others come when they are asked for. */
-const MOST = 5;
+/** They share the height of the big chart, which has room for five of them. One that waits for a yes or a no takes the room of two. The others come when they are asked for. */
+const ROOM = 5;
 /** An issue has its own list under this one, the new ones first. */
 const isShown = ({ about }: Need) => about !== "issue";
 /** What a row has besides its two lines, for the next time it waits. */
@@ -22,8 +22,16 @@ export type NeedPlan = "cells" | "answers" | "reasoned" | null;
 const planOf = (need: Need): NeedPlan => (need.asks ? (need.reason ? "reasoned" : "answers") : hasCells(need) ? "cells" : null);
 const hasCells = ({ value, against }: Need) => value !== null && (!against || against.spent !== null);
 /** Those of the first visit. */
-export const FIRST_ROWS: NeedPlan[] = Array(MOST).fill("cells");
-export const plansOf = (needs: readonly Need[]) => needs.filter(isShown).slice(0, MOST).map(planOf);
+export const FIRST_ROWS: NeedPlan[] = Array(ROOM).fill("cells");
+const roomOf = (plan: NeedPlan) => (plan === "answers" || plan === "reasoned" ? 2 : 1);
+/** As many as there is room for. */
+function firstOf(needs: readonly Need[]) {
+  let room = ROOM;
+  const past = needs.findIndex((need) => (room -= roomOf(planOf(need))) < 0);
+  return past < 0 ? needs : needs.slice(0, past);
+}
+const isFull = (plan: readonly NeedPlan[]) => plan.reduce((sum, one) => sum + roomOf(one), 0) >= ROOM;
+export const plansOf = (needs: readonly Need[]) => firstOf(needs.filter(isShown)).map(planOf);
 
 /** Who is in the way, or what the figure of an alert is and where it should have stayed. */
 const whyOf = ({ against, label, why }: Need) => (against ? [label, against.goal !== null && `limit ${limitSaid(against)}`].filter(Boolean).join(", ") : why);
@@ -40,17 +48,18 @@ function Decide({ id, first }: { id: string; /** The one white button of the pag
 export function Now({ of, plan, to }: { of: Asked<{ needs: Need[] }>; /** Each row of the last time. */ plan: readonly NeedPlan[]; /** The end of the period. */ to: number }) {
   const [isWhole, setWhole] = useState(false);
   const all = of.data?.needs.filter(isShown);
-  const isMore = all !== undefined && all.length > MOST;
-  const shown = isWhole ? all : all?.slice(0, MOST);
+  const first = all && firstOf(all);
+  const isMore = all !== undefined && all.length > first!.length;
+  const shown = isWhole ? all : first;
   return (
     <Block kind="alert" tone={shown?.some(({ asks }) => !asks) ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : isMore || !all.length ? undefined : count(all.length)} actions={isMore && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
-      <Answer of={of} waiting={<Rows>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
-        {() => (shown?.length ? <Rows isWhole={isWhole}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
+      <Answer of={of} waiting={<Rows isFull={isFull(plan)}>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
+        {() => (shown?.length ? <Rows isWhole={isWhole} isFull={isFull(shown.map(planOf))}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
       </Answer>
     </Block>
   );
 }
-const Rows = ({ isWhole = false, children }: { isWhole?: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-whole={isWhole || undefined}>{children}</ul>;
+const Rows = ({ isWhole = false, isFull, children }: { isWhole?: boolean; /** They fill their place. Fewer keep the height of a row. */ isFull: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-whole={isWhole || undefined} data-full={isFull || undefined}>{children}</ul>;
 
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
   <Case waiting>
