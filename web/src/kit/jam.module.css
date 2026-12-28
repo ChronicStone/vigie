@@ -1,0 +1,7 @@
+.jam { display: grid; gap: 8px; min-width: 0; padding: 12px var(--k-edge); }
+.jam > span:first-child { min-height: var(--k-lead); display: flex; align-items: center; gap: var(--k-beside); min-width: 0; white-space: nowrap; }
+.jam :is(a, b) { min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-decoration: none; text-overflow: ellipsis; }
+.jam a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+@media (hover: hover) { .jam a:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
+.jam > span > span { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
+.jam em { margin-left: auto; color: var(--k-bad-ink); font-style: normal; font-weight: var(--k-weight-strong); }
