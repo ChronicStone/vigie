@@ -21,7 +21,7 @@ function NewTrigger() {
   return (
     <>
       <PageName up={LIST}>New</PageName>
-      <Answer of={asked} waiting={<><BarTools alone><CancelLink /><Hole w={74} as="control" /></BarTools><EditorWait of="new" /></>}>{(choices) => <Making choices={choices} mayStart={may?.agents ?? false} />}</Answer>
+      <Answer of={asked} waiting={<><BarTools><CancelLink /><Hole w={74} as="control" /></BarTools><EditorWait of="new" /></>}>{(choices) => <Making choices={choices} mayStart={may?.agents ?? false} />}</Answer>
     </>
   );
 }
@@ -50,7 +50,7 @@ function Making({ choices, mayStart }: { choices: Choices; mayStart: boolean }) 
   const name = nameOf(when, only, choices.alerts.find(({ id }) => id === only.alert)?.name);
   return (
     <>
-      <BarTools alone><CancelLink /><Button kind="primary" working={save.working} onClick={() => save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers"))}>Turn on</Button></BarTools>
+      <BarTools><CancelLink /><Button kind="primary" working={save.working} onClick={() => save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers"))}>Turn on</Button></BarTools>
       <Editor as="new" draft={draft} change={setDraft} choices={choices} mayStart={mayStart} />
       {save.again}
     </>

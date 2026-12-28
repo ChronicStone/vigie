@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import type { TriggerRow } from "@server/api/triggers.ts";
+import type { SessionRow, TriggerRow } from "@server/api/triggers.ts";
 import { removeTriggerFn, saveTriggerFn, triggerChoicesFn, triggersFn } from "@web/fns/triggers.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Rename } from "../alerts/act.tsx";
@@ -21,12 +21,12 @@ function TriggerPage() {
   return (
     <>
       <PageName up={LIST}>{trigger?.name ?? "Trigger"}</PageName>
-      <Answer of={asked.data ? choices : asked} waiting={<EditorWait of="saved" />}>{() => (!trigger ? <Empty kind="bell" action={<ButtonLink render={<Go to="/alerts/triggers" />}>All triggers</ButtonLink>}>This trigger is gone</Empty> : choices.data && asked.data && <Kept key={id} trigger={trigger} choices={choices.data} may={asked.data.mayChange} />)}</Answer>
+      <Answer of={asked.data ? choices : asked} waiting={<EditorWait of="saved" />}>{() => (!trigger ? <Empty kind="bell" action={<ButtonLink render={<Go to="/alerts/triggers" />}>All triggers</ButtonLink>}>This trigger is gone</Empty> : choices.data && asked.data && <Kept key={id} trigger={trigger} sessions={asked.data.sessions.filter(({ by }) => by === id)} choices={choices.data} may={asked.data.mayChange} />)}</Answer>
     </>
   );
 }
 
-function Kept({ trigger, choices, may }: { trigger: TriggerRow; choices: Choices; may: { people: boolean; agents: boolean } }) {
+function Kept({ trigger, sessions, choices, may }: { trigger: TriggerRow; sessions: SessionRow[]; choices: Choices; may: { people: boolean; agents: boolean } }) {
   const go = useGo();
   const { id, name, from, on } = trigger;
   const saved: Draft = { when: trigger.when, only: trigger.only, tells: trigger.tells, aDay: trigger.limits?.aDay ?? 3, rights: trigger.rights ?? { names: false, requeue: choices.mayAsk, edit: false } };
@@ -53,7 +53,7 @@ function Kept({ trigger, choices, may }: { trigger: TriggerRow; choices: Choices
           </>
         )}
       </BarTools>
-      <Editor as="saved" draft={draft} change={setDraft} choices={choices} fixed={{ rule: from !== "app" || !mayChange, tells: !mayChange }} mayStart={may.agents} />
+      <Editor as="saved" draft={draft} saved={saved} sessions={sessions} change={setDraft} choices={choices} fixed={{ rule: from !== "app" || !mayChange, tells: !mayChange }} mayStart={may.agents} />
       {asks === "name" && <Rename name={name} onClose={() => setAsks(null)} onSave={(next) => keep(next.slice(0, 60), () => setAsks(null))} />}
       <Confirm open={asks === "remove"} onOpenChange={(next) => { if (!next) setAsks(null); }} title={`Remove ${name}?`} action="Remove" keep="Keep" working={remove.working} onConfirm={() => remove.run({ id }, () => go("/alerts/triggers"))}>{remove.wrong || "Its sessions stay."}</Confirm>
       {save.again}{remove.again}

@@ -32,51 +32,12 @@
 .switch label { min-height: 0; gap: 0; }
 
 /* ---- One trigger ---- */
-.cells { display: flex; flex: none; gap: 1px; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-line); }
-.cell { position: relative; display: grid; flex: 1 1 0; align-content: center; min-width: 0; min-height: var(--k-object); margin: 0; padding: 0 40px 0 var(--k-edge); border: 0; border-radius: 0; background: var(--k-ground); color: var(--k-muted); font: inherit; line-height: var(--k-lead); text-align: start; }
-.cell > :is(span, b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell > b { margin-top: 2px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.cell > svg { position: absolute; right: var(--k-edge); bottom: 16px; }
-button.cell { cursor: pointer; }
-@media (hover: hover) { button.cell:hover { background: linear-gradient(var(--k-hover), var(--k-hover)) var(--k-ground); } }
-button.cell[data-popup-open] { background: var(--k-selected); }
-button.cell:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (max-width: 860px) { .cells { flex-wrap: wrap; } .cell { flex: 1 1 calc(50% - 1px); } }
-
-.legend, .legend > span { display: flex; align-items: center; gap: var(--k-gap); padding-right: 12px; color: var(--k-text-2); }
-.legend i { width: var(--k-mark); height: var(--k-mark); background: var(--k-blue); }
-.legend > span { padding-right: 0; }
-.legend [data-held] { margin-left: 12px; background: var(--k-unlit); }
-.legend b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-
-@media (max-width: 600px) { .legend > span { display: none; } }
-
-.past { position: relative; margin: 0; overflow: hidden; border-bottom: 1px solid var(--k-line); font-size: var(--k-text-small); }
-.past svg { display: block; }
-.past rect { fill: var(--k-blue); }
-.past [data-held] { fill: var(--k-unlit); }
-.past text { fill: var(--k-muted); }
-.grid { stroke: var(--k-grid); }
-.axis { stroke: var(--k-axis); }
-/* The line, and the grip in its middle. All of it can be held. */
-.line { position: absolute; inset: auto 0; height: 24px; margin: -12px 0 0; padding: 0; border: 0; background: linear-gradient(var(--k-lit), var(--k-lit)) 0 50% / 100% 1px no-repeat; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); cursor: ns-resize; outline: 0; touch-action: none; }
-.line i { position: absolute; top: 10px; left: 50%; width: 28px; height: 5px; translate: -50%; background: var(--k-lit); }
-.line span { position: absolute; bottom: 16px; left: calc(50% + 22px); white-space: nowrap; }
-.line:focus-visible i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-
 .lit { color: var(--k-lit); }
 .figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.off { color: var(--k-muted); }
 /* Quiet, and still on the edge of the block. */
 .try { display: inline-flex; margin-inline-end: -12px; }
-.more { padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
 
-.rights { margin: 0; padding: 0; list-style: none; }
-.rights li { display: flex; align-items: center; justify-content: space-between; min-height: var(--k-row-tall); padding: 0 var(--k-edge); }
-.rights li + li { border-top: 1px solid var(--k-line); }
-.rights li > b { color: var(--k-lit); font-weight: var(--k-weight-plain); }
-.rights li > span { color: var(--k-text-2); }
-.rights label:has([data-unchecked]) > span { color: var(--k-text-2); }
-.rights label { flex: 1; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
 .prompt { display: grid; gap: var(--k-beside); padding: 16px var(--k-edge) 20px; color: var(--k-text); font-family: var(--k-mono); font-size: var(--k-text-small); line-height: var(--k-lead); letter-spacing: var(--k-track-code); overflow-wrap: anywhere; }
 .prompt p { margin: 0; white-space: pre-wrap; }
 .prompt hr { width: 100%; margin: 8px 0; border: 0; border-top: 1px solid var(--k-line); }

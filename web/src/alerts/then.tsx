@@ -52,7 +52,7 @@ export function useThen({ rule, change, saved, agents, setAgents }: { rule: Aler
   ];
   return { ones, names: ones.filter(({ isOn }) => isOn).map(({ name }) => name) };
 }
-const kindOf = ({ kind }: Channel): One["kind"] => (kind === "E-mail" ? "mail" : kind === "Webhook" ? "provider" : "message");
+export const kindOf = ({ kind }: { kind: string | null }): One["kind"] => (/^e-?mail$/i.test(kind ?? "") ? "mail" : /^webhook$/i.test(kind ?? "") ? "provider" : "message");
 /** Those it names, or all of them: a name that is gone tells everybody rather than nobody. `others`: those another trigger tells. */
 function tellsOf({ notify }: AlertRule, channels: readonly Channel[], saved?: AlertPage) {
   const chosen = new Set([notify ?? []].flat());

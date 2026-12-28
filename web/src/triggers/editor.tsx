@@ -1,16 +1,18 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
-import type { triggerChoices } from "@server/api/triggers.ts";
+import { useMemo, useState } from "react";
+import type { SessionRow, triggerChoices } from "@server/api/triggers.ts";
 import type { Only, Rights, Trigger } from "@server/triggers/model.ts";
 import { askAgentFn, triggerPastFn } from "@web/fns/triggers.ts";
 import { errorStatus } from "@web/lib/api.ts";
-import { heldInPast } from "../../../server/triggers/limits.ts";
-import { Block, Button, ButtonLink, columnsOf, Confirm, CopyButton, Empty, Failed, Hole, MenuCheck, MenuChoice, MenuItem, MenuLine, Sheet, Split, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
+import { at, count, day, times } from "@web/lib/say.ts";
+import { toOf } from "@web/lib/subject.ts";
+import { HELD, heldInPast } from "../../../server/triggers/limits.ts";
+import { kindOf as channelKind, type Then, ThenBlock } from "../alerts/then.tsx";
+import { Asks, Block, Button, ButtonLink, Cell, columnsOf, Confirm, CopyButton, Empty, Failed, Hole, Legend, Line, Lines, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Split, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
-import { date } from "../settings/words.ts";
 import { Go, useGo } from "../shell/go.tsx";
-import { Cell, Cells, CellWait } from "./cells.tsx";
-import { PastBars, type Held } from "./past.tsx";
+import { type Held, PastBars, PastWait } from "./past.tsx";
+import { pageOf, sessionColumns } from "./sessions.tsx";
 import css from "./triggers.module.css";
 import { kindOf, ofAlerts, thenOf, WHEN } from "./words.ts";
 
@@ -18,13 +20,17 @@ export type Choices = ReturnType<typeof triggerChoices>;
 export type Draft = { when: Trigger["when"]; only: Only; tells: string[] | null; aDay: number; rights: Rights };
 /** What of it is decided elsewhere: an alert says what it is about, a file says everything. */
 export type Fixed = { rule?: boolean; tells?: boolean };
+type Agent = Choices["agents"][number];
 
 const WHENS = (Object.keys(WHEN) as Trigger["when"][]).map((value) => ({ value, label: WHEN[value] }));
 const EVERY = "*";
 const ANY = "any";
 const OVERS = [1, 5, 10, 20, 50, 100];
 const A_DAY = [1, 2, 3, 5, 10];
-const overOf = (over: number | undefined) => (over === undefined ? "Any" : `Over ${over.toLocaleString("en-GB")}`);
+const DAY = 86_400_000;
+const LEFT = "Left out";
+const overOf = (over: number | undefined) => (over === undefined ? "Any" : `Over ${count(over)}`);
+const perDay = (n: number) => `${n} a day`;
 /** A number that is not in the list is still the one that is chosen. */
 const withOwn = (list: readonly number[], own: number | undefined) => (own === undefined || list.includes(own) ? list : [...list, own].toSorted((a, b) => a - b));
 
@@ -39,125 +45,153 @@ export function EditorWait({ of }: { of: "new" | "saved" }) {
   const { cells, word, steps, some } = usePlan(`trigger ${of}`, undefined, FIRST);
   return (
     <>
-      <Cells label="Trigger">{cells.map((label) => <CellWait key={label} label={label} />)}</Cells>
-      <Split label="What its agent gets" rail={steps ? <RailWait steps={steps} /> : null}>
-        <Sheet><Block span={12} kind="chart" title="Last 30 days">{some ? <><PastBars of={undefined} from={0} to={1} over={undefined} unit="customers" /><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></> : <Empty kind="bell">{"\u00a0"}</Empty>}</Block></Sheet>
+      <Asks tall>{cells.map((label) => <Cell key={label} label={label} value={<Hole w={72} />} isFixed />)}</Asks>
+      <Split label="Around this trigger" rail={<><ThenBlock of={{ ones: undefined, names: [] }} />{steps > 0 && <RailWait steps={steps} />}</>}>
+        <Block kind="chart" title="Last 30 days"><PastWait /></Block>
+        {some && <Block kind="bell" title={word}><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></Block>}
       </Split>
     </>
   );
 }
 const RailWait = ({ steps }: { steps: number }) => (
   <>
-    <Block kind="key" title="Rights"><ul className={css.rights}>{["Read", ...ASKS.map(({ label }) => label), "Key"].map((name) => <Line key={name} name={name}><Hole w={28} /></Line>)}</ul></Block>
+    <Block kind="key" title="Rights"><Lines label="Rights" snug waiting={ASKS.length + 2} /></Block>
     <Block kind="message" title="Prompt" actions={<Hole w={48} as="control" />}><div className={css.prompt}>{Array.from({ length: steps }, (_, i) => <p key={i}><Hole w={`${88 - ((i * 17) % 40)}%`} /></p>)}</div></Block>
   </>
 );
 
 /** One trigger, saved or not: when, only and then, what it would have done, and what its agent gets. */
-export function Editor({ draft, change, choices, fixed = {}, mayStart, as }: { /** Which wait it leaves its plan to. */ as: "new" | "saved"; draft: Draft; change: (draft: Draft) => void; choices: Choices; fixed?: Fixed; /** Whoever looks may start an agent. */ mayStart: boolean }) {
+export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved, sessions }: { /** Which wait it leaves its plan to. */ as: "new" | "saved"; draft: Draft; /** What is kept, while it is changed. */ saved?: Draft; /** Those it started. */ sessions?: SessionRow[]; change: (draft: Draft) => void; choices: Choices; fixed?: Fixed; /** Whoever looks may start an agent. */ mayStart: boolean }) {
   const { when, only, aDay } = draft;
   const agent = agentOf(draft, choices);
   const isAlert = ofAlerts(when);
   const { over, ...about } = only;
   const asked = useQuery({ queryKey: ["trigger-past", when, about], queryFn: () => triggerPastFn({ data: { when, only: about } }), placeholderData: keepPreviousData, staleTime: 60_000 });
   const past = asked.data;
-  const all = useMemo(() => (past ? heldInPast(past.events, { over, limits: agent ? { aDay } : null }) : undefined), [past, over, agent, aDay]);
-  const starts = useMemo(() => all?.filter(({ held }) => !held).toReversed(), [all]);
-  const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
-  const things = all && `${all.length.toLocaleString("en-GB")}${past?.isCut ? "+" : ""} ${isAlert ? (all.length === 1 ? "alert" : "alerts") : all.length === 1 ? "issue" : "issues"}`;
-  const since = past && past.since > past.from + 86_400_000 ? ` since ${date(past.since)}` : "";
+  const all = useMemo(() => (past ? heldInPast(past.events, { over, limits: agent ? { aDay } : null }).toReversed() : undefined), [past, over, agent, aDay]);
+  const starts = all?.filter(({ held }) => !held).length ?? 0;
+  const things = all && past && times(all.length, isAlert ? "alert" : "issue").replace(" ", past.isCut ? "+ " : " ") + (past.since > past.from + DAY ? ` since ${day(past.since)}` : "");
   const word = agent ? "Starts" : "Tells";
+  const isMoved = saved !== undefined && saved.only.over !== over;
   usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0 }, FIRST);
+  const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
   return (
     <>
-      <RuleCells draft={draft} change={change} choices={choices} fixed={fixed} isAgent={agent !== undefined} />
-      <Split label="What its agent gets" rail={agent ? <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></> : null}>
-        <Sheet>
-          <Block span={12} kind="chart" title="Last 30 days" meta={things && things + since} actions={all && starts && all.length > 0 && <Legend starts={starts.length} held={all.length - starts.length} word={word} />}>
-            {asked.error && !past ? <Failed title={errorStatus(asked.error) === 403 ? "Not allowed" : "Vigie does not answer"} onRetry={() => void asked.refetch()} working={asked.isFetching} /> : all?.length === 0 ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty> : <PastBars of={all} from={past?.from ?? 0} to={past?.to ?? 1} over={over} unit={isAlert ? "minutes" : "customers"} onOver={isAlert || fixed.rule || !past ? undefined : move} />}
-            {!(asked.error && !past) && all?.length !== 0 && <Starts rows={starts} draft={draft} agent={agent && mayStart ? agent : undefined} word={word} />}
-          </Block>
-        </Sheet>
+      <RuleCells draft={draft} saved={saved} change={change} choices={choices} fixed={fixed} isAgent={agent !== undefined} />
+      <Split label="Around this trigger" rail={<>
+        <ThenBlock of={thenFrom(draft, change, choices, fixed)} />
+        {agent && <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></>}
+      </>}>
+        <Block kind="chart" title="Last 30 days" meta={things} actions={all && all.length > 0 && <Legend of={[{ id: "starts", label: word, says: count(starts) }, { id: "held", label: LEFT, as: "code", says: count(all.length - starts) }]} />}>
+          {asked.error && !past ? <Failed title={errorStatus(asked.error) === 403 ? "Not allowed" : "Vigie does not answer"} onRetry={() => void asked.refetch()} working={asked.isFetching} />
+            : !all || !past ? <PastWait />
+            : all.length === 0 ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty>
+            : <PastBars of={all} to={past.to} over={over} was={isMoved ? (saved.only.over ?? 0) : undefined} word={word} unit={isAlert ? "minute" : "customer"} onOver={isAlert || fixed.rule ? undefined : move} />}
+        </Block>
+        {sessions && sessions.length > 0 && <Sessions rows={sessions} />}
+        {!(asked.error && !past) && all?.length !== 0 && <Starts rows={all} draft={draft} agent={agent && mayStart ? agent : undefined} word={word} />}
       </Split>
     </>
   );
 }
 
-function RuleCells({ draft, change, choices, fixed, isAgent }: { draft: Draft; change: (draft: Draft) => void; choices: Choices; fixed: Fixed; isAgent: boolean }) {
+/** Another agent, or people: nothing of the choice before stays with it. */
+function peopleOf({ tells }: Draft, { channels }: Choices) {
+  const own = channels.map(({ name }) => name).filter((name) => tells?.includes(name));
+  return { own, next: (name: string, on: boolean) => { const next = on ? [...own, name] : own.filter((one) => one !== name); return next.length ? next : null; } };
+}
+/** Everyone it can tell, each with its switch. While nobody is named, all of them hear of it. */
+function thenFrom(draft: Draft, change: (draft: Draft) => void, choices: Choices, fixed: Fixed): Then {
+  const { tells } = draft;
+  const names = choices.channels.map(({ name }) => name);
+  const tell = (next: string[] | null) => change({ ...draft, tells: next?.length === names.length ? null : next });
+  const ones = [
+    ...choices.channels.map((channel) => ({ name: channel.name, kind: channelKind(channel), isOn: tells?.includes(channel.name) ?? true, ...(!fixed.tells && { turn: (on: boolean) => tell(tells === null ? names.filter((name) => name !== channel.name) : peopleOf(draft, choices).next(channel.name, on)) }) })),
+    ...choices.agents.filter(({ name }) => !fixed.rule || tells?.includes(name)).map(({ name }) => ({ name, kind: "agent" as const, isOn: tells?.includes(name) ?? false, ...(!fixed.tells && !fixed.rule && { turn: (on: boolean) => tell(on ? [name] : null) }) })),
+  ];
+  return { ones, names: ones.filter(({ isOn }) => isOn).map(({ name }) => name) };
+}
+
+function RuleCells({ draft, saved, change, choices, fixed, isAgent }: { draft: Draft; saved: Draft | undefined; change: (draft: Draft) => void; choices: Choices; fixed: Fixed; isAgent: boolean }) {
   const { when, only, tells, aDay } = draft;
   const isAlert = ofAlerts(when);
   const go = useGo();
-  const about = isAlert ? (choices.alerts.find(({ id }) => id === only.alert)?.name ?? only.alert ?? "All alerts") : (only.error ?? only.service ?? "All services");
-  const people = tells?.filter((name) => choices.channels.includes(name)) ?? [];
-  // Another agent, or people: nothing of the choice before stays with it.
-  const tell = (name: string, on: boolean) => { const next = on ? [...people, name] : people.filter((one) => one !== name); change({ ...draft, tells: next.length ? next : null }); };
+  const aboutOf = ({ only }: Draft) => (isAlert ? (choices.alerts.find(({ id }) => id === only.alert)?.name ?? only.alert ?? "All alerts") : (only.error ?? only.service ?? "All services"));
   const services = only.service && !choices.services.includes(only.service) ? [only.service, ...choices.services] : choices.services;
+  /** One cell, and what its menu holds. What is not kept yet is marked. */
+  const cell = (label: string, value: string, was: string | undefined, menu: false | React.ReactNode) => (menu ? <Menu trigger={<Cell label={label} value={value} data-moved={(was !== undefined && was !== value) || undefined} />}>{menu}</Menu> : <Cell label={label} value={value} isFixed />);
+  const { own, next } = peopleOf(draft, choices);
   return (
-    <Cells label="Trigger">
-      <Cell label="When" value={WHEN[when]}>{!fixed.rule && <MenuChoice label="When" options={WHENS} value={when} onChange={(next) => change({ ...draft, when: next, only: ofAlerts(next) === isAlert ? only : {} })} />}</Cell>
-      <Cell label="Only" value={about}>
-        {!fixed.rule && (isAlert
-          ? <MenuChoice label="Alert" options={[{ value: EVERY, label: "All alerts" }, ...choices.alerts.map(({ id, name }) => ({ value: id, label: name }))]} value={only.alert ?? EVERY} onChange={(next) => change({ ...draft, only: next === EVERY ? {} : { alert: next } })} />
-          : <MenuChoice label="Service" options={[{ value: EVERY, label: "All services" }, ...services.map((value) => ({ value, label: value }))]} value={only.service ?? EVERY} onChange={(next) => change({ ...draft, only: { ...(only.over !== undefined && { over: only.over }), ...(next !== EVERY && { service: next }) } })} />)}
-      </Cell>
-      {!isAlert && <Cell label="Customers" value={overOf(only.over)}>{!fixed.rule && <MenuChoice label="Customers" options={[{ value: ANY, label: "Any" }, ...withOwn(OVERS, only.over).map((n) => ({ value: String(n), label: overOf(n) }))]} value={only.over === undefined ? ANY : String(only.over)} onChange={(next) => { const { over: _, ...rest } = only; change({ ...draft, only: next === ANY ? rest : { ...rest, over: Number(next) } }); }} />}</Cell>}
-      {isAgent && <Cell label="At most" value={`${aDay} a day`}>{!fixed.tells && <MenuChoice label="At most" options={withOwn(A_DAY, aDay).map((n) => ({ value: String(n), label: `${n} a day` }))} value={String(aDay)} onChange={(next) => change({ ...draft, aDay: Number(next) })} />}</Cell>}
-      <Cell label="Then" value={thenOf(tells)}>
-        {!fixed.tells && (
-          <>
-            {!fixed.rule && choices.agents.length > 0 && <><MenuChoice label="Agents" options={choices.agents.map(({ name }) => ({ value: name, label: name }))} value={isAgent ? tells![0]! : null} onChange={(name) => change({ ...draft, tells: [name] })} /><MenuLine /></>}
-            <MenuChoice label="Channels" options={[{ value: EVERY, label: "Everyone" }]} value={tells === null ? EVERY : null} onChange={() => change({ ...draft, tells: null })} />
-            {choices.channels.map((name) => <MenuCheck key={name} on={people.includes(name)} onChange={(on) => tell(name, on)}>{name}</MenuCheck>)}
-            <MenuLine />
-            <MenuItem icon="plus" onSelect={() => go("/alerts/triggers/connect")}>Connect an agent</MenuItem>
-          </>
-        )}
-      </Cell>
-    </Cells>
+    <Asks tall>
+      {cell("When", WHEN[when], saved && WHEN[saved.when], !fixed.rule && <MenuChoice label="When" options={WHENS} value={when} onChange={(to) => change({ ...draft, when: to, only: ofAlerts(to) === isAlert ? only : {} })} />)}
+      {cell("Only", aboutOf(draft), saved && aboutOf(saved), !fixed.rule && (isAlert
+        ? <MenuChoice label="Alert" options={[{ value: EVERY, label: "All alerts" }, ...choices.alerts.map(({ id, name }) => ({ value: id, label: name }))]} value={only.alert ?? EVERY} onChange={(to) => change({ ...draft, only: to === EVERY ? {} : { alert: to } })} />
+        : <MenuChoice label="Service" options={[{ value: EVERY, label: "All services" }, ...services.map((value) => ({ value, label: value }))]} value={only.service ?? EVERY} onChange={(to) => change({ ...draft, only: { ...(only.over !== undefined && { over: only.over }), ...(to !== EVERY && { service: to }) } })} />))}
+      {!isAlert && cell("Customers", overOf(only.over), saved && overOf(saved.only.over), !fixed.rule && <MenuChoice label="Customers" options={[{ value: ANY, label: "Any" }, ...withOwn(OVERS, only.over).map((n) => ({ value: String(n), label: overOf(n) }))]} value={only.over === undefined ? ANY : String(only.over)} onChange={(to) => { const { over: _, ...rest } = only; change({ ...draft, only: to === ANY ? rest : { ...rest, over: Number(to) } }); }} />)}
+      {isAgent && cell("At most", perDay(aDay), saved && perDay(saved.aDay), !fixed.tells && <MenuChoice label="At most" options={withOwn(A_DAY, aDay).map((n) => ({ value: String(n), label: perDay(n) }))} value={String(aDay)} onChange={(to) => change({ ...draft, aDay: Number(to) })} />)}
+      {cell("Then", thenOf(tells), saved && thenOf(saved.tells), !fixed.tells && (
+        <>
+          {!fixed.rule && choices.agents.length > 0 && <><MenuChoice label="Agents" options={choices.agents.map(({ name }) => ({ value: name, label: name }))} value={isAgent ? tells![0]! : null} onChange={(name) => change({ ...draft, tells: [name] })} /><MenuLine /></>}
+          <MenuChoice label="Channels" options={[{ value: EVERY, label: "Everyone" }]} value={tells === null ? EVERY : null} onChange={() => change({ ...draft, tells: null })} />
+          {choices.channels.map(({ name }) => <MenuCheck key={name} on={own.includes(name)} onChange={(on) => change({ ...draft, tells: next(name, on) })}>{name}</MenuCheck>)}
+          <MenuLine />
+          <MenuItem icon="plus" onSelect={() => go("/alerts/triggers/connect")}>Connect an agent</MenuItem>
+        </>
+      ))}
+    </Asks>
   );
 }
 
-const Legend = ({ starts, held, word }: { starts: number; held: number; word: string }) => (
-  <span className={css.legend}><i />{word}<b>{starts.toLocaleString("en-GB")}</b><span><i data-held="" />Left out<b>{held.toLocaleString("en-GB")}</b></span></span>
-);
+const SESSION = sessionColumns("one");
+/** What it did for real, over what it would do. */
+function Sessions({ rows }: { rows: SessionRow[] }) {
+  const go = useGo();
+  return <Block kind="agent" title="Sessions" actions={<span className={css.did}><b>{count(rows.length)}</b></span>}><Table fit label="Sessions" columns={SESSION} rows={rows} rowId={({ id }) => id} onOpen={(id) => go(pageOf(rows.find((one) => one.id === id)!))} empty="" /></Block>;
+}
 
 const row = columnsOf<Held>();
 /** Its columns before anything is known of it. */
 const WAITS: Columns<Held> = [row.accessor("title", { header: "", meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } }), row.accessor("size", { header: "", meta: { width: "102px", align: "end", phone: "92px" } }), row.accessor("at", { header: "Date", meta: { width: "130px", align: "end", phone: "84px" } })];
 const MOST = 40;
-function Starts({ rows, draft, agent, word }: { rows: Held[] | undefined; draft: Draft; /** Can be tried on one of them. */ agent: Choices["agents"][number] | undefined; word: string }) {
+/** Each one of the month: those it would start on, then those left out, and why. */
+function Starts({ rows, draft, agent, word }: { rows: Held[] | undefined; draft: Draft; /** Can be tried on one of them. */ agent: Agent | undefined; word: string }) {
   const go = useGo();
   const isAlert = ofAlerts(draft.when);
+  // Of one alert, its name would be every row: when it fired is what tells them apart.
+  const isOne = draft.only.alert !== undefined;
   const [trying, setTrying] = useState<Held | null>(null);
   const [most, setMost] = useState(MOST);
   const ask = useDo(askAgentFn);
+  const inGroups = useMemo(() => rows && [...rows.filter(({ held }) => !held), ...rows.filter(({ held }) => held)], [rows]);
+  const out = rows?.filter(({ held }) => held).length ?? 0;
+  const some = out > 0;
   const columns = useMemo<Columns<Held>>(() => [
-    row.accessor("title", { header: word, cell: ({ getValue }) => <span className={css.lit} title={getValue()}>{getValue()}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } }),
-    row.accessor("size", { header: isAlert ? "Minutes" : "Customers", cell: ({ getValue }) => <b className={css.figure}>{getValue().toLocaleString("en-GB")}</b>, meta: { width: "102px", align: "end", phone: "92px" } }),
-    row.accessor("at", { header: "Date", cell: ({ getValue }) => <span className={css.quiet}>{date(getValue())}</span>, meta: { width: agent ? "130px" : "104px", align: "end", phone: agent ? false : "84px" } }),
-    ...(agent && !isAlert ? [row.display({ id: "try", header: "", cell: ({ row: { original } }) => <span className={css.try} onClick={(event) => event.stopPropagation()}><Button kind="quiet" aria-label={`Try it on ${original.title}`} onClick={() => setTrying(original)}>Try it</Button></span>, meta: { width: "148px", align: "end", phone: "70px" } })] : []),
-  ], [agent, isAlert, word]);
+    ...(isOne ? [row.accessor("at", { id: "fired", header: "Fired", cell: ({ getValue }) => <span className={css.lit}>{at(getValue(), "full")}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } })] : [row.accessor("title", { header: isAlert ? "Alert" : "Issue", cell: ({ getValue, row: { original } }) => <span className={original.held ? css.quiet : css.lit} title={getValue()}>{getValue()}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } })]),
+    row.accessor("size", { header: isAlert ? "Minutes" : "Customers", cell: ({ getValue, row: { original } }) => <span className={original.held ? css.quiet : css.figure}>{count(getValue())}</span>, meta: { width: "102px", align: "end", phone: "92px" } }),
+    ...(isOne ? [] : [row.accessor("at", { header: "Date", cell: ({ getValue }) => <span className={css.quiet}>{day(getValue())}</span>, meta: { width: "88px", align: "end", phone: false } })]),
+    ...(some || (agent && !isAlert) ? [row.display({ id: "why", header: "", cell: ({ row: { original } }) => (original.held ? <span className={css.off}>{HELD[original.held]}</span> : agent && !isAlert && <span className={css.try} onClick={(event) => event.stopPropagation()}><Button kind="quiet" aria-label={`Try it on ${original.title}`} onClick={() => setTrying(original)}>Try it</Button></span>), meta: { width: "148px", align: "end", phone: "118px" } })] : []),
+  ], [agent, isAlert, isOne, some]);
+  const more = (inGroups?.length ?? 0) - most;
   return (
-    <>
-      <Table fit label={word} columns={columns} rows={rows} most={most} rowId={({ id }) => String(id)} onOpen={(id) => { const one = rows?.find((each) => String(each.id) === id); if (one) go(isAlert ? `/alerts/${encodeURIComponent(one.about)}` : `/issues/${one.about}`); }} empty={isAlert ? "No alert" : "No issue"} />
-      {(rows?.length ?? 0) > most && <div className={css.more}><Button onClick={() => setMost(most + MOST)}>{`${Math.min(MOST, rows!.length - most)} more`}</Button></div>}
-      {agent && <Confirm open={trying !== null} onOpenChange={(next) => { if (!next) { setTrying(null); ask.reset(); } }} title={`Start ${agent.name}?`} action="Start" keep="Cancel" working={ask.working} onConfirm={() => trying && ask.run({ issue: trying.about, agent: agent.id, trigger: { rights: draft.rights } }, () => go(`/issues/${trying.about}`))}>{ask.wrong || (trying?.title ?? "")}</Confirm>}
+    <Block kind={isAlert ? "bell" : "issue"} title={agent ? "Would start" : "Would tell"} footer={more > 0 ? <Button onClick={() => setMost(most + MOST)}>{`${Math.min(MOST, more)} more`}</Button> : undefined}>
+      <Table fit snug label={word} columns={columns} rows={inGroups} most={most} group={some ? ({ held }) => (held ? LEFT : word) : undefined} heads={{ [word]: { count: rows && rows.length - out }, [LEFT]: { count: out } }} rowId={({ id }) => String(id)} onOpen={(id) => { const one = inGroups?.find((each) => String(each.id) === id); if (one) go(toOf({ is: isAlert ? "alert" : "issue", id: one.about }).to); }} empty={isAlert ? "No alert" : "No issue"} />
+      {agent && <Confirm open={trying !== null} onOpenChange={(next) => { if (!next) { setTrying(null); ask.reset(); } }} title={`Start ${agent.name}?`} action="Start" keep="Cancel" working={ask.working} onConfirm={() => trying && ask.run({ issue: trying.about, agent: agent.id, trigger: { rights: draft.rights } }, () => go(toOf({ is: "issue", id: trying.about }).to))}>{ask.wrong || (trying?.title ?? "")}</Confirm>}
       {ask.again}
-    </>
+    </Block>
   );
 }
 
 const ASKS: { right: keyof Rights; label: string }[] = [{ right: "names", label: "Customer names" }, { right: "requeue", label: "Requeue jobs" }, { right: "edit", label: "Edit issues" }];
-const Line = ({ name, children }: { name: string; children: ReactNode }) => <li><b>{name}</b><span>{children}</span></li>;
 /** What its key opens, and for how long. To change something it still asks each time. */
-function RightsOf({ draft: { rights, ...draft }, change, choices: { mayAsk, environment }, isFixed }: { draft: Draft; change: (draft: Draft) => void; choices: Choices; isFixed: boolean }) {
+function RightsOf({ draft, change, choices: { mayAsk, environment }, isFixed }: { draft: Draft; change: (draft: Draft) => void; choices: Choices; isFixed: boolean }) {
+  const { rights } = draft;
   return (
     <Block kind="key" title="Rights" tag={!mayAsk && <Tag tone="quiet">Read only</Tag>}>
-      <ul className={css.rights}>
-        <Line name="Read">{environment}</Line>
-        {ASKS.map(({ right, label }) => <li key={right}><Switch on={rights[right] && (right === "names" || mayAsk)} disabled={isFixed || (right !== "names" && !mayAsk)} onChange={(on) => change({ ...draft, rights: { ...rights, [right]: on } })}>{label}</Switch></li>)}
-        <Line name="Key">2 h</Line>
-      </ul>
+      <Lines label="Rights" snug>
+        <Line name="Read" figure={environment} />
+        {ASKS.map(({ right, label }) => <Line key={right} name={label} control={<Switch hideLabel on={rights[right] && (right === "names" || mayAsk)} disabled={isFixed || (right !== "names" && !mayAsk)} onChange={(on) => change({ ...draft, rights: { ...rights, [right]: on } })}>{label}</Switch>} />)}
+        <Line name="Key" figure="2 h" />
+      </Lines>
     </Block>
   );
 }

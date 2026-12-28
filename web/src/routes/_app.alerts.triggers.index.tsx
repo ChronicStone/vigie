@@ -1,16 +1,15 @@
-import { shortRelease } from "../../../server/lib/short-release.ts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import type { Result, SessionRow, TriggerRow, triggersPage } from "@server/api/triggers.ts";
+import type { SessionRow, TriggerRow, triggersPage } from "@server/api/triggers.ts";
 import { decideFn } from "@web/fns/approvals.ts";
 import { triggersFn, turnTriggerFn } from "@web/fns/triggers.ts";
-import { span } from "@web/lib/format.ts";
 import { useAct, useFn } from "@web/lib/api.ts";
 import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
-import { date, left, when } from "../settings/words.ts";
+import { date, left } from "../settings/words.ts";
 import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
+import { pageOf, quiet, sessionColumns } from "../triggers/sessions.tsx";
 import css from "../triggers/triggers.module.css";
 import { kindOf, thenOf, WHEN, widthFor } from "../triggers/words.ts";
 
@@ -41,8 +40,6 @@ function TriggersPage() {
     </>
   );
 }
-
-const quiet = (text: string) => <span className={css.quiet} title={text}>{text}</span>;
 
 type Asks = Page["waiting"][number];
 /** What agents ask, the oldest first: that one is answered here, each of the others on its page. */
@@ -112,29 +109,8 @@ function Triggers({ rows, may }: { rows: TriggerRow[] | undefined; may: Page["ma
   );
 }
 
-const session = columnsOf<SessionRow>();
 const MOST = 40;
-const pageOf = ({ about: { kind, id } }: SessionRow) => (kind === "issue" ? `/issues/${id}` : `/alerts/${encodeURIComponent(id)}`);
-
-/** What is under way is new, and what came out of it stands. */
-const toneOf = ({ word, bad }: Result) => (bad ? "bad" : word === "Working" ? "new" : word === "Fix ready" || word === "Fixed" ? "good" : word === "Needs you" ? "warn" : "quiet");
-function Outcome({ of }: { of: Result }) {
-  const { word, pull, url, release } = of;
-  return (
-    <span className={css.result} data-lit={toneOf(of) !== "quiet" || undefined} onClick={(event) => (event.target as HTMLElement).closest("a") && event.stopPropagation()}>
-      <State tone={toneOf(of)}>{word}</State>
-      {release ? <Go to={`/services/releases/${encodeURIComponent(release)}`}>{shortRelease(release)}</Go> : pull && <a href={url} target="_blank" rel="noreferrer">{`#${pull}`}</a>}
-    </span>
-  );
-}
-
-const SESSION: Columns<SessionRow> = [
-  session.accessor((one) => one.about.title, { id: "issue", header: "Issue", cell: ({ getValue }) => <span title={getValue()}>{getValue()}</span>, meta: { width: "minmax(200px, 1fr)", phone: "minmax(0, 1fr)" } }),
-  session.accessor((one) => one.result.word, { id: "result", header: "Result", cell: ({ row: { original } }) => <Outcome of={original.result} />, meta: { width: "168px", phone: "136px" } }),
-  session.accessor((one) => one.trigger ?? "By hand", { id: "trigger", header: "Trigger", cell: ({ getValue }) => quiet(getValue()), meta: { width: "minmax(124px, 160px)", phone: false } }),
-  session.accessor("took", { header: "Took", cell: ({ getValue }) => quiet(getValue() === null ? "" : span(Math.max(60_000, getValue()))), meta: { width: "88px", align: "end", phone: false } }),
-  session.accessor("at", { header: "Started", cell: ({ getValue }) => quiet(when(getValue())), meta: { width: "112px", align: "end", phone: false } }),
-];
+const SESSION = sessionColumns("all");
 function Sessions({ span: wide, rows, total, hasAgent, mayConnect }: { span: 8 | 12; rows: SessionRow[] | undefined; total: number; hasAgent: boolean; mayConnect: boolean }) {
   const go = useGo();
   const [most, setMost] = useState(MOST);

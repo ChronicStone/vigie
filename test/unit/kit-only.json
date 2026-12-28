@@ -5,15 +5,13 @@
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 2,
   "settings/settings.module.css": 1,
-  "status/status.module.css": 3,
-  "triggers/triggers.module.css": 1
+  "status/status.module.css": 3
  },
  "hover": {
   "access/connect.module.css": 1,
   "ask/panel.module.css": 1,
   "shell/side.module.css": 1,
-  "status/status.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "status/status.module.css": 1
  },
  "chosen": {
   "boards/builder.module.css": 1,
@@ -27,7 +25,7 @@
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 1,
-  "triggers/triggers.module.css": 4
+  "triggers/triggers.module.css": 2
  },
  "heads": {
   "access/connect.module.css": 1,
@@ -35,8 +33,7 @@
  },
  "bar": {},
  "square": {
-  "shell/side.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "shell/side.module.css": 1
  },
  "button": {
   "access/ask-form.module.css": 1,
@@ -96,9 +93,7 @@
   "settings/hidden.tsx": 4,
   "settings/left-out.tsx": 1,
   "settings/project-people.tsx": 1,
-  "settings/words.ts": 3,
-  "triggers/editor.tsx": 5,
-  "triggers/past.tsx": 3
+  "settings/words.ts": 3
  },
  "plural": {
   "boards/body.tsx": 2,
@@ -110,9 +105,7 @@
   "routes/_app.settings.agents.tsx": 1,
   "routes/connect.tsx": 1,
   "settings/people-dialogs.tsx": 1,
-  "settings/words.ts": 1,
-  "triggers/editor.tsx": 2,
-  "triggers/past.tsx": 1
+  "settings/words.ts": 1
  },
  "address": {
   "definitions/blocks.tsx": 1,
@@ -120,12 +113,11 @@
   "definitions/menu.ts": 1,
   "definitions/view.tsx": 1,
   "jobs/links.ts": 8,
-  "routes/_app.alerts.triggers.index.tsx": 3,
+  "routes/_app.alerts.triggers.index.tsx": 1,
   "routes/_app.dashboards.pages.$id.tsx": 1,
   "routes/_app.entities.$entity.$id.tsx": 1,
   "routes/_app.settings.channels.tsx": 1,
-  "routes/login.tsx": 1,
-  "triggers/editor.tsx": 1
+  "routes/login.tsx": 1
  },
  "patch": {
   "fns/boards.ts": 1,
@@ -146,8 +138,7 @@
  "style": {
   "definitions/frame.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 1,
-  "shell/mark.tsx": 1,
-  "triggers/past.tsx": 2
+  "shell/mark.tsx": 1
  },
  "raw": {
   "access/ashore.tsx": 1,
@@ -162,9 +153,7 @@
   "settings/project-people.tsx": 1,
   "shell/finder.tsx": 2,
   "shell/mark.tsx": 1,
-  "shell/side.tsx": 3,
-  "triggers/cells.tsx": 1,
-  "triggers/past.tsx": 2
+  "shell/side.tsx": 3
  },
  "pointer": {
   "ask/panel.tsx": 1,
@@ -175,8 +164,7 @@
   "shell/act.tsx": 1,
   "shell/find.tsx": 1,
   "shell/finder.tsx": 2,
-  "shell/kept.tsx": 1,
-  "triggers/past.tsx": 5
+  "shell/kept.tsx": 1
  },
  "copy": {},
  "sentence": {
@@ -216,7 +204,6 @@
   "shell/finder.tsx": 1,
   "shell/night.tsx": 1,
   "shell/side.tsx": 1,
-  "triggers/editor.tsx": 2,
-  "triggers/past.tsx": 1
+  "triggers/editor.tsx": 2
  }
 }

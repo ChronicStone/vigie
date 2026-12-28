@@ -30,7 +30,7 @@ export function seedAgent({ environment, now, vigie, actsFor }: { environment: s
   // Vigie itself answers for it, and it starts only over something a demo does not have: nobody else hears of this shop.
   db.query("INSERT OR REPLACE INTO channels (id, project_id, kind, name, target, heard_at, allow_private) VALUES (?, ?, 't3', ?, ?, ?, 1)").run(CHANNEL, DEFAULT_PROJECT, AGENT, sealChannel(`${vigie}/health`), now - 18 * MINUTE);
   db.query("INSERT INTO triggers (project_id, id, name, at_moment, only_if, tells, limits, rights, acts_for, since, created_by, created_at) VALUES (?, ?, 'Many customers', 'issue.new', ?, ?, ?, ?, ?, ?, 'Inès Roche', ?)").run(
-    DEFAULT_PROJECT, TRIGGER, JSON.stringify({ over: 500 }), JSON.stringify([AGENT]), JSON.stringify({ aDay: 3 }), JSON.stringify({ names: false, requeue: true, edit: false }), actsFor, now - 30 * DAY, now - 30 * DAY,
+    DEFAULT_PROJECT, TRIGGER, JSON.stringify({ over: 5 }), JSON.stringify([AGENT]), JSON.stringify({ aDay: 3 }), JSON.stringify({ names: false, requeue: true, edit: false }), actsFor, now - 30 * DAY, now - 30 * DAY,
   );
   for (const [alert, names] of Object.entries(TELLS)) db.query("UPDATE alerts SET rule = json_set(rule, '$.notify', json(?)) WHERE id = ? AND managed_in = 'app'").run(JSON.stringify(names), alert);
   told(environment);

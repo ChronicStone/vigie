@@ -44,12 +44,12 @@ const aboutName = (one: Pick<Session, "about_kind" | "about">, { issues, alerts 
 };
 
 export type { Result };
-export type SessionRow = { id: string; about: { kind: Session["about_kind"]; id: string; title: string }; result: Result; trigger: string | null; agent: string; took: number | null; at: number };
+export type SessionRow = { id: string; about: { kind: Session["about_kind"]; id: string; title: string }; result: Result; trigger: string | null; /** The trigger itself: two may have one name. */ by: string | null; agent: string; took: number | null; at: number };
 const rowOf = (one: Session, names: Names, triggers: readonly Trigger[], now: number): SessionRow => {
   const began = one.heard_at ?? one.sent_at;
   return {
     id: one.id, about: { kind: one.about_kind, id: one.about_kind === "issue" ? issueOf(one.about) : one.about, title: aboutName(one, names) },
-    result: resultOf(one, names.issues.get(issueOf(one.about))?.status === "resolved", now), trigger: triggers.find(({ id }) => id === one.trigger_id)?.name ?? null, agent: one.agent,
+    result: resultOf(one, names.issues.get(issueOf(one.about))?.status === "resolved", now), trigger: triggers.find(({ id }) => id === one.trigger_id)?.name ?? null, by: one.trigger_id, agent: one.agent,
     took: began && one.heard_at ? (one.ended_at ?? (standsAt(one, now).word === "Working" ? now : (one.last_at ?? now))) - began : null, at: one.created_at,
   };
 };
@@ -122,7 +122,7 @@ export function triggerChoices() {
     mayAsk: allowedIn(authDb, "")(project).includes("tasks:act"),
     services: readable().query<{ service: string }, []>("SELECT DISTINCT service FROM issues WHERE service != '' ORDER BY service").all().map(({ service }) => service),
     alerts: [...alertsNamed().values()].map(({ id, name }) => ({ id, name })).toSorted((a, b) => a.name.localeCompare(b.name)),
-    channels: channels.map(({ name }) => name),
+    channels: channels.map(({ name, kind }) => ({ name, kind })),
     agents: agentsOf(project).map(({ id, name, kind, heard_at, prompt }) => ({ id, name, kind, heard: heard_at !== null, prompt: prompt ?? promptFor(kind) })),
   };
 }
