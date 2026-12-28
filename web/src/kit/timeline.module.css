@@ -9,6 +9,11 @@
 /* Lanes that are pressed are the rows of a list. */
 .timeline[data-presses] { padding-block: 0; }
 .timeline[data-presses] .step { height: var(--k-row); }
+/* Read one by one, each is a row. */
+.timeline[data-ruled] { padding-block: 0; }
+.timeline[data-ruled] .step { height: var(--k-row-item); border-bottom: 1px solid var(--k-hair); }
+.timeline[data-ruled] .item:last-child .step { border-bottom: 0; }
+.timeline[data-ruled] .lane { border: 0; background: none; }
 .step[data-press] { cursor: pointer; }
 @media (hover: hover) { .step[data-press]:hover { background: var(--k-hover); } }
 .step[data-on], .step[data-on]:hover { background: var(--k-selected); }

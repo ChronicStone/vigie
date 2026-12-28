@@ -49,26 +49,27 @@ export function Sketch({ of, axis, height, bad }: { of?: SketchOf; axis?: Sketch
 
 function Drawn({ of, axis, height, width, edge }: { of: SketchOf; axis?: SketchAxis; height: number; width: number; edge: number }) {
   const id = useId();
-  const [base, right] = [axis ? height - FOOT : of.is === "steps" || of.is === "signs" ? height : height - 12, of.is === "signs" ? width : of.is === "cloud" ? width - edge - NAME : of.is === "steps" || axis ? width : width - edge];
+  const [base, right] = [axis ? height - FOOT : of.is === "steps" || of.is === "signs" ? height : height - 12, of.is === "signs" ? (axis ? width - edge : width) : of.is === "cloud" ? width - edge - NAME : of.is === "steps" || axis ? width : width - edge];
   const values = "values" in of ? of.values : [];
   const top = Math.max(0, ...values.map((value) => value ?? 0)) || 1;
-  const left = of.is === "signs" ? 0 : axis && of.is !== "cloud" ? edge + Math.ceil(Math.max(axis.format(top).length, axis.format(0).length) * LETTER) + 12 : of.is === "steps" ? 0 : edge;
-  const roof = axis && of.is !== "cloud" ? ROOF : 2;
+  const left = of.is === "signs" ? (axis ? edge : 0) : axis && of.is !== "cloud" ? edge + Math.ceil(Math.max(axis.format(top).length, axis.format(0).length) * LETTER) + 12 : of.is === "steps" ? 0 : edge;
+  const isSized = axis !== undefined && of.is !== "cloud" && of.is !== "signs";
+  const roof = isSized || (axis && of.is === "signs") ? ROOF : 2;
   const slot = (right - left) / Math.max(1, "moments" in of ? of.moments.length : of.is === "calm" ? of.many : values.length);
   const x = (i: number) => Math.round(left + i * slot);
   const y = (value: number) => Math.round(base - (value / top) * (base - roof));
   // The last of those that were the highest: the nearest to now.
-  const peak = axis ? values.findLastIndex((value) => value === top) : -1;
+  const peak = isSized ? values.findLastIndex((value) => value === top) : -1;
   return (
     <>
-      {axis && values.length > 0 && <path className={css.grid} d={[top, top / 2].map((one) => `M${left} ${y(one) + 0.5}H${right}`).join("")} />}
+      {isSized && <path className={css.grid} d={[top, top / 2].map((one) => `M${left} ${y(one) + 0.5}H${right}`).join("")} />}
       {of.is === "steps" && <Steps {...{ id, values, x, y, base, left, peak }} usual={of.usual} right={right} />}
       {of.is === "columns" && <Columns {...{ values, x, y, base, peak, slot }} bad={of.bad} />}
       {of.is === "moments" && <Moments {...{ values, x, base, top, slot, peak, left, right }} tall={base - roof} />}
-      {of.is === "signs" && <Signs {...{ values, base, left, right }} gone={of.gone} tall={base - roof} />}
+      {of.is === "signs" && <Signs {...{ values, base, left, right }} alone={!axis} gone={of.gone} tall={base - roof} />}
       {of.is === "calm" && <Calm {...{ x, base, slot }} many={of.many} tall={base - roof} />}
       {of.is === "cloud" && <Cloud {...{ x, base, slot, left, right }} moments={of.moments} slow={of.slow} tall={base - roof} />}
-      {axis && <Axis {...{ axis, top, x, y, base, left, right, edge, peak, height }} many={"moments" in of ? of.moments.length : values.length} isSized={of.is !== "cloud"} />}
+      {axis && <Axis {...{ axis, top, x, y, base, left, right, edge, peak, height }} many={"moments" in of ? of.moments.length : values.length} isSized={isSized} />}
     </>
   );
 }
@@ -110,7 +111,7 @@ function Moments({ values, x, base, top, slot, peak, left, right, tall }: Place 
 }
 
 /** A column for each moment, in cells over one line. The busiest one is white: the nearest to now, when several were. */
-function Signs({ values: all, gone, base, left, right, tall }: { values: Values; gone?: boolean; base: number; left: number; right: number; tall: number }) {
+function Signs({ values: all, gone, alone, base, left, right, tall }: { /** No hours are under it, so it has its own line. */ alone: boolean; values: Values; gone?: boolean; base: number; left: number; right: number; tall: number }) {
   // Narrower than a cell, several moments are one: the most of what they did.
   const many = Math.max(1, Math.min(all.length, Math.floor((right - left) / CELL)));
   const from = (i: number) => Math.floor((i * all.length) / many);
@@ -127,7 +128,7 @@ function Signs({ values: all, gone, base, left, right, tall }: { values: Values;
   });
   return (
     <>
-      <path className={css.axis} d={`M${left} ${base - 0.5}H${right}`} />
+      {alone && <path className={css.axis} d={`M${left} ${base - 0.5}H${right}`} />}
       <g data-comes="up"><path className={css.none} d={paths.none} /><path className={css.on} d={paths.on} /><path className={css.lit} d={paths.lit} /></g>
       {gone && <><path className={css.wrong} d={Array.from({ length: Math.floor(tall / CELL) }, (_, cell) => block(x(last + 1), base - 2 - cell * CELL - TALL, 4, TALL)).join("")} /><path className={css.gone} d={`M${x(last + 1) + 8} ${base - 4.5}H${right}`} /></>}
     </>

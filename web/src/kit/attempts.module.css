@@ -1,0 +1,37 @@
+/* A few, side by side, each with its words. */
+.few { container-type: inline-size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.try { --hue: var(--k-blue); display: flex; flex-direction: column; gap: 8px; min-width: 0; height: 168px; margin: 0; padding: 12px var(--k-pad) 12px; border: 0; border-radius: 0; background: none; color: var(--k-text-2); font: inherit; text-align: start; }
+.try:first-child { padding-left: var(--k-edge); }
+.try:last-child { padding-right: var(--k-edge); }
+.try + .try { border-left: 1px solid var(--k-line); }
+.try > span:not(.room) { display: flex; flex: none; justify-content: space-between; gap: var(--k-gap); min-width: 0; height: var(--k-lead); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; }
+.try b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.try small { color: var(--k-text-2); font-size: inherit; }
+.room { display: flex; flex: 1; align-items: flex-end; min-height: 0; border-bottom: 1px solid var(--k-axis); }
+/* Cells on one another, whole ones. */
+.room > i { width: min(100%, 72px); height: round(up, var(--tall) * 100%, 6px); background: repeating-linear-gradient(0deg, transparent 0 2px, var(--hue) 0 6px); }
+[data-tone="bad"] { --hue: var(--k-bad); }
+[data-tone="past"] { --hue: var(--k-faint); }
+.try[data-tone="next"] .room > i { height: 40%; border: 1px solid var(--k-lit); border-bottom: 0; background: none; box-sizing: border-box; }
+.try[aria-pressed="true"] { background: var(--k-selected); }
+:is(.try, .hour > button)[data-press]:not(:disabled) { cursor: pointer; }
+:is(.try, .hour > button)[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .try[data-press]:not(:disabled):hover:not([aria-pressed="true"]) { background: var(--k-hover); } }
+
+/* Hundreds of them: a row for each hour, a column for each day. */
+.many { padding: 12px var(--k-edge); }
+.hour, .days { display: grid; grid-template-columns: 52px repeat(var(--many), minmax(0, 1fr)); column-gap: 4px; }
+.hour { align-items: end; height: max(32px, calc(248px / var(--rows))); padding-top: 12px; box-sizing: border-box; }
+.hour > span { align-self: end; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.hour > :is(u, button) { --hue: var(--k-blue); position: relative; display: flex; align-items: flex-end; height: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: 0 1px 0 var(--k-line); background: none; }
+.hour > [data-tone="bad"] { --hue: var(--k-bad); }
+.hour > [data-tone="past"] { --hue: var(--k-faint); }
+.hour i { width: 100%; height: calc(var(--tall) * 100%); min-height: 3px; background: var(--hue); }
+.hour > [aria-pressed="true"]:not([data-tone="bad"]) { --hue: var(--k-lit); }
+.hour > [data-tone="next"] i { box-sizing: border-box; height: 60%; border: 1px solid var(--k-lit); background: none; }
+@media (hover: hover) { .hour > button:not(:disabled):hover i { background: var(--k-lit); } }
+.days { position: relative; margin: 8px 0 0; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.days time { grid-row: 1; width: 0; white-space: nowrap; }
+.days em { position: absolute; right: 0; padding-left: 8px; background: var(--k-ground); color: var(--k-lit); font-style: normal; font-weight: var(--k-weight-strong); }
+@container (max-width: 560px) { .try { padding-inline: 8px; } .try > span:not(.room) > :is(small, time + b) { display: none; } }
+@media (forced-colors: active) { .room > i, .hour i { forced-color-adjust: none; } }
