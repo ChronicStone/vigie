@@ -41,7 +41,7 @@ function ProjectPage() {
     <Answer of={asked} waiting={<Page key={slug} slug={slug} mayGive={gives} />}>
       {({ projects: all, canCreate, code }) => {
         const project = all.find((one) => one.slug === slug);
-        if (!project) return <Sheet><Block kind="module" title="Project"><NothingYet icon="module" action={<ButtonLink render={<Go to="/settings/projects" />}>Projects</ButtonLink>}>There is no such project here</NothingYet></Block></Sheet>;
+        if (!project) return <Sheet><Block kind="module" title="Project"><NothingYet icon="module" action={<ButtonLink render={<Go to="/settings/projects" />}>All projects</ButtonLink>}>There is no such project here</NothingYet></Block></Sheet>;
         return <Page key={slug} slug={slug} project={project} canCreate={canCreate} code={code.files > 0 && project === all[0] ? code : undefined} mayGive={gives} />;
       }}
     </Answer>
