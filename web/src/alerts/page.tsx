@@ -132,7 +132,7 @@ function LimitBlock({ rule, change, line, metrics }: Partial<Editing> & Pick<Edi
   };
   return (
     <Block kind="settings" title="Limit">
-      <Lines label="Limit">
+      <Lines label="Limit" snug>
         {LIMITS.map((kind) => {
           const [isOn, can] = [kind === now, rule !== undefined && fits(kind, rule, choice)];
           const line = { name: <span className={css.kind} data-quiet={!isOn || undefined} data-off={!can || undefined}><LimitMark kind={kind} isOn={isOn} />{WORDS[kind]}</span>, isOn, state: isOn ? <span className={css.on}><Icon name="check" size={15} /></span> : undefined };

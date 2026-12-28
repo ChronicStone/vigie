@@ -80,10 +80,10 @@ export const thenIn = (of: Then) => { const [said, bad] = [thenSaid(of), of.ones
 /** Everyone it can tell, each with its switch. */
 export function ThenLines({ of: { ones } }: { of: Then }) {
   const { some } = usePlan("whom an alert tells", ones && { some: ones.length > 0 }, { some: true });
-  if (!ones && some) return <Lines label="Then" waiting />;
+  if (!ones && some) return <Lines label="Then" snug waiting />;
   if (!ones?.length) return <Empty>{ones ? "No channel yet" : "\u00a0"}</Empty>;
   return (
-    <Lines label="Then">
+    <Lines label="Then" snug>
       {ones.map(({ name, kind, isOn, refused, by, turn }, nth) => (
         <Line
           key={`${kind} ${name}`}
