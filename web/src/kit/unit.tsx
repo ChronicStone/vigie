@@ -16,8 +16,9 @@ const AMOUNT = /^[<>~+\u2212×-]?\d[\d.,]*(?:[%KMBT](?![\p{L}]))?×?(?:[ \u00a0]
 const partsOf = (text: string) => (!AMOUNT.test(text) || DAY.test(text) || !/\p{L}{2}|[ \u00a0]\p{L}/u.test(text) ? null : text.split(/([ \u00a0]\p{L}[\p{L}/-]*(?:[ \u00a0]\p{L}[\p{L}/-]*)*)/u));
 export const isAmount = (text: string) => partsOf(text) !== null;
 /** A figure written with its unit, "1 min 35 s", "4 h ago": the numbers are read, the words step back. Anything else is left as it is. */
-export function Amount({ children }: { children: string }) {
-  return partsOf(children)?.map((part, i) => (i % 2 ? <span key={i} className={css.unit}>{part}</span> : part)) ?? children;
+export function Amount({ bad, children }: { /** It is wrong now: all of it is in the red. */ bad?: boolean; children: string }) {
+  const read = partsOf(children)?.map((part, i) => (i % 2 ? <span key={i} className={css.unit}>{part}</span> : part)) ?? children;
+  return bad ? <span className={css.bad} data-red="">{read}</span> : read;
 }
 
 /** The same in a node that changes with the cursor, sixty times a second: React is not asked. */
