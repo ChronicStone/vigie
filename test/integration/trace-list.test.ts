@@ -55,7 +55,7 @@ const SHA = "8f2c1d0b7a6e5f4c3b2a19087f6e5d4c3b2a1908";
 describe.skipIf(!CH)("the store cuts a name as the page does", () => {
   test.each([
     ["the table of a statement", TABLE_OF, tableOf, ['INSERT INTO "products"("slug") VALUES ($1)', "insert into products(slug) values (?)", "INSERT INTO `shop`.`products`(`slug`) VALUES (?)", "INSERT INTO [dbo].[products]([slug]) VALUES (@0)", "SELECT * FROM \n products", "UPDATE only stock SET a = 1", "BEGIN"]],
-    ["the call to a cache", CACHE_CALL_OF, cacheCallOf, [`evalsha ${SHA} 9 bull:mails:wait bull:mails:active`, `evalsha ${SHA} 0 now`, `evalsha ${SHA}`, `evalsha ${SHA} [3 other arguments]`, "eval return 1 1 stock:7781", "GET session:*", "set product:12 {\"a\":\n1} EX 60", "xread COUNT 1 STREAMS mails:out 0", "ping", ""]],
+    ["the call to a cache", CACHE_CALL_OF, cacheCallOf, [`evalsha ${SHA} 9 bull:mails:wait bull:mails:active`, `evalsha ${SHA} 0 now`, `evalsha ${SHA}`, `evalsha ${SHA} [3 other arguments]`, `evalsha ${SHA} 1`, `evalsha ${SHA} ?`, `evalsha ${SHA} 1 [2 other arguments]`, "eval return 1 1 stock:7781", "GET session:*", "set product:12 {\"a\":\n1} EX 60", "xread COUNT 1 STREAMS mails:out 0", "ping", ""]],
   ] as const)("%s", async (_, inStore, onPage, texts) => {
     const cut = await query<{ said: string }>(`SELECT ${inStore("one")} AS said FROM (SELECT arrayJoin({texts:Array(String)}) AS one)`, { params: { texts: [...texts] } });
     expect(cut.map(({ said }) => said)).toEqual(texts.map(onPage));

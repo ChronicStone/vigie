@@ -300,6 +300,24 @@ test("a run that is put off again and again says how often, since when and why",
   });
 }, 60_000);
 
+const TEN = 10;
+/** [how long ago each try ended, in minutes, and how], and whether the lists say what the page says. */
+test.each<[string, [ago: number, type: string][], boolean]>([
+  ["and nobody asked for an hour at the edge of the week", Array.from({ length: 20 * 24 * 6 }, (_, i): [number, string] => [(i + 1) * TEN, "WAIT"]).filter(([ago]) => ago < 7 * DAY - 40 || ago > 7 * DAY + 20), true],
+  ["and only failed since", [...Array.from({ length: 92 }, (_, i): [number, string] => [(i * 6 + 8 * 24) * HOUR, "WAIT"]), [2 * HOUR, "RETRY"], [HOUR, "RETRY"]], true],
+  ["and one with its id went through in between", [...Array.from({ length: 100 }, (_, i): [number, string] => [(i * 6 + 80) * HOUR, "WAIT"]), [3 * DAY, "DONE"], ...Array.from({ length: 8 }, (_, i): [number, string] => [(i + 1) * 6 * HOUR, "WAIT"])], false],
+])("a run put off for weeks has one story: %s", async (title, tries, same) => {
+  const env = `WEEKS ${title}`;
+  await put(tries.map(([ago, type]) => ended(ago, type, { "task.attempt": "1" })("weeks", { Environment: env })));
+  await inside(async () => {
+    const [file, { rows: [row] }] = await Promise.all([runFile({ id: "weeks", env, to: NOW }, actor), runList({ env, from: NOW - DAY * MINUTE, to: NOW, state: "waiting" })]);
+    const off = tries.filter(([, type]) => type === "WAIT").length;
+    if (same) expect([row!.putOff, row!.at]).toEqual([off, file.began]);
+    // It is never older than these days say, for the sake of one that is over.
+    else expect(NOW - row!.at).toBeLessThanOrEqual(7 * DAY * MINUTE);
+  });
+}, 60_000);
+
 /** Only the last lines of a run are read, and how often it was put off is counted over all of them. */
 test.each<[string, number, (i: number) => [type: string, attempt: number], number]>([
   ["every other time it failed", 400, (i) => (i % 2 ? ["WAIT", 1] : ["RETRY", 1]), 200],

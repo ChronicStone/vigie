@@ -6,7 +6,7 @@ import { ACTS } from "./acts.ts";
 export type Older = { began: number; tries: number; putOff: number };
 
 /** For some runs, by their id. Others with the same id that ended before are not of it. One that said nothing before is not in the answer. */
-export async function olderOf(env: string, runs: readonly { id: string; before: number }[]): Promise<Map<string, Older>> {
+export async function olderOf(env: string, runs: readonly { id: string; before: number }[], timeout = 15): Promise<Map<string, Older>> {
   if (!runs.length) return new Map();
   const rows = await query<Older & { id: string }>(
     `SELECT id, toInt64(min(at)) AS began, toUInt32(countIf(Ended)) AS tries, toUInt32(countIf(Ended AND type = 'WAIT')) AS putOff FROM (
@@ -15,7 +15,7 @@ export async function olderOf(env: string, runs: readonly { id: string; before: 
       FROM logs WHERE TaskId IN {ids:Array(String)} AND Environment = {env:String} AND (Kind = 'task' OR LogAttributes['action'] = 'task.started') AND LogAttributes['action'] NOT IN {acts:Array(String)}
         AND at < transform(TaskId, {ids:Array(String)}, arrayMap(before -> toInt64(before), {befores:Array(String)}), toInt64(0))
     ) WHERE at > over GROUP BY id`,
-    { params: { env, ids: runs.map(({ id }) => id), befores: runs.map(({ before }) => String(before)), acts: ACTS, goesOn: [...GOES_ON] } },
+    { params: { env, ids: runs.map(({ id }) => id), befores: runs.map(({ before }) => String(before)), acts: ACTS, goesOn: [...GOES_ON] }, timeout },
   );
   return new Map(rows.map(({ id, began, tries, putOff }) => [id, { began: Number(began), tries: Number(tries), putOff: Number(putOff) }]));
 }

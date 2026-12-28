@@ -34,6 +34,9 @@ test.each([
   [`evalsha ${SHA} 0 now`, "evalsha"],
   [`evalsha ${SHA}`, "evalsha"],
   [`evalsha ${SHA} [3 other arguments]`, "evalsha"],
+  [`evalsha ${SHA} 1`, "evalsha"],
+  [`evalsha ${SHA} ?`, "evalsha"],
+  [`evalsha ${SHA} 1 [2 other arguments]`, "evalsha"],
   ['eval local n = redis.call("get", KEYS[1]) return n 1 stock:7781', "eval"],
   ["fcall reserve 1 stock:7781 2", "fcall stock:7781"],
   ["GET session:*", "GET session:*"],
@@ -47,6 +50,7 @@ test.each([
   ["select * from orders", "SELECT orders"],
   ["with late as (select id from orders where due < now() and (paid or sent)) select * from late", "SELECT orders"],
   ["WITH gone AS MATERIALIZED (SELECT ')' AS mark FROM carts AND x) DELETE FROM carts USING gone", "DELETE carts"],
-  ["with a as (select 1 from b), c as (select 2 from a) insert into d select * from c", "INSERT b"],
+  ["with a as (select 1 from b), c as (select 2 from a) insert into d select * from c", "INSERT d"],
+  ["with paid as (select id from orders) update invoices set sent = true", "UPDATE invoices"],
   ["with cut as (select id from orders where", "WITH orders"],
 ])("a query is named by what it does: %s", (statement, name) => void expect(statementName(statement)).toBe(name));

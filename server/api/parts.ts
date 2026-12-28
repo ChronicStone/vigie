@@ -1,6 +1,6 @@
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
-import { cacheCallOf, tableOf } from "../lib/said-calls.ts";
+import { cacheCallOf, doesOf } from "../lib/said-calls.ts";
 import { type SpanRow } from "./traces.ts";
 
 /** What a call waits for. Code is what is left once every wait is taken away. */
@@ -42,21 +42,8 @@ export const placeOf = (attrs: Record<string, string>): Place | null => {
 export const kindOfSpan = (span: Pick<SpanRow, "statement" | "peer" | "kind" | "attrs">): StepKind =>
   /^(redis|valkey|memcached|dragonfly)$/.test(span.attrs["db.system"] ?? "") ? "cache" : span.statement ? "database" : span.peer && span.kind === "Client" ? "provider" : span.kind === "Producer" ? "queue" : "service";
 
-/** What a `with` is for comes after all that it names, however deep that goes: a word inside of its brackets or its quotes is not it. */
-const WORDS = /'(?:[^']|'')*'|"[^"]*"|[()]|\b(?:select|insert|update|delete|merge)\b/gi;
-function verbOf(statement: string) {
-  const first = /^\s*(\w+)/.exec(statement)?.[1]?.toUpperCase() ?? "";
-  if (first !== "WITH") return first;
-  let depth = 0;
-  for (const [word] of statement.matchAll(WORDS)) {
-    if (word === "(") depth++;
-    else if (word === ")") depth--;
-    else if (!depth && /^\w/.test(word)) return word.toUpperCase();
-  }
-  return first;
-}
 export function statementName(statement: string) {
-  const [table, verb] = [tableOf(statement), verbOf(statement)];
+  const { verb, table } = doesOf(statement);
   return table ? `${verb} ${table}`.trim() : statement.slice(0, 40);
 }
 const STEP_NAME: Record<StepKind, (span: SpanRow) => string> = {
