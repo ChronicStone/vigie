@@ -76,14 +76,14 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
   switch (id) {
     // The figures go on to now, the drawing to its last whole step.
     case "requests": return { kind: "count", series: [{ id: "all", label: "All", told: true, tone: 1, values: of.all, whole: totals?.requests }, { id: "4xx", label: "4xx", tone: 3, values: of.refused, whole: totals?.refused }, { id: "5xx", label: "5xx", tone: "bad", values: of.failed, whole: totals?.failed }] };
-    case "failed": return { series: [{ id: "failed", label: "Failed", tone: 1, values: of.share, fill: true }], format: (value) => share(value / 100) };
+    case "failed": return { series: [{ id: "failed", label: "Failed", told: true, tone: 1, values: of.share, fill: true }], format: (value) => share(value / 100) };
     // The worst of the steps a mark stands for: the average of several p95 is not one.
-    case "took": return { combine: "max", series: [{ id: "p50", label: "p50", tone: 2, values: of.p50, whole: totals?.took?.[0] }, { id: "p95", label: "p95", tone: 1, values: of.p95, fill: true, whole: totals?.took?.[1] }, { id: "p99", label: "p99", tone: 3, aside: true, values: of.p99, whole: totals?.took?.[2] }], format: length };
+    case "took": return { combine: "max", series: [{ id: "p50", label: "p50", tone: 2, values: of.p50, whole: totals?.took?.[0] }, { id: "p95", label: "p95", told: true, tone: 1, values: of.p95, fill: true, whole: totals?.took?.[1] }, { id: "p99", label: "p99", tone: 3, aside: true, values: of.p99, whole: totals?.took?.[2] }], format: length };
     // A run that is tried five times fails five times and finishes once: failed tries are no part of what finished.
-    case "jobs": return { combine: "sum", series: [{ id: "finished", label: "Finished", tone: 1, whole: data.totals.finished, values: data.jobs.finished, fill: true }, { id: "failed", label: "Failed tries", tone: "bad", whole: data.totals.failedJobs, values: data.jobs.failed }] };
-    case "own": return data.reads ? { series: [{ id: "own", label: data.totals.own?.name ?? "", tone: 1, values: data.own, fill: true, whole: data.totals.own?.n }], format: (value) => figure(value, "", "short") } : { kind: "count", series: [{ id: "own", label: data.totals.own?.name ?? "", tone: 1, values: data.own, whole: data.totals.own?.n }] };
-    case "events": return { kind: "count", series: [{ id: "events", label: "Events", tone: 1, values: data.events, whole: data.totals.events ?? 0 }] };
-    case "customers": return { combine: "max", series: [{ id: "customers", label: "Customers", tone: 1, values: data.customers, fill: true }], format: (value) => count(value, "short") };
+    case "jobs": return { combine: "sum", series: [{ id: "finished", label: "Finished", told: true, tone: 1, whole: data.totals.finished, values: data.jobs.finished, fill: true }, { id: "failed", label: "Failed tries", tone: "bad", whole: data.totals.failedJobs, values: data.jobs.failed }] };
+    case "own": return data.reads ? { series: [{ id: "own", label: data.totals.own?.name ?? "", told: true, tone: 1, values: data.own, fill: true, whole: data.totals.own?.n }], format: (value) => figure(value, "", "short") } : { kind: "count", series: [{ id: "own", label: data.totals.own?.name ?? "", told: true, tone: 1, values: data.own, whole: data.totals.own?.n }] };
+    case "events": return { kind: "count", series: [{ id: "events", label: "Events", told: true, tone: 1, values: data.events, whole: data.totals.events ?? 0 }] };
+    case "customers": return { combine: "max", series: [{ id: "customers", label: "Customers", told: true, tone: 1, values: data.customers, fill: true }], format: (value) => count(value, "short") };
   }
 }
 
@@ -95,7 +95,7 @@ export function HomeChart({ data, shown, route, of, chip, release, against, onAg
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
   const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? <Past>{`vs ${DAY_NAMES[against].toLowerCase()}`}</Past> : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
-    <Block kind={KINDS[shown]} title={title || <Hole w={120} />} tag={chip || (release && <span className={css.release}><PixelIcon kind="release" plain /><Read as="release">{shortRelease(release.version)}</Read><time>{moment(release.at, "short")}</time></span>)} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
+    <Block kind={KINDS[shown]} title={title || <Hole w={120} />} tag={chip || (shown === "requests" && release && <span className={css.release}><PixelIcon kind="release" plain /><Read as="release">{shortRelease(release.version)}</Read><time>{moment(release.at, "short")}</time></span>)} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
       <Answer of={of} waiting={<><Measure main /><Chart waiting title={title} height={HEIGHT} {...named(shown)} /></>}>
         {() => data && <><Whole of={route ? readRoute(route, shown) : read(data, shown)} /><Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={HEIGHT} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
       </Answer>
@@ -105,5 +105,5 @@ export function HomeChart({ data, shown, route, of, chip, release, against, onAg
 const Whole = ({ of: { value, unit, note } }: { of: Reading & Pick<Figure, "note"> }) => <Measure main value={value} unit={unit} label={note} />;
 const named = (id: Shown) => { const { kind, series } = drawing(EMPTY, id, null); return { kind, series }; };
 
-/** Runs, on their own: work goes on or not, whatever the big chart shows. */
-export const JobsChart = ({ data }: { data: FiguresData | undefined }) => (data ? <Chart title="Jobs finished" start={data.start} step={data.step} height={200} {...drawing(data, "jobs", null)} /> : <Chart waiting title="Jobs finished" height={200} {...named("jobs")} />);
+/** Runs, on their own: work goes on or not, whatever the big chart shows. No figure stands over it, so its legend says both. */
+export const JobsChart = ({ data }: { data: FiguresData | undefined }) => (data ? <Chart title="Jobs finished" start={data.start} step={data.step} height={200} {...drawing(data, "jobs", null)} series={drawing(data, "jobs", null).series.map((one) => ({ ...one, told: false }))} /> : <Chart waiting title="Jobs finished" height={200} {...named("jobs")} />);
