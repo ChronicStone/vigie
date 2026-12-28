@@ -69,7 +69,7 @@ const readAt = (start: number, step: number, values: readonly (number | null)[],
 /** What there was in each minute, whatever the length of a step. */
 const aMinute = (values: readonly (number | null)[], step: number) => values.map((value) => value && value / (step / 60_000));
 
-const versionOf = ({ version }: ServicePage): Figure[] => (version ? [{ id: "release", label: "Release", value: shortRelease(version) }] : []);
+const versionOf = ({ version }: ServicePage): Figure[] => (version ? [{ id: "release", label: "Release", value: shortRelease(version), as: "release" }] : []);
 /** With nothing in the period, the release it runs is still known. */
 const stillOf = (known: ServicePage): (Figure | FigureToCome)[] => [{ id: "work", label: DOES[known.work] }, ...(known.work === "events" ? [] : [{ id: "failed", label: "Failed" }, { id: "p95", label: "p95" }]), ...versionOf(known)];
 function figuresOf(one: ServicePage, period: readonly [number, number]): Figure[] {
