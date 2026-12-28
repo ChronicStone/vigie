@@ -1,4 +1,6 @@
 .place { container-type: inline-size; min-width: 0; }
+/* Under figures of the same block. */
+:not(header) + .place { border-top: 1px solid var(--k-line); }
 .reached { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; margin: 0; padding: 0; background: var(--k-line); list-style: none; }
 .reached > li { display: grid; min-width: 0; background: var(--k-ground); }
 .step { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; width: 100%; min-width: 0; padding: 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
@@ -8,8 +10,8 @@
 .step em[data-bad] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
 
 .drawing { position: relative; grid-column: 1 / -1; align-self: end; height: var(--tall); margin-top: 12px; overflow: hidden; }
-/* Drawn as a curve is: a soft fill under a bright line, so that the figure leads. */
-.drawing i { position: absolute; inset: auto 0 0; height: var(--came); background: var(--soft); box-shadow: inset 0 2px var(--c); }
+/* Drawn as a curve is: dots on a soft fill, under a bright line. */
+.drawing i { position: absolute; inset: auto 0 0; height: var(--came); background: conic-gradient(at 3px 3px, transparent 75%, var(--dots) 0) 1px 100% / 5px 5px var(--soft); box-shadow: inset 0 2px var(--c); }
 /* Those who are there stand on those who are through. */
 .drawing i[data-there] { bottom: var(--came); height: var(--there); }
 .drawing i[data-there]:not([data-bad]) { background: var(--k-hover); box-shadow: inset 0 2px var(--k-blue-dim); }
