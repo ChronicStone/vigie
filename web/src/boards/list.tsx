@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Glance, Glimpse, Listed } from "@server/api/boards.ts";
 import type { Meaning } from "@server/boards/draw.ts";
 import type { PeriodJson } from "../../../sdk/json/index.ts";
 import { boardGlanceFn, boardListFn, saveBoardFn } from "@web/fns/boards.ts";
 import { useAct, useFn, useScoped } from "@web/lib/api.ts";
-import { Answer, Block, Button, columnsOf, Dialog, Empty, Field, Hole, Measure, Meter, Named, Read, Segmented, Sheet, Sketch, type SketchAxis, type SketchOf, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Dialog, Empty, Field, Hole, Measure, Meter, Read, Segmented, Sheet, Sketch, type SketchAxis, type SketchOf, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { saidOf } from "../question/drawn.tsx";
 import { tickerOf } from "../question/figures.ts";
 import { BarTools } from "../shell/bar.tsx";
@@ -12,13 +12,16 @@ import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
 import { Import } from "./elsewhere.tsx";
 import { kindOf } from "./kind.ts";
-import { afterOf } from "./said.ts";
+import { afterOf } from "./after.ts";
 import css from "./list.module.css";
+
+/** The other way to see them, whose table is not loaded for the tiles. */
+const Rows = lazy(() => import("./rows.tsx"));
 
 /** Where one is made. A draft is on screen too: only its author sees it. */
 export type Made = "code" | "custom" | "vigie";
-const madeIn = ({ made }: Pick<Listed, "made">): Made => (made === "code" || made === "vigie" ? made : "custom");
-const MADE = { code: "In code", custom: "Custom", vigie: "Vigie" } as const satisfies Record<Made, string>;
+export const madeIn = ({ made }: Pick<Listed, "made">): Made => (made === "code" || made === "vigie" ? made : "custom");
+export const MADE = { code: "In code", custom: "Custom", vigie: "Vigie" } as const satisfies Record<Made, string>;
 const LONG: Record<PeriodJson, string> = { "15m": "15 min", "1h": "1 h", "6h": "6 h", "24h": "24 h", "7d": "7 days", "30d": "30 days" };
 const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 /** Its name, or the name of one of its charts. */
@@ -70,7 +73,7 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
           <Segmented label="Shown as" options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} value={as ?? "grid"} onChange={(next) => set({ as: next === "list" ? next : undefined })} />
         </>}
       >
-        {isList && <Rows of={list} rows={shown} empty={list.data?.length ? <Unmatched text={q || undefined} onClear={all} /> : <Empty kind="boards">No dashboard yet</Empty>} />}
+        {isList && <Suspense fallback={null}><Rows of={list} rows={shown} empty={list.data?.length ? <Unmatched text={q || undefined} onClear={all} /> : <Empty kind="boards">No dashboard yet</Empty>} /></Suspense>}
       </Block>
       {!isList && (
         <Answer of={list} waiting={<ToCome all={plan} />}>
@@ -84,18 +87,6 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
       {making && <NewBoard onClose={() => setMaking(false)} />}
     </>
   );
-}
-
-const column = columnsOf<Listed>();
-const COLUMNS = [
-  column.accessor("title", { header: "Name", cell: ({ row: { original: { title, main } } }) => <Named kind={main ? kindOf(main) : "boards"}><>{title}</></Named> }),
-  column.accessor((one) => MADE[madeIn(one)], { id: "made", header: "Made", meta: { width: "112px" } }),
-  column.accessor(({ by }) => by ?? "", { id: "by", header: "By", meta: { width: "200px", phone: false } }),
-  column.accessor(({ charts }) => charts.length, { id: "charts", header: "Charts", meta: { width: "96px", align: "end" } }),
-];
-function Rows({ of, rows, empty }: { of: Parameters<typeof Answer>[0]["of"]; rows: Listed[] | undefined; empty: React.ReactNode }) {
-  const go = useGo();
-  return <Table of={of} label="Dashboards" columns={COLUMNS} rows={rows} rowId={({ to }) => to} onOpen={go} empty={empty} />;
 }
 
 function Board({ of }: { of: Listed & { large?: true } }) {

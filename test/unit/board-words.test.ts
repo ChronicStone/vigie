@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { afterOf } from "../../web/src/boards/said.ts";
+import { afterOf } from "../../web/src/boards/after.ts";
 
 test("the name of a figure follows it: lower case, and one or many as it is", () => {
   expect(afterOf("Error", 12, { kind: "number" })).toBe("errors");
