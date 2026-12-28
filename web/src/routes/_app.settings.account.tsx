@@ -34,7 +34,7 @@ function AccountPage() {
   // The frame of the page knows this name before the page does.
   const name = useShellData().data?.me.name;
   const page = (you?: You) => (
-    <Cards>
+    <Cards grows>
       {plan.signedIn ? <><Who you={you} name={you?.name ?? name} /><WayIn you={you} plan={plan} refetch={() => void asked.refetch()} /><SignedIn sessions={you?.sessions} plan={plan} /><Agents agents={you?.agents} plan={plan} /></> : <Head face name={you?.name ?? name} under="On this machine" />}
       <CardPart title="Look"><Card><Value name="Theme"><Theme /></Value></Card></CardPart>
     </Cards>

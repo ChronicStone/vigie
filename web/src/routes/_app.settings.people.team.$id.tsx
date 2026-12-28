@@ -43,7 +43,7 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
     { head: "More", isBare: true, width: "76px", align: "end", cell: ({ id: person, name }) => <Dots label={`More about ${name}`}><MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem></Dots>, waits: <Hole w={16} /> },
   ];
   return (
-    <Cards>
+    <Cards grows>
       <PageName>{team?.name}</PageName>
       <Head name={team?.name} under={team ? `Team, ${counted(team.people.length, "person", "people")}` : <Hole w={96} />}><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></Head>
       <AccessCard to={{ team: id }} held={team?.access} data={data} />

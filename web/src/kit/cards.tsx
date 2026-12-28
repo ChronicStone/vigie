@@ -1,6 +1,6 @@
 import { useRender } from "@base-ui/react/use-render";
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
+import { Hole, keepTime, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import css from "./cards.module.css";
 import { nameIn } from "./ident.tsx";
@@ -18,7 +18,7 @@ const said = (shown: ReactNode) => (typeof shown === "string" && isAmount(shown)
  */
 export function Cards({ grows = false, children }: { grows?: boolean; children: ReactNode }) {
   const node = useRef<HTMLDivElement>(null);
-  const what = onPage("sections");
+  const what = `sections ${typeof location === "undefined" ? "" : location.pathname}`;
   const isNew = grows && !lastTime<boolean>(what);
   useEffect(() => { if (grows && !node.current!.querySelector("[data-wait]")) keepTime(what, true); });
   return <div ref={node} className={css.sections} data-new={isNew || undefined}>{children}</div>;

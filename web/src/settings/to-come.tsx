@@ -13,5 +13,8 @@ export const CardToCome = (rows: Rows) => (rows.n ? <Card><ToCome {...rows} /></
 /** A choice that has not come: words, and a caret after them. */
 export const Chosen = ({ w }: { w: number }) => <span className={form.chosen}><Hole w={w} /></span>;
 
+/** Whether there is anything at all has not come either. It takes no room, and `Cards grows` waits for it. */
+export const UNSAID = <i hidden data-wait="" />;
+
 /** For a row whose name is ours, not the answer's: it is read already, and opens nothing yet. */
 export const STILL = <div data-wait="" aria-hidden="true" />;

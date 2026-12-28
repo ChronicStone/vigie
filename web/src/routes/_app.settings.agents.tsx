@@ -13,7 +13,7 @@ import { AgentDialog, ConnectAgent, mayOf, nameOf, wishOf } from "../settings/ag
 import form from "../settings/form.module.css";
 import { useStarted, startedRow } from "../settings/started.tsx";
 import { isSoon, left } from "../settings/words.ts";
-import { CardToCome } from "../settings/to-come.tsx";
+import { CardToCome, UNSAID } from "../settings/to-come.tsx";
 
 const search = z.object({
   /** The agent that is open. */
@@ -46,7 +46,7 @@ function Page({ data }: { data: Agents | undefined }) {
     { head: "Ends", width: "96px", cell: ({ expires }) => <span className={isSoon(expires) ? form.late : undefined}>{`${left(expires)} left`}</span> },
   ];
   return (
-    <Cards>
+    <Cards grows>
       <Waiting projects={projects} />
       <CardPart title="Agents" act={plan.canConnect && <Button kind="act" onClick={() => step({ connect: true })}>Connect an agent</Button>}>
         {(agents ?? plan).length ? <Rows label="Connected agents" columns={columns} rows={agents} waiting={plan.length} rowId={({ id }) => id} open={({ id }) => () => step({ agent: id })} /> : <Nothing>{!agents ? <Hole w={152} /> : canConnect ? "No agent is connected" : why}</Nothing>}
@@ -68,9 +68,9 @@ function Started() {
 
 /** What this person's own agents want to change, and may not without a yes. */
 function Waiting({ projects }: { projects: readonly Project[] }) {
-  const { data } = useFn(approvalsWaitingFn, undefined as never, { refetchInterval: 5_000 });
+  const { data, isPending } = useFn(approvalsWaitingFn, undefined as never, { refetchInterval: 5_000 });
   const { n } = usePlan("agents that ask", data && { n: data.length }, { n: 0 });
-  if (!n) return null;
+  if (!n) return isPending ? UNSAID : null;
   const columns: Column<Approval>[] = [
     { head: "Wants to", width: "minmax(0, 2fr)", slim: "minmax(0, 1fr)", cell: (one) => <Face name={nameOf({ client: { id: "", ...one.agent } })} under={wishOf(one)} asks />, waits: <Face name={undefined} under={<Hole w={168} />} asks /> },
     { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ place }) => labelOf(projects, place.project, place.environment) },

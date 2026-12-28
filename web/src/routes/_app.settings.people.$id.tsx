@@ -44,7 +44,7 @@ function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data:
   const isMe = useShellData().data?.me.id === id;
   const { teams } = usePlan("teams of a person", data && { teams: data.teams.length > 0 }, { teams: false });
   return (
-    <Cards>
+    <Cards grows>
       <PageName>{person?.name}</PageName>
       <Head face name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />}>
         {!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>}

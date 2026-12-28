@@ -12,7 +12,7 @@ import { ChannelDialog, kindOf, markOf, NewChannel } from "../settings/channel-d
 import { UNREADABLE } from "../settings/company.ts";
 import form from "../settings/form.module.css";
 import { startedRow, useStarted } from "../settings/started.tsx";
-import { CardToCome, ToCome } from "../settings/to-come.tsx";
+import { CardToCome, ToCome, UNSAID } from "../settings/to-come.tsx";
 
 export const Route = createFileRoute("/_app/settings/channels")({ component: ChannelsPage });
 
@@ -38,14 +38,14 @@ function Page({ data }: { data: Channels | undefined }) {
   /** The id of the one that is open. "" is a new one: no channel has it. */
   const [open, setOpen] = useState<string | null>(null);
   // An agent that Vigie starts is told like any other channel. Its rules are in Triggers, not in the table below.
-  const { isMine, started = isMine ? undefined : [] } = useStarted();
+  const { started, isComing } = useStarted();
   const plan = usePlan("channels", data && { channels: data.channels.length, alerts: data.alerts.length }, { channels: 1, alerts: 4 });
   const more = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 }).n;
-  const bots = started ? started.map(startedRow) : <ToCome n={more} side={40} state={64} />;
+  const bots = started ? started.map(startedRow) : more ? <ToCome n={more} side={40} state={64} /> : isComing && UNSAID;
   const channel = channels?.find(({ id }) => id === open);
   const add = () => setOpen("");
   return (
-    <Cards>
+    <Cards grows>
       <CardPart title="Channels" act={<Button kind="act" onClick={add}>Add a channel</Button>}>
         {!channels ? <CardToCome n={plan.channels + more} side={40} state={88} /> : channels.length + more ? <Card>{channels.map((one) => <Opens key={one.id} mark={markOf(one)} name={one.name} side={kindOf(one)} {...stateOf(one, canMail)} onOpen={() => setOpen(one.id)} />)}{bots}</Card> : <Nothing>Alerts go nowhere yet</Nothing>}
       </CardPart>

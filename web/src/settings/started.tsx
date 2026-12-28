@@ -8,8 +8,9 @@ import { counted } from "./words.ts";
 
 /** The agents that Vigie starts by itself, for whoever runs the project. Nothing of it for anyone else. */
 export function useStarted() {
-  const isMine = useShellData().data?.me.may.includes("project:manage") ?? false;
-  return { isMine, started: useFn(startedAgentsFn, undefined as never, { enabled: isMine }).data };
+  const isMine = useShellData().data?.me.may.includes("project:manage");
+  const { data, isPending } = useFn(startedAgentsFn, undefined as never, { enabled: isMine === true });
+  return { isMine, started: isMine === false ? [] : data, isComing: isMine !== false && isPending };
 }
 
 type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];

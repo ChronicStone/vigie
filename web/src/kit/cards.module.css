@@ -1,5 +1,6 @@
 .sections { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; width: 100%; max-width: var(--k-settings); min-width: 0; }
-.sections[data-new] > :has([data-wait]) ~ * { visibility: hidden; }
+/* The name at the top has one height, known or not. */
+.sections[data-new] > :is([data-wait], :has([data-wait])):not(header) ~ * { visibility: hidden; }
 /* What did not come is said over all of it. */
 :global([data-piece="band"]):has(~ .sections) { max-width: var(--k-settings); margin-bottom: 16px; }
 .section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
