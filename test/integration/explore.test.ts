@@ -88,6 +88,15 @@ describe.skipIf(!CH)("Explore", () => {
     expect(splitsOf(heard, "metric:queue.waiting")).toEqual(["@queue", "service"]);
   });
 
+  test("a metric that sent nothing in the period does not take the others with it", async () => {
+    const before = { ...hours, from: hours.from - 24 * HOUR, to: hours.to - 24 * HOUR };
+    const keysOf = async (keys?: string[]) => (await as(() => metricsHere({ ...before, keys }, by))).metrics.map(({ key }) => key);
+    expect(await keysOf()).toContain("all:requests");
+    expect(await keysOf()).not.toContain("metric:queue.waiting");
+    // What a chart shows already keeps its name.
+    expect(await keysOf(["metric:queue.waiting"])).toContain("metric:queue.waiting");
+  });
+
   test("a question is asked whole, by the keys of the catalog, and a name of before is the same question", async () => {
     const whole: AskJson = { from: "all:requests", measure: { p95: "duration" }, where: [{ method: "POST", route: "/checkout" }], by: ["status"] };
     const [asked, named] = await as(() => Promise.all([explore({ ...hours, ask: whole }, by), explore({ ...hours, show: "requests.p95", only: { route: "POST /checkout" }, by: "status" }, by)]));

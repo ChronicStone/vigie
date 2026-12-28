@@ -13,8 +13,8 @@ export const sentAs = (key: string) => (/^(?!all:|made:)[a-z]+:/.test(key) ? key
 
 /** Everything that can be shown, as the catalog has it. `keys`: what is shown already, whatever else there is. */
 export function useMetrics(around: Around, keys: readonly string[] = []) {
-  const { data, isPlaceholderData } = useFn(metricsFn, { ...around, ...(keys.length && { keys: [...keys] }) }, { staleTime: 60_000, refetchInterval: false, moves: ["keys"] });
-  return { metrics: data?.metrics, more: data?.more ?? false, /** Those of what was shown before: one that has just been asked for may not be among them. */ isOlder: isPlaceholderData };
+  const { data, isPlaceholderData, error, refetch } = useFn(metricsFn, { ...around, ...(keys.length && { keys: [...keys] }) }, { staleTime: 60_000, refetchInterval: false, moves: ["keys"] });
+  return { metrics: data?.metrics, more: data?.more ?? false, /** Those of what was shown before: one that has just been asked for may not be among them. */ isOlder: isPlaceholderData, /** It did not come, and nothing can be asked without it. */ missing: data === undefined && error ? { error, refetch } : undefined };
 }
 const NONE: readonly Metric[] = [];
 /** One way to measure one metric, in a list of them all. How many is said where the name alone already stands for its money. */

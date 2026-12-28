@@ -23,7 +23,7 @@ export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearc
   const around = { env, from, to };
   // One that was found by typing stays, though the list does not have it.
   const [met, setMet] = useState<readonly Metric[]>([]);
-  const { metrics: listed, more, isOlder } = useMetrics(around, written ? [written.from] : NONE);
+  const { metrics: listed, more, isOlder, missing } = useMetrics(around, written ? [written.from] : NONE);
   const metrics = useMemo(() => (listed && met.length ? [...new Map([...listed, ...met].map((one) => [one.key, one])).values()] : listed), [listed, met]);
   const given = useMemo(() => written ?? (show === undefined && metrics ? firstOf(metrics) : undefined), [written, show, metrics]);
   const answer = useScoped(exploreFn, { ...(given ? { ask: given } : { show: show ?? "", only, by }), against: vs, top }, { enabled: given !== undefined || show !== undefined, moves: ["ask", "show", "by", "only", "top", "against"], ...options });
@@ -36,7 +36,7 @@ export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearc
   const gone = !ask && answer.error && show ? show.replace(/^[a-z]+:/, "") : undefined;
   const isKnown = gone !== undefined || ask !== undefined && metrics !== undefined && (choice !== null || !isOlder);
   const drawn = useMemo(() => data && metrics && saidOf(data, metrics), [data, metrics]);
-  return { around, metrics, more, meet: (metric: Metric) => setMet((now) => [...now, metric]), ask, choice, gone, isKnown, answer: { ...answer, data: drawn }, data: drawn };
+  return { around, metrics, more, meet: (metric: Metric) => setMet((now) => [...now, metric]), ask, choice, gone, isKnown, answer: { ...answer, ...missing, data: drawn }, data: drawn };
 }
 
 export type Said = Explored & { /** With what it is narrowed to and split by: what it is called once it is kept. */ name: string };
