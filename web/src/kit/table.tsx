@@ -2,7 +2,9 @@ import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
+import { Bars } from "./bars.tsx";
 import { Line } from "./ident.tsx";
+import { OneLine } from "./lines.tsx";
 import { GroupBand, type GroupHead } from "./group.tsx";
 import { Icon } from "./icon.tsx";
 import { Hidden } from "./kit.tsx";
@@ -26,7 +28,7 @@ type Layout = {
   /** Read after the others: its words are grey, until its row is the one you are on. */
   quiet?: boolean;
   /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
-  waits?: "name" | "pair" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
+  waits?: "name" | "pair" | "drawn" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
 };
 const features = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), columnMeta: metaHelper<Layout>() });
 type Features = typeof features;
@@ -42,7 +44,7 @@ function heightOf(token: string) {
   const kit = document.querySelector("[data-kit]");
   return kit ? Number.parseFloat(getComputedStyle(kit).getPropertyValue(token)) : 0;
 }
-const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), head: () => heightOf("--k-row-head") };
+const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), drawn: () => heightOf("--k-row-drawn"), head: () => heightOf("--k-row-head") };
 
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
@@ -85,8 +87,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   most?: number;
   /** Rows of 44 px, when they hold a drawing. */
   tall?: boolean;
-  /** Its first cell says two things of each row, one under the other. */
-  pair?: boolean;
+  /** Its first cell says two things of each row, one under the other. `drawn`: a line of words over a drawing, `<OneLine>`. */
+  pair?: boolean | "drawn";
   /** Rows of one line and 24 px, in mono, without rules between them: logs. A wrong one has a mark on its edge, and no ground. */
   dense?: boolean;
   /** What a row holds: a press unfolds it in place, another folds it, and several can be open. It is drawn once it is open and in sight. */
@@ -200,7 +202,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? heights.line : two || (pair && !tall) ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
@@ -445,6 +447,7 @@ function Loading({ lines, groups = [], columns, tracks }: { lines: number; /** W
 /** `n` only makes two rows differ, the same way every time. */
 function placeOf(waits: NonNullable<Layout["waits"]>, n: number) {
   if (waits === "nothing") return null;
+  if (waits === "drawn") return <OneLine name={<Hole w={90 + (n % 60)} />} count={<Hole w={36} />} figure={<Hole w={44} />}><Bars waiting /></OneLine>;
   if (waits === "pair") return <span className={css.pair}><Hole w={150 + (n % 90)} /><Hole w={90 + (n % 60)} /></span>;
   if (waits === "bar") return <Hole w="100%" as="bar" />;
   if (waits === "figure") return <Hole w={40} />;

@@ -39,6 +39,11 @@ export const TwoLines = ({ name, figure, under, aside, bad }: { name: ReactNode;
   <span className={css.two} data-bad={bad || undefined}><span>{name}{figure && <b>{figure}</b>}</span><span>{under}{aside}</span></span>
 );
 
+/** One thing of a narrow list over a drawing as wide as the list, `<Bars>`: its name, what is said of it, how many, and the figure they are compared by. */
+export const OneLine = ({ name, note, bad, count, figure, children }: { name: ReactNode; note?: ReactNode; /** What is said of it is wrong now. */ bad?: boolean; count?: ReactNode; figure?: ReactNode; children: ReactNode }) => (
+  <span className={css.drawn} data-bad={bad || undefined}><span><span>{name}</span>{note && <small>{note}</small>}<i>{count}</i><b>{figure}</b></span>{children}</span>
+);
+
 export type LineProps = {
   name: ReactNode;
   /** After it, quiet. Where the line is narrow it goes under the name. */

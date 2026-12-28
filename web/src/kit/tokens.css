@@ -183,6 +183,8 @@
   --k-row-line: 24px;
   /* A row of two lines. */
   --k-row-two: 56px;
+  /* A line of words over a drawing as wide as the row. */
+  --k-row-drawn: 78px;
   --k-row-nav: 30px;
   --k-row-item: 32px;
   --k-control: 32px;
