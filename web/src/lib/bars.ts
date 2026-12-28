@@ -1,3 +1,5 @@
+import { length } from "./say.ts";
+
 /** As many bars as a narrow column has room for. */
 const BARS = 40;
 /** How many lengths of time one bar stands for, when there are at most so many. */
@@ -18,15 +20,19 @@ export function topOf(values: readonly (number | null)[]): number | undefined {
   return TOPS.map((top) => top * power).find((top) => top >= most * 3);
 }
 
-const UNITS = [[1, 999.5], [1_000, 59_950], [60_000, 3_600_000], [3_600_000, Infinity]] as const;
-/** The round figures of a scale of time, in the unit the whole is said in: 0, 100, 200 for 485 ms, and 0, 10, 20 for 33.6 s. Six at most. */
+const UNITS = [[1, 999.5, "ms"], [1_000, 59_950, "s"], [60_000, Infinity, "min"]] as const;
+/** The round figures of a scale of time: 0, 100 ms, 200 for 485 ms, and 0, 10 s, 20 for 33.6 s. The first one says the unit. Hours are cut on the clock: 0, 30 min, 1 h. Six at most. */
 export function roundTimes(whole: number): { at: number; says: string }[] {
   if (!(whole > 0)) return [{ at: 0, says: "0" }];
-  const [unit] = UNITS.find(([, under]) => whole < under)!;
+  if (whole >= HOUR) {
+    const step = LENGTHS.find((one) => one >= whole / 5) ?? Math.ceil(whole / 5 / (24 * HOUR)) * 24 * HOUR;
+    return Array.from({ length: Math.floor(whole / step) + 1 }, (_, i) => ({ at: i * step, says: i ? length(i * step) : "0" }));
+  }
+  const [unit, , name] = UNITS.find(([, under]) => whole < under)!;
   const least = whole / unit / 5;
   const ten = 10 ** Math.floor(Math.log10(least));
   const step = [1, 2, 5, 10].map((one) => one * ten).find((one) => one >= least * 0.999)!;
-  return Array.from({ length: Math.floor(whole / unit / step + 1e-9) + 1 }, (_, i) => ({ at: i * step * unit, says: `${Number((i * step).toPrecision(6))}` }));
+  return Array.from({ length: Math.floor(whole / unit / step + 1e-9) + 1 }, (_, i) => ({ at: i * step * unit, says: `${Number((i * step).toPrecision(6))}${i === 1 ? ` ${name}` : ""}` }));
 }
 
 const [MINUTE, HOUR] = [60_000, 3_600_000];

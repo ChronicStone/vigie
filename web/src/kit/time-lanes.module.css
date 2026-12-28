@@ -1,7 +1,8 @@
 /* The names, one scale, and how long it all took. */
 .lanes { --names: clamp(172px, 26cqi, 236px); container-type: inline-size; min-width: 0; }
-.head, .lane { display: grid; grid-template-columns: var(--names) minmax(0, 1fr) 90px; align-items: center; }
+.head, .lane { display: grid; grid-template-columns: var(--names) minmax(0, 1fr) 100px; align-items: center; }
 .head { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); }
+:not(header) + .lanes { border-top: 1px solid var(--k-line); }
 .about { display: flex; gap: var(--k-gap); min-width: 0; padding-left: var(--k-edge); overflow: hidden; color: var(--k-text); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .about small { color: var(--k-muted); font-size: inherit; }
 .scale { position: relative; height: var(--k-lead); color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; line-height: var(--k-lead); }
