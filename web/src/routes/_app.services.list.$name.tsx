@@ -94,7 +94,10 @@ function Service({ name }: { name: string }) {
   const kept = usePlan("service", asked.data && planOf(asked.data, [from, to]), FIRST);
   const file = (one?: ServicePage, known?: ServicePage) => {
     // With nothing in the period, what stands is what is known of it.
-    const plan = known && !one ? planOf(known, [from, to]) : kept;
+    const isStill = known !== undefined && !one;
+    const plan = isStill ? planOf(known, [from, to]) : kept;
+    // What its machines said of themselves is of the period: with nothing in it, there is nothing to say.
+    const gauges = isStill ? [] : plan.gauges;
     const lost = lostOf(one?.fault);
     const events: ChartEvent[] = [...(one?.releases.inPeriod.map(({ at, version }) => ({ at, label: shortRelease(version) })) ?? []), ...(lost && lost.since >= from ? [{ at: lost.since, label: `${lost.machine} stops`, tone: "bad" as const }] : [])];
     const isBeside = plan.busy || plan.waits || plan.releases;
@@ -107,14 +110,14 @@ function Service({ name }: { name: string }) {
           <Sheet fills>
             <Parts span={isBeside ? 8 : 12}>
               {plan.drawn === 0 && <Block kind="chart" title={known ? DOES[known.work] : plan.figures[0]?.label ?? DOES.events} fills={!plan.said}><Did name="All of it" page={one} height={plan.said ? 200 : 320} /></Block>}
-              {plan.said && <Machines machines={one?.machines} does={new Map(one && [[name, one.work]])} said={plan.said} drawn={plan.drawn > 0 ? <EachMachine page={one} many={plan.drawn} /> : undefined} />}
-              {plan.gauges.length > 0 && <Cards page={one} plan={plan.gauges.slice(0, CARDS)} />}
+              {plan.said && <Machines machines={known?.machines} does={new Map(known && [[name, known.work]])} said={plan.said} drawn={plan.drawn > 0 ? <EachMachine page={known} many={plan.drawn} isStill={isStill} /> : undefined} />}
+              {gauges.length > 0 && <Cards page={one} plan={gauges.slice(0, CARDS)} />}
             </Parts>
-            {isBeside && <Parts span={4}><Around name={name} page={known} plan={plan} over={known && !one ? "30 days" : undefined} /></Parts>}
+            {isBeside && <Parts span={4}><Around name={name} page={known} plan={plan} over={isStill ? "30 days" : undefined} /></Parts>}
           </Sheet>
-          {(plan.gauges.length > 0 || plan.code) && <Sheet>
-            {plan.gauges.length > 0 && <Runtime span={plan.code ? 8 : 12} page={one} plan={plan.gauges} asked={gauge} onGauge={(next) => step({ gauge: next === plan.gauges[0]?.id ? undefined : next })} />}
-            {plan.code && <Written name={name} page={known} span={plan.gauges.length > 0 ? 4 : 12} />}
+          {(gauges.length > 0 || plan.code) && <Sheet>
+            {gauges.length > 0 && <Runtime span={plan.code ? 8 : 12} page={one} plan={gauges} asked={gauge} onGauge={(next) => step({ gauge: next === gauges[0]?.id ? undefined : next })} />}
+            {plan.code && <Written name={name} page={known} span={gauges.length > 0 ? 4 : 12} />}
           </Sheet>}
         </>}
       </ChartGroup>
@@ -148,14 +151,15 @@ function Did({ name, page, height }: { name: string; page: ServicePage | undefin
   return page ? <Chart quiet title={name} start={page.start} step={page.step} height={height} format={rate} series={[{ id: "work", label: DOES[page.work], tone: 1, values: aMinute(page.series.work, page.step), fill: true }]} /> : <Chart waiting quiet title={name} height={height} />;
 }
 const ONE: Record<Work, string> = { calls: "requests", jobs: "jobs", events: "events" };
-/** Each machine and what it did, on one scale for all of them. */
-function EachMachine({ page, many }: { page: ServicePage | undefined; many: number }) {
+/** Each machine and what it did, on one scale for all of them. `isStill`: none did anything in the period, so each says when it was last seen, over an empty axis. */
+function EachMachine({ page, many, isStill }: { page: ServicePage | undefined; many: number; isStill: boolean }) {
   const height = TALL[many as 1 | 2 | 3];
   if (!page) return <Lines label="Its machines">{Array.from({ length: many }, (_, nth) => <Line key={nth} nth={nth} name={<Hole w={112} />} figure={<Hole w={64} />} under={<Chart waiting quiet title={`Machine ${nth + 1}`} height={height} />} />)}</Lines>;
   const { name, work, start, step } = page;
+  const does = new Map([[name, work]]);
+  if (isStill) return <Lines label="Its machines">{thereOf(page).map((one, nth) => <Line key={one.name} nth={nth} to={pageOf(one, does)} name={<Named kind={kindOf(work)}>{machineOf(one)}</Named>} note={`last seen ${when(one.last)}`} under={<Chart waiting quiet title={machineOf(one)} height={height} />} />)}</Lines>;
   const drawn = thereOf(page).map((one) => ({ one, values: aMinute(one.series, step) }));
   const max = cleanTop(Math.max(0, ...drawn.flatMap(({ values }) => values.map((value) => value ?? 0))));
-  const does = new Map([[name, work]]);
   return (
     <Lines label="Its machines">
       {drawn.map(({ one, values }, nth) => (

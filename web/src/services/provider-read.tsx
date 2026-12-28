@@ -35,7 +35,8 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
   const kept = usePlan("provider", asked.data && planOf(asked.data), FIRST);
   const file = (one?: ProviderPage, known?: ProviderPage) => {
     // With nothing in the period, what stands is what is known of it.
-    const plan = known && !one ? planOf(known) : kept;
+    const isStill = known !== undefined && !one;
+    const plan = isStill ? planOf(known) : kept;
     const waits = !known;
     const { failed, held } = one ? { failed: one.failed > 0, held: one.waiting.length > 0 } : plan;
     return (
@@ -44,16 +45,16 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
           actions={known ? known.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: known.last.trace })} />}>Open last failure</ButtonLink> : plan.failed && <Hole w={132} as="control" />}
           facts={<Asked of={one} />}>{known ? known.name !== known.host && known.host : plan.host && <Hole w={120} />}</ObjectHeader>
         <Sheet>
-          <Block span={7} kind="traces" title={failed ? "Failed calls" : "Latest calls"}><First calls={one?.first} /></Block>
-          <Parts span={5}>
-            <Block kind="message" title="Answers"><Answers codes={one?.codes} waiting={plan.answers} /></Block>
-            {held ? <WaitingFor queues={one?.waiting} /> : <CalledBy of={known?.callers} over={known && !one ? "30 days" : undefined} />}
+          {!isStill && <Block span={7} kind="traces" title={failed ? "Failed calls" : "Latest calls"}><First calls={one?.first} /></Block>}
+          <Parts span={isStill ? 12 : 5}>
+            {!isStill && <Block kind="message" title="Answers"><Answers codes={one?.codes} waiting={plan.answers} /></Block>}
+            {held ? <WaitingFor queues={known?.waiting} /> : <CalledBy of={known?.callers} over={isStill ? "30 days" : undefined} />}
           </Parts>
-          <Block kind="chart" title="Call time" meta={one?.previous ? `was ${length(one.previous.p95)}` : undefined}><Took of={one} /></Block>
+          {!isStill && <Block kind="chart" title="Call time" meta={one?.previous ? `was ${length(one.previous.p95)}` : undefined}><Took of={one} /></Block>}
           <About one={known} plan={plan} />
-          <Block kind="provider" title="Calls" tabs={<Tabs label="Calls" waiting={!one} value={show ?? "slow"} onChange={(next) => step({ show: next === "slow" ? undefined : (next as ProviderSearch["show"]) })} tabs={[...(["slow", "latest", ...(failed ? ["failed" as const] : [])] as const).map((value) => ({ value, label: LISTED[value] })), { value: "kinds", label: "By kind", count: one?.kinds.length }, ...(held ? [{ value: "callers", label: "Called by", count: one?.callers.length }] : [])]} />}>
+          {!isStill && <Block kind="provider" title="Calls" tabs={<Tabs label="Calls" waiting={!one} value={show ?? "slow"} onChange={(next) => step({ show: next === "slow" ? undefined : (next as ProviderSearch["show"]) })} tabs={[...(["slow", "latest", ...(failed ? ["failed" as const] : [])] as const).map((value) => ({ value, label: LISTED[value] })), { value: "kinds", label: "By kind", count: one?.kinds.length }, ...(held ? [{ value: "callers", label: "Called by", count: one?.callers.length }] : [])]} />}>
             {show === "kinds" ? <Kinds one={one} /> : show === "callers" ? <Callers one={one} /> : <Calls one={one} list={list} />}
-          </Block>
+          </Block>}
         </Sheet>
       </ChartGroup>
     );

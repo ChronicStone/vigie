@@ -44,16 +44,16 @@ export async function providerBoard(input: ScopeInput) {
   const params = paramsOf(scope);
   const MINE = `${where(scope)} AND ${OUT}`;
   const [rows, series, minutes] = await Promise.all([
-    query<{ host: string; said: string; calls: number; failed: number; p95: number }>(`SELECT PeerHost AS host, ${NAMED} AS said, count() AS calls, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95 FROM spans WHERE ${MINE} GROUP BY host ORDER BY calls DESC LIMIT 500`, { params }),
+    query<{ host: string; said: string; calls: number; failed: number; p95: number; last: number }>(`SELECT PeerHost AS host, ${NAMED} AS said, count() AS calls, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95, ${MS("max(Timestamp)")} AS last FROM spans WHERE ${MINE} GROUP BY host ORDER BY calls DESC LIMIT 500`, { params }),
     query<{ host: string; t: number; calls: number; failed: number }>(`SELECT PeerHost AS host, ${bucketOf("Timestamp")} AS t, count() AS calls, countIf(${EXT_FAILED}) AS failed FROM spans WHERE ${MINE} GROUP BY host, t`, { params }),
     query<Minute & { host: string }>(MINUTES(), { params }),
   ]);
   const lined = linedOn(bucketTimes(scope));
   const points = Map.groupBy(series, ({ host }) => host);
   const late = Map.groupBy(minutes, ({ host }) => host);
-  const providers = rows.map(({ host, said, calls, failed, p95 }) => {
+  const providers = rows.map(({ host, said, calls, failed, p95, last }) => {
     const mine = points.get(host) ?? [];
-    return { host, name: nameOf(host, said), named: isNamed(host, said), calls, failed: failed / calls, p95, trouble: troubleOf(late.get(host) ?? [], scope.to), asked: lined(mine, (row) => row.calls, 0), refused: lined(mine, (row) => row.failed, 0) };
+    return { host, name: nameOf(host, said), named: isNamed(host, said), calls, failed: failed / calls, p95, last, trouble: troubleOf(late.get(host) ?? [], scope.to), asked: lined(mine, (row) => row.calls, 0), refused: lined(mine, (row) => row.failed, 0) };
   });
   providers.sort((a, b) => Number(Boolean(b.trouble)) - Number(Boolean(a.trouble)) || Number(b.named) - Number(a.named) || b.calls - a.calls);
   return { providers };
