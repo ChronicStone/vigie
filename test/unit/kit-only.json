@@ -22,7 +22,6 @@
  "focus": {
   "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
-  "customers/customers.module.css": 1,
   "settings/form.module.css": 3,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
@@ -68,7 +67,6 @@
  },
  "underline": {
   "ask/panel.module.css": 1,
-  "customers/customers.module.css": 1,
   "definitions/definitions.module.css": 1,
   "settings/comment.module.css": 1,
   "settings/form.module.css": 2,
@@ -147,7 +145,6 @@
  },
  "shape": {},
  "style": {
-  "customers/day.tsx": 1,
   "definitions/frame.tsx": 1,
   "routes/_app.alerts.triggers.connect.tsx": 1,
   "shell/mark.tsx": 1,
@@ -160,7 +157,6 @@
   "boards/chosen.tsx": 1,
   "boards/did.tsx": 1,
   "boards/elsewhere.tsx": 1,
-  "customers/day.tsx": 2,
   "routes/_app.alerts.triggers.connect.tsx": 1,
   "settings/audit-dialog.tsx": 1,
   "settings/marks.tsx": 1,
