@@ -1,27 +1,33 @@
 import { query } from "../lib/clickhouse.ts";
 import { ANY, mergeShapes, shapesBehind } from "../lib/pattern-merge.ts";
 import { PATTERN, placesOf } from "./log-pattern.ts";
+import { newReleases } from "./events.ts";
 import { LEVEL, listsIn, logFilter, type LogQuery } from "./logs.ts";
-import { bucketTimes, dt, scopeOf, scopeParams, where, type Scope } from "./http.ts";
+import { bucketOf, bucketTimes, dt, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 
 /** What the logs page asks: the time, the words of the search, and what was ticked beside it. */
 export type LogAsk = LogQuery;
 
-export type LogVolume = { step: number; start: number; calm: number[]; errors: number[]; lines: number; /** Nothing was ever received here. */ never: boolean };
+export type LogVolume = { step: number; start: number; /** Those that failed are in it, and those to be seen. */ all: number[]; warns: number[]; errors: number[]; /** What was put out meanwhile. */ releases: { t: number; version: string }[]; lines: number; /** Nothing was ever received here. */ never: boolean };
 const LOUD = `${LEVEL} IN ('error', 'fatal')`;
 /** How many lines at each moment, under the same filters as the lines. */
 export async function logVolume(input: LogAsk): Promise<LogVolume> {
-  const scope = scopeOf(input, 160);
+  const scope = scopeOf(input);
   const { sql, params } = logFilter(input, scope, undefined, await listsIn(input, scope));
-  const rows = await query<{ t: number; n: number; bad: number }>(`SELECT toUnixTimestamp(toStartOfInterval(Timestamp, toIntervalSecond({bucket:UInt32}))) * 1000 AS t, count() AS n, countIf(${LOUD}) AS bad FROM logs WHERE ${sql} GROUP BY t`, { params });
+  const [rows, releases] = await Promise.all([
+    query<{ t: number; n: number; warn: number; bad: number }>(`SELECT ${bucketOf("Timestamp")} AS t, count() AS n, countIf(${LEVEL} = 'warn') AS warn, countIf(${LOUD}) AS bad FROM logs WHERE ${sql} GROUP BY t`, { params }),
+    newReleases({ env: input.env, from: input.from, to: input.to, services: input.services }),
+  ]);
   const at = new Map(rows.map((row) => [row.t, row]));
   const times = bucketTimes(scope);
   const lines = rows.reduce((sum, { n }) => sum + n, 0);
   return {
     step: scope.bucket * 1000,
     start: times[0] ?? scope.from,
-    calm: times.map((t) => (at.get(t)?.n ?? 0) - (at.get(t)?.bad ?? 0)),
+    all: times.map((t) => at.get(t)?.n ?? 0),
+    warns: times.map((t) => at.get(t)?.warn ?? 0),
     errors: times.map((t) => at.get(t)?.bad ?? 0),
+    releases,
     lines,
     never: lines === 0 && (await query("SELECT 1 AS one FROM logs WHERE Environment = {env:String} LIMIT 1", { params: { env: scope.env } })).length === 0,
   };

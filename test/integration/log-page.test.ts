@@ -39,7 +39,11 @@ describe.skipIf(!CH)("the logs page", () => {
     const all = await logVolume(window);
     expect(all.lines).toBe(62);
     expect(all.errors.reduce((a, b) => a + b)).toBe(3);
-    expect(all.calm.length).toBe(all.errors.length);
+    expect(all.warns.reduce((a, b) => a + b)).toBe(1);
+    expect(all.all.reduce((a, b) => a + b)).toBe(62);
+    expect(all.step).toBe(60_000);
+    // It was there from the first line on: that is no news.
+    expect(all.releases).toEqual([]);
     const some = await logVolume({ ...window, q: "route:/v1/cart", level: "warn,error" });
     expect(some.lines).toBe((await logRows({ ...window, q: "route:/v1/cart", level: "warn,error" })).rows.length);
     expect(some).toMatchObject({ lines: 1, never: false });

@@ -173,7 +173,7 @@ export async function eventStrip(input: EventsAsk): Promise<EventStrip> {
 }
 
 /** Releases whose first event came in this period, and not with its first ones: those may have been there before. */
-async function newReleases(input: EventsAsk): Promise<{ t: number; version: string }[]> {
+export async function newReleases(input: EventsAsk): Promise<{ t: number; version: string }[]> {
   const scope = scopeOf(input);
   // Those of the services these events come from: another app's release says nothing here.
   const mine = logFilter(input, scope);
