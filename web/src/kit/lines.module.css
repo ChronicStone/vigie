@@ -40,6 +40,10 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
 .under > p { margin: 0; padding: 4px var(--k-edge) 0; }
 .under > dl { padding-block: 8px 12px; }
+/* What it did over the period, drawn to the edges: the lines share the height there is. */
+.under:has(> [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; padding: 0; background: none; }
+.lines:has(> li > .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
+.lines > li:has(> .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
 /* How much of it there is goes with its line. */
 .under:has(> [role="meter"]) { padding: 0 var(--k-edge) 12px; background: none; }
 .under > [role="meter"] { display: block; width: 100%; }
