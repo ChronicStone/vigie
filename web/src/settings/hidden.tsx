@@ -11,7 +11,7 @@ import { Facts, FormDialog, ReadDialog } from "./form.tsx";
 import css from "./privacy.module.css";
 
 type Rule = { id: string; name: string; mono: boolean; from: "always" | "here" | "code"; acts: number; without?: Rules; detail?: string };
-const FROM = { always: "Always", here: undefined, code: "In code" } as const;
+const FROM = { always: "Always", here: "Here", code: "In code" } as const;
 
 const bare = (path: string) => path.replace(/^\/+|\/+\*?$/g, "");
 /** Those Vigie always follows, those written here, and those of the app's code. */

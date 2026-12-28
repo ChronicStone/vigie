@@ -32,7 +32,7 @@
 .filled > small { color: var(--k-muted); text-align: end; }
 
 .counts { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
-.counts > li { position: relative; display: grid; grid-template-columns: minmax(0, 150fr) minmax(0, 118fr) auto; align-items: center; box-sizing: border-box; height: var(--k-row-set); padding: 0 var(--k-edge); }
+.counts > li { position: relative; display: grid; grid-template-columns: minmax(0, 150fr) minmax(0, 118fr) minmax(72px, 88fr); align-items: center; box-sizing: border-box; height: var(--k-row-set); padding: 0 var(--k-edge); }
 .counts[data-gauges] > li { grid-template-columns: minmax(0, 254fr) minmax(0, 120fr) minmax(0, 236fr) minmax(72px, 146fr); }
 .counts > li + li { border-top: 1px solid var(--k-hair); }
 .name { min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 0; outline: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
