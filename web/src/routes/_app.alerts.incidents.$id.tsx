@@ -17,7 +17,7 @@ function OneIncident() {
   const asked = useFn(incidentPageFn, { id: Number(id) }, { refetchInterval: CHECKED });
   return (
     <>
-      <PageName>{`Incident ${id}`}</PageName>
+      <PageName up={{ label: "Incidents", to: "/alerts/incidents" }}>{asked.data?.name ?? "Incident"}</PageName>
       <Answer of={asked} waiting={<Waiting />}>{(incident) => <Incident key={incident.id} incident={incident} />}</Answer>
     </>
   );
@@ -53,6 +53,7 @@ function Incident({ incident }: { incident: IncidentPage }) {
   const [writes, setWrites] = useState(false);
   const ongoing = incident.to === null;
   const { owner, page } = incident;
+  const takes = ongoing && !owner && acts.me !== undefined;
   return (
     <>
       <ObjectHeader
@@ -64,8 +65,8 @@ function Incident({ incident }: { incident: IncidentPage }) {
         menu={<MoreIncident incident={incident} acts={acts} />}
         actions={
           <>
-            {(ongoing || page.said) && <Button onClick={() => setWrites(true)}>{page.said && !page.said.over ? "Write an update" : "Write to customers"}</Button>}
-            {ongoing && !owner && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
+            {(ongoing || page.said) && <Button kind={ongoing && !takes ? "primary" : undefined} onClick={() => setWrites(true)}>{page.said && !page.said.over ? "Write an update" : "Write to customers"}</Button>}
+            {takes && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
           </>
         }
         facts={<Figures label="This incident" figures={figuresOf(incident)} />}

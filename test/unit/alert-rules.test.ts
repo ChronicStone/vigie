@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AlertRule } from "../../sdk/v1.ts";
 import { endsOn } from "../../server/api/alerts.ts";
 import { asksOf } from "../../server/answers/log-ask.ts";
-import { quietSuggestion, wouldFire } from "../../server/answers/would-fire.ts";
+import { closest, quietSuggestion, wouldFire } from "../../server/answers/would-fire.ts";
 import type { Metric } from "../../server/boards/catalog.ts";
 import { aboutOf, against, asking, at, choiceIn, conditionOf, facing, fits, limited, limitOf, limitSaid, nameOf, ruleOn, settled } from "../../web/src/alerts/limit.ts";
 import { askInAddress } from "../../web/src/question/address.ts";
@@ -150,4 +150,11 @@ test("the drawing of an alert that fires ends on what it says, not on the first 
   expect(endsOn(share, [18, 17, 0], null)).toEqual([18, 17, 0]);
   // A level is read each minute: its last value is the one it has.
   expect(endsOn({ when: { source: "oldest-due", kind: "parcelo.ship" }, above: 300, unit: "s", window: "5m" }, [60, 120], 90)).toEqual([60, 120]);
+});
+
+test("a limit that never fired still has the days it came closest, one moment of each", () => {
+  const start = new Date(2026, 11, 1).getTime();
+  const values = Array.from({ length: 96 }, (_, hour) => (hour === 5 ? 8 : hour === 6 ? 13 : hour === 50 ? 21 : hour === 80 ? null : 0));
+  expect(closest({ start, step: 3_600_000, values }).map(({ from, top }) => [(from - start) / 3_600_000, top])).toEqual([[50, 21], [6, 13]]);
+  expect(closest({ start, step: 3_600_000, values: [99, 97, 98] }, { under: true })).toEqual([{ from: start + 3_600_000, to: start + 2 * 3_600_000, top: 97 }]);
 });

@@ -42,7 +42,7 @@ export function incidentList(now = Date.now()) {
 }
 export type IncidentRow = ReturnType<typeof incidentList>[number];
 
-export type Happened = { at: number; what: "began" | "ended" | "told" | "public" | "work" | "release" | "cause"; who?: string; says: string };
+export type Happened = { at: number; what: "began" | "ended" | "told" | "public" | "work" | "release" | "cause"; who?: string; says: string; /** What they wrote. */ note?: string };
 export type Affected =
   | { kind: "runs"; queue: string; total: number; rows: { id: string; about: string; customer: string; since: number }[] }
   | { kind: "customers"; total: number; rows: { id: string; customer: string; errors: number; last: number }[] }
@@ -86,7 +86,7 @@ export async function incidentPage({ id }: { id: number }, now = Date.now()) {
     { at: from, what: "began", says: "" },
     ...(incident.notified ? [{ at: from, what: "told", says: (reached.length ? reached : shown).map(({ name }) => name).join(", ") } satisfies Happened] : []),
     ...(behind?.queue.blocker ? [{ at: behind.queue.blocker.since, what: "cause", says: behind.queue.blocker.kind === "worker" ? `${behind.queue.blocker.name} stops answering` : `${behind.queue.blocker.name} refuses, ${behind.queue.blocker.why}` } satisfies Happened] : []),
-    ...readable().query<{ at: number; actor: string; action: string; note: string | null }, [number]>("SELECT at, actor, action, note FROM incident_activity WHERE incident_id = ? ORDER BY at, id").all(id).map(({ at, actor, action, note }): Happened => ({ at, what: "work", who: actor, says: note ?? `${action[0]!.toLowerCase()}${action.slice(1)}` })),
+    ...readable().query<{ at: number; actor: string; action: string; note: string | null }, [number]>("SELECT at, actor, action, note FROM incident_activity WHERE incident_id = ? ORDER BY at, id").all(id).map(({ at, actor, action, note }): Happened => ({ at, what: "work", who: actor, says: `${action[0]!.toLowerCase()}${action.slice(1)}`, ...(note && { note }) })),
     ...page.updates.map(({ at, author, message }): Happened => ({ at, what: "public", who: author ?? undefined, says: message })),
     ...(to ? [{ at: to, what: "ended", says: "" } satisfies Happened] : []),
   ];

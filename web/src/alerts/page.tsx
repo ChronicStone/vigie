@@ -15,10 +15,10 @@ import { clockOf, minuteOf, minutesOf, within, ZONE } from "./quiet.ts";
 import { isBeat, secondsOf } from "./rule.ts";
 import { type Then, ThenBlock } from "./then.tsx";
 import { pulled, same, type Trial, useTimes } from "./trial.ts";
-import { quietSuggestion } from "./would-fire.ts";
+import { closest, quietSuggestion } from "./would-fire.ts";
 
 type Editing = { rule: AlertRule; change: (rule: AlertRule) => void };
-type Fire = { id: string; from: number; to: number | null; top: number | null; right: boolean; did: string; around?: Around; /** It fired, and with this limit it would not. */ isOff?: boolean };
+type Fire = { id: string; from: number; to: number | null; top: number | null; right: boolean; did: string; around?: Around; /** It fired, and with this limit it would not. */ isOff?: boolean; /** It never fired: a day it came closest. */ isNear?: boolean };
 /** What the next wait keeps of this page: how many times it fired, and what it has. */
 type Plan = { fires: number; did: boolean; around: boolean; who: boolean };
 const FIRST: Plan = { fires: 3, did: false, around: true, who: true };
@@ -30,7 +30,10 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   // What happened is the truth, until the rule is another one. Then those it would share keep what was done about them.
   const isReal = saved !== undefined && rule !== undefined && isMeasured(saved.asks ?? saved.rule, rule);
   const fires = useMemo(() => (isReal ? saved.caught.map((one) => ({ ...one, id: String(one.id), top: failedAt(rule, one.top) })) : trial.fired.map((one) => sharedWith(one, saved?.caught ?? []))), [isReal, rule, saved, trial.fired]);
-  const times = useTimes(rule, fires);
+  const under = rule !== undefined && isUnder(rule);
+  const near = useMemo(() => (fires.length || !trial.curve ? NONE : closest(trial.curve, { under })), [fires, trial.curve, under]);
+  const times = useTimes(rule, fires.length ? fires : near);
+  const nearest = useMemo(() => near.map((one): Fire => ({ ...one, id: `near ${one.from}`, right: false, did: "", isNear: true, around: times?.get(one.from) })), [near, times]);
   const before = useTimes(isReal ? undefined : saved && (saved.asks ?? saved.rule), saved?.caught ?? NONE);
   const rows = useMemo(() => fires.map((one): Fire => ({ ...one, around: times?.get(one.from) })).toReversed(), [fires, times]);
   // Beside those it would fire stand those that it did, and that it no longer would.
@@ -39,10 +42,11 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   const isKnown = rule !== undefined && !(trial.curve === undefined && trial.isWaiting);
   // What stood around comes after the rest. A column that would be empty all the way down is not one.
   const was = usePlan<Plan>("one alert", undefined, FIRST);
-  const has = (is: (one: Around) => boolean, before: "around" | "who") => (rows.every(({ around }) => around === undefined) ? was[before] : rows.some(({ around }) => around && is(around)));
+  const shown = all.length ? rows : nearest;
+  const has = (is: (one: Around) => boolean, before: "around" | "who") => (shown.every(({ around }) => around === undefined) ? was[before] : shown.some(({ around }) => around && is(around)));
   const plan = usePlan<Plan>("one alert", isKnown ? { fires: Math.min(Math.max(1, all.length), 8), did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
-  const under = rule !== undefined && isUnder(rule);
   const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who }), [rule?.unit, under, plan.did, plan.around, plan.who]);
+  const hasFires = isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0;
   const good = rule?.when.source === "address" ? <Good rule={rule} when={rule.when} change={change} saved={saved} /> : null;
   return (
     <Split label="Around this alert" rail={<>
@@ -51,8 +55,8 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
       <Quiet rule={rule} set={setQuiet} fired={rows} />
     </>}>
       {!saved && good}
-      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
-      {(isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0) && <Block kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}><Table fit tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
+      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
+      {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}><Table fit={!isKnown || all.length > 0} before={{ rows: nearest, says: "Closest" }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
       {saved && good}
     </Split>
   );
@@ -75,17 +79,17 @@ const later = (value: string | null | undefined) => (value === undefined ? <span
 function columnsFor({ unit, under, did, near, who }: { unit: string | undefined; under: boolean; did: boolean; near: boolean; who: boolean }): Columns<Fire> {
   const say = sayer(unit);
   return [
-    row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{at(getValue(), "full")}</span>, meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near ? "136px" : "minmax(0, 1fr)", waits: "word" } }),
+    row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{at(getValue(), "full")}</span>, meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near ? "120px" : "minmax(0, 1fr)", waits: "word" } }),
     ...(near ? [row.display({ id: "at", header: "At that time", cell: ({ row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{later(original.around && original.around.at)}</span>, meta: { width: who ? "minmax(152px, 1fr)" : "minmax(201px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } })] : []),
     ...(did ? [row.accessor("did", { header: "What was done", enableSorting: false, cell: ({ getValue }) => <span className={css.wrote} title={getValue()}>{getValue() || "Nobody acted"}</span>, meta: { width: "minmax(180px, 1fr)", phone: "under", waits: "name" } })] : []),
-    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null || original.isOff ? "" : <b className={css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: "88px", align: "end" } }),
-    row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue, row: { original } }) => (original.isOff ? <span className={css.nobody}>Would not fire</span> : length(Math.max(60_000, getValue()))), meta: { width: "132px", phone: false, align: "end" } }),
+    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null || original.isOff ? "" : <b className={original.isNear ? undefined : css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: "88px", align: "end" } }),
+    row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue, row: { original } }) => (original.isNear ? "" : original.isOff ? <span className={css.nobody}>Would not fire</span> : length(Math.max(60_000, getValue()))), meta: { width: "132px", phone: false, align: "end" } }),
     ...(who ? [row.accessor((one) => one.around?.customers ?? 0, { id: "customers", header: "Customers", cell: ({ row: { original: { around } } }) => (around?.customers ? count(around.customers) : later(around && null)), meta: { width: "102px", phone: false, align: "end" } })] : []),
   ];
 }
 
 /** Thirty days of what it measures. Its limit is pulled by hand, and each time past it is red. */
-function Past({ rule, change, trial: { curve, line, was, refused, again, isWaiting }, fires, fired, name, silent }: { rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
+function Past({ alone, rule, change, trial: { curve, line, was, refused, again, isWaiting }, fires, fired, name, silent }: { /** Nothing is under it: it goes down to the end of the page. */ alone: boolean; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
   const height = HEIGHT[useSlim() ? "slim" : "wide"];
   const legend = fires && <Legend of={[{ id: "fires", label: fired === undefined ? "Fires" : "Would fire", bad: true, says: count(fires.length) }, ...(fired === undefined ? [] : [{ id: "fired", label: "Fired", as: "before" as const, says: count(fired) }])]} />;
   if (!rule || (!curve && isWaiting) || !fires) return <Block kind="chart" title="Last 30 days"><ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup></Block>;
@@ -93,7 +97,7 @@ function Past({ rule, change, trial: { curve, line, was, refused, again, isWaiti
   const say = sayer(rule.unit);
   // A schedule ran or it did not: there is no height to draw, only the times it did not.
   const none = isBeat(rule) ? <Empty>Never late, never failed</Empty> : again ? <><Failed title="Vigie does not answer" onRetry={again} working={isWaiting} /><ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup></> : refused ? <Empty note={refused}>Nothing to draw</Empty> : !curve ? <Empty>Nothing to watch yet</Empty> : !curve.values.length ? <Empty>It is only read now</Empty> : curve.values.every((value) => value === null) ? <Empty>{curve.few ? `Never ${count(curve.few)} in ${length(secondsOf(rule.window) * 1000)}` : "Nothing measured in 30 days"}</Empty> : null;
-  if (none || !curve) return <Block kind="chart" title="Last 30 days" actions={fires.length > 0 && legend}>{none}</Block>;
+  if (none || !curve) return <Block fills={alone} kind="chart" title="Last 30 days" actions={fires.length > 0 && legend}>{none}</Block>;
   const end = curve.start + curve.values.length * curve.step;
   const canMove = line !== null && !rule.sigma && rule.when.source !== "late" && !(rule.when.source === "question" && rule.when.than);
   const label = line === null ? "" : say(line);
@@ -101,7 +105,7 @@ function Past({ rule, change, trial: { curve, line, was, refused, again, isWaiti
   const first = curve.start + curve.values.findIndex((value) => value !== null) * curve.step;
   const said = silent !== null ? `Last measured ${at(silent, "full")}` : first - curve.start > 36 * 3_600_000 ? `Since ${day(first)}` : undefined;
   return (
-    <Block kind="chart" title="Last 30 days" meta={said} actions={legend}>
+    <Block fills={alone} kind="chart" title="Last 30 days" meta={said} actions={legend}>
       <ChartGroup period={[curve.start, end]} now={end}>
         <Chart
           title={name} quiet kind="line" combine={isUnder(rule) ? "min" : "max"} start={curve.start} step={curve.step} height={height} format={say} formatTick={say}
@@ -155,7 +159,7 @@ function Quiet({ rule, set, fired }: { rule: AlertRule | undefined; set: (quiet:
   const [from, to] = [minutesOf(now.from) ?? 0, minutesOf(now.to) ?? 0];
   const inside = fired.filter((one) => within(minuteOf(one.from), from, to)).length;
   return (
-    <Block kind="clock" title="Quiet hours" actions={<span><Switch hideLabel on={quiet !== undefined} disabled={!rule} onChange={(on) => (on ? keep(now) : set(undefined))}>Quiet hours</Switch></span>} ruled>
+    <Block fills kind="clock" title="Quiet hours" actions={<span><Switch hideLabel on={quiet !== undefined} disabled={!rule} onChange={(on) => (on ? keep(now) : set(undefined))}>Quiet hours</Switch></span>} ruled>
       <div className={css.hours}><ByHour title="Fires by hour" at={fired.map((one) => minuteOf(one.from))} quiet={rule ? [from, to] : [0, 0]} says={`${count(inside)} of ${count(fired.length)} from ${now.from} to ${now.to}`} /></div>
       <Lines label="Quiet hours">
         {(["from", "to"] as const).map((end) => <Line key={end} name={end === "from" ? "From" : "To"} control={rule ? <Hour label={end === "from" ? "From" : "To"} value={now[end]} onChange={(next) => change({ ...now, [end]: next })} /> : <Hole w={96} as="control" />} />)}

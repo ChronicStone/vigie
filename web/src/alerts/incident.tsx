@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Affected, Happened, IncidentPage } from "@server/api/incidents.ts";
 import type { Impact, UpdateState } from "@server/api/status.ts";
 import { judgeAlertFn, quietAlertFn, workIncidentFn } from "@web/fns/alerts.ts";
@@ -212,7 +212,7 @@ export function Hit({ incident, plan: { of, ...named }, span }: { incident?: Inc
   return <Block {...said} meta={found && `${num(found.total)} over the limit`}><Table {...table} columns={SLOW} rows={found?.rows} onOpen={(id) => go(traceTo(id))} /></Block>;
 }
 
-const toneOf = ({ what, says }: Happened, isOpen: boolean) => (what === "work" || what === "public" ? "act" : what === "told" ? (says ? undefined : "warn") : isOpen && (what === "began" || what === "cause") ? "bad" : undefined);
+const toneOf = ({ what, says }: Happened, isOpen: boolean): "act" | "warn" | "bad" | undefined => (what === "work" || what === "public" ? "act" : what === "told" ? (says ? undefined : "warn") : isOpen && (what === "began" || what === "cause") ? "bad" : undefined);
 export function TimelineWait({ plan: { told, isLong }, isShort, span }: { plan: Pick<IncidentPlan, "told" | "isLong">; isShort?: boolean; span?: Span }) {
   return <Block span={span} kind={isShort ? undefined : "clock"} title="Timeline" actions={isShort ? <Hole w={64} as="control" /> : isLong && <Hole w={40} as="control" />} ruled footer={!isShort && <div className={css.tried}><span><Hole w="100%" as="control" /></span><Hole w={48} as="control" /></div>}><Feed label={isShort ? "beside" : PAGE} waiting={told} /></Block>;
 }
@@ -228,14 +228,16 @@ export function Timeline({ incident, acts, few, span }: { incident: IncidentPage
   const today = dayOf(to ?? now);
   const at = (time: number) => (dayOf(time) === today ? hourOf(time) : dayOf(time));
   const limit = line === null ? "" : ` ${shown(line, unit)}`;
-  const say = ({ what, who, says }: Happened) => {
+  const past = limit ? `${under ? "under" : "over"}${limit}` : "unusual";
+  const say = ({ what, who, says, note }: Happened): { says: ReactNode; under?: string; kind: Kind } => {
     switch (what) {
-      case "began": return limit ? `Fired, ${under ? "under" : "over"}${limit}` : "Fired, unusual";
-      case "ended": return limit ? `Back ${under ? "over" : "under"}${limit}` : "Back to usual";
-      case "told": return says ? `Told ${says}` : "Nobody to tell";
-      case "public": return <><b>{who ?? "Someone"}</b> told customers{!few && `: ${says}`}</>;
-      case "work": return <><b>{who}</b> {says}</>;
-      default: return says;
+      case "began": return { kind: "bell", says: "Fired", under: past };
+      case "ended": return { kind: "bell", says: "Resolved", under: limit ? `${under ? "over" : "under"}${limit}` : "back to usual" };
+      case "told": return says ? { kind: "message", says: "Told", under: says } : { kind: "message", says: "Nobody to tell" };
+      case "public": return { kind: "message", says: <><b>{who ?? "Someone"}</b> told customers</>, under: says };
+      case "work": return { kind: "person", says: <><b>{who}</b> {says}</>, under: note };
+      case "release": return { kind: "release", says };
+      default: return { kind: behind?.queue.blocker?.kind ?? "issue", says };
     }
   };
   return (
@@ -243,14 +245,19 @@ export function Timeline({ incident, acts, few, span }: { incident: IncidentPage
       span={span}
       kind={few ? undefined : "clock"}
       title="Timeline"
-      actions={<>{happened.length > most && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${num(happened.length)}`}</Button>}{few && <Button kind="quiet" onClick={() => setWrites(true)}>Add note</Button>}</>}
+      actions={<>{happened.length > most && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : `All ${num(happened.length)}`}</Button>}{few && <Button kind="act" onClick={() => setWrites(true)}>Add note</Button>}</>}
       ruled
       footer={!few && <div className={css.tried}><span><Field label="What did you try?" hideLabel placeholder={tried} value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} onEnter={add} /></span><Button working={acts.working} onClick={add}>Add</Button></div>}
     >
       {writes && <Dialog open onOpenChange={(open) => !open && setWrites(false)} kind="message" title="Add note" actions={<><Button kind="quiet" onClick={() => setWrites(false)}>Cancel</Button><Button kind="primary" working={acts.working} onClick={add}>Add</Button></>}><Field label={tried} lines={4} value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} /></Dialog>}
       <Feed label={few ? "beside" : PAGE}>
-        {to === null && value !== null && <FeedItem at="Now" tone="bad">{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : limit ? `Still ${under ? "under" : "over"}${limit}` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
-        {(all ? happened : happened.slice(0, most)).map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} tone={toneOf(one, to === null)}>{say(one)}</FeedItem>)}
+        {to === null && value !== null && <FeedItem at="Now" tone="bad" kind={few ? undefined : "alert"}>{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : limit ? `Still ${under ? "under" : "over"}${limit}` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
+        {(all ? happened : happened.slice(0, most)).map((one, i) => {
+          const { says, under: more, kind } = say(one);
+          const common = { at: at(one.at), tone: toneOf(one, to === null) };
+          // Beside the drawing there is a line for each, and one is enough.
+          return few ? <FeedItem key={`${one.at} ${i}`} {...common}>{says}{more && one.what !== "public" && (one.what === "told" ? ` ${more}` : `, ${more}`)}</FeedItem> : <FeedItem key={`${one.at} ${i}`} {...common} kind={kind} under={more}>{says}</FeedItem>;
+        })}
       </Feed>
     </Block>
   );
