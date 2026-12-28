@@ -118,6 +118,13 @@ describe.skipIf(!CH)("the things of a flow", () => {
     expect(new Set(walked.map(({ key }) => key)).size).toBe(walked.length);
   });
 
+  test("those that are listed as over are those that are counted", async () => {
+    const lately = { ...input, from: input.to! - (input.to! - input.from!) / 12 };
+    const { process, finished } = await forVigie(() => processFile({ ...lately, id: "parcels", over: true }, actor));
+    expect(finished.length).toBeWithin(5, 60);
+    expect(finished).toHaveLength(process.finished);
+  });
+
   test("one that is over is found by its number, on the board, in its flow and by its customer", async () => {
     const { straight } = await forVigie(() => thingsOf(parcels, scopeOf(input), [], clock, "parcel"));
     const [ended, key, account] = straight.found[0]!;

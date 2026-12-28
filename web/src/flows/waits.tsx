@@ -1,5 +1,7 @@
 import type { ProcessFile, StepFile, Waiting } from "@server/api/process-board.ts";
 import { useMemo } from "react";
+import { processFileFn } from "@web/fns/processes.ts";
+import { useScoped } from "@web/lib/api.ts";
 import { useBriefs } from "@web/lib/definitions.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
@@ -48,7 +50,7 @@ function Unblock({ step }: { step: StepFile }) {
 }
 
 /** Everyone in the flow, or at one step of it: those that are stuck by what holds them, those that wait by their step, and those that are through. */
-export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, one, q, onClear }: { flow: string; asked: Asked<unknown>; /** The question of those that are through. */ over: Asked<unknown>; file?: ProcessFile; done?: ProcessFile["finished"]; at?: string; which?: Which; onWhich: (which: Which) => void; /** "order" */ one: string; q: string; onClear: () => void }) {
+export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClear }: { flow: string; asked: Asked<unknown>; file?: ProcessFile; at?: string; which?: Which; onWhich: (which: Which) => void; /** "order" */ one: string; q: string; onClear: () => void }) {
   const open = useOpen();
   const [text, setText] = useTyped(q);
   const what = one ? `Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : "Find one";
@@ -56,6 +58,15 @@ export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, on
   const { process, steps, now = 0 } = file ?? {};
   const step = steps?.find(({ kind }) => kind === at);
   const waits = useMemo(() => (step ? [step] : steps)?.flatMap((step) => step.waits.map((wait) => ({ wait, step, cause: causeOf(wait, step) }))), [steps, step]);
+  const [stuck, waiting] = [waits?.filter(({ cause }) => cause !== null) ?? [], waits?.filter(({ cause }) => cause === null) ?? []];
+  // One that is at two steps is one.
+  const here = step ? step.waiting + step.failed : (process?.underWay ?? 0);
+  const lost = step ? step.failed + (isStuck(step) ? step.waiting : 0) : (process?.stuck ?? 0);
+  const counts = q ? { stuck: stuck.length, waiting: waiting.length, finished: file?.finished.length ?? 0 } : { stuck: lost, waiting: here - lost, finished: step?.through ?? process?.finished ?? 0 };
+  const shown = which ?? (["stuck", "waiting", "finished"] as const).find((tab) => counts[tab] > 0) ?? "stuck";
+  // A search finds them all at once. Without one, those that are through are asked for once they are read.
+  const through = useScoped(processFileFn, { id: flow, over: true }, { enabled: shown === "finished" && !q && file !== undefined });
+  const done = q ? file?.finished : through.data?.things?.finished;
   const things = useMemo(() => [...(waits ?? []).flatMap(({ wait }) => wait.thing ?? []), ...(done ?? []).flatMap(({ thing }) => thing ?? [])], [waits, done]);
   const { of } = useBriefs(things, true);
   const nameOf = ({ name, thing }: Pick<Waiting, "name" | "thing">) => {
@@ -63,12 +74,6 @@ export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, on
     // "Order 7821" under a column called Order.
     return one && called.toLowerCase().startsWith(`${one.toLowerCase()} `) ? called.slice(one.length + 1) : called;
   };
-  const [stuck, waiting] = [waits?.filter(({ cause }) => cause !== null) ?? [], waits?.filter(({ cause }) => cause === null) ?? []];
-  // One that is at two steps is one.
-  const here = step ? step.waiting + step.failed : (process?.underWay ?? 0);
-  const lost = step ? step.failed + (isStuck(step) ? step.waiting : 0) : (process?.stuck ?? 0);
-  const counts = q ? { stuck: stuck.length, waiting: waiting.length, finished: done?.length ?? 0 } : { stuck: lost, waiting: here - lost, finished: step?.through ?? process?.finished ?? 0 };
-  const shown = which ?? (["stuck", "waiting", "finished"] as const).find((tab) => counts[tab] > 0) ?? "stuck";
   const rows = !process ? undefined : shown === "finished"
     ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
     : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
@@ -86,7 +91,7 @@ export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, on
   const NONE = { stuck: "Nothing is stuck", waiting: "Nothing waits", finished: "None in this period" };
   return (
     <Block list title={list} meta={step && `at ${step.label}`} tabs={<Tabs label={list} waiting={!file} tabs={tabs} value={shown} onChange={onWhich} />} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
-      <Table low key={shown} label={list} of={shown === "finished" ? over : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
+      <Table low key={shown} label={list} of={shown === "finished" && !q ? through : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
     </Block>
   );
 }

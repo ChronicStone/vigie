@@ -229,8 +229,8 @@ export async function processFile(input: ScopeInput & { id: string; q?: string; 
     /** What one of them is called: "order". */
     one: process.subject,
     steps: waits.map(({ step, all }): StepFile => ({ ...step, ...withCauses(all.map(({ run, ...one }): Waiting => ({ ...one, last: tries.get(run) ?? null }))) })),
-    /** Those that are through, for someone who looks at them. */
-    finished: looks ? found.filter(({ road }) => road.ended).toSorted((a, b) => b.road.ended - a.road.ended).slice(0, SHOWN).map((one) => briefly(process, one)) : [],
+    /** Those that are through, for someone who looks at them: in the period, or whenever that was for one that is searched. */
+    finished: looks ? found.filter(({ road }) => road.ended && (wanted || road.ended >= clock.scope.from)).toSorted((a, b) => b.road.ended - a.road.ended).slice(0, SHOWN).map((one) => briefly(process, one)) : [],
     code: await codeOf(process, input.env),
     /** Its name in a question. Null: it is worked out of the runs, and no question reads that. */
     from: null,

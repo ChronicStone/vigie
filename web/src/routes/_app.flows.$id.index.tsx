@@ -60,7 +60,6 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
   const open = useOpen();
   const plan = usePlan(`flow ${id}`, file && planOf(seenOf(file), actsOf(file)), FIRST);
   const { visits, things } = file ?? {};
-  const over = useScoped(processFileFn, { id, q: q || undefined, over: true }, { enabled: which === "finished" && !q && things !== undefined });
   const seen = file && seenOf(file);
   const code = (visits ?? things)?.code;
   const rule = file && ruleOf(file);
@@ -90,7 +89,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
       {view ? code && <Block kind="file" title={<Ident>{code.path}</Ident>}><Code lang="ts" from={code.from}>{code.lines.join("\n")}</Code></Block> : (
         <>
           {plan.fan && steps}
-          {plan.visits ? <WhereTheyLeft asked={asked} file={visits} at={at} /> : <WhoWaits key={id} flow={id} asked={asked} over={over} file={things} done={q ? things?.finished : over.data?.things?.finished} at={at} which={which} onWhich={(next) => step({ which: next })} one={plan.one} q={q} onClear={() => step({ q: undefined })} />}
+          {plan.visits ? <WhereTheyLeft asked={asked} file={visits} at={at} /> : <WhoWaits key={id} flow={id} asked={asked} file={things} at={at} which={which} onWhich={(next) => step({ which: next })} one={plan.one} q={q} onClear={() => step({ q: undefined })} />}
         </>
       )}
     </>
