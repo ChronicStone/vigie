@@ -3,6 +3,7 @@ import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { shortRelease } from "../../../server/lib/short-release.ts";
 import { count, rate, size } from "../lib/say.ts";
 import { Facts, Give, ReadDialog } from "../settings/form.tsx";
 import form from "../settings/form.module.css";
@@ -139,7 +140,7 @@ type Program = { name: string; icon: Kind; version: string; since: number };
 const LANES = [300, 180, 180];
 function Running({ data }: { data?: Server }) {
   const rows: Program[] | undefined = data && [{ name: "Vigie", icon: "antenna", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", icon: "database", ...data.runs.store } as const] : [])];
-  const thing = ({ name, icon, version, since }: Program): ThingProps => ({ icon, name, under: `Version ${version}`, lanes: [["Since", `Started ${inWords(since)}`]], phone: { end: when(since) } });
+  const thing = ({ name, icon, version, since }: Program): ThingProps => ({ icon, name, under: `Version ${shortRelease(version)}`, lanes: [["Since", `Started ${inWords(since)}`]], phone: { end: when(since) } });
   return <Block kind="service" title="Running" meta={rows?.length}><Things label="What runs" rows={rows} rowId={({ name }) => name} lanes={LANES} icon="database" thing={thing} /></Block>;
 }
 
