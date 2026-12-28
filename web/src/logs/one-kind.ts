@@ -19,9 +19,9 @@ export function useOneKind(kind: string | undefined, seen: ReturnType<typeof use
   const rail = useMemo(() => of?.rail.filter((field) => !LISTED.has(field)), [of]);
   const figures = useFn(eventFiguresFn, { ...seen, ...asked, rail: rail ?? [], main: of?.main ?? null }, { enabled: of !== undefined, refetchInterval: false, moves: ["rail"] }).data;
   const found = enabled && figures ? figures.rail.filter(({ values }) => values.length > 0) : undefined;
-  const names = usePlan(`what parts ${kind}`, found?.map(({ field }) => field), rail ?? NONE);
+  const names = usePlan(`what parts ${kind}`, found?.map(({ field }) => field), rail);
   const fields = useMemo(() => fieldsOf(of, cols), [of, cols]);
-  return { of, figures: enabled ? figures : undefined, fields, partings: !enabled ? [] : (found?.map(({ field, values }): Parting => ({ field, values })) ?? names.map((field): Parting => ({ field }))) };
+  return { of, figures: enabled ? figures : undefined, fields, /** Left out: not known yet, not even their names. */ partings: !enabled ? [] : (found?.map(({ field, values }): Parting => ({ field, values })) ?? names?.map((field): Parting => ({ field }))) };
 }
 
 /** The columns this person chose, or those kept for everyone, or else the number these events are about when no column has it. */

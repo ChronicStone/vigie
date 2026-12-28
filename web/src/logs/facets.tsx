@@ -29,15 +29,15 @@ export type EventKind = { value: string; label: string; lines: number };
 export type Parting = { field: string; values?: readonly Facet[] };
 
 /** What the lines can be narrowed to, and how many each would leave. */
-export function Facets({ of, kinds, partings = [], behind, on, isOn, onPress }: { of: LogFacets | undefined; kinds: readonly EventKind[] | undefined; partings?: readonly Parting[]; behind?: Behind; on: Ticked; isOn: (field: string, value: string) => boolean; onPress: (field: string, value: string) => void }) {
-  const has = usePlan("log lists", of && kinds && { events: kinds.length > 0, services: of.services.length > 0, releases: of.releases.length > 0, routes: of.routes.length > 0 }, { events: true, services: true, releases: true, routes: true });
+export function Facets({ of, kinds, partings, behind, on, isOn, onPress }: { of: LogFacets | undefined; kinds: readonly EventKind[] | undefined; /** Left out: while their names are not known, what is under them waits too. */ partings: readonly Parting[] | undefined; behind?: Behind; on: Ticked; isOn: (field: string, value: string) => boolean; onPress: (field: string, value: string) => void }) {
+  const has = usePlan("log lists", of && kinds && { events: Math.min(kinds.length, FEW + 1), services: of.services.length > 0, releases: of.releases.length > 0, routes: of.routes.length > 0 }, { events: FEW + 1, services: true, releases: true, routes: true });
   return (
     <Narrow label="Show only">
       {behind && listsOf(behind).map(({ key, title, rows }) => <Ticks key={key} title={title} rows={rows} on={behind.on} onPress={behind.onPress} />)}
-      {kinds ? <Kinds rows={kinds} on={on.kind} onPress={(value) => onPress("kind", value)} /> : has.events && <Ticks title="Event" waiting />}
+      {kinds ? <Kinds rows={kinds} on={on.kind} onPress={(value) => onPress("kind", value)} /> : has.events > 0 && <Ticks title="Event" waiting={has.events} />}
       {of ? <Ticks title="Level" rows={levelsOf(of.levels, on.level)} on={on.level} onPress={(value) => onPress("level", value)} /> : <Ticks title="Level" on={on.level} waiting={3} />}
-      {partings.map(({ field, values }) => values ? <Ticks key={field} title={labelOf(field)} rows={values.map(({ value, lines }) => ({ id: value, name: valueSaid(field, value), figure: many(lines) }))} on={values.filter(({ value }) => isOn(field, value)).map(({ value }) => value)} onPress={(value) => onPress(field, value)} /> : <Ticks key={field} title={labelOf(field)} waiting />)}
-      {LISTS.map(([field, title, list]) => of ? <Ticks key={field} title={title} rows={withTicked(of[list], on[field]).map(({ value, lines }) => ({ id: value, name: value, as: field === "version" ? "release" : undefined, figure: many(lines) }))} on={on[field]} onPress={(value) => onPress(field, value)} /> : has[list] && <Ticks key={field} title={title} on={on[field]} waiting />)}
+      {partings?.map(({ field, values }) => values ? <Ticks key={field} title={labelOf(field)} rows={values.map(({ value, lines }) => ({ id: value, name: valueSaid(field, value), figure: many(lines) }))} on={values.filter(({ value }) => isOn(field, value)).map(({ value }) => value)} onPress={(value) => onPress(field, value)} /> : <Ticks key={field} title={labelOf(field)} waiting />)}
+      {partings && LISTS.map(([field, title, list]) => of ? <Ticks key={field} title={title} rows={withTicked(of[list], on[field]).map(({ value, lines }) => ({ id: value, name: value, as: field === "version" ? "release" : undefined, figure: many(lines) }))} on={on[field]} onPress={(value) => onPress(field, value)} /> : has[list] && <Ticks key={field} title={title} on={on[field]} waiting />)}
     </Narrow>
   );
 }

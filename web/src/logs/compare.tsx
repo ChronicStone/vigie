@@ -7,7 +7,7 @@ import { useHeld } from "@web/lib/held.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
-import { Answer, Block, Button, ChartGroup, type Columns, columnsOf, Crumbs, Dialog, type Dotted, Ident, Legend, Meter, Parts, Percent, Recorded, Scatter, Sheet, Table, Tabs, usePlan, Within } from "../kit/index.ts";
+import { Answer, Block, Button, ChartGroup, type Columns, columnsOf, Crumbs, Dialog, type Dotted, Hole, Ident, Legend, Meter, Parts, Percent, Recorded, Scatter, Sheet, Table, Tabs, usePlan, Within } from "../kit/index.ts";
 import { BarName } from "../shell/bar.tsx";
 import { since } from "../shell/nothing.tsx";
 import { QueryField } from "../shell/query-field.tsx";
@@ -90,7 +90,7 @@ export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: st
             : <Answer of={{ ...found, data: of, error: sides.error ?? found.error }} waiting={<Drawn period={period} />}>{(data) => <Drawn of={data} {...{ name, others, period, row, at }} framed={isPast ? asked : undefined} over={isPast ? `${scope.custom ? "" : "last "}24 h` : undefined} now={!scope.custom && period[1] === asked[1]} />}</Answer>}
         </Block>
         <Block title={none?.says ?? "What they share"} meta={none?.note || undefined} actions={none ? none.way : row && <><Button onClick={() => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: withKind(kind, narrowed) }, window: "10m" } })}>Alert me</Button><Button kind="primary" onClick={() => go("/logs", { kind, q: narrowed })}>{`Show ${say.count(row.has)}`}</Button></>}>
-          {(!none || rows?.length) && <Table label="What they share" bars of={{ ...found, data: of }} columns={columns} rows={rows} rowId={({ search }) => search} selected={row?.search ?? null} group={of?.rows.length && of.split.length ? (one) => (of.split.includes(one) ? "Always" : "Often") : undefined} onSelect={(search) => set({ on: search })} fit empty={of ? `Nothing in ${say.count(of.fields)} fields` : ""} />}
+          {(!none || rows?.length) && <Table label="What they share" bars of={{ ...found, data: of }} columns={columns} rows={rows} rowId={({ search }) => search} selected={row?.search ?? null} group={of?.rows.length && of.split.length ? (one) => (of.split.includes(one) ? "Always" : "Often") : undefined} onSelect={(search) => set({ on: search })} fit first={3} empty={of ? `Nothing in ${say.count(of.fields)} fields` : ""} />}
         </Block>
       </Parts></Sheet>
     </>
@@ -101,15 +101,15 @@ export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: st
 const has = (bits: number, nth: number) => Math.floor(bits / 2 ** nth) % 2 === 1;
 /** Each of them where it stands: those that carry the line that is on, the others that were asked for, and all the rest. */
 function Drawn({ of, name = "", others = "", row, at = 0, period, framed, over, now }: { /** null: there is none. */ of?: EventCompare | null; name?: string; others?: string; row?: Row; at?: number; period: readonly [number, number]; framed?: readonly [number, number]; /** How long it is, where it is not the period that was asked. */ over?: string; now?: boolean }) {
-  const { field } = usePlan("compared", of ? { field: of.drawn?.field ?? null } : undefined, { field: "took" });
   const dots = useMemo(() => of?.drawn?.dots.map(([t, value, asked, bits]): Dotted => [t, value, asked && row && has(bits, at) ? 2 : asked]), [of, row, at]);
   const releases = useMemo(() => of?.drawn?.releases.map(({ t, version }) => ({ at: t, label: shortRelease(version) })), [of]);
-  if (field === null) return null;
   const many = row?.has ?? 0;
-  const legend = of && !of.few && [row && { id: "with", label: `${row.field} ${traitSaid(row)}`, says: say.count(many) }, { id: "other", label: row ? `Other ${name.toLowerCase()}` : name, as: "other" as const, says: say.count(of.inside - many) }, { id: "rest", label: others, as: "rest" as const, says: say.count(of.others) }].filter((one) => one !== undefined);
+  const legend = !of || of.few ? [] : [...(row ? [{ id: "with", label: `${row.field} ${traitSaid(row)}`, says: say.count(many) }] : []), { id: "other", label: row ? `Other ${name.toLowerCase()}` : name, as: "other" as const, says: say.count(of.inside - many) }, { id: "rest", label: others, as: "rest" as const, says: say.count(of.others) }];
+  const { field, told } = usePlan("compared", of ? { field: of.drawn?.field ?? null, told: legend.map(({ label }) => label) } : undefined, { field: "took", told: ["Slow", "Other slow", "Others"] });
+  if (field === null) return null;
   return (
     <ChartGroup period={period} events={releases} now={now ? period[1] : undefined}>
-      <Within title={[labelOf(field), over].filter(Boolean).join(", ")} actions={legend && <Legend of={legend} />}>
+      <Within title={[labelOf(field), over].filter(Boolean).join(", ")} actions={of === undefined ? <Legend of={told.map((label) => ({ id: label, label, as: "rest" as const, says: <Hole w={32} /> }))} /> : legend.length > 0 && <Legend of={legend} />}>
         <Scatter title={of ? `${labelOf(field)}, ${name} and ${others}` : labelOf(field)} dots={dots} limit={of?.drawn?.limit ?? undefined} format={(value) => amount(field, value)} framed={framed} waiting={of === undefined} />
       </Within>
     </ChartGroup>
