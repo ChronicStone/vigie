@@ -74,7 +74,7 @@ export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, 
     <div ref={list} data-piece="ranks" className={css.ranks} role="table" aria-label={label} aria-busy={waiting || undefined} style={tracks} onKeyDown={onKeyDown}>
       {title === undefined ? aside && createPortal(<span className={css.heads} aria-hidden="true">{names}</span>, aside) : <div className={css.head} aria-hidden="true"><span>{title}</span>{names}</div>}
       <div className={css.said} role="row"><span role="columnheader">{title ?? "Name"}</span>{heads.map((head) => <span key={head.label} role="columnheader">{head.label}</span>)}</div>
-      {waiting ? Array.from({ length: Math.max(1, Math.min(12, lastTime(`ranks ${label}`) ?? 5)) }, (_, i) => (
+      {waiting ? Array.from({ length: Math.max(1, Math.min(12, lastTime(`ranks ${label}`) ?? 7)) }, (_, i) => (
         <div key={i} className={css.row} data-wait="" aria-hidden="true"><span className={css.name}><Hole w={`${52 - ((i * 17) % 23)}%`} /></span>{heads.map((head) => <span key={head.label} className={css.figure} data-roomy={head.roomy || undefined}><Hole w={36} /></span>)}</div>
       )) : rows.map((row, nth) => (
         <div key={row.id} className={css.row} role="row" data-comes="" data-on={row.id === on || undefined} data-rest={row.isRest || undefined} style={{ "--turn": Math.min(nth, 10) } as CSSProperties}>
