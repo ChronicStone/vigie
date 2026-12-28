@@ -224,6 +224,7 @@
   --k-settings: 1160px;
   /* The box of what is set: the same on every page. */
   --k-value: 176px;
+  --k-value-beside: 136px;
 
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;

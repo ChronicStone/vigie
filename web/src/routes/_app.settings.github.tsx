@@ -2,86 +2,87 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { changeGithubFn, githubFn } from "../fns/github.ts";
-import { Answer, Button, ButtonLink, Card, Hole, Nothing, Opens, CardPart, Cards, PixelIcon, Select, usePlan, Value, type Kind } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Hole, NothingYet, Pad, Parts, Select, Setting, Sheet, Thing, usePlan } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { useDo } from "../settings/again.tsx";
+import { Comment, CommentToCome, partsOf, type Shape, shapeOf } from "../settings/comment.tsx";
 import { UNREADABLE } from "../settings/company.ts";
 import form from "../settings/form.module.css";
-import { ChooseRepository, ConnectGithub, type Connected, type Github, LastSaid, LostApp, NamedCode, RepositoryDialog } from "../settings/github-dialogs.tsx";
-import { CardToCome, Chosen } from "../settings/to-come.tsx";
-import { inWords, seen } from "../settings/words.ts";
+import { ChooseRepository, ConnectGithub, type Connected, type Github, LostApp, NamedCode, RepositoryDialog } from "../settings/github-dialogs.tsx";
+import { date, inWords, seen } from "../settings/words.ts";
 
 const search = z.object({ /** What went wrong on the way back from GitHub. */ problem: z.string().max(300).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/settings/github")({ validateSearch: search, component: GithubPage });
 
-/** What the page has of the way to GitHub. */
-const planOf = ({ connected, lost, code }: Github) => ({ repository: Boolean(connected ?? lost), connected: Boolean(connected), says: connected?.verdict ? 3 : 2, last: Boolean(connected?.last), code: Boolean(code) });
+/** What the page has of the way to GitHub, and how high its last comment is. */
+const planOf = ({ connected, lost, code }: Github) => ({ connected: Boolean(connected), lost: Boolean(lost), blocks: Boolean(connected?.verdict), code: Boolean(code), last: Boolean(connected?.last), said: connected?.last?.says ? shapeOf(partsOf(connected.last.says)) : [] as Shape });
+type Plan = ReturnType<typeof planOf>;
+type Opened = "back" | "start" | "lost" | "repository" | "code";
 
 function GithubPage() {
   const asked = useFn(githubFn, undefined);
-  const plan = usePlan("github", asked.data && planOf(asked.data), { repository: false, connected: false, says: 3, last: false, code: false });
-  return <Answer of={asked} waiting={<Waits plan={plan} />}>{(data) => <Page data={data} />}</Answer>;
+  const page = (data?: Github) => <Page data={data} />;
+  return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }
 
-/** The same parts, before what they say. */
-const Waits = ({ plan: { repository, connected, says, last, code } }: { plan: ReturnType<typeof planOf> }) => (
-  <Cards>
-    <CardPart title="Repository">{repository ? <CardToCome n={1} mark={icon("release")} state={72} /> : <Nothing action={<Hole w={128} as="control" />}><Hole w={152} /></Nothing>}</CardPart>
-    {connected && <CardPart title={ON_PULL}><Card>{ASKS.slice(0, says).map((name) => <Value key={name} name={name}><Chosen w={32} /></Value>)}</Card></CardPart>}
-    {connected && <CardPart title="Last said"><CardToCome n={last ? 1 : 0} mark={icon("message")} side={64} /></CardPart>}
-    {code && <CardPart title="Set on the server"><CardToCome n={1} mark={icon("file")} side={64} state={0} /></CardPart>}
-  </Cards>
-);
-
-type Opened = "lost" | "connect" | "choose" | "repository" | "last" | "code";
-const icon = (kind: Kind, bad = false) => <PixelIcon kind={kind} size={18} plain={!bad} bad={bad} />;
-
-function Page({ data }: { data: Github }) {
+function Page({ data }: { data: Github | undefined }) {
   const { problem = "" } = useAddress(Route).at;
-  const { mayChange, mayConnect, ask, app, lost, connected, code } = data;
-  const [opened, setOpened] = useState<Opened | null>(problem && mayConnect && !connected ? (app ? "choose" : "connect") : null);
+  const plan = usePlan("github", data && planOf(data), { connected: false, lost: false, blocks: false, code: false, last: false, said: [] });
+  const { mayChange = false, mayConnect = false, ask = [], app, lost, connected, code } = data ?? {};
+  const [opened, setOpened] = useState<Opened | null>(problem ? "back" : null);
   const close = () => setOpened(null);
+  const start = () => setOpened("start");
   const asks = ask.map(({ name, email }) => <ButtonLink key={email} render={<a href={`mailto:${email}`} />}>{`Ask ${name}`}</ButtonLink>)[0];
+  // On the way back from GitHub, what went wrong is said in the window that starts again.
+  const starts = opened === "start" || (opened === "back" && mayConnect && !connected);
+  const repository = (
+    <Block kind="release" title="Repository">
+      {plan.connected ? <Thing icon="branch" name={connected?.repository} tone={connected?.problem ? "wrong" : undefined} under={connected && (connected.problem ? `Shut out ${inWords(connected.problem.at)}` : `Connected ${date(connected.at)}, by ${connected.by}`)} open={() => setOpened("repository")} />
+        : plan.lost ? <Thing icon="branch" name={lost ? (lost.repository ?? "GitHub") : undefined} tone="wrong" under={UNREADABLE} open={() => setOpened("lost")} />
+          : <NothingYet icon="branch" action={!data ? <Hole w={128} as="control" /> : mayConnect ? <Button kind="primary" onClick={start}>{app ? "Choose the repository" : "Connect GitHub"}</Button> : asks}>{app ? `${app.name} waits for its repository` : "GitHub is not connected"}</NothingYet>}
+    </Block>
+  );
+  const named = plan.code && <Block kind="service" title="On the server"><Thing icon="file" name={code?.name} tone={code && !code.project ? "soon" : undefined} under={code?.project ? `Shown in ${code.project}` : "Shown in no project"} open={() => setOpened("code")} /></Block>;
   return (
-    <Cards>
-      <CardPart title="Repository">
-        {connected ? <Card><Opens mark={icon("release", Boolean(connected.problem))} name={connected.repository} state={connected.problem ? `Shut out ${inWords(connected.problem.at)}` : "Connected"} tone={connected.problem ? "bad" : "quiet"} onOpen={() => setOpened("repository")} /></Card>
-          : lost ? <Card><Opens mark={icon("release", true)} name={lost.repository ?? "GitHub"} state={UNREADABLE} tone="bad" onOpen={() => setOpened("lost")} /></Card>
-            : <Nothing action={mayConnect ? <Button kind="primary" onClick={() => setOpened(app ? "choose" : "connect")}>{app ? "Choose the repository" : "Connect GitHub"}</Button> : asks}>{app ? `${app.name} waits for its repository` : "GitHub is not connected"}</Nothing>}
-      </CardPart>
-      {connected && <Says connected={connected} mayChange={mayChange} />}
-      {connected && <CardPart title="Last said">{connected.last ? <Card><Opens mark={icon("message")} name={`#${connected.last.number}`} side={connected.last.says ? "A comment" : "A check"} state={seen(connected.last.at)} onOpen={() => setOpened("last")} /></Card> : <Nothing>The next release is the first</Nothing>}</CardPart>}
-      {code && <CardPart title="Set on the server"><Card><Opens mark={icon("file")} name={code.name} side={code.project ?? undefined} state={code.project ? undefined : "Shown nowhere"} onOpen={() => setOpened("code")} /></Card></CardPart>}
-      {opened === "lost" && <LostApp mayConnect={mayConnect} ask={asks} onConnect={() => setOpened("connect")} onClose={close} />}
-      {opened === "connect" && <ConnectGithub problem={problem} onClose={close} />}
-      {opened === "choose" && app && <ChooseRepository app={app} problem={problem} onClose={close} />}
-      {opened === "repository" && connected && <RepositoryDialog github={data} connected={connected} onChoose={() => setOpened("choose")} onClose={close} />}
-      {opened === "last" && connected?.last && <LastSaid last={connected.last} onClose={close} />}
+    <>
+      {plan.connected ? <Sheet beside><Parts><LastSaid last={connected?.last} plan={plan} /></Parts><Parts>{repository}{named}<Asks connected={connected ?? undefined} mayChange={mayChange} blocks={plan.blocks} /></Parts></Sheet>
+        : <Sheet>{repository}{named}</Sheet>}
+      {opened === "lost" && lost && <LostApp mayConnect={mayConnect} ask={asks} onConnect={start} onClose={close} />}
+      {starts && (app ? <ChooseRepository app={app} problem={problem} onClose={close} /> : <ConnectGithub problem={problem} onClose={close} />)}
+      {opened === "repository" && data && connected && <RepositoryDialog github={data} connected={connected} onChoose={start} onClose={close} />}
       {opened === "code" && code && <NamedCode code={code} onClose={close} />}
-    </Cards>
+    </>
   );
 }
 
-const ON_PULL = "On a pull request";
-const ASKS = ["What its release changed", "Whether its fix holds", "When something got worse"] as const;
+function LastSaid({ last, plan }: { last: Connected["last"] | undefined; plan: Plan }) {
+  const ago = last && seen(last.at).replace(/^(?=Now|Yes)./, (first) => first.toLowerCase());
+  const open = last && <ButtonLink render={<a href={last.address} target="_blank" rel="noreferrer" />}>Open on GitHub</ButtonLink>;
+  return (
+    <Block kind="message" title="Last said" meta={last ? `#${last.number}, ${ago}` : undefined} actions={open}>
+      {!plan.last ? <NothingYet icon="message">The next release is the first</NothingYet>
+        : !plan.said.length ? <NothingYet icon="message">A check, no comment</NothingYet>
+          : last?.says ? <Comment parts={partsOf(last.says)} /> : <CommentToCome of={plan.said} />}
+    </Block>
+  );
+}
+
 const SAYS = [{ value: "yes", label: "Say it" }, { value: "no", label: "Say nothing" }] as const;
 const FAILS = [{ value: "yes", label: "Fail its check" }, { value: "no", label: "Let it pass" }] as const;
+const ASKS = [["verdict", "What its release changed", SAYS], ["proof", "Whether its fix holds", SAYS], ["block", "When something got worse", FAILS]] as const;
 
-function Says({ connected: { verdict, proof, block }, mayChange }: { connected: Connected; mayChange: boolean }) {
+function Asks({ connected, mayChange, blocks }: { connected: Connected | undefined; mayChange: boolean; blocks: boolean }) {
   const change = useDo(changeGithubFn);
-  const chosen = (key: "verdict" | "proof" | "block", on: boolean, name: string, options: typeof SAYS | typeof FAILS) => (
-    <Value name={name}>{mayChange ? <Select quiet label={name} hideLabel options={options} value={on ? "yes" : "no"} onChange={(value) => change.run({ [key]: value === "yes" })} disabled={change.working} /> : <span>{options.find(({ value }) => (value === "yes") === on)!.label}</span>}</Value>
-  );
   return (
-    <CardPart title={ON_PULL}>
-      <Card>
-        {chosen("verdict", verdict, ASKS[0], SAYS)}
-        {chosen("proof", proof, ASKS[1], SAYS)}
-        {verdict && chosen("block", block, ASKS[2], FAILS)}
-      </Card>
-      {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
+    <Block kind="branch" title="On a pull request">
+      {ASKS.slice(0, blocks ? 3 : 2).map(([key, name, options]) => (
+        <Setting key={key} beside name={name}>
+          {!connected ? <Hole w={136} as="control" /> : mayChange ? <Select hideLabel label={name} options={options} value={connected[key] ? "yes" : "no"} onChange={(value) => change.run({ [key]: value === "yes" })} disabled={change.working} /> : options[connected[key] ? 0 : 1].label}
+        </Setting>
+      ))}
+      {change.wrong && <Pad><p className={form.refused} role="alert">{change.wrong}</p></Pad>}
       {change.again}
-    </CardPart>
+    </Block>
   );
 }

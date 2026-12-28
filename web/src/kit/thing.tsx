@@ -114,8 +114,8 @@ export function RightCells({ families, small }: { families: readonly { name: str
 }
 
 /** One thing that is set: its name, a fact beside it when there is one, and at the end the <Select> that changes it. */
-export function Setting({ name, side, snug, tall, quiet, children }: { /** As tall as the things beside its block. */ tall?: boolean; /** Its block is named after it, so its own name only says what the choice is of: "Kept for". */ quiet?: boolean; /** A Hole while it waits. */ name: ReactNode; side?: ReactNode; /** Many of them in one block. */ snug?: boolean; children: ReactNode }) {
-  return <div className={css.setting} data-snug={snug || undefined} data-tall={tall || undefined} data-quiet={quiet || undefined}><span>{name}</span><small>{side}</small><span className={css.value}>{children}</span></div>;
+export function Setting({ name, side, snug, tall, quiet, beside, children }: { /** In the column beside a wide block: they share its height, and the choice is narrower. */ beside?: boolean; /** As tall as the things beside its block. */ tall?: boolean; /** Its block is named after it, so its own name only says what the choice is of: "Kept for". */ quiet?: boolean; /** A Hole while it waits. */ name: ReactNode; side?: ReactNode; /** Many of them in one block. */ snug?: boolean; children: ReactNode }) {
+  return <div className={css.setting} data-snug={snug || undefined} data-tall={tall || undefined} data-quiet={quiet || undefined} data-beside={beside || undefined}><span>{name}</span><small>{side}</small><span className={css.value}>{children}</span></div>;
 }
 
 /** The whole of a block that holds nothing yet: its mark, one line, and the way to have some. */

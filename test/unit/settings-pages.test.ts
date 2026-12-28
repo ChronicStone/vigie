@@ -5,6 +5,7 @@ import { lookOf } from "../../server/api/agents-page.ts";
 import { auditEntry, auditList, differences } from "../../server/api/audit-page.ts";
 import { asCaller } from "../../server/api/caller.ts";
 import { config } from "../../server/config.ts";
+import { commentOf, fixText, verdictOf, worseText } from "../../server/github/words.ts";
 import { changeChannel, channelsPage, tellWith } from "../../server/api/channels-page.ts";
 import { type Actor } from "../../server/api/http.ts";
 import { changeMyName } from "../../server/api/you-page.ts";
@@ -108,13 +109,25 @@ test("a name is changed by the person who has it, never by an agent or a key", (
   expect(() => changeMyName("Someone", { ...noor, through: "mcp" })).toThrow("Only someone signed in");
 });
 
-test("a comment on GitHub is read as Vigie writes it, and its code is never taken for a list", () => {
-  expect(partsOf("<!-- vigie -->\n\n**8d1e07 made 2 things worse**\n\n- `POST /pay` fails 30%\n- `GET /cart` takes 2 s\n\n`src/pay.ts:12`\n````ts\n- 1\n```\n````\n\nReleased with #2.")).toEqual([
-    { title: "8d1e07 made 2 things worse" },
-    { list: ["`POST /pay` fails 30%", "`GET /cart` takes 2 s"] },
-    { text: "`src/pay.ts:12`" },
-    { source: "- 1\n```" },
-    { text: "Released with #2." },
-  ]);
-  expect(partsOf("**8d1e07 made 2 things worse**\n\n**The fix holds:** `Stock goes below zero`. 0 errors since 8d1e07.")).toEqual([{ title: "8d1e07 made 2 things worse" }, { title: "The fix holds", isNext: true }, { text: "`Stock goes below zero`. 0 errors since 8d1e07." }]);
+test("a comment on GitHub is read as Vigie writes it: its changes in rows, its code with its numbers, its release on its title", () => {
+  const calls = { calls: 1000, failed: 0, p95: 310, queries: 3 };
+  const lines = [81, 82, 83, 84, 85, 86, 87].map((n) => ({ n, text: n === 84 ? "- `````" : `line ${n}` }));
+  const broke = [
+    { kind: "route", method: "POST", label: "/orders/:id/pay", failing: true, queries: false, before: { ...calls, failed: 1 }, after: { ...calls, failed: 42 }, issue: { fp: "a1", title: "Card refused twice", isNew: true }, source: { path: "app/orders/pay.ts", line: 84, lines } },
+    { kind: "route", method: "GET", label: "/sessions/:id", failing: false, queries: false, before: calls, after: { ...calls, p95: 2400 }, issue: null },
+    { kind: "provider", method: "", label: "Parcelo /ship", failing: false, queries: true, before: { ...calls, calls: 0 }, after: { ...calls, queries: 14 }, issue: null },
+  ];
+  const verdict = verdictOf({ version: "b673c1aa0f4d2b9e8c7a6f5e4d3c2b1a0f9e8d7c", broke, brokeInAll: 5, news: [], before: calls, after: calls } as never);
+  const [title, changes, code, others, holds, fix] = partsOf(commentOf([worseText(verdict, "b673c1aa0f4d2b9e8c7a6f5e4d3c2b1a0f9e8d7c", [2, 3]), fixText({ issue: "b2", title: "Stock goes below zero", state: "holds", says: "0 errors in 9,140 runs" }, false)]));
+  expect(title).toEqual({ title: "b673c1a made 5 things worse", to: expect.stringContaining("/services/releases/b673c1aa0f4d2b9e8c7a6f5e4d3c2b1a0f9e8d7c") });
+  expect(changes).toEqual({ changes: [
+    { name: "POST /orders/:id/pay", says: "Fails 4.2%", whole: "Of its calls", bad: true, was: "was 0.1%", issue: { title: "Card refused twice", to: expect.stringContaining("/issues/a1"), isNew: true } },
+    { name: "GET /sessions/:id", says: "Takes 2.4 s", whole: "The slowest 5%", bad: true, was: "was 310 ms", issue: undefined },
+    { name: "Parcelo /ship", says: "14 queries", whole: "A call", bad: true, was: "new", issue: undefined },
+    { says: "and 2 more" },
+  ] });
+  expect(code).toEqual({ source: { path: "app/orders/pay.ts", line: 84, from: 82, lines: ["line 82", "line 83", "- `````", "line 85", "line 86"] } });
+  expect([others, holds, fix]).toEqual([{ text: "Released with #2, #3." }, { title: "The fix holds", isNext: true }, { text: expect.stringMatching(/^\[`Stock goes below zero`\]\(.+\/issues\/b2\)\. 0 errors in 9,140 runs\.$/) }]);
+  const news = verdictOf({ version: "b673c1aa0f4d2b9e8c7a6f5e4d3c2b1a0f9e8d7c", broke: [], brokeInAll: 0, news: [{ fp: "a1", title: "Late", back: true, n: 1 }, { fp: "a2", title: "Slow", back: false, n: 3 }], before: calls, after: calls } as never);
+  expect(partsOf(worseText(news, "b673c1aa0f4d2b9e8c7a6f5e4d3c2b1a0f9e8d7c", []))[1]).toEqual({ changes: [{ issue: { title: "Late", to: expect.any(String), isNew: false }, says: "Came back", bad: true, was: undefined }, { issue: { title: "Slow", to: expect.any(String), isNew: false }, says: "New", bad: false, was: "3 times" }] });
 });
