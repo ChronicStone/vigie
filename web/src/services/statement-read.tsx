@@ -10,7 +10,9 @@ import { toOf } from "@web/lib/subject.ts";
 import { Among, Amount, Answer, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, CopyButton, Hole, Icon, Ident, Table, usePlan, Within, type Columns } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { titleOfStatement } from "./sql.ts";
-import { cutOf, queryOf, ran, StatementTag, statementWrong } from "./statement.tsx";
+import { ran } from "./said.ts";
+import { queryOf, StatementTag, statementWrong } from "./statement.tsx";
+import { cutOf } from "./tidy-sql.ts";
 
 /** As many lines as leave room for its traces. The whole of it is on its page. */
 const MOST_LINES = 11;

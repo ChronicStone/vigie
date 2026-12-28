@@ -5,14 +5,15 @@ import { useScoped } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import { share } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { type Subject, toOf } from "@web/lib/subject.ts";
+import { toOf } from "@web/lib/subject.ts";
 import { Amount, Answer, Block, ButtonLink, Chart, ChartGroup, CodeLine, columnsOf, Hole, Ident, Measure, Table, usePlan, Within, type Columns } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
-import { shortSql, tidySql } from "./sql.ts";
-import { onDisk, ran, StatementTag } from "./statement.tsx";
+import { onDisk, ran, tableOf } from "./said.ts";
+import { shortSql } from "./sql.ts";
+import { StatementTag } from "./statement.tsx";
 import { FIELDS, worstOf } from "./table.tsx";
+import { tidySql } from "./tidy-sql.ts";
 
-export const tableOf = (name: string) => ({ is: "table", name }) satisfies Subject;
 /** What the list knows of it already. */
 export type TableRow = { name: string; reads: number; writes: number; share: number; queries: StatementRow[]; size: { rows: number; bytes: number } | null };
 

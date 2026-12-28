@@ -11,7 +11,7 @@ import { PageName } from "../shell/bar.tsx";
 import { toCome } from "./plan.ts";
 import { providerOf } from "./provider.tsx";
 import { Broken, brokenPlan, figureOf, named, releaseOf, subjectOf, VerdictTag, wentOut, type BrokenPlan } from "./release.tsx";
-import { askerOf } from "./statement.tsx";
+import { askerOf } from "./said.ts";
 
 /** What stands on the page of a release, for the next time it waits. */
 type Plan = { figures: FigureToCome[]; tag: number; isTitled: boolean; compares: boolean; broken: BrokenPlan[]; changed: number; facts: string[]; failed: boolean; machines: boolean };

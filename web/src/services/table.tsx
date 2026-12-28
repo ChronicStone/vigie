@@ -8,8 +8,9 @@ import { toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, type Columns, columnsOf, Empty, type Figure, type FigureToCome, Figures, Hole, Ident, Line, Lines, Meter, Name, ObjectHeader, Parts, Read, Sheet, Table, Tag, ThingMenu, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { toCome, was } from "./plan.ts";
-import { tidySql } from "./sql.ts";
-import { askerOf, onDisk, queryOf, StatementTag, statementColumns, statementWrong } from "./statement.tsx";
+import { askerOf, onDisk } from "./said.ts";
+import { queryOf, StatementTag, statementColumns, statementWrong } from "./statement.tsx";
+import { tidySql } from "./tidy-sql.ts";
 
 type About = NonNullable<TablePage["about"]>;
 type Index = About["indexes"][number];

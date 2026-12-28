@@ -3,7 +3,7 @@ import { Go } from "@web/lib/go.tsx";
 import { at, count, length } from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Hole, Line, Lines, Measure, Meter, Name, Pad, Squares, Tag, usePlan } from "../kit/index.ts";
-import { askerOf } from "./statement.tsx";
+import { askerOf } from "./said.ts";
 
 export const providerOf = (host: string) => ({ is: "provider", name: host }) satisfies Subject;
 type Trouble = NonNullable<ProviderPage["trouble"]>;

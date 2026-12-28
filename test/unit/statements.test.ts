@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { statementFault } from "../../server/api/statements.ts";
 import { arrow, was } from "../../web/src/services/plan.ts";
-import { codeOfStatement, shortSql, tidySql, titleOfStatement } from "../../web/src/services/sql.ts";
+import { codeOfStatement, shortSql, titleOfStatement } from "../../web/src/services/sql.ts";
+import { tidySql } from "../../web/src/services/tidy-sql.ts";
 
 const quiet = { calls: 400, failed: 0, each: 12, usual: 9, lateCalls: 80, lateFailed: 0, lateUsual: 9, beforeUsual: 9, times: 1, longest: 0, held: 0 };
 

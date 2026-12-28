@@ -6,10 +6,10 @@ import { toOf, type Subject } from "@web/lib/subject.ts";
 import { Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Hole, Ident, Legend, Measure, nameWidth, Pairs, shapeOf, Shares, sqlLines, Stack, Table, Tag, type Columns, keepTime, lastTime } from "../kit/index.ts";
 import { legendOf, present, spentOn } from "./parts.tsx";
 import { providerOf } from "./provider.tsx";
-import { Lines, linesOf } from "./route.tsx";
-import { wholeOf } from "./statement.tsx";
+import { Lines, linesOf } from "./lines.tsx";
+import { wholeOf } from "./said.ts";
 import css from "./release.module.css";
-import { tidySql } from "./sql.ts";
+import { tidySql } from "./tidy-sql.ts";
 
 export const releaseOf = (version: string) => ({ is: "release", name: version }) satisfies Subject;
 

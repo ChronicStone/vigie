@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import type { HomeList, HomeRow } from "@server/api/home.ts";
 import type { Part } from "@server/api/last.ts";
 import { homeListFn } from "@web/fns/home.ts";
@@ -6,12 +6,14 @@ import { useScoped } from "@web/lib/api.ts";
 import { count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, Meter, Table, Tabs, TwoLines } from "../kit/index.ts";
-import { shortSql } from "../services/sql.ts";
 import { useBefore } from "../shell/before.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { LISTS, type Against } from "./choices.ts";
 import { useNarrow } from "../kit/media.ts";
 import css from "./home.module.css";
+
+/** One list of the four names queries: how they are written in short comes with it. */
+const QueryName = lazy(() => import("../services/query-name.tsx"));
 
 /** With the names of the columns, as high as the page has left on a laptop. */
 const MOST = 6;
@@ -24,7 +26,7 @@ const ABOUT: Record<HomeList, { label: string; one: string; n: string; all: stri
 const PART: Record<HomeList, Part> = { routes: "request", services: "request", queries: "query", providers: "call" };
 
 const row = columnsOf<HomeRow>();
-const nameOf = (list: HomeList, { lead, name }: HomeRow) => (list === "routes" ? <Ident lead={lead} leadWidth={52}>{name}</Ident> : list === "queries" ? <Ident as="sql">{shortSql(name)}</Ident> : name);
+const nameOf = (list: HomeList, { lead, name }: HomeRow) => (list === "routes" ? <Ident lead={lead} leadWidth={52}>{name}</Ident> : list === "queries" ? <Suspense fallback={<Hole w={180} />}><QueryName of={name} /></Suspense> : name);
 /** On a phone: how slow it is, over its part of the slowest. */
 const narrow = (list: HomeList, most: number): Columns<HomeRow> => [
   row.accessor("p95", {

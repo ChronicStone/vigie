@@ -16,7 +16,9 @@ import { useNarrow } from "../kit/media.ts";
 import { Brought, namesOf, type Did } from "../services/brought.tsx";
 import { arrow, newAt, toCome, was } from "../services/plan.ts";
 import { codeOfStatement } from "../services/sql.ts";
-import { Again, AROUND, aroundOf, askerOf, CalledBy, Places, queryOf, ran, Sql, StatementTag, statementWrong, wholeOf, type Around } from "../services/statement.tsx";
+import { askerOf, ran, wholeOf } from "../services/said.ts";
+import { queryOf, StatementTag, statementWrong } from "../services/statement.tsx";
+import { Again, AROUND, aroundOf, CalledBy, Places, Sql, type Around } from "../services/statement-parts.tsx";
 import { PageName } from "../shell/bar.tsx";
 import { OneThing } from "../shell/one-thing.tsx";
 

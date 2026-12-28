@@ -1,7 +1,7 @@
 import type { Marker } from "@server/api/markers.ts";
 import type { ReleaseRow } from "@server/api/releases.ts";
 import { releaseListFn } from "@web/fns/releases.ts";
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { clock, day, length } from "@web/lib/say.ts";
@@ -12,9 +12,12 @@ import { shortRelease } from "../../../server/lib/short-release.ts";
 import { useSlim, useWide } from "../kit/media.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
-import { AddMarker, MARKER, MarkerRail } from "./marker.tsx";
+import { AddMarker, MARKER } from "./marker.tsx";
 import { releaseOf } from "./release.tsx";
 import { ReleaseRead } from "./release-read.tsx";
+
+/** Few releases have a marker among them that somebody reads. */
+const MarkerRail = lazy(() => import("./marker-rail.tsx"));
 
 /** `at`: the marker that is read. A release has its own address. */
 export type ReleaseSearch = { q?: string; at?: string };
@@ -67,7 +70,7 @@ export function ReleasesConsole({ version, at: { q = "", at }, set }: { version?
     <>
       <BarTools><Find what="Find a release" q={q} /></BarTools>
       <Split label="Releases" wide lead={list} open={version !== undefined || marker !== undefined}>
-        {marker ? <MarkerRail key={marker.id} marker={marker} mayChange={data!.mayMark} /> : !(data && !data.releases.length && !version) && <ReleaseRead version={read} isChosen={version !== undefined} />}
+        {marker ? <Suspense fallback={<Block title={marker.title} />}><MarkerRail key={marker.id} marker={marker} mayChange={data!.mayMark} /></Suspense> : !(data && !data.releases.length && !version) && <ReleaseRead version={read} isChosen={version !== undefined} />}
       </Split>
     </>
   );

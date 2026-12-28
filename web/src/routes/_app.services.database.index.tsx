@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import type { StatementList, StatementRow } from "@server/api/statements.ts";
 import { statementListFn } from "@web/fns/statements.ts";
@@ -15,10 +15,14 @@ import { useNarrow } from "../kit/media.ts";
 import { toCome } from "../services/plan.ts";
 import { shortSql } from "../services/sql.ts";
 import { QueryBeside } from "../services/statement-read.tsx";
-import { onDisk, ran, statementColumns, statementWrong } from "../services/statement.tsx";
-import { TableBeside, tableOf, type TableRow } from "../services/table-read.tsx";
+import { onDisk, ran, tableOf } from "../services/said.ts";
+import { statementColumns, statementWrong } from "../services/statement.tsx";
+import type { TableRow } from "../services/table-read.tsx";
 import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
+
+/** Only for the list of tables. */
+const TableBeside = lazy(() => import("../services/table-read.tsx").then((all) => ({ default: all.TableBeside })));
 
 const ORDERS = ["trouble", "time", "slow"] as const;
 const search = z.object({
@@ -96,7 +100,7 @@ function DatabasePage() {
   return (
     <>
       {figures ? figures.length > 0 && <Figures label="The database" figures={figures} /> : !asked.error && awaited.length > 0 && <Figures label="The database" waiting figures={awaited} />}
-      <Split label={what ? "This table" : "This query"} open={open && !none} onClose={() => setOpen(false)} rail={none ? null : what ? <TableBeside row={there} called={there?.name ?? at} /> : <QueryBeside row={here} />}>
+      <Split label={what ? "This table" : "This query"} open={open && !none} onClose={() => setOpen(false)} rail={none ? null : what ? <Suspense fallback={<Block list title={there?.name} />}><TableBeside row={there} called={there?.name ?? at} /></Suspense> : <QueryBeside row={here} />}>
         <Block
           list title={list.label}
           tabs={<Tabs label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} tabs={[{ value: "queries", label: "Queries", count: data?.rows.length }, { value: "tables", label: "Tables" }]} />}

@@ -8,8 +8,8 @@ import type { Subject } from "@web/lib/subject.ts";
 import { Answer, Bar, Block, ButtonLink, Code, columnsOf, Compared, Empty, Field, Hole, Ident, Legend, longestOf, Measure, Name, Named, Pairs, Segmented, Shares, type SharePart, Split, StepArea, Table, Tag, Unmatched, usePlan, type Columns } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { providerOf } from "./provider.tsx";
-import { Lines, linesOf } from "./route.tsx";
-import { askerOf, ran } from "./statement.tsx";
+import { Lines, linesOf } from "./lines.tsx";
+import { askerOf, ran } from "./said.ts";
 
 type Search = { by?: "function"; fn?: string; q?: string };
 

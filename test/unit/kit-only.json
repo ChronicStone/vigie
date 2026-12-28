@@ -184,7 +184,6 @@
   "definitions/dashboard.tsx": 1,
   "definitions/thing.tsx": 1,
   "flows/road.tsx": 2,
-  "home/lists.tsx": 1,
   "issues/act.tsx": 1,
   "jobs/heartbeat.tsx": 4,
   "kit/slot.tsx": 3,

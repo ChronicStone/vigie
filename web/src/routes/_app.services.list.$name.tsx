@@ -20,7 +20,7 @@ import { toCome, was } from "../services/plan.ts";
 import { providerOf } from "../services/provider.tsx";
 import { releaseOf, VerdictTag } from "../services/release.tsx";
 import { cpuOf, DOES, kindOf, lostOf, machineOf, Machines, pageOf, type Said, saidOf, serviceOf, ServiceTag, sizeOf, tagWide, workerOf } from "../services/service.tsx";
-import { askerOf } from "../services/statement.tsx";
+import { askerOf } from "../services/said.ts";
 import { PageName } from "../shell/bar.tsx";
 import { OneThing } from "../shell/one-thing.tsx";
 
