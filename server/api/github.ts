@@ -5,7 +5,7 @@ import { whoToAsk } from "../access/people.ts";
 import { serverSecret } from "../auth/secret.ts";
 import { config } from "../config.ts";
 import { saysOf, SHUT_OUT } from "../github/watch.ts";
-import { releaseAddress, verdictOf, worseText } from "../github/words.ts";
+import { releaseAddress } from "../github/words.ts";
 import { forgetTokens, GithubError, githubSite, madeApp, repositories } from "../lib/github.ts";
 import { formPage } from "../lib/headers.ts";
 import { configuredFor } from "../lib/source.ts";
@@ -14,7 +14,6 @@ import { authDb } from "../state/auth-db.ts";
 import { changeProject, commentOn, disconnect, githubApp, githubOf, githubProjects, isAppLost, lastSaid, saveApp, saveRepository } from "../state/github.ts";
 import { type Actor, HttpError, route } from "./http.ts";
 import { projectHere } from "./place.ts";
-import { allReleases, releasePage } from "./releases.ts";
 
 /**
  * Connecting GitHub. A form takes the person to GitHub, which makes an App of their own and sends them back with a code
@@ -148,19 +147,6 @@ export function githubHere(by: Actor) {
   };
 }
 export type GithubHere = ReturnType<typeof githubHere>;
-
-const READY = 3;
-/** Before GitHub is connected: the last releases, each with what its pull request would have been told. */
-export async function readyToSay({ access }: Actor) {
-  const [project, env] = [visit(access, "telemetry:read", projectHere()), config.alertEnvironment];
-  if (!can(access, "telemetry:read", { project, environment: env })) return [];
-  const last = (await allReleases(env)).filter(({ silent }) => !silent).slice(0, READY);
-  return Promise.all(last.map(async ({ version, at }) => {
-    const page = await releasePage({ env, version });
-    const verdict = verdictOf(page);
-    return { version, at, state: verdict.state, worse: page.brokeInAll, says: worseText(verdict, version, []) };
-  }));
-}
 
 /** The code that the settings of the server name, and the project it is shown in. Another project's is said only to who may say whose it is. */
 function codeOf(here: string, { mayChange, mayConnect }: { mayChange: boolean; mayConnect: boolean }) {

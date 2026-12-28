@@ -38,21 +38,6 @@ export function fullAt(parts: readonly Part[], free: number, now: number, kept: 
   }
   return null;
 }
-/** The drawing goes no further back: a day is then still wide enough to be read. */
-const DRAWN = 60;
-/** What the disk holds of each day, a kind at a time, from the first day there is to today. */
-export function byDay(parts: readonly Part[], now: number) {
-  const today = Math.floor(now / DAY);
-  const dayOf = ({ day }: Part) => Date.parse(day) / DAY;
-  const from = Math.max(today - DRAWN + 1, Math.min(today, ...parts.map(dayOf)));
-  const kinds = Object.fromEntries((["traces", "logs", "metrics", "summaries"] as const).map((kind) => [kind, Array.from({ length: today - from + 1 }, () => 0)])) as Record<Kind, number[]>;
-  for (const part of parts) {
-    const values = kinds[KEPT[part.table].as];
-    const nth = dayOf(part) - from;
-    if (nth in values) values[nth]! += Number(part.bytes);
-  }
-  return { start: from * DAY, step: DAY, kinds };
-}
 export const diskFullAt = async (free: number, now: number) => fullAt(await partsByDay(), free, now, longestKept());
 
 async function disk(now: number) {
@@ -67,7 +52,6 @@ async function disk(now: number) {
     whenFull: broughtBy(parts, now).reduce((sum, { table, bytes }) => sum + bytes * full[KEPT[table].as], 0),
     /** What telemetry may take: what others hold on the same disk is not for it. */
     size: bytes + Number(space?.free ?? 0),
-    days: byDay(parts, now),
   };
 }
 

@@ -1,12 +1,9 @@
 import { agentsOf } from "../access/agents.ts";
 import { companies, isOpen } from "../access/company.ts";
-import { heldByPerson } from "../access/grants.ts";
 import { policyOf } from "../access/store.ts";
 import { auth } from "../auth.ts";
-import { config } from "../config.ts";
 import { audit, changed } from "../state/audit.ts";
 import { authDb } from "../state/auth-db.ts";
-import { channelsPage } from "./channels-page.ts";
 import { type Actor, HttpError } from "./http.ts";
 import { mySelf } from "./people-page.ts";
 import { mySessions } from "./sessions.ts";
@@ -17,22 +14,13 @@ async function codesLeft(userId: string) {
   return backupCodes.length;
 }
 
-/** The channels that write to this person, and how many alerts tell each. Alone on their own machine, every one does. */
-function reaching(email: string) {
-  const { channels, alerts } = channelsPage();
-  return channels.filter(({ kind, to }) => config.mode === "local" || (kind === "email" && to.toLowerCase() === email.toLowerCase())).map(({ id, name, last, refused }) => ({ id, name, last, isRefused: refused !== null, alerts: alerts.filter(({ tells }) => tells.includes(name)).length }));
-}
-
-/** Someone's own account: who they are, what they may do, how they get in, where they are signed in, what reaches them, and the agents that act for them. */
+/** Someone's own account: who they are, how they get in, where they are signed in, and the agents that act for them. */
 export async function youPage(actor: Actor) {
   const me = mySelf(actor);
   const known = new Set(me.companies.map(({ id }) => id));
   const offered = me.signedIn ? companies(authDb).filter(isOpen).map(({ id, name }) => ({ id, name, connected: known.has(id) })) : [];
   return {
     ...me,
-    /** Each role they hold, and the team that gives it when it is not theirs. */
-    roles: me.signedIn ? heldByPerson(authDb, actor.id).map(({ role, holder }) => ({ name: role.name, team: holder.type === "team" ? holder.name : null })) : [],
-    reaches: reaching(me.email),
     companies: offered,
     codesLeft: me.twoFactor ? await codesLeft(actor.id) : 0,
     /** When a rule asks them to turn it on by. */

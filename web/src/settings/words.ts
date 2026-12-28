@@ -38,6 +38,9 @@ export function left(until: number, now = Date.now()) {
   return `${Math.round(ms / DAY)} days`;
 }
 
+/** Time to do something about it: less than two weeks are left. */
+export const isSoon = (until: number, now = Date.now()) => until - now < 14 * DAY;
+
 export const counted = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 /** How long a rule lasts: "14 days", "1 year". */

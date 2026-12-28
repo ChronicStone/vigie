@@ -18,7 +18,7 @@ import { GoogleMark } from "../settings/marks.tsx";
 import { PasswordDialog, RemoveDialog, SecondFactorDialog } from "../settings/people-dialogs.tsx";
 import { secondFactorOf, type People } from "../settings/people.ts";
 import { CardToCome, Chosen, STILL, ToCome } from "../settings/to-come.tsx";
-import { browserOf, left, moment, seen, when } from "../settings/words.ts";
+import { browserOf, isSoon, left, moment, seen, when } from "../settings/words.ts";
 import { PageName } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
 
@@ -45,7 +45,7 @@ function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data:
   const { teams } = usePlan("teams of a person", data && { teams: data.teams.length > 0 }, { teams: false });
   return (
     <Cards>
-      {person && <PageName>{person.name}</PageName>}
+      <PageName>{person?.name}</PageName>
       <Head face name={person?.name} under={person ? (person.isOff ? `${person.email}, turned off` : person.email) : <Hole w={184} />}>
         {!isMe && <>{person?.isOff && <Button working={turn.working} onClick={() => turn.run({ id, off: false })}>Turn on</Button>}<Button onClick={() => setRemoving(true)}>Remove</Button></>}
       </Head>
@@ -93,7 +93,7 @@ function SignedIn({ id, person }: { id: string; person: PersonRow | undefined })
       {!one ? <ToCome n={plan.ways} /> : waysOf(one).map(({ id: way, name, seen: last }) => (way === "credential" ? <Opens key={way} mark={icon("key")} name={name} state={seen(last)} onOpen={() => setOpened({ is: "password" })} /> : <Opens key={way} mark={/google/i.test(name) ? <GoogleMark /> : icon("lock")} name={name} state={seen(last)} render={<Go to="/settings/security" search={{ company: way }} />} />))}
       <Opens mark={icon("lock")} name="Two-factor" side={person?.twoFactor ? "Authenticator app" : undefined} state={second ? second.says : <Hole w={24} />} tone={second?.isLate ? "warn" : "quiet"} render={second ? undefined : STILL} onOpen={() => setOpened({ is: "second" })} />
       {!one ? <ToCome n={plan.sessions} mark={icon("browser")} side={48} /> : one.sessions.map((session) => { const [browser, system] = browserOf(session.userAgent).split(", "); return <Opens key={session.id} mark={icon("browser")} name={browser} side={system} state={seen(Date.parse(session.seen))} onOpen={() => setOpened({ is: "session", session })} />; })}
-      {!one ? <ToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : one.agents.map((agent) => <Opens key={agent.id} mark={icon("agent")} name={nameOf(agent)} side={mayOf(agent)} state={`${left(agent.expires)} left`} onOpen={() => setOpened({ is: "agent", agent })} />)}
+      {!one ? <ToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : one.agents.map((agent) => <Opens key={agent.id} mark={icon("agent")} name={nameOf(agent)} side={mayOf(agent)} state={`${left(agent.expires)} left`} tone={isSoon(agent.expires) ? "warn" : undefined} onOpen={() => setOpened({ is: "agent", agent })} />)}
     </Card>
   );
   return (

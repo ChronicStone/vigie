@@ -11,6 +11,6 @@ export const Route = createFileRoute("/_app/settings/privacy")({ component: Priv
 
 function PrivacyPage() {
   const asked = useFn(dataPageFn, undefined, { refetchInterval: false });
-  const page = (data?: Data) => <Cards><Hidden data={data} /><LeftOut left={data?.leftOut} /><SharedCopies /></Cards>;
+  const page = (data?: Data) => <Cards grows><Hidden data={data} /><LeftOut left={data?.leftOut} /><SharedCopies /></Cards>;
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }

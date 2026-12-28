@@ -87,7 +87,7 @@ function Page({ data }: { data: People | undefined }) {
     )), waits: <Hole w={16} /> },
   ];
   return (
-    <Cards>
+    <Cards grows>
       <Tools end={<Button kind="primary" onClick={() => setOpened({ is: "invite" })}>Invite</Button>}>
         <span className={form.find}><Field label="Find a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
         {plan.teams && <span className={form.team}><Select label="Team" hideLabel options={[{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))]} value={team} onChange={setTeam} /></span>}

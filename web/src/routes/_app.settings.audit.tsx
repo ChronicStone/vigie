@@ -61,7 +61,7 @@ function AuditPage() {
   // How many lines each day had, down to where nobody has scrolled yet.
   const plan = usePlan("audit", first && !Object.keys(filter).length ? { days: byDay(first.rows).map(({ lines }) => lines.length).slice(0, 12) } : undefined, { days: [6, 6] });
   const row = { bare: true, size: "check", most: Infinity, columns: COLUMNS, rowId: ({ line: { id } }: Lines) => String(id) } as const;
-  return (
+  const page = (rows?: readonly AuditLine[]) => (
     <Cards>
       <Tools end={<ButtonLink render={<a href={`/api/audit?${exported}`} download />}>Export</ButtonLink>}>
         <span className={form.find}><Field label="Find an action, a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
@@ -69,18 +69,21 @@ function AuditPage() {
         <span className={form.team}><Select label="Who" hideLabel options={[{ value: EVERY, label: "Anyone" }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} value={who ?? EVERY} onChange={(next) => step({ who: next || undefined })} /></span>
         <span className={form.team}><Select label="When" hideLabel options={days && !TIMES.some(({ value }) => value === String(days)) ? [...TIMES, { value: String(days), label: `${days} days` }] : TIMES} value={String(days ?? EVERY)} onChange={(next) => step({ days: next ? Number(next) : undefined })} /></span>
       </Tools>
-      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={<div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <CardPart key={i} title={<Hole w={56} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></CardPart>) : <Nothing><Hole w={136} /></Nothing>}</div>}>
-        {(rows) => (
-          <div className={form.days}>
-            {byDay(rows).map(({ day, lines }) => (
-              <CardPart key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></CardPart>
-            ))}
-            {!rows.length && <Nothing>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
-            {asked.hasNextPage && <div className={form.older}><Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button></div>}
-          </div>
-        )}
-      </Answer>
-      {line !== undefined && <AuditDialog key={line} id={line} times={folded(asked.data?.pages.flatMap(({ rows }) => rows) ?? []).find(({ times }) => times.some(({ id }) => id === line))?.times ?? []} onSelect={(id) => step({ line: id })} onClose={() => step({ line: undefined })} />}
+      {!rows ? <div className={form.days}>{plan.days.length ? plan.days.map((n, i) => <CardPart key={i} title={<Hole w={56} />}><Rows {...row} label="What was done" rows={undefined} waiting={n} /></CardPart>) : <Nothing><Hole w={136} /></Nothing>}</div> : (
+        <div className={form.days}>
+          {byDay(rows).map(({ day, lines }) => (
+            <CardPart key={day} title={day}><Rows {...row} label={`What was done, ${day}`} rows={lines} open={({ line: { id } }) => () => step({ line: id })} /></CardPart>
+          ))}
+          {!rows.length && <Nothing>{is === "refused" ? "Nothing was refused" : "Nobody did this"}</Nothing>}
+          {asked.hasNextPage && <div className={form.older}><Button working={asked.isFetchingNextPage} onClick={() => void asked.fetchNextPage()}>Older</Button></div>}
+        </div>
+      )}
     </Cards>
+  );
+  return (
+    <>
+      <Answer of={{ ...asked, data: asked.data?.pages.flatMap(({ rows }) => rows) }} waiting={page()}>{page}</Answer>
+      {line !== undefined && <AuditDialog key={line} id={line} times={folded(asked.data?.pages.flatMap(({ rows }) => rows) ?? []).find(({ times }) => times.some(({ id }) => id === line))?.times ?? []} onSelect={(id) => step({ line: id })} onClose={() => step({ line: undefined })} />}
+    </>
   );
 }

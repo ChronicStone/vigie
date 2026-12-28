@@ -8,7 +8,7 @@ import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import form from "../settings/form.module.css";
 import { doesOf, hasStopped, KeyDialog, NewKey, whereOf, type Keys } from "../settings/key-dialogs.tsx";
-import { date, left, seen } from "../settings/words.ts";
+import { date, isSoon, left, seen } from "../settings/words.ts";
 
 const search = z.object({ /** The key that is open, or "new". */ key: z.string().optional().catch(undefined) });
 export const Route = createFileRoute("/_app/settings/keys")({ validateSearch: search, component: KeysPage });
@@ -17,7 +17,8 @@ type Row = KeyRow & { where: string };
 function endOf(key: KeyRow) {
   if (key.revoked !== null) return `Revoked ${date(key.revoked)}`;
   if (key.expires === null) return "Never";
-  return hasStopped(key) ? `Ended ${date(key.expires)}` : `${left(key.expires)} left`;
+  if (hasStopped(key)) return `Ended ${date(key.expires)}`;
+  return <span className={isSoon(key.expires) ? form.late : undefined}>{`${left(key.expires)} left`}</span>;
 }
 const MARK = <PixelIcon kind="key" size={18} plain />;
 const COLUMNS: Column<Row>[] = [

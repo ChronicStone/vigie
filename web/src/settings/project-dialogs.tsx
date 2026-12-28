@@ -53,7 +53,7 @@ export function EnvironmentDialog({ project, environment, onClose }: { project: 
     <>
       <FormDialog title={environment.label} save="Save" working={save.working} wrong={save.wrong} onClose={onClose} onSave={() => { if (label.trim() === environment.label) onClose(); else if (label.trim()) save.run({ project: project.id, key, label: label.trim() }, onClose); }}>
         <Field label="Name on screen" autoFocus autoComplete="off" value={label} onValueChange={(next: string) => setLabel(next)} error={label.trim() ? undefined : EMPTY} />
-        <Facts rows={[["The app sends", key], ["Services", services.length], ["In 24 hours", `${count(day, "short")} events`], ["Last event", last ? moment(last) : "Nothing yet"]]} />
+        <Facts rows={[["The app sends", key], ["Services", services], ["In 24 hours", `${count(day, "short")} events`], ["Last event", last ? moment(last) : "Nothing yet"]]} />
       </FormDialog>
       {save.again}
     </>

@@ -44,7 +44,7 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
   ];
   return (
     <Cards>
-      {team && <PageName>{team.name}</PageName>}
+      <PageName>{team?.name}</PageName>
       <Head name={team?.name} under={team ? `Team, ${counted(team.people.length, "person", "people")}` : <Hole w={96} />}><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></Head>
       <AccessCard to={{ team: id }} held={team?.access} data={data} />
       <CardPart title="People" count={team ? team.people.length : <Hole w={8} />} act={<Button kind="act" onClick={() => setOpened("people")}>Add people</Button>}>

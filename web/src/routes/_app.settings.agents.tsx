@@ -12,7 +12,7 @@ import type { Project } from "../settings/access.ts";
 import { AgentDialog, ConnectAgent, mayOf, nameOf, wishOf } from "../settings/agent-dialog.tsx";
 import form from "../settings/form.module.css";
 import { useStarted, startedRow } from "../settings/started.tsx";
-import { left } from "../settings/words.ts";
+import { isSoon, left } from "../settings/words.ts";
 import { CardToCome } from "../settings/to-come.tsx";
 
 const search = z.object({
@@ -43,7 +43,7 @@ function Page({ data }: { data: Agents | undefined }) {
     { head: "For", width: "minmax(0, 1fr)", slim: false, cell: ({ person }) => person.name },
     { head: "May", width: "minmax(0, 0.8fr)", mid: "minmax(0, 1fr)", slim: "under", cell: (agent) => <span className={form.lit}>{mayOf(agent)}</span> },
     { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: (agent) => whereOf(agent, projects) },
-    { head: "Ends", width: "96px", cell: ({ expires }) => `${left(expires)} left` },
+    { head: "Ends", width: "96px", cell: ({ expires }) => <span className={isSoon(expires) ? form.late : undefined}>{`${left(expires)} left`}</span> },
   ];
   return (
     <Cards>

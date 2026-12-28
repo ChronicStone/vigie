@@ -13,7 +13,7 @@ import form from "../settings/form.module.css";
 import { Facts, FormDialog, ReadDialog } from "../settings/form.tsx";
 import { GoogleMark } from "../settings/marks.tsx";
 import { CardToCome, STILL, ToCome } from "../settings/to-come.tsx";
-import { browserOf, date, left, moment, seen } from "../settings/words.ts";
+import { browserOf, date, isSoon, left, moment, seen } from "../settings/words.ts";
 import { Go } from "../lib/go.tsx";
 import { useShellData } from "../shell/data.ts";
 import { setTheme, useThemeChoice, type Choice } from "../shell/theme.ts";
@@ -158,7 +158,7 @@ function Agents({ agents, plan }: { agents: You["agents"] | undefined; plan: Pla
   const agent = agents?.find(({ id }) => id === opened);
   return (
     <CardPart title="Agents" act={<ButtonLink kind="act" render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>}>
-      {!agents ? <CardToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : agents.length ? <Card>{agents.map((one) => <Opens key={one.id} mark={icon("agent")} name={nameOf(one)} side={mayOf(one)} state={`${left(one.expires)} left`} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>No agent acts for you</Nothing>}
+      {!agents ? <CardToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : agents.length ? <Card>{agents.map((one) => <Opens key={one.id} mark={icon("agent")} name={nameOf(one)} side={mayOf(one)} state={`${left(one.expires)} left`} tone={isSoon(one.expires) ? "warn" : undefined} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>No agent acts for you</Nothing>}
       {agent && <AgentDialog agent={agent} onClose={() => setOpened(null)} />}
     </CardPart>
   );

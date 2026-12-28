@@ -29,17 +29,18 @@ export const Route = createFileRoute("/_app/settings/projects/$slug")({
 
 function ProjectPage() {
   const { slug } = Route.useParams();
-  const may = useShellData().data?.me.may ?? [];
+  const may = useShellData().data?.me.may;
+  const { gives, runs } = usePlan("one project", may && { gives: may.includes("project-access:manage"), runs: may.includes("project:manage") }, { gives: true, runs: true });
   // Whoever may only give access to it sees who has it, and nothing of how it is run.
-  const isGiver = may.includes("project-access:manage") && !may.includes("project:manage");
+  const isGiver = gives && !runs;
   const asked = useFn(projectsPageFn, undefined, { enabled: !isGiver });
   if (isGiver) return <Cards><Head name={projectHere()?.name ?? slug} under={slug} /><PeopleHere key={slug} /></Cards>;
   return (
-    <Answer of={asked} waiting={<Page key={slug} slug={slug} mayGive={may.includes("project-access:manage")} />}>
+    <Answer of={asked} waiting={<Page key={slug} slug={slug} mayGive={gives} />}>
       {({ projects: all, canCreate, code }) => {
         const project = all.find((one) => one.slug === slug);
         if (!project) return <Nothing action={<ButtonLink render={<Go to="/settings/projects" />}>Projects</ButtonLink>}>There is no such project here</Nothing>;
-        return <Page key={slug} slug={slug} project={project} canCreate={canCreate} code={code.files > 0 && project === all[0] ? code : undefined} mayGive={may.includes("project-access:manage")} />;
+        return <Page key={slug} slug={slug} project={project} canCreate={canCreate} code={code.files > 0 && project === all[0] ? code : undefined} mayGive={gives} />;
       }}
     </Answer>
   );
@@ -50,7 +51,7 @@ type Files = Awaited<ReturnType<typeof projectsPageFn>>["code"];
 const MAY = [{ value: "off", label: "Nothing" }, { value: "read", label: "Read" }, { value: "write", label: "Read and change" }] as const;
 const ENVIRONMENTS: Column<Environment>[] = [
   { head: "Environment", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ label }) => <b className={form.strong}>{label}</b> },
-  { head: "Services", width: "minmax(0, 1fr)", slim: false, cell: ({ services }) => services.length },
+  { head: "Services", width: "minmax(0, 1fr)", slim: false, cell: ({ services }) => services },
   { head: "Events a day", width: "minmax(0, 1fr)", slim: "104px", cell: ({ day }) => count(day, "short") },
   { head: "Last", width: "minmax(0, 0.8fr)", slim: "96px", cell: ({ last }) => (last ? seen(last) : "Nothing yet") },
 ];
@@ -69,15 +70,15 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
   const environment = environments?.find((one) => one.key === key);
   if (archived) return (
     <Cards>
-      {name && <PageName>{name}</PageName>}
+      <PageName>{name}</PageName>
       <Head name={name} under={`${slug}, archived`}>{canCreate && <Button working={archive.working} onClick={() => archive.run({ id, archived: false })}>Bring it back</Button>}</Head>
       {archive.wrong && <p className={form.refused} role="alert">{archive.wrong}</p>}
       {archive.again}
     </Cards>
   );
   return (
-    <Cards>
-      {name && <PageName>{name}</PageName>}
+    <Cards grows>
+      <PageName>{name}</PageName>
       <Head name={name} under={slug}><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <Button onClick={() => setOpened("archive")}>Archive</Button>}</Head>
       <CardPart title="Environments" act={<Button kind="act" onClick={() => setOpened("add")}>Add an environment</Button>}>
         {!environments || environments.length ? <Rows label={`Environments of ${slug}`} columns={ENVIRONMENTS} rows={environments} rowId={(one) => one.key} open={(one) => () => setKey(one.key)} /> : <Nothing>No environment yet</Nothing>}

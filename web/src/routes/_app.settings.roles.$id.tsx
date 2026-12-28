@@ -46,7 +46,7 @@ function Page({ id, role, data }: { id: string } & ({ role: Role; data: Roles } 
   ];
   return (
     <Cards>
-      {role && <PageName>{role.name}</PageName>}
+      <PageName>{role?.name}</PageName>
       <Head name={role?.name} under={!role ? <Hole w={72} /> : isForKeys(role) ? "Keys only" : <Go className={form.link} to="/settings/people" search={{ role: role.id }}>{heldBy(role)}</Go>}>
         <span className={form.team}><Select label="Compare with" hideLabel options={[{ value: ALONE, label: "Compare" }, ...(data?.roles ?? []).filter((one) => one.id !== id).map((one) => ({ value: one.id, label: one.name }))]} value={beside} onChange={setBeside} /></span>
         {!(role && isForKeys(role)) && <Button onClick={() => setOpened("copy")}>Copy</Button>}

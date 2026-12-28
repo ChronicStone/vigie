@@ -80,7 +80,7 @@ function Tells({ channels, alerts }: { channels: readonly { name: string }[]; al
         const on = tells.includes(channel.name);
         return <Checkbox on={on} disabled={inCode || save.working} onChange={(next) => save.run({ alert: id, channels: next ? [...tells, channel.name] : tells.filter((one) => one !== channel.name) })}><Hidden>{`${name} tells ${channel.name}`}</Hidden></Checkbox>;
       },
-      waits: <Checkbox on={false} disabled onChange={() => {}}><Hidden>Not known yet</Hidden></Checkbox>,
+      waits: <Hole w={15} as="figure" />,
     })),
   ];
   return (
