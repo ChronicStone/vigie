@@ -171,7 +171,8 @@ test("what somebody typed and opened while a page waited is there when its answe
   await settled(page);
   held = [];
   await page.reload();
-  const find = page.locator("main input[type=search]");
+  // It is in the bar, over the page.
+  const find = page.getByRole("searchbox", { name: "Find a person" });
   await find.fill("ada");
   await page.getByRole("button", { name: "Add a team" }).click();
   await page.getByRole("dialog").getByRole("textbox").first().fill("Night shift");
