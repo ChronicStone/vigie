@@ -1,6 +1,7 @@
 .lines { container-type: inline-size; min-width: 0; margin: 0; padding: 0; list-style: none; }
 /* Under the figures it explains. */
 div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line); }
+.lines[data-snug] { --k-row: var(--k-row-snug); }
 .lines > li + li { border-top: 1px solid var(--k-hair); }
 /* The gaps are the lines, so they hold however the facts wrap. */
 .lines[data-across] { display: flex; flex-wrap: wrap; gap: 1px; background: var(--k-line); }
