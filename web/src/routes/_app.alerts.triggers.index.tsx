@@ -107,7 +107,7 @@ function Triggers({ rows, may }: { rows: TriggerRow[] | undefined; may: Page["ma
   ], [rows, turn, may]);
   return (
     <Block span={12} kind="steps" title="Triggers" actions={rows && <span className={css.did}>{rows.some(({ limits }) => limits) && <Legend of={SAID} />}<b>{rows.length}</b></span>}>
-      <Table fit first={2} label="Triggers" columns={columns} rows={inGroups} group={groupOf} rowId={({ id }) => id} onOpen={(id) => go(`/alerts/triggers/${encodeURIComponent(id)}`)} empty="No trigger" />
+      <Table fit snug first={2} label="Triggers" columns={columns} rows={inGroups} group={groupOf} rowId={({ id }) => id} onOpen={(id) => go(`/alerts/triggers/${encodeURIComponent(id)}`)} empty="No trigger" />
     </Block>
   );
 }

@@ -14,7 +14,7 @@ const columnsFor = (slots: number | null, large: boolean): Columns<WorkerRow> =>
   row.accessor("perMinute", { header: "Runs/min", cell: ({ row: { original } }) => <span className={original.silent ? css.late : undefined}>{say.count(Math.round(original.perMinute))}</span>, meta: { width: "84px", align: "end", phone: false } }),
   row.accessor((one) => one.holds.length, { id: "busy", header: "Busy", cell: (cell) => <span className={css.quiet}>{slots ? `${say.count(cell.getValue())} of ${say.count(slots)}` : say.count(cell.getValue())}</span>, meta: { width: "88px", align: "end", phone: false } }),
   row.accessor((one) => one.memory ?? -1, { id: "memory", header: "Memory", cell: ({ row: { original } }) => <span className={css.quiet}>{original.memory === null ? "" : memoryOf(original.memory)}</span>, meta: { width: "88px", align: "end", phone: false, roomy: true } }),
-  row.accessor("last", { header: "Last sign", cell: ({ row: { original } }) => <span className={original.silent ? css.late : css.quiet}>{say.ago(original.last)}</span>, meta: { width: "104px", align: "end", phone: "104px" } }),
+  row.accessor("last", { header: "Last sign", cell: ({ row: { original } }) => <span className={original.silent ? css.late : css.quiet}>{say.ago(original.last).replace(" ago", "")}</span>, meta: { width: "104px", align: "end", phone: "104px" } }),
 ];
 
 /** Every worker, those that went silent first. Without rows, as many wait as last time. */
