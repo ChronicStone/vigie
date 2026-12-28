@@ -13,6 +13,10 @@ const [SQUARES, SLOTS] = [20, 8];
 
 export const placed = ({ x, y, w, h }: Box): CSSProperties => ({ left: x, top: y, width: w, height: h });
 
+/** From far its head is as large as can be read, or as its words have room for. A long name on a tall block has its figure under it. */
+const isLong = (name: string, figure: string, { h }: Box) => h > 100 && name.length + figure.length > 16;
+const far = (wide: number, said: string) => ({ "--wide": wide, "--letters": said.length }) as CSSProperties;
+
 /** Its traffic over the period, in steps over a ground of dots, and the busiest moment in white. */
 function Course({ values, wide }: { values: readonly number[]; wide: number }) {
   // The last step has only begun.
@@ -43,11 +47,11 @@ export const Troubles = ({ many, onNext }: { many: number; onNext: () => void })
 
 /** One thing of the map. It is as tall as `tallOf` says, whatever it holds. */
 export const MapBlock = memo(function MapBlock({ block, box, isDim, isOn }: { block: Block; box: Box; /** Another one is chosen, and has nothing to do with this one. */ isDim: boolean; isOn: boolean }) {
-  const { id, icon, name, figure, unit, bad, course, facts, slots, rows, code, more } = block;
+  const { id, icon, name, short, figure, unit, bad, course, facts, slots, rows, code, more } = block;
   return (
-    <article className={css.block} data-block={id} data-bad={bad || undefined} data-dim={isDim || undefined} data-on={isOn || undefined} data-small={box.w < 200 || undefined} style={placed(box)}>
+    <article className={css.block} data-block={id} data-bad={bad || undefined} data-dim={isDim || undefined} data-on={isOn || undefined} data-small={box.w < 200 || undefined} data-long={isLong(short ?? name, figure, box) || undefined} style={{ ...placed(box), ...far(box.w, isLong(short ?? name, figure, box) || box.w < 200 ? (short ?? name) : `${short ?? name} ${figure}`) }}>
       <button type="button" className={css.head} data-pick={id} aria-pressed={isOn} aria-label={`${name}, ${figure} ${unit ?? "a minute"}`}>
-        <PixelIcon kind={icon} bad={bad} head /><span><Read as={asStep(icon)}>{name}</Read></span><b>{figure}{unit && <small>{unit}</small>}</b>
+        <PixelIcon kind={icon} bad={bad} head /><span data-has={short && ""}><Read as={asStep(icon)}>{name}</Read>{short && <em><Read as="text">{short}</Read></em>}</span><b>{figure}{unit && <small>{unit}</small>}</b>
       </button>
       {course && <Course values={course} wide={box.w - 2} />}
       {(facts.length > 0 || slots) && (
@@ -65,7 +69,7 @@ export const MapBlock = memo(function MapBlock({ block, box, isDim, isOn }: { bl
 /** What many streets use, along all of them. Its head stays in sight while the streets go by. */
 export const MapColumn = memo(function MapColumn({ column: { block, parts }, box, places, isOn, isLast, lit }: { lit: ReadonlySet<string> | null; column: Column; box: Box; places: ReadonlyMap<string, Box>; isOn: boolean; isLast: boolean }) {
   return (
-    <article className={css.column} data-block={block.id} data-on={isOn || undefined} data-last={isLast || undefined} data-dim={(lit !== null && !lit.has(block.id)) || undefined} style={placed(box)}>
+    <article className={css.column} data-block={block.id} data-on={isOn || undefined} data-last={isLast || undefined} data-dim={(lit !== null && !lit.has(block.id)) || undefined} style={{ ...placed(box), ...far(box.w, block.name) }}>
       <button type="button" className={css.head} data-pick={block.id} data-bad={block.bad || undefined} data-sticks="" aria-pressed={isOn} aria-label={`${block.name}, ${block.figure} ${block.unit ?? "a minute"}`}>
         <PixelIcon kind={block.icon} bad={block.bad} head /><span><Read as={asStep(block.icon)}>{block.name}</Read></span><b>{block.figure}</b>
       </button>

@@ -26,11 +26,13 @@
 .head:not(:last-child) { height: 41px; border-bottom: 1px solid var(--k-line); }
 .head:not(:last-child) + .facts { height: 53px; }
 .head > span { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
+.room:not([data-far]) .head em { display: none; }
+.head em { font-style: normal; }
 .head > b, .line > b, .part b { flex: none; margin-left: auto; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
 .block small { margin-left: 4px; color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
 .block[data-bad] > .head, .head[data-bad] { background: var(--k-bad-head); }
 .block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-bad], .part[data-bad] > p > b { color: var(--k-bad-ink); }
-.course { flex: none; display: block; }
+.course { flex: none; display: block; height: 52px; }
 .course [data-is="area"] { fill: var(--k-blue-soft); }
 .course [data-is="dots"] { fill: var(--k-blue-dots); mask: conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 5px 5px, conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 10px 10px; mask-composite: intersect; }
 .course [data-is="line"] { fill: none; stroke: var(--k-blue); stroke-width: 1.5px; }
@@ -77,14 +79,16 @@
 /* ---- From far ---- */
 /* The same block at the same place says its name and its figure, as large as they can be read. */
 .room[data-far] .block > :not(.head) { opacity: 0; }
-.room[data-far] .block > .head { position: absolute; inset: 0; z-index: 1; gap: calc(6px / var(--z)); height: auto; padding: 0 calc(5px / var(--z)); border: 0; background-color: var(--k-ground); font-size: calc(12px / var(--z)); line-height: 1.2; }
+.room[data-far] .block > .head { position: absolute; inset: 0; z-index: 1; gap: calc(6px / var(--z)); height: auto; padding: 0 calc(5px / var(--z)); border: 0; background-color: var(--k-ground); font-size: min(12px / var(--z), (var(--wide) * 1px - 16px / var(--z)) / (var(--letters) * 0.6)); line-height: 1.2; }
 .room[data-far] .block[data-bad] > .head { background-color: var(--k-bad-head); }
 .room[data-far] .block > .head small, .room[data-far] .block > .head > svg, .room[data-far] .block[data-small] > .head > b { display: none; }
-/* A long name goes on a second line, and is not cut. */
-.room[data-far] .block > .head > span { max-height: 2.4em; white-space: normal; overflow-wrap: anywhere; }
+.room[data-far] .block[data-long] > .head { flex-direction: column; align-items: start; justify-content: center; }
+.room[data-far] .block[data-long] > .head > :is(span, b) { flex: none; margin: 0; }
+.room[data-far] .head > [data-has] > :not(em) { display: none; }
 
 .room[data-far] .part > * { opacity: 0; }
-.room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: calc(11px / var(--z)); line-height: 1.4; }
+.room[data-far] .part { border-color: transparent; }
+.room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: min(12px / var(--z), (var(--wide) * 1px - 10px / var(--z)) / (var(--letters) * 0.6)); line-height: 1.4; }
 .room[data-far] .column > .head > :is(svg, b) { display: none; }
 
 /* ---- Over the canvas ---- */
@@ -127,6 +131,10 @@
 .about > header:has(button) { height: 44px; padding-right: var(--k-around); }
 .moment { display: flex; gap: var(--k-beside); }
 @media (max-width: 600px) {
+  /* Two fingers zoom, and there is room for one of the two. */
+  .zoom > :not(:last-child) { display: none; }
+  .zoom > button:last-child { border-left: 0; }
+  .small { scale: 0.7; transform-origin: 100% 100%; }
   .sheet { inset: auto 0 0; width: auto; height: 55%; border-top: 1px solid var(--k-line); border-left: 0; }
   @starting-style { .sheet { transform: translateY(100%); } }
 }

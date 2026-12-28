@@ -14,7 +14,7 @@ export function manyMap(services = 40): TrafficMap {
   const places: Place[] = [];
   const ribbons: TrafficMap["ribbons"] = [];
   const through: TrafficMap["through"] = [];
-  const add = (kind: PlaceKind, id: string, name: string, rate: number, more: Partial<Place> = {}) => { places.push({ id: `${kind}:${id}`, kind, name, calls: times.map((_, i) => rate * 60 * (0.4 + 0.6 * Math.abs(Math.sin((i + id.length) / 4)))), failed: times.map(() => 0), p95: 20 + (rate % 90), ...more }); return `${kind}:${id}`; };
+  const add = (kind: PlaceKind, id: string, name: string, rate: number, more: Partial<Place> = {}) => { places.push({ id: `${kind}:${id}`, kind, name, calls: times.map((_, i) => rate * 60 * (0.4 + 0.6 * Math.abs(Math.sin((i + id.length) / 4)))), failed: times.map(() => (more.trouble?.share ?? 0) * rate * 20), p95: 20 + (rate % 90), ...more }); return `${kind}:${id}`; };
   const tie = (from: string, to: string, rate: number, share = 0) => void ribbons.push({ from, to, calls: rate * 1440, failed: rate * 1440 * share });
   for (const [id, name, rate] of [["browsers", "Browsers", 410], ["apps", "Apps", 96], ["keys", "API keys", 38], ["schedules", "Schedules", 6]] as const) add("caller", id, name, rate);
   add("database", "postgresql", "Postgres", 1840, { fact: "31 of 48 connections" });

@@ -2,13 +2,13 @@ import type { Block, City, Column, Street, Tie } from "./city.ts";
 
 /**
  * Where everything stands, worked out from what there is and from nothing else: the same city always has the same plan.
- * One street under the other, read from left to right, and what many use along all of them. A wire runs in the room between
- * two blocks or between two streets, never over a block.
+ * Streets stand side by side in rows, each read from left to right, and what many use runs along all of them. A wire runs in the
+ * room between two blocks or between two rows, never over a block.
  */
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Wire { id: string; from: string; to: string; tone: Tie["tone"]; rate: number; points: readonly (readonly [x: number, y: number])[] }
+export interface Wire { id: string; from: string; to: string; tone: Tie["tone"]; rate: number; points: readonly (readonly [x: number, y: number])[]; /** Its own way in full, where it shares a road with others: drawn when it is the one that is read. */ own?: readonly (readonly [x: number, y: number])[] }
 export interface Placed { column: Column; box: Box; parts: ReadonlyMap<string, Box> }
-export interface Plan { boxes: ReadonlyMap<string, Box>; called: Placed[]; shared: Placed[]; wires: Wire[]; width: number; height: number }
+export interface Plan { boxes: ReadonlyMap<string, Box>; called: Placed[]; shared: Placed[]; wires: Wire[]; /** Where each row begins. */ rows: readonly number[]; width: number; height: number }
 
 /** The parts of a block, in px. map.module.css draws them of these heights. */
 export const HEAD = 42;
@@ -29,8 +29,11 @@ const [UNDER, APART] = [10, 24];
 const TRACK = 16;
 const ROADS = [31, 47, 15];
 /** Along the streets: a column of who calls, of a store with its tables, of anything else. */
-const ALONG = { caller: 156, store: 216, other: 156 };
-const BESIDE = 3;
+const ALONG = { caller: 156, store: 216, other: 184 };
+/** In a city: how wide a row is at least, how many streets it takes at most, and about how high one is with its lanes. */
+const [ROW, MOST, STOREY] = [1500, 7, 380];
+/** The road over a row, how far above its blocks, and the room for it. Under the row one lane beside the other. The least of a part of what they share. */
+const [ROOF, ABOVE, LANE, PART] = [20, 48, 8, 40];
 const PORT = HEAD / 2;
 
 type Point = readonly [number, number];
@@ -49,11 +52,11 @@ export function planOf(city: City): Plan {
   /** One under the other, and where they end. */
   const pile = (blocks: readonly Block[], x: number, y: number, w: number, gap: number) => blocks.reduce((at, block) => foot(put(block, x, at, w)) + gap, y) - (blocks.length ? gap : 0);
   const wires: Wire[] = [];
-  const wire = ({ from, to, tone, rate, row }: Tie, points: readonly Point[]) => void wires.push({ id: `${from}>${to}${row ? ` ${row}` : ""}${tone === "blue" ? "" : ` ${tone}`}`, from, to, tone, rate, points: straight(points) });
+  const wire = ({ from, to, tone, rate, row }: Tie, points: readonly Point[], own?: readonly Point[]) => void wires.push({ id: `${from}>${to}${row ? ` ${row}` : ""}${tone === "blue" ? "" : ` ${tone}`}`, from, to, tone, rate, points: straight(points), ...(own && { own: straight(own) }) });
   const plan = city.shared.length || city.called.length || city.streets.filter(({ service }) => service).length > 2 ? along : compact;
   return plan(city, { boxes, put, pile, wires, wire });
 }
-type Pen = { boxes: Map<string, Box>; put: (block: Block, x: number, y: number, w: number) => Box; pile: (blocks: readonly Block[], x: number, y: number, w: number, gap: number) => number; wires: Wire[]; wire: (tie: Tie, points: readonly Point[]) => void };
+type Pen = { boxes: Map<string, Box>; put: (block: Block, x: number, y: number, w: number) => Box; pile: (blocks: readonly Block[], x: number, y: number, w: number, gap: number) => number; wires: Wire[]; wire: (tie: Tie, points: readonly Point[], own?: readonly Point[]) => void };
 
 /** Roads that go up and down in the same room before a column. Those of one key are one road, and two that would lie over each other each have their track. */
 function tracksOf(roads: readonly { key: string; edge: number; from: number; to: number }[]) {
@@ -82,7 +85,9 @@ function compact(city: City, { boxes, pile, wires, wire }: Pen): Plan {
   const leansEnd = pile(services.flatMap(({ leans }) => leans), xl, EDGE, LEAN, UNDER);
   let y = Math.max(EDGE, callersEnd + APART, servicesEnd + (services.length ? DOWN : 0), leansEnd + (leansEnd > EDGE ? 20 : 0));
   let end = Math.max(callersEnd, servicesEnd, leansEnd);
+  const starts = [EDGE];
   for (const { queues: own, workers, leans } of jobs) {
+    starts.push(y);
     end = Math.max(own ? pile([own], xs, y, SERVICE, 0) : 0, pile(workers, xw, y, WORKER, APART), pile(leans, xl, y + 12, LEAN, UNDER), pile(clocks, EDGE, y, CALLER, UNDER));
     y = end + DOWN;
   }
@@ -124,85 +129,89 @@ function compact(city: City, { boxes, pile, wires, wire }: Pen): Plan {
   const tracks = tracksOf(turning);
   for (const { tie, key, edge, from, to } of turning) { const x = tracks.get(`${edge} ${key}`)!; wire(tie, [[right(boxes.get(tie.from)!), from], [x, from], [x, to], [edge, to]]); }
   const all = [...boxes.values()];
-  return { boxes, called: [], shared: [], wires, width: Math.max(0, ...all.map(right)) + EDGE, height: Math.max(0, ...all.map(foot)) + EDGE };
+  return { boxes, called: [], shared: [], wires, rows: starts, width: Math.max(0, ...all.map(right)) + EDGE, height: Math.max(0, ...all.map(foot)) + EDGE };
 }
 
-/* ---- Many services: one street each, and what they share along all of them. ---- */
+/* ---- Many services: streets side by side in rows, and what they share along all of them. ---- */
 
 const HOLDS = (street: Street) => [street.service, street.queues, ...street.workers, ...street.leans].filter((block) => block !== undefined);
+const wideOf = ({ service, queues, workers, leans }: Street) => [service && SERVICE, queues && SERVICE, workers.length && WORKER, leans.length && LEAN].reduce<number>((sum, w) => (w ? sum + (sum ? ACROSS : 0) + w : sum), 0);
+/** A row takes the first streets that fit in it, the busiest first. The city grows as wide as it takes to be no higher than twice its width. */
+function rowsOf(streets: readonly Street[]): Street[][] {
+  for (let room = ROW; ; room *= 1.2) {
+    const rows: { room: number; streets: Street[] }[] = [];
+    for (const street of streets) {
+      const w = wideOf(street) + ACROSS;
+      const row = rows.find((one) => one.room >= w - ACROSS && one.streets.length < MOST);
+      if (row) { row.streets.push(street); row.room -= w; } else rows.push({ room: room - w, streets: [street] });
+    }
+    if (rows.length * STOREY <= room * 2 || rows.length < 2) return rows.map((one) => one.streets);
+  }
+}
 
 function along(city: City, { boxes, put, pile, wires, wire }: Pen): Plan {
-  // The busiest first. One that has nothing of its own waits for the next two like it, and they stand side by side.
-  const lines: Street[][] = [];
-  let beside: Street[] = [];
-  for (const street of city.streets) {
-    if (HOLDS(street).length > 1 || !street.service) lines.push([street]);
-    else if (beside.length && beside.length < BESIDE) beside.push(street);
-    else lines.push(beside = [street]);
-  }
-  const wideOf = ({ block }: Column) => (block.icon === "database" ? ALONG.store : ALONG.other);
+  const services = city.streets.filter(({ service }) => service);
+  const rows = [...rowsOf(services), ...city.streets.filter(({ service }) => !service).map((street) => [street])];
+  const rowOf = new Map(rows.flatMap((row, at) => row.map((street, nth) => [street.id, { at, nth }] as const)));
+  const streetOf = new Map(city.streets.flatMap((street) => HOLDS(street).map((block) => [block.id, street.id] as const)));
   const calledEnd = EDGE + city.called.length * ALONG.caller;
   const xs = calledEnd + (city.called.length ? ACROSS : 0);
-  const headed = Math.max(0, ...[...city.called, ...city.shared].map(({ block }) => tallOf(block)));
-  const top = EDGE + (headed ? headed + APART : 0);
+  const [callsAt, sharesAt] = [new Set(city.called.map(({ block }) => block.id)), new Set(city.shared.map(({ block }) => block.id))];
 
-  /* Each street from left to right, as high as its highest block. */
-  const tall: { y: number; h: number; /** Where the road to what all use runs, under what stands beside the service. */ low: number }[] = [];
-  let y = top;
-  for (const line of lines) {
-    let end = y;
-    line.forEach((street, i) => {
-      let x = xs + i * (SERVICE + ACROSS);
-      const next = (w: number) => { x += w + ACROSS; };
-      if (street.service) { end = Math.max(end, foot(put(street.service, x, y, SERVICE))); next(SERVICE); }
-      if (street.queues) { end = Math.max(end, foot(put(street.queues, x, y, SERVICE))); next(SERVICE); }
-      if (street.workers.length) { end = Math.max(end, pile(street.workers, x, y, WORKER, APART)); next(WORKER); }
-      if (street.leans.length) { end = Math.max(end, pile(street.leans, x, y, LEAN, UNDER)); next(LEAN); }
-    });
-    const [{ service }, others] = [line[0]!, HOLDS(line[0]!).slice(1).map(({ id }) => foot(boxes.get(id)!))];
-    const under = Math.max(y, ...others);
-    const low = service && end - LINE / 2 > under + 8 ? end - LINE / 2 : under + APART;
-    end = Math.max(end, city.shared.length && others.length ? low + PORT : 0);
-    tall.push({ y, h: end - y, low });
-    y = end + DOWN;
+  /* Under each row its lanes: one that all its streets share, to what they share, and one for each of them that goes wrong there. */
+  const lanesOf = new Map(rows.map((row, at) => {
+    const asks = (id: string, isWrong: boolean) => city.ties.some((tie) => sharesAt.has(tie.to) && streetOf.get(tie.from) === id && (tie.tone !== "blue") === isWrong);
+    const own = [...(row.some(({ id }) => asks(id, false)) ? ["shared"] : []), ...row.toReversed().filter(({ id }) => asks(id, true)).map(({ id }) => id)];
+    // What a service asks of another one leaves its row under all of them.
+    const leaves = city.ties.some((tie) => rowOf.get(streetOf.get(tie.from) ?? "")?.at === at && streetOf.has(tie.to) && streetOf.get(tie.to) !== streetOf.get(tie.from));
+    return [at, [...own, ...(leaves ? ["away"] : [])]] as const;
+  }));
+
+  /* The rows, from left to right and from the top down. */
+  const headed = Math.max(0, ...[...city.called, ...city.shared].map(({ block }) => tallOf(block)));
+  const lines: { y: number; h: number; foot: number }[] = [];
+  let y = EDGE + (headed ? headed + ABOVE : 0);
+  for (const [at, row] of rows.entries()) {
+    y += ABOVE;
+    let [x, end] = [xs, y];
+    for (const { service, queues, workers, leans } of row) {
+      if (service) { end = Math.max(end, foot(put(service, x, y, SERVICE))); x += SERVICE + ACROSS; }
+      if (queues) { end = Math.max(end, foot(put(queues, x, y, SERVICE))); x += SERVICE + ACROSS; }
+      if (workers.length) { end = Math.max(end, pile(workers, x, y, WORKER, APART)); x += WORKER + ACROSS; }
+      if (leans.length) { end = Math.max(end, pile(leans, x, y, LEAN, UNDER)); x += LEAN + ACROSS; }
+    }
+    const h = Math.max(end - y, row.length * PART);
+    lines.push({ y, h, foot: end });
+    y += h + LANE * 2 + lanesOf.get(at)!.length * LANE + LANE;
   }
-  const last = y - DOWN;
+  const last = y;
   const edge = Math.max(xs, ...[...boxes.values()].map(right));
   const xr = edge + ACROSS;
+  const laneAt = (at: number, key: string) => lines[at]!.foot + LANE * 2 + Math.max(0, lanesOf.get(at)!.indexOf(key)) * LANE;
+  /** The one road along the top of a row: everything comes into its blocks from there. */
+  const roofOf = (at: number) => lines[at]!.y - ROOF;
 
-  /* What runs along them: a part for each street, three one under the other where three stand side by side. */
-  const partOf = (street: string, side: "called" | "shared"): Box | null => {
-    const at = lines.findIndex((line) => line.some(({ id }) => id === street));
-    const line = lines[at];
-    if (!line) return null;
-    const nth = line.findIndex(({ id }) => id === street);
-    const h = (tall[at]!.h - (line.length - 1) * UNDER) / line.length;
-    // The nearest to the edge has the straight wire: the first on the left, the last on the right.
-    const place = side === "called" ? nth : line.length - 1 - nth;
-    return { x: 0, w: 0, y: tall[at]!.y + place * (h + UNDER), h };
+  /* What runs along them: in each row a part for each of its streets, the last one on top, so that no lane crosses another. */
+  const partOf = (street: string): Box => {
+    const { at, nth } = rowOf.get(street)!;
+    const row = rows[at]!;
+    const h = (lines[at]!.h + ROOF) / row.length;
+    return { x: 0, w: 0, y: lines[at]!.y - ROOF - PORT + 1 + (row.length - 1 - nth) * h, h };
   };
-  const columns = (all: readonly Column[], from: number, side: "called" | "shared"): Placed[] => {
+  const columns = (all: readonly Column[], from: number, wide: (column: Column) => number): Placed[] => {
     let x = from;
     return all.map((column) => {
-      const w = side === "called" ? ALONG.caller : wideOf(column);
+      const w = wide(column);
       const box = { x, y: EDGE, w, h: last - EDGE };
       boxes.set(column.block.id, box);
-      const parts = new Map([...column.parts.keys()].flatMap((street) => { const part = partOf(street, side); return part ? [[street, { ...part, x, w }] as const] : []; }));
       x += w;
-      return { column, box, parts };
+      return { column, box, parts: new Map([...column.parts.keys()].filter((street) => rowOf.has(street)).map((street) => [street, { ...partOf(street), x: box.x, w }] as const)) };
     });
   };
-  const called = columns(city.called, EDGE, "called");
-  const shared = columns(city.shared, xr, "shared");
+  const called = columns(city.called, EDGE, () => ALONG.caller);
+  const shared = columns(city.shared, xr, ({ block }) => (block.icon === "database" ? ALONG.store : ALONG.other));
 
-  /* The roads. */
-  const [callsAt, sharesAt] = [new Set(called.map(({ column }) => column.block.id)), new Set(shared.map(({ column }) => column.block.id))];
-  const lineAt = new Map(lines.flatMap((line, at) => line.flatMap((street) => HOLDS(street).map((block) => [block.id, { at, street, nth: line.indexOf(street) }] as const))));
-  const roads = new Map<string, number>();
-  /** Which of the few roads of a room is this one's: those that go to the same place share it. */
-  const roadOf = (room: string, key: string, most: number) => { const known = [...roads.keys()].filter((one) => one.startsWith(`${room} `)); const name = `${room} ${key}`; if (!roads.has(name)) roads.set(name, known.length % most); return roads.get(name)!; };
-  const overOf = (at: number, key: string) => tall[at]!.y - DOWN / 2 + (roadOf(`over ${at}`, key, 5) - 2) * 6;
-  const leftOf = (key: string) => xs - 20 - roadOf("left", key, 5) * 8;
+  /* The wires. From several callers to a street, or from it to several stores, goes one. */
   const gather = new Map<string, Tie>();
   for (const tie of city.ties) {
     const one = callsAt.has(tie.from) && !callsAt.has(tie.to) ? { ...tie, from: "called" } : sharesAt.has(tie.to) ? { ...tie, to: "shared" } : tie;
@@ -210,56 +219,49 @@ function along(city: City, { boxes, put, pile, wires, wire }: Pen): Plan {
     const known = gather.get(key);
     gather.set(key, known ? { ...known, rate: known.rate + one.rate, failed: known.failed + one.failed } : one);
   }
+  const middle = (box: Box) => box.x + Math.round(box.w / 2);
   for (const tie of [...gather.values()].toSorted((a, b) => Number(a.tone !== "blue") - Number(b.tone !== "blue"))) {
     const [a, b] = [boxes.get(tie.from), boxes.get(tie.to)];
-    const [from, to] = [lineAt.get(tie.from), lineAt.get(tie.to)];
-    if (tie.from === "called" && b && to) {
-      const part = partOf(to.street.id, "called")!;
-      const out = part.y + PORT;
-      if (b.x === xs) { wire(tie, [[calledEnd, out], [xs - 20, out], [xs - 20, b.y + PORT], [xs, b.y + PORT]]); continue; }
-      const [turn, over] = [xs - 20 - to.nth * 8, overOf(to.at, tie.to)];
-      wire(tie, [[calledEnd, out], [turn, out], [turn, over], [b.x - 20, over], [b.x - 20, b.y + PORT], [b.x, b.y + PORT]]);
-      continue;
-    }
+    const [from, to] = [rowOf.get(streetOf.get(tie.from) ?? ""), rowOf.get(streetOf.get(tie.to) ?? "")];
+    if (tie.from === "called" && b && to) { const roof = roofOf(to.at); wire(tie, [[calledEnd, roof], [middle(b), roof], [middle(b), b.y]]); continue; }
     if (tie.to === "shared" && a && from) {
-      const part = partOf(from.street.id, "shared")!;
-      const own = lines[from.at]!;
-      if (own.length > 1) {
-        // Three side by side: the last one goes straight, the others pass under the ones after them.
-        const back = own.length - 1 - from.nth;
-        const into = part.y + PORT;
-        if (!back) { wire(tie, [[right(a), into], [xr, into]]); continue; }
-        const under = tall[from.at]!.y + tall[from.at]!.h + 14 + back * 8;
-        wire(tie, [[right(a), a.y + PORT], [right(a) + 20, a.y + PORT], [right(a) + 20, under], [xr - 36 + back * 10, under], [xr - 36 + back * 10, into], [xr, into]]);
-        continue;
-      }
-      const beside = HOLDS(from.street).map(({ id }) => boxes.get(id)!).filter((box) => box.x > a.x);
-      if (!beside.length) { const out = a.y + PORT; wire(tie, [[right(a), out], [xr, out]]); continue; }
-      // Under what stands beside it, on the one road of its street.
-      const { low } = tall[from.at]!;
-      const out = low <= foot(a) - 8 ? low : a.y + PORT;
-      wire(tie, [[right(a), out], [right(a) + 28, out], [right(a) + 28, low], [xr, low]]);
+      const [street, wrong] = [streetOf.get(tie.from)!, tie.tone !== "blue"];
+      const key = wrong ? street : "shared";
+      const lane = laneAt(from.at, key);
+      const turn = xr - ACROSS + 16 + (lanesOf.get(from.at)!.indexOf(key) % 6) * LANE;
+      const row = rows[from.at]!;
+      // One that stands on another goes out beside it.
+      const isOver = [...boxes.values()].some((box) => box.x === a.x && box.y > a.y && box.y < lines[from.at]!.foot);
+      const down = isOver ? right(a) + (wrong ? TRACK : LANE) : middle(a) + (wrong ? LANE * 2 : 0);
+      const leaves = [...(isOver ? [[right(a), foot(a) - LINE / 2], [down, foot(a) - LINE / 2]] as const : [[down, foot(a)]] as const), [down, lane]] as const;
+      const goes = (at: number): Point[] => [...leaves, [turn, lane], [turn, at], [xr, at]];
+      const into = partOf(street).y + PORT;
+      if (wrong) wire(tie, goes(into + LANE));
+      // The road goes in once, at the head of the row: its streets are listed there.
+      else wire(tie, goes(partOf(row.at(-1)!.id).y + PORT), goes(into));
       continue;
     }
     if (!a || !b || !from || !to) continue;
-    const block = city.blocks.get(tie.from)!;
-    const out = a.y + (tie.row ? lineOf(block, tie.row) : PORT);
-    const into = b.y + PORT;
-    if (from.street === to.street && b.x > a.x) {
-      const passes = HOLDS(from.street).some(({ id }) => { const box = boxes.get(id)!; return box.x > a.x && box.x < b.x; });
-      if (tie.row && out >= b.y + 8 && out <= foot(b) - 8) wire(tie, [[right(a), out], [b.x, out]]);
-      else if (!passes) { const x = b.x - 32 - (tie.tone === "blue" ? 0 : TRACK); wire(tie, [[right(a), out], [x, out], [x, into], [b.x, into]]); }
-      else { const over = overOf(from.at, tie.from); const x = right(a) + 20; wire(tie, [[right(a), out], [x, out], [x, over], [b.x - 20, over], [b.x - 20, into], [b.x, into]]); }
+    if (streetOf.get(tie.from) !== streetOf.get(tie.to)) {
+      // To another street: out under its own row, along the one road on the left, and in from above.
+      const [away, down, roof] = [laneAt(from.at, "away"), middle(a) - LANE * 2, roofOf(to.at)];
+      wire(tie, [[down, foot(a)], [down, away], [xs - ACROSS / 2, away], [xs - ACROSS / 2, roof], [middle(b), roof], [middle(b), b.y]]);
       continue;
     }
-    // To another street: along its own, down the left, and into the other one.
-    // What one service asks of many has one road, and so has what many put in one queue.
-    const key = to.street.service && b.x === boxes.get(to.street.service.id)!.x ? tie.from : tie.to;
-    const [x, over, down] = [right(a) + 12, overOf(from.at + (from.at + 1 < tall.length ? 1 : 0), key), leftOf(key)];
-    const last = from.at + 1 < tall.length ? over : foot(a) + DOWN / 2;
-    if (b.x === xs) wire(tie, [[right(a), out], [x, out], [x, last], [down, last], [down, into], [b.x, into]]);
-    else { const near = overOf(to.at, key); wire(tie, [[right(a), out], [x, out], [x, last], [down, last], [down, near], [b.x - 12, near], [b.x - 12, into], [b.x, into]]); }
+    if (b.x < a.x) { const roof = roofOf(from.at); wire(tie, [[middle(a), a.y], [middle(a), roof], [middle(b), roof], [middle(b), b.y]]); continue; }
+    const out = a.y + (tie.row ? lineOf(city.blocks.get(tie.from)!, tie.row) : PORT);
+    const into = b.y + PORT;
+    const x = b.x - 32 - (tie.tone === "blue" ? 0 : TRACK);
+    const between = [...boxes].filter(([id, box]) => streetOf.get(id) === streetOf.get(tie.from) && box.x > a.x && box.x < b.x).map(([, box]) => foot(box));
+    if (tie.row && out >= b.y + 8 && out <= foot(b) - 8) wire(tie, [[right(a), out], [b.x, out]]);
+    else if (!between.length) wire(tie, [[right(a), out], [x, out], [x, into], [b.x, into]]);
+    else {
+      // Under what stands between them: at the height of its last line, or lower when that is taken.
+      const free = Math.max(...between) + 12;
+      const low = Math.max(free, foot(a) - LINE / 2);
+      const start = Math.min(low, foot(a) - LINE / 2);
+      wire(tie, [[right(a), start], [right(a) + 20, start], [right(a) + 20, low], [x, low], [x, into], [b.x, into]]);
+    }
   }
-  const wide = shared.length ? right(shared.at(-1)!.box) : edge;
-  return { boxes, called, shared, wires, width: wide + EDGE, height: last + EDGE };
+  return { boxes, called, shared, wires, rows: lines.map((line) => line.y), width: (shared.length ? right(shared.at(-1)!.box) : edge) + EDGE, height: last + EDGE };
 }

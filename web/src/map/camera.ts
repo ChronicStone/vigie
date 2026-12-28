@@ -20,9 +20,13 @@ export function fitOf(room: Size, map: Size): View {
   const at = (long: number, whole: number) => Math.max(-SPARE * z, Math.round((long - whole * z) / 2));
   return { z, x: at(room.w, map.w), y: Math.min(0, at(room.h, map.h)) };
 }
-/** One block, in the middle of the room, or by its head when it is longer than the room. */
-export function viewOf(room: Size, { x, y, w, h }: Box, z: number): View {
-  return { z, x: Math.round(room.w / 2 - (x + w / 2) * z), y: Math.round(h * z > room.h - 48 ? 24 - y * z : room.h / 2 - (y + h / 2) * z) };
+/** Over the first row in view: the road that comes to it, and some air. */
+const AIR = 56;
+/** One block in the middle of the room, and the row it stands in from its beginning, so that nothing in it is cut. */
+export function viewOf(room: Size, { x, y, w, h }: Box, z: number, rows: readonly number[]): View {
+  const row = rows.findLast((one) => one <= y) ?? y;
+  const isLow = (y + Math.min(h, room.h / z) - row) * z > room.h - AIR;
+  return { z, x: Math.round(room.w / 2 - (x + w / 2) * z), y: Math.round(isLow && h * z < room.h ? room.h / 2 - (y + h / 2) * z : AIR - row * z) };
 }
 export const isWhole = (room: Size, map: Size, { x, y, z }: View) => x >= -SPARE - 1 && y >= -SPARE - 1 && x + map.w * z <= room.w + SPARE + 1 && y + map.h * z <= room.h + SPARE + 1;
 

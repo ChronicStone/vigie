@@ -10,18 +10,21 @@ import { type Inks, Wires } from "./wires.ts";
 const INKS = ["ground", "wire", "blue", "bad", "badWire", "port", "wireDim", "blueDim", "badDim"] as const satisfies readonly (keyof Inks)[];
 /** Under this size on the screen only the names are read, larger in the same blocks. */
 const FAR = 0.6;
-const SMALL = { w: 180, h: 110, around: 10 };
+/** The small map: as wide as the city asks for, and what is wrong in it is never less than a few px. */
+const SMALL = { least: 96, w: 180, h: 110, around: 10, mark: 3 };
 const WAY = 90;
 
 export interface Stage { /** Brings a block into the middle of the view. */ to: (id: string) => void }
 
 /** The canvas: the ground, the wires, and the blocks over them on one layer that only its transform moves. */
-export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick, onMore, onLeave, onView }: {
+export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered, onPick, onMore, onLeave, onView }: {
   ref: Ref<Stage>; city: City; plan: Plan;
   /** The place that is read beside, a block or a line of one. */
   chosen?: string;
   /** The blocks and the wires that stay lit. null: all of them. */
   lit: ReadonlySet<string> | null;
+  /** What would be lit for a block, while it is pointed at. */
+  roadOf: (block: string) => ReadonlySet<string>;
   /** Where the reader left it, from the address, or else the block to open on. */
   first: View | string | null;
   /** So many px at the right are under the sheet. */
@@ -36,6 +39,7 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
   const size = { w: plan.width, h: plan.height };
   const drawn = useRef(plan);
   const opened = useRef(false);
+  const pointed = useRef<string | null>(null);
   const now = useRef({ size, onView, covered });
   useLayoutEffect(() => { now.current = { size, onView, covered }; });
 
@@ -65,6 +69,8 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
       if (known !== drawn.current) { known = drawn.current; sticks = [...layer.current!.querySelectorAll<HTMLElement>("[data-sticks]")].map((head) => ({ head, top: head.parentElement!.offsetTop, room: head.parentElement!.offsetHeight - 200 })); }
       for (const { head, top, room: most } of sticks) head.style.transform = `translateY(${Math.min(most, Math.max(0, -view.y / view.z - top))}px)`;
       if (!byHand) return;
+      // What goes by under a pointer that rests is not pointed at.
+      if (pointed.current) { pointed.current = null; painted.light(null); }
       clearTimeout(soon);
       soon = setTimeout(() => now.current.onView(view), 300);
     });
@@ -89,7 +95,7 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
   const to = useCallback((id: string, slowly = true) => {
     const box = drawn.current.boxes.get(id);
     if (!box) return;
-    const view = viewOf(roomOf(), box, Math.max(1, camera.current!.view.z));
+    const view = viewOf(roomOf(), box, Math.max(1, camera.current!.view.z), drawn.current.rows);
     camera.current![slowly ? "go" : "set"](view);
   }, [roomOf, camera]);
   useImperativeHandle(ref, () => ({ to }), [to]);
@@ -108,6 +114,14 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
     else { camera.current!.set({ ...whole, z: 1 }); to(first, false); }
   }, [plan, first, to, room, camera, wires]);
   useEffect(() => wires.current!.light(lit), [lit, wires]);
+  /* Pointed at, a block shows its own road: the wires alone change, the blocks stay as they are. */
+  const point = (target: EventTarget | null) => {
+    if (lit) return;
+    const id = target instanceof Element ? (target.closest<HTMLElement>("[data-block]")?.dataset.block ?? null) : null;
+    if (id === pointed.current) return;
+    pointed.current = id;
+    wires.current!.light(id ? roadOf(id) : null);
+  };
 
   /* What is chosen is never under the sheet, nor out of view. */
   useEffect(() => {
@@ -152,7 +166,7 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
   };
 
   const scale = Math.min((SMALL.w - 2 * SMALL.around) / plan.width, (SMALL.h - 2 * SMALL.around) / plan.height);
-  const wide = Math.max(48, Math.round(plan.width * scale) + 2 * SMALL.around);
+  const wide = Math.max(SMALL.least, Math.round(plan.width * scale) + 2 * SMALL.around);
   const across = (event: { clientX: number; clientY: number; currentTarget: Element }) => {
     const { left, top } = event.currentTarget.getBoundingClientRect();
     const { z } = camera.current!.view;
@@ -163,9 +177,11 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
   const isDim = (id: string) => lit !== null && !lit.has(id);
   const columns = [...plan.called.map((one, i) => ({ ...one, isLast: i === plan.called.length - 1 })), ...plan.shared.map((one, i) => ({ ...one, isLast: i === plan.shared.length - 1 }))];
   const along = new Set(columns.map(({ column }) => column.block.id));
+  // What is wrong is drawn last, over its neighbours. Of what runs along the streets only the parts where it is.
+  const marks = [...[...plan.boxes].map(([id, box]) => ({ id, box, isBad: !along.has(id) && (city.blocks.get(id)!.bad || city.blocks.get(id)!.rows.some(({ bad }) => bad)) })), ...plan.shared.flatMap(({ column, parts }) => [...parts].flatMap(([street, box]) => (column.parts.get(street)!.bad ? [{ id: `${column.block.id} ${street}`, box, isBad: true }] : [])))].toSorted((a, b) => Number(a.isBad) - Number(b.isBad));
   return (
     <div className={css.stage}>
-      <div ref={room} className={css.room} role="group" aria-label="Map" onClick={press} onKeyDown={type} onFocus={focused} onDoubleClick={(event) => { const id = event.target instanceof Element && event.target.closest<HTMLElement>("[data-block]")?.dataset.block; if (id) to(id); }}>
+      <div ref={room} className={css.room} role="group" aria-label="Map" onClick={press} onPointerMove={(event) => { if (event.pointerType === "mouse" && !event.buttons) point(event.target); }} onPointerLeave={() => point(null)} onKeyDown={type} onFocus={focused} onDoubleClick={(event) => { const id = event.target instanceof Element && event.target.closest<HTMLElement>("[data-block]")?.dataset.block; if (id) to(id); }}>
         <canvas ref={canvas} aria-hidden="true" />
         {INKS.map((ink) => <i key={ink} data-ink={ink} hidden />)}
         <div ref={layer} className={css.layer} style={{ width: plan.width, height: plan.height }}>
@@ -182,7 +198,7 @@ export function MapStage({ ref, city, plan, chosen, lit, first, covered, onPick,
       {!isAll && (
         <svg className={css.small} style={{ right: covered + 16 }} width={wide} height={SMALL.h} aria-hidden="true" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); across(event); }} onPointerMove={(event) => { if (event.buttons) across(event); }}>
           <g transform={`translate(${SMALL.around} ${SMALL.around}) scale(${scale})`}>
-            {[...plan.boxes].map(([id, { x, y, w, h }]) => <rect key={id} x={x} y={y} width={w} height={h} data-along={along.has(id) || undefined} data-bad={city.blocks.get(id)?.bad || undefined} data-on={shown === id || undefined} />)}
+            {marks.map(({ id, box: { x, y, w, h }, isBad }) => <rect key={id} x={x} y={y} width={isBad ? Math.max(w, SMALL.mark / scale) : w} height={isBad ? Math.max(h, SMALL.mark / scale) : h} data-along={along.has(id) || undefined} data-bad={isBad || undefined} data-on={shown === id || undefined} />)}
             <rect ref={frame} data-frame="" />
           </g>
         </svg>

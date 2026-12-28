@@ -5,7 +5,7 @@ import { mapWaysFn, routeWayFn, thingWayFn, trafficMapFn } from "@web/fns/map.ts
 import { useScoped } from "@web/lib/api.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Answer, Block, Button, Hole, Menu, MenuItem, MenuLine, Read, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Hole, IconButton, Menu, MenuItem, MenuLine, Read, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { Troubles } from "./block.tsx";
@@ -54,7 +54,7 @@ function routeOf(way: string) {
 const viewIn = (at?: string): View | null => { const [x, y, z] = (at ?? "").split(",").map(Number); return x !== undefined && y !== undefined && z ? { x, y, z } : null; };
 
 /** The road of one block: who calls it, what it leans on, and through a worker only what is about it. */
-export function roadOf({ ties, blockOf }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {
+export function roadOf({ ties, blockOf, shared, called }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {
   const block = blockOf.get(id) ?? id;
   const lit = new Set([block]);
   const holds = (one: string) => blockOf.get(one) ?? one;
@@ -63,6 +63,7 @@ export function roadOf({ ties, blockOf }: City, { wires }: Plan, map: TrafficMap
   /** The queues that ask this of whoever works on them. */
   const asks = new Set(map.through.filter(({ to }) => holds(to) === block).map(({ queue }) => holds(queue)));
   const wanted = new Set(map.through.filter(({ queue }) => (isQueue(id) && id !== block ? queue === id : holds(queue) === block)).map(({ to }) => holds(to)));
+  const [before, behind] = [new Set(called.map((one) => one.block.id)), new Set(shared.map((one) => one.block.id))];
   const seen = new Set<string>();
   const take = (from: string, to: string) => { lit.add(from).add(to); seen.add(`${from}>${to}`); };
   for (const { from, to } of ties) {
@@ -72,7 +73,7 @@ export function roadOf({ ties, blockOf }: City, { wires }: Plan, map: TrafficMap
   // What went wrong has its own wire beside what still passes: that one tells it.
   const wrong = new Set(wires.filter(({ tone, from, to }) => tone === "bad" && seen.has(`${from}>${to}`)).map(({ from, to }) => `${from}>${to}`));
   for (const { id: wire, from, to, tone } of wires) {
-    const ends = (from === "called" || to === "shared") && [...seen].some((one) => { const [a = "", b = ""] = one.split(">"); return (from === "called" ? b === to && a.startsWith("caller") : a === from && !b.startsWith("worker")); });
+    const ends = (from === "called" || to === "shared") && [...seen].some((one) => { const [a = "", b = ""] = one.split(">"); return from === "called" ? b === to && before.has(a) : a === from && behind.has(b); });
     if (ends || (seen.has(`${from}>${to}`) && (tone !== "blue" || !wrong.has(`${from}>${to}`)))) lit.add(wire);
   }
   return lit;
@@ -127,21 +128,21 @@ function Loaded({ map, where, step, onClose }: { map: TrafficMap; where: Where; 
   return (
     <Frame
       tag={troubles.length > 0 && <Troubles many={troubles.length} onNext={next} />}
-      actions={<><FindPlace city={city} onFind={(id) => { select(id); stage.current?.to(city.blockOf.get(id)!); }} /><Follow followed={followed} now={now} onFollow={(to) => step({ way: undefined, thing: undefined, pick: undefined, ...to })} /></>}
+      actions={<><FindPlace small={narrow} city={city} onFind={(id) => { select(id); stage.current?.to(city.blockOf.get(id)!); }} /><Follow small={narrow} followed={followed} now={now} onFollow={(to) => step({ way: undefined, thing: undefined, pick: undefined, ...to })} /></>}
       sheet={sheet}
     >
-      <MapStage ref={stage} city={city} plan={plan} chosen={pick?.id} lit={lit} first={first} covered={sheet && !narrow ? SHEET : 0} onPick={press} onMore={(id) => setOpen(new Set([...open, id]))} onLeave={() => { if (pick || followed) onClose(); }} onView={({ x, y, z }) => step({ at: `${Math.round(x)},${Math.round(y)},${Math.round(z * 100) / 100}` }, "replace")} />
+      <MapStage ref={stage} city={city} plan={plan} chosen={pick?.id} lit={lit} roadOf={(id) => roadOf(city, plan, map, id)} first={first} covered={sheet && !narrow ? SHEET : 0} onPick={press} onMore={(id) => setOpen(new Set([...open, id]))} onLeave={() => { if (pick || followed) onClose(); }} onView={({ x, y, z }) => step({ at: `${Math.round(x)},${Math.round(y)},${Math.round(z * 100) / 100}` }, "replace")} />
     </Frame>
   );
 }
 
 /** What can be followed: first what waits now, then the routes. */
-function Follow({ followed, now, onFollow }: { followed: string | null; now: number; onFollow: (next: Pick<Where, "way" | "thing">) => void }) {
+function Follow({ small, followed, now, onFollow }: { small: boolean; followed: string | null; now: number; onFollow: (next: Pick<Where, "way" | "thing">) => void }) {
   const ways = useScoped(mapWaysFn, {});
   if (followed) return <Button icon="close" onClick={() => onFollow({})}><Read>{followed}</Read></Button>;
   if (ways.data && !ways.data.things.length && !ways.data.routes.length) return null;
   return (
-    <Menu align="end" trigger={<Button>Follow a request</Button>}>
+    <Menu align="end" trigger={small ? <IconButton icon="more" label="Follow a request" /> : <Button>Follow a request</Button>}>
       {ways.data?.things.map((one) => <MenuItem key={one.thing} aside={`${one.held ? "blocked" : "waits"} ${lasts(one.at, now)}`} onSelect={() => onFollow({ thing: one.thing })}>{titleOf(one.thing)}</MenuItem>)}
       {Boolean(ways.data?.things.length && ways.data.routes.length) && <MenuLine />}
       {ways.data?.routes.map((one) => <MenuItem key={`${one.service} ${one.method} ${one.route}`} aside={say.length(one.p95)} onSelect={() => onFollow({ way: `${one.service} ${one.method} ${one.route}` })}><Read>{`${one.method} ${one.route}`}</Read></MenuItem>)}

@@ -3,13 +3,11 @@ import type { Plan, Wire } from "./plan.ts";
 
 export interface Inks { ground: string; wire: string; blue: string; bad: string; badWire: string; port: string; /** The same, for what has nothing to do with the block that is chosen. */ wireDim: string; blueDim: string; badDim: string }
 type Point = readonly [number, number];
-type Lane = Wire & { /** From the start to each of its corners. */ along: number[]; long: number; /** Those that end together are counted from their end. */ late: number; gap: number; left: number; top: number; right: number; foot: number };
+type Lane = Wire & { gap: number; left: number; top: number; right: number; foot: number };
 
 /** Between two dots of the ground, and px a second for what passes. */
 const [STEP, PACE] = [24, 22];
 const [SQUARE, PORT] = [4, 7];
-/** These come from several places to one, the others go from one to several. */
-const GATHERS = ({ from, to }: Wire) => from === "called" || to === "shared" || /^(caller|more:callers)/.test(from) || to.startsWith("queue");
 /** At rest the squares need no more images than this. */
 const CALM = 1000 / 30;
 
@@ -19,6 +17,8 @@ export const gapOf = (rate: number) => (rate >= 5 ? 8 : rate >= 1 ? 16 : 24);
 /** The ground and the wires on one canvas as large as the room, drawn again where the view stands. Only what is in view is drawn. */
 export class Wires {
   private lanes: Lane[] = [];
+  /** The same, each on its own way: for those that are read. */
+  private own = new Map<string, Lane>();
   private joins: Point[] = [];
   private lit: ReadonlySet<string> | null = null;
   private view: View = { x: 0, y: 0, z: 1 };
@@ -45,12 +45,12 @@ export class Wires {
   }
   show({ wires }: Pick<Plan, "wires">) {
     const order = { blue: 0, silent: 1, bad: 2 };
-    this.lanes = wires.map((wire): Lane => {
-      const along = [0];
-      for (const [i, [x, y]] of wire.points.slice(1).entries()) along.push(along[i]! + Math.abs(x - wire.points[i]![0]) + Math.abs(y - wire.points[i]![1]));
+    const laneOf = (wire: Wire): Lane => {
       const [xs, ys] = [wire.points.map(([x]) => x), wire.points.map(([, y]) => y)];
-      return { ...wire, along, long: along.at(-1)!, gap: wire.tone === "bad" ? 8 : gapOf(wire.rate), late: Math.round(along.at(-1)!) % 24, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) };
-    }).toSorted((a, b) => order[a.tone] - order[b.tone]);
+      return { ...wire, gap: wire.tone === "bad" ? 8 : gapOf(wire.rate), left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) };
+    };
+    this.own = new Map(wires.flatMap((wire) => (wire.own ? [[wire.id, laneOf({ ...wire, points: wire.own })] as const] : [])));
+    this.lanes = wires.map(laneOf).toSorted((a, b) => order[a.tone] - order[b.tone]);
     // Where several come together on their way into the same block.
     const turns = Map.groupBy(this.lanes.filter(({ points }) => points.length > 3).map(({ to, points }) => ({ to, point: points.at(-2)! })), ({ to, point }) => `${to} ${point}`);
     this.joins = [...turns.values()].filter((those) => those.length > 1).map(([one]) => one!.point);
@@ -83,11 +83,12 @@ export class Wires {
     const port = Math.max(3, Math.round(PORT * z));
     const at = ([px, py]: Point): [number, number] => [Math.round(px * z + x), Math.round(py * z + y)];
     const dot = ([px, py]: Point, size: number) => { const [sx, sy] = at([px, py]); pen.rect(sx - (size >> 1), sy - (size >> 1), size, size); };
-    // What is lit is drawn over the rest.
-    for (const lane of this.lit ? this.lanes.toSorted((a, b) => Number(this.lit!.has(a.id)) - Number(this.lit!.has(b.id))) : this.lanes) {
+    // What is lit is drawn over the rest, and goes its own way in full.
+    const { lit } = this;
+    for (const lane of lit ? [...this.lanes.filter(({ id }) => !lit.has(id)), ...this.lanes.filter(({ id }) => lit.has(id)).map((one) => this.own.get(one.id) ?? one)] : this.lanes) {
       if (lane.right < left || lane.left > right || lane.foot < top || lane.top > foot) continue;
-      const { tone, points, along, long } = lane;
-      const isDim = this.lit !== null && !this.lit.has(lane.id);
+      const { tone, points } = lane;
+      const isDim = lit !== null && !lit.has(lane.id);
       pen.strokeStyle = tone === "blue" ? (isDim ? ink.wireDim : ink.wire) : isDim ? ink.badDim : ink.badWire;
       pen.lineWidth = 1;
       pen.setLineDash(tone === "silent" ? [3, 5] : []);
@@ -99,13 +100,16 @@ export class Wires {
         const gap = lane.gap * Math.max(1, Math.ceil(5 / (lane.gap * z)));
         pen.fillStyle = tone === "bad" ? (isDim ? ink.badDim : ink.bad) : isDim ? ink.blueDim : ink.blue;
         pen.beginPath();
-        let leg = 1;
-        for (let far = ((now / 1000) * PACE + (GATHERS(lane) ? lane.late : 0)) % gap; far < long; far += gap) {
-          while (along[leg]! < far) leg++;
-          const [[ax, ay], [bx, by]] = [points[leg - 1]!, points[leg]!];
-          const more = far - along[leg - 1]!;
-          const here: Point = [ax + Math.sign(bx - ax) * more, ay + Math.sign(by - ay) * more];
-          if (here[0] > left && here[0] < right && here[1] > top && here[1] < foot) dot(here, square);
+        // Their places are those of the ground, not of the wire: on a road that several share they are the same.
+        const gone = (now / 1000) * PACE;
+        for (const [i, [bx, by]] of points.slice(1).entries()) {
+          const [ax, ay] = points[i]!;
+          const [dx, dy] = [Math.sign(bx - ax), Math.sign(by - ay)];
+          const [start, long] = [ax * dx + ay * dy, Math.abs(bx - ax) + Math.abs(by - ay)];
+          for (let far = (((gone - start) % gap) + gap) % gap; far < long; far += gap) {
+            const here: Point = [ax + dx * far, ay + dy * far];
+            if (here[0] > left && here[0] < right && here[1] > top && here[1] < foot) dot(here, square);
+          }
         }
         pen.fill();
       }

@@ -13,6 +13,8 @@ export interface Block {
   id: string;
   icon: Kind;
   name: string;
+  /** The end of its name, where its street says the rest: "sync" of "orders-api.sync". */
+  short?: string;
   figure: string;
   unit?: string;
   bad: boolean;
@@ -164,7 +166,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     if (those.length > 1) return { id: `queues:${id}`, icon: "queue", name: "Queues", figure: say.count(waitingOf(those)), unit: "waiting", bad: false, facts: [], code: true, holds: [`queues:${id}`, ...those.map((queue) => queue.id)], ...linesOf(`queues:${id}`, those, QUEUES, (queue) => (queue.waiting ?? 0) + rate(queue)) };
     // One queue and those that do nothing else are one block.
     const worker = workerBlock({ ...hands[0]!, processes: hands.flatMap(({ processes = [] }) => processes) });
-    return { ...plain(one), figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker.slots, facts: [...worker.facts, ...(one.oldest ? [{ label: "Oldest", value: lasts(0, one.oldest) }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
+    return { ...plain(one), short: one.name.split(".").at(-1), figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker.slots, facts: [...worker.facts, ...(one.oldest ? [{ label: "Oldest", value: lasts(0, one.oldest) }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
   };
   const foldedOf = (id: string, icon: Kind, all: readonly Place[], most: number): Block[] => {
     const sorted = all.toSorted(byTraffic(rate));
