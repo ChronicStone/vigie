@@ -83,9 +83,9 @@ button.figure { cursor: pointer; }
   .figures .figure b { white-space: normal; }
   .figures:not([data-cards]):has(> [data-wide]) { display: grid; }
   .figures:not([data-cards]) > [data-wide] { grid-column: 1 / -1; }
-  .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures:not([data-cards]) > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
   /* One alone before one that takes the whole width does too: no cell is left empty. */
-  .figures > .figure:nth-child(odd):not([data-wide], [data-wide] ~ *):has(+ [data-wide]) { grid-column: 1 / -1; }
+  .figures:not([data-cards]) > .figure:nth-child(odd):not([data-wide], [data-wide] ~ *):has(+ [data-wide]) { grid-column: 1 / -1; }
 }
 /* In the header of a thing on a phone, what has a line for itself is said on that line: its name, and what it is at the end. */
 @media (max-width: 600px) {
