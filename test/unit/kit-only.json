@@ -166,6 +166,7 @@
   "jobs/causes.tsx": 1,
   "jobs/heartbeat.tsx": 1,
   "routes/_app.flows.index.tsx": 1,
+  "routes/_app.settings.people.index.tsx": 1,
   "routes/connect.tsx": 1,
   "traces/apart-rail.tsx": 1
  },
