@@ -9,7 +9,7 @@ import type { Frame } from "./clock.ts";
 import { moment, tickLabel } from "./format.ts";
 import { Ground } from "./ground.tsx";
 import type { ChartEvent } from "./group.tsx";
-import { placeLabels } from "./labels.ts";
+import { placeLabels, type Placed } from "./labels.ts";
 import { runs, stepped, under, type Point } from "./path.ts";
 import { cleanTop, tensOf, timeTicks } from "./scale.ts";
 
@@ -140,6 +140,10 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const peak = kind !== "bars" && series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong.length ? peakOf(buckets.values[0]!, [first, end]) : null;
   const wide = x(buckets.size) - x(0);
+  const level = kind === "bars" ? series.findIndex((one) => one.level) : -1;
+  const words = level < 0 ? null : wordsAt(level, series, buckets, layout, end);
+  /** The name of an event that would run into the words of the level goes under them. */
+  const nameAt = (at: number, { side, row }: Placed) => { const high = plotTop + row * NAME_ROW; return words && at + (side === "before" ? 0 : WORDS) > right - edge - WORDS && Math.abs(words.y - high) < NAME_ROW ? words.y + NAME_ROW : high; };
   // A mark is wrong or it is not, never half of it.
   const snap = (at: number, round: (n: number) => number) => x(buckets.origin + round((at - buckets.origin) / buckets.size) * buckets.size);
   const bands = wrong.map(([from, to]) => ({ from: snap(from, Math.floor), to: snap(to, Math.ceil) })).map(({ from, to }) => ({ from, wide: to - from })).filter(({ from, wide }) => from < right && from + wide > left);
@@ -168,7 +172,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         </>
       )}
       {events.map(({ event, place }) => { const name = readName(event.label); return place && (
-        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={plotTop + place.row * NAME_ROW} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}</text>
+        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}</text>
       ); })}
     </>
   );
@@ -204,6 +208,12 @@ export const stacked = (values: Buckets["values"], series: readonly Pick<ChartSe
 };
 /** The room of "39 waiting" at the end of its line. */
 const WORDS = 110;
+/** Where these words stand: over the end of the line, clear of the bars beside it. */
+function wordsAt(i: number, series: readonly ChartSeries[], buckets: Buckets, { x, y }: Layout, last: number) {
+  const now = buckets.values[i]!.slice(0, last + 1).findLast((value) => value !== null);
+  const wide = x(buckets.size) - x(0);
+  return now ? { now, y: y(Math.max(now, ...stacked(buckets.values, series).at(-1)!.slice(-Math.ceil(WORDS / wide)).map(Number))) - 8 } : null;
+}
 
 /** Durations, levels, queues: a line. `only`: over bars, those that are one, each with how many there are now. */
 function Levels({ id, series, buckets, layout, shown, only, format = String, range: [first, last] }: SeriesProps & { only?: boolean; format?: (value: number) => string }) {
@@ -219,9 +229,7 @@ function Levels({ id, series, buckets, layout, shown, only, format = String, ran
       const value = buckets.values[i]![from + n];
       return value == null ? null : [x(buckets.origin + (from + n) * buckets.size), y(value)];
     });
-    const end = buckets.values[i]!.slice(from, to + 1).findLast((value) => value !== null);
-    // Its words stand clear of the bars that end beside them.
-    const high = only ? Math.max(0, ...stacked(buckets.values, series).at(-1)!.slice(-Math.ceil(WORDS / width)).map(Number)) : 0;
+    const words = only ? wordsAt(i, series, buckets, layout, to) : null;
     const parts = runs(points).map((run) => ({ run, path: stepped(run, width) }));
     return (
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
@@ -232,7 +240,7 @@ function Levels({ id, series, buckets, layout, shown, only, format = String, ran
           </>
         )}
         <path className={css.line} d={parts.map(({ path }) => path).join("")} />
-        {only && end && <text className={css.name} data-bad={one.tone === "bad" || undefined} x={layout.right - layout.edge} y={y(Math.max(end, high)) - 8} textAnchor="end">{`${format(end)} ${one.label.toLowerCase()}`}</text>}
+        {words && <text className={css.name} data-bad={one.tone === "bad" || undefined} x={layout.right - layout.edge} y={words.y} textAnchor="end">{`${format(words.now)} ${one.label.toLowerCase()}`}</text>}
       </g>
     );
   });
