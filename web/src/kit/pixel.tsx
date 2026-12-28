@@ -43,6 +43,8 @@ const DRAWN = {
 } as const satisfies Record<string, string>;
 
 export type Kind = keyof typeof DRAWN;
+/** Those of the menu and the pages of Vigie. An app that is watched draws nothing with them, so the SDK does not name them. */
+export type OwnKind = "people" | "roles" | "hidden" | "branch" | "antenna" | "back";
 
 export const path = (squares: string) => squares.split(" ").flatMap((row, y) => [...row].map((square, x) => (square === "1" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
 export const KINDS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => [kind, path(squares)])) as Record<Kind, string>;
