@@ -4,7 +4,6 @@ import { lineOf, toldBy } from "../../web/src/logs/lines.tsx";
 test("a line leaves out what its columns say, and only when they say the same", () => {
   const said = { body: "GET /v1/cart 200 in 69ms", status: 200, duration: 69.4 };
   expect(lineOf(said)).toBe("GET /v1/cart");
-  expect(lineOf(said, true)).toBe("GET /v1/cart 200");
   expect(lineOf({ body: "job receipts.email ok in 300ms", status: 0, duration: 300 })).toBe("job receipts.email ok");
   expect(lineOf({ ...said, status: 500 })).toBe(said.body);
   expect(lineOf({ ...said, duration: 0 })).toBe(said.body);

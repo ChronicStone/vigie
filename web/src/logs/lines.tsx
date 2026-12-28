@@ -1,17 +1,20 @@
 import type { LogListRow } from "@server/api/logs.ts";
 import { ownNames } from "../../../server/lib/own-names.ts";
-import { clock, day, length } from "@web/lib/say.ts";
-import { columnsOf, type Columns, Level, Read, Said } from "../kit/index.ts";
+import { clock, length } from "@web/lib/say.ts";
+import { Beside, columnsOf, type Columns, Hidden, Level, Read, Said } from "../kit/index.ts";
 
 export const LEVEL: Record<string, string> = ownNames({ fatal: "error", error: "error", warn: "warn", debug: "debug", trace: "debug" });
 export const isError = ({ level }: Pick<LogListRow, "level">) => level === "error" || level === "fatal";
+const levelOf = ({ level }: LogListRow) => LEVEL[level] ?? level;
+/** What its edge says of a line. */
+export const markOf = (one: LogListRow) => isError(one) || (one.level === "warn" ? "warn" as const : false);
 export const idOf = ({ id }: LogListRow) => id;
 
 /** Its words without what has a column: `GET /v1/cart 200 in 69ms` ends on its status and on how long it took. Only when they say the same. */
-export function lineOf({ body, status, duration }: Pick<LogListRow, "body" | "status" | "duration">, keepsStatus = false) {
-  const [, words = "", answered = "", ms] = /^(.*?)( \d{3})?(?: in (\d+) ?ms)?$/s.exec(body) ?? [];
+export function lineOf({ body, status, duration }: Pick<LogListRow, "body" | "status" | "duration">) {
+  const [, words = "", answered, ms] = /^(.*?)( \d{3})?(?: in (\d+) ?ms)?$/s.exec(body) ?? [];
   if (!words || (answered && Number(answered) !== status) || (ms !== undefined && Math.abs(Number(ms) - duration) > 1)) return body;
-  return keepsStatus ? words + answered : words;
+  return words;
 }
 
 /** What these lines have, so which columns there are. `service`: the longest there is, in letters, and 0 when all of them are of one. */
@@ -24,12 +27,12 @@ export const toldBy = (rows: readonly LogListRow[]): Told => ({
 const line = columnsOf<LogListRow>();
 /** The most letters of a service that a line gives up its words for. */
 const NAMED = 32;
-/** `dated`: more than a day, where an hour alone would not say which. `narrow`: on a phone the status stays in the line, which has no column for it. */
-export const lineColumns = ({ words, dated, narrow, told: { service, status, took } }: { /** Marked in each line. */ words: readonly string[]; dated: boolean; narrow: boolean; told: Told }): Columns<LogListRow> => [
-  line.accessor("t", { header: "Time", cell: (cell) => <time>{`${dated ? `${day(cell.getValue())} ` : ""}${clock(cell.getValue(), "second")}`}</time>, meta: { width: dated ? "156px" : "104px", phone: dated ? "146px" : "92px", quiet: true } }),
-  line.accessor("level", { header: "Level", cell: (cell) => <Level>{LEVEL[cell.getValue()] ?? cell.getValue()}</Level>, meta: { width: "64px", phone: service ? "62px" : "minmax(0, 1fr)" } }),
-  ...(service ? [line.accessor("service", { header: "Service", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: `${Math.round(Math.min(NAMED, service) * 7.7) + 24}px`, phone: "minmax(0, 1fr)", quiet: true } })] : []),
-  line.accessor("body", { header: "Line", cell: ({ row: { original } }) => <Said words={words}>{lineOf(original, narrow)}</Said>, meta: { width: "minmax(220px, 1fr)", phone: "over", waits: "name" } }),
-  ...(status && !narrow ? [line.accessor("status", { header: "Status", cell: (cell) => cell.getValue() > 0 && <Read as="status">{String(cell.getValue())}</Read>, meta: { width: "72px", align: "end", phone: "60px" } })] : []),
-  ...(took ? [line.accessor("duration", { header: "Duration", cell: (cell) => cell.getValue() > 0 && length(cell.getValue()), meta: { width: "92px", align: "end", phone: "84px" } })] : []),
+/** The time is whole on every line, and in one column. On a phone it is followed by the words, and the mark on the edge says the level. */
+export const lineColumns = ({ words, narrow, told: { service, status, took } }: { /** Marked in each line. */ words: readonly string[]; narrow: boolean; told: Told }): Columns<LogListRow> => [
+  line.accessor("t", { header: "Time", enableSorting: false, cell: ({ row: { original: one } }) => <time>{clock(one.t, "thousandth")}{narrow && <Hidden>{levelOf(one)}</Hidden>}</time>, meta: { width: "128px", phone: "124px", quiet: true } }),
+  line.accessor("level", { header: "Level", enableSorting: false, cell: ({ row: { original: one } }) => <Level>{levelOf(one)}</Level>, meta: { width: "60px", phone: false } }),
+  ...(service ? [line.accessor("service", { header: "Service", enableSorting: false, cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: `${Math.round(Math.min(NAMED, service) * 7.1) + 24}px`, phone: false, quiet: true } })] : []),
+  line.accessor("body", { header: "Line", enableSorting: false, cell: ({ row: { original: one } }) => <><Said words={words}>{lineOf(one)}</Said><Beside of={one.tells} also={one.phrases} /></>, meta: { width: "minmax(220px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
+  ...(status ? [line.accessor("status", { header: "Status", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <Read as="status">{String(cell.getValue())}</Read>, meta: { width: "68px", align: "end", phone: false, spare: true } })] : []),
+  ...(took ? [line.accessor("duration", { header: "Duration", enableSorting: false, cell: (cell) => cell.getValue() > 0 && length(cell.getValue()), meta: { width: "88px", align: "end", phone: false } })] : []),
 ];

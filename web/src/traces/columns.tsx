@@ -22,11 +22,11 @@ const subjectOf = ({ id, method, name }: TraceLine): Subject => {
 const CALLED = { request: "Route", job: "Job", all: "Trace" } as const;
 /** `dated`: more than a day, where an hour alone would not say which. */
 export const traceColumns = ({ is, dated, customers, says }: Omit<Listed, "kinds"> & { is?: TraceIs; dated: boolean }): Columns<TraceLine> => [
-  line.accessor("name", { header: CALLED[is ?? "all"], enableSorting: false, cell: ({ row: { original: one } }) => <Name plain bare of={subjectOf(one)} after={one.bad ? <Tag>{reasonOf(one)}</Tag> : undefined} />, meta: { width: "minmax(232px, 1.4fr)", phone: "under", waits: "call" } }),
-  line.accessor("t", { header: "Started", cell: (cell) => <time>{dated ? `${day(cell.getValue())} ${clock(cell.getValue())}` : clock(cell.getValue(), "second")}</time>, meta: { width: dated ? "124px" : "104px", phone: customers ? "92px" : "minmax(0, 1fr)" } }),
+  line.accessor("name", { header: CALLED[is ?? "all"], enableSorting: false, cell: ({ row: { original: one } }) => <Name plain bare of={subjectOf(one)} after={one.bad ? <Tag>{reasonOf(one)}</Tag> : undefined} />, meta: { width: "minmax(232px, 1.4fr)", phone: "minmax(0, 1fr)", waits: "call" } }),
+  line.accessor("t", { header: "Started", cell: (cell) => <time>{dated ? `${day(cell.getValue())} ${clock(cell.getValue())}` : clock(cell.getValue(), "second")}</time>, meta: { width: dated ? "124px" : "104px", phone: dated ? "108px" : "80px" } }),
   ...(says ? [line.accessor((one) => one.says ?? "", { id: "says", header: "About", enableSorting: false, meta: { width: "minmax(120px, 0.6fr)", phone: false } })] : []),
-  ...(customers ? [line.accessor((one) => one.customer?.name ?? "", { id: "customer", header: "Customer", enableSorting: false, meta: { width: "minmax(120px, 190px)", phone: "minmax(0, 1fr)" } })] : []),
+  ...(customers ? [line.accessor((one) => one.customer?.name ?? "", { id: "customer", header: "Customer", enableSorting: false, meta: { width: "minmax(120px, 190px)", phone: false } })] : []),
   line.accessor((one) => one.parts.length, { id: "parts", header: "Time breakdown", enableSorting: false, cell: ({ row: { original: one } }) => <Shares parts={one.parts.toSorted(([a], [b]) => KINDS.indexOf(a) - KINDS.indexOf(b)).map(([kind, part]) => ({ id: kind, label: FAMILY[kind], value: part, as: shadeOf(kind) }))} format={(value) => share(value)} />, meta: { width: "minmax(124px, 1fr)", phone: false, waits: "bar" } }),
   line.accessor("spans", { header: "Steps", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "76px", align: "end", phone: false } }),
-  line.accessor("duration", { header: "Duration", cell: (cell) => length(cell.getValue()), meta: { width: "104px", align: "end", phone: "84px" } }),
+  line.accessor("duration", { header: "Duration", cell: (cell) => length(cell.getValue()), meta: { width: "104px", align: "end", phone: "76px" } }),
 ];

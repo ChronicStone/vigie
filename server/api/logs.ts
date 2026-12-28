@@ -12,6 +12,7 @@ import { cuts, HOT, KINDS, levelsOf, parseSearch, type Filter } from "./log-sear
 export { HOT, levelsOf, parseSearch, type Filter, type LogOp } from "./log-search.ts";
 import { JOB_LINE, wantedOfJob } from "../lib/job-word.ts";
 import { saysOf } from "../lib/line-says.ts";
+import { tellsOf } from "../lib/line-tells.ts";
 import { type Kinds, LISTS, numberSql } from "../lib/field-kinds.ts";
 import { patternSql } from "./log-pattern.ts";
 import { kindOf, levelOf, liveFilter } from "./log-match.ts";
@@ -138,9 +139,9 @@ export function logFilter(input: LogQuery, scope: Scope, skipField?: string, lis
   return { sql: parts.join(" AND "), params };
 }
 
-export type LogRow = { id: string; t: number; level: string; service: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; outcome: string; traceId: string; why: string; userId: string; accountId: string; attrs: Record<string, string> };
-const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, TraceId AS traceId, LogAttributes['why'] AS why, UserId AS userId, AccountId AS accountId, LogAttributes AS attrs`;
-const shape = ({ attrs, ...row }: LogRow) => ({ ...row, body: saysOf({ ...row, attrs }), phrases: rowPhrases(attrs) });
+export type LogRow = { id: string; t: number; level: string; service: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; outcome: string; attrs: Record<string, string> };
+const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, LogAttributes AS attrs`;
+const shape = ({ attrs, outcome, ...row }: LogRow) => { const body = saysOf({ ...row, outcome, attrs }); return { ...row, body, tells: tellsOf(attrs, body), phrases: rowPhrases(attrs) }; };
 export type LogListRow = ReturnType<typeof shape>;
 
 export async function logRows(input: LogQuery & { before?: number; limit?: number }) {
@@ -223,19 +224,17 @@ route("GET", "/api/live", "telemetry:read", ({ url, request, actor }) => {
           .map((r) => ({ r, a: fields(r.LogAttributes as Record<string, string>, env, may) }))
           .filter(({ r, a }) => wanted(r, a))
           .map(({ r, a }): LogListRow => {
-            const told = { method: a.method ?? "", route: a["route.pattern"] ?? "", status: Number(a.status ?? 0), duration: Number(a.durationMs ?? 0), taskKind: a["task.kind"] ?? "", outcome: a.outcome ?? "" };
+            const told = { method: a.method ?? "", route: a["route.pattern"] ?? "", status: Number(a.status ?? 0), duration: Number(a.durationMs ?? 0), taskKind: a["task.kind"] ?? "" };
+            const body = saysOf({ body: r.Body, kind: kindOf(a), attrs: a });
             return {
               id: r.EventId,
               t: Date.parse(`${String(r.Timestamp).slice(0, 23).replace(" ", "T")}Z`),
               level: levelOf(r, a),
               service: r.ServiceName,
               kind: kindOf(a),
-              body: saysOf({ body: r.Body, kind: kindOf(a), attrs: a }),
+              body,
               ...told,
-              traceId: r.TraceId,
-              why: a.why ?? "",
-              userId: a["user.id"] ?? "",
-              accountId: a["workspace.accountId"] ?? "",
+              tells: tellsOf(a, body),
               phrases: rowPhrases(a),
             };
           });

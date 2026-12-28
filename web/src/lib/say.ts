@@ -121,6 +121,12 @@ export function clock(time: number, to: "minute" | "second" | "thousandth" = "mi
   const minute = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return to === "minute" ? minute : `${minute}:${pad(at.getSeconds())}${to === "second" ? "" : `.${pad(at.getMilliseconds(), 3)}`}`;
 }
+/** 2026-12-28 15:26:25.412 +01:00: to be copied, and read anywhere without a doubt. */
+export function stamp(time: number): string {
+  const at = new Date(time);
+  const off = -at.getTimezoneOffset();
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${clock(time, "thousandth")} ${off < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+}
 /** 24 Dec, and its year when it is another one. */
 export function day(time: number, now = Date.now()): string {
   const at = new Date(time);

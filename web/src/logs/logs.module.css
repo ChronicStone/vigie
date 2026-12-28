@@ -1,3 +1,21 @@
 /* What narrows the list is a menu where its column has left. */
+.more { display: contents; }
 .less { display: none; }
-@media (max-width: 1180px) { .less { display: contents; } }
+@media (max-width: 1180px) { .less { display: contents; } .more { display: none; } }
+
+/* What a line holds, under its words. */
+.entry { --k-edge: 0px; --k-control: 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; }
+.entry > [data-piece="steps"] { --k-edge: 8px; }
+.entry > [data-piece="code"] { padding-block: 0; }
+.entry > * { min-width: 0; }
+.message header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.message p { margin: 8px 0 0; color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.when { display: flex; align-items: center; gap: 4px; color: var(--k-text-2); }
+.acts { display: flex; flex-wrap: wrap; gap: 4px; }
+/* The event and its trace side by side, where both can be read. */
+@container (min-width: 720px) {
+  .entry:has(> [data-piece="steps"]) { grid-auto-flow: dense; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
+  .entry > * { grid-column: 1 / -1; }
+  .entry > [data-piece="wide"] { grid-column: 1; }
+  .entry > [data-piece="steps"] { grid-column: 2; padding-left: 12px; border-left: 1px solid var(--k-line); }
+}

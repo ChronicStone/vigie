@@ -129,10 +129,15 @@ test("a line in the logs, found and opened", async () => {
   await page.keyboard.type("GET");
   await page.waitForURL(/q=GET/);
   // The lines of before stay until those of the search are there.
-  await page.waitForFunction(() => document.querySelector("main [role=grid] [role=row][id]")?.textContent?.includes("GET"));
+  await page.waitForFunction(() => document.querySelector("main [role=treegrid] [role=row][id]")?.textContent?.includes("GET"));
   await type("Escape", "j");
   expect(await here()).toContain("GET");
-  // No head is on screen, so none is a stop: after the lines comes what stands beside them.
+  // It is unfolded in its place, folded from the keys too, and none of the heads is a stop.
+  const line = page.locator("main [role=treegrid] [aria-selected=true]");
+  await type("Enter");
+  expect(await line.getAttribute("aria-expanded")).toBe("true");
+  await type("ArrowLeft");
+  expect(await line.getAttribute("aria-expanded")).toBe("false");
   await type("Tab");
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=columnheader]")))).toBe(false);
 });

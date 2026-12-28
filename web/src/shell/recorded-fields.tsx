@@ -10,15 +10,20 @@ const PAGES: Record<string, (value: string) => Subject> = {
 /** `short`: its name where the family it is in was said already. `after`: beside its value. */
 export type RecordedField = readonly [name: string, value: string, more?: { short?: string; after?: ReactNode }];
 
+/** The page of what a field names, when it has one. */
+export function usePageOf() {
+  const { entities } = useLayouts().layouts;
+  return (name: string, value: string): Subject | undefined => { const thing = thingAt(entities, name, value); return thing ? { is: "entity", of: thing.entity, id: thing.id } : PAGES[name]?.(value); };
+}
+
 /** Pressed, a field keeps only what has it; the value of one that has a page opens it. */
 export function RecordedPairs({ of, onField }: { of: readonly RecordedField[]; onField: (field: string, value: string) => void }) {
-  const { entities } = useLayouts().layouts;
+  const pageOf = usePageOf();
   const calledOf = ([name, , more]: RecordedField) => more?.short ?? name;
   const rows = of.map((one): readonly [string, ReactNode, Subject?] => {
     const [name, value, more] = one;
-    const thing = thingAt(entities, name, value);
     const read = <Value key={name} name={name} wraps>{value}</Value>;
-    return [calledOf(one), more?.after ? <>{read} {more.after}</> : read, thing ? { is: "entity", of: thing.entity, id: thing.id } : PAGES[name]?.(value)];
+    return [calledOf(one), more?.after ? <>{read} {more.after}</> : read, pageOf(name, value)];
   });
   return <Pairs rows={rows} onPress={(called) => { const pressed = of.find((one) => calledOf(one) === called); if (pressed) onField(pressed[0], pressed[1]); }} />;
 }

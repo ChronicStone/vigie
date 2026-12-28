@@ -16,6 +16,8 @@ export function toggled(text: string, field: string, value: string) {
   const others = wordsOf(text).filter((word) => !word.startsWith(`${field}:`));
   return (hasTerm(text, term) ? others : [...others, term]).join(" ");
 }
+/** Leaves out what has it. */
+export const without = (text: string, field: string, value: string) => { const term = `${field}!=${worded(value)}`; return [...wordsOf(text).filter((word) => word !== term && word !== termOf(field, value)), term].join(" "); };
 
 /** Adds a word looked for in the text, or takes it off. */
 export const withWord = (text: string, value: string) => { const word = worded(value); const words = wordsOf(text); return (words.includes(word) ? words.filter((one) => one !== word) : [...words, word]).join(" "); };
