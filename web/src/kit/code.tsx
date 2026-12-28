@@ -40,7 +40,7 @@ export const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pie
 /** Read by lines, so a line can carry its number, its mark and its ground. */
 function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread }: { /** Words, and names that must be read whole: they go on under themselves at every width. */ wraps?: boolean; lines: readonly ReactNode[]; from?: number; /** When they do not follow each other. */ numbers?: readonly number[]; hit?: number; signs?: readonly string[]; /** What each line says in full, when a narrow block shows less. */ whole?: readonly string[]; /** Its grammar is on its way. */ unread?: boolean }) {
   return (
-    <pre data-piece="code" className={css.code} data-read="" data-unread={unread || undefined} data-wraps={wraps || undefined} data-numbered={from === undefined ? undefined : ""} tabIndex={0}>
+    <pre data-piece="code" className={css.code} data-read="" data-unread={unread || undefined} data-wraps={wraps || undefined} data-numbered={from === undefined ? undefined : from + lines.length > 1000 ? "far" : ""} tabIndex={0}>
       <code>
         {lines.map((line, index) => (
           <span key={index} className={css.line} data-hit={from !== undefined && hit === from + index ? "" : undefined} data-sign={signs?.[index] || undefined} title={whole?.[index]?.trim() || undefined}>

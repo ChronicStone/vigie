@@ -199,7 +199,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         </>
       )}
       {events.map(({ event, place }) => { const name = readName(event.label); return (
-        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}{event.says && <tspan className={css.strong}>{` ${event.says}`}</tspan>}</text>
+        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-bad={event.tone === "bad" || undefined} data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}{event.says && <tspan className={css.strong}>{` ${event.says}`}</tspan>}</text>
       ); })}
     </>
   );

@@ -62,7 +62,7 @@
 .before { fill: none; stroke: var(--k-compare); stroke-width: 1.5px; stroke-dasharray: 4 3; }
 .limit { stroke: var(--k-lit); stroke-dasharray: 4 3; }
 .limit[data-bad] { stroke: var(--k-bad); stroke-width: var(--k-chart-line); stroke-dasharray: none; }
-.layer .name[data-bad] { fill: var(--k-bad-ink); }
+.layer .name[data-bad], .layer .name[data-bad] tspan[data-ink] { fill: var(--k-bad-ink); }
 /* Over the blue, which would mix with the red. */
 .wrong { fill: color-mix(in srgb, var(--k-bad-ground) 55%, var(--k-ground)); }
 /* The handle of a limit: its value, on its line. */
