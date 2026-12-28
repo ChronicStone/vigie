@@ -3,7 +3,7 @@ import type { Cause, RunLine, RunState } from "@server/api/runs.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { Bar, Block, Button, Chip, Field, type Figure, Figures, type FigureToCome, Segmented, Split, Table, Unmatched, usePicks, usePlan } from "../kit/index.ts";
-import { useSlim } from "../kit/media.ts";
+import { useNarrow, useSlim } from "../kit/media.ts";
 import { useCanAct, type Verb } from "../shell/act.tsx";
 import { Nothing } from "../shell/nothing.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -70,7 +70,7 @@ const byOf = (state: RunState, { by }: RunSearch) => ORDERS[state].find(({ value
 type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
 /** The runs in one state, found, ordered, and grouped by what went wrong when they gave up. */
 function RunsList({ state, at: search, step, of, silent, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
-  const [open, slim] = [useOpen(), useSlim()];
+  const [open, slim, narrow] = [useOpen(), useSlim(), useNarrow()];
   const { q = "", cause } = search;
   const by = byOf(state, search);
   const [text, setText] = useTyped(q, "at");
@@ -98,7 +98,7 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
         </Bar>
       ) : (
         <Bar end={<Segmented label="Order" value={by as string} onChange={(next) => step({ by: next === ORDERS[state][0].value ? undefined : (next as RunSearch["by"]), cause: undefined, at: undefined })} options={ORDERS[state]} />}>
-          <Field label="Find a run, a customer, an error" hideLabel icon="search" type="search" placeholder="Find a run, a customer, an error" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+          <Field label="Find a run, a customer, an error" hideLabel icon="search" type="search" placeholder={narrow ? "Find a run" : "Find a run, a customer, an error"} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
           {chooser}
           {!grouped && cause && <Chip onRemove={() => step({ cause: undefined, at: undefined })}>{codeOf(cause)}</Chip>}
         </Bar>

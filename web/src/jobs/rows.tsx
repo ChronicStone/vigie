@@ -7,6 +7,7 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { written } from "@web/lib/write.ts";
 import { type Columns, columnsOf, Empty, Ident, Meter, Name, nameWidth, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import css from "./list.module.css";
 import { endedAt, isToday } from "./words.ts";
 
@@ -46,6 +47,8 @@ const NUMBERS = new Set(["number", "money", "duration", "reading"]);
 const OWN = (label: string, kind?: string) => row.accessor((one) => { const fact = one.columns?.find((each) => each.label === label); return fact?.hidden ? "Hidden" : written(fact?.value, fact); }, { id: `own ${label}`, header: label, enableSorting: false, meta: { width: "minmax(90px, 0.5fr)", phone: false, ...(NUMBERS.has(kind ?? "") && { align: "end" as const }) } });
 const QUEUE = row.accessor("kind", { header: "Queue", cell: (cell) => <Name plain of={{ is: "job", name: cell.getValue() }} />, meta: { width: "minmax(190px, 0.8fr)", phone: false, waits: "name" } });
 const CUSTOMER = row.accessor("customer", { header: "Customer", cell: (cell) => cell.getValue(), meta: { width: "minmax(144px, 1fr)", phone: false, waits: "name" } });
+/** On a phone, both on the line under the run. */
+const UNDER = (queue: boolean) => row.accessor(({ kind, customer }) => [queue && kind, customer].filter(Boolean).join(", "), { id: "under", header: "Queue and customer", cell: (cell) => <span className={css.quiet}>{cell.getValue()}</span>, meta: { width: "1fr", phone: "under", waits: "name" } });
 const TRIES = (of: number) => row.accessor("tries", { header: "Tries", cell: (cell) => <span className={css.quiet}>{cell.getValue() ? `${Math.min(cell.getValue(), of)} of ${of}` : cell.row.original.putOff ? `Put off ${say.count(cell.row.original.putOff)}` : "Not yet"}</span>, meta: { width: "88px", align: "end", phone: false } });
 const NEXT = (now: number, asked: boolean) => row.accessor((one) => one.next || Number.MAX_SAFE_INTEGER, { id: "next", header: "Next retry", cell: ({ row: { original: { next } } }) => (next ? <span className={css.next}><b>{say.at(next)}</b> <span>{say.ahead(next, now)}</span></span> : ""), meta: { width: "168px", phone: asked ? "88px" : false } });
 const WAITED = (now: number) => row.accessor((one) => (one.later ? -1 : now - one.at), { id: "waited", header: "Age", cell: ({ row: { original } }) => (original.later ? <span className={css.none}>Not yet</span> : say.since(original.at, now)), meta: { width: "112px", align: "end" } });
@@ -55,8 +58,8 @@ const WORKER = row.accessor("worker", { header: "Worker", cell: (cell) => <span 
 const TOOK = (within: (kind: string) => number) => row.accessor("took", { header: "Took", cell: ({ row: { original } }) => { const most = within(original.kind); return most && original.took > most ? <span className={css.slow} title={`Should take ${say.length(most)} at most`}>{say.length(original.took)}</span> : say.length(original.took); }, meta: { width: "88px", align: "end", phone: false } });
 const ENDED = (today: boolean) => row.accessor("at", { header: "Ended", cell: (cell) => <span className={css.quiet}>{endedAt(cell.getValue())}</span>, meta: { width: today ? "104px" : "124px", align: "end", phone: today ? "104px" : "124px" } });
 
-export function columnsFor(state: RunState, { name, of, today, said, customer, tries, next, worker, own }: Told, { now, queue, byNext, within }: { now: number; queue: boolean; byNext: boolean; within: (kind: string) => number }): Columns<RunLine> {
-  const who = [RUN(said, name), ...own.map(({ label, kind }) => OWN(label, kind)), ...(queue ? [QUEUE] : []), ...(customer ? [CUSTOMER] : [])];
+export function columnsFor(state: RunState, { name, of, today, said, customer, tries, next, worker, own }: Told, { now, queue, byNext, within, narrow = false }: { now: number; queue: boolean; narrow?: boolean; byNext: boolean; within: (kind: string) => number }): Columns<RunLine> {
+  const who = [RUN(said, name), ...own.map(({ label, kind }) => OWN(label, kind)), ...(narrow ? (queue || customer ? [UNDER(queue)] : []) : [...(queue ? [QUEUE] : []), ...(customer ? [CUSTOMER] : [])])];
   if (state === "waiting") return [...who, WAITED(now), ...(tries ? [TRIES(of)] : []), ...(next || byNext ? [NEXT(now, byNext)] : [])];
   if (state === "running") return [...who, AGAINST(now), RAN(now)];
   return [...who, TOOK(within), ...(worker && !own.length ? [WORKER] : []), ENDED(today)];
@@ -69,9 +72,9 @@ export function useRuns({ state, kind, q = "", cause, by }: Asking, of: number) 
   const asked = useScoped(runListFn, { state, ...(kind && { kind }), ...(q && { q }), ...(by === "slowest" && { order: "slowest" as const }), ...(!grouped && cause && { cause }) });
   const rows = asked.data?.rows;
   const told = usePlan(`runs ${state} ${kind ?? ""}`, rows?.length ? toldBy(rows, of, kind) : undefined, TOLD);
-  const within = useWithinOf();
+  const [within, narrow] = [useWithinOf(), useNarrow()];
   const [now, columns] = [useScope().params.to, JSON.stringify(told)];
-  const shown = useMemo(() => columnsFor(state, JSON.parse(columns) as Told, { now, queue: !kind, byNext: by === "next", within }), [state, columns, now, kind, by, within]);
+  const shown = useMemo(() => columnsFor(state, JSON.parse(columns) as Told, { now, queue: !kind, byNext: by === "next", within, narrow }), [state, columns, now, kind, by, within, narrow]);
   const isBad = state === "running" ? (one: RunLine) => one.held || (within(one.kind) > 0 && now - one.at > within(one.kind)) : undefined;
   return { asked, rows, causes: asked.data?.causes, all: asked.data?.all ?? 0, columns: shown, isBad };
 }
