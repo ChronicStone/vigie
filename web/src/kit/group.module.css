@@ -3,7 +3,8 @@
 /* Folded, the next one follows at once. */
 .head[aria-expanded="false"] { border-bottom: 1px solid var(--k-line); }
 .head b { overflow: hidden; color: var(--k-lit); font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
-.head small { margin-left: auto; font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+/* The note gives room before the name does. */
+.head small { flex-shrink: 100; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
 .head svg { margin-left: auto; }
 .head small + svg { margin-left: 0; }
 .head[aria-expanded="false"] > svg { rotate: -90deg; }
