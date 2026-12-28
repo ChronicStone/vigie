@@ -10,11 +10,11 @@ import { Go, useOpen } from "@web/lib/go.tsx";
 import { clock, day, weekday } from "@web/lib/say.ts";
 import { envLabel, useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, CopyLine, columnsOf, Empty, Hole, Ident, Name, Named, Split, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, CopyLine, columnsOf, Empty, Figures, Hole, Ident, Name, Named, Split, Table, toCome, Unmatched, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { AroundBars } from "../services/around.tsx";
 import { AddMarker, MARKER, MarkerRail } from "../services/marker.tsx";
-import { allCallsOf, BeforeSince, Broken, brokenPlan, factsOf, MadeBy, releaseOf, VerdictTag, verdictOf, type BrokenPlan } from "../services/release.tsx";
+import { allCallsOf, Broken, brokenPlan, factsOf, MadeBy, releaseOf, VerdictTag, verdictOf, type BrokenPlan } from "../services/release.tsx";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 
@@ -86,27 +86,27 @@ function ReleasesPage() {
 
 /** How many of what it broke the rail has room for. */
 const MOST = 4;
-type Plan = { broken: BrokenPlan[]; calls: boolean; facts: string[] };
-const FIRST: Plan = { broken: [], calls: true, facts: ["Commit", "Runs in", "Before it"] };
-const planOf = (page: ReleasePage): Plan => ({ broken: page.broke.slice(0, MOST).map((one) => brokenPlan(one, true)), calls: allCallsOf(page) !== null, facts: factsOf(page).map(([name]) => name) });
+type Plan = { broken: BrokenPlan[]; calls: FigureToCome[]; facts: string[] };
+const FIRST: Plan = { broken: [], calls: ["Requests a minute", "Failed", "p95"].map((label) => ({ id: label, label })), facts: ["Commit", "Runs in", "Before it"] };
+/** All its requests since it went out, each figure with what it was. */
+const callsOf = (page: ReleasePage): Figure[] => (allCallsOf(page) ?? []).map(({ id, before, after }) => ({ id, label: id, value: after || "None", note: before && `was ${before}` }));
+const planOf = (page: ReleasePage): Plan => ({ broken: page.broke.slice(0, MOST).map((one) => brokenPlan(one, true)), calls: toCome(callsOf(page)), facts: factsOf(page).map(([name]) => name) });
 
 function Rail({ row: release }: { /** Left out while it is not known which. */ row: ReleaseRow | undefined }) {
   const { env } = useScope();
   const asked = useFn(releasePageFn, { env, version: release?.version ?? "" }, { enabled: release !== undefined });
   const plan = usePlan("release beside", asked.data && planOf(asked.data), FIRST);
+  return <Answer of={asked} waiting={<Beside row={release} plan={plan} />}>{(page) => <Beside row={release} page={page} plan={plan} />}</Answer>;
+}
+/** What the list says of it is there before its own answer. */
+function Beside({ row: release, page, plan }: { row: ReleaseRow | undefined; page?: ReleasePage; plan: Plan }) {
   const to = release && toOf(releaseOf(release.version));
   return (
     <>
-      <Block kind="release" tone={release?.broke && release.now ? "bad" : undefined} title={release ? <Ident as="release">{release.version}</Ident> : <Hole w={88} />} link={to && <Go {...to} />} tag={release ? <VerdictTag of={release} /> : <Hole w={72} as="tag" />} actions={to && <ButtonLink render={<Go {...to} />}>Open</ButtonLink>} />
-      <Answer of={asked} waiting={<Beside plan={plan} />}>{(page) => <Beside page={page} plan={plan} />}</Answer>
-    </>
-  );
-}
-function Beside({ page, plan }: { page?: ReleasePage; plan: Plan }) {
-  return (
-    <>
+      <Block kind="release" tone={release?.broke && release.now ? "bad" : undefined} title={release ? <Ident as="release">{release.version}</Ident> : <Hole w={88} />} link={to && <Go {...to} />} tag={release ? <VerdictTag of={release} /> : <Hole w={72} as="tag" />} actions={to && <ButtonLink render={<Go {...to} />}>Open</ButtonLink>}>
+        {plan.calls.length > 0 && (page ? <Figures label="All requests" figures={callsOf(page)} /> : <Figures label="All requests" waiting figures={plan.calls} />)}
+      </Block>
       {plan.broken.map((each, nth) => <Broken key={nth} nth={nth} one={page?.broke[nth]} plan={each} now={page?.now ?? false} short />)}
-      {plan.calls && <Block kind="clock" title="All requests"><BeforeSince label="All requests" rows={page && (allCallsOf(page) ?? [])} /></Block>}
       <MadeBy page={page} waiting={plan.facts} />
     </>
   );
