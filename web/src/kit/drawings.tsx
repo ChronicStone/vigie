@@ -40,7 +40,7 @@ export function Beats({ rows = [], from, to, now, low, waiting }: { rows: readon
   const named = waiting === undefined ? Math.min(280, Math.max(150, 24 + 8.4 * Math.max(0, ...rows.map(({ name }) => name.length)))) : (lastTime(known) ?? 150);
   useEffect(() => { if (waiting === undefined) keepTime(known, named); }, [waiting, known, named]);
   return (
-    <div ref={place} data-piece="beats" className={css.beats} data-low={low || undefined} style={{ "--named": `${named}px` } as CSSProperties}>
+    <div ref={place} data-piece="beats" className={css.beats} data-low={low || undefined} /* Many scroll: the keys reach them. */ tabIndex={low ? 0 : undefined} role={low ? "group" : undefined} aria-label={low ? "Signs of life" : undefined} style={{ "--named": `${named}px` } as CSSProperties}>
       {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={beside.named}><Hole w={96} /></span><span className={css.pulse}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
       {rows.map((row) => {
         return (
