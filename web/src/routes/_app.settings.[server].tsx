@@ -30,7 +30,7 @@ const planOf = (data: Server): typeof FIRST => ({
 function Page({ data }: { data?: Server }) {
   const { toFix, rooms, isHeard, isBackedUp, isQuiet, isFilling, refused } = usePlan("server", data && planOf(data), FIRST);
   const events = isHeard && <Events data={data} isQuiet={isQuiet} isFilling={isFilling} />;
-  const running = <Running data={data} />;
+  const running = <Running data={data} beside={isBackedUp} />;
   return (
     <>
       {toFix > 0 && events ? <Sheet beside><Parts>{events}</Parts><Parts><ToFix data={data} beside={toFix} /></Parts></Sheet> : <Sheet>{events}{toFix > 0 && <ToFix data={data} />}</Sheet>}
@@ -110,7 +110,7 @@ const DRAWN: Record<Refusal["kind"], Kind> = { traces: "traces", logs: "logs", m
 /** What ClickHouse will never take. The events themselves are in that file, on the server. */
 function Refused({ rows }: { rows: Refusal[] | undefined }) {
   const thing = ({ kind, why, n, last }: Refusal): ThingProps => ({ icon: DRAWN[kind], tone: "wrong", name: KINDS[kind], under: WHY[why], lanes: [["How many", <b key="n">{counted(n, "event")}</b>], ["Last one", `Last one ${when(last)}`]], phone: { end: <><b>{count(n)}</b>{when(last)}</> } });
-  return <Block kind="alert" title="Refused" meta="refused.ndjson"><Things label="Refused by ClickHouse" rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} lanes={LANES} icon="alert" thing={thing} /></Block>;
+  return <Block kind="alert" title="Refused" meta="refused.ndjson"><Things label="Refused by ClickHouse" rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} lanes={[300, 180, 600]} icon="alert" thing={thing} /></Block>;
 }
 
 type Size = { used: number; of: number };
@@ -137,11 +137,11 @@ function Room({ name, place, of }: { name: string; place?: Place; of: number }) 
 
 type Program = { name: string; icon: Kind; version: string; since: number };
 /** The name, then what is known of it. */
-const LANES = [300, 180, 180];
-function Running({ data }: { data?: Server }) {
+const LANES = { wide: [300, 790], beside: [300, 380] };
+function Running({ data, beside }: { data?: Server; beside: boolean }) {
   const rows: Program[] | undefined = data && [{ name: "Vigie", icon: "antenna", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", icon: "database", ...data.runs.store } as const] : [])];
   const thing = ({ name, icon, version, since }: Program): ThingProps => ({ icon, name, under: `Version ${shortRelease(version)}`, lanes: [["Since", `Started ${inWords(since)}`]], phone: { end: when(since) } });
-  return <Block kind="service" title="Running" meta={rows?.length}><Things label="What runs" rows={rows} rowId={({ name }) => name} lanes={LANES} icon="database" thing={thing} /></Block>;
+  return <Block kind="service" title="Running" meta={rows?.length}><Things label="What runs" rows={rows} rowId={({ name }) => name} lanes={LANES[beside ? "beside" : "wide"]} icon="database" thing={thing} /></Block>;
 }
 
 const BACKED_UP = "Accounts, alerts, settings";
