@@ -8,7 +8,7 @@ import { Answer, Block, Button, ButtonLink, LifeCells, NothingYet, Parts, Sheet,
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { Go } from "../lib/go.tsx";
-import type { Project } from "../settings/access.ts";
+import { labelIn, type Project } from "../settings/access.ts";
 import { AgentDialog, ConnectAgent, mayOf, nameOf, whyOf, wishOf } from "../settings/agent-dialog.tsx";
 import { failsNow, sum, type Started, useStarted } from "../settings/started.tsx";
 import { counted, isSoon, left } from "../settings/words.ts";
@@ -107,12 +107,12 @@ function Waiting({ projects }: { projects: readonly Project[] }) {
   );
 }
 
-const labelOf = (projects: readonly Project[], project: string, environment: string) => projects.find(({ id }) => id === project)?.environments.find(({ key }) => key === environment)?.label ?? environment;
+const labelOf = (projects: readonly Project[], project: string, environment: string) => labelIn(projects.find(({ id }) => id === project), environment);
 
 /** "Prod, Staging". Where there are several projects: the one it is in, or "2 projects". */
 function whereOf({ projects, environments }: AgentRow, known: readonly Project[]) {
   const on = known.filter(({ id }) => projects.includes(id));
-  const names = environments ? [...new Set(environments.map((key) => on.map(({ id }) => labelOf(known, id, key))[0] ?? key))] : known.length === 1 ? on.flatMap((project) => project.environments.map(({ label }) => label)) : [];
+  const names = environments ? [...new Set(environments.map((key) => labelIn(on.find((project) => project.environments.some((one) => one.key === key)), key)))] : known.length === 1 ? on.flatMap((project) => project.environments.map(({ label }) => label)) : [];
   const all = [...(known.length > 1 ? on.map(({ name }) => name) : []), ...names].join(", ");
   return { all, says: on.length > 1 ? counted(on.length, "project") : known.length > 1 && on[0] ? on[0].name : all };
 }

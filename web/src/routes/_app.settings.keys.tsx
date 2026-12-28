@@ -65,7 +65,7 @@ function Page({ data }: { data: Keys | undefined }) {
       {plan.isMany && <BarTools><Field label="Find a key" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></BarTools>}
       {!isNone && <BarNew whole onPress={() => show("new")}>Add a key</BarNew>}
       <Block kind="key" title="In use" meta={inUse?.length || undefined}>
-        {!inUse || inUse.length ? things("Keys in use", inUse) : <NothingYet icon="key" action={isNone ? <Button kind="primary" onClick={() => show("new")}>Add a key</Button> : <Button onClick={() => setText("")}>Show all</Button>}>{isNone ? "No key works" : `No key matches "${text.trim()}"`}</NothingYet>}
+        {!inUse || inUse.length ? things("Keys in use", inUse) : <NothingYet icon="key" action={isNone ? <Button kind="primary" onClick={() => show("new")}>Add a key</Button> : <Button onClick={() => setText("")}>Show all</Button>}>{isNone ? (data!.hadOne ? "No key in use" : "No key yet") : `No key matches "${text.trim()}"`}</NothingYet>}
       </Block>
       {(gone ? gone.length > 0 : plan.stopped) && <Block kind="pause" title="Stopped" meta={gone?.length}>{things("Keys that stopped", gone)}</Block>}
       {data && at === "new" && <NewKey data={data} onClose={() => show(undefined)} />}

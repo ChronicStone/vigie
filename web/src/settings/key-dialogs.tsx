@@ -6,7 +6,7 @@ import { addTokenFn, dropTokenFn, renewTokenFn } from "../fns/admin.ts";
 import { keyCallsFn, type keysPageFn } from "../fns/settings.ts";
 import { Button, Chips, Code, Confirm, CopyButton, Field, MenuItem, PixelIcon, Select } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
-import type { Project } from "./access.ts";
+import { labelIn, type Project } from "./access.ts";
 import { useDo } from "./again.tsx";
 import css from "./form.module.css";
 import { Facts, FormDialog, Give, ReadDialog } from "./form.tsx";
@@ -24,7 +24,7 @@ export function doesOf({ kind, permissions }: Pick<KeyRow, "kind" | "permissions
 
 export function whereOf({ project, environments }: Pick<KeyRow, "project" | "environments">, projects: readonly Project[]) {
   const on = projects.find(({ id }) => id === project);
-  const names = environments?.map((key) => on?.environments.find((one) => one.key === key)?.label ?? key) ?? on?.environments.map(({ label }) => label) ?? [];
+  const names = environments?.map((key) => labelIn(on, key)) ?? on?.environments.map(({ label }) => label) ?? [];
   return [...(projects.length > 1 ? [on?.name ?? project] : []), ...(environments || projects.length < 2 ? names : [])].join(", ");
 }
 export const hasStopped = ({ revoked, expires }: KeyRow, now = Date.now()) => revoked !== null || (expires !== null && expires <= now);
@@ -60,7 +60,7 @@ export function KeyDialog({ row, data, onClose }: { row: KeyRow; data: Keys; onC
   const renew = useDo(renewTokenFn);
   const drop = useDo(dropTokenFn);
   const project = data.projects.find((one) => one.id === row.project);
-  const environments = row.environments?.map((key) => project?.environments.find((one) => one.key === key)?.label ?? key).join(", ");
+  const environments = row.environments?.map((key) => labelIn(project, key)).join(", ");
   const stopped = hasStopped(row);
   if (made) return <Secret made={made} data={data} onClose={onClose} />;
   // The old one goes on for a day, so what uses it can change over without stopping.

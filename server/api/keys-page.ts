@@ -42,6 +42,8 @@ export function keysPage(actor: Actor, now = Date.now()) {
   const local = new URL(config.publicUrl);
   return {
     keys,
+    /** Whether there ever was one, for a page without any: those that stopped long ago are not in the list. */
+    hadOne: authDb.query("SELECT 1 FROM token LIMIT 1").get() !== null,
     projects: projectsFor(authDb, actor.access).filter(({ id }) => holdsAcross(actor.access, "keys:manage", { project: id, environments: null })),
     /** The most days a key that reads may work. Null is no limit. */
     mostDays: policyOf(authDb).tokenMaxDays,
