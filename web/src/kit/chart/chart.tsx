@@ -285,9 +285,16 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   useLayoutEffect(() => {
     const head = aside?.parentElement;
     if (!head || !size) return;
-    const taken = [...head.children].filter((child) => child !== aside).reduce((sum, child) => sum + child.scrollWidth + 10, 0);
-    const wanted = [...(legendRef.current?.children ?? [])].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth + 16, 0);
-    setFits(head.clientWidth - 28 - taken >= wanted);
+    const measure = () => {
+      const taken = [...head.children].filter((child) => child !== aside).reduce((sum, child) => sum + child.scrollWidth + 10, 0);
+      const wanted = [...(legendRef.current?.children ?? [])].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth + 16, 0);
+      setFits(head.clientWidth - 28 - taken >= wanted);
+    };
+    measure();
+    // What stands beside the title may come later, from another question: a release, a chip.
+    const joined = new MutationObserver(measure);
+    joined.observe(head, { childList: true });
+    return () => joined.disconnect();
   }, [aside, size, said, waiting]);
 
   // The next wait gives each figure the room it has now.
