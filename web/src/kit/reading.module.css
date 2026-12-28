@@ -24,6 +24,8 @@
 .line[data-hit] { background: var(--k-bad-ground); }
 .line[data-hit] .number { color: var(--k-bad-ink); }
 
+/* A word of a command goes to the next line whole. Longer than the line, it fills it. */
+.word { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; word-break: break-all; }
 .sign { display: inline-block; width: 2ch; text-indent: 0; user-select: none; }
 /* Words go on under themselves at every width. */
 .code[data-wraps] > code { width: auto; }

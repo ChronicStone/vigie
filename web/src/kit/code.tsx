@@ -53,13 +53,22 @@ function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread }: { /**
   );
 }
 
+/** A command goes on between its words, and a flag keeps its value: only a word longer than the line breaks inside. In words for a person or an agent, the flags alone. */
+function inWords(pieces: readonly Piece[], isCommand: boolean): ReactNode {
+  const words: Piece[][] = [[]];
+  for (const piece of pieces) for (const text of written(piece).split(/(\s+)/)) if (/\s/.test(text)) words.push([{ ...piece, text }], []); else if (text) words.at(-1)!.push({ ...piece, text });
+  return words.map((word, i) => { const said = word.map(({ text }) => text).join(""); return /^--/.test(said) || (isCommand && /\S/.test(said)) ? <span key={i} className={css.word}>{inked(word)}</span> : <Fragment key={i}>{inked(word)}</Fragment>; });
+}
+
 /** Code, a statement, a payload, a command, or `text` and `brief`: words to paste, and the names of code in them, never cut. In a diff each line starts with +, - or a space, and is read as `lang`. */
 export function Code({ lang, diff = false, from, hit, waiting = 0, children = "" }: { lang: Lang | Easy; diff?: boolean; /** The number of its first line, when it comes from a file. */ from?: number; /** The line that failed. */ hit?: number; /** How many lines are to come. */ waiting?: number; children?: string }) {
   const read = useReader(lang);
   if (waiting) return <Lines key="waiting" from={from} lines={Array.from({ length: waiting }, (_, i) => <span key={i} data-wait="" style={{ paddingLeft: `${[0, 2, 4, 4, 2][i % 5]}ch` }}><Hole w={`${18 + ((i * 29) % 41)}ch`} /></span>)} />;
   const source = children.replace(/\n+$/, "").split("\n");
   const text = diff ? source.map((line) => line.slice(1)) : source;
-  const lines = read?.(text.join("\n")).map((line) => inked(line)) ?? (lang === "text" ? text.map((line) => inked(readSentence(line) ?? [{ text: line }])) : text);
+  const isCommand = lang === "bash";
+  const draw = isCommand || lang === "brief" ? (line: readonly Piece[]) => inWords(line, isCommand) : (line: readonly Piece[]) => inked(line);
+  const lines = read?.(text.join("\n")).map(draw) ?? (lang === "text" ? text.map((line) => inked(readSentence(line) ?? [{ text: line }])) : text.map((line) => draw([{ text: line }])));
   const unread = !isEasy(lang) && (!read || read === AT_ONCE[lang]);
   // Another text is another block: its words do not slide from where those of the one before stood.
   if (!diff) return <Lines key={`${unread} ${children}`} unread={unread} lines={lines} wraps={lang === "text" || lang === "brief"} from={from} hit={hit} />;
