@@ -6,7 +6,7 @@ import { stepNames } from "../definitions/followed.ts";
 import { type Moment, seenLately, type Told } from "../definitions/one.ts";
 import { withShipped } from "../definitions/shipped.ts";
 import { definitionsOf, EDITING } from "../definitions/store.ts";
-import { briefsOf, kindsSeen, entityOf, thing } from "../definitions/things.ts";
+import { briefsOf, kindsOf, kindsSeen, entityOf, thing } from "../definitions/things.ts";
 import { waysOf } from "../definitions/ways.ts";
 import { heldOf, unfinished, type Unfinished } from "../definitions/unfinished.ts";
 import { milliseconds } from "../query/time.ts";
@@ -78,7 +78,7 @@ export type ThingPage = Awaited<ReturnType<typeof thingPage>>;
 const idIn = (typed: string) => typed.trim().split(/\s+/).toSorted((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)) || b.length - a.length)[0]!;
 const PAGE = 50;
 /** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. `page`: so many at a time, from 0; without it the 200 newest. */
-export async function thingList({ q, page, ...input }: { entity: string; q?: string; page?: number } & Moment) {
+export async function thingList({ q, page, ...input }: { entity: string; q?: string; page?: number } & Moment, by: Actor) {
   const project = here();
   const entity = entityOf(project, input.entity);
   const now = Date.now();
@@ -89,10 +89,10 @@ export async function thingList({ q, page, ...input }: { entity: string; q?: str
     // An old address, when fewer are left.
     return rows.length || !page ? rows : ((page = 0), seenLately(entity, input, PAGE));
   };
-  const [rows, held] = await Promise.all([read(), heldOf(entity, input.env)]);
+  const [rows, held, kinds] = await Promise.all([read(), heldOf(entity, input.env), kindsOf(project, input.entity, input.env, by)]);
   const names = stepNames(input.entity);
   return {
-    title: entity.title ?? null, of: rows[0]?.of ?? 0, failing: rows[0]?.failing ?? 0, from: (page ?? 0) * PAGE,
+    title: entity.title ?? null, of: rows[0]?.of ?? 0, failing: rows[0]?.failing ?? 0, from: (page ?? 0) * PAGE, /** Of what kind each fact is that the project says nothing of: the columns are the same with rows and without. */ kinds,
     rows: rows.map(({ broke, failing: _, ...one }) => ({ ...one, held: held.has(one.id), /** The step it did not pass, when the project says its steps. */ at: names.get(held.get(one.id) ?? "") ?? broke.flatMap((work) => names.get(work) ?? [])[0] ?? null })),
   };
 }

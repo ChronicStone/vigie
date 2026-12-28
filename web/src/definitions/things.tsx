@@ -113,7 +113,7 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
   const plan = usePlan<Plan>(`list of ${entity}`, named?.length && (!known?.load || named.some(({ facts, waiting }) => facts || !waiting)) ? { title, facts: (facts ?? []).map(({ label, kind }, i) => ({ label, kind: kind ?? kindBy(named.flatMap(({ facts }) => facts?.[i]?.value ?? [])) })), foot: total > 0 } : undefined, { title, facts: [], foot: false });
   const called = known?.title ?? plan.title;
   // Until the project has said its columns they are those of the last time, and so are the kinds it leaves out.
-  const shape = JSON.stringify(isTold ? (facts ?? []).map((fact) => ({ ...fact, kind: fact.kind ?? plan.facts.find(({ label }) => label === fact.label)?.kind })) : plan.facts);
+  const shape = JSON.stringify(isTold ? (facts ?? []).map((fact) => ({ ...fact, kind: fact.kind ?? listed.data?.kinds[fact.label] ?? plan.facts.find(({ label }) => label === fact.label)?.kind })) : plan.facts);
   const sorts = !answer || answer.rows.length >= total;
   const columns = useMemo(() => columnsFor(spoken(entity), JSON.parse(shape) as Fact[], sorts, narrow, slim), [entity, shape, sorts, narrow, slim]);
   /** Enter opens the one it can only be, however fast it was pressed. */

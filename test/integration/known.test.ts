@@ -22,6 +22,7 @@ import { owner } from "../support/new-server.ts";
 
 const CH = process.env.CLICKHOUSE_URL;
 const now = Date.now();
+const ada = { ...owner, id: "ada", through: "app" as const };
 const kv = (of: Record<string, string>) => Object.entries(of).map(([key, value]) => ({ key, value: { stringValue: value } }));
 const run = (n: number, more: Record<string, string> = {}) => ({ timeUnixNano: `${now - 60_000 * (n + 1)}000000`, traceId: `${n}`.padStart(32, "a"), body: { stringValue: "" }, attributes: kv({ "task.id": `tsk_${n}`, "task.kind": "receipts.email", "task.key": `receipt:${n}`, "task.payload.orderId": `${7700 + n}`, "order.total": `${n * 10}`, outcome: "succeeded", durationMs: "6000", ...more }) });
 
@@ -100,13 +101,13 @@ describe.skipIf(!CH)("in the team's own words", () => {
     const paged = await Promise.all([0, 2, 4].map((after) => seenLately({ ids: ["orderId"] }, moment, 2, "", after)));
     expect(paged.flat().map(({ id }) => id)).toEqual(all.slice(0, 6));
     expect(paged.flat().every(({ of }) => of === all.length)).toBe(true);
-    const [first, beyond] = await Promise.all([0, 9].map((page) => thingList({ entity: "order", ...moment, page })));
+    const [first, beyond] = await Promise.all([0, 9].map((page) => thingList({ entity: "order", ...moment, page }, ada)));
     expect(first!.rows.length).toBeGreaterThan(0);
     expect(beyond).toEqual(first!);
   });
   test("one that is looked for is found by the number people say, whenever it was", async () => {
     const at = { env: "PRD", from: now - 60_000, to: now };
-    const ids = async (q?: string) => (await thingList({ entity: "order", ...at, ...(q && { q }) })).rows.map(({ id }) => id).toSorted();
+    const ids = async (q?: string) => (await thingList({ entity: "order", ...at, ...(q && { q }) }, ada)).rows.map(({ id }) => id).toSorted();
     expect(await ids()).not.toContain("9002");
     expect(await ids("Order 9002")).toEqual(["9002"]);
     expect(await ids("800")).toEqual(["8001", "8002", "8003"]);
