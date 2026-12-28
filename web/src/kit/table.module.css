@@ -64,8 +64,26 @@
 .row[data-bad] { background-color: var(--k-bad-ground); }
 .row[aria-selected="true"], .table[data-press] .row[aria-selected="true"]:hover { background-color: var(--k-selected); }
 
-.group { position: absolute; inset: 0 0 auto; display: flex; align-items: center; height: var(--k-row-head); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-ground); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); }
-.group[data-to-come] { position: static; }
+/* The head of a group: a quiet band, in the red when what is under it is wrong. */
+.group { position: absolute; inset: 0 0 auto; height: var(--k-row-dense); background: var(--k-band); }
+.group[data-tone="bad"] { background: var(--k-bad-head); }
+/* Folded, the next one follows at once. */
+.group:has(> * > [aria-expanded="false"]) { border-bottom: 1px solid var(--k-line); }
+.group[data-to-come] { position: static; display: flex; align-items: center; padding: 0 var(--k-edge); }
+.group > [role="gridcell"] { display: contents; }
+.folds { display: flex; align-items: center; gap: var(--k-gap); width: 100%; height: 100%; margin: 0; padding: 0 var(--k-edge); border: 0; background: none; color: var(--k-muted); font: var(--k-weight-name) var(--k-text-small) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: start; cursor: pointer; }
+.folds b { overflow: hidden; color: var(--k-lit); font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.folds small { font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+.folds > small, .folds > :not(small) + svg { margin-left: auto; }
+.folds[aria-expanded="false"] > svg { rotate: -90deg; }
+.folds:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .folds:hover > svg { color: var(--k-lit); } }
+.group[data-tone] .folds::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); }
+.group[data-tone="bad"] .folds::before { background: var(--k-bad); }
+.group[data-tone="bad"] .folds > span { color: var(--k-bad-ink); }
+.group[data-tone="warn"] .folds::before { background: var(--k-warn); }
+.group[data-tone="new"] .folds::before { background: var(--k-blue); }
+.group[data-tone="good"] .folds::before { background: var(--k-ok); }
 
 .actions { --k-control: var(--k-control-in); display: flex; justify-content: flex-end; gap: 2px; padding-right: 8px; }
 
@@ -89,10 +107,11 @@
 
 @media (forced-colors: active) {
   .row[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .folds::before { forced-color-adjust: none; }
 }
 
 /* ---- Picked: the boxes stand on the margin, under the words of the bar, and the names after them ---- */
-@media (min-width: 601px) { .table[data-picks] :is(.cell:first-child, .cell[data-under]) { padding-left: calc(var(--k-edge) + 24px); } }
+@media (min-width: 601px) { .table[data-picks] :is(.cell:first-child, .cell[data-under], .group:not([data-tone]) > * > .folds) { padding-left: calc(var(--k-edge) + 24px); } .table[data-picks] .folds::before { margin-right: 8px; } }
 .pick { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; width: calc(var(--k-edge) + 24px); margin: 0; padding: 0 0 0 var(--k-edge); border: 0; outline: 0; background: none; opacity: 0; cursor: pointer; }
 .pick i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); }
 .pick:is([aria-checked="true"], [aria-checked="mixed"]) i { background: var(--k-lit); box-shadow: none; }

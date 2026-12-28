@@ -1,4 +1,5 @@
 import type { Against, Stands } from "@server/api/alert-standing.ts";
+import type { GroupHead } from "../kit/index.ts";
 import { figure, length, share, times } from "../lib/say.ts";
 
 const HOUR = 3_600_000;
@@ -14,5 +15,6 @@ export const nowSaid = ({ now, unit, why }: Against) => (now === null ? WHY[why 
 
 /** The names of the groups, in the order of the list. */
 export const GROUPS: Record<Stands, string> = { firing: "Firing", untold: "Nobody told", close: "Close", unchecked: "Not checked", quiet: "Quiet", paused: "Paused" };
+export const HEADS: Record<string, GroupHead> = { [GROUPS.firing]: { tone: "bad" }, [GROUPS.untold]: { tone: "bad" }, [GROUPS.close]: { tone: "warn" }, [GROUPS.unchecked]: { tone: "quiet" }, [GROUPS.quiet]: { tone: "good" }, [GROUPS.paused]: { tone: "quiet" } };
 /** The end of every bar is a third past the limit, so that its mark is at the same place on all of them. */
 export const END = 1 / 0.76;

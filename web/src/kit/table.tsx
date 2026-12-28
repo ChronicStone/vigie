@@ -1,6 +1,6 @@
 import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { Hole, keepTime, lastTime, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Line } from "./ident.tsx";
 import { Icon } from "./icon.tsx";
@@ -44,13 +44,25 @@ const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).lengt
 /** A dense list shows more of them at once: there it is one in five. */
 const tellsDense = (bad: readonly boolean[]) => { const first = bad.slice(0, 200); return first.filter(Boolean).length * 5 < first.length; };
 
+/** What the head of a group says beside its name. Left out, it is its name and how many are in it. */
+export interface GroupHead {
+  /** A square before the name. bad: wrong now. warn: late, or soon wrong. new: it has just come. good: it is well. quiet: nothing to do there. Left out: a day, a folder, no square. */
+  tone?: "bad" | "warn" | "new" | "good" | "quiet";
+  /** When the rows are only the first of many: how many there are in all. */
+  count?: number;
+  /** One short fact at the end: "worst 41 min". */
+  note?: string;
+  /** Folded until it is opened. */
+  isFolded?: boolean;
+}
+
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void }
 
 /**
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, most, tall = false, pair = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -67,8 +79,10 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   isBad?: (row: T) => boolean;
   /** The pale bar behind a row, from 0 to 1: its share of the largest. It follows the sorted column when you give it the sort. */
   share?: (row: T, sort: string | undefined) => number;
-  /** Names the group of a row. Rows must come in the order of their groups; each one opens with its name. */
+  /** Names the group of a row: "Firing". The groups stand in the order their first rows come. Each opens with its head, which folds it, and a sort is one inside each. */
   group?: (row: T) => string;
+  /** By the name of the group: `{ Firing: { tone: "bad" }, Quiet: { tone: "good", isFolded: true } }`. */
+  heads?: Readonly<Record<string, GroupHead>>;
   /** Only the first ones, once sorted: the top of a longer list whose page is a link away. */
   most?: number;
   /** Rows of 44 px, when they hold a drawing. */
@@ -123,34 +137,44 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     onSort(first && { column: first.id, desc: first.desc });
   } });
   const sorted = table.getRowModel().rows;
-  const model = useMemo(() => (most === undefined ? sorted : sorted.slice(0, most)), [sorted, most]);
+  const all = useMemo(() => (most === undefined ? sorted : sorted.slice(0, most)), [sorted, most]);
+  // Folded or opened by a hand, for as long as the page is here.
+  const [turned, setTurned] = useState<readonly string[]>([]);
+  const isFolded = useCallback((name: string) => (said?.[name]?.isFolded ?? false) !== turned.includes(name), [said, turned]);
+  /** What is drawn, in order: the name of a group, or the index of a row. The rows of a folded group are not there, for the keys either. */
+  const { model, lines, counts } = useMemo(() => {
+    const drawn: { model: typeof all; lines: (number | string)[]; counts: Record<string, number> } = { model: [], lines: [], counts: {} };
+    const add = (row: (typeof all)[number]) => { drawn.lines.push(drawn.model.length); drawn.model.push(row); };
+    if (!group) { all.forEach(add); return drawn; }
+    // A sort is one inside each group: they keep their order, and their rows.
+    const under = new Map((rows ?? []).map((row) => [group(row), [] as typeof all]));
+    for (const row of all) under.get(group(row.original))?.push(row);
+    for (const [name, its] of under) {
+      if (!its.length) continue;
+      drawn.lines.push(name);
+      drawn.counts[name] = its.length;
+      if (!isFolded(name)) its.forEach(add);
+    }
+    return drawn;
+  }, [all, rows, group, isFolded]);
+  /** How many are in it, when it is known: what is here may be the first of many. */
+  const countOf = (name: string) => said?.[name]?.count ?? (onEnd || most !== undefined ? undefined : counts[name]);
   const tints = useMemo(() => isBad !== undefined && (dense ? tellsDense : tells)(model.map(({ original }) => isBad(original))), [model, isBad, dense]);
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = tight && shown.some(({ meta }) => isAcross(meta?.phone));
   const height = useSyncExternalStore(watchTouch, dense ? (two ? heights.pair : heights.dense) : two || pair ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
+  const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
   const above = bare ? 0 : headed;
-  // What is drawn, in order: the name of a group, or the index of a row.
-  const lines = useMemo(() => {
-    const all: (number | string)[] = [];
-    let last: string | undefined;
-    model.forEach((row, index) => {
-      const name = group?.(row.original);
-      if (name !== undefined && name !== last) all.push(name);
-      last = name;
-      all.push(index);
-    });
-    return all;
-  }, [model, group]);
   // Where the names of the groups stand among the rows: the next wait keeps their places.
   const opened = useMemo(() => lines.flatMap((one, index) => (typeof one === "string" ? [index] : [])).filter((index) => index < 40), [lines]);
   const line = at < 0 ? -1 : lines.indexOf(at);
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => (typeof lines[index] === "string" ? headed : height),
+    estimateSize: (index) => (typeof lines[index] === "string" ? named : height),
     getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,
@@ -172,7 +196,9 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; } }), []);
   const items = virtual.getVirtualItems();
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
-  useEffect(() => { if (lines.length > 0 && last >= lines.length - 60) onEnd?.(); }, [last, lines.length, onEnd]);
+  // More of a group that is folded would change nothing, and be asked for without end.
+  const isLastFolded = typeof lines.at(-1) === "string";
+  useEffect(() => { if (lines.length > 0 && !isLastFolded && last >= lines.length - 60) onEnd?.(); }, [last, lines.length, isLastFolded, onEnd]);
 
   const order = () => model.map(({ original }) => original);
   const move = (to: number) => {
@@ -259,7 +285,11 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           {items.map((item, nth) => {
             const one = lines[item.index];
             const place = `translateY(${item.start - above}px)`;
-            if (typeof one === "string") return <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}><span role="gridcell">{one}</span></div>;
+            if (typeof one === "string") return (
+              <div key={item.key} className={css.group} role="row" data-comes="" data-tone={said?.[one]?.tone} style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
+                <span role="gridcell"><Folds name={one} count={countOf(one)} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
+              </div>
+            );
             const row = one === undefined ? undefined : model[one];
             if (!row) return null;
             const here = row.id === selected;
@@ -297,6 +327,11 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       )}
     </div>
   );
+}
+
+/** The head of a group: all of it is pressed. */
+function Folds({ name, count, note, isOpen, onPress }: { name: string; count: number | undefined; note: string | undefined; isOpen: boolean; onPress: () => void }) {
+  return <button type="button" className={css.folds} aria-expanded={isOpen} onClick={onPress}><b>{name}</b>{count !== undefined && <span>{count.toLocaleString("en-GB")}</span>}{note && <small>{note}</small>}<Icon name="chevron" size={12} /></button>;
 }
 
 const NOTHING: never[] = [];

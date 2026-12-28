@@ -27,6 +27,7 @@ const search = z.object({
 export const Route = createFileRoute("/_app/customers/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: CustomersRoute });
 
 const NOBODY = { trouble: "Nobody is in trouble", here: "Nobody is on the site" } as const;
+const groupOf = ({ trouble }: { trouble: unknown }) => (trouble ? "In trouble" : "Fine");
 const WORTH = { worth: "worth", seen: "seen" } as const;
 
 /** Every customer of the period, those in trouble first, and one of them beside. */
@@ -57,6 +58,8 @@ function CustomersRoute() {
   const [shape, from, to] = [JSON.stringify(plan), data?.from ?? params.from, data?.to ?? params.to];
   const columns = useMemo(() => columnsFor(JSON.parse(shape) as Plan, [from, to], narrow), [shape, from, to, narrow]);
   const all = () => step({ q: undefined, only: undefined, plan: undefined, at: undefined });
+  // The rows are the first of many: how many are in each group is said with them.
+  const heads = useMemo(() => ({ "In trouble": { tone: "bad" as const, count: counts?.trouble }, Fine: { tone: "good" as const, count: counts && counts.all - counts.trouble } }), [counts]);
   // On a phone the names of the groups say how many.
   const many = (n: number | undefined) => (narrow ? undefined : n);
   return (
@@ -76,7 +79,8 @@ function CustomersRoute() {
             onOpen={(id) => { const one = rows?.find((each) => each.id === id); if (one) open(customerOf(one)); }}
             sort={sort}
             onSort={setSort}
-            group={only || !counts?.trouble ? undefined : ({ trouble }) => (trouble ? `In trouble ${say.count(counts.trouble)}` : `Fine ${say.count(counts.all - counts.trouble)}`)}
+            group={only || !counts?.trouble ? undefined : groupOf}
+            heads={heads}
             empty={wanted ? <Unmatched text={wanted} onClear={all} /> : only || tier ? <Empty kind="person" action={<Button onClick={all}>Show all</Button>}>{only ? NOBODY[only] : `Nobody on ${tier}`}</Empty> : <Nothing one="customer" part="customer" kind="person" code={setting("user.id")} />}
           />
           {data ? total > data.rows.length && <Note>{`The first ${say.count(data.rows.length)} of ${say.count(total)}`}</Note> : plan.more && <Note />}

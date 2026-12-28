@@ -5,9 +5,8 @@ import type { AlertRow } from "@server/api/alerts.ts";
 import { alertListFn } from "@web/fns/alerts.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
-import { count } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { END, GROUPS, limitSaid, nowSaid } from "../alerts/against.ts";
+import { END, GROUPS, HEADS, limitSaid, nowSaid } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
 import { Watches } from "../alerts/watches.tsx";
 import { titleOver } from "../alerts/words.ts";
@@ -29,6 +28,7 @@ const search = z.object({
 });
 export const Route = createFileRoute("/_app/alerts/")({ validateSearch: search, staticData: { tools: [] }, component: AlertsPage });
 
+const groupOf = ({ stands }: AlertRow) => GROUPS[stands];
 const row = columnsOf<AlertRow>();
 /** It fires or would: its bar and its figure say so. */
 const isPast = ({ stands }: AlertRow) => stands === "firing" || stands === "untold";
@@ -60,10 +60,6 @@ function AlertsPage() {
   const found = useMemo(() => asked.data?.filter(({ name, only, measure }) => `${name} ${only} ${measure}`.toLowerCase().includes(wanted)), [asked.data, wanted]);
   const rows = useMemo(() => (of ? found?.filter(({ sort }) => sort === of) : found), [found, of]);
   const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
-  const groups = useMemo(() => {
-    const each = Map.groupBy(rows ?? [], ({ stands }) => stands);
-    return ({ stands }: AlertRow) => `${GROUPS[stands]} ${count(each.get(stands)?.length ?? 0)}`;
-  }, [rows]);
   const kinds = [{ value: "all" as const, label: "All", count: found?.length }, ...KIND.map((value) => ({ value, label: KINDS[value], count: found?.filter(({ sort }) => sort === value).length }))];
   const add = <ButtonLink kind="primary" render={<Go to="/alerts/new" />}>New alert</ButtonLink>;
   const clear = () => { setText(""); step({ of: undefined, q: undefined }); };
@@ -82,7 +78,8 @@ function AlertsPage() {
             selected={here?.id}
             onSelect={(id) => { set({ at: id }); setOpen(true); }}
             onOpen={(id) => { const one = rows?.find((each) => each.id === id); const { to, search } = one?.untold ? alertFor(id, one.name) : toOf({ is: "alert", id }); go(to, search); }}
-            group={groups}
+            group={groupOf}
+            heads={HEADS}
             empty={wanted || of ? <Unmatched text={text.trim() || undefined} onClear={clear} /> : <Empty kind="bell" action={add}>Nothing is watched yet</Empty>}
           />
         </Block>

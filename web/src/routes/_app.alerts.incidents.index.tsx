@@ -10,9 +10,9 @@ import { type Fired, firedOf } from "../alerts/fired.ts";
 import { FIRED, FIRED_NARROW, Times, When } from "../alerts/fired.tsx";
 import { Course, MoreIncident, NoIncident, useIncidentActs } from "../alerts/incident.tsx";
 import { useColumns } from "../alerts/room.ts";
-import { count, lasts, shown } from "../alerts/words.ts";
+import { lasts, shown } from "../alerts/words.ts";
 import { Watches } from "../alerts/watches.tsx";
-import { Answer, Avatar, Bar, Block, Button, ButtonLink, Chart, ChartGroup, Empty, Field, Hole, Measure, Segmented, Split, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Answer, Avatar, Bar, Block, Button, ButtonLink, Chart, ChartGroup, Empty, Field, Hole, Measure, Segmented, Split, Table, Tag, Unmatched, usePlan, type GroupHead } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -28,6 +28,9 @@ export const Route = createFileRoute("/_app/alerts/incidents/")({ validateSearch
 const SPARED = ["lasted"];
 const words = ({ name, watches, all }: Fired) => `${name} ${watches} ${all.map(({ did, who }) => `${did} ${who}`).join(" ")}`.toLowerCase();
 
+const groupOf = ({ open }: Fired) => (open ? "Ongoing" : "Over");
+const HEADS: Record<string, GroupHead> = { Ongoing: { tone: "bad" }, Over: { tone: "quiet" } };
+
 function IncidentsPage() {
   const { at: { q = "", view, at }, step } = useAddress(Route);
   const wide = useColumns(FIRED, SPARED);
@@ -40,10 +43,6 @@ function IncidentsPage() {
   const rows = useMemo(() => asked.data && firedOf(asked.data, Date.now()).filter((one) => (view !== "nobody" || one.acted === 0) && words(one).includes(wanted)), [asked.data, wanted, view]);
   const here = rows?.find(({ alert }) => alert === at) ?? rows?.[0];
   const { some, fires } = usePlan("incidents", asked.data && { some: asked.data.length > 0, fires: here?.open != null }, { some: true, fires: false });
-  const group = useMemo(() => {
-    const ongoing = rows?.filter((one) => one.open).length ?? 0;
-    return (one: Fired) => (one.open ? `Ongoing ${count(ongoing)}` : `Over ${count((rows?.length ?? 0) - ongoing)}`);
-  }, [rows]);
   return (
     <Split label="This alert" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error && some) ? <>{here ? here.open && <Ongoing key={here.open.id} id={here.open.id} /> : fires && <OngoingWait />}<When of={here} /><Times key={here?.alert} of={here} /></> : null}>
       <Block list title="Incidents">
@@ -60,7 +59,8 @@ function IncidentsPage() {
           selected={here?.alert}
           onSelect={(id) => { step({ at: id }); setOpen(true); }}
           onOpen={(id) => go(`/alerts/${id}`)}
-          group={group}
+          group={groupOf}
+          heads={HEADS}
           empty={asked.data?.length ? wanted ? <Unmatched text={text.trim()} onClear={() => { setText(""); step({ view: undefined, q: undefined }); }} /> : <Empty kind="alert" action={<Button onClick={() => step({ view: undefined })}>Show all</Button>}>Someone acted on all of them</Empty> : <NoIncident />}
         />
       </Block>

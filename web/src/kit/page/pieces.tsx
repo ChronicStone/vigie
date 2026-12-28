@@ -1,5 +1,5 @@
 import { type ComponentProps, Fragment, useState } from "react";
-import { Answer, Bar, Block, Button, Checkbox, Chip, Code, CodeLine, columnsOf, Compared, Confirm, Dialog, Empty, Facts, Failed, Field, IconButton, Ident, Kbd, Level, Loading, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, sqlLines, Stack, Stale, State, Switch, Table, Tag, Toggle, Tooltip, Avatar, type Asked, type ButtonKind, type Columns, type Kind, type Option } from "../index.ts";
+import { Answer, Bar, Block, Button, Checkbox, Chip, Code, CodeLine, columnsOf, Compared, Confirm, Dialog, Empty, Facts, Failed, Field, IconButton, Ident, Kbd, Level, Loading, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, sqlLines, Stack, Stale, State, Switch, Table, Tag, Toggle, Tooltip, Avatar, type Asked, type ButtonKind, type Columns, type GroupHead, type Kind, type Option } from "../index.ts";
 import css from "./page.module.css";
 import { NOW } from "./world.ts";
 
@@ -161,7 +161,10 @@ const COLUMNS: Columns<Run> = [
   run.accessor("worker", { header: "Worker", enableSorting: false, meta: { width: "minmax(100px, 1fr)", phone: false } }),
   run.accessor("seconds", { header: "Took", cell: (cell) => `${cell.getValue().toFixed(2)} s`, meta: { width: "100px", align: "end" } }),
 ];
-const CASES = [{ value: "many", label: "10,000 rows" }, { value: "days", label: "By day" }, { value: "loading", label: "Loading" }, { value: "none", label: "None" }] as const;
+const dayOf = ({ day }: Run) => day;
+const stateOf = ({ state }: Run) => WORDS[state];
+const HEADS: Record<string, GroupHead> = { Failed: { tone: "bad", note: "worst 90 s" }, Waiting: { tone: "warn" }, Done: { tone: "good", isFolded: true } };
+const CASES = [{ value: "many", label: "10,000 rows" }, { value: "days", label: "By day" }, { value: "states", label: "By state" }, { value: "loading", label: "Loading" }, { value: "none", label: "None" }] as const;
 
 export function Rows() {
   const [shown, setShown] = useState<(typeof CASES)[number]["value"]>("many");
@@ -169,7 +172,7 @@ export function Rows() {
   return (
     <div className={css.rows}>
       <Bar end={<Segmented label="Rows shown" options={CASES} value={shown} onChange={setShown} />}><Field label="Find a run" hideLabel icon="search" placeholder="Find a run" /></Bar>
-      <Table acts={2} label="Runs" columns={COLUMNS} rows={shown === "loading" ? undefined : shown === "none" ? [] : RUNS} rowId={(row) => row.id} selected={selected} onSelect={setSelected} group={shown === "days" ? (row) => row.day : undefined} share={shown === "many" ? (row) => row.seconds / 180 : undefined} actions={(row) => <><IconButton kind="quiet" icon="retry" label={`Retry ${row.id}`} /><IconButton kind="quiet" icon="more" label={`More for ${row.id}`} /></>} empty="No run in this period." />
+      <Table acts={2} label="Runs" columns={COLUMNS} rows={shown === "loading" ? undefined : shown === "none" ? [] : RUNS} rowId={(row) => row.id} selected={selected} onSelect={setSelected} group={shown === "days" ? dayOf : shown === "states" ? stateOf : undefined} heads={HEADS} share={shown === "many" ? (row) => row.seconds / 180 : undefined} actions={(row) => <><IconButton kind="quiet" icon="retry" label={`Retry ${row.id}`} /><IconButton kind="quiet" icon="more" label={`More for ${row.id}`} /></>} empty="No run in this period." />
     </div>
   );
 }
