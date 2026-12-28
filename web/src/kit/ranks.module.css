@@ -20,8 +20,10 @@
 .name [data-press]::after { content: ""; position: absolute; inset: 0; }
 .name [data-press]:focus-visible { outline: 0; }
 .name [data-press]:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-/* As long in every row, so that they compare. */
-.name > .bar { flex: 0 0 min(158px, 24cqi); margin-left: auto; }
+/* As long in every row, so that they compare. The first figure stands beside it, and its name over it. */
+.name > .bar, .head i { flex: 0 0 min(96px, 24cqi); margin-left: auto; font-style: normal; }
+/* One figure leaves it more room. */
+.ranks[data-alone] .bar { flex-basis: min(192px, 40cqi); }
 .menu { --k-control: var(--k-control-in); position: relative; z-index: 1; display: none; flex: none; }
 /* Until then the name has its room. */
 .row:is(:focus-within, [data-on]) .menu, .menu:has([aria-expanded="true"]) { display: flex; }
@@ -37,6 +39,9 @@
   .ranks > :is(.row, .head) { grid-template-columns: var(--least); }
   .ranks [data-roomy] { display: none; }
 }
-/* On a phone the figures speak for themselves. */
-@container (max-width: 360px) { .ranks > .head, .name > .bar { display: none; } }
+/* On a phone the figures speak for themselves. A small block has five pieces of a bar. */
+@container (max-width: 360px) {
+  .ranks > .head, .name > .bar { display: none; }
+  .ranks[data-alone] .bar { display: block; flex-basis: 38px; }
+}
 @media (forced-colors: active) { .row[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }
