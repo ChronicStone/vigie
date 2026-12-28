@@ -28,7 +28,7 @@ export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Plac
   return (
     <Block kind="steps" tone={flow ? "bad" : undefined} title={flow?.title ?? place.title} tag={flow ? <Tag>{flow.tag}</Tag> : <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens>
       <Reached as="rows" label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={namesOf(place.steps)} />
-      {place.lost > 0 && <Lines label={place.called} headed={{ tone: "bad", count: flow?.lost }} waiting={lost ? false : place.lost}>{lost?.map((one, nth) => <Line key={one.key} nth={nth} name={<Ident>{one.name}</Ident>} note={one.customer} figure={say.since(one.at, now)} to={subjectOf(one.process, one)} />)}</Lines>}
+      {place.lost > 0 && <Lines label={place.called} headed={{ tone: lost && "bad", count: flow?.lost }} waiting={lost ? false : place.lost}>{lost?.map((one, nth) => <Line key={one.key} nth={nth} name={<Ident>{one.name}</Ident>} note={one.customer} figure={say.since(one.at, now)} to={subjectOf(one.process, one)} />)}</Lines>}
     </Block>
   );
 }

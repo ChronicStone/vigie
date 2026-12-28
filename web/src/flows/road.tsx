@@ -87,8 +87,8 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
   const { run, isKnown, name } = useStepRun(of);
   const blocker = road && step && isKnown ? blockerOf(road, step, run) : null;
   const last = run?.tries.at(-1);
-  // On the page of a customer it is known to be stuck before it is read.
-  const wrong = step ? isWrongAt(step) && !road?.ended : of.kind === "stuck";
+  // On the page of a customer it is known to be stuck before it is read, and never before the customer is.
+  const wrong = step ? isWrongAt(step) && !road?.ended : stuck !== undefined;
   const facts: (readonly [string, ReactNode])[] = !step || !road ? [] : [
     ...(stuck ? [["Step", step.label] as const] : []),
     ...(step.from ? [["Started", say.clock(step.from, "second")] as const] : []),
