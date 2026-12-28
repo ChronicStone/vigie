@@ -27,7 +27,7 @@ const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", a
 /** The first of its kind that is opened waits for what the project says of them all: its facts, and whether they go through a flow. */
 const firstOf = (kind: Layouts["entities"][string] | undefined): Plan => {
   const many = kind ? Math.min(MOST, kind.facts.length) : 2;
-  return { ...FIRST, figures: many < 2 ? [] : Array.from({ length: many }, (_, i) => ({ id: String(i), label: "" })), ...((kind?.walks ?? true) && { flow: "any", facts: ["Started", "Took", "Release"] }) };
+  return { ...FIRST, figures: many < 2 ? [] : Array.from({ length: many }, (_, i) => ({ id: String(i), label: "" })), ...((kind?.walks ?? true) && { flow: "any" }) };
 };
 const MOST = 5;
 /** Longer than that it is read among the facts. */
