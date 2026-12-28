@@ -62,7 +62,9 @@ export function layOut({ size, frame, low, axes, names, room, whole, events, max
   const top = was! + (is! - was!) * done;
   // Four lines to follow, three numbers to read.
   const lines = height < 170 ? 2 : 4;
-  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? formatTick(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: formatTick(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? formatTick((is! * i) / lines) : null })) : [];
+  // Nothing is nothing in every unit.
+  const mark = (value: number) => (value === 0 ? "0" : formatTick(value));
+  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? mark((is! * i) / lines) : null })) : [];
   // Two marks never say the same: half of a second is no second one.
   const ends = [ticks[0]?.label, ticks.at(-1)?.label];
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });

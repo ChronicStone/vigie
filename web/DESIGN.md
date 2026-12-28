@@ -222,7 +222,7 @@ A rail needs 900 px. Below, a `<Split>` is one column: the blocks about one thin
 - **One light on the whole page**: a column of dots goes from left to right over the best place in sight, a chart before a list, a list before anything else. Three that run at three speeds are a machine that is lost. Out of sight it goes to another place, or stands still.
 - **What was shown stays shown** while the next answer comes: a new period, a filter, a page seen before.
 
-**When nothing answers the same drawing stands still.** Nothing is laid over it and nothing moves: the dots go down to half, the light stops in the red, and a header says it. Which header is a matter of how much is lost:
+**When nothing answers the same drawing stands still.** Nothing is laid over it and nothing moves: the dots go down to half, the light goes out, and a header alone says it, in the red. Which header is a matter of how much is lost:
 
 | What did not come | What says it |
 | --- | --- |

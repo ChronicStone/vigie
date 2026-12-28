@@ -28,9 +28,8 @@
 [data-light] > i::before { content: ""; position: absolute; inset: 0; mask-image: linear-gradient(90deg, transparent, #000); }
 [data-light] > i::after { content: ""; position: absolute; right: -1px; bottom: 0; width: 5px; height: 5px; background: var(--k-lit); }
 [data-light] > b { position: absolute; top: 50%; left: 50%; padding: 4px 12px; background: var(--k-ground); color: var(--k-text-2); font-weight: var(--k-weight-plain); translate: -50% -50%; white-space: nowrap; }
-/* Nothing answers: it stands where it was, in the red. */
-[data-still] [data-light] > i { --ink: var(--k-bad); transform: translateX(55cqw); animation: none; }
-[data-still] [data-light] > i::after { background: var(--k-bad); }
+/* Nothing answers: it goes out. What waits is dim, and the header alone says it. */
+[data-still] [data-light] { display: none; }
 
 /* ---- Arriving: once, and all of it within --k-arrive ---- */
 :is([data-arrives], [data-arrives] *)[data-comes] { animation: k-shows var(--k-appear) var(--k-ease) calc(var(--turn, 0) * 16ms) backwards; }

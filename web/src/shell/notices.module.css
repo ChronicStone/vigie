@@ -2,4 +2,4 @@
 .notice[data-calm] { --c: var(--k-blue); border-color: var(--k-line); background: var(--k-ground); }
 .notice p { flex: 1; min-width: 0; margin: 0; padding: 8px 0; color: var(--k-lit); text-wrap: pretty; }
 /* The page says it where its content would be: once is enough. */
-.notice[data-down]:has(~ main [data-nothing][data-tone="bad"]) { display: none; }
+main:has([data-nothing][data-tone="bad"]) ~ .notice[data-down] { display: none; }

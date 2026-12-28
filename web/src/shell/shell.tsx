@@ -72,10 +72,10 @@ function Frame() {
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
           <div className={css.page}>
             <TopBar services={shell.data?.services ?? NO_SERVICES} setTools={setTools} onMenu={() => setMenuOn(path)} />
-            <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
               {stranger ? <Stranger {...stranger} /> : <Suspense fallback={null}><Outlet /></Suspense>}
             </main>
+            <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
           </div>
           {(drawn || menuOn === path || finding) && (
             <Suspense fallback={null}>
