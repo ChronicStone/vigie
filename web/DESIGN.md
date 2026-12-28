@@ -90,6 +90,7 @@ Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for t
 | **A short name never breaks in two.** When a tag and a button squeeze it, the name takes the line, what changed goes under it, and the action becomes an icon | A name in two halves is read twice | `Lines`, `Rows`, `ObjectHeader` | `looks`: breaks in two |
 | The rows of one list have one height | A list is scanned; a taller row says "look here" without meaning it | `Table`, `Lines` | `looks`: row |
 | **A line of a log is one line of 24 px, with a hairline under it**, and it opens in a drawer: what happened, where it broke, where its time went, then its fields | Two lines each and half of them are out of the window; none at all and the eye slips from one to the next | `Table dense`, `Over` | `looks`: row |
+| **One kind of event is a filter of Logs**, never a page of its own. Its median and its slowest 5% go in the header of the chart, what sets it apart in the lists on the left, what is unusual in one of them first among its fields | Two drawings of one list are learned twice, and drift | `logs/spread.tsx` | By eye |
 | In a narrow list each thing has two lines: its name and a figure, over a drawing and a few words | Four facts of forty things are compared in 340 px | `TwoLines`, in a `Table` with `pair` | By eye |
 | `gpt-5.5` and `python3.12` are one word | A dot in a number separates nothing | `names.ts` | `kit-names` |
 

@@ -1,6 +1,7 @@
 import type { LogListRow } from "@server/api/logs.ts";
 import { useDeferredValue, useState } from "react";
 import { lineAboutFn, lineCodeFn, logEventFn } from "@web/fns/explore.ts";
+import { eventStoryFn } from "@web/fns/events.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import { handed } from "@web/lib/handed.ts";
@@ -12,7 +13,7 @@ import { usePageOf } from "../shell/recorded-fields.tsx";
 import { countOf, foldedFirst, found, groupsOf, thrownOf } from "./fields.ts";
 import { isError, LEVEL, lineOf } from "./lines.tsx";
 import css from "./logs.module.css";
-import { factsOf, partsOf } from "./told.ts";
+import { factsOf, ownPartsOf, partsOf, unusualFirst } from "./told.ts";
 
 type Event = Awaited<ReturnType<typeof logEventFn>>;
 type Deeds = Pick<FieldDeeds, "onOnly" | "onWithout" | "isOn"> & { onAround: (event: { service: string; t: number }) => void; onAlert: (row: LogListRow) => void };
@@ -24,20 +25,23 @@ const mainOf = ({ fingerprint, traceId }: Event) => (fingerprint ? "issue" : tra
 const ONCE = { staleTime: Infinity, refetchInterval: false } as const;
 
 /** One line, over the list: what happened, where it broke, where its time went, and every field of its event. A press on any value narrows the list behind it. */
-export function EntryDrawer({ row, onClose, onStep, ...deeds }: { /** Left out: no line is open. */ row: LogListRow | undefined; onClose: () => void; onStep: (by: number) => void } & Deeds) {
+export function EntryDrawer({ row, isOfKind, onClose, onStep, ...deeds }: { /** The list is of events like it: what is not as on the others is said first. */ isOfKind: boolean; /** Left out: no line is open. */ row: LogListRow | undefined; onClose: () => void; onStep: (by: number) => void } & Deeds) {
   const its = { id: row?.id ?? "" };
   const asked = useFn(logEventFn, its, { ...ONCE, enabled: row !== undefined });
   const event = row && asked.data;
   const broke = event?.frames.some(({ own }) => own) ?? false;
   const about = useFn(lineAboutFn, its, { ...ONCE, enabled: row !== undefined });
   const code = useFn(lineCodeFn, its, { ...ONCE, enabled: broke });
+  const story = useFn(eventStoryFn, its, { ...ONCE, enabled: isOfKind && row !== undefined });
+  const among = !isOfKind || story.isError ? null : row && story.data;
   const told = event && (about.data ?? (about.isError ? { usual: null, same: null, who: null, time: null } : undefined));
-  const groups = row && event && groupsOf(row, event.attrs, { version: event.version, host: event.instance, traceId: event.traceId });
+  const recorded = row && event && groupsOf(row, event.attrs, { version: event.version, host: event.instance, traceId: event.traceId });
+  const groups = recorded && among !== undefined ? (among ? unusualFirst(recorded, among) : recorded) : undefined;
   const facts = event && told && factsOf(event, told);
-  const time = told && (told.time?.kinds.length ? told.time : null);
+  const time = told && among !== undefined ? (told.time?.kinds.length ? { steps: told.time.steps, parts: partsOf(told.time) } : among?.spent ? { steps: among.spent.parts.length, parts: ownPartsOf(among.spent) } : null) : undefined;
   const source = code.isError ? null : code.data;
-  const isWhole = event && facts && groups && (!broke || source !== undefined);
-  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}`, isWhole ? { main: mainOf(event), facts: facts.map(({ label }) => label), broke, code: Boolean(source), time: Boolean(time), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
+  const isWhole = event && facts && groups && time !== undefined && (!broke || source !== undefined);
+  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}${isOfKind ? " among its kind" : ""}`, isWhole ? { main: mainOf(event), facts: facts.map(({ label }) => label), broke, code: Boolean(source), time: Boolean(time), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
   const go = useGo();
   const open = (subject: Subject) => { const { to, search } = toOf(subject); go(to, search); };
   const main = event ? mainOf(event) : plan.main;
@@ -79,7 +83,7 @@ const PAGES = new Map<string, (value: string, event: Event) => Subject | undefin
 }));
 
 /** Everything of it comes at once: one part that came after another would push the rest down under the pointer. */
-type Known = { event: Event; facts: ReturnType<typeof factsOf>; time: Parameters<typeof partsOf>[0] | null | undefined; source: Awaited<ReturnType<typeof lineCodeFn>> | undefined; groups: ReturnType<typeof groupsOf> };
+type Known = { event: Event; facts: ReturnType<typeof factsOf>; time: { steps: number; parts: ReturnType<typeof partsOf> } | null | undefined; source: Awaited<ReturnType<typeof lineCodeFn>> | undefined; groups: ReturnType<typeof groupsOf> };
 function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogListRow; plan: Plan } & Deeds & Partial<Known>) {
   const { event, facts, time, source, groups } = known;
   const go = useGo();
@@ -99,7 +103,7 @@ function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogList
       happened: <Happened isError={isBad} says={!isBad ? <Said words={[]}>{lineOf(row)}</Said> : event ? thrownOf(row, event.attrs) : <Hole w={320} />} facts={facts ?? { waiting: plan.facts }} isOn={isOn} onOnly={onOnly} />,
       broke: event ? stack && event.frames.some(({ own }) => own) && <BrokeAt frames={event.frames} code={source} onCopy={() => copyText(stack)} />
         : plan.broke && <BrokeAt code={plan.code ? undefined : null} onCopy={() => {}} />,
-      time: event ? time && <Section title="Time" sum={say.times(time.steps, "step")} actions={mainOf(event) === "issue" && <ButtonLink render={<Go {...toTrace(event)} />}>Open trace</ButtonLink>}><TimeSplit parts={partsOf(time)} /></Section>
+      time: event ? time && <Section title="Time" sum={say.times(time.steps, "step")} actions={mainOf(event) === "issue" && <ButtonLink render={<Go {...toTrace(event)} />}>Open trace</ButtonLink>}><TimeSplit parts={time.parts} /></Section>
         : plan.time && <Section title="Time"><TimeSplit waiting /></Section>,
       fields: <Section fills title="Fields" sum={groups && say.count(countOf(groups))} actions={<>
         <Field label="Find a field or a value" hideLabel placeholder="Find a field or a value" icon="search" value={sought} onChange={({ currentTarget }) => setSought(currentTarget.value)} />

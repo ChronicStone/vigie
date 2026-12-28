@@ -140,14 +140,17 @@ export function logFilter(input: LogQuery, scope: Scope, skipField?: string, lis
   return { sql: parts.join(" AND "), params };
 }
 
-export type LogRow = { id: string; t: number; level: string; service: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; outcome: string; attrs: Record<string, string> };
-const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, LogAttributes AS attrs`;
-const shape = ({ attrs, outcome, ...row }: LogRow) => { const body = saysOf({ ...row, outcome, attrs }); return { ...row, body, tells: tellsOf(attrs, body), phrases: rowPhrases(attrs) }; };
+export type LogRow = { id: string; t: number; level: string; service: string; version: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; outcome: string; attrs: Record<string, string> };
+const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, ServiceVersion AS version, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, LogAttributes AS attrs`;
+/** What a line has in the columns that were chosen. */
+const cellsOf = (wanted: readonly string[], attrs: Record<string, string>, version: string) => wanted.map((field) => (Object.hasOwn(attrs, field) ? attrs[field]! : field === "version" ? version : ""));
+const shape = ({ attrs, outcome, version, ...row }: LogRow, wanted?: readonly string[]) => { const body = saysOf({ ...row, outcome, attrs }); return { ...row, body, tells: tellsOf(attrs, body), phrases: rowPhrases(attrs), ...(wanted && { cells: cellsOf(wanted, attrs, version) }) }; };
 export type LogListRow = ReturnType<typeof shape>;
 
-export async function logRows(input: LogQuery & { before?: number; limit?: number }) {
+/** `cells`: fields to have beside what every line says. */
+export async function logRows({ cells, ...input }: LogQuery & { before?: number; limit?: number; cells?: readonly string[] }) {
   const { rows, next } = await newestRows<LogRow>(input, ROW);
-  return { rows: rows.map(shape), next };
+  return { rows: rows.map((row) => shape(row, cells)), next };
 }
 
 /** `select` names what is read of each line: its time is `t`. */
@@ -207,10 +210,12 @@ export async function logEvent(id: string) {
   return { ...event, body: saysOf(event), view, frames: framesOf(view.error?.stack), summary: eventAsText(event.attrs) };
 }
 
+export const MOST_CELLS = 20;
 /** Live tail over SSE. It never buffers without limit: a slow client is told that rows were left out, and asks the store for them. With each beat it asks again who is there: someone signed out, or whose rights changed, is sent no more. */
 route("GET", "/api/live", "telemetry:read", ({ url, request, actor }) => {
   const env = url.searchParams.get("env") ?? config.mainEnvironment;
   const wanted = liveFilter({ q: url.searchParams.get("q") ?? "", level: url.searchParams.get("level") ?? "", services: url.searchParams.get("svc") ?? "", pattern: url.searchParams.get("pattern") ?? "" });
+  const cells = url.searchParams.getAll("cell").slice(0, MOST_CELLS);
   const encoder = new TextEncoder();
   const may = nowReading();
   const project = request.headers.get(PROJECT_HEADER) ?? url.searchParams.get("project");
@@ -238,6 +243,7 @@ route("GET", "/api/live", "telemetry:read", ({ url, request, actor }) => {
               ...told,
               tells: tellsOf(a, body),
               phrases: rowPhrases(a),
+              ...(cells.length > 0 && { cells: cellsOf(cells, a, r.ServiceVersion) }),
             };
           });
         if (!items.length) return;

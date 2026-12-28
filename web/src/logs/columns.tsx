@@ -5,14 +5,14 @@ import { useAct } from "@web/lib/api.ts";
 import { Button, Dialog, Field, Ticks } from "../kit/index.ts";
 import { refused } from "../shell/refused.ts";
 
-/** Which fields stand in the table: for whoever looks, or for everyone here. Every field that arrived is in the list, with a real value. */
+/** Which fields stand beside each line: for whoever looks, or for everyone here. Every field that arrived is in the list, with a real value. */
 export function ColumnsButton({ of, kind, columns, onChange }: { of: EventTable; kind: string; columns: readonly string[]; /** undefined: back to those Vigie or someone here chose. */ onChange: (columns: readonly string[] | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [most, setMost] = useState(MANY);
   const keep = useAct(keepEventColumnsFn);
   const wanted = text.trim().toLowerCase();
-  const found = of.fields.filter(({ field }) => field !== of.title && field !== of.main && !of.spent.includes(field) && (!wanted || field.toLowerCase().includes(wanted)));
+  const found = of.fields.filter(({ field }) => !HERE.has(field) && (!wanted || field.toLowerCase().includes(wanted)));
   const shown = wanted ? found : [...columns.flatMap((field) => found.find((one) => one.field === field) ?? []), ...found.filter(({ field }) => !columns.includes(field))];
   const forAll = (list: readonly string[]) => keep.mutate({ kind, columns: [...list] }, { onSuccess: () => { onChange(undefined); setOpen(false); }, onError: refused });
   const press = (field: string) => onChange(columns.includes(field) ? columns.filter((one) => one !== field) : [...columns, field]);
@@ -26,6 +26,8 @@ export function ColumnsButton({ of, kind, columns, onChange }: { of: EventTable;
     </>
   );
 }
+/** Each line has them already. */
+const HERE = new Set(["level", "service", "status", "durationMs", "duration"]);
 /** As many as a hand looks through: the others are found by their name. */
 const MANY = 40;
 const LONG = 28;

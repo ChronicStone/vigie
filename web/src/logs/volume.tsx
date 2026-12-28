@@ -5,6 +5,7 @@ import { useZoom } from "@web/lib/go.tsx";
 import { length } from "@web/lib/say.ts";
 import { Answer, type Asked, Block, Chart, ChartGroup, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
+import css from "./logs.module.css";
 
 const PARTS = [{ id: "warns", label: "Warn", tone: "warn" }, { id: "errors", label: "Error", tone: "bad" }] as const;
 const ALL = { id: "all", label: "All", tone: 1 } as const;
@@ -12,7 +13,7 @@ const CHART = { title: "Lines over the period", kind: "count", low: true } as co
 const MINUTE = 60_000;
 
 /** How many lines over time, and among them those to be seen and those that failed. A part pulled out of it becomes the period of the page. */
-export function Volume({ of: asked, from, to, now, tag }: { of: Asked<LogVolume>; from: number; to: number; /** `to` is this moment. */ now: boolean; tag?: ReactNode }) {
+export function Volume({ of: asked, what = "Lines", facts, from, to, now, tag }: { of: Asked<LogVolume>; /** "Requests" */ what?: string; /** What is said of all of them. */ facts?: ReactNode; from: number; to: number; /** `to` is this moment. */ now: boolean; tag?: ReactNode }) {
   const of = asked.data;
   const zoom = useZoom();
   // On a phone a step of the drawing is longer than one that was counted.
@@ -23,7 +24,8 @@ export function Volume({ of: asked, from, to, now, tag }: { of: Asked<LogVolume>
   const drawn = { ...CHART, height: narrow ? 114 : 104 };
   return (
     <ChartGroup period={[from, to]} events={releases} now={now ? to : undefined} onZoom={zoom}>
-      <Block kind="logs" title={`Lines per ${every === MINUTE ? "minute" : length(every)}`} said={narrow && series.length > 1} tag={tag}>
+      <Block kind="logs" title={`${what} per ${every === MINUTE ? "minute" : length(every)}`} tag={tag} meta={(!narrow && facts) || undefined}>
+        {narrow && facts && <div className={css.facts}>{facts}</div>}
         <Answer of={asked} waiting={<Chart {...drawn} series={series} waiting />}>
           {({ start, step, ...lines }) => <Chart {...drawn} start={start} step={step} series={series.map((one) => ({ ...one, values: lines[one.id] }))} />}
         </Answer>

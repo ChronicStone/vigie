@@ -1,7 +1,7 @@
 import { query } from "../lib/clickhouse.ts";
 import { ANY, mergeShapes, shapesBehind } from "../lib/pattern-merge.ts";
 import { PATTERN, placesOf } from "./log-pattern.ts";
-import { newReleases } from "./events.ts";
+import { everyOne, newReleases } from "./events.ts";
 import { LEVEL, listsIn, logFilter, type LogQuery } from "./logs.ts";
 import { bucketOf, bucketTimes, dt, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 
@@ -16,7 +16,7 @@ export async function logVolume(input: LogAsk): Promise<LogVolume> {
   const { sql, params } = logFilter(input, scope, undefined, await listsIn(input, scope));
   const [rows, releases] = await Promise.all([
     query<{ t: number; n: number; warn: number; bad: number }>(`SELECT ${bucketOf("Timestamp")} AS t, count() AS n, countIf(${LEVEL} = 'warn') AS warn, countIf(${LOUD}) AS bad FROM logs WHERE ${sql} GROUP BY t`, { params }),
-    newReleases({ env: input.env, from: input.from, to: input.to, services: input.services }),
+    newReleases(everyOne(input)),
   ]);
   const at = new Map(rows.map((row) => [row.t, row]));
   const times = bucketTimes(scope);

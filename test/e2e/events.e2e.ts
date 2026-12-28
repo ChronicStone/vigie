@@ -24,35 +24,65 @@ beforeAll(async () => {
 }, 240_000);
 afterAll(() => vigie?.stop());
 
-test("a kind of event has a table of its own, with the figures of all of them", async () => {
+const lines = () => page.getByRole("grid", { name: "Lines" });
+const chart = () => page.getByRole("region", { name: /^Renders per/ });
+
+test("one kind of event is a filter of the lines, with how long its events take", async () => {
   // A period begins on a whole minute, never before what was asked: a minute more, and all of them are inside.
   await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, from: String(NOW - 3_660_000), to: String(NOW) })}`);
-  await page.getByRole("region", { name: "Event", exact: true }).getByRole("button", { name: /^Renders/ }).click();
-  await page.getByRole("heading", { name: "Renders" }).waitFor();
-  await page.getByRole("tab", { name: /Renders\s*1,200/ }).waitFor();
-  expect(await page.getByRole("grid", { name: "Renders" }).getByRole("columnheader").allInnerTexts()).toEqual(["At", "Page", "Engine", "Time", "Cache", "First byte"]);
+  await page.getByRole("region", { name: "Event", exact: true }).getByRole("checkbox", { name: /^Renders/ }).click();
+  await chart().getByText("1,200", { exact: true }).waitFor();
+  await chart().getByText(/First byte.*Median.*Slowest 5%/).waitFor();
+  expect(search().get("q")).toBe("kind:ssr.render");
+  // The number they are about has no column of its own among the lines, so it gets one.
+  expect(await lines().getByRole("columnheader").allInnerTexts()).toEqual(["Time", "Level", "Line", "firstByte"]);
+  await page.getByRole("region", { name: "Engine", exact: true }).getByRole("checkbox", { name: /^old/ }).waitFor();
   nothingWrong();
 });
 
-test("a limit narrows it, in red, and says how many", async () => {
-  await page.getByRole("textbox", { name: "Filter" }).or(page.getByLabel("Filter")).first().fill("firstByte>300");
-  await page.getByRole("tab", { name: `Over 300 ms ${slow}` }).waitFor();
-  await page.getByText(`${slow} of 1,200`).waitFor();
+test("a link kept from before opens the same lines", async () => {
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, kind: "ssr.render", from: String(NOW - 3_660_000), to: String(NOW) })}`);
+  await chart().getByText("1,200", { exact: true }).waitFor();
+  await page.getByRole("region", { name: "Event", exact: true }).getByRole("checkbox", { name: /^Renders/ }).click();
+  await page.getByRole("region", { name: /^Lines per/ }).waitFor();
+  expect([search().get("q"), search().get("kind")]).toEqual([null, null]);
+  await page.goBack();
   nothingWrong();
 });
 
-test("one of them opens beside the list, and the next one after it", async () => {
-  await page.getByRole("grid", { name: "Renders" }).getByRole("row").nth(1).click();
-  const story = page.getByRole("article");
-  await story.getByText("3 ×").waitFor();
-  await story.getByRole("button", { name: /stock\.region eu-central/ }).waitFor();
+test("one of them opens over the list: what is unusual in it first, and what ran inside its steps", async () => {
+  // The slowest three: slow among those of their place too, so what they share is out of the usual without a doubt.
+  const third = sent.map(({ fields }) => Number(fields.firstByte)).toSorted((a, b) => b - a)[2]!;
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: `kind:ssr.render firstByte>=${third}`, from: String(NOW - 3_660_000), to: String(NOW) })}`);
+  await lines().getByRole("row").nth(1).click();
+  const unusual = page.getByRole("group", { name: "Fields" }).locator("section").filter({ has: page.getByRole("button", { name: "Unusual" }) });
+  await unusual.getByText("stock.region").waitFor();
+  await unusual.getByText("usually eu-west").waitFor();
+  await page.getByText(/stock\.forProduct 3 ×/).waitFor();
   const first = search().get("event");
-  await story.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next line" }).click();
   await page.waitForFunction((id) => new URL(location.href).searchParams.get("event") !== id, first);
-  await story.getByText("3 ×").waitFor();
-  // Escape closes it, and the list has the page again.
+  await page.getByText(/stock\.forProduct 3 ×/).waitFor();
   await page.keyboard.press("Escape");
-  await page.getByRole("tab", { name: `Over 300 ms ${slow}` }).waitFor();
+  await unusual.waitFor({ state: "hidden" });
+  nothingWrong();
+});
+
+test("a limit narrows it", async () => {
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render", from: String(NOW - 3_660_000), to: String(NOW) })}`);
+  await page.getByRole("textbox", { name: "Filter lines" }).fill("firstByte>300");
+  await chart().getByText(String(slow), { exact: true }).waitFor();
+  nothingWrong();
+});
+
+test("in groups, each with how many and how long, and a press leads to its lines", async () => {
+  await page.getByRole("tab", { name: "Groups" }).click();
+  await page.getByRole("button", { name: /^By / }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Engine" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("columnheader", { name: "Over 300 ms" }).waitFor();
+  await page.getByRole("tab", { name: "Lines" }).click();
+  await lines().getByRole("row").nth(2).waitFor();
   nothingWrong();
 });
 
@@ -62,8 +92,8 @@ test("what the slow ones share leads back to them", async () => {
   const rows = page.getByRole("grid", { name: "What they share" }).getByRole("row");
   await rows.filter({ hasText: "stock.region" }).filter({ hasText: "eu-central" }).filter({ hasText: "100%" }).waitFor();
   await page.getByRole("button", { name: `Show ${slow}` }).click();
-  await page.getByText(`${slow} of 1,200`).waitFor();
-  expect(search().get("q")).toBe("firstByte>300 stock.region=eu-central");
+  await chart().getByText(String(slow), { exact: true }).waitFor();
+  expect(search().get("q")).toBe("kind:ssr.render firstByte>300 stock.region=eu-central");
   nothingWrong();
 });
 
@@ -74,7 +104,7 @@ test("columns chosen for everyone are there for the next person", async () => {
   await dialog.getByRole("checkbox", { name: "cdn.pop" }).click();
   await dialog.getByRole("button", { name: "Keep for everyone" }).click();
   await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("columnheader", { name: "Edge" }).waitFor();
+  await page.getByRole("columnheader", { name: "cdn.pop" }).waitFor();
   expect(search().get("cols")).toBeNull();
   nothingWrong();
 });

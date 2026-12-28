@@ -7,8 +7,8 @@ import { parseSearch } from "../../server/api/log-search.ts";
 import { apartFrom } from "../../server/api/events.ts";
 import { HERE } from "../../server/ingest/origin.ts";
 import { normalizeLogs } from "../../server/ingest/normalize.ts";
-import { withLimit } from "../../web/src/events/list.tsx";
-import { amount, kindName, labelOf, saysOf, traitSaid } from "../../web/src/events/words.ts";
+import { besideKind, kindIn } from "../../web/src/lib/query.ts";
+import { amount, kindName, labelOf, saysOf, traitSaid } from "../../web/src/logs/words.ts";
 import { otlp, renders, SLOW } from "../support/renders.ts";
 
 const sent = renders(Date.UTC(2026, 11, 25, 11), 1000);
@@ -44,7 +44,10 @@ describe("a search", () => {
     expect(found("page!=*")).toBe(0);
     expect(found("kind:ssr.render engine:new")).toBe(events.filter(({ fields }) => fields.engine === "new").length);
   });
-  test("one limit for a field", () => expect([withLimit("engine:new firstByte>300", "firstByte", 845), withLimit("engine:new firstByte>300", "firstByte", null)]).toEqual(["engine:new firstByte>845", "engine:new"]));
+  test("the kind it keeps, when it keeps one", () => {
+    expect(["kind:request status:500", "kind=ssr.render", "kind:log", "status:500", "kind:request kind:task", 'a:"kind:request"'].map(kindIn)).toEqual(["request", "ssr.render", undefined, undefined, undefined, undefined]);
+    expect(besideKind("a kind:request status:500")).toBe("a status:500");
+  });
 });
 
 describe("what a table of them shows", () => {

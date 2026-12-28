@@ -4,6 +4,8 @@
 .name { flex: none; width: var(--name, 196px); overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
 .value { flex: 1; min-width: 0; }
 .value button { display: -webkit-box; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); letter-spacing: inherit; text-align: start; overflow-wrap: anywhere; white-space: pre-wrap; text-underline-offset: 3px; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.value:has(> small) { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.value small { min-width: 0; color: var(--k-muted); font-size: inherit; overflow-wrap: anywhere; }
 .value [data-wrong] { color: var(--k-bad-ink); }
 .value [data-reason] { color: var(--k-warn-ink); }
 .value button[data-whole] { -webkit-line-clamp: none; }

@@ -1,8 +1,7 @@
 .split { display: flex; flex-direction: column; gap: var(--k-beside); padding: 12px var(--k-edge); }
-.bar { display: flex; gap: 2px; height: 12px; margin-top: 2px; }
-.bar:empty { background: var(--k-unlit); }
-.bar i { flex: 1 1 0; min-width: 3px; }
-.split i { background: var(--hue, var(--k-unlit)); forced-color-adjust: none; }
+.bar { display: flex; align-items: center; gap: 2px; height: 12px; margin-top: 2px; }
+.bar i[data-kind] { flex: 1 1 0; min-width: 3px; height: 100%; }
+.split i[data-kind] { background: var(--hue); forced-color-adjust: none; }
 .split i[data-kind="code"] { --hue: var(--k-step-code); }
 .split i:is([data-kind="provider"], [data-kind="model"]) { --hue: var(--k-step-provider); }
 .split i[data-kind="database"] { --hue: var(--k-step-database); }

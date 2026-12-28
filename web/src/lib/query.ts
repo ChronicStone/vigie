@@ -51,6 +51,15 @@ export function without(text: string, field: string, value: string) {
   return [...wordsOf(text).filter((word) => word !== term && word !== is), term].join(" ");
 }
 
+/** The one kind of event a search keeps, when it keeps one: `kind:request`. A line of text is no kind. */
+export function kindIn(text: string) {
+  const [term, ...others] = wordsOf(text).filter((word) => /^kind[:=]/.test(word));
+  const kind = term && !others.length ? saidOf(term).value : "";
+  return ["", "log", "operation", "*"].includes(kind) ? undefined : kind;
+}
+/** The rest of what is asked of that kind. */
+export const besideKind = (text: string) => wordsOf(text).filter((word) => !/^kind[:=]/.test(word)).join(" ");
+
 /** Adds a word looked for in the text, or takes it off. */
 export const withWord = (text: string, value: string) => { const word = worded(value); const words = wordsOf(text); return (words.includes(word) ? words.filter((one) => one !== word) : [...words, word]).join(" "); };
 

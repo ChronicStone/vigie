@@ -77,6 +77,20 @@ export function saidOn(ticks: readonly number[], step: number): string[] {
   return ticks.map((at, i) => `${Number((at / Number(of)).toPrecision(6))}${i === ticks.length - 1 ? ` ${unit}` : ""}`);
 }
 
+/** About the width of a digit, and the least room between two moments. */
+const [DIGIT, APART] = [8.4, 10];
+/** Those of the moments that are written: from the last, which says the unit and ends with the scale, each that does not touch the next one. `places` in pixels. */
+export function writtenOn(said: readonly string[], places: readonly number[], room: number): string[] {
+  let next = Infinity;
+  return said.map((words, i) => ({ words, at: places[i]! })).toReversed().map(({ words, at }) => {
+    const wide = words.length * DIGIT;
+    const start = Math.min(at, room - wide);
+    if (start + wide + APART > next) return "";
+    next = start;
+    return words;
+  }).toReversed();
+}
+
 /** What half of the others stay under, and all but one in twenty, and the longest of all. */
 export function among(spread: readonly number[]) {
   const sorted = spread.toSorted((a, b) => a - b);

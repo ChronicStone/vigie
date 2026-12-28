@@ -3,4 +3,10 @@
 .less { display: none; }
 @media (max-width: 1180px) { .less { display: contents; } .more { display: none; } }
 
+.facts { padding: 12px var(--k-edge) 0; color: var(--k-muted); font-size: var(--k-text-small); }
+.spread > span + span { margin-left: 16px; }
+.spread i { margin-left: 8px; font-style: normal; }
+@media (max-width: 600px) { .spread i { display: none; } }
+.spread b { margin-left: 4px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+
 .none { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); }

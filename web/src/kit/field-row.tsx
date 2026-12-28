@@ -19,7 +19,7 @@ export interface FieldDeeds {
   /** What is shown has this value because it was pressed. */
   isOn: (name: string, value: string) => boolean;
 }
-export type RecordedValue = readonly [name: string, value: string];
+export type RecordedValue = readonly [name: string, value: string, /** What it is on the others, where this one is not as usual. */ usually?: string];
 export interface FieldGroup { name: string; of: readonly RecordedValue[]; /** Its fields say how it ran, not what it did: folded when there are many. */ isTechnical?: boolean }
 
 /** All that was recorded, in groups that fold. One stop for Tab, then the arrows or j and k: Enter keeps only what has the value. */
@@ -32,7 +32,7 @@ export function FieldRows({ groups, folded, onFold, ...deeds }: { groups: readon
         return (
           <section key={name} aria-label={name}>
             <GroupBand name={name} isOpen={isOpen} count={isOpen ? undefined : of.length} note={isOpen ? undefined : of.slice(0, 3).map(([field]) => field.split(".").at(-1)!).join(", ")} onPress={() => onFold(name)} />
-            {isOpen && <ul>{of.map(([field, value]) => <FieldRow key={field} name={field} value={value} {...deeds} />)}</ul>}
+            {isOpen && <ul>{of.map(([field, value, usually]) => <FieldRow key={field} name={field} value={value} usually={usually} {...deeds} />)}</ul>}
           </section>
         );
       })}
@@ -46,7 +46,7 @@ export const FieldRowsToCome = ({ groups }: { groups: readonly { name: string; o
 );
 
 /** One field: its name, and right beside it the value. A press on the value keeps only what has it. What else can be done with it comes under the pointer or with the focus, over the end of the line, and under a finger once the line is pressed. */
-export function FieldRow({ name, value, onOnly, onWithout, onCopy, pageOf, isOn }: { name: string; value: string } & FieldDeeds) {
+export function FieldRow({ name, value, usually, onOnly, onWithout, onCopy, pageOf, isOn }: { name: string; value: string; usually?: string } & FieldDeeds) {
   const [isPointed, setPointed] = useState(false);
   const [isWhole, setWhole] = useState(false);
   const [isCut, setCut] = useState(false);
@@ -61,6 +61,7 @@ export function FieldRow({ name, value, onOnly, onWithout, onCopy, pageOf, isOn 
       <span className={css.name} title={name}>{name}</span>
       <span className={css.value}>
         <button ref={says} type="button" data-press="" data-whole={isWhole || undefined} aria-pressed={isOn(name, value)} onClick={() => onOnly(name, value)}>{writtenAs(name, value)}</button>
+        {usually !== undefined && <small>usually {usually}</small>}
         {isCut && <button type="button" className={css.more} onClick={() => setWhole(!isWhole)}>{isWhole ? "Show less" : `Show all ${count(value.length)} characters`}</button>}
       </span>
       {isPointed && (

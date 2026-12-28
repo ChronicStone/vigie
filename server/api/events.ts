@@ -2,14 +2,12 @@ import { at, chosen, depthOf, type Event, factsOf, isOf, mainNumber, placeIn, sp
 import { type Compared, compareEvents, comparedAs, type Difference, holds, traitText } from "../answers/compare-events.ts";
 import { type Answer } from "../answers/answer.ts";
 import { alike, FEWEST, oddIn } from "../answers/odd-fields.ts";
-import { SENT_BY } from "../ingest/origin.ts";
-import { webAddress } from "../lib/web-address.ts";
 import { query } from "../lib/clickhouse.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { type Kinds, numberSql, type Value, valueOf } from "../lib/field-kinds.ts";
 import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
-import { type Actor, bucketOf, bucketTimes, HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
+import { type Actor, HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
 import { type Filter, filterSql, HOT, KIND, LEVEL, listsIn, logFilter, type LogQuery, newestRows, parseSearch, readEvent } from "./logs.ts";
 import { toCreate } from "./place.ts";
 
@@ -35,7 +33,7 @@ const POPULATION = new Set(["kind", "operation", "service", "service.name", "tas
 const isPopulation = ({ field, op }: Filter) => POPULATION.has(field) && op === "is";
 const filtersOf = (input: EventsAsk) => { const { filters, text } = parseSearch(input.q ?? ""); return { filters: [...(input.filters ?? []), ...filters], text }; };
 /** The same events, before anything was asked of them. */
-const everyOne = (input: EventsAsk): EventsAsk => ({ env: input.env, from: input.from, to: input.to, services: input.services, filters: filtersOf(input).filters.filter(isPopulation) });
+export const everyOne = (input: EventsAsk): EventsAsk => ({ env: input.env, from: input.from, to: input.to, services: input.services, filters: filtersOf(input).filters.filter(isPopulation) });
 
 const LIMITS = new Set(["gt", "gte"]);
 /** `firstByte>300`: what counts as too much, when it was asked. */
@@ -155,21 +153,6 @@ export async function eventRows({ title = null, columns, main = null, spent = []
     CAST([${spent.map((field, i) => `ifNull(${amountSql(field, `s${i}`, params)}, 0)`).join(", ")}] AS Array(Float64)) AS spent`;
   const { rows, next } = await newestRows<EventRow>(input, select, params);
   return { rows: rows.map((row) => ({ ...row, main: known(row.main) })), next };
-}
-
-export type EventStrip = { start: number; step: number; /** What was asked, and the others of the same kind. */ asked: number[]; others: number[]; releases: { t: number; version: string }[] };
-/** How many came at each moment, and how many of them are what was asked. */
-export async function eventStrip(input: EventsAsk): Promise<EventStrip> {
-  const scope = scopeOf(input, 120);
-  const every = logFilter(everyOne(input), scope);
-  const { sql, params } = logFilter(input, scope, undefined, await listsIn(input, scope));
-  const [rows, releases] = await Promise.all([
-    query<{ t: number; n: number; asked: number }>(`SELECT ${bucketOf("Timestamp")} AS t, count() AS n, countIf(ifNull(${sql}, 0)) AS asked FROM logs WHERE ${every.sql} GROUP BY t`, { params }),
-    newReleases(everyOne(input)),
-  ]);
-  const times = bucketTimes(scope);
-  const found = new Map(rows.map((row) => [row.t, row]));
-  return { start: times[0]!, step: scope.bucket * 1000, asked: times.map((t) => found.get(t)?.asked ?? 0), others: times.map((t) => { const row = found.get(t); return row ? row.n - row.asked : 0; }), releases };
 }
 
 /** Releases whose first event came in this period, and not with its first ones: those may have been there before. */
@@ -363,70 +346,32 @@ function aboutOf(question: readonly Filter[], { level, pattern }: EventsAsk) {
 
 export type Part = { name: string; /** Null: it never got there. */ took: number | null; usual: number | null };
 export type EventStory = {
-  id: string; t: number; kind: string; level: string; service: string; version: string; env: string;
-  title: string; /** The field the title comes from. */ about: string | null; says: string;
-  /** Sent by a page, so anyone could have. */ browser: boolean;
-  error: { why: string; fix: string; link: string; fingerprint: string } | null;
-  main: { field: string; value: number; usual: number | null } | null;
-  /** What sets its kind apart in two or in a few: the engine, the region. */ beside: { field: string; value: string }[];
-  /** In the order it was sent, with what ran inside each part. */ spent: { field: string; parts: (Part & { inside: (Part & { tries: number })[] })[] } | null;
+  kind: string;
+  /** Where its time went, when it says so: in the order it was sent, with what ran inside each part. */ spent: { field: string; parts: (Part & { inside: (Part & { tries: number })[] })[] } | null;
   odd: { field: string; value: string; usual: string | null }[];
-  related: Related[];
-  /** By the first part of their name, in the order they were sent. */ groups: { name: string; fields: (Value & { field: string })[] }[];
-  /** Fields that never arrived: the sender has a limit. */ dropped: number;
-  /** As it was sent, numbers as numbers. */ json: string;
 };
-export type Related =
-  | { is: "event"; id: string; kind: string; browser: boolean; status: number; took: number; /** Milliseconds after this one: before it when less than 0. */ after: number }
-  | { is: "trace"; id: string; steps: number }
-  | { is: "same"; field: string; value: string; events: number }
-  | { is: "release"; version: string; /** How long it had been there. */ since: number };
 const HOUR = 3_600_000;
 /** On the page already, in words of its own. */
-const SAID = /^(error\..*|level)$/;
+const SAID = /^(error\..*|level|why|fix|reason|outcome|status)$/;
 /** A number that only repeats how long it took: the stages say where. */
 const ECHO = 0.9;
-/** Who or what an event is about, the closest first. */
-const LINKS = [/(^|[._])(order|cart)[._]?(id|Id)$/, /(^|[._])session[._]?(id|Id)$/, /(^|[._])visitor[._]?(id|Id)$/, /(^|[._])(user|customer)[._]?(id|Id)$/];
 
-/** One event as a story: where its time went, what is not as usual, what is around it, then all it holds. */
+/** One event against those of its kind: where its time went, and what is not as usual. */
 export async function eventStory(id: string): Promise<EventStory> {
-  const event = await readEvent(id);
-  const { attrs, kinds, t, environment: env, version } = event;
+  const { attrs, kinds, t, environment: env, version, ...event } = await readEvent(id);
   const kind = event.kind === "operation" ? attrs.operation! : event.kind;
-  const [some, related] = await Promise.all([
-    someOf({ env, from: t - DAY, to: t + HOUR, filters: [{ field: "kind", op: "is", values: [kind] }] }, 2000),
-    relatedTo({ id, t, env, traceId: event.traceId, attrs, version }),
-  ]);
-  const others = some.filter((one) => one.id !== id);
+  const others = (await someOf({ env, from: t - DAY, to: t + HOUR, filters: [{ field: "kind", op: "is", values: [kind] }] }, 2000)).filter((one) => one.id !== id);
   const place = placeIn(Object.keys(attrs));
   const near = place ? others.filter(({ fields }) => fields[place] === attrs[place]) : [];
   const facts = factsOf(others);
-  const mine: Event = { id, fields: ownNames({ ...(event.version && { version: event.version }), ...attrs }), kinds };
+  const mine: Event = { id, fields: ownNames({ ...(version && { version }), ...attrs }), kinds };
   const main = mainNumber(facts, others.length) ?? mainNumber(factsOf([mine]), 1);
-  const { main: usual, odd } = oddIn(mine, { kind: others, place: near }, main);
-  const picked = chosen(others, facts, main);
-  const names = [...new Set([...Object.keys(attrs), ...Object.keys(kinds)])].filter((field) => field !== SENT_BY && field !== "vigie.fieldsDropped");
-  const fields = names.map((field) => ({ field, ...valueOf(attrs[field], kinds[field]) }));
-  const groups = Map.groupBy(fields, ({ field }) => (field.includes(".") ? field.slice(0, field.indexOf(".")) : ""));
-  const about = place;
+  const { odd } = oddIn(mine, { kind: others, place: near }, main);
   const among = near.length >= FEWEST ? factsOf(near) : facts;
   const spent = withParts(mine, near.length >= FEWEST ? near : others);
-  const failed = attrs["error.message"] || event.level === "error" || event.level === "fatal";
   return {
-    id, t, kind, level: event.level, service: event.service, version, env,
-    title: (failed ? attrs["error.message"] || event.body : about ? attrs[about]! : event.body) || kind,
-    about: failed ? null : about, says: event.body,
-    browser: attrs[SENT_BY] === "browser",
-    error: failed ? { why: attrs["error.why"] || attrs.why || "", fix: attrs["error.fix"] || attrs.fix || "", link: (attrs[SENT_BY] !== "browser" && webAddress(attrs["error.link"] || attrs.link)) || "", fingerprint: event.fingerprint } : null,
-    main: main && isOf(mine, main) === "number" ? { field: main, value: Number(mine.fields[main]), usual: usual?.usual ?? null } : null,
-    beside: picked.rail.filter((field) => field !== about && field !== "version" && field !== "level" && mine.fields[field]).slice(0, 2).map((field) => ({ field, value: mine.fields[field]! })),
-    spent,
+    kind, spent,
     odd: odd.flatMap((one) => [one.field, ...one.with]).filter((field) => field !== main && !SAID.test(field) && !(spent && among.get(field)?.measured && (alike(others, field, main ?? "") ?? 0) > ECHO)).map((field) => ({ field, value: mine.fields[field] ?? "", usual: usualOf(among, field) })),
-    related,
-    groups: [...groups].map(([name, held]) => ({ name, fields: held })),
-    dropped: Number(attrs["vigie.fieldsDropped"] ?? 0),
-    json: JSON.stringify(asSent(fields), null, 2),
   };
 }
 
@@ -471,49 +416,4 @@ function withParts(event: Event, others: readonly Event[]): EventStory["spent"] 
     return { name, took, usual: middle(theirs.flatMap((one) => one!.parts.find((part) => part.name === name)?.took ?? [])), inside: inside.map((one) => ({ ...one, usual: middle(usual.get(one.name) ?? []) })) };
   });
   return { field: spent.field, parts };
-}
-
-/** A name with dots is an object again, unless something already stands there. */
-function asSent(fields: readonly (Value & { field: string })[]) {
-  const json: Record<string, unknown> = {};
-  const read = ({ is, text }: Value): unknown => {
-    if (is === "null") return null;
-    if (is === "flag") return text === "true";
-    // Past 2^53 a number would lose digits.
-    if (is === "number") return Number.isInteger(Number(text)) && !Number.isSafeInteger(Number(text)) ? text : Number(text);
-    return is === "text" ? text : JSON.parse(text);
-  };
-  const isObject = (one: unknown): one is Record<string, unknown> => typeof one === "object" && one !== null && !Array.isArray(one);
-  const put = (into: Record<string, unknown>, name: string, value: unknown) => void Object.defineProperty(into, name, { value, enumerable: true, writable: true, configurable: true });
-  for (const one of fields) {
-    const parts = one.field.split(".");
-    let into: Record<string, unknown> | null = json;
-    for (const part of parts.slice(0, -1)) {
-      if (!into) break;
-      if (!Object.hasOwn(into, part)) put(into, part, {});
-      into = isObject(into[part]) ? into[part] : null;
-    }
-    if (into) put(into, parts.at(-1)!, read(one));
-    else put(json, one.field, read(one));
-  }
-  return json;
-}
-
-async function relatedTo({ id, t, env, traceId, attrs, version }: { id: string; t: number; env: string; traceId: string; attrs: Record<string, string>; version: string }): Promise<Related[]> {
-  const scope = scopeOf({ env, from: t - DAY, to: t + HOUR });
-  const params = { ...scopeParams(scope), id, traceId, version };
-  const links = LINKS.flatMap((name) => Object.keys(attrs).find((field) => name.test(field) && attrs[field]) ?? []).slice(0, 2);
-  const [inTrace, [spans], same, [release]] = await Promise.all([
-    traceId ? query<{ id: string; kind: string; sent: string; status: number; took: number; at: number }>(`SELECT EventId AS id, ${AT} AS at, ${KIND} AS kind, LogAttributes['${SENT_BY}'] AS sent, Status AS status, DurationMs AS took FROM logs WHERE ${where(scope)} AND TraceId = {traceId:String} AND EventId != {id:String} AND Kind != 'log' ORDER BY Timestamp LIMIT 3`, { params }) : [],
-    traceId ? query<{ n: number }>(`SELECT count() AS n FROM spans WHERE ${where(scope)} AND TraceId = {traceId:String}`, { params }) : [],
-    Promise.all(links.map(async (field) => { const held: Record<string, any> = { ...params, value: attrs[field] }; const [row] = await query<{ n: number }>(`SELECT count() AS n FROM logs WHERE ${where(scope)} AND ${textSql(field, "name", held)} = {value:String}`, { params: held }); return { field, n: row?.n ?? 0 }; })),
-    version ? query<{ first: number }>(`SELECT toUnixTimestamp64Milli(toDateTime64(min(Timestamp), 3)) AS first FROM logs WHERE ${where({ ...scope, from: 0 })} AND ServiceVersion = {version:String}`, { params: { ...params, from: scopeParams({ ...scope, from: t - 90 * DAY }).from } }) : [],
-  ]);
-  return [
-    ...inTrace.map(({ id, kind, sent, status, took, at }): Related => ({ is: "event", id, kind, browser: sent === "browser", status, took, after: at - t })),
-    ...(spans?.n ? [{ is: "trace" as const, id: traceId, steps: spans.n }] : []),
-    // Alone, it leads to itself.
-    ...same.filter(({ n }) => n > 1).map(({ field, n }): Related => ({ is: "same", field, value: attrs[field]!, events: n })),
-    ...(release && version ? [{ is: "release" as const, version, since: Math.max(0, t - release.first) }] : []),
-  ];
 }

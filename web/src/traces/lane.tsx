@@ -6,7 +6,7 @@ import { iconOf, shadeOf, tookOf } from "@web/lib/steps.ts";
 import { Light } from "../kit/arrive.tsx";
 import { Hidden, asStep, Ends, Hole, Read } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { saidOn, scaleOf } from "./reading.ts";
+import { saidOn, scaleOf, writtenOn } from "./reading.ts";
 import css from "./trace.module.css";
 
 const hueOf = (step: Pick<Step, "kind">) => `var(--k-step-${shadeOf(step.kind)})`;
@@ -118,10 +118,10 @@ export function Lane({ ref, steps, all = steps, whole, parents, logs, zoom, onZo
   };
   const need = useMemo(() => needOf(steps), [steps]);
   const [top, tall] = [(virtual.getVirtualItems()[0]?.start ?? above) - above, virtual.getTotalSize()];
-  const said = saidOn(ticks, every);
   // A search leaves out what holds a step: no line would lead to it.
   const apart = useMemo(() => steps.some(({ depth }, i) => depth > (steps[i - 1]?.depth ?? -1) + 1), [steps]);
   const across = (time: number) => ((time - a) / (z - a)) * 100;
+  const said = writtenOn(saidOn(ticks, every), ticks.map((tick) => (across(tick) / 100) * room), room);
   return (
     <div ref={scroller} className={css.lane} onPointerMove={move} onPointerLeave={() => { if (from.current === null) cursor.current!.hidden = true; }} style={{ "--need": `${need}px`, "--every": `${(every / (z - a)) * 100}%`, "--first": `${across(ticks[0] ?? a)}%` } as CSSProperties}>
       <div className={css.heads}>

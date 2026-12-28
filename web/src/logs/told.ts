@@ -1,7 +1,9 @@
 import type { LineAbout } from "@server/api/line-about.ts";
 import type { logEvent } from "@server/api/logs.ts";
+import type { EventStory } from "@server/api/events.ts";
 import * as say from "@web/lib/say.ts";
-import type { Fact, TimePart } from "../kit/index.ts";
+import { labelOf, shadeAt, valueSaid } from "./words.ts";
+import type { Fact, FieldGroup, TimePart } from "../kit/index.ts";
 
 type Event = Awaited<ReturnType<typeof logEvent>>;
 const ANSWERS: Record<number, string> = { 400: "Bad request", 401: "Not signed in", 402: "Payment required", 403: "Not allowed", 404: "Not found", 405: "Wrong method", 409: "Conflict", 410: "Gone", 413: "Too large", 422: "Not valid", 429: "Too many", 500: "Server error", 502: "Bad gateway", 503: "Unavailable", 504: "Too long" };
@@ -35,4 +37,22 @@ export function partsOf({ kinds, own, repeated }: NonNullable<LineAbout["time"]>
     return { name: name || NAMES[kind], kind, ms, bad: bad > 0 && bad === calls, what: `${say.times(calls, kind === "database" ? "query" : "call")}${same}${failed}` };
   });
   return [...said, { name: "Own code", kind: "code", ms: own }];
+}
+
+/** Where the time of an event went when it says so itself: `stages.data`, with what ran inside it. */
+export const ownPartsOf = ({ parts }: NonNullable<EventStory["spent"]>): TimePart[] => parts.flatMap(({ name, took, inside }, nth) => (took ? [{
+  name: labelOf(name), kind: shadeAt(nth), ms: took,
+  what: inside.filter((one) => inside.length > 1 || one.tries > 1 || one.name !== name).slice(0, 2).map((one) => (one.tries > 1 ? `${one.name} ${say.count(one.tries)} ×` : one.name)).join(", "),
+}] : []));
+
+const MOST = 8;
+/** The fields that are not as on the others of its kind stand before the rest, with what they usually are. */
+export function unusualFirst(groups: FieldGroup[], { odd }: Pick<EventStory, "odd">): FieldGroup[] {
+  const known = new Set(groups.flatMap(({ of }) => of.map(([name]) => name)));
+  const its = odd.filter(({ field, value }) => value !== "" && known.has(field)).slice(0, MOST);
+  const names = new Set(its.map(({ field }) => field));
+  return its.length === 0 ? groups : [
+    { name: "Unusual", of: its.map(({ field, value, usual }) => [field, value, usual === null ? "none" : valueSaid(field, usual)] as const) },
+    ...groups.map((group) => ({ ...group, of: group.of.filter(([name]) => !names.has(name)) })).filter(({ of }) => of.length > 0),
+  ];
 }

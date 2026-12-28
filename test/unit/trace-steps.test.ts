@@ -1,7 +1,7 @@
 /** What a trace says about itself, from its spans and from the others like it. Everything here is invented. */
 import { describe, expect, test } from "bun:test";
 import { type Sample, stepsOf, type StepSpan } from "../../server/answers/trace-steps.ts";
-import { among, atOnce, diffOf, mainStep, pathOf, saidOn, scaleOf, sharesOf, shownSteps } from "../../web/src/traces/reading.ts";
+import { among, atOnce, diffOf, mainStep, pathOf, saidOn, scaleOf, sharesOf, shownSteps, writtenOn } from "../../web/src/traces/reading.ts";
 import { tookOf } from "../../web/src/lib/steps.ts";
 
 const span = (id: string, parent: string, start: number, duration: number, more: Partial<StepSpan> = {}): StepSpan => ({ id, parent, name: id, kind: "Internal", service: "shop-api", version: "r2", start, duration, status: "Unset", message: "", attrs: {}, statement: "", hash: "0", peer: "", httpStatus: 0, taskKind: "", ...more });
@@ -89,6 +89,12 @@ describe("read by a person", () => {
     expect(whole(175_000)).toEqual(["0", "1", "2", "3 min"]);
     expect(whole(5 * 3_600_000)).toEqual(["0", "1", "2", "3", "4", "5 h"]);
     for (const ms of [0.02, 3, 17, 99, 641, 9_999, 61_000, 7_300_000, 200_000_000]) { const { to, ticks } = scaleOf(ms, null, 480); expect(to).toBeGreaterThanOrEqual(ms * 0.99); expect(to).toBeLessThan(ms * 1.6); expect(ticks.length).toBeLessThan(7); }
+  });
+  test("a moment that would touch the next one is not written, and the last one always is", () => {
+    const written = (room: number) => writtenOn(["0", "40", "80", "120", "160 ms"], [0, 0.25, 0.5, 0.75, 1].map((part) => part * room), room);
+    expect(written(480)).toEqual(["0", "40", "80", "120", "160 ms"]);
+    expect(written(240)).toEqual(["0", "40", "80", "", "160 ms"]);
+    expect(written(80)).toEqual(["0", "", "", "", "160 ms"]);
   });
   test("a closer look keeps its own edges, more moments when there is room", () => {
     expect(scaleOf(319, [100, 200], 480)).toMatchObject({ from: 100, to: 200, ticks: [100, 120, 140, 160, 180] });

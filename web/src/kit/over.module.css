@@ -17,6 +17,7 @@
 .happened p code { font-size: inherit; font-weight: inherit; line-height: inherit; }
 .happened p[data-error] { font-size: var(--k-text-object); font-weight: var(--k-weight-name); }
 .happened dl { display: flex; gap: 28px; margin: 2px 0 0; }
+.happened dl:empty { display: none; }
 .happened dl > div { display: flex; flex: none; flex-direction: column; gap: 2px; }
 .happened dl > [data-long] { flex: 0 1 auto; min-width: 64px; }
 .happened dt { color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); white-space: nowrap; }

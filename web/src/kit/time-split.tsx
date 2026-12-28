@@ -21,7 +21,7 @@ export function TimeSplit({ parts, waiting }: { parts?: readonly TimePart[]; wai
   const shown = parts && gathered(parts);
   return (
     <div data-piece="time-split" className={css.split} aria-busy={waiting || undefined}>
-      <span className={css.bar} aria-hidden="true">{shown?.map(({ name, kind, ms, bad }) => <i key={name} data-kind={kind} data-bad={bad || undefined} style={{ flexGrow: ms }} />)}</span>
+      <span className={css.bar} aria-hidden="true">{!shown ? <Hole w="100%" /> : shown.map(({ name, kind, ms, bad }) => <i key={name} data-kind={kind} data-bad={bad || undefined} style={{ flexGrow: ms }} />)}</span>
       <ul>
         {shown ? shown.map(({ name, kind, ms, what, bad }) => <li key={name}><i data-kind={kind} data-bad={bad || undefined} /><span>{name}</span><small>{what}</small><b><Amount>{length(ms)}</Amount></b></li>)
           : [120, 72, 88].map((w) => <li key={w}><i /><span><Hole w={w} /></span><small /><b><Hole w={44} /></b></li>)}
