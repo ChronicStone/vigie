@@ -195,8 +195,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     if (line < 0) return void (placed.current = shownRow === null);
     placed.current = true;
     if (returned.current) scroller.current?.focus({ preventScroll: true });
-    if (!fit) virtual.scrollToIndex(line, { align: "center" });
-  }, [lines, line, fit, virtual, shownRow]);
+    if (!fit && above + (line + 1) * height > (scroller.current?.clientHeight ?? 0)) virtual.scrollToIndex(line, { align: "center" });
+  }, [lines, line, fit, virtual, shownRow, above, height]);
 
   const items = virtual.getVirtualItems();
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;

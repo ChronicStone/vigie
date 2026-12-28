@@ -21,10 +21,10 @@
 .drawn { display: grid; gap: 8px; width: 100%; min-width: 0; }
 .drawn > span:first-child { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto 82px; align-items: baseline; }
 .drawn > span:first-child > span { overflow: hidden; color: var(--k-lit); text-overflow: ellipsis; white-space: nowrap; }
-.drawn small { margin-left: 12px; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
-.drawn[data-bad] small { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
-.drawn i { grid-column: 3; margin-left: 12px; color: var(--k-text-2); font-style: normal; }
-.drawn b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-align: right; white-space: nowrap; }
+.drawn > span:first-child > small { margin-left: 12px; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.drawn[data-bad] > span:first-child > small { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.drawn > span:first-child > i { grid-column: 3; margin-left: 12px; color: var(--k-text-2); font-style: normal; }
+.drawn > span:first-child > b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-align: right; white-space: nowrap; }
 
 .two { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .two > span { display: flex; align-items: center; justify-content: space-between; gap: var(--k-gap); min-width: 0; }
