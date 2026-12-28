@@ -17,6 +17,7 @@ export { BeatLine, Beats, type BeatRow } from "./beats.tsx";
 export { ByHour, DayHours, DayStrip, Feed, FeedItem, LimitMark, Rank, RunBars } from "./drawings.tsx";
 export { type Counted, Counts, DiskSquares, Filled, Gauge } from "./gauge.tsx";
 export { Jam } from "./jam.tsx";
+export { Masked, type MaskedLine } from "./masked.tsx";
 export { Meter, Squares } from "./meter.tsx";
 export { Named } from "./named.tsx";
 export { Noted } from "./noted.tsx";

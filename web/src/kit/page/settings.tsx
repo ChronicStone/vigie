@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Button, Card, CardPart, Cards, Chips, Counts, DiskSquares, Dots, Editor, Face, Field, Filled, Head, Hole, Line, Lines, MenuItem, Nothing, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Setting, Sheet, Switch, Tools, Total, Value, type Column, type Counted } from "../index.ts";
+import { Block, Button, Card, CardPart, Cards, Chips, Counts, DiskSquares, Dots, Editor, Face, Field, Filled, Head, Hole, Line, Lines, Masked, MenuItem, Nothing, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Setting, Sheet, Switch, Tools, Total, Value, type Column, type Counted } from "../index.ts";
 
 type Person = { id: string; name: string; address: string; role: string; seen: string; isNew?: boolean };
 const PEOPLE: Person[] = [
@@ -31,6 +31,7 @@ const HIDDEN: Counted[] = [
   { id: "3", name: "Card numbers", kind: "Always", n: "0", part: 0 },
 ];
 const FILES: Counted[] = [{ id: "a", name: "vigie/alerts.ts", code: true, kind: "14 alerts", open: () => {} }, { id: "p", name: "vigie/project.ts", code: true }];
+const KEPT = [{ id: "1", before: "Signed in ines@comptoir-lune.example", after: "Signed in i***@comptoir-lune.example" }, { id: "2", field: "http.request.header.authorization", before: "Bearer 9f2c4e81b7a60d35", after: "Bearer [REDACTED]" }];
 const QUERY = `select route, quantile(0.95)(took) as p95\nfrom requests\nwhere route = '/v1/organisations/:organisationId/warehouses/:warehouseId/reservations'\ngroup by route -- since 2.31.0`;
 
 /** Settings: its parts, its rows, its values, what opens; and short lists under the heads of their groups. */
@@ -75,6 +76,7 @@ export function Settings() {
         <Block span={4} kind="database" tone="bad" title="Disk of ClickHouse"><Filled tall bad figure={waits ? undefined : "2.1 GB"} label="free of 80 GB" part={waits ? undefined : 0.97} /></Block>
         <Block span={4} mark="main" title="Prod"><Counts fine label="Files" rows={waits ? undefined : FILES} /></Block>
         <Block span={8} kind="hidden" title="Hidden"><Counts gauges label="Hidden" rows={waits ? undefined : HIDDEN} /></Block>
+        <Block span={4} kind="logs" title="Written like this"><Masked label="Written like this" lines={waits ? undefined : KEPT} /></Block>
         <Block span={4} kind="service" title="Disk"><DiskSquares {...(waits ? {} : { own: { name: "Vigie", part: 0.04, says: "3.2 GB" }, other: { name: "Other", part: 0.61, says: "48.8 GB" } })} /></Block>
         <Block kind="database" title="A statement to write"><Editor value={sql} waiting={waits} onChange={setSql} /></Block>
       </Sheet>

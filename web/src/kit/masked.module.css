@@ -1,0 +1,8 @@
+.masked { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
+.masked > li { display: grid; align-content: center; box-sizing: border-box; min-height: 62px; padding: 8px var(--k-edge); font-family: var(--k-mono); overflow-wrap: anywhere; }
+.masked > li + li { border-top: 1px solid var(--k-hair); }
+.masked code { color: var(--k-lit); font: inherit; font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
+.masked mark { padding: 2px 4px; border-radius: var(--k-radius-chip); background: var(--k-blue-tag); color: var(--k-blue-ink); }
+.masked s { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead-small); }
+.masked[data-bare] > li { padding-inline: 0; }
+@media (forced-colors: active) { .masked mark { forced-color-adjust: none; } }

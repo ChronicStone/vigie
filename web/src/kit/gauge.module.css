@@ -3,7 +3,7 @@
 .gauge[data-size="tall"] { --tall: 14px; }
 .gauge[data-size="wide"] { --every: 9px; --tall: 12px; }
 /* What is lit ends inside a gap: on the edge of a cell a part of a pixel would be. */
-.gauge::before { content: ""; display: block; width: round(down, 100% + 2px, var(--every)); height: 100%; background: linear-gradient(90deg, var(--hue) calc(max(var(--least), round(var(--part), var(--every))) - 1px), var(--k-track) 0); mask: linear-gradient(90deg, #000 calc(var(--every) - 2px), transparent 0) 0 0 / var(--every) 100%; }
+.gauge::before { content: ""; display: block; width: round(down, 100% + 2.5px, var(--every)); height: 100%; background: linear-gradient(90deg, var(--hue) calc(max(var(--least), round(var(--part), var(--every))) - 1px), var(--k-track) 0); mask: linear-gradient(90deg, #000 calc(var(--every) - 2px), transparent 0) 0 0 / var(--every) 100%; }
 
 .disk { container-type: inline-size; display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 26px; padding: 28px var(--k-edge) 16px; }
 .disk > svg { display: block; width: 100%; height: auto; }

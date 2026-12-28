@@ -1,6 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { saveRulesFn, tryRulesFn } from "../fns/settings.ts";
-import { Answer, Button, Card, Field, Hole, Opens, CardPart, Read, Select, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Counts, Field, Hole, Masked, type MaskedLine, Pad, Select, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
@@ -8,7 +8,6 @@ import { useDo } from "./again.tsx";
 import type { Data, Rules } from "./data.ts";
 import form from "./form.module.css";
 import { Facts, FormDialog, ReadDialog } from "./form.tsx";
-import { ToCome } from "./to-come.tsx";
 import css from "./privacy.module.css";
 
 type Rule = { id: string; name: string; mono: boolean; from: "always" | "here" | "code"; acts: number; without?: Rules; detail?: string };
@@ -33,23 +32,20 @@ function rulesOf({ always, rules, code, files, counts }: Data["hidden"]): Rule[]
   ];
 }
 
-/** What is never written, rule by rule, and what a line looks like after them. */
-export function Hidden({ data }: { data: Data | undefined }) {
-  const { hidden, examples = [] } = data ?? {};
+/** What is never written, rule by rule, what hides the most first. */
+export function Hidden({ hidden }: { hidden: Data["hidden"] | undefined }) {
   const [opened, setOpened] = useState<string | null>(null);
   const [adds, setAdds] = useState(false);
   const save = useDo(saveRulesFn);
-  const all = hidden && rulesOf(hidden);
-  const plan = usePlan("hidden", all && { rules: all.length, examples: hidden.broken ? 0 : examples.length }, { rules: 6, examples: 2 });
+  const all = hidden && rulesOf(hidden).toSorted((a, b) => b.acts - a.acts);
+  const most = Math.max(1, all?.[0]?.acts ?? 0);
+  const total = all?.reduce((sum, { acts }) => sum + acts, 0);
   const rule = all?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); save.reset(); };
   return (
-    <>
-      <CardPart title="Hidden" act={<Button kind="act" onClick={() => setAdds(true)}>Hide something</Button>}>
-        <Card>{!all ? <ToCome n={plan.rules} mark={null} side={40} state={72} /> : all.map(({ id, name, mono, from, acts }) => <Opens key={id} name={mono ? <span className={css.code}>{name}</span> : name} side={FROM[from]} state={`${count(acts)} hidden`} onOpen={() => setOpened(id)} />)}</Card>
-        {hidden?.broken && <p className={form.refused} role="alert">{hidden.broken}</p>}
-      </CardPart>
-      {plan.examples > 0 && <CardPart title="Written like this"><Card>{!all ? Array.from({ length: plan.examples }, (_, i) => <div key={i} className={css.line}><code><Hole w={i % 2 ? "58%" : "74%"} /></code><s><Hole w={104} /></s></div>) : examples.map((line) => <Line key={line.before} {...line} />)}</Card></CardPart>}
+    <Block kind="hidden" title="Hidden" meta={total ? `${count(total)} since the start` : undefined} actions={<Button onClick={() => setAdds(true)}>Hide something</Button>}>
+      <Counts gauges label="Hidden" rows={all?.map(({ id, name, mono, from, acts }) => ({ id, name, code: mono, kind: FROM[from], n: count(acts), part: acts / most, open: () => setOpened(id) }))} />
+      {hidden?.broken && <Pad><p className={form.refused} role="alert">{hidden.broken}</p></Pad>}
       {hidden && adds && <NewRule rules={hidden.rules} onClose={() => setAdds(false)} />}
       {rule && (
         <ReadDialog title={rule.name} onClose={close} wrong={save.wrong} actions={<>{rule.from === "here" && <Button working={save.working} onClick={() => save.run(rule.without!, close)}>Remove</Button>}<Button kind="primary" onClick={close}>Done</Button></>}>
@@ -57,7 +53,7 @@ export function Hidden({ data }: { data: Data | undefined }) {
         </ReadDialog>
       )}
       {save.again}
-    </>
+    </Block>
   );
 }
 
@@ -91,7 +87,7 @@ function NewRule({ rules, onClose }: { rules: Rules; onClose: () => void }) {
               {({ changed, read, events }) => (
                 <>
                   <p>{read ? <><b>{count(changed)}</b> of the {count(read)} newest events</> : "Nothing arrived yet to try it on"}</p>
-                  {events.flatMap(({ id, changes }) => changes.map((change) => ({ id, ...change }))).slice(0, 4).map(({ id, field, before, after }) => <Line key={`${id}${field}`} name={field} before={before} after={after} />)}
+                  <Masked bare label="Would be kept as" lines={events.flatMap(({ id, changes }) => changes.map((change) => ({ ...change, id: `${id}${change.field}` }))).slice(0, 4)} />
                 </>
               )}
             </Answer>
@@ -106,18 +102,9 @@ function NewRule({ rules, onClose }: { rules: Rules; onClose: () => void }) {
 /** What a rule would do, while it is tried. */
 export const TriedToCome = () => <p><Hole w="72%" /></p>;
 
-/** What is kept, and what came. The two differ in one place: that is what is lit. */
-function Line({ name, before, after }: { name?: string; before: string; after: string }) {
-  let from = 0;
-  while (from < after.length && after[from] === before[from]) from++;
-  let end = 0;
-  while (end < after.length - from && end < before.length - from && after.at(-1 - end) === before.at(-1 - end)) end++;
-  const until = (text: string) => text.length - end;
-  const lead = name ? `${name} ` : "";
-  return (
-    <div className={css.line}>
-      <code><Read marks={[[lead.length + from, lead.length + until(after)]]}>{lead + after}</Read></code>
-      <s><Read>{before.slice(from, until(before))}</Read></s>
-    </div>
-  );
+/** A few lines, as they are kept with these rules. */
+export function Examples({ data }: { data: Data | undefined }) {
+  const lines = data && (data.hidden.broken ? [] : data.examples.map((line): MaskedLine => ({ id: line.before, ...line })));
+  const { isHere } = usePlan("examples", lines && { isHere: lines.length > 0 }, { isHere: true });
+  return isHere && <Block kind="logs" title="Written like this"><Masked label="Written like this" lines={lines} /></Block>;
 }
