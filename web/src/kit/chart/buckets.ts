@@ -66,6 +66,12 @@ export function bucketAt(buckets: Buckets, at: number, span: Span) {
   return Math.min(last, Math.max(first, Math.floor((at - buckets.origin) / buckets.size)));
 }
 
+/** Where another day mostly was: one step in ten may be over it. A peak of that day is no scale for this one, so what it had over the top is cut there, open. */
+export function usual(values: readonly (number | null)[], [first, last]: readonly [number, number]) {
+  const seen = values.slice(first, last + 1).filter((value) => value !== null).toSorted((a, b) => a - b);
+  return seen[Math.ceil(seen.length * 0.9) - 1] ?? 0;
+}
+
 /** The highest mark inside the span. */
 export function highest(values: readonly (readonly (number | null)[])[], [first, last]: readonly [number, number]) {
   let most = 0;

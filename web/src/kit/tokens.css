@@ -157,6 +157,8 @@
   --k-text-title: 16px;
   --k-text-object: 18px;
   --k-text-name: 22px; --k-lead-name: 26px; --k-track-name: -0.01em;
+  /* The one figure a page opens on, over its chart. */
+  --k-text-main: 40px; --k-lead-main: 44px;
   --k-text-figure: 26px; --k-lead-figure: 30px; --k-track-figure: -0.01em;
   --k-track-code: -0.01em;
   /* What is typed in a field. */

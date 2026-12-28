@@ -104,6 +104,15 @@ button.figure { cursor: pointer; }
   .figures[data-cards] em { display: none; }
   .figures[data-cards][data-noted] em { display: block; grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; }
 }
+/* In that column a name and its note share a line, so that five of them have their curve in the height of a chart. */
+@container figures (150px < width <= 300px) {
+  .figures[data-cards] > .figure { grid-template-rows: auto auto minmax(0, 1fr); }
+  .figures[data-cards] .label { grid-column: 1; padding-right: 0; }
+  .figures[data-cards] :is(em, em:not(:empty)) { display: block; grid-row: 1; grid-column: 2; height: auto; padding: 0 12px 0 0; line-height: var(--k-lead); text-align: right; }
+  .figures[data-cards] b { grid-column: 1 / -1; }
+  .figures[data-cards] .trend { grid-row: 3; min-height: 0; margin-top: 0; }
+  .figures[data-cards] .trend > * { flex: 0 1 auto; }
+}
 @media (forced-colors: active) {
   .figure[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

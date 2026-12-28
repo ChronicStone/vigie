@@ -6,7 +6,7 @@ import { Hole, keepTime, lastTime, markOf, onPage, useArrival, whenNear, Wire } 
 import { Hidden } from "../kit.tsx";
 import { readName } from "../names.ts";
 import { useBlockAside } from "../sheet.tsx";
-import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
+import { bucketAt, bucketize, highest, touching, untilOver, usual, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { sayEvent, useChartGroup } from "./group.tsx";
@@ -30,6 +30,8 @@ export interface ChartSeries {
   aside?: boolean;
   /** The parts are all of it, so nothing is drawn in its tone: its figure stands without a mark. */
   sum?: boolean;
+  /** Its figure is the one its block opens on: the legend does not say it again. */
+  told?: boolean;
   /** Beside bars: how many there are, not how many came. A line over them, on their scale: what waits, over what went through. */
   level?: boolean;
 }
@@ -164,7 +166,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     const on = touching(buckets, span);
     const seen = buckets.values.map((values, i) => (isDrawn(i) ? values : []));
     const tall = parts ? stacked(seen, series) : seen;
-    return Math.max(highest(tall, on), past ? highest(past.values, on) : 0, (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
+    const own = Math.max(highest(tall, on), (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
+    return past ? Math.max(own, own > 0 ? usual(past.values[0]!, on) : highest(past.values, on)) : own;
   };
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const readAt = lead ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;
@@ -362,7 +365,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   };
 
   // What has no figure in the whole period is not named: its name would say "No data".
-  const told = series.map((one) => waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null));
+  const told = series.map((one) => !one.told && (waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null)));
   // One line beside another day: which is which, and no figure, that stands over the drawing.
   const legend = before && series.length === 1 ? (
     <div ref={legendRef} className={css.legend} style={toneStyle(series[0]!.tone)}><span><i /><Read>{series[0]!.label}</Read></span><Past>{before.name}</Past></div>

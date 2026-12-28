@@ -93,6 +93,8 @@
 
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
 .measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: normal; }
+.measure[data-main] { column-gap: 12px; padding-bottom: 0; }
+.measure[data-main] > b { font-size: var(--k-text-main); line-height: var(--k-lead-main); }
 .measure span { flex: 1 1 auto; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
 .measure[data-bad] > b, .measure > [data-bad] b { color: var(--k-bad-ink); }
 .measure:has(> [data-also]) > span { flex: none; max-width: 100%; }

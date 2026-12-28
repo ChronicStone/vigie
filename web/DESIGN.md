@@ -77,7 +77,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 
 ## 4. Type
 
-Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for the heads of columns, tags and axes. Then one size for one thing: a dialog 16, the thing a page is about 18, a page with one thing on it 22, a figure 26. Only the letters of a face are 11, and the field of a phone 16. Weight and colour make the order, not size: 600 for a name, 500 for a row, 400 for the rest. `--k-text-*`.
+Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for the heads of columns, tags and axes. Then one size for one thing: a dialog 16, the thing a page is about 18, a page with one thing on it 22, a figure 26, and the one figure a page opens on, over its chart, 40. Only the letters of a face are 11, and the field of a phone 16. Weight and colour make the order, not size: 600 for a name, 500 for a row, 400 for the rest. `--k-text-*`.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |

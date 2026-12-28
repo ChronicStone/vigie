@@ -76,9 +76,10 @@ describe("tokens", () => {
     expect([...defined].filter((name) => !/^--k-(?:(?:data|step|kept)-|(?:blue|bad)-(?:dim|soft|dots)$)/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
   });
 
-  test("eight sizes of type", () => {
+  // The last one is for the one figure a page opens on, over its chart: 40 px on the board of Home.
+  test("eight sizes of type, and one for the main figure", () => {
     const sizes = new Set([...TOKENS.matchAll(/--k-text-[\w-]+:\s*([\d.]+)px/g)].map(([, size]) => Number(size)));
-    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 18, 22, 26]);
+    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 18, 22, 26, 40]);
   });
 
   // Two states are said as such, and the series of a chart are told apart. Nothing else has a hue of its own, and the inks of code are named apart.

@@ -163,7 +163,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
   // A step still filling would make last week seem to fall at the edge. What is over the scale is closed at its top, or its two sides would be two lines.
-  const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), Math.max(plotTop, y(past.values[0]![i]!))]);
+  const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), y(past.values[0]![i]!)]);
   const wide = x(buckets.size) - x(0);
   // Over a scale that ends under the highest, what goes out stops at its top, clear of the words there.
   const roof = Math.max(0, plotTop - 2);
