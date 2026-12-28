@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { AlertRule } from "@sdk";
 import { createAlertFn } from "@web/fns/reliability.ts";
 import { askForFn } from "@web/fns/explore-page.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
 import { z } from "@web/lib/search.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { Rename } from "../alerts/act.tsx";
@@ -19,6 +19,7 @@ import { useWatched, Watches } from "../alerts/watches.tsx";
 import { Button, ButtonLink, copyText, MenuItem, toast } from "../kit/index.ts";
 import { BarMenu, BarTools, PageName } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
+import { refused, sayRefused } from "../shell/refused.ts";
 
 const ruleIn = z.custom<AlertRule>((value) => typeof value === "object" && value !== null && typeof (value as AlertRule).window === "string" && typeof (value as AlertRule).when?.source === "string");
 const word = z.string().optional().catch(undefined);
@@ -64,7 +65,7 @@ function NewAlert() {
     const next = finished(rule, trial.line, choice, name);
     const why = missing(next);
     if (why) return toast(why);
-    create.mutate({ name, family: familyOf(next), rule: next }, { onError: (error) => toast(errorText(error)), onSuccess: ({ id }) => { void startAgents(id, name, agents).catch((error: unknown) => toast(errorText(error))); go(`/alerts/${id}`); } });
+    create.mutate({ name, family: familyOf(next), rule: next }, { onError: refused, onSuccess: ({ id }) => { void startAgents(id, name, agents).catch((error: unknown) => sayRefused(error)); go(`/alerts/${id}`); } });
   };
   return (
     <>

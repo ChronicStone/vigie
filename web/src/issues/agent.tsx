@@ -5,10 +5,11 @@ import type { IssuePage } from "@server/api/issues.ts";
 import { decideFn } from "@web/fns/approvals.ts";
 import { approvalPageFn } from "@web/fns/settings.ts";
 import { stopSessionFn } from "@web/fns/triggers.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import { at as when, clock, count, length } from "@web/lib/say.ts";
-import { Block, Button, ButtonLink, Code, columnsOf, Ident, Line, Lines, Name, Named, Pad, Table, Tag, toast, type Columns, type Kind } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Code, columnsOf, Ident, Line, Lines, Name, Named, Pad, Table, Tag, type Columns, type Kind } from "../kit/index.ts";
+import { refused } from "../shell/refused.ts";
 
 type Sessions = ReturnType<typeof sessionsOf>;
 type One = NonNullable<Sessions["session"]>;
@@ -48,7 +49,7 @@ export function Asks({ asked }: { asked: Sessions["asks"][number] }) {
   const page = useFn(approvalPageFn, { id: asked.id }, { enabled: asked.status === "waiting" });
   const jobs = (page.data?.jobs ?? []).toReversed();
   const [verb = "", ...what] = asked.change.says.split(" ");
-  const answer = (yes: boolean) => decide.mutate({ id: asked.id, yes }, { onError: (error) => toast(errorText(error)) });
+  const answer = (yes: boolean) => decide.mutate({ id: asked.id, yes }, { onError: refused });
   const working = (yes: boolean) => decide.isPending && decide.variables?.yes === yes;
   const after = asked.after && asked.status !== "used" && <Tag tone="quiet">{asked.session?.pull ? `After #${asked.session.pull}` : "After the fix"}</Tag>;
   return (
@@ -71,7 +72,7 @@ export function Session({ issue, session }: { issue: IssuePage; session: One }) 
       link={thread ? <a href={thread} target="_blank" rel="noreferrer" /> : undefined}
       tag={<Tag tone={bad ? "bad" : "quiet"}>{word}</Tag>}
       actions={took !== null && !bad && <span>{length(Math.max(60_000, took))}</span>}
-      footer={bad ? <ButtonLink render={<Go to="/alerts/triggers/connect" search={{ id: channel }} />}>Check it</ButtonLink> : isOpen ? <Button working={stop.isPending} onClick={() => stop.mutate({ id }, { onError: (error) => toast(errorText(error)) })}>Take its key back</Button> : undefined}
+      footer={bad ? <ButtonLink render={<Go to="/alerts/triggers/connect" search={{ id: channel }} />}>Check it</ButtonLink> : isOpen ? <Button working={stop.isPending} onClick={() => stop.mutate({ id }, { onError: refused })}>Take its key back</Button> : undefined}
       ruled={steps.length > 0 || Boolean(says)}
     >
       {steps.length > 0 && <Lines label="What it did">{steps.map(({ at, kind, says, found, to }) => {

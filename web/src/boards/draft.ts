@@ -3,8 +3,7 @@ import type { Draft } from "@server/api/drafts.ts";
 import { newId } from "../../../server/boards/board.ts";
 import { between, type Difference, type Doc, lastDone, merged, nextUndone, type Op, play, redo, type Step, taken, undo } from "../../../server/boards/steps.ts";
 import { changeDraftFn, draftFn } from "@web/fns/boards.ts";
-import { errorText } from "@web/lib/api.ts";
-import { toast } from "../kit/index.ts";
+import { sayRefused } from "../shell/refused.ts";
 
 const NONE: Difference = { put: [], gone: [] };
 const isEmpty = ({ put, gone }: Difference) => put.length === 0 && gone.length === 0;
@@ -71,7 +70,7 @@ class Shared {
       this.#sent = NONE;
     } catch (error) {
       [this.#sent, this.#next] = [NONE, both(this.#sent, this.#next)];
-      toast(errorText(error));
+      sayRefused(error, () => this.settle());
       // Said, and tried again with the next change.
       throw error;
     } finally {

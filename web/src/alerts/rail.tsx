@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { AlertPage, AlertRow, Caught, Then } from "@server/api/alerts.ts";
 import type { Budget, Objective, Rule } from "@server/api/objectives.ts";
 import { alertPageFn, deleteRuleFn, objectivePageFn, updateAlertFn } from "@web/fns/alerts.ts";
-import { CHECKED, errorText, useAct, useFn } from "@web/lib/api.ts";
+import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
 import { ahead, at, count, figure, length, often, times } from "@web/lib/say.ts";
 import { type Address, toOf } from "@web/lib/subject.ts";
 import { type AlertActs, MoreActs, useAlertActs } from "./act.tsx";
@@ -14,8 +14,9 @@ import css from "./alerts.module.css";
 import { secondsOf } from "./rule.ts";
 import { useWatched } from "./watches.tsx";
 import { quietSuggestion } from "./would-fire.ts";
-import { Amount, Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Ident, Line, Lines, Measure, Pad, Pairs, State, Table, Tag, toast, type Columns, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Ident, Line, Lines, Measure, Pad, Pairs, State, Table, Tag, type Columns, usePlan } from "../kit/index.ts";
 import { Go, useGo } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 
 const DAY = 86_400_000;
 const CHART = 150;
@@ -173,7 +174,7 @@ function Noisy({ row, alert, acts }: { row: AlertRow; alert?: AlertPage; acts: A
   const { over, right } = row;
   const hours = !alert || alert.rule.quiet || alert.inCode ? null : quietSuggestion(past(alert.caught).filter((one) => !one.right).map(({ from }) => minuteOf(from)));
   const quiet = useAct(updateAlertFn);
-  const useHours = () => alert && hours && quiet.mutate({ id: row.id, rule: { ...alert.rule, quiet: { from: clockOf(hours.from), to: clockOf(hours.to), timezone: ZONE } } }, { onError: (error) => toast(errorText(error)) });
+  const useHours = () => alert && hours && quiet.mutate({ id: row.id, rule: { ...alert.rule, quiet: { from: clockOf(hours.from), to: clockOf(hours.to), timezone: ZONE } } }, { onError: refused });
   if (row.id === "") return <Block kind="alert" title={<Hole w={88} />} ruled footer={<><Hole w={114} as="control" /><Hole w={70} as="control" /></>} />;
   return (
     <Block kind="alert" title={`Right ${count(right)} of ${count(over)}`} meta={`nobody acted on ${count(over - right)}`} ruled footer={<>{hours && <Button kind="primary" working={quiet.isPending} onClick={useHours}>{`Quiet ${clockOf(hours.from)} to ${clockOf(hours.to)}`}</Button>}<ButtonLink kind={hours ? "secondary" : "primary"} render={linkTo(row.id)}>Move the limit</ButtonLink><Button working={acts.pausing} onClick={() => acts.pause(true)}>Pause it</Button></>} />
@@ -227,7 +228,7 @@ function Remove({ of }: { of: Rule }) {
   return (
     <>
       <Button kind="quiet" onClick={() => setAsks(true)}>Delete</Button>
-      <Confirm open={asks} onOpenChange={setAsks} title={`Delete "${of.name}"?`} action="Delete" keep="Keep it" onConfirm={() => remove.mutate({ id: of.id.slice("rule:".length) }, { onError: (error) => toast(errorText(error)) })}>
+      <Confirm open={asks} onOpenChange={setAsks} title={`Delete "${of.name}"?`} action="Delete" keep="Keep it" onConfirm={() => remove.mutate({ id: of.id.slice("rule:".length) }, { onError: refused })}>
         {`Its ${of.of}s are not checked any more.`}
       </Confirm>
     </>

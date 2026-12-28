@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { saveTriggerFn, triggerChoicesFn, triggersFn } from "@web/fns/triggers.ts";
 import { useFn } from "@web/lib/api.ts";
-import { Answer, Button, ButtonLink, Hole, toast } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Hole, refuse } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { BarTools, PageName } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
@@ -44,7 +44,7 @@ function Making({ choices, mayStart }: { choices: Choices; mayStart: boolean }) 
     const wait = setTimeout(() => void navigate({ to: ".", replace: true, search: (now) => ({ ...now, alert: undefined, draft: own }) }), 400);
     return () => clearTimeout(wait);
   }, [own, navigate]);
-  useEffect(() => { if (save.wrong) toast(save.wrong); }, [save.wrong]);
+  useEffect(() => { if (save.wrong) refuse({ says: save.wrong }); }, [save.wrong]);
   const agent = agentOf(draft, choices);
   const { when, only, tells, aDay, rights } = draft;
   const name = nameOf(when, only, choices.alerts.find(({ id }) => id === only.alert)?.name);

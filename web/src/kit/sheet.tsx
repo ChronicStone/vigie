@@ -7,6 +7,7 @@ import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useNarrow } from "./media.ts";
 import { Page } from "./page-head.ts";
 import { Place } from "./place.ts";
+import { useRefusal } from "./refusal.ts";
 import { Awaited, Tell, type Trouble } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
@@ -70,12 +71,14 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   useSameRoom(aside, named, `aside of ${kind}`);
   useSameRoom(ends, named, `actions of ${kind}`);
   // Nothing came for it: its header says so. Its tabs stay, and what is wrong is said under them.
-  const [trouble, tell] = useState<Trouble | null>(null);
+  const [missing, tell] = useState<Trouble | null>(null);
+  const [refusal, place] = useRefusal();
+  const trouble = missing ?? refusal;
   const { isPage } = use(Awaited);
   const bad = tone === "bad";
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
-    <section data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
+    <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
       {(!list || tabs) && <header className={css.head} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
@@ -122,6 +125,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   useSameRoom(ends, name, `actions of the ${kind}`);
   const wide = onPage(`name of the ${kind}`);
   const page = use(Page);
+  const [refusal, place] = useRefusal();
   const narrow = useNarrow();
   useLayoutEffect(() => {
     if (!page || !narrow) return;
@@ -140,7 +144,8 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
     if (document.fonts.status === "loading") void document.fonts.ready.then(keep);
   });
   return (
-    <header data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
+    <header ref={place} data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
+      {refusal && <Place value="block"><InTrouble of={refusal} /></Place>}
       <div className={css.top}>
         <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />
         <div ref={called} className={css.called} style={name === undefined ? { minHeight: lastTime(`object ${kind}`) } : undefined}>

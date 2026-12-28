@@ -2,12 +2,13 @@ import type { AlertRule } from "@sdk";
 import type { AlertPage } from "@server/api/alerts.ts";
 import { alertTargetsFn, updateAlertFn } from "@web/fns/alerts.ts";
 import { saveTriggerFn, triggerChoicesFn, turnTriggerFn } from "@web/fns/triggers.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
 import { count } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Empty, type Kind, Line, Lines, Named, State, Switch, toast, Tooltip, usePlan } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { Go } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 
 type Channel = AlertPage["channels"][number];
 /** One it can tell, or start: on, off, or turned on somewhere else. */
@@ -25,7 +26,7 @@ export function useThen({ rule, change, saved, agents, setAgents }: { rule: Aler
   const [save, turn] = [useAct(saveTriggerFn), useAct(turnTriggerFn)];
   const channels = saved?.channels ?? targets?.channels;
   if (!rule || !channels) return { ones: undefined, names: NONE };
-  const told = { onError: (error: Error) => toast(errorText(error)) };
+  const told = { onError: refused };
   const people = tellsOf(rule, channels, saved);
   const starts = saved?.starts ?? NONE;
   const ones: One[] = [
@@ -66,7 +67,7 @@ export function useStarts() {
 /** The channels of an alert change nothing of what it measures: they are kept at once. */
 export function useTelling(saved: AlertPage | undefined) {
   const update = useAct(updateAlertFn);
-  return (part: Pick<AlertRule, "notify" | "quiet">) => saved && update.mutate({ id: saved.id, rule: { ...saved.rule, ...part } }, { onError: (error) => toast(errorText(error)) });
+  return (part: Pick<AlertRule, "notify" | "quiet">) => saved && update.mutate({ id: saved.id, rule: { ...saved.rule, ...part } }, { onError: refused });
 }
 
 /** In its cell: whole names, then how many more. */

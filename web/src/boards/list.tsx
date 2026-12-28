@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Listed, Picture } from "@server/api/boards.ts";
 import { boardListFn, boardPictureFn, saveBoardFn } from "@web/fns/boards.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Answer, Button, Dialog, Empty, Field, Hole, PixelIcon, Tag, toast, usePlan } from "../kit/index.ts";
+import { Answer, Button, Dialog, Empty, Field, Hole, PixelIcon, Tag, usePlan } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 import { Import } from "./elsewhere.tsx";
 import css from "./list.module.css";
 import { BoardPicture } from "./small.tsx";
@@ -89,7 +90,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const go = useGo();
   const make = () => {
     if (!name.trim()) return setTried(true);
-    save.mutate({ title: name }, { onSuccess: ({ id }) => go(`/dashboards/${id}`, { edit: true }), onError: (error) => toast(errorText(error)) });
+    save.mutate({ title: name }, { onSuccess: ({ id }) => go(`/dashboards/${id}`, { edit: true }), onError: refused });
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} kind="boards" title="New dashboard" actions={<><Import /><Button kind="quiet" onClick={onClose}>Cancel</Button><Button kind="primary" working={save.isPending} onClick={make}>Create</Button></>}>

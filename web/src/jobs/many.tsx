@@ -4,8 +4,9 @@ import { bulkDryRunFn, bulkOneFn, bulkRunFn } from "@web/fns/tasks.ts";
 import { errorText, ONCE_TOLD, useAct, useFn } from "@web/lib/api.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Button, Dialog, Field, Measure, Meter, toast, type ButtonKind } from "../kit/index.ts";
+import { Button, Dialog, Field, Measure, Meter, type ButtonKind } from "../kit/index.ts";
 import type { Verb } from "../shell/act.tsx";
+import { refused } from "../shell/refused.ts";
 import css from "./list.module.css";
 
 const DOES: Record<Verb, { button: string; will: string }> = {
@@ -54,7 +55,7 @@ export function ManyButtons({ verbs, which, count, main, onDone }: { /** The one
   const [asked, setAsked] = useState<Verb>();
   const press = (verb: Verb) => {
     setAsked(verb);
-    ask.mutate({ ...scope.params, action: verb, ...which }, { onSuccess: (look) => setFound({ verb, look }), onError: (wrong) => toast(errorText(wrong)) });
+    ask.mutate({ ...scope.params, action: verb, ...which }, { onSuccess: (look) => setFound({ verb, look }), onError: refused });
   };
   const kindOf = (index: number): ButtonKind => (main && index === 0 ? "primary" : "secondary");
   const buttons = verbs.map((verb, index) => <Button key={verb} kind={kindOf(index)} working={ask.isPending && asked === verb} onClick={() => press(verb)}>{count === undefined ? DOES[verb].button : `${DOES[verb].button} ${say.count(count)}`}</Button>);

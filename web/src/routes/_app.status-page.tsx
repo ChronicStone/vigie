@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { StatusConfig, StatusDesk } from "@server/api/status.ts";
 import { saveStatusConfigFn, statusDeskFn } from "@web/fns/reliability.ts";
-import { CHECKED, errorText, useAct, useFn } from "@web/lib/api.ts";
-import { Answer, Block, Hole, Split, toast, usePlan } from "../kit/index.ts";
+import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
+import { Answer, Block, Hole, Split, usePlan } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
+import { refused } from "../shell/refused.ts";
 import { NotTold, NotToldWaits, PageButtons, ToldAlready, ToldWaits } from "../status/desk.tsx";
 import { StatusPage } from "../status/page.tsx";
 import { Parts } from "../status/parts.tsx";
@@ -26,7 +27,7 @@ function Desk({ desk }: { desk?: StatusDesk }) {
   const page = desk && { ...desk.page, ...mine, components: (mine ?? desk.page).components ?? [] };
   const save = (next: StatusConfig) => {
     setMine(next);
-    keep.mutate(next, { onError: (error) => toast(errorText(error)), onSettled: () => setTimeout(() => setMine((last) => (last === next ? null : last)), 1500) });
+    keep.mutate(next, { onError: refused, onSettled: () => setTimeout(() => setMine((last) => (last === next ? null : last)), 1500) });
   };
   return (
     <div className={css.desk}>

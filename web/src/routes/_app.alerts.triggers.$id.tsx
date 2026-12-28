@@ -4,7 +4,7 @@ import type { TriggerRow } from "@server/api/triggers.ts";
 import { removeTriggerFn, saveTriggerFn, triggerChoicesFn, triggersFn } from "@web/fns/triggers.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Rename } from "../alerts/act.tsx";
-import { Answer, Button, ButtonLink, Confirm, Empty, IconButton, Menu, MenuItem, Tag, toast } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, Confirm, Empty, IconButton, Menu, MenuItem, Tag, refuse } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { BarTools, PageName } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
@@ -36,7 +36,7 @@ function Kept({ trigger, choices, may }: { trigger: TriggerRow; choices: Choices
   const draft = own ?? saved;
   const save = useDo(saveTriggerFn);
   const remove = useDo(removeTriggerFn);
-  useEffect(() => { if (save.wrong) toast(save.wrong); }, [save.wrong]);
+  useEffect(() => { if (save.wrong) refuse({ says: save.wrong }); }, [save.wrong]);
   const agent = agentOf(draft, choices);
   const mayChange = from !== "code" && (agent || trigger.limits ? may.agents : may.people);
   const moved = own !== null && JSON.stringify(own) !== JSON.stringify(saved);

@@ -5,11 +5,12 @@ import type { Result, SessionRow, TriggerRow, triggersPage } from "@server/api/t
 import { decideFn } from "@web/fns/approvals.ts";
 import { triggersFn, turnTriggerFn } from "@web/fns/triggers.ts";
 import { span } from "@web/lib/format.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
-import { Block, Button, ButtonLink, columnsOf, Empty, Failed, Hidden, Hole, PixelIcon, Sheet, Switch, Table, Tag, toast, usePlan, type Columns } from "../kit/index.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
+import { Block, Button, ButtonLink, columnsOf, Empty, Failed, Hidden, Hole, PixelIcon, Sheet, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
 import { left, when } from "../settings/words.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 import { Days } from "../triggers/days.tsx";
 import css from "../triggers/triggers.module.css";
 import { kindOf, thenOf, WHEN, widthFor } from "../triggers/words.ts";
@@ -46,7 +47,7 @@ function Waiting({ rows }: { rows: Asks[] }) {
   const decide = useAct(decideFn);
   const [answering, setAnswering] = useState("");
   const columns = useMemo<Columns<Asks>>(() => {
-    const answer = (id: string, yes: boolean) => { setAnswering(`${id} ${yes}`); decide.mutate({ id, yes }, { onError: (error) => toast(errorText(error)) }); };
+    const answer = (id: string, yes: boolean) => { setAnswering(`${id} ${yes}`); decide.mutate({ id, yes }, { onError: refused }); };
     return [
       asks.accessor("says", { header: "What", cell: ({ getValue }) => <Name kind="run">{getValue()}</Name>, meta: { width: `minmax(200px, ${widthFor(rows.map(({ says }) => says), 338, 520, 23)}px)`, phone: "minmax(0, 1fr)" } }),
       asks.accessor("after", { header: "After", cell: ({ getValue }) => getValue() && <Tag tone="quiet">{`After ${getValue()}`}</Tag>, meta: { width: "minmax(120px, 300px)", phone: false } }),
@@ -82,7 +83,7 @@ function Triggers({ rows, may }: { rows: TriggerRow[] | undefined; may: Page["ma
     row.accessor((one) => (one.on ? 1 : 0), { id: "on", header: "On", cell: ({ row: { original } }) => {
       if (original.from === "alert" || original.from === "code") return quiet(HELD_IN[original.from]);
       const held = turn.isPending && turn.variables?.id === original.id;
-      return <span className={css.switch} onClick={(event) => event.stopPropagation()}><Switch on={held ? turn.variables!.on : original.on} disabled={!may || !mayTurn(original, may)} onChange={(on) => turn.mutate({ id: original.id, on }, { onError: (error) => toast(errorText(error)) })}><Hidden>{original.name}</Hidden></Switch></span>;
+      return <span className={css.switch} onClick={(event) => event.stopPropagation()}><Switch on={held ? turn.variables!.on : original.on} disabled={!may || !mayTurn(original, may)} onChange={(on) => turn.mutate({ id: original.id, on }, { onError: refused })}><Hidden>{original.name}</Hidden></Switch></span>;
     }, meta: { width: "84px", align: "end", phone: "84px" } }),
   ], [rows, turn, may]);
   return (

@@ -65,9 +65,9 @@
 .top:last-child { border-bottom: 0; }
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.object h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.called h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
 .object .meta { white-space: normal; }
-.object h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
+.called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
 /* Its pages, under what stays true on all of them. */

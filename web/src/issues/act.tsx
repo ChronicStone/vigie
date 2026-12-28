@@ -6,9 +6,10 @@ import { assigneesFn, judgeIssueFn } from "@web/fns/issues.ts";
 import { linearIssueFn, muteIssuesFn, unmuteFn, updateIssueFn } from "@web/fns/reliability.ts";
 import { askAgentFn, sessionsFn } from "@web/fns/triggers.ts";
 import { errorText, useAct, useFn } from "@web/lib/api.ts";
-import { Button, Checkbox, Field, FormDialog, IconButton, Menu, MenuItem, MenuLine, Segmented, Select, toast, useCopied } from "../kit/index.ts";
+import { Button, Checkbox, Field, FormDialog, IconButton, Menu, MenuItem, MenuLine, Segmented, Select, useCopied } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { useShellData } from "../shell/data.ts";
+import { refused } from "../shell/refused.ts";
 import { beganWith, briefOf } from "./brief.ts";
 import { linesOf, MergeInto, Split } from "./group.tsx";
 import { PRIORITIES } from "./priority.tsx";
@@ -24,7 +25,7 @@ export function useIssueActs(issue: IssuePage | undefined) {
   const me = useShellData().data?.me.name;
   const [copied, copy] = useCopied();
   // What was done shows in the page itself. Only a refusal needs words of its own.
-  const told = { onError: (error: Error) => toast(errorText(error)) };
+  const told = { onError: refused };
   const fp = issue?.fp ?? "";
   return {
     working: update.isPending || judge.isPending || linear.isPending || unmute.isPending,

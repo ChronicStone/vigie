@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { dropSavedViewFn } from "@web/fns/explore.ts";
 import { exploreAskFn, exploreKeptFn, sqlTablesFn } from "@web/fns/explore-page.ts";
-import { errorText, useAct, useFn, useScoped } from "@web/lib/api.ts";
+import { useAct, useFn, useScoped } from "@web/lib/api.ts";
 import { Block, Button, Code, type Columns, columnsOf, copyText, IconButton, Ident, Line, Lines, Read, Select, Table, toast, Trend } from "../kit/index.ts";
 import { Metrics } from "./made.tsx";
 import { type Asking, NOTHING } from "./search.ts";
+import { refused } from "../shell/refused.ts";
 
 /** The question as SQL. `lines`: as many as are to come. */
 export function CodeBlock({ sql, lines }: { sql: string | undefined; lines: number }) {
@@ -34,7 +35,7 @@ export function Questions({ hasMetrics = false, onAsk }: { hasMetrics?: boolean;
       {hasMetrics && <Metrics onAsk={take} />}
       {all && all.length > 0 && (
         <Block kind="boards" title="Saved" meta={String(all.length)}>
-          <Table label="Saved" fit bare columns={SAVED} rows={all} rowId={({ id }) => id} onOpen={(id) => take(asked(all.find((one) => one.id === id)!.at))} empty={null} actions={({ id, name }) => (id.startsWith("code:") ? null : <IconButton kind="quiet" icon="close" label={`Delete ${name}`} onClick={() => drop.mutate({ id }, { onSuccess: () => toast(`${name} deleted`), onError: (error) => toast(errorText(error)) })} />)} />
+          <Table label="Saved" fit bare columns={SAVED} rows={all} rowId={({ id }) => id} onOpen={(id) => take(asked(all.find((one) => one.id === id)!.at))} empty={null} actions={({ id, name }) => (id.startsWith("code:") ? null : <IconButton kind="quiet" icon="close" label={`Delete ${name}`} onClick={() => drop.mutate({ id }, { onSuccess: () => toast(`${name} deleted`), onError: refused })} />)} />
         </Block>
       )}
     </>

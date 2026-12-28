@@ -1,11 +1,12 @@
 import { createContext, use } from "react";
 import type { IssueRow } from "@server/api/issues.ts";
 import { updateIssueFn } from "@web/fns/reliability.ts";
-import { errorText, useAct } from "@web/lib/api.ts";
+import { useAct } from "@web/lib/api.ts";
 import { ago, count, times } from "@web/lib/say.ts";
-import { Avatar, Button, type Columns, columnsOf, MiniBars, Tag, toast } from "../kit/index.ts";
+import { Avatar, Button, type Columns, columnsOf, MiniBars, Tag } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { IssueLine, Seen } from "../shell/issue-line.tsx";
+import { refused } from "../shell/refused.ts";
 import css from "./issues.module.css";
 import { PriorityHead, PriorityMark, RANK } from "./priority.tsx";
 
@@ -27,7 +28,7 @@ function Take({ fp }: { fp: string }) {
   const me = useShellData().data?.me.name;
   const take = useAct(updateIssueFn);
   if (!me || !use(MayChange)) return null;
-  return <span className={css.take} data-going={take.isPending || undefined} onClick={(event) => event.stopPropagation()}><Button working={take.isPending} onClick={() => take.mutate({ fps: [fp], assignee: me }, { onError: (error) => toast(errorText(error)) })}>Take</Button></span>;
+  return <span className={css.take} data-going={take.isPending || undefined} onClick={(event) => event.stopPropagation()}><Button working={take.isPending} onClick={() => take.mutate({ fps: [fp], assignee: me }, { onError: refused })}>Take</Button></span>;
 }
 /** The columns stand outside the page, which alone knows who reads it. */
 export const MayChange = createContext(false);

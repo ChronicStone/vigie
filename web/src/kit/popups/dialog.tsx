@@ -1,6 +1,6 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog as Base } from "@base-ui/react/dialog";
-import { useRef, type ReactNode } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
 import { Tell } from "../answer.ts";
 import { Button, IconButton } from "../button.tsx";
 import { useWayBack } from "../back.ts";
@@ -8,6 +8,8 @@ import css from "../dialog.module.css";
 import { useLayer } from "../kit.tsx";
 import { PixelIcon, type Kind } from "../pixel.tsx";
 import { Place } from "../place.ts";
+import { useRefusal } from "../refusal.ts";
+import { InTrouble } from "../states.tsx";
 
 type Opening = { open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -28,6 +30,7 @@ export function Dialog({ open, onOpenChange, kind, mark, title, more, descriptio
             <Base.Close render={<IconButton kind="quiet" icon="close" label="Close" />} />
           </header>
           {description && <Base.Description className={css.text}>{description}</Base.Description>}
+          <Refused />
           <div className={css.body}><Tell value={null}><Place value="block">{children}</Place></Tell></div>
           {actions && <footer className={css.actions}>{actions}</footer>}
         </Base.Popup>
@@ -49,6 +52,7 @@ export function Confirm({ open, onOpenChange, title, children, action, keep, wor
             <PixelIcon kind="alert" head />
             <AlertDialog.Title className={css.title}>{title}</AlertDialog.Title>
           </header>
+          <Refused />
           <AlertDialog.Description className={css.text}>{children}</AlertDialog.Description>
           <footer className={css.actions}>
             <AlertDialog.Close render={<Button kind="quiet">{keep}</Button>} />
@@ -58,4 +62,11 @@ export function Confirm({ open, onOpenChange, title, children, action, keep, wor
       </AlertDialog.Portal>
     </AlertDialog.Root>
   );
+}
+
+/** What was pressed in it and refused is said under its name. */
+function Refused() {
+  const [refusal, place] = useRefusal();
+  const box = useCallback((node: HTMLElement | null) => (node ? place(node.parentElement) : undefined), [place]);
+  return <div ref={box}>{refusal && <Place value="block"><InTrouble of={refusal} /></Place>}</div>;
 }

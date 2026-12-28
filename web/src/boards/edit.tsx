@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { boardFn, boardTileFn, dropDraftFn, saveDraftFn } from "@web/fns/boards.ts";
-import { errorText, keyOf } from "@web/lib/api.ts";
+import { keyOf } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { useScope } from "@web/lib/scope.ts";
-import { Button, toast } from "../kit/index.ts";
+import { Button } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { BarTools, PageName } from "../shell/bar.tsx";
+import { sayRefused } from "../shell/refused.ts";
 import type { Kept } from "./board.tsx";
 import { Builder } from "./builder.tsx";
 import { useDraft } from "./draft.ts";
@@ -49,7 +50,7 @@ export function Editing({ board: { id, title, board, phone, version, draft: hasD
       } else await dropDraftFn({ data: { id } });
       await leave(true);
     } catch (error) {
-      toast(errorText(error));
+      sayRefused(error, save);
     } finally {
       setSaving(false);
     }

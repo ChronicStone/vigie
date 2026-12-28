@@ -5,9 +5,10 @@ import { changeMetricFn, dropMetricFn, madeMetricsFn } from "@web/fns/explore-pa
 import { errorText, useAct, useFn } from "@web/lib/api.ts";
 import { Figure, useDrawn } from "../question/drawn.tsx";
 import { times } from "@web/lib/say.ts";
-import { Block, Button, type Columns, columnsOf, Confirm, Dialog, Field, FormDialog, IconButton, Menu, MenuItem, Table, Tag, toast } from "../kit/index.ts";
+import { Block, Button, type Columns, columnsOf, Confirm, Dialog, Field, FormDialog, IconButton, Menu, MenuItem, Table, Tag } from "../kit/index.ts";
 import css from "./explore.module.css";
 import type { Asking } from "./search.ts";
+import { refused } from "../shell/refused.ts";
 
 type Made = Awaited<ReturnType<typeof madeMetricsFn>>[number];
 
@@ -59,7 +60,7 @@ function InCode({ metric, onClose }: { metric: Made; onClose: () => void }) {
   const { twin } = metric;
   if (!twin) return null;
   return (
-    <Dialog open onOpenChange={(on) => !on && onClose()} kind="chart" title={metric.label} actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button kind="primary" working={drop.isPending} onClick={() => drop.mutate({ id: metric.id, use: "code" }, { onSuccess: onClose, onError: (error) => toast(errorText(error)) })}>Use the one in code</Button></>}>
+    <Dialog open onOpenChange={(on) => !on && onClose()} kind="chart" title={metric.label} actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button kind="primary" working={drop.isPending} onClick={() => drop.mutate({ id: metric.id, use: "code" }, { onSuccess: onClose, onError: refused })}>Use the one in code</Button></>}>
       <div className={css.both}>
         <One name="Made on screen" ask={JSON.parse(metric.ask) as AskJson} />
         <One name={twin.at ? `In code, ${twin.at}` : "In code"} ask={JSON.parse(twin.ask) as AskJson} />
@@ -74,5 +75,5 @@ function One({ name, ask }: { name: string; ask: AskJson }) {
 
 function Delete({ metric, onClose }: { metric: Made; onClose: () => void }) {
   const drop = useAct(dropMetricFn);
-  return <Confirm open onOpenChange={(on) => !on && onClose()} title={`Delete ${metric.label}?`} action="Delete metric" keep="Keep it" working={drop.isPending} onConfirm={() => drop.mutate({ id: metric.id }, { onSuccess: onClose, onError: (error) => toast(errorText(error)) })}>{metric.charts ? `${times(metric.charts, "chart keeps", "charts keep")} the same line.` : "No chart shows it."}</Confirm>;
+  return <Confirm open onOpenChange={(on) => !on && onClose()} title={`Delete ${metric.label}?`} action="Delete metric" keep="Keep it" working={drop.isPending} onConfirm={() => drop.mutate({ id: metric.id }, { onSuccess: onClose, onError: refused })}>{metric.charts ? `${times(metric.charts, "chart keeps", "charts keep")} the same line.` : "No chart shows it."}</Confirm>;
 }

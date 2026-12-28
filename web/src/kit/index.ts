@@ -42,6 +42,7 @@ export { Select, type Option } from "./select.tsx";
 export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx";
 export { Bar, Block, Measure, ObjectHeader, Pad, Sheet, type BlockProps } from "./sheet.tsx";
 export { Split } from "./split.tsx";
+export { refuse } from "./refusal.ts";
 export { Answer, Empty, EmptyToCome, Failed, None, Note, Room, StateBand, Unmatched, type Asked, type Why } from "./states.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";

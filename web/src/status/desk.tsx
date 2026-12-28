@@ -4,13 +4,14 @@ import { declareIncidentFn, postStatusUpdateFn, setStatusPageFn } from "@web/fns
 import { errorText, useAct } from "@web/lib/api.ts";
 import { at as when, clock, figure, lowerFirst } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Block, Button, ButtonLink, Checkbox, Feed, FeedItem, Field, FormDialog, Hole, IconButton, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Segmented, Tag, toast, useCopied } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Checkbox, Feed, FeedItem, Field, FormDialog, Hole, IconButton, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Segmented, Tag, useCopied } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Go } from "@web/lib/go.tsx";
 import css from "./status.module.css";
 import { lasted, opening, SAID } from "./words.ts";
+import { refused } from "../shell/refused.ts";
 
-const told = { onError: (error: Error) => toast(errorText(error)) };
+const told = { onError: refused };
 
 type Untold = StatusDesk["untold"][number];
 const measured = ({ alert, error, since }: Untold, now: number) => {

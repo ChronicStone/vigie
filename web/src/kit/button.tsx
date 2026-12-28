@@ -20,19 +20,19 @@ export type ButtonKind = "primary" | "secondary" | "quiet" | "act" | "wrong";
 
 type Press = Omit<Base.Props, "className" | "style" | "focusableWhenDisabled"> & {
   kind?: ButtonKind;
-  /** Pressed, and the answer is not back. Keeps focus and the label, takes no second press. */
+  /** Pressed, and the answer is not back. Keeps its focus and its width, takes no second press. */
   working?: boolean;
   /** "R", "/", "mod+K". Prints the key and makes it work. */
   shortcut?: string;
 };
 
-function Frame({ kind = "secondary", working = false, disabled = false, shortcut, ...rest }: Press & { "data-square"?: true }) {
+function Frame({ kind = "secondary", working = false, disabled = false, shortcut, ...rest }: Press & { "data-square"?: true; "data-icon"?: "" }) {
   return <Base type="button" {...rest} className={css.button} disabled={disabled || working} focusableWhenDisabled data-kind={kind} data-working={working || undefined} data-shortcut={shortcut} aria-keyshortcuts={shortcut && spoken(shortcut)} />;
 }
 
 export function Button({ icon, caret = false, children, ...press }: Press & { icon?: IconName; /** It opens a menu or a list. */ caret?: boolean }) {
   return (
-    <Frame {...press}>
+    <Frame {...press} data-icon={icon && ""}>
       {press.working ? <Working /> : icon && <Icon name={icon} size={16} />}
       <span className={css.label}>{children}</span>
       {caret && <Caret />}

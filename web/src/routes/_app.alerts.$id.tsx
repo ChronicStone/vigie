@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { AlertRule } from "@sdk";
 import type { AlertPage } from "@server/api/alerts.ts";
 import { alertPageFn } from "@web/fns/alerts.ts";
-import { CHECKED, errorText, useFn } from "@web/lib/api.ts";
+import { CHECKED, useFn } from "@web/lib/api.ts";
 import { clock, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { MoreActs, useAlertActs } from "../alerts/act.tsx";
@@ -17,11 +17,12 @@ import { codeOf } from "../alerts/rule.ts";
 import { useTelling } from "../alerts/then.tsx";
 import { NOT_YET } from "../alerts/trial.ts";
 import { Watches } from "../alerts/watches.tsx";
-import { Answer, Button, ButtonLink, CopyButton, toast, usePlan } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, CopyButton, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { BarTools, PageName } from "../shell/bar.tsx";
 import { Go } from "../shell/go.tsx";
 import { Team } from "../shell/team.tsx";
+import { refused } from "../shell/refused.ts";
 
 export const Route = createFileRoute("/_app/alerts/$id")({ staticData: { tools: [] }, component: OneAlert });
 
@@ -51,7 +52,7 @@ function Alert({ alert }: { alert: AlertPage }) {
   const isMoved = draft !== null && (alert.inCode ? JSON.stringify(draft) !== JSON.stringify(kept) : !isMeasured(kept, draft));
   const [slim, { open }] = [useSlim(), alert];
   const code = () => codeOf(alert.id, alert.name, settled(rule, trial.line));
-  const save = () => acts.update.mutate({ id: alert.id, rule: finished(rule, trial.line, choice, alert.name) }, { onSuccess: () => setDraft(null), onError: (error) => toast(errorText(error)) });
+  const save = () => acts.update.mutate({ id: alert.id, rule: finished(rule, trial.line, choice, alert.name) }, { onSuccess: () => setDraft(null), onError: refused });
   const watched = watchedBy(alert);
   const tag = alert.paused ? "Paused" : alert.silent !== null ? "Not known" : open && slim ? "" : open ? length(Math.max(60_000, alert.now - open.from)) : alert.quietUntil ? `Quiet until ${clock(alert.quietUntil)}` : "";
   return (

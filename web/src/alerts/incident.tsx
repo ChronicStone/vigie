@@ -9,9 +9,10 @@ import { num } from "@web/lib/format.ts";
 import { customerTo } from "../customers/words.ts";
 import { RunButton } from "../shell/act.tsx";
 import { issueTo, providerTo, queueTo, runTo, traceTo } from "../jobs/links.ts";
-import { Beats, Block, Button, ButtonLink, Chart, ChartGroup, Checkbox, type Columns, columnsOf, Dialog, Empty, Feed, FeedItem, Field, type Figure, type FigureToCome, Hole, IconButton, Ident, type Kind, Menu, MenuItem, MenuLine, Meter, Read, Segmented, Select, Table, toast, usePlan } from "../kit/index.ts";
+import { Beats, Block, Button, ButtonLink, Chart, ChartGroup, Checkbox, type Columns, columnsOf, Dialog, Empty, Feed, FeedItem, Field, type Figure, type FigureToCome, Hole, IconButton, Ident, type Kind, Menu, MenuItem, MenuLine, Meter, Read, Segmented, Select, Table, usePlan } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { Go, useGo } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 import css from "./alerts.module.css";
 import { dayOf, hourOf, lasts, shown, topOf } from "./words.ts";
 
@@ -21,7 +22,7 @@ export function useIncidentActs({ id, alert }: Pick<IncidentPage, "id" | "alert"
   const quiet = useAct(quietAlertFn);
   const judge = useAct(judgeAlertFn);
   const me = useShellData().data?.me.name;
-  const told = { onError: (error: Error) => toast(errorText(error)) };
+  const told = { onError: refused };
   return {
     me, working: work.isPending,
     give: (owner: string | null) => work.mutate({ id, owner }, told),

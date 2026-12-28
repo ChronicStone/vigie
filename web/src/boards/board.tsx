@@ -5,16 +5,17 @@ import type { Doc } from "../../../server/boards/steps.ts";
 import { deleteDashboardFn } from "@web/fns/admin.ts";
 import { boardFn, dropDraftFn, saveBoardFn, useVersionFn } from "@web/fns/boards.ts";
 import { markersFn } from "@web/fns/sending.ts";
-import { errorStatus, errorText, useAct, useFn } from "@web/lib/api.ts";
+import { errorStatus, useAct, useFn } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import { projects } from "@web/lib/project.ts";
 import { useScope, useSetScope, type RootSearch } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Button, ButtonLink, ChartGroup, Confirm, Empty, MenuItem, type ChartEvent, toast, usePlan } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, ChartGroup, Confirm, Empty, MenuItem, type ChartEvent, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { OneShade } from "../question/inks.tsx";
 import { ShareButton } from "../sharing/share.tsx";
 import { BarMenu, BarTools, PageName } from "../shell/bar.tsx";
+import { refused } from "../shell/refused.ts";
 import { CopyToEdit, download } from "./elsewhere.tsx";
 import { FIRST, type Plan, planOf, Reading, ToCome } from "./sheet.tsx";
 
@@ -113,7 +114,7 @@ function Tools({ id, page: { mine, version, isEmpty }, board, onEdit, onVersions
 /** What can be done with a version that is looked at. */
 function Back({ board: { id, mine, version: now }, version, onLeave }: { board: Kept; version: number; onLeave: () => void }) {
   const back = useAct(useVersionFn);
-  const use = () => back.mutate({ id, version }, { onSuccess: onLeave, onError: (error) => toast(errorText(error)) });
+  const use = () => back.mutate({ id, version }, { onSuccess: onLeave, onError: refused });
   return (
     <BarTools alone>
       <Button onClick={onLeave}>Leave</Button>
@@ -129,7 +130,7 @@ function More({ board: { id, title, board, period, mine, draft }, onEdit, onVers
   const undraft = useAct(dropDraftFn);
   const go = useGo();
   const close = () => setAsked(null);
-  const failed = { onError: (error: Error) => toast(errorText(error)) };
+  const failed = { onError: refused };
   const copy = () => save.mutate({ title: `${title} copy`, board: JSON.parse(board) as Doc, ...(period && { period }) }, { ...failed, onSuccess: (made) => go(`/dashboards/${made.id}`) });
   return (
     <>

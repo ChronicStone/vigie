@@ -2,7 +2,7 @@ import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPro
 import { nameIn } from "./ident.tsx";
 import { ARRIVE, Coming, Hole, lastTime, Light, onPage } from "./arrive.tsx";
 import { askAll, Awaited, LOST, phaseOf, SLOW, Tell, type Trouble, useMissing, useTellLost } from "./answer.ts";
-import { Button } from "./button.tsx";
+import { Button, IconButton } from "./button.tsx";
 import { type Kind, PixelIcon } from "./pixel.tsx";
 import { Place } from "./place.ts";
 import css from "./states.module.css";
@@ -118,10 +118,10 @@ export function StateBand({ tone, kind, detail, action, children }: { tone?: "ba
 }
 
 /** The header of a block that has nothing to show. `title`: its own name, which stays when it is this one alone that did not come. */
-export function InTrouble({ of: { away, says, working, retry }, title }: { of: Trouble; title?: ReactNode }) {
+export function InTrouble({ of: { away, says, working, retry, close }, title }: { of: Trouble; title?: ReactNode }) {
   const [said, more] = halvesOf(says);
-  const alone = !away && title;
-  return <StateBand tone="bad" detail={alone ? (said ?? "did not load") : more} action={<Button icon="retry" working={working} onClick={retry}>Try again</Button>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
+  const alone = !away && !close && title;
+  return <StateBand tone="bad" detail={alone ? (said ?? "did not load") : more} action={<>{retry && <Button icon="retry" working={working} onClick={retry}>Try again</Button>}{close && <IconButton kind="quiet" icon="close" label="Close" onClick={close} />}</>}>{alone ? title : (said ?? (away ? "Vigie does not answer" : "This did not load"))}</StateBand>;
 }
 
 /** Nothing to show, and that is fine. The words say what is absent: "No run failed". The action is the way to have some, if there is one. `behind`: the page to come, in its own pieces, each with `waiting`. It stands still under what is said. */
