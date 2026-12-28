@@ -1,5 +1,5 @@
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { lazy, type ReactNode, Suspense, use, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, use, useEffect, useLayoutEffect, useState } from "react";
 import type { Part } from "@server/api/last.ts";
 import { lastOfFn } from "@web/fns/last.ts";
 import { askAgain, useFn } from "@web/lib/api.ts";
@@ -8,8 +8,6 @@ import { Go, useStep } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { notConnected, useScope } from "@web/lib/scope.ts";
 import { Button, ButtonLink, CopyLine, Empty, EmptyToCome, type Kind, Place } from "../kit/index.ts";
-
-const FirstDay = lazy(() => import("./first-day.tsx"));
 
 const [HALF, DAY] = [30 * 60_000, 86_400_000];
 export const since = (at: number, now = Date.now()) => (now - at > DAY && now - at < 6 * DAY ? `${say.weekday(at)} ${say.clock(at)}` : say.at(at, "full", now));
@@ -68,8 +66,7 @@ export function Nothing({ one, part, entity, kind, code, calm, waiting = null, p
   if (calm && last) return <Empty {...said} note={`Nothing came since ${since(last)}`}>{calm}</Empty>;
   if (isHere) return above(<Empty {...said}>{`${none} in this period`}</Empty>);
   if (last) return above(<Empty {...said} note={`Last one ${since(last)}`} action={<Button onClick={() => step({ range: undefined, from: last - HALF, to: last + HALF })}>{`Go to ${since(last)}`}</Button>}>{`${none} in this period`}</Empty>);
-  // Nothing at all comes from here: what is missing is the app, not its first visit or its first line.
-  if (!sends && isPage) return <Suspense fallback={null}><FirstDay of={env} /></Suspense>;
+  // Nothing at all comes from here: what is missing is the app, not its first visit or its first line. The pages that read what comes are not even drawn then: `isSilent`.
   if (!sends) return <Empty {...said} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{notConnected("app", env)}</Empty>;
   return <Empty {...said} action={code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} yet`}</Empty>;
 }

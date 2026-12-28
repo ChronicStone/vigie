@@ -181,7 +181,7 @@ export function BarTabs({ children }: { children: ReactNode }) {
   return tabs && isHere ? createPortal(children, tabs) : null;
 }
 
-export function TopBar({ services: all, setTools, onMenu }: { services: readonly string[]; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
+export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { services: readonly string[]; /** Nothing ever came: there is no period to choose, nor anything to follow. */ isFirstDay?: boolean; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
   const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
@@ -211,7 +211,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
   const hasLink = useHasLink();
   const page = useMatches({ select: (matches) => matches.at(-1)?.staticData });
   const at = whereIs(path);
-  const tools = page?.tools ?? NONE;
+  const tools = (isFirstDay ? undefined : page?.tools) ?? NONE;
   const tabs = at && !at.one && at.place.views ? at.place : null;
   useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
   const { env, custom, from, to, services: chosen } = useScope();
