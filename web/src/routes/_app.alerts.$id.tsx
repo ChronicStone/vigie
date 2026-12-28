@@ -21,6 +21,7 @@ import { Answer, Button, ButtonLink, CopyButton, usePlan } from "../kit/index.ts
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarLeave, BarSpare, BarTools, PageName } from "../shell/bar.tsx";
 import { Go } from "../shell/go.tsx";
+import { OrGone } from "../shell/gone.tsx";
 import { Team } from "../shell/team.tsx";
 import { refused } from "../shell/refused.ts";
 
@@ -32,7 +33,7 @@ function OneAlert() {
   const asked = useFn(alertPageFn, { id }, { refetchInterval: CHECKED });
   const { unread } = usePlan("an alert read", asked.data && { unread: asked.data.error === null || asked.data.silent !== null ? null : asked.data.unchecked ? "never" as const : "later" as const }, { unread: null });
   const waiting = <><CellsWait />{unread && <Unread isKnownLater={unread === "later"} />}<AlertBody rule={undefined} change={nothing} trial={NOT_YET} name="" metrics={undefined} tells={{ ones: undefined, names: [] }} setQuiet={nothing} /></>;
-  return <Answer of={asked} waiting={waiting}>{(alert) => <Alert key={alert.id} alert={alert} />}</Answer>;
+  return <OrGone error={asked.error} name={id} to="/alerts" all="All alerts"><Answer of={asked} waiting={waiting}>{(alert) => <Alert key={alert.id} alert={alert} />}</Answer></OrGone>;
 }
 
 function Alert({ alert }: { alert: AlertPage }) {

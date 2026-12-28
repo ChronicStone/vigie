@@ -10,6 +10,7 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { PageName } from "@web/shell/bar.tsx";
+import { OrGone } from "@web/shell/gone.tsx";
 import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, useStepFacts } from "../flows/road.tsx";
 import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
@@ -139,7 +140,7 @@ function Facts({ at, id, label, events = [], rest, waiting }: { events?: readonl
     </Block>
   );
 }
-type Way = { of: string; id: string; up: { label: string; to: string }; picked?: string; onPick: (step: string) => void };
+type Way = { of: string; id: string; up: { label: string; to: string; /** The button that goes there, when this one does not exist: "All orders". */ all: string }; picked?: string; onPick: (step: string) => void };
 /**
  * The page of one of your things, asked for by what it is or by the flow it goes through. It is always read up to now, whatever period was chosen
  * on the page before: nothing here says a period, so its last steps would be missing without a word. `upOf`: the list it is one of, once it is known.
@@ -152,10 +153,10 @@ export function ThingAt({ asks, upOf, ...way }: Way & { asks: Extra<typeof thing
   const page = (file?: File) => <ThingFile {...way} up={up} file={file} />;
   const name = asked.data?.thing?.name ?? asked.data?.road?.name;
   return (
-    <>
+    <OrGone error={asked.error} name={way.id} up={way.up} to={way.up.to} all={way.up.all}>
       <PageName up={up}>{name === undefined ? way.id : shortOf(shortOf(name, up.label), spoken(way.of))}</PageName>
       <Answer of={asked} waiting={page()}>{page}</Answer>
-    </>
+    </OrGone>
   );
 }
 /** The app could not say what it is just now: the page asks again until it can. */

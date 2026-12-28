@@ -16,6 +16,7 @@ import { Answer, Block, ButtonLink, Code, copyText, Figures, type FigureToCome, 
 import { useNarrow } from "../kit/media.ts";
 import { Screen } from "../kit/slot.tsx";
 import { PageName } from "../shell/bar.tsx";
+import { OrGone } from "../shell/gone.tsx";
 import { Team } from "../shell/team.tsx";
 
 export const Route = createFileRoute("/_app/jobs/runs/$id")({ validateSearch: z.object({ /** The trace of one of its tries, for a job whose runs all have the same id. Without it, the last run. */ run: z.string().optional().catch(undefined), /** The trace of the try whose steps are shown. */ try: z.string().optional().catch(undefined) }), staticData: { tools: ["live"] }, component: RunPage });
@@ -51,7 +52,7 @@ function RunPage() {
   const { at: { run: which } } = useAddress(Route);
   const asked = useRun(id, which);
   const file = (run?: RunFile) => <File key={id} id={id} run={run} />;
-  return <Answer of={asked} waiting={file()}>{file}</Answer>;
+  return <OrGone error={asked.error} name={id} to="/jobs/runs" all="All runs"><Answer of={asked} waiting={file()}>{file}</Answer></OrGone>;
 }
 
 /** A run, waiting or there: the same blocks at the same places. */

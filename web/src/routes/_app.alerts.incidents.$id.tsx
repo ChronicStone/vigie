@@ -9,6 +9,7 @@ import { dayOf, hourOf } from "../alerts/words.ts";
 import { Answer, Avatar, Button, Figures, Hole, ObjectHeader, Sheet, Split, Tag } from "../kit/index.ts";
 import { Team } from "../shell/team.tsx";
 import { PageName } from "../shell/bar.tsx";
+import { OrGone } from "../shell/gone.tsx";
 
 export const Route = createFileRoute("/_app/alerts/incidents/$id")({ staticData: { tools: [] }, component: OneIncident });
 
@@ -16,10 +17,10 @@ function OneIncident() {
   const { id } = Route.useParams();
   const asked = useFn(incidentPageFn, { id: Number(id) }, { refetchInterval: CHECKED });
   return (
-    <>
+    <OrGone error={asked.error} name="Incident" to="/alerts/incidents" all="All incidents">
       <PageName up={{ label: "Incidents", to: "/alerts/incidents" }}>{asked.data?.name ?? "Incident"}</PageName>
       <Answer of={asked} waiting={<Waiting />}>{(incident) => <Incident key={incident.id} incident={incident} />}</Answer>
-    </>
+    </OrGone>
   );
 }
 

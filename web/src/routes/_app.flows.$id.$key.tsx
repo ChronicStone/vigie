@@ -10,5 +10,5 @@ export const Route = createFileRoute("/_app/flows/$id/$key")({ validateSearch: z
 function OneRoute() {
   const { id, key } = Route.useParams();
   const { at, step } = useAddress(Route);
-  return <ThingAt key={key} asks={{ process: id, key }} of={id} id={key} up={{ label: "Flows", ...toOf({ is: "flow", id }) }} upOf={({ road }) => road?.process.title} picked={at.step} onPick={(kind) => step({ step: kind })} />;
+  return <ThingAt key={key} asks={{ process: id, key }} of={id} id={key} up={{ label: "Flows", all: "Open flow", ...toOf({ is: "flow", id }) }} upOf={({ road }) => road?.process.title} picked={at.step} onPick={(kind) => step({ step: kind })} />;
 }
