@@ -17,6 +17,9 @@
 .code[data-numbered] .line { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding-left: 0; }
 /* Past line 999 a number still stands clear of the edge. */
 .code[data-numbered="far"] .line { grid-template-columns: 56px minmax(0, 1fr); }
+/* It is what its block is for: its lines have air. */
+[data-fills] > .code[data-numbered] { line-height: calc(var(--k-lead) + 4px); }
+[data-fills] > .code[data-numbered] .line { grid-template-columns: 56px minmax(0, 1fr); }
 .number { padding-right: 16px; color: var(--k-muted); text-align: right; user-select: none; }
 .line[data-hit] { background: var(--k-bad-ground); }
 .line[data-hit] .number { color: var(--k-bad-ink); }
