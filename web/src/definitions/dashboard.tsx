@@ -13,7 +13,7 @@ import { orderOf, piecesOf, spoken, type Piece } from "./order.ts";
 import Own from "./own.tsx";
 
 /** A dashboard written in the project's definitions. The code is where it changes, so nothing here edits it. */
-export function CodeDashboard({ id, waiting }: { id: string; /** Stands while its period is set. */ waiting: ReactNode }) {
+export default function CodeDashboard({ id, waiting }: { id: string; /** Stands while its period is set. */ waiting: ReactNode }) {
   const { layouts } = useLayouts();
   const search = useSearch({ strict: false }) as RootSearch;
   const set = useSetScope();
