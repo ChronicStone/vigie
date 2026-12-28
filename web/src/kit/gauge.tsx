@@ -49,10 +49,11 @@ export function Filled({ figure, label, aside, under, part, tone, bad, tall }: {
   );
 }
 
-export interface Counted { id: string; name: string; /** It is written in code: a field, a route, a file. */ code?: boolean; /** What it is, quiet. */ kind?: string; /** How many. */ n?: string; /** Of the longest of them, from 0 to 1. */ part?: number; open?: ReactElement | (() => void) }
+export interface Counted { id: string; name: string; /** It is written in code: a field, a route, a file. */ code?: boolean; /** What it is, quiet. */ kind?: string; /** What it is, is wrong. */ bad?: boolean; /** How many. */ n?: string; /** Of the longest of them, from 0 to 1. */ part?: number; open?: ReactElement | (() => void) }
 const press = (open: NonNullable<Counted["open"]>) => (typeof open === "function" ? <button type="button" onClick={open} /> : open);
-function Name({ open, code, children }: { open: Counted["open"]; code?: boolean; children: string }) {
-  return useRender({ render: open ? press(open) : <span />, props: { className: css.name, "data-code": code || undefined, title: children, children: code ? children : nameIn(children) } });
+function Name({ open, code, isFile, children }: { open: Counted["open"]; code?: boolean; /** Its folder comes first, quiet. */ isFile?: boolean; children: string }) {
+  const at = isFile ? children.lastIndexOf("/") + 1 : 0;
+  return useRender({ render: open ? press(open) : <span />, props: { className: css.name, "data-code": code || undefined, title: children, children: code ? <>{at > 0 && <i>{children.slice(0, at)}</i>}{children.slice(at)}</> : nameIn(children) } });
 }
 
 /** A list of what is counted: its name, what it is, how much against the longest, how many. `gauges`: each has its cells, in a wide block. `fine`: only a name and what it holds, close to one another. */
@@ -65,7 +66,7 @@ export function Counts({ label, rows, gauges, fine }: { label: string; /** Undef
     <ul ref={list} data-piece="counts" className={css.counts} data-gauges={gauges || undefined} data-fine={fine || undefined} aria-label={label} aria-busy={!rows || undefined}>
       {!rows && <Light rank={1} />}
       {!rows && Array.from({ length: Math.max(1, lastTime<number>(`counts ${label}`) ?? 3) }, (_, i) => row(String(i), <><span className={css.name}><Hole w={96 + ((i * 47) % 83)} /></span><span className={css.kind}><Hole w={52} /></span>{gauges && <Gauge />}{!fine && <b><Hole w={36} /></b>}</>, true))}
-      {rows?.map(({ id, name, code, kind, n, part, open }) => row(id, <><Name open={open} code={code}>{name}</Name><span className={css.kind}>{kind && nameIn(kind)}</span>{gauges && <Gauge part={part} />}{n !== undefined && <b data-none={n === "0" || undefined}>{n}</b>}</>))}
+      {rows?.map(({ id, name, code, kind, bad, n, part, open }) => row(id, <><Name open={open} code={code} isFile={fine}>{name}</Name><span className={css.kind} data-bad={bad || undefined}>{kind && nameIn(kind)}</span>{gauges && <Gauge part={part} />}{n !== undefined && <b data-none={n === "0" || undefined}>{n}</b>}</>))}
     </ul>
   );
 }

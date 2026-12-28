@@ -36,19 +36,21 @@
 .counts[data-gauges] > li { grid-template-columns: minmax(0, 254fr) minmax(0, 120fr) minmax(0, 236fr) minmax(72px, 146fr); }
 .counts > li + li { border-top: 1px solid var(--k-hair); }
 .name { min-width: 0; margin: 0; padding: 0 12px 0 0; overflow: hidden; border: 0; outline: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.name > i { color: var(--k-text-2); font-style: normal; }
 .name[data-code] { font-family: var(--k-mono); font-size: var(--k-text-small); }
 button.name, a.name { cursor: pointer; }
 :is(button, a).name::after { content: ""; position: absolute; inset: 0; }
 .name:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .counts > li:has(button.name, a.name):hover { background: var(--k-hover); } }
 .kind { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.kind[data-bad] { color: var(--k-bad-ink); }
 .counts b { justify-self: end; color: var(--k-lit); font-weight: var(--k-weight-name); }
 .counts b[data-none] { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 
 .counts[data-fine] { align-content: center; padding: 20px 0; }
-.counts[data-fine] > li { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; height: 30px; border: 0; }
+.counts[data-fine] > li { grid-template-columns: fit-content(70%) minmax(0, 1fr); gap: 12px; height: 30px; border: 0; }
 .counts[data-fine] .name { font-weight: var(--k-weight-plain); }
-.counts[data-fine] .kind { font-size: var(--k-text-small); }
+.counts[data-fine] .kind { font-size: var(--k-text-small); text-align: end; }
 
 /* What it is goes under its name, and its cells under how many. */
 @media (max-width: 860px) {

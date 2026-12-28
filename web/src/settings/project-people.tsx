@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HerePerson, Known } from "@server/api/project-people.ts";
 import { placePersonFn, projectPeopleFn } from "../fns/people.ts";
-import { Answer, Button, type Column, Confirm, Face, Field, Hole, Nothing, CardPart, Read, Rows, Select } from "../kit/index.ts";
+import { Answer, Block, Button, Confirm, Field, NothingYet, Read, Select, Things } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { whereOf, type Roles } from "./access.ts";
 import { useDo } from "./again.tsx";
@@ -21,21 +21,24 @@ export function PeopleHere() {
   const [opened, setOpened] = useState<string | null>(null);
   const data = asked.data;
   const person = data?.people.find(({ id }) => id === opened);
-  const columns: Column<HerePerson>[] = [
-    { head: "Person", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ name, email }) => <Face name={name} under={email} />, waits: <Face name={undefined} under={<Hole w={152} />} /> },
-    { head: "Role", width: "minmax(0, 0.8fr)", slim: "104px", cell: ({ held, isOff }) => <span className={form.lit}>{isOff ? "Turned off" : held[0]!.role.name}</span> },
-    { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ held }) => placeOf(held[0]!, data!) },
-    { head: "Through", width: "minmax(0, 0.8fr)", slim: false, cell: ({ held }) => through(held[0]!) },
-  ];
-  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => () => setOpened(id)} /> : <Nothing>Nobody can open this project yet</Nothing>);
+  const add = <Button onClick={() => setOpened("new")}>Add a person</Button>;
+  const mayAdd = !data || data.places.length > 0;
+  const page = (all?: Data) => (!all || all.people.length ? (
+    <Things label="People of this project" rows={all?.people} rowId={({ id }) => id} lanes={LANES} thing={({ id, name, email, held, isOff }) => {
+      const role = isOff ? "Turned off" : held[0]!.role.name;
+      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role">{role}</b>], ["Where", placeOf(held[0]!, all!)]], phone: { end: role }, open: () => setOpened(id) };
+    }} />
+  ) : <NothingYet icon="people" action={mayAdd && add}>Nobody can open this project yet</NothingYet>);
   return (
-    <CardPart title="People" count={data ? data.people.length : <Hole w={8} />} act={(!data || data.places.length > 0) && <Button kind="act" onClick={() => setOpened("new")}>Add a person</Button>}>
+    <Block kind="people" title="People" meta={data?.people.length || undefined} actions={mayAdd && data?.people.length !== 0 && add}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
       {data && opened === "new" && <Add data={data} onClose={() => setOpened(null)} />}
       {data && person && <One key={person.id} person={person} data={data} onClose={() => setOpened(null)} />}
-    </CardPart>
+    </Block>
   );
 }
+/** The name, the role, where. */
+const LANES = [290, 130, 220];
 
 const WHOLE = "*";
 type Choice = { place: string; role: string };
