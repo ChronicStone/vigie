@@ -17,6 +17,7 @@ import { shortSql } from "../services/sql.ts";
 import { QueryBeside } from "../services/statement-read.tsx";
 import { onDisk, ran, statementColumns, statementWrong } from "../services/statement.tsx";
 import { TableBeside, tableOf, type TableRow } from "../services/table-read.tsx";
+import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
 
 const ORDERS = ["trouble", "time", "slow"] as const;
@@ -75,7 +76,9 @@ function DatabasePage() {
   const sizes = useFn(tableSizesFn, { env }, { enabled: what === "tables", staleTime: 60_000, refetchInterval: false });
   const tables = useMemo(() => (data && !sizes.isPending ? tablesOf(data.rows, sizes.data ?? []).filter(({ name }) => name.toLowerCase().includes(said)) : undefined), [data, sizes.data, sizes.isPending, said]);
   const sized = usePlan("tables sized", sizes.isPending ? undefined : Boolean(sizes.data), true);
-  const columns = useMemo(() => statementColumns(topOf(data?.rows), narrow, by === "trouble"), [data, narrow, by]);
+  const before = useBefore(statementListFn, {}, { part: "query", isEmpty: !what && data?.rows.length === 0 });
+  const most = topOf(before?.data.rows ?? data?.rows);
+  const columns = useMemo(() => statementColumns(most, narrow, by === "trouble"), [most, narrow, by]);
   const heads = useMemo(() => tableColumns(topOf(tables), sized), [tables, sized]);
   const figures = data && (data.rows.length ? figuresOf(data, [from, to], what === "tables") : []);
   const awaited = usePlan(what ? "database tables" : "database", figures && toCome(figures), FIRST);
@@ -105,7 +108,7 @@ function DatabasePage() {
           {what ? (
             <Table key="tables" {...list} columns={heads} rows={tables} rowId={({ name }) => name} selected={there?.name} onOpen={(name) => show(tableOf(name))} />
           ) : (
-            <Table key={by} {...list} columns={columns} rows={rows} rowId={({ hash }) => hash} selected={here?.hash} onOpen={(hash) => show({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} defaultSort={ORDER[by]} />
+            <Table key={by} {...list} columns={columns} rows={rows} before={before && { rows: before.data.rows, says: before.says, onOpen: (hash) => show({ is: "query", hash }, before.period) }} rowId={({ hash }) => hash} selected={here?.hash} onOpen={(hash) => show({ is: "query", hash })} isBad={({ fault }) => statementWrong(fault)} defaultSort={ORDER[by]} />
           )}
         </Block>
       </Split>

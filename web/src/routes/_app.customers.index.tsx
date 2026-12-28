@@ -13,6 +13,7 @@ import { CustomerRead } from "../customers/read.tsx";
 import { customerOf } from "../customers/words.ts";
 import { Block, Button, Chip, Empty, IconButton, Menu, MenuCheck, MenuLine, Note, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
+import { useBefore } from "../shell/before.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 import { Nothing, setting } from "../shell/nothing.tsx";
@@ -49,7 +50,9 @@ function CustomersRoute() {
   if (rows?.[0] && !asked.isPlaceholderData && (first?.view !== view || !rows.some(({ id }) => id === first.id))) setFirst({ view, id: rows.slice(0, IN_SIGHT).toSorted((a, b) => Number(b.trouble !== null) - Number(a.trouble !== null) || b.requests - a.requests)[0]!.id });
   const here = rows?.find(({ id }) => id === (at ?? first?.id)) ?? rows?.[0];
   const [from, to] = [data?.from ?? params.from, data?.to ?? params.to];
-  const columns = useMemo(() => columnsFor([from, to], only === "trouble"), [from, to, only]);
+  const before = useBefore(customerListFn, {}, { part: "customer", isEmpty: rows?.length === 0 && !wanted && !only && !tier });
+  const [since, until] = before ? [before.period.from, before.period.to] : [from, to];
+  const columns = useMemo(() => columnsFor([since, until], only === "trouble"), [since, until, only]);
   const all = () => step({ q: undefined, only: undefined, plan: undefined, at: undefined });
   const list = (
     <Block
@@ -71,6 +74,7 @@ function CustomersRoute() {
         label="Customers"
         columns={columns}
         rows={rows}
+        before={before && { rows: before.data.rows, says: before.says, onOpen: (id) => { const one = before.data.rows.find((each) => each.id === id); if (one) open(customerOf(one), before.period); } }}
         rowId={({ id }) => id}
         selected={slim ? undefined : here?.id}
         onSelect={(id) => { const one = rows?.find((each) => each.id === id); if (slim && one) open(customerOf(one)); else set({ at: id }); }}

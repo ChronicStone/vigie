@@ -53,6 +53,9 @@ const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
 
+/** The last rows known, before the period that has none. `says`: "Before 17:13". */
+export interface Before<T> { rows: T[]; says: string; /** Opens one of them, where it was. */ onOpen?: (id: string) => void }
+
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void; /** To the row you are on, when it is out of sight. */ here: () => void }
 
 /** What a list is made of, in order: a row by its index, the name of a group, or the day of the rows that follow. */
@@ -62,13 +65,15 @@ type Item = number | string | { is: "day"; says: string };
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, first = 7, tall = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows: found, before, rowId, selected: chosen = null, onSelect: select, onOpen: enter, isBad: wrong, share, group: groupOf, heads: said, most, first = 7, tall = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks: picking, fresh, onEnd: more, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
   columns: Columns<T>;
   /** Undefined while loading. */
   rows: T[] | undefined;
+  /** When there are none: the last ones known, from `useBefore`. They stand under what is said, in a group of their own, and are only read, or opened where they were. */
+  before?: Before<T>;
   rowId: (row: T) => string;
   selected?: string | null;
   /** The rail shows this row. Left out, the rows are only read, or opened. */
@@ -120,6 +125,12 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   sort?: { column: string; desc: boolean };
   onSort?: (next: { column: string; desc: boolean } | undefined) => void;
 }) {
+  const isEmpty = found?.length === 0;
+  const past = isEmpty && !fit && before?.rows.length ? before : undefined;
+  const rows = past ? past.rows : found;
+  const says = past?.says;
+  const group = useMemo(() => (says === undefined ? groupOf : () => says), [says, groupOf]);
+  const [shownRow, onSelect, onOpen, isBad, picks, onEnd] = past ? ([null, undefined, past.onOpen, undefined, undefined, undefined] as const) : ([chosen, select, enter, wrong, picking, more] as const);
   const base = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const [sorting, setSorting] = useState<SortingState>(defaultSort ? [{ id: defaultSort.column, desc: defaultSort.desc }] : []);
@@ -170,7 +181,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     return drawn;
   }, [all, rows, group, isFolded, dayOf]);
   /** How many are in it, when it is known: what is here may be the first of many. */
-  const countOf = (name: string) => said?.[name]?.count ?? (onEnd || most !== undefined ? undefined : counts[name]);
+  const countOf = (name: string) => said?.[name]?.count ?? (past || onEnd || most !== undefined ? undefined : counts[name]);
   const tints = useMemo(() => isBad !== undefined && (dense || tells(model.map(({ original }) => isBad(original) === true))), [model, isBad, dense]);
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
@@ -244,12 +255,11 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
 
   useArrival(scroller, { waiting: rows === undefined });
   // Nothing found is no shape to wait in, but for a block of a page: it stays as low as it was.
-  useLastTime(onPage(`rows ${label}`), model.length ? Math.min(model.length, 40) : fit && rows ? 0 : undefined);
-  useEffect(() => { if (model.length) keepTime(onPage(`groups ${label}`), opened); }, [label, model.length, opened]);
-  const before = lastTime(onPage(`rows ${label}`)) ?? first;
-  const awaited = Math.max(1, Math.min(most ?? 40, before));
+  useLastTime(onPage(`rows ${label}`), past ? undefined : model.length ? Math.min(model.length, 40) : fit && rows ? 0 : undefined);
+  useEffect(() => { if (model.length && !past) keepTime(onPage(`groups ${label}`), opened); }, [label, model.length, opened, past]);
+  const known = lastTime(onPage(`rows ${label}`)) ?? first;
+  const awaited = Math.max(1, Math.min(most ?? 40, known));
 
-  const isEmpty = rows?.length === 0;
   const heads = table.getHeaderGroups()[0]?.headers ?? [];
   const isUnder = (layout: Layout) => (two && isAcross(layout.phone) ? layout.phone : undefined);
   const widths = heads.filter((head) => !isUnder(layoutOf(head.column))).map((head) => {
@@ -261,11 +271,15 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const tracks = { gridTemplateColumns: widths.join(" ") };
   const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
   const isPicking = picks !== undefined && picks.picked.size > 0;
-  const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
+  const toCome = !rows && (fit && known === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
+  const none = isEmpty && <Place value="block">{typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place>;
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
+    <>
+    {/* A short list is as high as what it says. A long one keeps the height of the page, under it. */}
+    {!fit && none}
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
-        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={isEmpty} style={tracks}>
+        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={fit && isEmpty} style={tracks}>
           {heads.map((head, column) => {
             const sorted = head.column.getIsSorted();
             const { header } = head.column.columnDef;
@@ -298,7 +312,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
             const place = `translateY(${item.start - above}px)`;
             if (typeof one === "string") return (
               <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
-                <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} act={said?.[one]?.act} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
+                <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={past ? "quiet" : said?.[one]?.tone} note={said?.[one]?.note} act={said?.[one]?.act} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
             if (typeof one === "object") return <div key={item.key} className={css.day} role="row" style={{ transform: place }}><span role="gridcell">{one.says}</span></div>;
@@ -335,8 +349,9 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           })}
         </div>
       </div>
-      {isEmpty && <div role="row"><span className={css.none} role="gridcell"><Place value="block">{typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span></div>}
+      {fit && none && <div role="row"><span className={css.none} role="gridcell">{none}</span></div>}
     </div>
+    </>
   );
 }
 

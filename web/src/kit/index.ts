@@ -17,6 +17,7 @@ export { Meter, Squares } from "./meter.tsx";
 export { Named } from "./named.tsx";
 export { Pairs } from "./pairs.tsx";
 export { Editor } from "./editor.tsx";
+export type { Before } from "./table.tsx";
 export { EnvironmentSwitch } from "./environment.tsx";
 export { Live } from "./live.tsx";
 export { Field } from "./field.tsx";

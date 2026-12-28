@@ -9,6 +9,7 @@ import { z } from "@web/lib/search.ts";
 import { Amount, Answer, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Split, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarServices } from "../shell/bar.tsx";
+import { useBefore } from "../shell/before.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { failedOf, NAMES, PageShort, saidOf, verdictOf } from "../web/page.tsx";
@@ -55,18 +56,21 @@ function Pages() {
   const [open, setOpen] = useState(false);
   const asked = useScoped(pageListFn, {});
   const { data } = asked;
+  const before = useBefore(pageListFn, {}, { part: "event", isEmpty: data?.rows.length === 0 });
+  const all = before?.data.rows ?? data?.rows;
   const words = text.trim().toLowerCase();
   const rows = useMemo(() => {
     const found = data?.rows.filter(({ id }) => id.toLowerCase().includes(words));
     // No heads on a phone, so nothing else puts them in order.
     return !narrow || by === "trouble" ? found : found?.toSorted((a, b) => (by === "seen" ? b.views - a.views : (b.press ?? -1) - (a.press ?? -1)));
   }, [data, words, narrow, by]);
-  const plan = usePlan<Plan>("pages", data && { isSeveral: data.services > 1, vitals: VITALS.filter((id) => data.rows.some((one) => one[id] !== null)) }, { isSeveral: false, vitals: [...VITALS] });
+  const plan = usePlan<Plan>("pages", data && all && { isSeveral: data.services > 1, vitals: VITALS.filter((id) => all.some((one) => one[id] !== null)) }, { isSeveral: false, vitals: [...VITALS] });
   const said = JSON.stringify(plan);
   const columns = useMemo(() => (narrow ? TWO : columnsFor(JSON.parse(said) as Plan)), [narrow, said]);
   const sites = useMemo(() => data && [...new Set(data.rows.map(({ service }) => service))], [data]);
   const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
   const isSlow = plan.vitals.includes("press");
+  const read = (id: string) => { const found = all?.find((one) => one.id === id); if (found) go("/web/pages/one", { service: found.service, page: found.page, ...before?.period }); };
   return (
     <Split label="This page" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error) ? <Rail row={here} /> : null}>
       <BarServices of={sites} />
@@ -82,14 +86,15 @@ function Pages() {
           label="Pages"
           columns={columns}
           rows={rows}
+          before={before && { rows: before.data.rows, says: before.says, onOpen: read }}
           rowId={(one) => one.id}
           bare={narrow}
           selected={isSheet && !open ? undefined : here?.id}
           onSelect={(id) => { set({ at: id }); setOpen(true); }}
-          onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) go("/web/pages/one", { service: found.service, page: found.page }); }}
+          onOpen={read}
           isBad={(one) => one.fault !== null}
           defaultSort={narrow ? undefined : ORDER[by]}
-          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="browser" action={<ButtonLink render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>No page seen in this period</Empty>}
+          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="browser" action={!before && <ButtonLink render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>No page seen in this period</Empty>}
         />
       </Block>
     </Split>

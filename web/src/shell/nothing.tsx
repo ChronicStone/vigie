@@ -7,7 +7,7 @@ import { clock } from "@web/lib/clock.ts";
 import { Go, useStep } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { notConnected, useScope } from "@web/lib/scope.ts";
-import { Button, ButtonLink, CopyLine, Empty, type Kind, Place } from "../kit/index.ts";
+import { Button, ButtonLink, CopyLine, Empty, EmptyToCome, type Kind, Place } from "../kit/index.ts";
 
 const FirstDay = lazy(() => import("./first-day.tsx"));
 
@@ -60,7 +60,8 @@ export function Nothing({ one, part, entity, kind, code, calm, waiting = null, p
     const chosen = services.split(",");
     return above(<Empty {...said} action={<Button onClick={() => step({ svc: undefined })}>All services</Button>}>{`${none} from ${chosen.length > 1 ? `these ${chosen.length} services` : chosen[0]}`}</Empty>);
   }
-  if (asked.isPending || asksAgain) return waiting;
+  // In a list its line is there at once, and what it says comes.
+  if (asked.isPending || asksAgain) return waiting ?? (isPage ? null : <EmptyToCome />);
   if (!asked.data) return above(<Empty {...said}>{`${none} in this period`}</Empty>);
   const { sends } = asked.data;
   if (calm && last >= from) return <Empty {...said}>{calm}</Empty>;

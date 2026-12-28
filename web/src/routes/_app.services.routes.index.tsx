@@ -8,6 +8,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import { at as when, count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
+import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { Amount, Answer, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Meter, Name, State, Table, Tabs, ThingMenu, TimeLanes, Unmatched, type Columns } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
@@ -49,7 +50,9 @@ function RoutesPage() {
   const asked = useScoped(routeListFn, {});
   const { data } = asked;
   const rows = useMemo(() => data?.rows.filter(({ id }) => id.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
-  const columns = useMemo(() => columnsFor(data?.rows ?? [], by, narrow), [data, by, narrow]);
+  const before = useBefore(routeListFn, {}, { part: "request", isEmpty: data?.rows.length === 0 });
+  const all = before?.data.rows ?? data?.rows;
+  const columns = useMemo(() => columnsFor(all ?? [], by, narrow), [all, by, narrow]);
   // The first of the list is read, and each tab has an order of its own.
   const first = by === "slow" || by === "busy" ? rows?.reduce<RouteRow | undefined>((most, one) => (!most || one[RANKS[by]] > most[RANKS[by]] ? one : most), undefined) : rows?.[0];
   const here = rows?.find(({ id }) => id === at) ?? first;
@@ -60,7 +63,7 @@ function RoutesPage() {
     actions: <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />,
   };
   if (by === "refused" || by === "unknown") return <Block {...list}><Away which={by} q={q} /></Block>;
-  const read = (id: string) => { const found = rows?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, search); } };
+  const read = (id: string) => { const found = all?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, { ...search, ...before?.period }); } };
   return (
     <>
       <Block {...list}>
@@ -71,6 +74,7 @@ function RoutesPage() {
           tall
           columns={columns}
           rows={rows}
+          before={before && { rows: before.data.rows, says: before.says, onOpen: read }}
           rowId={(one) => one.id}
           selected={slim ? undefined : here?.id}
           onSelect={slim ? undefined : (id) => set({ at: id })}

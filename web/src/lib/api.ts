@@ -10,10 +10,12 @@ export const queryClient = new QueryClient({
 export const errorStatus = (error: unknown) => Number((error instanceof Error ? error.message : "").match(/^(\d{3})\|/)?.[1] ?? 500);
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^\d{3}\|/, "");
 
-type AnyFn = (options: any) => Promise<any>;
+export type AnyFn = (options: any) => Promise<any>;
 type Input<F extends AnyFn> = NonNullable<Parameters<F>[0]> extends { data: infer D } ? D : undefined;
 type Output<F extends AnyFn> = Awaited<ReturnType<F>>;
 type Scope = { env: string; from: number; to: number; services?: string };
+/** What a question asks besides the period, the environment and the services. */
+export type Extra<F extends AnyFn> = Omit<Input<F>, keyof Scope>;
 type Options<F extends AnyFn> = Partial<Omit<UseQueryOptions<Output<F>, Error>, "queryKey" | "queryFn">> & { /** What else of the question may change while its last answer stays, because the page says of which it is. */ moves?: readonly string[] };
 
 export const keyOf = (fn: AnyFn) => (fn as AnyFn & { url?: string }).url ?? fn.name;
@@ -57,7 +59,7 @@ export function useFn<F extends AnyFn>(fn: F, data: Input<F>, { moves, ...option
 }
 
 /** The same, under the global time, environment and service scope. */
-export function useScoped<F extends AnyFn>(fn: F, extra: Omit<Input<F>, keyof Scope>, options: Options<F> = {}) {
+export function useScoped<F extends AnyFn>(fn: F, extra: Extra<F>, options: Options<F> = {}) {
   const scope = useScope();
   return useFn(fn, { ...scope.params, ...extra } as Input<F>, options);
 }

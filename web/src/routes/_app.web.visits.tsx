@@ -10,6 +10,7 @@ import { z } from "@web/lib/search.ts";
 import { Bar, Block, None, Split, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { BarServices, BarTools } from "../shell/bar.tsx";
+import { useBefore } from "../shell/before.ts";
 import { Find } from "../shell/find.tsx";
 import { Facts, NoVisit } from "../web/around.tsx";
 import { only as facts } from "../web/search.ts";
@@ -54,8 +55,10 @@ function Visits() {
   const { end, isSeveral, isEmpty } = usePlan("visits", first && { end: first.end, isSeveral: first.sites.length > 1, isEmpty: first.counts.all === 0 }, { end: "", isSeveral: false, isEmpty: false });
   const isError = which === "error";
   const isRead = first !== undefined;
-  const now = params.to;
-  const whole = useMemo(() => wholeOf(first?.rows ?? [], now), [first, now]);
+  const before = useBefore(visitListFn, {}, { part: "event", isEmpty: first?.counts.all === 0 && !q && !which && !only });
+  const now = before?.period.to ?? params.to;
+  const read = before?.data ?? first;
+  const whole = useMemo(() => wholeOf(read?.rows ?? [], now), [read, now]);
   const columns = useMemo(() => columnsFor({ end, isError, isSeveral, whole, now }), [end, isSeveral, isError, whole, now]);
   // Nothing chosen: the last that met an error is read, or else of those in sight the one that saw most. It stays when others come.
   const view = JSON.stringify([q, which, only]);
@@ -82,6 +85,7 @@ function Visits() {
           label="Visits"
           columns={columns}
           rows={rows}
+          before={before && { rows: before.data.rows, says: before.says }}
           rowId={(one) => one.id}
           bare
           pair="drawn"
