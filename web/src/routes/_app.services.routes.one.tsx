@@ -52,7 +52,9 @@ function OneRoute() {
   const of = routeOf({ method, route });
   const file = (page?: RoutePage, known?: RoutePage) => {
     // With nothing in the period, what stands is what is known of it.
-    const plan = known && !page ? planOf(known, [from, to], within) : kept;
+    const isStill = known !== undefined && !page;
+    const plan = isStill ? planOf(known, [from, to], within) : kept;
+    const listed = isStill ? "calls" : about;
     const waits = !known;
     const fault = page?.fault ?? null;
     const release = page && releaseOf(page);
@@ -73,18 +75,18 @@ function OneRoute() {
           </Parts>
           <Parts span={4}>
             {(page || waits) && <Culprit route={page} story={plan.story} />}
-            <Block kind="clock" title={TITLE[about]} actions={<ButtonLink render={<Go to="/traces" search={{ q: route }} />}>All</ButtonLink>}><Calls route={page} about={about} plan={plan} /></Block>
+            <Block kind="clock" title={TITLE[listed]} meta={isStill ? "30 days" : undefined} actions={<ButtonLink render={<Go to="/traces" search={{ q: route }} />}>All</ButtonLink>}><Calls route={isStill ? known : page} about={listed} plan={plan} /></Block>
             <Brought of={release} waiting={waits ? plan.release : []} />
           </Parts>
         </Sheet>
         <Sheet>
-          <Parts span={8}>
+          <Parts span={isStill ? 12 : 8}>
             <WrittenAt route={known} story={plan.story} />
-            <Block kind="chart" title="Time by part"><ByPart route={page} within={within} waits={plan.waits} /></Block>
+            {!isStill && <Block kind="chart" title="Time by part"><ByPart route={page} within={within} waits={plan.waits} /></Block>}
             {/* A phone has room for no more of them than the list over it says, unless they say something of themselves. */}
-            {(!narrow || plan.says) && <Block kind="traces" title="Request by request"><EachCall route={page} about={about} plan={plan} /></Block>}
+            {!isStill && (!narrow || plan.says) && <Block kind="traces" title="Request by request"><EachCall route={page} about={about} plan={plan} /></Block>}
           </Parts>
-          <Parts span={4}><Around route={page} plan={plan} /></Parts>
+          {!isStill && <Parts span={4}><Around route={page} plan={plan} /></Parts>}
         </Sheet>
       </ChartGroup>
     );

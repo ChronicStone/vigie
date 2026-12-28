@@ -55,7 +55,7 @@ function OneStatement() {
         <Sheet fills>
           <Parts span={8}>
             <Plot one={one} about={about} plan={plan} period={[from, to]} />
-            <Runs one={one} about={about} rows={plan.rows} />
+            {known && !one ? <Runs one={known} about="share" rows={plan.rows} over="30 days" /> : <Runs one={one} about={about} rows={plan.rows} />}
           </Parts>
           <Parts span={4}>
             <Sql key={hash} one={known} plan={plan.around} />
@@ -122,13 +122,13 @@ const runsOf = (rows: boolean, narrow: boolean): Columns<StatementRun> => [
   run.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => <strong><Amount>{ran(cell.getValue())}</Amount></strong>, meta: { width: "104px", phone: "88px", align: "end" } }),
 ];
 /** One line for each request, by the call of it that comes first in the list. */
-function Runs({ one, about, rows }: { one: StatementPage | undefined; about: About; rows: boolean }) {
+function Runs({ one, about, rows, over }: { one: StatementPage | undefined; about: About; rows: boolean; /** How far back they were looked for, when the period has none. */ over?: string }) {
   const open = useOpen();
   const narrow = useNarrow();
   const [isWhole, setWhole] = useState(false);
   const list = one?.listed === RUNS[about] ? one.list : undefined;
   return (
-    <Block kind="clock" title={TITLE[about]} actions={(one?.list.length ?? 0) > MOST && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Show less" : "Show all"}</Button>}>
+    <Block kind="clock" title={TITLE[about]} meta={over} actions={(one?.list.length ?? 0) > MOST && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Show less" : "Show all"}</Button>}>
       <Table label={TITLE[about]} fit tall first={MOST} most={isWhole ? undefined : MOST} columns={runsOf(rows, narrow)} rows={list} rowId={({ trace, at, took }) => `${trace} ${at} ${took}`} onOpen={(id) => open({ is: "trace", id: id.split(" ")[0]! })} empty={<Empty>No call</Empty>} />
     </Block>
   );
