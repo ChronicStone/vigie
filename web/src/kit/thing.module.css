@@ -53,6 +53,11 @@
 .all { display: grid; place-items: center; height: var(--k-row-set); border-top: 1px solid var(--k-hair); }
 .thing [data-phone] { display: none; }
 
+.portrait { display: grid; flex: 1; grid-template-rows: 1fr auto auto; gap: 4px; min-height: 219px; box-sizing: border-box; padding: 20px var(--k-edge); overflow-wrap: anywhere; }
+.portrait > i { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 20px; border-radius: var(--k-radius-block); background: var(--k-chip); color: var(--k-lit); font: normal var(--k-weight-name) var(--k-text-figure) / 1 var(--k-sans); }
+.portrait > b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-figure); line-height: var(--k-lead-figure); }
+.portrait > span { color: var(--k-text-2); line-height: var(--k-lead); }
+
 .who { display: flex; align-items: center; gap: 4px; color: var(--k-text-2); font-size: var(--k-text-small); }
 .who > i { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
 .who > span { margin-left: 4px; }

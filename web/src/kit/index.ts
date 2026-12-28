@@ -67,7 +67,8 @@ export { Answer, Empty, EmptyToCome, Failed, Idle, InTrouble, None, Note, QuietB
 export { type Stage, Stages } from "./stages.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";
-export { AtFoot, Endings, HeldBy, type Lane, LifeCells, NothingYet, RightCells, type RightLine, RightLines, Setting, Thing, Things, type ThingProps, Tiles, Who } from "./thing.tsx";
+export { ThemeChoice } from "./theme-choice.tsx";
+export { AtFoot, Endings, HeldBy, type Lane, LifeCells, NothingYet, Portrait, RightCells, type RightLine, RightLines, Setting, Thing, Things, type ThingProps, Tiles, Who } from "./thing.tsx";
 export { DeedMenu, ThingMenu } from "./things.tsx";
 export { Ticker } from "./ticker.tsx";
 export { Narrow, Narrowed, Ticks, type Tick } from "./ticks.tsx";

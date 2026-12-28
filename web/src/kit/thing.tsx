@@ -76,24 +76,31 @@ function Pressed({ open, name }: { open: ThingProps["open"]; name: string }) {
 const PAGE = 50;
 
 /** Things of one kind, their facts one under the other. `lanes`: the room of the name, then of each fact, in px of a block at its full width; they keep these shares when it is narrower. */
-export function Things<T>({ label, rows, rowId, lanes, height, icon, main, large, thing }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** Each is what the block is there for: larger. */ main?: boolean; /** They are few: a little larger. */ large?: boolean; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
+export function Things<T>({ label, rows, rowId, lanes, height, icon, main, large, most = PAGE, thing }: { /** Beside other blocks of its height: how many are shown before "Show all". */ most?: number; label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** Each is what the block is there for: larger. */ main?: boolean; /** They are few: a little larger. */ large?: boolean; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
   const list = useRef<HTMLDivElement>(null);
   const [whole, setWhole] = useState(false);
   useArrival(list, { waiting: !rows });
-  useLastTime(`rows ${label}`, rows && Math.min(rows.length, PAGE));
+  useLastTime(`rows ${label}`, rows && Math.min(rows.length, most + 1));
+  const last = Math.max(1, lastTime(`rows ${label}`) ?? 3);
   const style = { "--lanes": lanes?.map((wide) => `minmax(0, ${wide}fr)`).join(" "), "--tall": height && `${height}px` } as CSSProperties;
   const waiting = { icon, main, large, end: main && <Hole w={74} as="control" />, who: icon ? undefined : "", lanes: lanes?.slice(1).map((_, i): Lane => [String(i), <Hole key={i} w="56%" />]) };
   return (
     <div ref={list} role="list" aria-label={label} aria-busy={!rows || undefined} className={css.things} style={style}>
       {!rows && <Light rank={1} />}
-      {!rows && Array.from({ length: Math.max(1, lastTime(`rows ${label}`) ?? 3) }, (_, i) => <Thing key={i} {...waiting} />)}
-      {rows?.slice(0, whole ? undefined : PAGE).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} main={main} large={large} /></Fragment>)}
-      {rows && !whole && rows.length > PAGE && <div className={css.all}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${rows.length.toLocaleString("en-GB")}`}</Button></div>}
+      {!rows && Array.from({ length: Math.min(last, most) }, (_, i) => <Thing key={i} {...waiting} />)}
+      {!rows && last > most && <div className={css.all} aria-hidden="true"><Hole w={96} as="control" /></div>}
+      {rows?.slice(0, whole ? undefined : most).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} main={main} large={large} /></Fragment>)}
+      {rows && !whole && rows.length > most && <div className={css.all}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${rows.length.toLocaleString("en-GB")}`}</Button></div>}
     </div>
   );
 }
 
 const initials = (name: string) => name.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
+
+/** Whose page it is: their two letters, and at the foot of the block their name and what is under it. */
+export function Portrait({ name, under }: { /** Undefined while it waits. */ name: string | undefined; under: ReactNode }) {
+  return <div className={css.portrait}><i aria-hidden="true">{name && initials(name)}</i><b>{name === undefined ? <Hole w={184} /> : nameIn(name)}</b><span>{under}</span></div>;
+}
 
 /** Who has it, who is in it: a tile for each, and how many more. */
 export function Who({ names, most = 5 }: { names: readonly string[]; most?: number }) {
