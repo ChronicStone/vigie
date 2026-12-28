@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { bucketAt, bucketize, highest, touching, untilOver } from "@web/kit/chart/buckets.ts";
 import { compact, moment } from "@web/kit/chart/format.ts";
 import { placeLabels } from "@web/kit/chart/labels.ts";
-import { layOut } from "@web/kit/chart/marks.tsx";
+import { layOut, peakOf } from "@web/kit/chart/marks.tsx";
 import { runs, stepped, under } from "@web/kit/chart/path.ts";
 import { bucketSize, cleanTop, DAY, timeTicks } from "@web/kit/chart/scale.ts";
 
@@ -10,10 +10,11 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const NOON = Date.UTC(2026, 11, 24, 12);
 
-test("bars begin after the numbers of the scale, steps go under them, and the lines go from edge to edge", () => {
-  const drawn = (bars: boolean) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, bars, room: 28, whole: false, events: [], formatTick: String, highest: [12, 12] });
-  expect([drawn(true).x(0), drawn(true).rim]).toEqual([20 + 28 + 8, 0]);
-  expect([drawn(false).x(0), drawn(false).rim]).toEqual([0, 0]);
+test("what is drawn begins after the numbers of the scale and runs to the edge of the block, and most charts begin at one place", () => {
+  const drawn = (room: number, axes = true) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes, names: false, room, whole: false, events: [], formatTick: String, highest: [12, 12] });
+  expect([drawn(28).x(0), drawn(28).x(HOUR)]).toEqual([20 + 32 + 8, 400]);
+  expect([drawn(51).x(0), drawn(51).x(HOUR)]).toEqual([20 + 51 + 8, 400]);
+  expect([drawn(51, false).x(0), drawn(51, false).x(HOUR)]).toEqual([0, 400]);
 });
 
 describe("the top of the axis", () => {
@@ -133,6 +134,17 @@ describe("lines", () => {
     expect(line).toBe("M0 8H10V4H20");
     expect(under(line, 0, 20, 50)).toBe("M0 8H10V4H20L20 50L0 50Z");
     expect(stepped([], 10)).toBe("");
+  });
+});
+
+describe("the highest step", () => {
+  test("is said when it stands out, alone, among those that are seen", () => {
+    expect(peakOf([1, 2, 9, 2, 1], [0, 4])).toEqual({ index: 2, value: 9 });
+    expect(peakOf([20, 2, 9, 2, null], [1, 4])).toEqual({ index: 2, value: 9 });
+  });
+
+  test("is not when all are alike, when two are as high, or when there is nothing", () => {
+    for (const values of [[5, 5, 6, 5], [1, 9, 1, 9, 1], [0, 0, 0], [null, null], []]) expect(peakOf(values, [0, values.length - 1])).toBeNull();
   });
 });
 

@@ -66,7 +66,7 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
   const { totals } = route ?? data;
   switch (id) {
     // The figures go on to now, the drawing to its last whole step.
-    case "requests": return { kind: "count", series: [{ id: "all", label: "All", tone: 1, values: of.all, whole: totals?.requests }, { id: "4xx", label: "4xx", tone: 4, values: of.refused, whole: totals?.refused }, { id: "5xx", label: "5xx", tone: "bad", values: of.failed, whole: totals?.failed }] };
+    case "requests": return { kind: "count", series: [{ id: "all", label: "All", tone: 1, values: of.all, whole: totals?.requests }, { id: "4xx", label: "4xx", tone: 3, values: of.refused, whole: totals?.refused }, { id: "5xx", label: "5xx", tone: "bad", values: of.failed, whole: totals?.failed }] };
     case "failed": return { series: [{ id: "failed", label: "Failed", tone: 1, values: of.share, fill: true }], format: (value) => share(value / 100) };
     // The worst of the steps a mark stands for: the average of several p95 is not one.
     case "took": return { combine: "max", series: [{ id: "p50", label: "p50", tone: 2, values: of.p50, whole: totals?.took?.[0] }, { id: "p95", label: "p95", tone: 1, values: of.p95, fill: true, whole: totals?.took?.[1] }, { id: "p99", label: "p99", tone: 3, aside: true, values: of.p99, whole: totals?.took?.[2] }], format: length };

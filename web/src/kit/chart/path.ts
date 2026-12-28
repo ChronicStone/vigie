@@ -2,7 +2,8 @@
 
 export type Point = readonly [x: number, y: number];
 
-const px = (n: number) => String(Math.round(n * 10) / 10);
+/** Whole pixels: a step is as sharp as the dots under it. */
+const px = Math.round;
 
 /** Cuts a line where data is missing, so a gap stays a gap. */
 export function runs(points: readonly (Point | null)[]) {

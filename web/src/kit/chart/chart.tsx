@@ -10,7 +10,7 @@ import { bucketAt, bucketize, highest, touching, untilOver, type Combine, type V
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { useChartGroup } from "./group.tsx";
-import { courseOf, layOut, Heads, Marks, legendStyle, NUMBER, Numbers, Scale, toneStyle, type Layout, type Size } from "./marks.tsx";
+import { courseOf, layOut, Marks, NUMBER, Scale, toneStyle, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
 
 /** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. bad: what went wrong. Never a colour, always a meaning. */
@@ -148,11 +148,10 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // Orders cannot be cut, dollars can.
   const inOnes = buckets.values.every((values) => values.every((value) => value == null || Number.isInteger(value)));
   const lowest = tens ? Math.min(...buckets.values.flatMap((values) => values.filter((value) => value != null && value > 0) as number[])) : undefined;
-  // Bars begin after the numbers of the scale: their wait keeps as much room as the numbers had the last time.
-  const bars = kind === "bars";
+  // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, bars, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
-  const taken = bars && !waiting && layout ? layout.numbers - layout.edge - 8 : 0;
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
   useEffect(() => { if (taken > NUMBER || (taken && lastTime(numbered))) keepTime(numbered, taken); }, [numbered, taken]);
 
   const figure = useRef<HTMLElement>(null);
@@ -165,7 +164,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const column = useRef<SVGRectElement>(null);
   const picked = useRef<SVGRectElement>(null);
   const edges = useRef<SVGPathElement>(null);
-  const points = useRef<(SVGCircleElement | null)[]>([]);
+  const points = useRef<(SVGRectElement | null)[]>([]);
   const figures = useRef<(HTMLElement | null)[]>([]);
   const tooltip = useRef<HTMLDivElement>(null);
   const paint = useRef(() => {});
@@ -181,7 +180,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       const middle = x(at + length / 2);
       const on = index >= 0;
 
-      show(hair.current, on && !adds, { x1: middle, x2: middle, y1: axes ? plotTop - 4 : 0, y2: base, "data-mine": mine ? "" : null });
+      show(hair.current, on && !adds, { x1: middle, x2: middle, y1: axes ? plotTop : 0, y2: base, "data-mine": mine ? "" : null });
       const edge = Math.max(left, x(at));
       show(column.current, on && adds, { x: edge, y: plotTop, width: Math.max(2, Math.min(right, x(at + length)) - edge), height: base - plotTop, "data-mine": mine ? "" : null });
       const held = drag?.owner === id ? [drag.from, drag.to].toSorted((a, b) => a - b).map(x) : null;
@@ -193,9 +192,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         let point = index;
         if (!on) for (point = last; point > first && values[point] == null; ) point--;
         const value = values[point];
-        const seen = !adds && value != null && (on || axes) && (shown === null || shown === i) && isDrawn(i);
-        const across = x(buckets.origin + (point + (on ? 0.5 : 1)) * length);
-        show(points.current[i], seen, seen ? { cx: Math.min(right - (axes ? 4 : 0), across), cy: y(value), r: on ? 4 : 3.5 } : null);
+        const seen = !adds && value != null && on && (shown === null || shown === i) && isDrawn(i);
+        show(points.current[i], seen, seen ? { x: Math.round(middle) - 4, y: Math.round(y(value)) - 4 } : null);
         const known = values.slice(first, last + 1).filter((one) => one != null);
         const figure = figures.current[i];
         const said = !on && series[i]!.whole !== undefined ? read(series[i]!.whole) : on || combine !== "sum" ? read(value) : known.length ? format(known.reduce((sum, one) => sum + one, 0)) : "No data";
@@ -331,7 +329,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     <div ref={legendRef} inert={waiting} className={css.legend} data-one={series.length === 1 || undefined} onPointerLeave={() => setHovered(null)}>
       {series.map((one, i) =>
         !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
-          <button key={one.id} type="button" style={legendStyle(one.tone, kind)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
+          <button key={one.id} type="button" style={toneStyle(one.tone)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
             {!one.sum && <i />}
             <span><Read>{one.label}</Read></span>
             <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>
@@ -350,19 +348,18 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format }} />
             </svg></div>
-            {axes && <svg className={css.layer} data-over={kind === "line" ? undefined : kind} aria-hidden="true"><Numbers layout={layout} /><Heads layout={layout} /></svg>}
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
               <rect ref={picked} className={css.picked} />
               <path ref={edges} className={css.edges} />
               <line ref={hair} className={css.hair} />
-              {!adds && series.map((one, i) => <circle key={one.id} ref={(node) => void (points.current[i] = node)} className={css.dot} data-comes="last" style={toneStyle(wrong?.some(([, to]) => to >= start + one.values.length * step) ? "bad" : one.tone)} />)}
+              {!adds && series.map((one, i) => <rect key={one.id} ref={(node) => void (points.current[i] = node)} className={css.dot} width={8} height={8} />)}
             </svg>
             <div ref={tooltip} className={css.tip} aria-hidden="true">
               <p><b data-part="time" /><span data-part="event" /></p>
-              {series.toReversed().map((one) => <p key={one.id} style={legendStyle(one.tone, kind)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
+              {series.toReversed().map((one) => <p key={one.id} style={toneStyle(one.tone)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
               {past && <p className={css.faint}>{before!.name}<b data-part="before" /></p>}
             </div>
           </>
@@ -394,7 +391,7 @@ function Pull({ limit: { value, round = (next) => Number(next.toPrecision(2)) },
       onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); onHold(true); }}
       onPointerMove={(event) => { event.stopPropagation(); if (isHeld(event)) set(valueAt(event.clientY - event.currentTarget.parentElement!.getBoundingClientRect().top)); }}
       onPointerUp={(event) => { event.stopPropagation(); onHold(false); }} onPointerCancel={() => onHold(false)}
-    ><i /></button>
+    ><i>{say(value)}</i></button>
   );
 }
 

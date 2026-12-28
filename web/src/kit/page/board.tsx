@@ -46,7 +46,7 @@ export function Board() {
         </Block>
         <Block span={6} kind="queue" title="search.product.index" link={<a href="#queue" />} meta="2 workers"><Measure value={11} label="waiting" aside="12 s" /><StepArea values={steady(1)} max={1.2} /></Block>
         <Block kind="chart" title="Requests" actions={<><ResetZoom /><Toggle on={week} onChange={setWeek}>Last week</Toggle><Segmented label="Period" options={PERIODS} value={hours} onChange={setHours} /></>}>
-          <Chart {...data} title="Requests" kind="count" height={260} names series={[{ id: "all", label: "Answered", tone: 1, values: DATA.requests }, { id: "refused", label: "Refused", tone: 4, values: DATA.refused }, { id: "failed", label: "Failed", tone: "bad", values: DATA.failed }]} before={week ? { name: "Last week", values: DATA.requestsBefore } : undefined} />
+          <Chart {...data} title="Requests" kind="count" height={260} names series={[{ id: "all", label: "Answered", tone: 1, values: DATA.requests }, { id: "refused", label: "Refused", tone: 3, values: DATA.refused }, { id: "failed", label: "Failed", tone: "bad", values: DATA.failed }]} before={week ? { name: "Last week", values: DATA.requestsBefore } : undefined} />
         </Block>
         <Block span={6} kind="service" title="Response time">
           <Chart {...data} title="Response time" combine="max" height={200} format={ms} formatTick={msTick} series={[{ id: "p50", label: "p50", tone: 2, values: DATA.p50 }, { id: "p95", label: "p95", tone: 1, values: DATA.p95, fill: true }, { id: "p99", label: "p99", tone: 3, values: DATA.p99 }]} />

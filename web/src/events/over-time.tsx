@@ -5,7 +5,7 @@ import { useZoom } from "@web/lib/go.tsx";
 import { Block, Chart, ChartGroup } from "../kit/index.ts";
 
 const CHART = { title: "Over the period", kind: "bars", height: 104 } as const;
-const ALL = { id: "all", label: "All", tone: 4 } as const;
+const ALL = { id: "all", label: "All", tone: 1 } as const;
 
 /** How many at each moment, those that were asked for in each bar, and the releases that came. A part pulled out of it becomes the period of the page. */
 export function OverTime({ of, from, to, narrowed, bad }: { of: EventStrip | undefined; from: number; to: number; /** Only some were asked for. */ narrowed: boolean; /** What was asked for is wrong: slow, or failed. */ bad: boolean }) {
