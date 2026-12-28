@@ -1,9 +1,9 @@
 import { AGAINST, type Against } from "./against.ts";
-import { Popover } from "@base-ui/react/popover";
+import { useRender } from "@base-ui/react/use-render";
 import { Fragment, type ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { asField } from "./ident.tsx";
-import { useLayer } from "./kit.tsx";
+import { useWhenAsked } from "./later.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { Cell, Pick, type Choices } from "./pick.tsx";
 import css from "./question.module.css";
@@ -74,17 +74,10 @@ export const Asks = ({ tall, end, children }: { /** As its question. */ end?: Re
 
 /** One more cell of the question, whose answer is not a list: it opens on what sets it, as Rows. "Limit: Over 5%", "For: 5 min". */
 export function QuestionPart({ label, value, layout = "line", isQuiet = false, isMoved, children }: { /** It is not what is kept. */ isMoved?: boolean; label: string; value: ReactNode; /** As its question. */ layout?: QuestionProps["layout"]; /** It is not set. */ isQuiet?: boolean; children: ReactNode }) {
-  const layer = useLayer();
-  const part = (
-    <Popover.Root>
-      <Popover.Trigger render={layout === "line" ? <Cell label={label} value={value} data-moved={isMoved || undefined} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>} />
-      <Popover.Portal container={layer}>
-        <Popover.Positioner className={css.place} align="start" sideOffset={6} collisionPadding={8}>
-          <Popover.Popup className={css.sets} data-keys-stay-here="" aria-label={label}>{children}</Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+  const [parts, press] = useWhenAsked();
+  const opens = layout === "line" ? <Cell label={label} value={value} data-moved={isMoved || undefined} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>;
+  const shown = useRender({ render: opens, props: { "aria-haspopup": "dialog", "aria-expanded": false, ...press }, enabled: !parts });
+  const part = parts ? <parts.Sets label={label} trigger={opens} pressed>{children}</parts.Sets> : shown;
   return layout === "line" ? part : <Row label={label}>{part}</Row>;
 }
 
