@@ -29,7 +29,7 @@ export function sqlWithin(statement: string, letters: number): string {
   if (named) return `${named} … from ${doesOf(statement).table}`;
   const [first = "", ...parts] = whole.split(PART);
   const from = /^(?:select|delete)$/.test(first) ? parts.shift() : undefined;
-  const start = from ? `${first} ${from.replace(/ (?:as )?\w+$/, (alias) => (/^from \S+$/.test(from) ? alias : ""))}` : first.split(" ").slice(0, /^update /.test(first) ? 2 : 3).join(" ");
+  const start = from ? `${first} ${from.replace(/ (?:as )?\w+$/, (alias) => (/^from \S+$/.test(from) ? alias : ""))}` : first.split(" ").slice(0, first.startsWith("update ") ? 2 : 3).join(" ");
   while (parts.length > 1 && SAYS_LITTLE.test(parts.at(-1)!)) parts.pop();
   const last = parts.at(-1)?.replace(/^(?:and|or|left|right|inner|full|cross) /, "").replace(/^(join \S+) .*$/, "$1") ?? "";
   // After the three dots its first word says nothing that is not seen.
@@ -50,3 +50,11 @@ export const titleOfStatement = ({ statement, table }: { statement: string; tabl
   const does = doesOf(statement);
   return `${does.verb || "Query"} ${does.table || table}`.trim();
 };
+
+const FROM: Partial<Record<string, string>> = { SELECT: "select from", INSERT: "insert into", DELETE: "delete from" };
+/** The same as code, for the page of one: "select from price". */
+export function codeOfStatement(one: { statement: string; table: string }) {
+  const does = doesOf(one.statement);
+  const table = does.table || one.table;
+  return does.verb && table ? `${FROM[does.verb] ?? does.verb.toLowerCase()} ${table}` : titleOfStatement(one);
+}

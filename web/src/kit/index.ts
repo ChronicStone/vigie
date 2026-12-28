@@ -66,7 +66,7 @@ export { Tabs } from "./tabs.tsx";
 export type { GroupHead } from "./group.tsx";
 export { columnsOf, Table, type Columns, type TableHandle } from "./table.tsx";
 export { Avatar, State, Tag } from "./tag.tsx";
-export { Amount, Compared } from "./unit.tsx";
+export { Amount, Compared, withUnit } from "./unit.tsx";
 export { Titled } from "./titled.tsx";
 export { Trail, type TrailPart } from "./trail.tsx";
 export { toast } from "./toast.tsx";

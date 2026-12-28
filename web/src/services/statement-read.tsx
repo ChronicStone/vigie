@@ -10,28 +10,12 @@ import { toOf } from "@web/lib/subject.ts";
 import { Among, Amount, Answer, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, CopyButton, Hole, Icon, Ident, Table, usePlan, Within, type Columns } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { titleOfStatement } from "./sql.ts";
-import { queryOf, ran, readable, StatementTag, statementWrong } from "./statement.tsx";
+import { cutOf, queryOf, ran, StatementTag, statementWrong } from "./statement.tsx";
 
 /** As many lines as leave room for its traces. The whole of it is on its page. */
 const MOST_LINES = 11;
 type Plan = { lines: number; isCut: boolean };
 const FIRST: Plan = { lines: 6, isCut: false };
-/** So many letters stand on one line of the block: a longer line goes on under itself, and counts for two. */
-const LETTERS = 50;
-function cutOf(statement: string) {
-  const all = readable(statement).split("\n");
-  const kept: string[] = [];
-  let lines = 0;
-  for (const line of all) {
-    const takes = Math.max(1, Math.ceil(line.length / LETTERS));
-    if (kept.length && lines + takes > MOST_LINES) break;
-    kept.push(line);
-    lines += takes;
-  }
-  const isCut = kept.length < all.length;
-  return { lines: Math.min(lines, MOST_LINES), isCut, text: `${kept.join("\n")}${isCut ? " \u2026" : ""}` };
-}
-
 /** The chosen query, all of it in one block: how long it takes among its own calls, when, what it says, and its slowest calls. */
 export function QueryBeside({ row }: { row: StatementRow | undefined }) {
   const asked = useScoped(statementPageFn, { hash: row?.hash ?? "" }, { enabled: row !== undefined });
@@ -42,7 +26,7 @@ export function QueryBeside({ row }: { row: StatementRow | undefined }) {
 function Read({ row, page }: { row: StatementRow | undefined; page?: StatementPage }) {
   const slim = useSlim();
   const one = page ?? row;
-  const cut = one && cutOf(one.statement);
+  const cut = one && cutOf(one.statement, MOST_LINES);
   const plan = usePlan("query beside", cut && { lines: cut.lines, isCut: cut.isCut }, FIRST);
   const its = one && <Go {...toOf(queryOf(one))} />;
   return (

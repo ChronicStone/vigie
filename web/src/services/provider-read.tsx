@@ -165,10 +165,9 @@ function releaseOf({ change }: ProviderPage): Did | null {
   if (!change || !(change.failing || change.slower)) return null;
   const { before, after } = change;
   return {
-    version: change.version,
+    version: change.version, at: change.at,
     did: [
-      ["Live since", when(change.at)],
-      ...(change.failing ? [["Failed", arrow(share(before.failed / before.calls), share(after.failed / after.calls))] as const] : []),
+      ...(change.failing ? [["Failed", arrow(share(before.failed / before.calls), share(after.failed / after.calls)), true] as const] : []),
       ...(change.slower ? [["p95", arrow(length(before.p95), length(after.p95))] as const] : []),
     ],
   };

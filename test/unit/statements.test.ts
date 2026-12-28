@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { statementFault } from "../../server/api/statements.ts";
-import { shortSql, tidySql, titleOfStatement } from "../../web/src/services/sql.ts";
+import { arrow, was } from "../../web/src/services/plan.ts";
+import { codeOfStatement, shortSql, tidySql, titleOfStatement } from "../../web/src/services/sql.ts";
 
 const quiet = { calls: 400, failed: 0, each: 12, usual: 9, lateCalls: 80, lateFailed: 0, lateUsual: 9, beforeUsual: 9, times: 1, longest: 0, held: 0 };
 
@@ -27,4 +28,22 @@ test("a statement is read without its quotes, and what stands between quotes is 
   expect(shortSql('INSERT INTO "mail" ("order_id", "template") VALUES ($1, $2)')).toBe("insert into mail");
   expect(shortSql('UPDATE "order" SET "status" = $1 WHERE "id" = $2')).toBe("update order set status = $1 where id = $2");
   expect(titleOfStatement({ statement: '\n  SELECT 1 FROM "price"', table: "price" })).toBe("SELECT price");
+});
+
+test("the page of a statement has it for a name, as code", () => {
+  const named = (statement: string, table = "") => codeOfStatement({ statement, table });
+  expect(named('SELECT "amount" FROM "price" WHERE "id" = $1')).toBe("select from price");
+  expect(named('INSERT INTO "mail" ("order_id") VALUES ($1)')).toBe("insert into mail");
+  expect(named('UPDATE "order" SET "status" = $1')).toBe("update order");
+  expect(named('DELETE FROM "cart_line" WHERE "id" = $1')).toBe("delete from cart_line");
+  expect(named("BEGIN")).toBe("BEGIN");
+});
+
+test("a unit that did not change is said once", () => {
+  expect(arrow("1.3 ms", "1.4 ms")).toBe("1.3 → 1.4 ms");
+  expect(arrow("0%", "17.5%")).toBe("0 → 17.5%");
+  expect(arrow("840 ms", "1.2 s")).toBe("840 ms → 1.2 s");
+  expect(arrow("1 min 5 s", "2 min 5 s")).toBe("1 min 5 s → 2 min 5 s");
+  expect(arrow("3", "45")).toBe("3 → 45");
+  expect(was("369 ms", "393 ms")).toBe("was 369");
 });

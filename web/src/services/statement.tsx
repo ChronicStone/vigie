@@ -1,8 +1,9 @@
+import { useState } from "react";
 import type { StatementFault, StatementPage, StatementRow } from "@server/api/statements.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import { count, figure, length, rate, share, size } from "@web/lib/say.ts";
 import type { Subject } from "@web/lib/subject.ts";
-import { Block, Code, columnsOf, CopyButton, Hole, Ident, Meter, Name, sqlLines, Table, Tag, type Columns } from "../kit/index.ts";
+import { Amount, Block, Button, Code, columnsOf, CopyButton, Hole, Ident, Meter, Name, Pairs, sqlLines, Table, Tag, withUnit, type Columns } from "../kit/index.ts";
 import { Lines, linesOf } from "./route.tsx";
 import { shortSql, sqlWithin, tidySql } from "./sql.ts";
 
@@ -32,7 +33,8 @@ function said(fault: StatementFault) {
 }
 /** Slow and stuck are words. Red is for what is broken now. */
 export const statementWrong = (fault: StatementFault | null) => fault?.kind === "failing" || fault?.kind === "queries";
-export const StatementTag = ({ fault }: { fault: StatementFault | null }) => (fault ? <Tag tone={statementWrong(fault) ? "bad" : "quiet"}>{said(fault)}</Tag> : null);
+/** `within`: where there is room, what it repeats in: "31 times in one request". */
+export const StatementTag = ({ fault, within }: { fault: StatementFault | null; within?: "request" | "run" }) => (fault ? <Tag tone={statementWrong(fault) ? "bad" : "quiet"}>{fault.kind === "queries" && within ? `${said(fault)} in one ${within}` : said(fault)}</Tag> : null);
 
 /** How much of a statement its row has room for, on its own and beside a tag. */
 const LETTERS = { row: 47, tagged: 38, phone: 24 };
@@ -48,39 +50,73 @@ export const statementColumns = (top: number, narrow = false, faults = false): C
 ];
 
 /** How long each block about a statement is: what a wait draws. */
-export type Around = { sql: number; places: number[]; callers: boolean };
-export const AROUND: Around = { sql: 5, places: [], callers: true };
-export const readable = (statement: string) => sqlLines(tidySql(statement));
-const MOST_PLACES = { short: 1, whole: 2 };
-export const aroundOf = ({ statement, places, callers }: StatementPage, short = false): Around => ({ sql: readable(statement).split("\n").length, places: places.slice(0, short ? MOST_PLACES.short : MOST_PLACES.whole).map(({ source }) => (source ? linesOf(source, short) : 0)), callers: callers.length > 0 });
+export type Around = { sql: number; isPlaced: boolean; places: number[]; callers: number };
+export const AROUND: Around = { sql: 7, isPlaced: false, places: [], callers: 2 };
+/** So many letters stand on one line of the block: a longer line goes on under itself, and counts for two. */
+const WIDE = 50;
+/** The first lines of a statement, as many as there is room for. `most` left out: all of it. */
+export function cutOf(statement: string, most = Infinity) {
+  const all = sqlLines(tidySql(statement)).split("\n");
+  const kept: string[] = [];
+  let lines = 0;
+  for (const line of all) {
+    const takes = Math.max(1, Math.ceil(line.length / WIDE));
+    if (kept.length && lines + takes > most) break;
+    kept.push(line);
+    lines += takes;
+  }
+  const isCut = kept.length < all.length;
+  return { lines: Math.min(lines, most), isCut, text: `${kept.join("\n")}${isCut ? " \u2026" : ""}` };
+}
+/** As many lines, and as many who call it, as end with the lists beside them. */
+const MOST = { lines: 14, callers: 3 };
+export const aroundOf = ({ statement, places, callers }: StatementPage): Around => ({ sql: cutOf(statement, MOST.lines).lines, isPlaced: places.length > 0, places: places.flatMap(({ source }) => (source ? [linesOf(source, false)] : [])), callers: Math.min(MOST.callers, callers.length) });
 
-export function Sql({ statement, lines }: { /** Left out while it is on its way. */ statement: string | undefined; lines: number }) {
-  return <Block kind="database" title="SQL" actions={statement && <CopyButton kind="quiet" text={statement} />}>{statement ? <Code lang="sql">{readable(statement)}</Code> : <Code lang="sql" waiting={lines} />}</Block>;
+type Placed = StatementPage["places"][number];
+const fileOf = ({ path, line }: Placed) => `${path.split("/").at(-1)}:${line}`;
+
+/** What it says, under the line of the app that says it. A long one is cut, and unfolds in place. */
+export function Sql({ one, plan }: { /** Left out while it is on its way. */ one: StatementPage | undefined; plan: Around }) {
+  const [isWhole, setWhole] = useState(false);
+  const cut = one && cutOf(one.statement, MOST.lines);
+  const [place] = one?.places ?? [];
+  return (
+    <Block fills kind="database" title="SQL" actions={one ? <>{cut?.isCut && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Show less" : "Show all"}</Button>}<CopyButton text={one.statement} /></> : <Hole w={56} as="control" />}>
+      {place ? <Pairs rows={[[place.name || "Called at", <Ident key="file">{fileOf(place)}</Ident>]]} /> : !one && plan.isPlaced && <Pairs waiting={["Called at"]} />}
+      {cut ? <Code lang="sql">{isWhole ? cutOf(one.statement).text : cut.text}</Code> : <Code lang="sql" waiting={plan.sql} />}
+    </Block>
+  );
 }
 
-/** The lines that ask for it, when the app says where a statement comes from. */
-export function Places({ one, waiting, short = false }: { one: StatementPage | undefined; waiting: readonly number[]; short?: boolean }) {
-  if (!one) return waiting.map((lines, nth) => <Block key={nth} kind="service" title={<Hole w={132} />}>{lines > 0 && <Code lang="ts" waiting={lines} />}</Block>);
-  return one.places.slice(0, short ? MOST_PLACES.short : MOST_PLACES.whole).map((place) => {
-    const file = `${place.path.split("/").at(-1)}:${place.line}`;
-    // A name that would cut the number of the line is left out: the lines below say it.
-    return (
-      <Block key={`${place.path}:${place.line}`} kind="service" title={<Ident>{file}</Ident>} meta={place.source && file.length + place.name.length > 42 ? undefined : place.name}>
-        {place.source && <Lines source={place.source} short={short} />}
-      </Block>
-    );
-  });
+/** The lines of the app that ask for it, when it says where a statement comes from. */
+export function Places({ one, waiting }: { one: StatementPage | undefined; waiting: readonly number[] }) {
+  if (!one) return waiting.map((lines, nth) => <Block key={nth} span={waiting.length > 1 ? 6 : 12} kind="service" title={<Hole w={132} />}><Code lang="ts" waiting={lines} /></Block>);
+  const read = one.places.filter(({ source }) => source);
+  return read.map((place) => <Block key={fileOf(place)} span={read.length > 1 ? 6 : 12} kind="service" title={<Ident>{fileOf(place)}</Ident>} meta={fileOf(place).length + place.name.length > 60 ? undefined : place.name}><Lines source={place.source!} short={false} /></Block>);
 }
+
+/** `×31`: how often one request ran it. In the red once that is what is wrong. */
+export const Again = ({ times, isRepeated }: { times: number; isRepeated: boolean }) => <Amount bad={isRepeated}>{`×${count(times, "short")}`}</Amount>;
 
 type Caller = StatementPage["callers"][number];
 const caller = columnsOf<Caller>();
-const CALLERS: Columns<Caller> = [
-  caller.accessor("entry", { header: "From", enableSorting: false, cell: ({ row: { original } }) => <Name of={askerOf(original)} plain bare />, meta: { width: "minmax(140px, 1fr)", waits: "call" } }),
-  caller.accessor("times", { header: "Times", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "72px", align: "end" } }),
-  caller.accessor("perMinute", { header: "Per min", enableSorting: false, cell: (cell) => rate(cell.getValue()), meta: { width: "84px", align: "end" } }),
+/** `6.2`, and `12K` where it runs in thousands. */
+const paceSaid = (perMinute: number) => (perMinute >= 10 ? count(perMinute, "short") : rate(perMinute));
+/** Its figures take the room they need, and the name has what is left. */
+const roomFor = (least: number, usual: number, said: readonly string[]) => `${least + 9 * Math.max(0, ...said.map(({ length }) => length - usual))}px`;
+const callersOf = (rows: readonly Caller[]): Columns<Caller> => [
+  caller.accessor("entry", { header: "From", enableSorting: false, cell: ({ row: { original } }) => <Name of={askerOf(original)} plain bare inline />, meta: { width: "minmax(140px, 1fr)", waits: "call" } }),
+  caller.accessor("times", { header: "Same request", enableSorting: false, cell: ({ row: { original } }) => <Again {...original} />, meta: { width: roomFor(52, 2, rows.map(({ times }) => count(times, "short"))), align: "end", quiet: true } }),
+  caller.accessor("perMinute", { header: "Calls", enableSorting: false, cell: (cell) => <strong>{withUnit(paceSaid(cell.getValue()), "/min")}</strong>, meta: { width: roomFor(88, 3, rows.map(({ perMinute }) => paceSaid(perMinute))), align: "end" } }),
 ];
-export function CalledBy({ one, waiting, most }: { one: StatementPage | undefined; waiting: boolean; most?: number }) {
+export function CalledBy({ one, plan }: { one: StatementPage | undefined; plan: Around }) {
   const open = useOpen();
-  if (one ? !one.callers.length : !waiting) return null;
-  return <Block kind="traces" title="Called by"><Table label="Called by" fit most={most} columns={CALLERS} rows={one?.callers} rowId={(each) => each.entry} onOpen={(entry) => open(askerOf(one!.callers.find((each) => each.entry === entry)!))} empty="" /></Block>;
+  const [isWhole, setWhole] = useState(false);
+  if (one ? !one.callers.length : !plan.callers) return null;
+  const isLong = one !== undefined && one.callers.length > MOST.callers;
+  return (
+    <Block kind="traces" title="Called by" meta={isLong && count(one.callers.length)} actions={isLong && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Show less" : "Show all"}</Button>}>
+      <Table label="Called by" fit bare first={plan.callers} most={isWhole ? undefined : MOST.callers} columns={callersOf(one?.callers ?? [])} rows={one?.callers} rowId={(each) => each.entry} onOpen={(entry) => open(askerOf(one!.callers.find((each) => each.entry === entry)!))} empty="" />
+    </Block>
+  );
 }
