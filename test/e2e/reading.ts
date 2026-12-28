@@ -125,6 +125,7 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       ];
       // What steps back as a whole has a grey unit already.
       const READ = new Set(["--k-text", "--k-lit"].map((name) => { const one = place.appendChild(document.createElement("i")); one.style.color = `var(${name})`; const { color } = getComputedStyle(one); one.remove(); return color; }));
+      const LIT = (() => { const one = place.appendChild(document.createElement("i")); one.style.color = "var(--k-lit)"; const { color } = getComputedStyle(one); one.remove(); return color; })();
       const AMOUNT = /^\s*[<>~]?\d[\d.,]*[ \u00a0](?:ms|s|min|h|d)\s*$/;
       const ID = /^\s*(?:(?:[a-z][a-z\d]{1,11}_(?=[a-z\d]*\d)|(?:usr|cus|acct|evt)_)[a-z\d]{4,}|(?=.*\d)(?=.*[a-f])(?:[\da-f]{7,64}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))\s*$/i;
       for (const [whole, { text, letters }] of places) {
@@ -141,6 +142,8 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
             const { ink, mono } = letters[at]!;
             const said = `${match[0].trim().slice(0, 60)}`;
             const typed = whole.matches("input, textarea") ? "TYPED" : "PLAIN";
+            // The name of the thing a page or a panel is about, in its own header, is white as every name there.
+            if (!ink && mono && is === "version" && letters[at]!.colour === LIT && whole.closest("header[data-piece=object] h2")?.textContent === text) continue;
             if (!ink) out.add(`${typed} ${is} "${said}" in "${text.trim().replace(/\s+/g, " ").slice(0, 70)}", ${where(whole)}`);
             else if (!wears.test(ink) && ink !== "error") out.add(`INK ${ink} for a ${is} "${said}"`);
             else if (!mono) out.add(`SANS ${is} "${said}"`);
