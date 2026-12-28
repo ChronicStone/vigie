@@ -29,13 +29,17 @@
 
 /* The row says them. Twice as strong as what gives an item of a menu its place. */
 @media (min-width: 601px) {
-  .usual.usual { display: none; }
+  .usual.usual, .clock { display: none; }
 }
 @media (max-width: 600px) {
   .option { padding: 0 8px; }
   .track[data-period] > .group { display: none; }
   .track[data-period] > .option { padding-right: 4px; color: var(--k-text); }
   .whole { display: none; }
+  .clock { display: none; }
+  [data-terse] .option:has(> .clock) { justify-content: center; width: var(--k-control); }
+  [data-terse] .option > .clock { display: flex; }
+  [data-terse] .option:has(> .clock) > :not(.clock) { display: none; }
   [data-bare] .track[data-period] > .option { padding: 0 8px; }
   [data-bare] .track[data-period] > .option > svg { display: none; }
 }

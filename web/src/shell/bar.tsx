@@ -192,27 +192,34 @@ const Known = ({ children }: { children: ReactNode }) => (use(MenuEnd) ? <Menu a
 export const BarMenu = ({ children }: { children: ReactNode }) => <OnlyMenu><Menu align="end" trigger={<IconButton icon="more" label="More" />}>{children}</Menu></OnlyMenu>;
 
 export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { services: readonly string[]; /** Nothing ever came: there is no period to choose, nor anything to follow. */ isFirstDay?: boolean; setTools: (element: HTMLElement | null) => void; onMenu: () => void }) {
-  const { name, tag, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies } = use(Bar) ?? {};
+  const { name, tag, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies, here, drawn } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
-  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. On a phone what the page can spare goes too, for its name. */
+  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. On a phone a chosen period is then its clock, and what the page can spare goes too, for its name. */
   const fold = useCallback(() => {
     const row = bar.current;
     if (!row) return;
-    const is = (name: "short" | "folds" | "bare" | "tight", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
+    const is = (name: "short" | "folds" | "bare" | "terse" | "tight", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
     const { paddingLeft, paddingRight } = getComputedStyle(row);
     // Where the pages of a place have a line of their own the row can break: then they stand lower than one bar.
-    const isOver = () => row.scrollWidth > row.clientWidth || [...row.querySelectorAll<HTMLElement>(`:scope > .${css.tabs}`)].some((line) => line.offsetTop > ONE_LINE);
+    const isPast = () => [...row.querySelectorAll(`:scope > :not(.${css.tabs}) :is(a, button)`)].some((one) => one.getBoundingClientRect().right > row.getBoundingClientRect().right - parseFloat(paddingRight) + 0.5);
+    const isOver = () => row.scrollWidth > row.clientWidth || isPast() || [...row.querySelectorAll<HTMLElement>(`:scope > .${css.tabs}`)].some((line) => line.offsetTop > ONE_LINE);
     is("bare", false);
     const small = is("short", row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) <= SHORT);
     is("folds", small);
     const over = is("folds", small || isOver());
     setFolds?.(over);
     setShort?.(is("short", small || isOver()));
-    is("bare", row.clientWidth <= PHONE || isOver());
+    const isPhone = is("bare", row.clientWidth <= PHONE || isOver()) && row.clientWidth <= PHONE;
+    is("terse", false);
     is("tight", false);
     const title = [...row.querySelectorAll("h1")].find((one) => getComputedStyle(one).position !== "absolute");
-    is("tight", row.clientWidth <= PHONE && title !== undefined && title.clientWidth < NAME && title.scrollWidth > title.clientWidth);
+    // By their boxes: a letter that lacks half a pixel is cut too, and a whole number does not say it.
+    const isNameless = () => title !== undefined && title.clientWidth < NAME && (title.firstElementChild ?? title).getBoundingClientRect().width > title.getBoundingClientRect().width;
+    // The way back is a word on a phone, and a word has no end to give.
+    const way = row.querySelector(":scope > nav");
+    is("terse", isPhone && (isOver() || isNameless() || (way !== null && way.scrollWidth > way.clientWidth)));
+    is("tight", isPhone && isNameless());
   }, [setFolds, setShort]);
   useLayoutEffect(() => {
     if (!bar.current) return;
@@ -228,7 +235,7 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
   const tabs = at && !at.one && at.place.views ? at.place : null;
   useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
   const { env, custom, from, to, services: chosen } = useScope();
-  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, name, tag, env, custom, from, to, chosen]);
+  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, name, here, drawn, tag, env, custom, from, to, chosen]);
   // What the figures are read in ends the bar, at the same place on every page. Without a period the buttons of the page do, where there is room for them.
   const ends = [
     <span key="own" className={css.own}>{hasLink && !copies && <span className={css.wide}><CopyLink /></span>}<span className={`${css.own} ${css.tools}`} ref={setTools} /></span>,

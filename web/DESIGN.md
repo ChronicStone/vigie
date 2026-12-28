@@ -43,7 +43,7 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 | **Console** | Queues, workers | Queues on the left, their work on the right, acts that say what came of them | Temporal, Trigger.dev |
 | **Canvas** | The map | From edge to edge | |
 | **Workbench** | Explore, an alert, a trigger, a chart of a dashboard | The question on top, in one order everywhere; the answer changes as you choose | Hex, Axiom |
-| **Form** | Settings | Cards one under the other, one control per row | Vercel, Linear |
+| **Form** | Settings | Blocks, one for each subject, with its settings at their foot | Vercel, Linear |
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | **One left edge and one right edge in a block** | The eye goes down one line. An edge 3 px off reads as a mistake | `--k-edge`, held by `Block`, `Table`, `Lines`, `Pairs`. A first cell under another keeps it too | `kit-tokens`: only the steps 1 2 4 8 12 16 20 24 |
 | **Air**, and no block that is empty for half its height | An empty half is the wrong block, or the wrong neighbour | `Sheet`: a row is as high as its highest block | By eye |
 | **One white button on a screen**, for the next move | Two of them are a question put to the reader | `Button kind="primary"` | `looks`: two main buttons |
-| **Settings is forms, not blocks**: a title and its one action over a calm card without an edge, one section under the other, on a ground one step lighter than the places. What is chosen holds at once, so no section has a Save | One comes to change one thing, not to watch: a name and what it is set to are read on one line | `Cards`, `CardPart`, `Card`, `Rows` | By eye |
+| **Settings is drawn in the blocks of the app**: one block for each subject, its people, keys or roles in rows, and what is chosen of them at its foot. What is chosen holds at once, so no section has a Save | It is a page of the same app: what is there is seen before what is set | `Block`, `Things`, `Setting`, `AtFoot`, `NothingYet` | By eye |
 | **A place without room is laid as on a phone**, whatever the window: a list beside a rail, figures beside a list | The window is wide and the column is not: two rows fell on one another, a note was cut | `Table` (tight), `Figures`, `Reached`: they ask the room they have | `looks` at 1100 and 768 |
 
 ## 4. Type
@@ -88,7 +88,7 @@ Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for t
 | **Nothing is cut that has room.** A figure never, a name only when its line is full | "usr_lina_pe…" beside 200 px of nothing says that nobody looked | `Table` gives the room to the names, `Reached` and `Pairs` to the longest one | `places`: cut |
 | **A name of code is cut before its last letters**, a statement at its end | `/v1/orders/…/checkout` is told by its end. A statement is told by how it begins: cut in the middle, it reads as nothing | `Ident`, `Ends` | `places`: cut |
 | A request to answer is whole: what is wanted in the title, on two lines if it must, and why under the figure | Nobody can allow what they cannot read | `Block asks` | By eye |
-| **A short name never breaks in two.** When a tag and a button squeeze it, the name takes the line, what changed goes under it, and the action becomes an icon | A name in two halves is read twice | `Lines`, `Rows`, `ObjectHeader` | `looks`: breaks in two |
+| **A short name never breaks in two.** When a tag and a button squeeze it, the name takes the line, what changed goes under it, and the action becomes an icon | A name in two halves is read twice | `Lines`, `Things`, `ObjectHeader` | `looks`: breaks in two |
 | The rows of one list have one height | A list is scanned; a taller row says "look here" without meaning it | `Table`, `Lines` | `looks`: row |
 | **A line of a log is one line of 24 px, with a hairline under it**, and it opens in a drawer: what happened, where it broke, where its time went, then its fields | Two lines each and half of them are out of the window; none at all and the eye slips from one to the next | `Table dense`, `Over` | `looks`: row |
 | **What is used beside any page is one panel**, a block over its end, as high as what it says, then to the foot of the window. The bar stays whole. On a phone it comes up from the bottom | Ask Vigie had a frame of its own, over the bar, and the page of a link opened behind it | `SidePanel` | By eye |
@@ -185,8 +185,8 @@ On light: the same hue, dark enough for 4.5 to 1.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| **One control per row**, always at the same place. A row is a value with its control, words and a caret on the right line of the card, or a thing that opens with its state in a word | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Opens`, `Value`, `Select quiet` | By eye |
-| On, off, test, edit, remove are inside what opens; adding is in the header of the block | A row says what it is, and its page does the rest | `Opens`, `Block actions` | By eye |
+| **One control per setting**, always at the same place: its name, a fact, and at the end the list that changes it. A thing that opens says its state under its name | A switch, a button and both on three rows that follow is rough: one reads the control and not the setting | `Setting`, `Things`, `Select` | By eye |
+| On, off, test, edit, remove are inside what opens; adding is in the header of the block | A row says what it is, and its page does the rest | `Things`, `Block actions` | By eye |
 | A list, or several lists in one block, are cut by `Tabs` in its header, a view in a bar by `Segmented` | Two looks for two things, and never two for one | `Tabs`, `Segmented` | `kit-only`: raw |
 | A limit is set where it is seen, an order by hand | A number in a field does not say how often it would have fired | `Chart limit.onMove`, `Order` | `kit-things.e2e` |
 | **A question is one line of cells**: "Show: Requests", "Only: All", "Split by: Route". A cell opens what sets it. How the answer is drawn stands at its right end, `end`: a `Segmented` whose choices have an icon | It is read as the sentence it is, over the drawing that answers it | `Question`, `Asks`, `QuestionPart` | `kit-things.e2e` |
@@ -204,7 +204,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 | **A button at work keeps its width**: three squares take the place of its icon, or lie over its word | What stood beside it moved under the pointer | `Button working` | `little-to-say.e2e` |
 | **A phone gets the same things, never fewer**, in one column. A second line takes what had no room, a rail comes up from the bottom | What was hidden is what one needed at 3 in the morning | `Table` `phone: "under"`, `Split`, `Bar` | `looks`, `places` and `little-to-say.e2e` at 375 |
 | **The top bar says where one is, then in what the page is read**: the path at the left, and at the right the environment, the services, `Live` and the period, at the same place on every page. It lies on the ground, without a fill or a line | One looks for the period where it was on the page before | `TopBar`, `Crumbs` | `places` at 375, `little-to-say.e2e`: the longest period |
-| **On a phone the bar has one order and one shape on every page**: the search, the environment as its square, the period, the menu, and last what one makes here, as a plus | The buttons changed place from one page to the next, and the thumb does not look | `TopBar`, `Find`, `BarNew` | `places` at 375 |
+| **On a phone the bar has one order and one shape on every page**: the search, the environment as its square, the period, the menu, and last what one makes here, as a plus. A period picked by hand is a white clock where its days have no room | The buttons changed place from one page to the next, and the thumb does not look | `TopBar`, `Find`, `BarNew` | `places` at 375 |
 | **The environment is a square and its name**: green where a mistake is felt, amber for the others. With only one there is none | One reads a page knowing where it is from | `EnvironmentSwitch`; short of room its name goes and its square stays | `places` at 375 |
 | **The pages of a place are in the sidebar**, on a rail under the place that is open. Settings puts its rows in the same sidebar, with the way back at their top | Two menus on one screen are two places to look | `Side`, `places.ts`; on a phone and beside icons they are a row under the bar | `places`, `page-waits`: the menu stands where it stood |
 | **A list is searched from its own header** | In the bar it looks like the search of everything, which is one line away in the sidebar | `Find` in the `Bar` of its block | By eye |
@@ -228,7 +228,7 @@ A rail needs 900 px. Below, a `<Split>` is one column: the blocks about one thin
 - **What is known shows at once**: titles, names of figures, heads of columns, the hours under a chart, the lines of a scale. Only what is asked for is empty.
 - **An empty place has the shape of its content**: a verb then a path, a bar at the right, a figure under its name, the steps of a trace on their lanes. As many rows as last time.
 - **Block for block.** A page writes its blocks once, and gives each piece `waiting` until its answer is here: it never has a second drawing for the wait.
-- **What cannot be known is remembered.** How many rows a list had, which blocks the page had: `Lines`, `Table`, `Rows`, `Timeline`, the counts of `Tabs`, the end of a header keep it by themselves, a page with `usePlan("home", data && planOf(data), first)`. Counts, shapes and names, on this machine only, never a figure; they are gone when one signs out.
+- **What cannot be known is remembered.** How many rows a list had, which blocks the page had: `Lines`, `Table`, `Things`, `Timeline`, the counts of `Tabs`, the end of a header keep it by themselves, a page with `usePlan("home", data && planOf(data), first)`. Counts, shapes and names, on this machine only, never a figure; they are gone when one signs out.
 - **Nothing is invented.** No false curve, no false number. What is asked for is a row of dots, as long as what will be there.
 - **One light on the whole page**: a column of dots goes from left to right over the best place in sight, a chart before a list, a list before anything else. Three that run at three speeds are a machine that is lost. Out of sight it goes to another place, or stands still.
 - **What was shown stays shown** while the next answer comes: a new period, a filter, a page seen before.
@@ -258,7 +258,7 @@ A rail needs 900 px. Below, a `<Split>` is one column: the blocks about one thin
 | A press is answered in 100 ms, pushes nothing, and nothing goes and comes back | The eye follows what moves, and loses what it was reading | `useSameRoom`, `useCounts`, `Answer` | `movement.e2e`: every page, with a processor four times slower |
 | Under 120 ms no wait, over 2 s it says so, over 10 s it says what does not answer and offers a new try | A flash is worse than a short nothing | `Answer` | `waits`, `kit-answer` |
 | One light on a page, and only where it is seen | Two things that move are two places to look, and what nobody sees costs as much | `Light` | `waits`: one, in sight |
-| **Settings waits without the light**: dots, and "Still loading" in the bar when it is long. What is under a list whose length nobody knows yet comes with it | Nothing there is watched, and a section pushed down is read twice | `Cards grows`, `Crumbs` | By eye |
+| **Settings waits without the light**: dots, and "Still loading" in the bar when it is long. A list waits with as many rows as the last time | Nothing there is watched, and a block pushed down is read twice | `usePlan`, `Things`, `Crumbs` | By eye |
 | Nothing that failed is said twice | Five red headers for one server that is down are five things to read | `Answer`, `Live` | `little-to-say.e2e`: all of a page, then each question alone |
 | What goes to another place is placed once, then drawn from where it was | A size that changes at each image places the whole page again | `glide` | `movement.e2e`: nothing pushed |
 | Arriving once, in 320 ms, with `transform`, `opacity`, `clip-path` | Motion says "here it is". Twice, it says "wait for me" | `useArrival`, `--k-arrive`, `--k-appear`, `--k-ease` | `waits`, `smooth.e2e`: 60 images a second on 100 charts |

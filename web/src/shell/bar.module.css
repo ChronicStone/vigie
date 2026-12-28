@@ -56,7 +56,7 @@
   .bar[data-list] > nav:first-of-type { flex: 1 0 auto; }
   /* A name drawn by its page stands beside the menu, as every other name does. */
   .bar:has(> .here:not(:empty)) > nav:first-of-type { flex: none; }
-  .here:not(:empty) { flex: 1 1 0; margin-left: 0; }
+  .here:not(:empty) { flex: 1 1 0; }
   .space { display: none; }
   /* One order on every page: the search, what the figures are read in, the menu, then what this page does. */
   .tools > :not([data-tone], [data-square], :has(> [data-tone], input[type="search"])) { order: 2; }
