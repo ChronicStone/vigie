@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useRender } from "@base-ui/react/use-render";
+import type { ReactElement, ReactNode } from "react";
 import { nameIn } from "./ident.tsx";
 import css from "./tag.module.css";
 
@@ -7,9 +8,9 @@ export type Tone = "bad" | "warn" | "good" | "new" | "quiet";
 
 // Their words are in one box: a length of time is in two parts, and the space between two boxes of a row is not drawn.
 
-/** One state, right after the name of the thing: "Blocked 41 min", "Late 12 min", "Live", "Draft". */
-export function Tag({ tone = "bad", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={css.tag} data-tone={tone} data-red={tone === "bad" || undefined}><span>{nameIn(children)}</span></span>;
+/** One state, right after the name of the thing: "Blocked 41 min", "Late 12 min", "Live", "Draft". `link`: what it speaks of has a page, `<Go to="/page" />`. */
+export function Tag({ tone = "bad", link, children }: { tone?: Tone; link?: ReactElement; children: ReactNode }) {
+  return useRender({ render: link ?? <span />, props: { className: css.tag, "data-tone": tone, "data-red": tone === "bad" || undefined, children: <span>{nameIn(children)}</span> } as Record<string, unknown> });
 }
 
 /** A state in a row, where a ground on each would be a wall of them: the square says it, the word confirms it. */

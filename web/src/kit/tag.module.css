@@ -1,4 +1,7 @@
 .tag { display: inline-flex; flex: none; align-items: center; height: var(--k-tag); padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--k-chip); color: var(--k-text-2); font-size: var(--k-text-caption); font-weight: var(--k-weight-name); line-height: var(--k-lead-caption); white-space: nowrap; }
+a.tag { text-decoration: none; }
+a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+@media (hover: hover) { a.tag:hover > span { text-decoration: underline; text-underline-offset: 3px; } }
 .tag[data-tone="bad"] { background: var(--k-bad-tag); color: var(--k-bad-ink); }
 .tag[data-tone="warn"] { background: var(--k-warn-tag); color: var(--k-warn-ink); }
 .tag[data-tone="good"] { background: var(--k-ok-tag); color: var(--k-ok-ink); }
