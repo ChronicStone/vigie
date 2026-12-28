@@ -13,8 +13,8 @@ import { useChartGroup } from "./group.tsx";
 import { courseOf, layOut, Marks, NUMBER, Scale, toneStyle, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
 
-/** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. bad: what went wrong. Never a colour, always a meaning. */
-export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | "bad";
+/** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. warn: to be seen, and not a failure. bad: what went wrong. Never a colour, always a meaning. */
+export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | "warn" | "bad";
 
 export interface ChartSeries {
   id: string;
@@ -36,7 +36,7 @@ export interface ChartProps {
   title: string;
   /**
    * Every line is stepped. line: a duration, the average of what one step covers. steps: a level, the last of it, like a queue.
-   * count: what adds up. Its first series is the whole, the others are parts of it, from the ground.
+   * count: what adds up. Its first series is the whole, the others are parts of it, one over the other, the last on the ground.
    * bars: what adds up, one bar for each length of time, with the parts on top: sent and refused, under a limit.
    */
   kind?: "line" | "steps" | "count" | "bars";

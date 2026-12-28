@@ -90,8 +90,9 @@ const RECORDED: [RegExp, NameOf][] = [[/(^|[._])status(_?code)?$/i, "status"], [
 /** What the values of a field are, from the name of the field. undefined: their text says it. */
 export const asField = (name: string): NameOf | undefined => RECORDED.find(([field]) => field.test(name))?.[1];
 /** What an app recorded in a field: a number, a flag, a statement or a name, each in its inks. Its own name says what cannot be read in it. */
-export function Recorded({ name, children }: { name: string; children: string }) {
+export function Recorded({ name, wraps, children }: { name: string; /** Its place has two lines or more. */ wraps?: boolean; children: string }) {
   const known = asField(name);
   const as = /^(?:-?\d+(?:\.\d+)?|true|false|null)$/.test(children) && !(known && readName(children, known)) ? "json" : known;
+  if (wraps) return <Read as={as} wraps>{children}</Read>;
   return langOf(children, as) || readName(children, as) ? <Ident as={as}>{children}</Ident> : <>{children}</>;
 }

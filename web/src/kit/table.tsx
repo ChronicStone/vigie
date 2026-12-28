@@ -21,6 +21,8 @@ type Layout = {
   phone?: string | false;
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
+  /** Read after the others: its words are grey, until its row is the one you are on. */
+  quiet?: boolean;
   /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
   waits?: "name" | "pair" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
 };
@@ -366,7 +368,7 @@ function Drawn<T extends object>({ cell }: { cell: ReturnType<Row<Features, T>["
 type Placed = Layout & { under?: "under" | "over" };
 function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>; layouts: readonly Placed[]; box?: ReactNode }) {
   return row.getAllCells().map((cell, column) => (
-    <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align}>
+    <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align} data-quiet={layoutOf(cell.column).quiet}>
       {column === 0 && box}
       <Drawn cell={cell} />
     </div>

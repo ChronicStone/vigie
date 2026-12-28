@@ -96,7 +96,7 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong"> {
 }
 
 /** Its ink, and what stands under its curve: a wash, and the dots on it. */
-export const toneStyle = (tone: ChartSeries["tone"]) => { const of = tone === "bad" ? "bad" : "blue"; return { "--tone": tone === "bad" ? "var(--k-bad)" : `var(--k-data-${tone})`, "--soft": `var(--k-${of}-soft)`, "--dots": `var(--k-${of}-dots)` } as CSSProperties; };
+export const toneStyle = (tone: ChartSeries["tone"]) => { const of = tone === "bad" ? "bad" : "blue"; return { "--tone": tone === "bad" || tone === "warn" ? `var(--k-${tone})` : `var(--k-data-${tone})`, "--soft": `var(--k-${of}-soft)`, "--dots": `var(--k-${of}-dots)` } as CSSProperties; };
 const crisp = (n: number) => Math.round(n) + 0.5;
 
 /** What is known before anything has come: the lines of the scale and the hours. Its numbers are known with the answer: until then their places are empty. */
@@ -224,7 +224,7 @@ function Levels({ id, series, buckets, layout, shown, range: [first, last] }: Se
   });
 }
 
-/** Counts: each one stands on the baseline, in steps as wide as the time it adds up. The first is the whole, the others are parts of it, and solid. */
+/** Counts: steps as wide as the time they add up. The first is the whole. The others are parts of it, solid, one over the other: each is drawn from the ground, under those after it. */
 function Counts({ id, series, buckets, layout, shown, range: [first, last] }: SeriesProps) {
   const { base, x, y } = layout;
   const width = x(buckets.size) - x(0);
@@ -233,7 +233,7 @@ function Counts({ id, series, buckets, layout, shown, range: [first, last] }: Se
     const draw = (part: boolean) => runs(Array.from({ length: Math.max(0, last - first + 1) }, (_, n): Point | null => {
       const value = buckets.values[i]![first + n];
       if (value == null || buckets.partial[first + n] !== part) return null;
-      const height = base - y(value);
+      const height = value === 0 ? 0 : base - y(i === 0 ? value : buckets.values.slice(i).reduce((sum, part) => sum + (part[first + n] ?? 0), 0));
       // A few among thousands still show. Next to nothing is nothing.
       return [x(buckets.origin + (first + n) * buckets.size), i === 0 ? base - height : height < 0.45 ? base : Math.min(base - 2, base - height)];
     })).map((run) => { const path = stepped(run, width); return { path, area: under(path, run[0]![0], run.at(-1)![0] + width, base) }; });

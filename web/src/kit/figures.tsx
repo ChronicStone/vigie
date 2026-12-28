@@ -4,6 +4,7 @@ import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
 import { useCursor } from "./chart/group.tsx";
 import { moment } from "./chart/format.ts";
 import { Read } from "./ident.tsx";
+import type { NameOf } from "./names.ts";
 import css from "./figures.module.css";
 import { tinted } from "./pixel.tsx";
 import { withUnit } from "./unit.tsx";
@@ -17,6 +18,8 @@ export interface Figure extends Reading {
   note?: string;
   /** It is wrong now: its curve is in the red, its figure stays in ink. */
   tone?: "bad";
+  /** It is a name, not an amount: a status, in its ink. */
+  as?: NameOf;
   /** A square before the name, in the colour this thing has in the drawing below: `var(--k-step-database)`. */
   mark?: string;
   /** Its curve over the period. Give one to all of them, or to none. */
@@ -59,7 +62,7 @@ export function Figures({ label, figures, value, onChange, waiting = false }: { 
     const inside = (
       <>
         <span className={css.label}>{figure.mark && <i style={{ background: figure.mark }} />}{figure.label ? <Read>{figure.label}</Read> : <Hole w={88} />}</span>
-        <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? withUnit(shown, unit) : <Hole w={72} as="figure" />}</b>
+        <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : <Hole w={72} as="figure" />}</b>
         <em data-comes="">{read ? moment(cursor!, 60_000, [cursor!, cursor!], false) : known?.note}</em>
         {figure.trend && <span className={css.trend}>{figure.trend === true ? <StepArea waiting height={TALL} /> : <StepArea values={figure.trend} height={TALL} />}</span>}
       </>

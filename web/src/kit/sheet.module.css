@@ -135,8 +135,8 @@
   .head > [role="tablist"] { min-height: var(--k-row-item); }
   .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin-right: calc(-1 * var(--k-around)); }
   .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 100%; flex-wrap: wrap; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
-  /* The search has a line, and what is chosen beside it the next. */
-  .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 100%; }
+  /* The search shares its line with what fits beside it. */
+  .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 160px; }
   .head > [role="tablist"] ~ .actions > [role="radiogroup"] { flex: 1 1 0; }
   .head > [role="tablist"] ~ .actions [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .head > .actions { flex: 0 1 auto; margin-left: auto; }

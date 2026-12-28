@@ -17,13 +17,13 @@ export function RecordedPairs({ of, onField }: { of: readonly RecordedField[]; o
   const rows = of.map((one): readonly [string, ReactNode, Subject?] => {
     const [name, value, more] = one;
     const thing = thingAt(entities, name, value);
-    const read = <Value key={name} name={name}>{value}</Value>;
+    const read = <Value key={name} name={name} wraps>{value}</Value>;
     return [calledOf(one), more?.after ? <>{read} {more.after}</> : read, thing ? { is: "entity", of: thing.entity, id: thing.id } : PAGES[name]?.(value)];
   });
   return <Pairs rows={rows} onPress={(called) => { const pressed = of.find((one) => calledOf(one) === called); if (pressed) onField(pressed[0], pressed[1]); }} />;
 }
 /** `db.repeatedStatement` says at its end what it holds. */
-export const Value = ({ name, children }: { name: string; children: string }) => <Recorded name={/(statement|sql|query)$/i.test(name) ? "sql" : name}>{children}</Recorded>;
+export const Value = ({ name, wraps, children }: { name: string; wraps?: boolean; children: string }) => <Recorded wraps={wraps} name={/(statement|sql|query)$/i.test(name) ? "sql" : name}>{children}</Recorded>;
 const nothing = () => {};
 export const PairsToCome = ({ names }: { names: readonly string[] }) => <Pairs waiting={names} onPress={nothing} />;
 
