@@ -25,10 +25,11 @@ function useActs() {
   return { any: api || presses.length > 0, may, /** What the app allows is known. Not to be told is a no. */ told: data !== undefined || isError };
 }
 export const useCanAct = () => useActs().any;
-/** Those of these that can be asked, once that is known. */
+/** Those of these that can be asked, once that is known. Where nothing can, that is known before the run is. */
 export function useMay(verbs: Verb[], on: On | undefined) {
-  const { may, told } = useActs();
-  return on && told ? verbs.filter((verb) => may(verb, on)) : undefined;
+  const { any, may, told } = useActs();
+  if (!told) return undefined;
+  return on ? verbs.filter((verb) => may(verb, on)) : any ? undefined : [];
 }
 
 /** The app writes down why, so the question comes before the action. It says the word that was pressed. */

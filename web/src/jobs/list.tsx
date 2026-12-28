@@ -55,7 +55,7 @@ export function Runs({ at, step, set, totals, kind, which }: Props) {
   const read = chosen ?? first?.id ?? undefined;
   const rail = first !== undefined && !(isCause ? first.cause : (chosen ?? first.id)) ? null
     : isCause ? <CauseRail key={first?.cause?.id} cause={first?.cause} kind={kind} q={at.q} onAll={() => step({ by: "newest", cause: first?.cause?.id })} />
-    : <RunRail key={read} {...(read ? runOf(read) : undefined)} />;
+    : <RunRail key={read} isHeld={state === "waiting"} {...(read ? runOf(read) : undefined)} />;
   return (
     <>
       <RunFigures label={kind ?? "Runs"} totals={totals} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />

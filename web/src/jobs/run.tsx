@@ -51,7 +51,8 @@ const wordOf = (verb: Verb, { state }: RunFile) => (verb === "ignore" ? "Dismiss
 export function RunActs({ run, first = false, beside }: { run?: RunFile; first?: boolean; /** What else is done from there, before the last of them. */ beside?: ReactNode }) {
   const verbs = useMay(run ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
   const places = usePlan("acts on a run", verbs?.length, 1);
-  if (!run || !verbs) return <>{beside}{Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />)}</>;
+  if (!verbs) return <>{beside}{Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />)}</>;
+  if (!run) return beside;
   const buttons = (first ? verbs.toReversed() : verbs).map((verb) => <RunButton key={verb} {...askOf(run, verb)} kind={(standsStill(run) && verb === "requeue") || verb === "run-now" ? "primary" : undefined}>{wordOf(verb, run)}</RunButton>);
   return <>{buttons.slice(0, -1)}{beside}{buttons.at(-1)}</>;
 }
@@ -64,7 +65,7 @@ export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has 
   const [asked, setAsked] = useState<Verb>();
   const verbs = useMay(run && acts ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
   if (id === undefined) return {};
-  if (acts && !verbs) return { actions: <Hole w={84} as="control" /> };
+  if (!id || (acts && !verbs)) return { actions: <Hole w={84} as="control" /> };
   const main = run && verbs?.at(-1);
   if (!verbs || !main) return { actions: <ButtonLink render={<Go {...toOf({ is: "run", id })} />}>Open run</ButtonLink> };
   return {
@@ -86,7 +87,7 @@ function Opening({ run }: { run: RunFile }) {
     </>
   );
 }
-const OpeningWaits = ({ plan: { lines, tries } }: { plan: Plan }) => <><Figures waiting label="This run" figures={[{ id: "0", label: "" }, { id: "1", label: "" }]} />{lines && <Lines label="In its way" waiting={1} />}{tries && <Within title="Tries"><Tried /></Within>}</>;
+const OpeningWaits = ({ plan: { lines, tries } }: { plan: Plan }) => <><Figures waiting label="This run" figures={[{ id: "0", label: "" }, { id: "1", label: "", note: true }]} />{lines && <Lines label="In its way" waiting={1} />}{tries && <Within title="Tries"><Tried /></Within>}</>;
 
 /** The way back to what the rail showed before. Where it comes over the page it has a cross of its own. */
 export const Back = ({ label = "Back to the queue", onClose }: { label?: string; onClose?: () => void }) => (useSlim() || !onClose ? null : <IconButton kind="quiet" icon="close" label={label} onClick={onClose} />);
@@ -94,6 +95,8 @@ export const Back = ({ label = "Back to the queue", onClose }: { label?: string;
 /** What the rail of a run is made of: how it opens, and how long its texts are. */
 type Plan = { /** Somebody is in its way. */ lines: boolean; tries: boolean; steps: boolean; error: number; asked: number; result: number };
 const FIRST: Plan = { lines: false, tries: false, steps: true, error: 0, asked: 3, result: 0 };
+/** One that did not start did nothing yet, and somebody is in its way. */
+const HELD: Plan = { ...FIRST, lines: true, steps: false };
 /** As many tries as a rail shows. */
 const FEW = 4;
 /** How many lines it takes where so many letters stand on one. */
@@ -106,13 +109,13 @@ const planOf = (run: RunFile): Plan => {
 };
 
 /** One run beside its list: enough to judge it, and the way in. Until its id is known it waits. */
-export function RunRail({ id, trace, onClose, nth }: { id?: string; /** Which run of that id, when there are several. */ trace?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
+export function RunRail({ id, trace, isHeld, onClose, nth }: { id?: string; /** Its list holds what did not start. */ isHeld?: boolean; /** Which run of that id, when there are several. */ trace?: string; onClose?: () => void; /** One of several that are stuck, on the page of whom they belong to: only the first has the white button, and what it was asked is on its page. */ nth?: number }) {
   const asked = useRun(id, trace);
-  return <Answer of={asked} waiting={<Rail onClose={onClose} nth={nth} />}>{(run) => <Rail run={run} trace={trace} onClose={onClose} nth={nth} />}</Answer>;
+  return <Answer of={asked} waiting={<Rail {...{ isHeld, onClose, nth }} />}>{(run) => <Rail {...{ run, trace, isHeld, onClose, nth }} />}</Answer>;
 }
 
-function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onClose?: () => void; nth?: number }) {
-  const plan = usePlan(nth === undefined ? "a run beside its list" : `a run of a customer, ${nth}`, run && planOf(run), FIRST);
+function Rail({ run, trace, isHeld, onClose, nth }: { run?: RunFile; trace?: string; isHeld?: boolean; onClose?: () => void; nth?: number }) {
+  const plan = usePlan(nth !== undefined ? `a run of a customer, ${nth}` : isHeld ? "a held run beside its list" : "a run beside its list", run && planOf(run), isHeld ? HELD : FIRST);
   const page = run && <Go {...toOf({ is: "run", id: run.id, trace })} />;
   const head = useRunHead({ id: run?.id ?? "", run, acts: true, calm: Boolean(nth) });
   return (
