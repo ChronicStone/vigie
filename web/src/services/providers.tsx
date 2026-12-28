@@ -7,7 +7,7 @@ import { useGo } from "@web/lib/go.tsx";
 import { count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Amount, type Asked, Bars, Block, type Columns, columnsOf, Field, Ident, OneLine, Read, Split, Table, Unmatched } from "../kit/index.ts";
-import { useSlim } from "../kit/media.ts";
+import { useSlim, useWide } from "../kit/media.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { ProviderRead } from "./provider-read.tsx";
 import { providerOf } from "./provider.tsx";
@@ -30,7 +30,9 @@ const COLUMNS: Columns<ProviderRow> = [row.accessor("name", { header: "Provider"
 
 /** Its name, how many calls and how long one takes, over its calls and those that failed. */
 function Row({ provider: { name, named, p95, asked, refused, failed, calls, trouble } }: { provider: ProviderRow }) {
-  return <OneLine name={named ? <Read>{name}</Read> : <Ident as="address">{name}</Ident>} note={failed >= 0.01 && `${share(failed)} failed`} bad={trouble !== null} count={count(calls)} figure={<Amount>{length(p95)}</Amount>}><Bars values={narrowed(asked, 28)} bad={failed > 0 ? narrowed(refused, 28) : undefined} /></OneLine>;
+  // What failed is never cut: in a narrow list the bars say how many calls there were, and the page beside it the whole address.
+  const isWide = useWide();
+  return <OneLine name={named ? <Read>{name}</Read> : <Ident as="address">{isWide ? name : name.replace(/^api\./, "")}</Ident>} note={failed >= 0.01 && `${share(failed)} failed`} bad={trouble !== null} count={isWide && count(calls)} figure={<Amount>{length(p95)}</Amount>}><Bars values={narrowed(asked, 28)} bad={failed > 0 ? narrowed(refused, 28) : undefined} /></OneLine>;
 }
 
 /** Longer than a screen, a list is searched. */
