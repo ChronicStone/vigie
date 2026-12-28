@@ -75,7 +75,7 @@ export interface ChartProps {
   height?: number;
   /** count, in a few pixels: the highest touches the top with its words beside it, its parts are blocks on the ground, and dots stand only where there is more than usual. */
   low?: boolean;
-  /** false: a bare line under a figure. */
+  /** false: under a figure that says how much, from edge to edge: its highest touches the first of four lines. */
   axes?: boolean;
   /** Its figure is already above it: the header does not say it again. */
   quiet?: boolean;
@@ -94,7 +94,7 @@ export interface ChartProps {
 }
 
 /** What is known of a chart before its answer: enough to stand at its size, with its hours, its lines and the names of its series. */
-export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "low" | "axes" | "quiet" | "inset" | "names"> {
+interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "low" | "axes" | "quiet" | "inset" | "names"> {
   waiting: true;
   before?: Pick<NonNullable<ChartProps["before"]>, "name">;
   series?: readonly Pick<ChartSeries, "id" | "label" | "tone">[];
@@ -403,7 +403,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     </div>
   );
   return (
-    <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + (low ? 12 : 24) }} data-axes={axes || undefined} data-low={low || undefined} aria-label={title}>
+    <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + (low ? 12 : axes ? 24 : 0) }} data-axes={axes || undefined} data-low={low || undefined} aria-label={title}>
       {/* Over the plot when the header has no room. One line needs no name: only its figure, and only in the header. */}
       {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
       <div className={css.held}>

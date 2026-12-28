@@ -11,9 +11,10 @@
 .sheet[data-beside] { display: flex; flex-wrap: wrap; }
 .sheet[data-beside] > * { display: flex; flex: 999 1 660px; flex-direction: column; }
 .sheet[data-beside] > * + * { flex: 1 1 var(--k-column); }
-/* A long list beside does not make a tall empty block of a short one. */
-.sheet[data-beside] > .parts > :last-child, .sheet[data-beside] > .parts > :last-child > .block { flex: 1 0 auto; max-height: calc-size(max-content, size + 2 * var(--k-row-thing)); }
-.sheet[data-beside] > * + .parts > :last-child, .sheet[data-beside] > * + .parts > :last-child > .block { max-height: calc-size(max-content, size + 48px); }
+/* A long list beside does not make a tall empty block of a short one. One that `fills` ends with its neighbour. */
+.sheet[data-beside] > .parts > :last-child, .sheet[data-beside] > .parts > :last-child > .block { flex: 1 0 auto; }
+.sheet[data-beside] > .parts > :last-child:not([data-fills]), .sheet[data-beside] > .parts > :last-child > .block:not([data-fills]) { max-height: calc-size(max-content, size + 2 * var(--k-row-thing)); }
+.sheet[data-beside] > * + .parts > :last-child:not([data-fills]), .sheet[data-beside] > * + .parts > :last-child > .block:not([data-fills]) { max-height: calc-size(max-content, size + 48px); }
 
 /* ---- Block ---- */
 /* Everything in it goes to its edges, so it is what cuts the corners. */

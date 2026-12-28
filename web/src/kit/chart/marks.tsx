@@ -75,14 +75,14 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
   const edge = inset ? 0 : size.edge;
   const { view, to, done } = frame;
   const tens = lowest === undefined ? null : tensOf(lowest, highest[1]);
-  const [was, is] = highest.map((value) => tens?.top ?? max ?? (low ? value || 2 : cleanTop(value, whole)));
+  const [was, is] = highest.map((value) => tens?.top ?? max ?? (low || !axes ? value || 2 : cleanTop(value, whole)));
   const top = was! + (is! - was!) * done;
   // Four lines to follow, three numbers to read.
   const lines = height < 170 ? 2 : 4;
   // Nothing is nothing in every unit, and so is what its unit is too large to say.
   const say = tens ? formatTick : inOneUnit(axes && low ? ticksUnder(is!, whole).at(-1)! : is!, formatTick);
   const mark = (value: number) => { const label = say(value); return label === formatTick(0) ? "0" : label; };
-  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 && (i === 0 || highest[1] > 0 || room !== undefined) ? mark((is! * i) / lines) : null })) : [];
+  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 && (i === 0 || highest[1] > 0 || room !== undefined) ? mark((is! * i) / lines) : null })) : low ? [] : [1, 2, 3, 4].map((i) => ({ value: (is! * i) / 4, label: null }));
   // Two marks never say the same: half of a second is no second one.
   const ends = [ticks[0]?.label, ticks.at(-1)?.label];
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
@@ -90,14 +90,15 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
   // The numbers have their own column. What is drawn begins after it, and runs to the edge of the block.
   const left = axes ? size.edge + Math.max(NUMBER, room ?? 0, beside ? Math.ceil(widthOf(beside, font) * 1.08) : 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
   const right = width - size.edge + edge;
-  const base = Math.round(height) - (axes ? 26 : 2);
+  // Without an axis it stands on the edge of its block, which the line of what was nothing follows.
+  const base = Math.round(height) - (axes ? 26 : low ? 2 : 1);
   const x = (at: number) => left + ((at - view[0]) / (view[1] - view[0])) * (right - left);
   const timeAt = (px: number) => view[0] + ((px - left) / (right - left)) * (view[1] - view[0]);
   const marks = axes && names ? events.filter((event) => event.at >= view[0] && event.at <= view[1] && (names === "all" || event.tone === "bad")).toReversed() : [];
-  const said = peak ? saidAt(peak, { x, left, end: right - edge, font, free: low ? (from, to) => peak.near(timeAt(from), timeAt(to)) / top < 1 - NAME_ROW / base : undefined }) : null;
+  const said = peak && (low || axes) ? saidAt(peak, { x, left, end: right - edge, font, free: low ? (from, to) => peak.near(timeAt(from), timeAt(to)) / top < 1 - NAME_ROW / base : undefined }) : null;
   const placed = placeLabels(marks.map((event) => ({ x: x(event.at), width: widthOf(sayEvent(event), font) * 1.08 })), left, right - 8, { said: said ? [said] : [], first: waits ? "before" : "after" });
   const named = rows ?? Math.max(0, ...placed.map((place) => place?.row ?? 0));
-  const plotTop = low ? (said && !said.isBeside ? NAME_ROW : 1) : axes ? 24 + named * NAME_ROW : 4;
+  const plotTop = low ? (said && !said.isBeside ? NAME_ROW : 1) : axes ? 24 + named * NAME_ROW : low ? 4 : 20;
   const y = (value: number) => base - (tens ? Math.log(Math.max(value, tens.low) / tens.low) / Math.log(tens.top / tens.low) : value / top) * (base - plotTop);
 
   const last = now !== undefined && to[1] >= now - 1000 ? "Now" : null;
@@ -166,7 +167,7 @@ export function peakOf(values: readonly (number | null)[], [first, last]: readon
 }
 
 /** That step, and what is said of it. */
-export interface Peak { index: number; value: number; from: number; to: number; when: string; much: string; /** The highest between two moments. */ near: (from: number, to: number) => number }
+interface Peak { index: number; value: number; from: number; to: number; when: string; much: string; /** The highest between two moments. */ near: (from: number, to: number) => number }
 /** Over it, or from its left side where there is no room before it. Never out of the block. `free`: beside it, where nothing drawn is in their way. */
 function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { x: (at: number) => number; left: number; end: number; font: string; free?: (from: number, to: number) => boolean }) {
   const wide = widthOf(`${when} ${much}`, font) * 1.08;
@@ -181,10 +182,12 @@ function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { 
 export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], framed, frame, format, parts, peak, low, leads, isMin }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
-  const [first, end] = touching(buckets, frame.view);
+  const [first, last] = touching(buckets, frame.view);
+  const wide = x(buckets.size) - x(0);
+  // What there is of the step still filling is a column, or it is not drawn: a sliver of it is a speck over the last one.
+  const end = last > first && buckets.partial[last] && right - x(buckets.origin + last * buckets.size) < COLUMN ? last - 1 : last;
   // A step still filling would make last week seem to fall at the edge. What is over the scale is closed at its top, or its two sides would be two lines.
   const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), y(past.values[0]![i]!)]);
-  const wide = x(buckets.size) - x(0);
   // Over a scale that ends under the highest, what goes out stops at its top, clear of the words there.
   const roof = Math.max(0, plotTop - 2);
   const high = peak ? Math.max(roof, Math.round(y(peak.value)) - 1) : 0;
@@ -216,7 +219,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         {bands.length > 0 && !isPast && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
       {peak && leads && <Summit peak={peak} layout={layout} />}
-      {peak && said && (low || ticks.length > 0) && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
+      {peak && said && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
       {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
       {isPast && shown === null && ticks.length > 0 && <Furthest {...{ wrong, buckets, layout, format, isMin }} view={frame.view} />}
@@ -232,6 +235,9 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
     </>
   );
 }
+
+/** The least that is read as a column. */
+const COLUMN = 8;
 
 /** What happened, beside its line: a commit in the face of code. */
 export function EventName({ event, place, x, y }: { event: ChartEvent; place: Placed; x: number; y: number }) {

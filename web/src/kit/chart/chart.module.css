@@ -4,7 +4,7 @@
 /* Its hours stand on the edge of the block. */
 .chart[data-low] { padding-bottom: 0; }
 /* Without them it is the ground of its block, from edge to edge. */
-.chart[data-low]:not([data-axes]) { padding: 0; }
+.chart:not([data-axes]) { padding: 0; }
 .chart[data-axes] > .legend { padding-inline: var(--k-edge); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }

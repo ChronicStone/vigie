@@ -33,7 +33,7 @@ function Page({ data }: { data?: Server }) {
   const running = <Running data={data} beside={isBackedUp} />;
   return (
     <>
-      {toFix > 0 && events ? <Sheet beside><Parts>{events}</Parts><Parts><ToFix data={data} beside={toFix} /></Parts></Sheet> : <Sheet>{events}{toFix > 0 && <ToFix data={data} />}</Sheet>}
+      {toFix > 0 && events ? <Sheet beside><Parts>{events}</Parts><Parts><ToFix data={data} /></Parts></Sheet> : <Sheet>{events}{toFix > 0 && <ToFix data={data} />}</Sheet>}
       <Sheet>{rooms.map((name) => <Room key={name} name={name} place={data && placesOf(data).find((place) => place.name === name)} of={rooms.length} />)}</Sheet>
       {refused && <Sheet><Refused rows={data?.refused} /></Sheet>}
       {isBackedUp ? <Sheet beside><Parts>{running}</Parts><Parts><Backup data={data} /></Parts></Sheet> : <Sheet>{running}</Sheet>}
@@ -52,28 +52,29 @@ const PLACES: Record<Server["broken"]["secrets"][number]["kind"], { side: string
 const vigiesOwn = ({ disks }: Server["room"]) => disks.find(({ of, tight }) => of === "vigie" && tight);
 type Opened = "store" | "disk" | "backup";
 type Trouble = { id: string; icon: Kind; name: string; under: string; /** What to do about it is said here, or on another page. */ says?: Opened; to?: string };
+const FILES = 3;
 /** What `vigie doctor` finds, each with the way to where it is put right. */
 function troublesOf({ store, room, backup, broken }: Server): Trouble[] {
+  // One mistake in what they share stops them all: that is one thing to put right.
+  const files = broken.definitions.length > FILES ? [counted(broken.definitions.length, "file")] : broken.definitions.map(({ file }) => file);
   const disk = vigiesOwn(room);
   return [
     ...(store === "there" ? [] : [{ id: "store", icon: "database", name: "ClickHouse", under: store === "away" ? "Does not answer" : "Busy", says: "store" } as const]),
     ...(disk ? [{ id: "disk", icon: "database", name: DISKS.vigie, under: `${Math.floor((disk.size.used / disk.size.of) * 100)}% full`, says: "disk" } as const] : []),
     ...(backup.late ? [{ id: "backup", icon: "clock", name: "Backup", under: backup.last === null ? "Never made" : `${counted(Math.floor((Date.now() - backup.last) / 86_400_000), "day")} old`, says: "backup" } as const] : []),
-    ...broken.definitions.map(({ file }) => ({ id: file, icon: "file", name: file, under: "Did not load", to: "/settings/projects" }) as const),
+    ...files.map((file) => ({ id: file, icon: "file", name: file, under: "Did not load", to: "/settings/projects" }) as const),
     ...broken.secrets.map(({ kind, name }) => ({ id: `${kind} ${name}`, icon: "key", name, under: `${PLACES[kind].side}, secret unreadable`, to: PLACES[kind].to }) as const),
   ];
 }
-function ToFix({ data, beside }: { data?: Server; /** How many stand beside the events. */ beside?: number }) {
+function ToFix({ data }: { data?: Server }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const troubles = data && troublesOf(data);
   const close = () => setOpened(null);
-  // One or two are as high as the events.
-  const height = beside && beside <= 2 ? 218 / beside : undefined;
   const done = <Button kind="primary" onClick={close}>Done</Button>;
   const [isLocal, run] = [data?.mode === "local", "docker compose -f deploy/compose.yml"];
   return (
-    <Block kind="alert" tone="bad" title="To fix" meta={troubles?.length}>
-      <Things label="To fix" rows={troubles} rowId={({ id }) => id} height={height} icon="alert" thing={({ icon, name, under, says, to }) => ({ icon, name, under, tone: "wrong", end: says ? <Button onClick={() => setOpened(says)}>Open</Button> : <ButtonLink render={<Go to={to!} />}>Open</ButtonLink> })} />
+    <Block fills kind="alert" tone={troubles && "bad"} title="To fix" meta={troubles?.length}>
+      <Things label="To fix" rows={troubles} rowId={({ id }) => id} icon="database" thing={({ icon, name, under, says, to }) => ({ icon, name, under, tone: "wrong", end: says ? <Button onClick={() => setOpened(says)}>Open</Button> : <ButtonLink render={<Go to={to!} />}>Open</ButtonLink> })} />
       {data && opened === "backup" && <BackupDialog data={data} onClose={close} />}
       {data && opened === "disk" && <ReadDialog title={DISKS.vigie} onClose={close} actions={done}><Give label="What fills it">{`${isLocal ? "" : `${run} exec vigie `}du -h -d 1 ${data.room.folder}`}</Give></ReadDialog>}
       {opened === "store" && <ReadDialog title="ClickHouse" onClose={close} actions={done}>{isLocal ? <Give label="Start it again">vigie up</Give> : <><Give label="What it says">{`${run} logs --tail 50 clickhouse`}</Give><Give label="Start it again">{`${run} restart clickhouse`}</Give></>}</ReadDialog>}
@@ -91,7 +92,7 @@ function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean;
   const end = arrived ? arrived.start + arrived.values.length * arrived.step : LAST_DAY[1];
   const chart = { title: "Events a minute", kind: "count", combine: "mean", quiet: true, inset: true, height: 152 } as const;
   return (
-    <Block kind="chart" title="Events" meta="Last 24 h">
+    <Block fills kind="chart" title="Events" meta="Last 24 h">
       {(data ? waiting : isFilling) && <Filled tall bad={Boolean(waiting)} figure={waiting ? count(waiting.rows) : undefined} label={waiting ? `waiting since ${when(waiting.since)}` : undefined} aside={waiting?.fullIn == null ? undefined : untilFull(Date.now() + waiting.fullIn)} part={waiting?.part} />}
       {(!data || arrived) && (
         <>
@@ -109,8 +110,8 @@ const WHY: Record<Refusal["why"], string> = { number: "Wrong number", long: "Tex
 const DRAWN: Record<Refusal["kind"], Kind> = { traces: "traces", logs: "logs", metrics: "chart", visits: "browser" };
 /** What ClickHouse will never take. The events themselves are in that file, on the server. */
 function Refused({ rows }: { rows: Refusal[] | undefined }) {
-  const thing = ({ kind, why, n, last }: Refusal): ThingProps => ({ icon: DRAWN[kind], tone: "wrong", name: KINDS[kind], under: WHY[why], lanes: [["How many", <b key="n">{counted(n, "event")}</b>], ["Last one", `Last one ${when(last)}`]], phone: { end: <><b>{count(n)}</b>{when(last)}</> } });
-  return <Block kind="alert" title="Refused" meta="refused.ndjson"><Things label="Refused by ClickHouse" rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} lanes={[300, 180, 600]} icon="alert" thing={thing} /></Block>;
+  const thing = ({ kind, why, n, last }: Refusal): ThingProps => ({ icon: DRAWN[kind], tone: "soon", name: KINDS[kind], under: WHY[why], lanes: [["How many", <b key="n">{counted(n, "event")}</b>], ["Last one", `Last one ${when(last)}`]], phone: { end: <><b>{count(n)}</b>{when(last)}</> } });
+  return <Block kind="file" title="Refused" meta="refused.ndjson"><Things label="Refused by ClickHouse" rows={rows} rowId={({ kind, why }) => `${kind} ${why}`} lanes={[300, 180, 600]} icon="alert" thing={thing} /></Block>;
 }
 
 type Size = { used: number; of: number };
@@ -150,8 +151,8 @@ function Backup({ data }: { data?: Server }) {
   const [opened, setOpened] = useState(false);
   const rows = data && [data.backup];
   return (
-    <Block kind="clock" title="Backup">
-      <Things label="Backup" rows={rows} rowId={({ folder }) => folder} height={146} icon="clock" thing={({ last }) => ({ icon: "clock", name: BACKED_UP, under: last === null ? "None yet" : seen(last), open: () => setOpened(true) })} />
+    <Block fills kind="clock" title="Backup">
+      <Things label="Backup" rows={rows} rowId={({ folder }) => folder} icon="clock" thing={({ last }) => ({ icon: "clock", name: BACKED_UP, under: last === null ? "None yet" : seen(last), open: () => setOpened(true) })} />
       {opened && data && <BackupDialog data={data} onClose={() => setOpened(false)} />}
     </Block>
   );
