@@ -155,6 +155,10 @@ export async function serviceBoard(input: ScopeInput) {
     stores: stores.toSorted((a, b) => b.perMinute - a.perMinute),
     pool: pool?.open ? pool : null,
     found: found?.asked ? found.hit / found.asked : null,
+    start: clock.start,
+    step: clock.step,
+    /** Of the calls to a store. */
+    shared: { start: first, step: wide },
     now: clock.scope.to,
   };
 }
