@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Read, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, ChartAfter, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Read, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { count, rate, size } from "../lib/say.ts";
@@ -96,7 +96,7 @@ function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean;
       {(!data || arrived) && (
         <>
           <Measure small value={arrived && rate(arrived.perMinute)} label="a minute now" aside={!isQuiet ? undefined : data ? <strong>{`Last one ${seen(lastEventAt!)}`}</strong> : <Hole w={124} />} />
-          <ChartGroup period={arrived ? [arrived.start, end] : LAST_DAY} now={end}>{arrived ? <Chart {...chart} format={rate} start={arrived.start} step={arrived.step} series={[{ ...EVENTS, values: arrived.values }]} /> : <Chart waiting {...chart} series={[EVENTS]} />}</ChartGroup>
+          <ChartGroup period={arrived ? [arrived.start, end] : LAST_DAY} now={end}>{arrived ? <ChartAfter {...chart} format={rate} start={arrived.start} step={arrived.step} series={[{ ...EVENTS, values: arrived.values }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
         </>
       )}
     </Block>

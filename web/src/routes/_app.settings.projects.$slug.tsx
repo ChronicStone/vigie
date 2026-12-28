@@ -4,7 +4,7 @@ import { z } from "@web/lib/search.ts";
 import type { ProjectRow } from "@server/api/projects-page.ts";
 import { editProjectFn, projectPeopleFn, setProjectArchivedFn } from "../fns/people.ts";
 import { projectsPageFn, readDefinitionsAgainFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Code, Confirm, Counts, Hole, Measure, MenuItem, NothingYet, Pad, Parts, Read, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, ChartAfter, ChartGroup, Code, Confirm, Counts, Hole, Measure, MenuItem, NothingYet, Pad, Parts, Read, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useStep } from "../lib/go.tsx";
 import { projectHere, projects } from "../lib/project.ts";
@@ -63,14 +63,14 @@ function spanOf(nth: number, many: number): 3 | 4 | 6 | 12 {
 /** Green where a mistake is felt, as in the bar. The others each have a colour of their own. */
 const TONES = [1, 7, 6, 8] as const;
 /** One environment: how much it sends, from how many services, and when in the last day. */
-function One({ environment, span, mark }: { environment?: Environment; span: 3 | 4 | 6 | 12; mark: (typeof TONES)[number] | "main"}) {
-  const { key, label, day, services = 0, last, steps } = environment ?? {};
+function One({ name, environment, span, mark }: { /** Known before what it sent. */ name?: string; environment?: Environment; span: 3 | 4 | 6 | 12; mark: (typeof TONES)[number] | "main"}) {
+  const { key, label = name, day, services = 0, last, steps } = environment ?? {};
   const chart = { title: "Events, by half hour", kind: "count", quiet: true, axes: false, height: 118 } as const;
   const [from, to] = LAST_DAY;
   return (
     <Block span={span} mark={mark} title={label ?? <Hole w={64} />} link={environment && <Go to="." search={{ environment: key }} />} actions={<span>{last === undefined ? <Hole w={56} /> : last ? seen(last) : "Nothing yet"}</span>}>
       <Measure value={day === undefined ? undefined : count(day, "short")} label="events a day" aside={services > 0 && <><strong>{count(services)}</strong> {noun(services, "service")}</>} />
-      <ChartGroup period={LAST_DAY}>{steps ? <Chart {...chart} start={from} step={(to - from) / steps.length} series={[{ ...EVENTS, values: steps }]} /> : <Chart waiting {...chart} series={[EVENTS]} />}</ChartGroup>
+      <ChartGroup period={LAST_DAY}>{steps ? <ChartAfter {...chart} start={from} step={(to - from) / steps.length} series={[{ ...EVENTS, values: steps }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
     </Block>
   );
 }
@@ -118,7 +118,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
       <BarTools><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <BarMenu><MenuItem onSelect={() => setOpened("archive")}>Archive</MenuItem></BarMenu>}</BarTools>
       <BarNew kind="secondary" onPress={() => setOpened("add")}>Add an environment</BarNew>
       <Sheet>
-        {plan.environments.map((_, nth) => <One key={nth} environment={environments?.[nth]} span={spanOf(nth, many)} mark={others[nth]!} />)}
+        {plan.environments.map((_, nth) => <One key={nth} name={known?.environments[nth]?.label} environment={environments?.[nth]} span={spanOf(nth, many)} mark={others[nth]!} />)}
         {!many && <Block kind="antenna" title="Environments"><NothingYet icon="antenna" action={<Button kind="primary" onClick={() => setOpened("add")}>Add an environment</Button>}>No environment yet</NothingYet></Block>}
       </Sheet>
       {mayGive ? <Sheet beside><Parts><PeopleHere key={slug} /></Parts><Parts>{rest}</Parts></Sheet> : <Sheet>{rest}</Sheet>}

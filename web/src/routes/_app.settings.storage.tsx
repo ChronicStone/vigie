@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { editRetentionFn } from "../fns/retention.ts";
 import { dataPageFn } from "../fns/settings.ts";
-import { Answer, Block, Chart, ChartGroup, Confirm, DiskSquares, Filled, Hole, Measure, Pad, Parts, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
+import { Answer, Block, ChartAfter, ChartGroup, Confirm, DiskSquares, Filled, Hole, Measure, Pad, Parts, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { size } from "../lib/say.ts";
 import { useDo } from "../settings/again.tsx";
@@ -48,7 +48,7 @@ function Kept({ disk }: { disk: Data["disk"] | undefined }) {
     <Block kind="database" title="Kept">
       <Measure main value={disk && size(disk.bytes)} label={disk && disk.whenFull > 0 ? `${size(Math.max(disk.whenFull, disk.bytes))} when full` : undefined} bad={disk && disk.whenFull > disk.bytes + disk.free} />
       <ChartGroup period={disk ? [start, now] : TWO_MONTHS} guessed={!disk} now={now}>
-        {kinds ? <Chart {...chart} start={start} step={step} format={(value) => size(value * unit)} formatTick={String} series={[{ ...ALL, values: inUnits(all!) }, ...PARTS.map((one) => ({ ...one, values: inUnits(kinds[one.id]) }))]} /> : <Chart waiting {...chart} series={[ALL, ...PARTS]} />}
+        {kinds ? <ChartAfter {...chart} start={start} step={step} format={(value) => size(value * unit)} formatTick={String} series={[{ ...ALL, values: inUnits(all!) }, ...PARTS.map((one) => ({ ...one, values: inUnits(kinds[one.id]) }))]} /> : <ChartAfter waiting {...chart} series={[ALL, ...PARTS]} />}
       </ChartGroup>
     </Block>
   );
