@@ -15,7 +15,7 @@ async function shop(runs: string, first: string, where: string, env: Record<stri
   for await (const chunk of app.stdout) if ((port = /port (\d+)/.exec(new TextDecoder().decode(chunk))?.[1])) break;
   const call = (query: string) => fetch(`http://127.0.0.1:${port}/?${query}`);
   await call("wait=1");
-  await Promise.all([call("id=slow&wait=300"), call("id=quick&wait=50"), Bun.sleep(100).then(() => call("wait=1"))]);
+  await Promise.all([call("id=slow&wait=1200"), call("id=quick&wait=20"), Bun.sleep(600).then(() => call("wait=1"))]);
   await call("wait=1");
   if (runs === "bun") for (const id of ["ann", "null"]) await new Promise((done, lost) => { const socket = new WebSocket(`ws://127.0.0.1:${port}/`); socket.onopen = () => socket.send(id); socket.onmessage = () => { socket.close(); done(true); }; socket.onerror = lost; });
   const said = (what: string) => vigie.events.filter(({ orderId }) => String(orderId).startsWith(what)).map(({ orderId, customerId }) => [orderId, customerId]);
