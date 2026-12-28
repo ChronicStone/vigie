@@ -1,3 +1,4 @@
+import { blamed } from "../../web/src/lib/lanes.ts";
 import { expect, test } from "bun:test";
 import { lanesOf, type LaneSpan } from "../../server/answers/time-lanes.ts";
 
@@ -69,4 +70,12 @@ test("the code alone, and what a job did after the answer", () => {
   expect(read(lanes(root(40), span({ start: 2, duration: 30 })))).toEqual([["api", 0, 40]]);
   expect(read(lanes(root(40), select(60, 500)))).toEqual([["api", 0, 40]]);
   expect(lanesOf([], NAMES)).toBeNull();
+});
+
+test("the code is to blame at its end, unless something it asked failed", () => {
+  const bar = { step: "s", at: 0, took: 5, spent: 5, name: "", times: 1, bad: false, longest: false };
+  const lane = (kind: "code" | "provider", bad = false) => ({ id: kind, kind, name: kind, times: 1, took: 10, bad, bars: [bar, { ...bar, at: 8 }] });
+  const alone = blamed({ lasted: 13, more: 0, lanes: [lane("provider"), lane("code")] });
+  expect(alone.lanes.map(({ kind, bad, bars }) => [kind, bad, bars.map((one) => one.bad)])).toEqual([["provider", false, [false, false]], ["code", true, [false, true]]]);
+  expect(blamed({ lasted: 13, more: 0, lanes: [lane("provider", true), lane("code")] }).lanes[1]!.bad).toBe(false);
 });

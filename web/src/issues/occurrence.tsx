@@ -3,6 +3,7 @@ import type { Breadcrumb } from "@server/ingest/sentry/convert.ts";
 import { issueOccurrenceFn } from "@web/fns/issues.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
+import { blamed } from "@web/lib/lanes.ts";
 import { asked as many, at as when, clock, length } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
@@ -50,9 +51,8 @@ export function Before({ issue, one, isBeside = false }: { issue: IssuePage | un
 const ONE = "One time";
 /** What the person did, then what the work waited for, on one clock: what broke is the last lane, in the red. */
 function Led({ of: { before = [], lanes, steps }, one }: { of: OneTime; one: Latest }) {
-  const isKnown = lanes?.lanes.some(({ bad }) => bad);
-  // Nothing it asked failed: its own code did.
-  const told = lanes && { ...lanes, lanes: lanes.lanes.map((lane) => (lane.kind === "code" && !isKnown && steps[0]?.failed ? { ...lane, bad: true, bars: lane.bars.map((bar, i) => ({ ...bar, bad: i === lane.bars.length - 1 })) } : lane)).toSorted((a, b) => Number(a.bad) - Number(b.bad)) };
+  const all = lanes && (steps[0]?.failed ? blamed(lanes) : lanes);
+  const told = all && { ...all, lanes: all.lanes.toSorted((a, b) => Number(a.bad) - Number(b.bad)) };
   return (
     <>
       {before.length > 0 && <Lines label="Just before">{before.map((did, i) => <Did key={i} did={did} at={one.at} />)}</Lines>}
