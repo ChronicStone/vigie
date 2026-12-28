@@ -6,7 +6,7 @@ import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { count, times } from "@web/lib/say.ts";
 import { z } from "@web/lib/search.ts";
-import { Amount, Answer, Bar, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Segmented, Split, State, Table, Unmatched, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Split, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarServices } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
@@ -70,10 +70,12 @@ function Pages() {
   return (
     <Split label="This page" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here || (!rows && !asked.error) ? <Rail row={here} /> : null}>
       <BarServices of={sites} />
-      <Block list title="Pages">
-        <Bar end={<Segmented label="Which pages" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, ...(isSlow || by === "slow" ? [{ value: "slow" as const, label: "Slowest" }] : []), { value: "seen", label: "Most seen" }]} />}>
-          <Field label="Find a page" hideLabel icon="search" type="search" placeholder="Find a page" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-        </Bar>
+      <Block
+        list
+        title="Pages"
+        tabs={<Tabs label="Which pages" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} tabs={[{ value: "trouble", label: "Trouble" }, ...(isSlow || by === "slow" ? [{ value: "slow" as const, label: "Slowest" }] : []), { value: "seen", label: "Most seen" }]} />}
+        actions={<Field label="Find a page" hideLabel icon="search" type="search" placeholder="Find a page" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}
+      >
         <Table
           of={asked}
           key={by}

@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react";
 import type { VisitFact, VisitOnly, WebFigure, WebFigureName, WebOverview, WebRow, WebRows } from "@server/api/web-types.ts";
 import { change, count, read as apart, share, times } from "@web/lib/say.ts";
-import { Block, ButtonLink, Button, Chart, type ChartProps, Figures, Ident, Legend, Menu, MenuItem, Ranks, type Ranked, type RankHead, Reached, Read, Select, Segmented, type Figure, type Kind, Tabs, Tag, ThingMenu, type Reading } from "../kit/index.ts";
+import { Block, ButtonLink, Button, Chart, type ChartProps, Figures, Ident, Legend, Menu, MenuItem, Ranks, type Ranked, type RankHead, Reached, Read, type Figure, type Kind, Tabs, Tag, ThingMenu, type Reading } from "../kit/index.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { useNarrow } from "../kit/media.ts";
 import { Go } from "../shell/go.tsx";
 import { type Fact, factRead, stay } from "./words.tsx";
 
@@ -59,7 +58,6 @@ const PAGES = 7;
 export function WebPages({ data, on, onOnly }: { data: WebOverview | undefined; on?: string; onOnly: (page: string) => void }) {
   const [list, setList] = useState<PageList>("seen");
   const [isWhole, setWhole] = useState(false);
-  const narrow = useNarrow();
   const all = data?.pages[list];
   const several = (data?.sites.length ?? 0) > 1;
   const visits = data?.figures.visits.value || 1;
@@ -74,9 +72,8 @@ export function WebPages({ data, on, onOnly }: { data: WebOverview | undefined; 
     bad: one.bad ? 3 : undefined,
   }));
   if (rest) rows!.push({ id: "rest", name: times(rest, isWhole ? "other page" : "more page"), share: 0, figures: [], isRest: true });
-  const choice = { label: "Which pages", value: list, onChange: setList };
   return (
-    <Block kind="browser" title="Pages" actions={narrow ? <Select {...choice} hideLabel options={LISTS} /> : <Segmented {...choice} options={LISTS} />}>
+    <Block kind="browser" title="Pages" tabs={<Tabs label="Which pages" tabs={LISTS} value={list} onChange={setList} />}>
       <Ranks label="Pages" title="Page" heads={PAGE_HEADS} rows={rows} on={shown?.filter(({ page }) => page === on).map(idOf)[0]} linkOf={(id) => { const { service, page } = shown!.find((one) => idOf(one) === id)!; return <Go {...toOf({ is: "page", service, page })} />; }} onMore={isWhole ? undefined : () => setWhole(true)} menu={(id) => { const one = shown!.find((row) => idOf(row) === id)!; return <ThingMenu of={{ is: "page", service: one.service, page: one.page }} onOnly={() => onOnly(one.page)} />; }} />
     </Block>
   );

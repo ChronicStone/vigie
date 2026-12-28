@@ -1,11 +1,11 @@
 import type { VisitLine } from "@server/api/web-types.ts";
 import { at, times } from "@web/lib/say.ts";
-import { Amount, columnsOf, Ident, Trail, type Columns, type TrailPart } from "../kit/index.ts";
+import { Amount, columnsOf, Ident, Read, Trail, TwoLines, type Columns, type TrailPart } from "../kit/index.ts";
 import css from "./web.module.css";
 import { factRead, stay } from "./words.tsx";
 
 /** Whom the app said is signed in. Nobody else is known. */
-const Who = ({ of: { who } }: { of: VisitLine }) => (who ? <b className={css.who}>{who.name}</b> : <span className={css.quiet}>Someone</span>);
+const Who = ({ of: { who } }: { of: VisitLine }) => <span className={css.whom}>{who ? <span className={css.who}>{who.name}</span> : <span className={css.quiet}>Someone</span>}</span>;
 const From = ({ of: { from } }: { of: VisitLine }) => <span className={css.from}>{from === null ? "" : factRead("from", from)}</span>;
 const lasted = ({ here, time }: VisitLine) => (here ? "Here now" : time === null ? "" : stay(time));
 
@@ -19,19 +19,18 @@ const FailedOn = ({ of: { pages } }: { of: VisitLine }) => <span className={css.
 /** `end`: the end of the flow that follows them. `isError`: all of them met an error, so each says where. */
 interface Of { end: string | null; isError: boolean }
 const row = columnsOf<VisitLine>();
-/** One line for each visit. */
+/** When, who and from where, over what they did. */
 export const columnsFor = ({ isSeveral, ...how }: Of & { isSeveral: boolean }): Columns<VisitLine> => [
-  row.accessor("began", { header: "Began", enableSorting: false, cell: (cell) => <span className={css.quiet}>{at(cell.getValue())}</span>, meta: { width: "80px", waits: "figure" } }),
-  row.accessor("who", { header: "Who", enableSorting: false, cell: ({ row: { original } }) => <Who of={original} />, meta: { width: "minmax(148px, 0.8fr)", waits: "name" } }),
-  row.accessor("from", { header: "Came from", enableSorting: false, cell: ({ row: { original } }) => <From of={original} />, meta: { width: "minmax(150px, 0.6fr)", phone: false } }),
-  ...(isSeveral ? [row.accessor("service", { header: "Site", enableSorting: false, meta: { width: "minmax(90px, 0.4fr)", phone: false, roomy: true } })] : []),
-  row.accessor("pages", { header: "What they did", enableSorting: false, cell: ({ row: { original } }) => <Did of={original} {...how} />, meta: { width: "minmax(134px, 1.6fr)", waits: "bar" } }),
-  ...(how.isError ? [row.display({ id: "failed", header: "Failed on", cell: ({ row: { original } }) => <FailedOn of={original} />, meta: { width: "minmax(146px, 0.6fr)" } })] : []),
-  row.accessor("time", { header: "Time there", enableSorting: false, cell: ({ row: { original } }) => lasted(original), meta: { width: "110px", align: "end" } }),
-];
-/** The same on a phone: who and from where over what they did, and when over how long. */
-export const twoFor = (how: Of): Columns<VisitLine> => [
-  row.accessor("who", { header: "Who", enableSorting: false, cell: ({ row: { original } }) => <span className={css.both}><Who of={original} />{how.isError ? <FailedOn of={original} /> : <From of={original} />}</span>, meta: { width: "minmax(0, 1fr)" } }),
-  row.accessor("began", { header: "Began", enableSorting: false, cell: (cell) => <span className={css.quiet}>{at(cell.getValue())}</span>, meta: { width: "84px", align: "end" } }),
-  row.accessor("pages", { header: "What they did", enableSorting: false, cell: ({ row: { original } }) => <span className={css.both}><Did of={original} {...how} /><span className={css.last}><Amount>{lasted(original)}</Amount></span></span>, meta: { phone: "under", waits: "bar" } }),
+  row.accessor("began", {
+    header: "Visit",
+    cell: ({ row: { original: of } }) => (
+      <TwoLines
+        name={<span className={css.both}><span className={css.quiet}>{at(of.began)}</span><Who of={of} />{how.isError ? <FailedOn of={of} /> : <From of={of} />}{isSeveral && <span className={css.quiet}><Read as="text">{of.service}</Read></span>}</span>}
+        figure={<Amount>{lasted(of)}</Amount>}
+        under={<Did of={of} {...how} />}
+        aside={<span className={css.last}>{times(of.pages.length + of.more, "page")}</span>}
+      />
+    ),
+    meta: { width: "minmax(0, 1fr)", waits: "pair" },
+  }),
 ];

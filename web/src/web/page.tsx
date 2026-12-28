@@ -130,7 +130,7 @@ type Plan = { parts: PartToCome[]; load: boolean };
 export function PageShort({ row, page }: { row: PageRow | undefined; page: OnePage | undefined }) {
   // What is over them is in the red already.
   const parts = page && [behind(page, matters(page))].filter(({ rows }) => rows.length > 0).map((part) => ({ ...part, bad: false }));
-  const plan = usePlan<Plan>("page beside", page && parts && { parts: toCome(parts), load: page.load !== null }, { parts: [{ kind: "module", title: "Clicks", waits: 2 }], load: true });
+  const plan = usePlan<Plan>("page beside", page && parts && { parts: toCome(parts), load: page.load !== null }, { parts: [{ kind: "module", title: "Clicks", waits: 5 }], load: true });
   const link = row && toOf({ is: "page", service: row.service, page: row.page });
   return (
     <>
