@@ -38,9 +38,9 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
   const said = file && stateOf(file.queue, file.now);
   const all = file && factsOf(file);
   const facts = all?.slice(0, FACTS);
-  const go = useGo();
+  const [go, canAct] = [useGo(), useCanAct()];
   const stuck = file !== undefined && isStuck(file.queue);
-  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: Number(stuck), facts: facts.length }, FIRST);
+  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: actsOn(file.queue, canAct), facts: facts.length }, FIRST);
   const series = useMemo(() => file && seriesOf(file), [file]);
   const { queue, start = 0, step = MINUTE, again = [] } = file ?? {};
   const oldest = queue && (queue.held?.oldest ?? queue.oldest);
@@ -74,12 +74,14 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
   );
 }
 
+/** How many buttons there are: a wait has as many. */
+const actsOn = ({ blocker, stopped, waiting }: QueueFile["queue"], canAct: boolean) => (blocker?.run ? 1 + Number(canAct) : Number(canAct && Boolean(blocker || stopped) && waiting > 0));
 /** What solves it is white, and stands last. */
 function Acts({ file: { queue } }: { file: QueueFile }) {
-  const acts = useCanAct();
-  const { id, blocker, stopped, waiting } = queue;
+  const canAct = useCanAct();
+  const { id, blocker, waiting } = queue;
   if (blocker?.run) return <>{opens({ is: "run", id: blocker.run }, "Open run")}<RunButton id={blocker.run} about={id} verb="requeue" on={{ job: id, stands: "held" }} kind="primary">Hand over</RunButton></>;
-  return acts && (blocker || stopped) && waiting > 0 ? <ManyButtons main="first" verbs={["run-now"]} count={waiting} which={{ filter: { state: "waiting", kind: id } }} /> : null;
+  return actsOn(queue, canAct) ? <ManyButtons main="first" verbs={["run-now"]} count={waiting} which={{ filter: { state: "waiting", kind: id } }} /> : null;
 }
 
 type Fact = LineProps & { to?: Subject; id: string; /** In the menu, where there is no room beside the first two. */ says: string; icon: "run" | "issue" | "alert" | "clock" };
