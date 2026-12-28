@@ -31,6 +31,17 @@ button.figure { cursor: pointer; }
 .figures:not([data-cards]) b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .figures:not([data-cards]) em:empty { display: none; }
 
+/* One has a drawing after it: it takes the room of two or three, and what is said in words that of one and a half. */
+.figures:has(> [data-wide]) { display: flex; }
+.figures:has(> [data-wide]) > .figure { flex: 1 0 0; min-width: min-content; }
+.figures:has(> [data-wide]) > [data-wide] { flex-grow: 2.6; }
+.figures:has(> [data-wide]) > [data-word] { flex-grow: 1.5; }
+.figures:has(> [data-wide]) > [data-word] b { font-size: var(--k-text-body); line-height: var(--k-lead-name); letter-spacing: 0; }
+.beside { flex: 1 1 0; min-width: 0; margin-left: var(--k-gap); text-align: right; }
+.label small { float: right; font-size: inherit; font-weight: var(--k-weight-plain); }
+.label strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.label strong[data-bad] { color: var(--k-bad-ink); }
+
 /* In a block already, or in the header of a thing, only the lines between them are left. */
 :is([data-piece="block"], [data-piece="object"]) .figures[data-figures] { gap: 1px; border: 0; border-radius: 0; background: var(--k-line); }
 :is([data-piece="block"], [data-piece="object"]) .figures > .figure { border: 0; border-radius: 0; }
@@ -61,7 +72,9 @@ button.figure { cursor: pointer; }
 @container figures (300px < width <= 560px) {
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figures .figure b { white-space: normal; }
-  .figures .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .figures:has(> [data-wide]) { display: grid; }
+  .figures > [data-wide] { grid-column: 1 / -1; }
+  .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
 /* A column beside a chart: they share its height. */
 @container figures (width <= 300px) {

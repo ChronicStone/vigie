@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { Reading } from "../lib/say.ts";
 import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
 import { useCursor } from "./chart/group.tsx";
@@ -22,6 +22,10 @@ export interface Figure extends Reading {
   as?: NameOf;
   /** A square before the name, in the colour this thing has in the drawing below: `var(--k-step-database)`. */
   mark?: string;
+  /** On the line of its name, at the end: "73 allowed". */
+  says?: ReactNode;
+  /** After it, up to the edge: a <Meter> of it, or the link that puts it right. Its cell is wider than the others. */
+  beside?: ReactNode;
   /** Its curve over the period. Give one to all of them, or to none. */
   trend?: readonly (number | null)[];
   /** The figure at one moment, while a cursor reads a chart of the page. */
@@ -29,7 +33,7 @@ export interface Figure extends Reading {
 }
 
 /** What is known of a figure before it comes: its name, or an empty one, and whether it will have a curve. */
-export type FigureToCome = Pick<Figure, "id" | "label" | "mark" | "tone"> & { value?: undefined; trend?: true; /** Something will be said under it. Left out: as last time. */ note?: true };
+export type FigureToCome = Pick<Figure, "id" | "label" | "mark" | "tone" | "as"> & { value?: undefined; trend?: true; beside?: true; /** Something will be said under it. Left out: as last time. */ note?: true };
 
 const TALL = 30;
 /** What the next wait keeps of this one. A strip is taller where a note went under its figure. */
@@ -61,15 +65,16 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
     const { value: shown, unit } = read ?? known ?? {};
     const inside = (
       <>
-        <span className={css.label}>{figure.mark && <i style={{ background: figure.mark }} />}{figure.label ? <Read>{figure.label}</Read> : <Hole w={88} />}</span>
+        <span className={css.label}>{figure.mark && <i style={{ background: figure.mark }} />}{figure.label ? <Read>{figure.label}</Read> : <Hole w={88} />}{known?.says && <small>{known.says}</small>}</span>
         <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : <Hole w={72} as="figure" />}</b>
         <em data-comes="">{read ? moment(cursor!, 60_000, [cursor!, cursor!], false) : known?.note}</em>
+        {known?.beside && <span className={css.beside}>{known.beside}</span>}
         {figure.trend && <span className={css.trend}>{figure.trend === true ? <StepArea waiting height={TALL} /> : <StepArea values={figure.trend} height={TALL} />}</span>}
       </>
     );
     // A button keeps its place, and the focus, when another figure comes in it.
     const key = value === null ? i : figure.id;
-    const common = { className: css.figure, style: tinted(figure.tone === "bad"), "data-tone": figure.tone, "data-on": figure.id === value || undefined };
+    const common = { className: css.figure, style: tinted(figure.tone === "bad"), "data-tone": figure.tone, "data-on": figure.id === value || undefined, "data-word": figure.as && "", "data-wide": figure.beside ? "" : undefined };
     return onChange && known ? <button key={key} {...common} id={`${id}${figure.id}`} type="button" {...(value !== null && { role: "tab", "aria-selected": figure.id === value, tabIndex: i === at ? 0 : -1 })} onClick={() => onChange(figure.id)}>{inside}</button> : <div key={key} {...common} role="group" aria-label={figure.label}>{inside}</div>;
   });
   return <div className={css.room}><div ref={row} data-piece="figures" className={css.figures} data-cards={cards || undefined} data-figures={figures.length} data-noted={noted || undefined} data-list={list || undefined} role={onChange && value !== null ? "tablist" : "group"} aria-label={label} style={last?.tall ? { minHeight: last.tall } : undefined} onKeyDown={onKeyDown}>{cells}</div></div>;
