@@ -36,7 +36,7 @@ const Waiting = lazy(() => import("../home/work.tsx").then((all) => ({ default: 
 /** As many no longer stand beside the big chart: they are under it. */
 const MANY = 5;
 /** Asks nothing, and nothing comes. */
-const STILL: Asked<unknown> = { data: undefined, error: null, isFetching: false, dataUpdatedAt: 0, refetch: () => {} };
+const STILL: Asked<never> = { data: undefined, error: null, isFetching: false, dataUpdatedAt: 0, refetch: () => {} };
 
 function Home() {
   const { at: { show, list = "routes", route, vs: against = "week" }, step } = useAddress(Route);
@@ -80,7 +80,7 @@ function Home() {
                 {ids.length > 1 && <HomeFigures data={its} ids={ids} shown={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />}
               </div>
             ),
-            now: <div className={css.now}>{still ? <Now needs={undefined} plan={urgent} to={to} /> : <Answer of={needs} waiting={<Now needs={undefined} plan={urgent} to={to} />}>{(found) => <Now needs={found.needs} plan={urgent} to={to} />}</Answer>}</div>,
+            now: <div className={css.now}><Now of={still ? STILL : needs} plan={urgent} to={to} /></div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
             issues: still ? issues : <Suspense fallback={issues}><Issues key={env} /></Suspense>,
             jobs: works && (

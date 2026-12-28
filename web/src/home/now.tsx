@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { homeNeedsFn } from "@web/fns/home.ts";
 import { decideFn } from "@web/fns/approvals.ts";
 import { useAct } from "@web/lib/api.ts";
 import { cellsOf } from "@web/lib/cells.ts";
 import { count, figure, length } from "@web/lib/say.ts";
-import { asOf, Block, Button, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
+import { Answer, type Asked, asOf, Block, Button, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
 import { filled, LIMIT_AT, limitSaid, nowSaid } from "@web/lib/limit.ts";
 import { Go } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
@@ -36,30 +36,45 @@ function Decide({ id, first }: { id: string; /** The one white button of the pag
 }
 
 /** What waits for a person, beside the big chart, the most urgent first. */
-export function Now({ needs, plan, to }: { needs: Need[] | undefined; /** Each row of the last time. */ plan: readonly NeedPlan[]; /** The end of the period. */ to: number }) {
+export function Now({ of, plan, to }: { of: Asked<{ needs: Need[] }>; /** Each row of the last time. */ plan: readonly NeedPlan[]; /** The end of the period. */ to: number }) {
   const [isWhole, setWhole] = useState(false);
-  const all = needs?.filter(isShown);
+  const all = of.data?.needs.filter(isShown);
+  const isMore = all !== undefined && all.length > MOST;
   const shown = isWhole ? all : all?.slice(0, MOST);
-  const cells = cellsOf(shown?.flatMap((need) => (need.against ? [] : (need.value ?? 0))) ?? []);
-  const bad = shown?.some(({ asks }) => !asks);
-  if (shown && !shown.length) return <Block kind="alert" title="Needs attention"><Empty kind="bell">Nothing needs you</Empty></Block>;
   return (
-    <Block kind="alert" tone={bad ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : all.length > MOST ? undefined : count(all.length)} actions={all && all.length > MOST && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
-      <ul className={css.needs} data-scrolls="" data-full={(shown ?? plan).length >= MOST || undefined}>
-        {!shown ? plan.map((has, i) => (
-          <li key={i} data-wait="" aria-hidden="true"><i /><span className={css.called}><Hole w={128 + ((i * 37) % 60)} /></span><time><Hole w={40} /></time><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p>{has === "cells" && <span className={css.drawn}><Hole w="60%" as="bar" /></span>}{has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}</li>
-        )) : shown.map((need) => (
-          <li key={need.id}>
-            <PixelIcon kind={ABOUT[need.about]} bad={!need.asks} />
-            <Go to={need.to} className={css.called}><Read as={asOf(ABOUT[need.about])}>{need.title}</Read></Go>
-            <time>{length(to - need.since)}</time>
-            <p><b>{need.against ? nowSaid(need.against) : need.value === null ? "\u2013" : figure(need.value, need.unit ?? "", "short")}{!need.against && need.label && ` ${need.label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
-            {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
-            {hasCells(need) && !need.asks && <span className={css.drawn}>{need.against ? <Meter value={filled(need.against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(need.against)}`} /> : <Squares of={Array<"bad">(cells(need.value!)).fill("bad")} says={`${need.value} ${need.label}`} />}</span>}
-            {need.asks && <span className={css.answers}>{need.asks.after && <Tag tone="quiet">{`After ${need.asks.after}`}</Tag>}<Decide id={need.asks.id} first={need === shown.find(({ asks }) => asks)} /></span>}
-          </li>
-        ))}
-      </ul>
+    <Block kind="alert" tone={shown?.some(({ asks }) => !asks) ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : isMore || !all.length ? undefined : count(all.length)} actions={isMore && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
+      <Answer of={of} waiting={<Rows isFull={plan.length >= MOST}>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
+        {() => (shown?.length ? <Rows isFull={shown.length >= MOST}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
+      </Answer>
     </Block>
   );
+}
+/** `isFull`: they share the height of the chart. */
+const Rows = ({ isFull, children }: { isFull: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-full={isFull || undefined}>{children}</ul>;
+
+const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
+  <li data-wait="" aria-hidden="true">
+    <i /><span className={css.called}><Hole w={128 + ((nth * 37) % 60)} /></span><time><Hole w={40} /></time><p><Hole w={`${72 - ((nth * 13) % 27)}%`} /></p>
+    {has === "cells" && <span className={css.drawn}><Hole w="60%" as="bar" /></span>}
+    {has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}
+  </li>
+);
+
+function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
+  const cells = cellsOf(needs.flatMap(({ against, value }) => (against ? [] : (value ?? 0))));
+  const asked = needs.find(({ asks }) => asks);
+  return needs.map((need) => {
+    const { against, value, label, asks } = need;
+    return (
+      <li key={need.id}>
+        <PixelIcon kind={ABOUT[need.about]} bad={!asks} />
+        <Go to={need.to} className={css.called}><Read as={asOf(ABOUT[need.about])}>{need.title}</Read></Go>
+        <time>{length(to - need.since)}</time>
+        <p><b>{against ? nowSaid(against) : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
+        {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
+        {hasCells(need) && !asks && <span className={css.drawn}>{against ? <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(against)}`} /> : <Squares of={Array<"bad">(cells(value!)).fill("bad")} says={`${value} ${label}`} />}</span>}
+        {asks && <span className={css.answers}>{asks.after && <Tag tone="quiet">{`After ${asks.after}`}</Tag>}<Decide id={asks.id} first={need === asked} /></span>}
+      </li>
+    );
+  });
 }
