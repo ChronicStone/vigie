@@ -121,6 +121,8 @@
   .heads > [data-under] { display: none; }
   .row > [data-under] { grid-row: 2; grid-column: 1 / -1; margin-top: -8px; padding-right: 0; padding-bottom: 8px; }
   .row > [data-under]:empty { display: none; }
+  /* Half of them need two lines here: then all are as high. */
+  .table[data-size="check"] .row { min-height: calc(var(--k-row-two) + 1px); }
   :is(.heads, .row) > [data-mid]:not([data-slim]) { display: block; }
   /* The two that are left stand on the two edges. */
   :is(.heads, .row) > :last-child:not([data-under]) { text-align: right; }
