@@ -41,11 +41,12 @@ function Page({ data }: { data: Agents | undefined }) {
   const add = () => step({ connect: true });
   const thing = (agent: AgentRow): ThingProps => {
     const { id, person, connected, expires } = agent;
+    const where = whereOf(agent, projects);
     const [soon, spent] = [isSoon(expires), (Date.now() - connected) / (expires - connected)];
     const [tone, ends] = [soon ? "soon" as const : undefined, <span key="ends" data-soon={soon || undefined}>{`${left(expires)} left`}</span>];
     return {
       icon: "agent", name: nameOf(agent), under: `For ${person.name}`, open: () => step({ agent: id }),
-      lanes: [["May", <b key="may">{mayOf(agent)}</b>], ["Where", whereOf(agent, projects)], ["Life", <LifeCells key="life" spent={spent} tone={tone} of={12} />], ["Ends", ends]],
+      lanes: [["May", <b key="may">{mayOf(agent)}</b>], ["Where", <span key="where" title={where.all}>{where.says}</span>], ["Life", <LifeCells key="life" spent={spent} tone={tone} of={12} />], ["Ends", ends]],
       phone: { end: <>{ends}<LifeCells spent={spent} tone={tone} of={12} /></> },
     };
   };
@@ -59,7 +60,7 @@ function Page({ data }: { data: Agents | undefined }) {
       {canConnect && some && <BarNew whole kind="secondary" onPress={add}>Connect an agent</BarNew>}
       <Waiting projects={projects} />
       <StartedBeside>{connected}</StartedBeside>
-      {here && <AgentDialog agent={here} where={whereOf(here, projects)} onClose={() => step({ agent: undefined })} />}
+      {here && <AgentDialog agent={here} where={whereOf(here, projects).all} onClose={() => step({ agent: undefined })} />}
       {data && connect && data.canConnect && <ConnectAgent url={data.url} onClose={() => step({ connect: undefined })} />}
     </>
   );
@@ -108,9 +109,10 @@ function Waiting({ projects }: { projects: readonly Project[] }) {
 
 const labelOf = (projects: readonly Project[], project: string, environment: string) => projects.find(({ id }) => id === project)?.environments.find(({ key }) => key === environment)?.label ?? environment;
 
-/** "Prod, Staging", or the projects when there are several to choose from. */
+/** "Prod, Staging". Where there are several projects: the one it is in, or "2 projects". */
 function whereOf({ projects, environments }: AgentRow, known: readonly Project[]) {
   const on = known.filter(({ id }) => projects.includes(id));
   const names = environments ? [...new Set(environments.map((key) => on.map(({ id }) => labelOf(known, id, key))[0] ?? key))] : known.length === 1 ? on.flatMap((project) => project.environments.map(({ label }) => label)) : [];
-  return [...(known.length > 1 ? on.map(({ name }) => name) : []), ...names].join(", ");
+  const all = [...(known.length > 1 ? on.map(({ name }) => name) : []), ...names].join(", ");
+  return { all, says: on.length > 1 ? counted(on.length, "project") : known.length > 1 && on[0] ? on[0].name : all };
 }

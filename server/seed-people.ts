@@ -134,8 +134,8 @@ export async function seedPeople({ environment = "DEV", now = Date.now(), vigie 
     authDb.query("INSERT OR IGNORE INTO project (id, org_id, slug, name, data_key, retention, created_at) VALUES (?, ?, 'warehouse', 'Warehouse', 'warehouse', ?, ?)").run(WAREHOUSE, ORG, retention, now - 102 * DAY);
     authDb.query("UPDATE project SET agents = 'write'").run();
     for (const project of [DEFAULT_PROJECT, WAREHOUSE]) addEnvironments(authDb, project, [demo.env, "STG"]);
-    authDb.query("UPDATE environment SET label = 'prod', protected = 1 WHERE key = ?").run(demo.env);
-    authDb.query("UPDATE environment SET label = 'staging' WHERE key = 'STG'").run();
+    authDb.query("UPDATE environment SET label = 'Prod', protected = 1 WHERE key = ?").run(demo.env);
+    authDb.query("UPDATE environment SET label = 'Staging' WHERE key = 'STG'").run();
     for (const table of ["access_grant", "team", "service_account", "agent_grant", "invite", "session"]) authDb.query(`DELETE FROM ${table} WHERE id LIKE 'demo-%'`).run();
 
     const grant = authDb.query("INSERT INTO access_grant (id, org_id, user_id, team_id, service_account_id, role_id, project_id, environments, source, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', 'Inès Roche', ?)");
