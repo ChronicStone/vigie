@@ -84,6 +84,8 @@ export type VisitLine = {
   began: number;
   /** Whom the app said is signed in. Null: someone. */
   who: { id: string; name: string } | null;
+  /** "" when it is not known, or not yet: they are on their first page. */
+  country: string; browser: string;
   /** "" when they typed it or had it saved. Null while they are still on their first page. */
   from: string | null;
   /** The first ones, in order: 40 at most. `more`: those after them. */

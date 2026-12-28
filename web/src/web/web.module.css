@@ -1,13 +1,19 @@
-.who { min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
-/* As wide on each row, so that where they came from is read down the list. */
-.whom { display: flex; flex: 0 1 160px; min-width: 0; }
-.from { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+/* The hours stand one under the other, and so do the names. */
+.whom { display: grid; grid-template-columns: 47px minmax(76px, auto); gap: 12px; min-width: 0; font-weight: var(--k-weight-plain); }
+.whom b { font-weight: var(--k-weight-strong); }
+.whom > span { overflow: hidden; color: var(--k-text); text-overflow: ellipsis; }
+/* On a phone the visit itself says it. */
+@media (max-width: 600px) { .with { display: none; } }
+/* How many, one under the other too. */
+.pages { display: inline-block; min-width: 72px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.took { --figure: 80px; display: block; width: 100%; }
+.here { color: var(--k-ok-ink); font-weight: var(--k-weight-plain); }
+.fault { display: grid; gap: 8px; min-width: 0; padding: 16px var(--k-edge); }
+.fault b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .quiet { color: var(--k-muted); }
 .both { display: flex; align-items: center; gap: var(--k-gap); width: 100%; min-width: 0; height: 100%; }
-.both > .who { flex: 0 1 auto; }
 .both > .quiet { flex: none; }
 /* A release may have a long name: the figure after it keeps its room. */
 .both > [data-tone] { min-width: 0; }
 .name { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 600px) { .whom { flex-basis: auto; } }
 .last { flex: none; margin-left: auto; }

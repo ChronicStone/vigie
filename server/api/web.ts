@@ -259,8 +259,8 @@ function flowOf({ key, flow, went: { reached, shares, drops, passed, start, step
 // ── Visits ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const [LINES, MOST_BLOCKS] = [50, 40];
-type Stored = { visit: string; service: string; began: number; ended: number; user: string; from: string; pages: { at: number; page: string; ms: number; broke: boolean }[]; many: number; failed: { at: number; page: string }[]; stayed: number; errors: number };
-const LINE = `Visit AS visit, ServiceName AS service, ${MS("Began")} AS began, ${MS("Ended")} AS ended, UserId AS user, ${VISIT_SQL.from} AS from, arrayMap(p -> CAST((${MS("p.1")}, p.2, p.3, p.4), 'Tuple(at Int64, page String, ms UInt32, broke Bool)'), arraySlice(arraySort(Pages), 1, ${MOST_BLOCKS})) AS pages, length(Pages) AS many, arrayMap(p -> CAST((${MS("p.1")}, p.2), 'Tuple(at Int64, page String)'), Failed) AS failed, StayedMs AS stayed, Errors AS errors`;
+type Stored = { visit: string; service: string; country: string; browser: string; began: number; ended: number; user: string; from: string; pages: { at: number; page: string; ms: number; broke: boolean }[]; many: number; failed: { at: number; page: string }[]; stayed: number; errors: number };
+const LINE = `Visit AS visit, ServiceName AS service, ${MS("Began")} AS began, ${MS("Ended")} AS ended, UserId AS user, ${VISIT_SQL.country} AS country, ${VISIT_SQL.browser} AS browser, ${VISIT_SQL.from} AS from, arrayMap(p -> CAST((${MS("p.1")}, p.2, p.3, p.4), 'Tuple(at Int64, page String, ms UInt32, broke Bool)'), arraySlice(arraySort(Pages), 1, ${MOST_BLOCKS})) AS pages, length(Pages) AS many, arrayMap(p -> CAST((${MS("p.1")}, p.2), 'Tuple(at Int64, page String)'), Failed) AS failed, StayedMs AS stayed, Errors AS errors`;
 
 /** Its page, its name or the words of what they pressed. */
 function searched(q: string | undefined): { sql: string; params: Params } {
@@ -279,12 +279,12 @@ function lineOf(one: Stored, here: Here | undefined, done: number | undefined): 
   const pages: VisitLine["pages"] = one.pages.map(({ page, ms, broke }, i) => ({ page, ms, bad: broke || one.failed.some((it) => it.page === page && isAt(i, it.at)), done: i === ended && one.many <= MOST_BLOCKS }));
   if (here?.page !== undefined && here.service === one.service) pages.push({ page: here.page, ms: null, bad: one.failed.some(({ at, page }) => page === here.page && at >= here.since!), done: false });
   return {
-    id: idOf(one), service: one.service, began: one.began, who: whoIs(one.user), from: one.from, pages: pages.slice(0, MOST_BLOCKS), more: Math.max(0, one.many - MOST_BLOCKS) + Math.max(0, pages.length - MOST_BLOCKS),
+    id: idOf(one), service: one.service, began: one.began, who: whoIs(one.user), country: one.country, browser: one.browser, from: one.from, pages: pages.slice(0, MOST_BLOCKS), more: Math.max(0, one.many - MOST_BLOCKS) + Math.max(0, pages.length - MOST_BLOCKS),
     time: one.stayed, error: one.errors > 0, done: done !== undefined, here: here !== undefined,
   };
 }
 /** They are on their first page: it says nothing before it is left. */
-const arriving = (one: Here, env: string): VisitLine => ({ id: idOf(one), service: one.service, began: one.began, who: whoIs(one.user ? identity("person", one.user, env) : ""), from: null, pages: one.page === undefined ? [] : [{ page: one.page, ms: null, bad: false, done: false }], more: 0, time: null, error: false, done: false, here: true });
+const arriving = (one: Here, env: string): VisitLine => ({ id: idOf(one), service: one.service, began: one.began, who: whoIs(one.user ? identity("person", one.user, env) : ""), country: "", browser: "", from: null, pages: one.page === undefined ? [] : [{ page: one.page, ms: null, bad: false, done: false }], more: 0, time: null, error: false, done: false, here: true });
 
 /** When each of these came to the end of the flow. */
 async function endsOf(rows: readonly Stored[], flow: readonly [string, Visited] | undefined, env: string, by: Actor) {
@@ -370,8 +370,8 @@ export async function oneVisit(input: WebInput & { id: string }, by: Actor): Pro
   await loadPeople();
   const here = hereIn({ env }).find((one) => one.visit === visit);
   const around = { env, visit, from: dt(from - DAY), to: dt(to + DAY) };
-  const stored = await read<Stored & Record<"campaign" | "device" | "browser" | "system" | "country" | "language" | "release", string>>(
-    `SELECT ${LINE}, ${(["campaign", "device", "browser", "system", "country", "language", "release"] as const).map((fact) => `${VISIT_SQL[fact]} AS ${fact}`).join(", ")} FROM visits FINAL WHERE Environment = {env:String} AND Day >= toDate(toDateTime64({from:String}, 3)) AND Day <= toDate(toDateTime64({to:String}, 3)) AND Visit = {visit:String} ORDER BY Began`,
+  const stored = await read<Stored & Record<"campaign" | "device" | "system" | "language" | "release", string>>(
+    `SELECT ${LINE}, ${(["campaign", "device", "system", "language", "release"] as const).map((fact) => `${VISIT_SQL[fact]} AS ${fact}`).join(", ")} FROM visits FINAL WHERE Environment = {env:String} AND Day >= toDate(toDateTime64({from:String}, 3)) AND Day <= toDate(toDateTime64({to:String}, 3)) AND Visit = {visit:String} ORDER BY Began`,
     around,
   );
   const [first] = stored;

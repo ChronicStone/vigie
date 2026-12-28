@@ -1,43 +1,22 @@
 import { expect, test } from "bun:test";
 import type { OnePage } from "../../server/api/pages.ts";
-import { folded } from "../../web/src/kit/trail.tsx";
+import type { VisitLine } from "../../server/api/web-types.ts";
 import { after, share } from "../../web/src/lib/say.ts";
 import { faultSaid, matters, partsOf, stepsOf, verdictOf } from "../../web/src/web/page.tsx";
+import { wholeOf } from "../../web/src/web/visits.tsx";
 import { factSaid, factsOf, withFact } from "../../web/src/web/words.tsx";
 
-const page = (ms: number) => ({ took: ms });
-const widthsOf = ({ first, kept, over }: ReturnType<typeof folded>) => ({ first: first.map(({ width }) => width), kept: kept.map(({ width }) => width), over });
+const visitOf = (of: Partial<VisitLine>): VisitLine => ({ id: "a", service: "shop", began: 0, who: null, country: "", browser: "", from: null, pages: [], more: 0, time: 0, error: false, done: false, here: false, ...of });
 
-test("a visit is drawn whole where there is room, and folds its last pages where there is none", () => {
-  expect(widthsOf(folded([page(60_000), page(120_000)], 400, 0))).toEqual({ first: [30, 60], kept: [], over: 0 });
-  const { first: widths, over } = widthsOf(folded(Array.from({ length: 40 }, () => page(60_000)), 200, 0));
-  expect(widths.length + over).toBe(40);
-  expect(widths.reduce((sum, width) => sum + width + 2, 0)).toBeLessThanOrEqual(200);
+test("one tab left open for a day does not flatten the other visits, and a glance alone does not fill its row", () => {
+  const visits = Array.from({ length: 20 }, (_, i) => visitOf({ time: i ? i * 60_000 : 86_400_000 }));
+  expect(wholeOf(visits, 0)).toBe(19 * 60_000);
+  expect(wholeOf([visitOf({ time: 2_000 })], 0)).toBe(60_000);
+  expect(wholeOf([], 0)).toBe(60_000);
 });
 
-test("one page left open for a day does not push out the others", () => {
-  const { first: widths, over } = widthsOf(folded([page(20_000), page(86_400_000), page(20_000)], 300, 0));
-  expect(over).toBe(0);
-  expect(widths[1]).toBe(150);
-});
-
-test("a glance of a page is still seen, and what the answer left out is counted", () => {
-  expect(widthsOf(folded([page(0), { took: null }], 300, 12))).toEqual({ first: [6, 6], kept: [], over: 12 });
-});
-
-test("where it broke is never folded: the others are, and it stands after their number", () => {
-  const visit = Array.from({ length: 12 }, (_, i) => (i === 10 ? { took: 60_000, is: "bad" as const } : page(60_000)));
-  const { first, kept, over } = folded(visit, 200, 3);
-  expect(kept.map(({ i }) => i)).toEqual([10]);
-  expect(first.length + kept.length + over).toBe(12 + 3);
-  expect([...first, ...kept].reduce((sum, { width }) => sum + width + 2, 34)).toBeLessThanOrEqual(200);
-  const broken = folded(Array.from({ length: 40 }, () => ({ took: 60_000, is: "bad" as const })), 200, 0);
-  expect(broken.first.length + broken.kept.length + broken.over).toBe(40);
-  expect([...broken.first, ...broken.kept].reduce((sum, { width }) => sum + width + 2, 34)).toBeLessThanOrEqual(200);
-});
-
-test("no room at all still says how many", () => {
-  expect(folded([page(60_000), page(60_000)], 0, 0).over).toBe(1);
+test("whoever is still there has been there since they came", () => {
+  expect(wholeOf([visitOf({ here: true, time: null, began: 100_000 })], 400_000)).toBe(300_000);
 });
 
 test("since the start of a visit, on one clock", () => {
