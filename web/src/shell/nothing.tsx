@@ -43,7 +43,7 @@ function useCameMeanwhile(page: string, came: boolean, custom: boolean) {
  * A page with nothing on it says which nothing it is, and has the one button for it: they never came, so here is how to have some;
  * they came before this period, so here is when; none from the services that are chosen. A filter of the page's own is the page's to clear.
  */
-export function Nothing({ one, part, entity, kind, code, calm, waiting = null, page }: { /** What there is none of: "query". Left out, there is nothing at all. */ one?: string; part: Part; /** Which kind of thing. */ entity?: string; kind: Kind; /** The line that sends them, for an app that is connected already. */ code?: string; /** Things came and none is one of these: "No open issue". */ calm?: string; /** The page as it waited: it stays until it is known which nothing it is, then still, under what is said. */ waiting?: ReactNode; /** In place of that, once something came before: the page as it stands with nothing in the period. What is of now is in it, and can be used. */ page?: ReactNode }) {
+export function Nothing({ one, part, entity, kind, code, calm, waiting = null, page }: { /** What there is none of: "query". Left out, there is nothing at all. */ one?: string; part: Part; /** Which kind of thing, or the runs of which job. */ entity?: string; kind: Kind; /** The line that sends them, for an app that is connected already. */ code?: string; /** Things came and none is one of these: "No open issue". */ calm?: string; /** The page as it waited: it stays until it is known which nothing it is, then still, under what is said. */ waiting?: ReactNode; /** In place of that, once something came before: the page as it stands with nothing in the period. What is of now is in it, and can be used. */ page?: ReactNode }) {
   const { env, services, from, to, custom, params } = useScope();
   const step = useStep();
   const asked = useFn(lastOfFn, { ...params, part, entity }, { enabled: !services, refetchInterval: false });
@@ -68,6 +68,8 @@ export function Nothing({ one, part, entity, kind, code, calm, waiting = null, p
   if (last) return above(<Empty {...said} note={`Last one ${since(last)}`} action={<Button onClick={() => step({ range: undefined, from: last - HALF, to: last + HALF })}>{`Go to ${since(last)}`}</Button>}>{`${none} in this period`}</Empty>);
   // Nothing at all comes from here: what is missing is the app, not its first visit or its first line. The pages that read what comes are not even drawn then: `isSilent`.
   if (!sends) return <Empty {...said} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{notConnected("app", env)}</Empty>;
+  // This job alone: the app is connected.
+  if (part === "run" && entity) return above(<Empty {...said}>{`${none} yet`}</Empty>);
   return <Empty {...said} action={code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} yet`}</Empty>;
 }
 

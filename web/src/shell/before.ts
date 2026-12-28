@@ -12,7 +12,7 @@ const DAY = 86_400_000;
  * `part`: what the list is made of, as in its `<Nothing>`. `isEmpty`: the period has none, before anything is looked for in it.
  * `days`: how far back, for a list that is looked through: what one looks for is rarer than the rest.
  */
-export function useBefore<F extends AnyFn>(fn: F, extra: Extra<F>, { part, entity, isEmpty, days = 1 }: { part: Part; /** Which kind of thing. */ entity?: string; isEmpty: boolean; days?: number }) {
+export function useBefore<F extends AnyFn>(fn: F, extra: Extra<F>, { part, entity, isEmpty, days = 1 }: { part: Part; /** Which kind of thing, or the runs of which job. */ entity?: string; isEmpty: boolean; days?: number }) {
   const { services, from } = useScope();
   const newest = useScoped(lastOfFn, { part, entity }, { enabled: isEmpty && !services, refetchInterval: false });
   const last = newest.data?.last ?? 0;

@@ -13,7 +13,7 @@ import { CauseRail, codeOf } from "./cause.tsx";
 import { Causes } from "./causes.tsx";
 import css from "./list.module.css";
 import { ManyButtons } from "./many.tsx";
-import { firstOf, LABELS, ORDERS, type Totals, useRuns, Without } from "./rows.tsx";
+import { firstOf, isSilent, LABELS, ORDERS, type Totals, useRuns, Without } from "./rows.tsx";
 import { nameOfRun, RunRail } from "./run.tsx";
 import type { RunSearch } from "./search.ts";
 import { keyOf, runOf } from "./words.ts";
@@ -32,7 +32,6 @@ function RunFigures({ label, totals, value, onChange }: { label: string; totals?
   return <Figures label={label} figures={LABELS.map(([id, name]) => ({ id, label: name, ...facts[id] }))} value={value} onChange={(next) => onChange(next as RunState)} />;
 }
 const countOf = ({ waiting, running, gaveUp, finished }: Totals): Record<RunState, number> => ({ waiting, running, failed: gaveUp, done: finished });
-const isSilent = ({ waiting, running, gaveUp, finished }: Totals) => !waiting && !running && !gaveUp && !finished;
 /** What can be asked for many at once: what the page of each of them offers. Whoever runs is left alone, unless its worker went silent. */
 const ASKS: Record<RunState, { verbs: readonly Verb[]; able: (run: RunLine) => boolean } | null> = {
   waiting: { verbs: ["run-now", "cancel"], able: () => true },
@@ -80,7 +79,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   const wanted = useDeferredValue(text.trim());
   const grouped = by === "grouped";
   const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by }, of);
-  const before = useBefore(runListFn, { state, ...(kind && { kind }) }, { part: "run", isEmpty: state === "done" && !wanted && rows?.length === 0 });
+  const before = useBefore(runListFn, { state, ...(kind && { kind }) }, { part: "run", entity: kind, isEmpty: state === "done" && !wanted && rows?.length === 0 });
   const here = grouped ? (causes?.find(({ id }) => id === cause) ?? causes?.[0]) : undefined;
   const first = grouped ? (causes && null) : rows && (rows[0] ? keyOf(rows[0]) : null);
   useEffect(() => onFirst(first === undefined ? undefined : { id: first, cause: here }), [first, here, onFirst]);
@@ -92,7 +91,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   useEffect(clear, [clear, wanted, kind, by]);
   const count = picks.whole ? all : picks.picked.size;
   const which = picks.whole ? { filter: { state: state as "waiting", ...(kind && { kind }), ...(wanted && { q: wanted }), ...(cause && { cause }) } } : { ids: [...picks.picked] };
-  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Without state={state} counted={counted} />;
+  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" entity={kind} kind="run" /> : <Without state={state} counted={counted} />;
   return (
     <Block list title="Runs">
       {asks && picks.picked.size > 0 ? (

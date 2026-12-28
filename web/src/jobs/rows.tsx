@@ -15,6 +15,8 @@ export type Totals = Awaited<ReturnType<typeof runTotals>>;
 export const LABELS = [["waiting", "Waiting"], ["running", "Running"], ["failed", "Failed"], ["done", "Finished"]] as const;
 /** Opens on what needs a person. */
 export const firstOf = ({ late, behind, held, gaveUp, waiting, finished }: Totals): RunState => (late || behind.runs ? "waiting" : gaveUp ? "failed" : held ? "running" : finished || !waiting ? "done" : "waiting");
+/** None ran, waited or failed. */
+export const isSilent = ({ waiting, running, gaveUp, finished }: Totals) => !waiting && !running && !gaveUp && !finished;
 
 export const ORDERS = {
   waiting: [{ value: "oldest", label: "Oldest" }, { value: "next", label: "Next retry" }],

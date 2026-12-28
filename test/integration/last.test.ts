@@ -23,6 +23,11 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("what an empty page says", () => {
     expect(await lastOf({ env: "PRD", part: "view" })).toEqual({ last: 0, sends: true });
   });
 
+  test("a queue has the last run of its own, not that of another", async () => {
+    expect(await lastOf({ env: "STG", part: "run", entity: "mail" })).toEqual({ last: NOW - 5 * 60_000, sends: true });
+    expect(await lastOf({ env: "STG", part: "run", entity: "receipts" })).toEqual({ last: 0, sends: true });
+  });
+
   test("a sensor sends what it reads and no line, and it does send", async () => {
     expect(await lastOf({ env: "HOUSE", part: "event" })).toEqual({ last: 0, sends: false });
     await insert("metrics_gauge", JSON.stringify({ TimeUnix: new Date(NOW).toISOString(), MetricName: "room.temperature", ServiceName: "sensor", Environment: "HOUSE", Attributes: {}, Value: 21.4 }));
