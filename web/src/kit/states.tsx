@@ -116,7 +116,7 @@ export function StateBand({ tone, kind, detail, action, children }: { tone?: "ba
     <div data-piece="band" className={css.band} data-tone={tone} data-alone={isPage || undefined} data-nothing="" role={bad ? "alert" : undefined}>
       {(bad || (isPage && kind)) && <PixelIcon kind={bad ? "alert" : kind!} head bad={bad} />}
       <h2>{children}</h2>
-      {detail && <p>{detail}</p>}
+      {detail && <p title={typeof detail === "string" ? detail : undefined}>{detail}</p>}
       {action && <span className={css.action}>{action}</span>}
     </div>
   );

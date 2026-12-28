@@ -5,7 +5,7 @@
 .band { position: relative; z-index: 2; --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: 4px 16px; box-sizing: border-box; min-width: 0; min-height: 44px; padding: var(--k-in) var(--k-around) var(--k-in) var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-text-2); }
 .band:last-child { border-bottom: 0; }
 .band h2 { flex: 0 1 auto; min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
-.band p { flex: 0 100 auto; min-width: 0; margin: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.band p { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 .band > svg { flex: none; margin-right: calc(var(--k-beside) - 16px); }
 .action { display: flex; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* In a block as narrow as a list of names, the words of the state are whole and the button is its drawing. */
