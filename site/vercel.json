@@ -6,6 +6,11 @@
   "cleanUrls": true,
   "redirects": [
     { "source": "/docs", "destination": "/docs/start/quickstart" },
+    { "source": "/docs/start", "destination": "/docs/start/quickstart" },
+    { "source": "/docs/guides", "destination": "/docs/guides/issues" },
+    { "source": "/docs/agents", "destination": "/docs/agents/mcp" },
+    { "source": "/docs/self-host", "destination": "/docs/self-host/deploy" },
+    { "source": "/docs/reference", "destination": "/docs/reference/cli" },
     { "source": "/docs/install/local", "destination": "/docs/start/quickstart" },
     { "source": "/docs/install/app", "destination": "/docs/start/connect" },
     { "source": "/docs/install/frontend", "destination": "/docs/start/frontend" },
