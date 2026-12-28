@@ -1,26 +1,26 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { HomeList, HomeRow } from "@server/api/home.ts";
-import type { IssueRow } from "@server/api/issues.ts";
+import type { Part } from "@server/api/last.ts";
 import { homeListFn } from "@web/fns/home.ts";
-import { issueListFn } from "@web/fns/issues.ts";
 import { useScoped } from "@web/lib/api.ts";
-import { change, count, length, share } from "@web/lib/say.ts";
+import { count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Answer, Block, ButtonLink, type Columns, columnsOf, Compared, Hole, Ident, Table, Tabs } from "../kit/index.ts";
-import { IssueLine, Seen } from "../shell/issue-line.tsx";
 import { shortSql } from "../services/sql.ts";
+import { useBefore } from "../shell/before.ts";
 import { Go, useGo } from "../shell/go.tsx";
-import { useShellData } from "../shell/data.ts";
 import { LISTS, type Against } from "./choices.ts";
 import css from "./home.module.css";
 
-const MOST = 7;
+/** With the names of the columns, as high as the page has left on a laptop. */
+const MOST = 6;
 const ABOUT: Record<HomeList, { label: string; one: string; n: string; all: string; to: (row: HomeRow) => string | null }> = {
   routes: { label: "Routes", one: "Route", n: "Requests", all: "/services/routes", to: () => null },
   services: { label: "Services", one: "Service", n: "Requests", all: "/map", to: () => null },
   queries: { label: "Queries", one: "Query", n: "Calls", all: "/services/database", to: ({ id }) => toOf({ is: "query", hash: id }).to },
   providers: { label: "Providers", one: "Provider", n: "Calls", all: "/services/providers", to: ({ id }) => toOf({ is: "provider", name: id }).to },
 };
+const PART: Record<HomeList, Part> = { routes: "request", services: "request", queries: "query", providers: "call" };
 
 const row = columnsOf<HomeRow>();
 const columns = (list: HomeList, /** The slowest of them. */ most: number): Columns<HomeRow> => [
@@ -30,10 +30,9 @@ const columns = (list: HomeList, /** The slowest of them. */ most: number): Colu
     cell: ({ row: { original } }) => (list === "routes" ? <Ident lead={original.lead} leadWidth={52}>{original.name}</Ident> : list === "queries" ? <Ident as="sql">{shortSql(original.name)}</Ident> : original.name),
     meta: { width: "minmax(140px, 1fr)", waits: list === "routes" ? "call" : "name" },
   }),
-  row.accessor("n", { header: ABOUT[list].n, cell: (cell) => <span className={css.quiet}>{count(cell.getValue(), "short")}</span>, meta: { width: "80px", align: "end", phone: false } }),
-  row.accessor("failed", { header: "Failed", cell: (cell) => <span className={cell.getValue() > 0.004 ? undefined : css.quiet}>{share(cell.getValue())}</span>, meta: { width: "84px", align: "end", phone: "66px" } }),
+  row.accessor("n", { header: ABOUT[list].n, cell: (cell) => count(cell.getValue(), "short"), meta: { width: "80px", align: "end", phone: false } }),
+  row.accessor("failed", { header: "Error rate", cell: (cell) => <span className={cell.getValue() > 0.004 ? undefined : css.quiet}>{share(cell.getValue())}</span>, meta: { width: "92px", align: "end", phone: "78px" } }),
   row.accessor("p95", { header: "p95", cell: (cell) => <Compared share={cell.getValue() / most}>{length(cell.getValue())}</Compared>, meta: { width: "clamp(76px, calc(100% - 560px), 260px)", align: "end", phone: "70px", waits: "compared" } }),
-  row.accessor("change", { id: "change", header: "Change", sortUndefined: "last", cell: (cell) => <span className={(cell.getValue() ?? 0) >= 0.1 ? undefined : css.quiet}>{change(cell.getValue())}</span>, meta: { width: "92px", align: "end", phone: false } }),
 ];
 
 /** What answers and what gets asked, the slowest first. An endpoint that is pressed becomes what the big chart is about, a service what the page is about. */
@@ -42,17 +41,20 @@ export function Slowest({ list, against, onList, route, onRoute, onService }: { 
   const asked = useScoped(homeListFn, { list, against });
   // While another list comes, the last one must not stand under its name.
   const data = asked.data?.list === list ? asked.data : undefined;
+  const before = useBefore(homeListFn, { list, against }, { part: PART[list], isEmpty: data?.rows.length === 0 });
   const { label, to, all } = ABOUT[list];
-  const most = Math.max(1, ...(data?.rows.map(({ p95 }) => p95) ?? []));
+  const most = Math.max(1, ...[...(data?.rows ?? []), ...(before?.data.rows ?? [])].map(({ p95 }) => p95));
   const shown = useMemo(() => columns(list, most), [list, most]);
   const table = (
     <Table
       key={list}
       fit
+      tall
       most={MOST}
       label={label}
       columns={shown}
       rows={data?.rows}
+      before={before && { rows: before.data.rows.slice(0, MOST - 1), says: before.says }}
       rowId={(one) => one.id}
       defaultSort={{ column: "p95", desc: true }}
       {...(list === "routes" ? { selected: route, onSelect: (id: string) => onRoute(id === route ? null : id) } : list === "services" ? { onOpen: onService } : { onOpen: (id: string) => { const one = data?.rows.find((each) => each.id === id); const address = one && to(one); if (address) go(address); } })}
@@ -64,39 +66,7 @@ export function Slowest({ list, against, onList, route, onRoute, onService }: { 
       span={8}
       title={label}
       tabs={<Tabs label="Slowest" tabs={LISTS.map((value) => ({ value, label: ABOUT[value].label }))} value={list} onChange={onList} />}
-      actions={<ButtonLink render={<Go to={all} />}>{data ? `All ${count(data.total, "short")}` : <>All <Hole w={18} /></>}</ButtonLink>}
-    >
-      <Answer of={asked} waiting={table}>{() => table}</Answer>
-    </Block>
-  );
-}
-
-const issue = columnsOf<IssueRow>();
-/** As tall as the list of the slowest beside it: two lines each. */
-const MOST_ISSUES = 5;
-const ISSUES: Columns<IssueRow> = [
-  issue.accessor("title", { header: "Issue", enableSorting: false, cell: ({ row: { original } }) => <IssueLine of={original} />, meta: { width: "minmax(140px, 1fr)", waits: "pair" } }),
-  issue.accessor("last", { header: "Last seen", enableSorting: false, cell: ({ row: { original: { last, n } } }) => <Seen last={last} n={n} />, meta: { width: "116px", align: "end", waits: "pair" } }),
-];
-type Which = "open" | "new" | "mine";
-const SAID: Record<Which, string> = { open: "Open issues", new: "New issues", mine: "My issues" };
-const NONE: Record<Which, string> = { open: "No open issue", new: "No new issue", mine: "No issue is yours" };
-
-export function Issues() {
-  const go = useGo();
-  const [which, setWhich] = useState<Which>("open");
-  const asked = useScoped(issueListFn, {});
-  const me = useShellData().data?.me?.name;
-  const rows = asked.data?.rows;
-  const lists: Record<Which, IssueRow[] | undefined> = { open: rows, new: rows?.filter(({ state }) => state === "New"), mine: rows?.filter(({ assignee }) => me !== undefined && assignee === me) };
-  const table = <Table key={which} fit pair most={MOST_ISSUES} label={SAID[which]} columns={ISSUES} rows={lists[which]} rowId={(one) => one.fp} onOpen={(fp) => go(toOf({ is: "issue", id: fp }).to)} empty={NONE[which]} />;
-  return (
-    <Block
-      span={4}
-      names
-      title="Issues"
-      tabs={<Tabs label="Issues" tabs={[{ value: "open", label: "Open issues", count: asked.data?.counts.open }, { value: "new", label: "New", count: lists.new?.length }, { value: "mine", label: "Mine", count: lists.mine?.length }]} value={which} onChange={setWhich} />}
-      actions={<ButtonLink render={<Go to="/issues" />}>All issues</ButtonLink>}
+      actions={<ButtonLink kind="quiet" render={<Go to={all} />}>{data ? `All ${count(data.total, "short")}` : <>All <Hole w={18} /></>}</ButtonLink>}
     >
       <Answer of={asked} waiting={table}>{() => table}</Answer>
     </Block>

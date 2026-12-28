@@ -43,14 +43,13 @@ export function Now({ of, plan, to }: { of: Asked<{ needs: Need[] }>; /** Each r
   const shown = isWhole ? all : all?.slice(0, MOST);
   return (
     <Block kind="alert" tone={shown?.some(({ asks }) => !asks) ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : isMore || !all.length ? undefined : count(all.length)} actions={isMore && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
-      <Answer of={of} waiting={<Rows isFull={plan.length >= MOST}>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
-        {() => (shown?.length ? <Rows isFull={shown.length >= MOST} isWhole={isWhole}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
+      <Answer of={of} waiting={<Rows>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
+        {() => (shown?.length ? <Rows isWhole={isWhole}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
       </Answer>
     </Block>
   );
 }
-/** `isFull`: they share the height of the chart. */
-const Rows = ({ isFull, isWhole = false, children }: { isFull: boolean; isWhole?: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-full={isFull || undefined} data-whole={isWhole || undefined}>{children}</ul>;
+const Rows = ({ isWhole = false, children }: { isWhole?: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-whole={isWhole || undefined}>{children}</ul>;
 
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
   <Case waiting>
@@ -70,7 +69,7 @@ function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
         <PixelIcon kind={NEEDS[need.about]} bad={!asks} />
         <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(NEEDS[need.about])}>{need.title}</Read></Go>
         <time>{length(to - need.since)}</time>
-        <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
+        <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{` \u00b7 ${whyOf(need)}`}</span>}</p>
         {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
         {hasCells(need) && !asks && <span className={css.drawn}>{against ? <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(against)}`} /> : <Squares of={Array<"bad">(cells(value!)).fill("bad")} says={`${value} ${label}`} />}</span>}
         {asks && <span className={css.answers}>{asks.after && <Tag tone="quiet">{`After ${asks.after}`}</Tag>}<Decide id={asks.id} first={need === asked} /></span>}

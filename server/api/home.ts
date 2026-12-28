@@ -15,6 +15,7 @@ import type { Against as Limit } from "./alert-standing.ts";
 import { firingAlerts } from "./alerts.ts";
 import { type Actor, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { issueList } from "./issues.ts";
+import { allReleases } from "./releases.ts";
 import { GAVE_UP, queueBoard, WENT_THROUGH } from "./queues.ts";
 
 /** What a figure is held against: the same hours, a day or a week before. */
@@ -187,6 +188,12 @@ export async function homeFigures(input: Asked, clock = clockOf(input, FIGURES))
     past: whole && before.requests + before.finished + before.customers > 0 ? { requests: past.requests.all, failed: past.requests.share, took: past.requests.p95, jobs: past.jobs.finished, own: past.own, customers: past.customers, events: [] } : own?.past ? { requests: [], failed: [], took: [], jobs: [], own: past.own, customers: past.customers, events: own.past } : null,
     releases: releases.toReversed(),
   };
+}
+
+/** What runs now, or ran at the end of the period, and since when. */
+export async function homeRelease({ env, to }: { env: string; to?: number }) {
+  const last = (await allReleases(env)).find(({ at, silent }) => !silent && at <= (to ?? Date.now()));
+  return last ? { version: last.version, at: last.at } : null;
 }
 
 async function requestLines(clock: Clock, only?: { method: string; route: string }) {

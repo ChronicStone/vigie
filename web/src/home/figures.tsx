@@ -1,17 +1,21 @@
 import type { ReactNode } from "react";
 import type { homeFiguresFn, homeRouteFn } from "@web/fns/home.ts";
-import { change, count, figure, length, read as apart, share } from "@web/lib/say.ts";
-import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu, MenuItem, Past, type Asked, type ChartProps, type Figure, type Reading, type Values } from "../kit/index.ts";
+import { shortRelease } from "../../../server/lib/short-release.ts";
+import { at as moment, change, count, figure, length, read as apart, share } from "@web/lib/say.ts";
+import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu, MenuItem, Past, PixelIcon, Read, type Asked, type ChartProps, type Figure, type Kind, type Reading, type Values } from "../kit/index.ts";
 import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { AGAINST, SHOWN, type Against, type Shown } from "./choices.ts";
+import css from "./home.module.css";
 
 type FiguresData = Awaited<ReturnType<typeof homeFiguresFn>>;
 type RouteData = Awaited<ReturnType<typeof homeRouteFn>>;
 /** Those one route has too. */
 export const OF_A_ROUTE: readonly Shown[] = ["requests", "failed", "took"];
 
-const LABELS: Record<Shown, string> = { requests: "Requests", failed: "Failed requests", took: "Response time, p95", jobs: "Jobs finished", own: "", customers: "Active customers", events: "Events" };
+const LABELS: Record<Shown, string> = { requests: "Requests", failed: "Error rate", took: "Latency p95", jobs: "Jobs finished", own: "", customers: "Active customers", events: "Events" };
+
+const KINDS: Record<Shown, Kind> = { requests: "browser", failed: "alert", took: "clock", jobs: "run", own: "chart", customers: "person", events: "chart" };
 
 /** What this app has: no jobs, no figure about jobs. One that only sends events of its own has those. With nothing at all, the requests that will come first. */
 export function figuresOf(data: FiguresData): Shown[] {
@@ -52,7 +56,7 @@ function read(data: FiguresData, id: Shown): Reading & Pick<Figure, "note" | "tr
   const note = change(data.changes[id]);
   switch (id) {
     case "requests": return { ...short(totals.requests), note, trend: requests.all, at: at(requests.all, each(MINUTE, "/min")) };
-    case "failed": return { ...part(totals.failed, totals.requests), note, trend: requests.share, at: at(requests.share, (value) => part(value, 100)) };
+    case "failed": return { ...part(totals.failed, totals.requests), note: totals.requests ? `${count(totals.failed, "short")} of ${count(totals.requests, "short")}` : undefined, trend: requests.share, at: at(requests.share, (value) => part(value, 100)) };
     case "took": return { ...(totals.took ? took(totals.took[1]) : { value: "\u2013" }), note, trend: requests.p95, at: at(requests.p95, took) };
     case "jobs": return { ...short(totals.finished), note, trend: data.jobs.finished, at: at(data.jobs.finished, each(MINUTE, "/min")) };
     case "own": return data.reads ? { ...level(totals.own?.n ?? 0), trend: data.own, at: at(data.own, level) } : { ...short(totals.own?.n ?? 0), note, trend: data.own, at: at(data.own, each(60 * MINUTE, "/h")) };
@@ -71,7 +75,7 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
   const { totals } = route ?? data;
   switch (id) {
     // The figures go on to now, the drawing to its last whole step.
-    case "requests": return { kind: "count", series: [{ id: "all", label: "All", tone: 1, values: of.all, whole: totals?.requests }, { id: "4xx", label: "4xx", tone: 3, values: of.refused, whole: totals?.refused }, { id: "5xx", label: "5xx", tone: "bad", values: of.failed, whole: totals?.failed }] };
+    case "requests": return { kind: "count", series: [{ id: "all", label: "All", told: true, tone: 1, values: of.all, whole: totals?.requests }, { id: "4xx", label: "4xx", tone: 3, values: of.refused, whole: totals?.refused }, { id: "5xx", label: "5xx", tone: "bad", values: of.failed, whole: totals?.failed }] };
     case "failed": return { series: [{ id: "failed", label: "Failed", tone: 1, values: of.share, fill: true }], format: (value) => share(value / 100) };
     // The worst of the steps a mark stands for: the average of several p95 is not one.
     case "took": return { combine: "max", series: [{ id: "p50", label: "p50", tone: 2, values: of.p50, whole: totals?.took?.[0] }, { id: "p95", label: "p95", tone: 1, values: of.p95, fill: true, whole: totals?.took?.[1] }, { id: "p99", label: "p99", tone: 3, aside: true, values: of.p99, whole: totals?.took?.[2] }], format: length };
@@ -83,20 +87,22 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
   }
 }
 
+/** As high as five things that need somebody beside it, so that both rows of the page end at the fold of a laptop. */
+const HEIGHT = 305;
 /** The figure that is chosen, over time, over the same hours of another day. `of`: what it is drawn from. */
-export function HomeChart({ data, shown, route, of, chip, against, onAgainst }: { data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
+export function HomeChart({ data, shown, route, of, chip, release, against, onAgainst }: { /** What runs now, and since when. */ release: { version: string; at: number } | null | undefined; data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
   const title = nameOf(data, shown);
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
   const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? <Past>{`vs ${DAY_NAMES[against].toLowerCase()}`}</Past> : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
-    <Block kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
-      <Answer of={of} waiting={<><Measure /><Chart waiting title={title} height={336} {...named(shown)} /></>}>
-        {() => data && <><Whole of={route ? readRoute(route, shown) : read(data, shown)} /><Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={336} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
+    <Block kind={KINDS[shown]} title={title || <Hole w={120} />} tag={chip || (release && <span className={css.release}><PixelIcon kind="release" plain /><Read as="release">{shortRelease(release.version)}</Read><time>{moment(release.at, "short")}</time></span>)} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
+      <Answer of={of} waiting={<><Measure main /><Chart waiting title={title} height={HEIGHT} {...named(shown)} /></>}>
+        {() => data && <><Whole of={route ? readRoute(route, shown) : read(data, shown)} /><Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={HEIGHT} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
       </Answer>
     </Block>
   );
 }
-const Whole = ({ of: { value, unit, note } }: { of: Reading & Pick<Figure, "note"> }) => <Measure value={value} unit={unit} label={note} />;
+const Whole = ({ of: { value, unit, note } }: { of: Reading & Pick<Figure, "note"> }) => <Measure main value={value} unit={unit} label={note} />;
 const named = (id: Shown) => { const { kind, series } = drawing(EMPTY, id, null); return { kind, series }; };
 
 /** Runs, on their own: work goes on or not, whatever the big chart shows. */

@@ -1,32 +1,49 @@
-/* The big chart, and beside it the figures it can draw instead. Under it when they are many. */
-.top { display: grid; grid-column: span 8; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: var(--k-between); min-width: 0; }
+/* The big chart, and in a column beside it the figures it can draw instead: they end on one line. */
+.top { display: grid; grid-column: span 8; grid-template-columns: minmax(0, 1fr) 180px; gap: var(--k-between); min-width: 0; }
 .top > section { grid-column: auto; }
-.top:is([data-others="0"], [data-others="5"]) { grid-template-columns: minmax(0, 1fr); }
-.top[data-others="5"] { grid-template-rows: 1fr auto; }
+/* The column takes the height of the chart and never gives it one. */
+.top > section + * { height: 0; min-height: 100%; }
+.top[data-alone] { grid-template-columns: minmax(0, 1fr); }
+/* What runs now stands before what the chart says of itself. */
+.release { display: flex; align-items: center; gap: 8px; margin: 0 12px 0 auto; color: var(--k-text); font-size: var(--k-text-small); white-space: nowrap; }
+.release :is(svg, time) { color: var(--k-muted); }
+.release + [data-aside] { margin-left: 0; }
 .now { display: grid; grid-column: span 4; min-width: 0; }
 .quiet { color: var(--k-muted); }
 
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
-.needs { display: flex; flex: 1 0 auto; flex-direction: column; margin: 0; padding: 0; overflow: auto; list-style: none; }
-.needs > li { display: grid; flex: none; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px var(--k-edge); }
+.needs { display: grid; flex: 1 0 auto; grid-auto-rows: max-content; grid-template-rows: repeat(5, minmax(max-content, 1fr)); margin: 0; padding: 0; overflow: auto; list-style: none; }
+.needs > li { display: grid; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px var(--k-edge); }
 /* All of them take the place of the first five, and pass in it. */
-.needs[data-whole] { flex: 1 1 0; min-height: calc(5 * (3 * var(--k-lead) + 28px) + 4px); }
-.needs[data-full] > li { flex-grow: 1; }
+.needs[data-whole] { flex: 1 1 0; min-height: 0; }
 .needs > li > * { min-height: var(--k-lead); }
 .needs > li + li { border-top: 1px solid var(--k-hair); }
-.needs p { display: flex; grid-column: 2 / -1; gap: 0 var(--k-beside); min-width: 0; margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.needs p { display: flex; grid-column: 2 / -1; min-width: 0; margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
 .needs p > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .needs time { color: var(--k-muted); font-size: var(--k-text-small); }
 .needs > li > svg { min-height: 0; }
 .needs .reason { white-space: normal; }
 .called { min-width: 0; overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.drawn { display: flex; grid-column: 2 / -1; align-items: center; }
+.needs > li > .drawn { display: flex; grid-column: 2 / -1; align-items: center; min-height: 12px; }
 .drawn > [role="meter"] { width: 180px; }
 .answers { position: relative; z-index: 1; display: flex; grid-column: 2 / -1; align-items: center; justify-content: flex-end; gap: var(--k-beside); margin-top: 8px; }
+
+/* What broke, on two lines: its name and since when, where and how often. Four of them are as high as the routes. */
+.issues { display: grid; flex: 1 0 auto; grid-template-rows: repeat(4, minmax(max-content, 1fr)); margin: 0; padding: 0; list-style: none; }
+.issues > li { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; padding: 12px var(--k-edge); }
+.issues > li + li { border-top: 1px solid var(--k-hair); }
+.issues .called { display: flex; gap: 8px; align-items: center; }
+.issues .called > a { min-width: 0; overflow: hidden; color: inherit; text-decoration: none; text-overflow: ellipsis; }
+.issues time, .many { justify-self: end; color: var(--k-muted); font-size: var(--k-text-small); }
+.many { color: var(--k-text-2); }
+.many > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.where { min-width: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs[data-whole] { flex: none; } }
 @media (max-width: 600px) {
   .top { grid-template-columns: minmax(0, 1fr); }
+  .top > section + * { height: auto; min-height: 0; }
   .now { order: -1; }
+  .release { display: none; }
 }

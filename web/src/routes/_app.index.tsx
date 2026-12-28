@@ -2,7 +2,7 @@ import { shortRelease } from "../../../server/lib/short-release.ts";
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useMemo } from "react";
 import { z } from "@web/lib/search.ts";
-import { homeFiguresFn, homeMachinesFn, homeNeedsFn, homeQueuesFn, homeRouteFn } from "@web/fns/home.ts";
+import { homeFiguresFn, homeMachinesFn, homeNeedsFn, homeQueuesFn, homeReleaseFn, homeRouteFn } from "@web/fns/home.ts";
 import { useFn, useScoped } from "@web/lib/api.ts";
 import { useNow } from "@web/lib/clock.ts";
 import { useAddress } from "@web/lib/address.ts";
@@ -12,6 +12,7 @@ import { eventsOf } from "../home/events.ts";
 import { LongestWait, MachineCharts, type Part, partsOf } from "../home/charts.tsx";
 import { figuresOf, FIRST, HomeChart, HomeFigures, JobsChart, OF_A_ROUTE } from "../home/figures.tsx";
 import css from "../home/home.module.css";
+import { Issues } from "../home/issues.tsx";
 import { FIRST_ROWS, type NeedPlan, Now, plansOf } from "../home/now.tsx";
 import { Answer, Block, ChartGroup, Chip, Room, usePlan, type Asked, type ChartEvent, type TimeSpan } from "../kit/index.ts";
 import { Screen } from "../kit/slot.tsx";
@@ -29,13 +30,9 @@ export const Route = createFileRoute("/_app/")({ validateSearch: search, staticD
 
 /** The lists bring the tables with them, and what is said before the first request is seldom said: both come after the first look. */
 const Nothing = lazy(() => import("../shell/nothing.tsx").then((all) => ({ default: all.Nothing })));
-const lists = () => import("../home/lists.tsx");
-const Slowest = lazy(() => lists().then((all) => ({ default: all.Slowest })));
-const Issues = lazy(() => lists().then((all) => ({ default: all.Issues })));
+const Slowest = lazy(() => import("../home/lists.tsx").then((all) => ({ default: all.Slowest })));
 const Waiting = lazy(() => import("../home/work.tsx").then((all) => ({ default: all.Waiting })));
 
-/** As many no longer stand beside the big chart: they are under it. */
-const MANY = 5;
 /** Asks nothing, and nothing comes. */
 const STILL: Asked<never> = { data: undefined, error: null, isFetching: false, dataUpdatedAt: 0, refetch: () => {} };
 
@@ -48,6 +45,8 @@ function Home() {
   const needs = useFn(homeNeedsFn, custom ? { ...params, from: now - 6 * 3_600_000, to: now } : params);
   const queues = useScoped(homeQueuesFn, {});
   const machines = useScoped(homeMachinesFn, {});
+  // Read once the figures are there: it is a word of the header, and looks further back than the page.
+  const release = useFn(homeReleaseFn, { env, to: custom ? end : undefined }, { enabled: figures.data !== undefined, staleTime: 60_000, refetchInterval: false });
   const [method = "", path = ""] = route?.split(" ") ?? [];
   const one = useScoped(homeRouteFn, { method, route: path, against }, { enabled: path !== "" });
   const events = useMemo<ChartEvent[]>(() => [...(figures.data?.releases ?? []).map(({ version, at }) => ({ at, label: shortRelease(version) })), ...(machines.data ? eventsOf(machines.data) : [])].toSorted((a, b) => a.at - b.at), [figures.data, machines.data]);
@@ -71,8 +70,7 @@ function Home() {
   /** `still`: nothing will come, and the page only says what it would be. */
   const page = (still: boolean) => {
     const waiting = <Block span={4} names kind="queue" title="Waiting now"><Room label="Queues" most={5} /></Block>;
-    const slowest = <Block span={8} title="Routes"><Room label="Routes" most={7} /></Block>;
-    const issues = <Block span={4} names title="Issues"><Room label="Open issues" most={7} /></Block>;
+    const slowest = <Block span={8} title="Routes"><Room label="Routes" most={6} /></Block>;
     const its = still ? undefined : data;
     return (
       <ChartGroup period={[from, end]} events={events} now={custom ? undefined : end} onZoom={zoom}>
@@ -80,14 +78,14 @@ function Home() {
           of={{ screen: "home", id: "home" }}
           blocks={{
             chart: (
-              <div className={css.top} data-others={Math.min(ids.length - 1, MANY)}>
-                <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} route={narrowed ? (routeData ?? null) : null} of={still ? STILL : its && narrowed ? { ...one, data: routeData } : figures} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />
+              <div className={css.top} data-alone={ids.length < 2 || undefined}>
+                <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} release={still ? null : release.data} route={narrowed ? (routeData ?? null) : null} of={still ? STILL : its && narrowed ? { ...one, data: routeData } : figures} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />
                 {ids.length > 1 && <HomeFigures data={its} ids={ids} shown={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />}
               </div>
             ),
             now: <div className={css.now}><Now of={still ? STILL : needs} plan={urgent} to={custom ? now : end} /></div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
-            issues: still ? issues : <Suspense fallback={issues}><Issues key={env} /></Suspense>,
+            issues: <Issues key={env} still={still} />,
             jobs: works && (
               <>
                 {still ? waiting : <Suspense fallback={waiting}><Waiting of={queues} /></Suspense>}
