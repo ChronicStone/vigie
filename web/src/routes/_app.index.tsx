@@ -14,8 +14,9 @@ import { figuresOf, FIRST, HomeChart, HomeFigures, JobsChart, OF_A_ROUTE } from 
 import css from "../home/home.module.css";
 import { Issues } from "../home/issues.tsx";
 import { FIRST_ROWS, type NeedPlan, Now, plansOf } from "../home/now.tsx";
-import { Answer, Block, ChartGroup, Chip, Room, usePlan, type Asked, type ChartEvent, type TimeSpan } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, ChartGroup, Chip, Hole, Room, usePlan, type Asked, type ChartEvent, type TimeSpan } from "../kit/index.ts";
 import { Screen } from "../kit/slot.tsx";
+import { Go } from "../shell/go.tsx";
 
 const search = z.object({
   /** The figure the big chart draws. */
@@ -70,7 +71,7 @@ function Home() {
   /** `still`: nothing will come, and the page only says what it would be. */
   const page = (still: boolean) => {
     const waiting = <Block span={4} names kind="queue" title="Waiting now"><Room label="Queues" most={5} /></Block>;
-    const slowest = <Block span={8} title="Routes"><Room label="Routes" most={6} /></Block>;
+    const slowest = <Block span={8} title="Routes" actions={<ButtonLink kind="quiet" render={<Go to="/services/routes" />}>All <Hole w={18} /></ButtonLink>}><Room label="Routes" most={6} tall /></Block>;
     const its = still ? undefined : data;
     return (
       <ChartGroup period={[from, end]} events={events} now={custom ? undefined : end} onZoom={zoom}>

@@ -81,7 +81,7 @@ export function Slowest({ list, against, onList, route, onRoute, onService }: { 
       span={8}
       title={label}
       tabs={<Tabs label="Slowest" tabs={LISTS.map((value) => ({ value, label: ABOUT[value].label }))} value={list} onChange={onList} />}
-      actions={<ButtonLink kind="quiet" render={<Go to={all} />}>{data ? `All ${count(data.total, "short")}` : <>All <Hole w={18} /></>}</ButtonLink>}
+      actions={<ButtonLink kind="quiet" render={<Go to={all} />}>All {data ? count(data.total, "short") : <Hole w={18} />}</ButtonLink>}
     >
       <Answer of={asked} waiting={table}>{() => table}</Answer>
     </Block>
