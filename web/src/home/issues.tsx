@@ -5,7 +5,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { useNow } from "@web/lib/clock.ts";
 import { count, length, noun } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Case, Empty, Hole, Ident, Read, Tabs, Tag } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, Case, Empty, Hole, Ident, Read, Tabs, Tag, usePlan } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { Go } from "../shell/go.tsx";
 import css from "./home.module.css";
@@ -16,14 +16,15 @@ type Which = "inbox" | "mine" | "open";
 const NONE: Record<Which, string> = { inbox: "Nothing to triage", mine: "No issue is yours", open: "No open issue" };
 const MINUTE = 60_000;
 
-/** The issues that broke last. It opens on those nobody looked at, as soon as they are enough to fill it, or else on all that are open: the new ones are first there too. */
+/** The issues that broke last. It opens on those nobody looked at, as soon as they are enough to fill it, or else on all that are open: the new ones are first there too. While it waits it stands where it opened the last time. */
 export function Issues({ still = false }: { /** Nothing will come, and it only says what it would be. */ still?: boolean }) {
   const [picked, setPicked] = useState<Which>();
   const asked = useScoped(issueListFn, {}, { enabled: !still });
   const me = useShellData().data?.me?.name;
   const rows = asked.data?.rows;
   const lists = { inbox: rows?.filter(({ group }) => group !== "quiet") ?? [], mine: rows?.filter(({ assignee }) => me !== undefined && assignee === me) ?? [], open: rows ?? [] };
-  const which = picked ?? (lists.inbox.length >= MOST ? "inbox" : "open");
+  const opens = usePlan<Which>("home issues", rows && (lists.inbox.length >= MOST ? "inbox" : "open"), "inbox");
+  const which = picked ?? opens;
   const shown = lists[which].slice(0, MOST);
   const counts = asked.data && { inbox: lists.inbox.length, mine: lists.mine.length || undefined, open: asked.data.counts.open };
   const waiting = <ul className={css.issues}>{Array.from({ length: MOST }, (_, i) => <Coming key={i} nth={i} />)}</ul>;

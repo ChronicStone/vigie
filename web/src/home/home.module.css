@@ -12,7 +12,7 @@
 .quiet { color: var(--k-muted); }
 
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
-.needs { display: grid; flex: 1 0 auto; grid-auto-rows: max-content; grid-template-rows: repeat(5, minmax(max-content, 1fr)); margin: 0; padding: 0; overflow: auto; list-style: none; }
+.needs { display: grid; flex: 1 0 auto; align-content: stretch; grid-auto-rows: max-content; grid-template-rows: repeat(5, auto); margin: 0; padding: 0; overflow: auto; list-style: none; }
 .needs > li { display: grid; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 8px var(--k-edge); }
 /* All of them take the place of the first five, and pass in it. */
 .needs[data-whole] { flex: 1 1 0; min-height: 0; }
