@@ -4,7 +4,7 @@ export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } f
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Bars, Sides } from "./bars.tsx";
 export { Card, Dots, Face, Has, Head, Opens, Rows, Value, type Column } from "./cards.tsx";
-export { Chart, Past, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, Target, type TargetProps, type Span as TimeSpan, type Values } from "./chart/index.ts";
+export { Chart, Past, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Scatter, type Dotted, Shade, Target, type TargetProps, type Span as TimeSpan, type Values } from "./chart/index.ts";
 export { Chip } from "./chip.tsx";
 export { Chips } from "./chips.tsx";
 export { Beside, Code, CodeLine, Inked, Level, LogLine, LogShape, Pieces, Said, Stack } from "./code.tsx";
@@ -70,7 +70,7 @@ export { Tabs } from "./tabs.tsx";
 export type { GroupHead } from "./group.tsx";
 export { columnsOf, RowEnd, Table, type Columns, type TableHandle } from "./table.tsx";
 export { Avatar, State, Tag } from "./tag.tsx";
-export { Amount, Compared, withUnit } from "./unit.tsx";
+export { Amount, Compared, Percent, withUnit } from "./unit.tsx";
 export { Titled } from "./titled.tsx";
 export { Trail, type TrailPart } from "./trail.tsx";
 export { toast } from "./toast.tsx";

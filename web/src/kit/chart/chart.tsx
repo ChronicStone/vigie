@@ -477,7 +477,7 @@ function put(tip: HTMLElement, part: string, text: string, seen = true) {
 const levelled = (all: Buckets, series: readonly ChartSeries[], start: number, step: number) => series.forEach((one, i) => { if (one.level) all.values[i] = bucketize([one.values], start, step, all.size, "last").values[0]!; });
 
 /** `font` in one word is empty where digits have one width, so it is put together. */
-const sizeOf = (node: HTMLElement, width: number, height: number): Size => { const style = getComputedStyle(node); return { width, height, font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, edge: Number.parseFloat(style.getPropertyValue("--k-edge")) || 20 }; };
+export const sizeOf = (node: HTMLElement, width: number, height: number): Size => { const style = getComputedStyle(node); return { width, height, font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, edge: Number.parseFloat(style.getPropertyValue("--k-edge")) || 20 }; };
 const Empty = ({ w }: { w?: number }) => <span data-wait=""><Hole w={w || 36} /></span>;
 
 const ROWS = 24;

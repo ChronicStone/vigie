@@ -52,10 +52,12 @@ interface Input extends Pick<ChartProps, "low" | "max"> {
   waits?: boolean;
   /** While it waits: how many rows of names it had the last time. */
   rows?: number;
+  /** Another number in the column of the scale: a limit, on its own height. */
+  beside?: string;
 }
 
 /** Where everything stands: the plot inside its axes, both scales, the ticks and the event names. */
-export function layOut({ size, inset, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
+export function layOut({ size, inset, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows, beside }: Input) {
   const { width, height, font } = size;
   // How far what is said stands from the end of the plot.
   const edge = inset ? 0 : size.edge;
@@ -73,7 +75,7 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
 
   // The numbers have their own column. What is drawn begins after it, and runs to the edge of the block.
-  const left = axes ? size.edge + Math.max(NUMBER, room ?? 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
+  const left = axes ? size.edge + Math.max(NUMBER, room ?? 0, beside ? Math.ceil(widthOf(beside, font) * 1.08) : 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
   const right = width - size.edge + edge;
   const base = Math.round(height) - (axes ? 26 : 2);
   const x = (at: number) => left + ((at - view[0]) / (view[1] - view[0])) * (right - left);
@@ -212,11 +214,15 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
           {!limit.onMove && <text className={css.name} data-limit="" data-bad={limit.passed || undefined} x={right - edge} y={y(limit.value) - 7} textAnchor="end">{limit.label}</text>}
         </>
       )}
-      {events.map(({ event, place }) => { const name = readName(event.label); return (
-        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-bad={event.tone === "bad" || undefined} data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}{event.says && <tspan className={css.strong}>{` ${event.says}`}</tspan>}</text>
-      ); })}
+      {events.map(({ event, place }) => <EventName key={`${event.at}${event.label}`} {...{ event, place }} x={x(event.at)} y={nameAt(x(event.at), place)} />)}
     </>
   );
+}
+
+/** What happened, beside its line: a commit in the face of code. */
+export function EventName({ event, place, x, y }: { event: ChartEvent; place: Placed; x: number; y: number }) {
+  const name = readName(event.label);
+  return <text className={css.name} data-event="" data-bad={event.tone === "bad" || undefined} data-code={(name && !isSentence(name)) || undefined} x={x + (place.side === "before" ? -9 : 9)} y={y} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}{event.says && <tspan className={css.strong}>{` ${event.says}`}</tspan>}</text>;
 }
 
 /** Each time it was past its limit: what is past it in red, and what leads there from the ground. */

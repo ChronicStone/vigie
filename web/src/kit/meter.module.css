@@ -9,8 +9,6 @@
 .squares > span { display: flex; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
 
 /* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */
-/* In the row that is read. */
-[role="row"][aria-selected="true"] .meter { --on: var(--k-lit); }
 .meter { --cell: 10px; position: relative; display: block; margin-block: 4px; min-width: 47px; height: 7px; }
 .meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / calc(max(var(--least), round(var(--first), var(--cell))) - 1px) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / calc(max(var(--least), round(var(--last), var(--cell))) - 1px) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
 /* The limit is ink and goes past the bar on both sides. What is usual is only a mark on it. */

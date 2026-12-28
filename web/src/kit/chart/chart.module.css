@@ -82,6 +82,13 @@
 .event { stroke: var(--k-lit); stroke-dasharray: 3 3; }
 .event[data-bad] { stroke: var(--k-bad); }
 
+/* Each thing a dot. What it happened beside stands back: the dots are read. */
+.scatter { position: relative; flex: 1; min-height: 296px; margin-bottom: 12px; font-size: var(--k-text-small); }
+.came { stroke: var(--k-axis); }
+.dotted { fill: var(--k-data-7); }
+.dotted[data-of="1"] { fill: var(--k-compare); }
+.dotted[data-of="2"] { fill: var(--k-blue); }
+
 .hair, .column, .picked, .edges, .dot { visibility: hidden; }
 .hair { stroke: var(--k-lit); stroke-opacity: 0.35; }
 .hair[data-mine] { stroke-opacity: 0.8; }

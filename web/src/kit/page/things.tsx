@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Button, Code, columnsOf, CopyLine, Field, Figures, FormDialog, Legend, Line, Lines, Meter, Name, None, Pad, Place, Shares, type SharePart, Sheet, Squares, Switch, Table, Tag, ThingMenu, type Columns } from "../index.ts";
+import { Block, Button, ChartGroup, Code, columnsOf, CopyLine, Field, Figures, FormDialog, Legend, Line, Lines, Meter, Name, None, Pad, Place, Scatter, Shares, type SharePart, Sheet, Squares, Switch, Table, Tag, ThingMenu, type Columns, type Dotted, Within } from "../index.ts";
 import * as say from "../../lib/say.ts";
 import type { Subject } from "../../lib/subject.ts";
 import css from "./page.module.css";
@@ -19,6 +19,8 @@ const ROUTES: { of: Subject; parts: SharePart[]; p95: number; limit: number; usu
   { of: { is: "route", method: "GET", route: "/export/everything" }, parts: PARTS.map((part) => ({ ...part, value: part.value * 12 })), p95: 75_000, limit: 300, usual: 41_000, fails: 1, days: ["bad", "bad", "bad", "bad", "bad", "bad", "bad"] },
 ];
 const TOP = 409;
+/** The same each time: requests of a day, and those over the limit. */
+const DOTS: Dotted[] = Array.from({ length: 1200 }, (_, i) => { const took = 10 ** (0.4 + ((i * 7919) % 1000) / 300); return [i * 72_000, took, took < 900 ? 0 : i % 5 ? 2 : 1]; });
 const row = columnsOf<(typeof ROUTES)[number]>();
 const COLUMNS: Columns<(typeof ROUTES)[number]> = [
   row.display({ id: "name", header: "Route", cell: ({ row: { original } }) => <Name bare of={original.of} />, meta: { width: "minmax(168px, 2fr)" } }),
@@ -48,6 +50,7 @@ export function Things() {
         </Lines>
         <Lines label="Lines to come" waiting />
       </Block>
+      <Block span={12} kind="chart" title="Groups"><ChartGroup period={[0, 86_400_000]} events={[{ at: 60_000_000, label: "f60fa664" }]}><Within title="Took" actions={<Legend of={[{ id: "with", label: "POST", says: "192" }, { id: "other", label: "Other slow", as: "other", says: "48" }, { id: "rest", label: "Others", as: "rest", says: "960" }]} />}><Scatter title="Took" dots={DOTS} limit={900} format={say.length} /></Within></ChartGroup></Block>
       <Block span={6} kind="chart" title="Shares"><Pad><div className={css.stack} data-wide=""><Shares parts={PARTS.filter(({ id }) => !off.has(id))} format={say.length} /><Legend of={PARTS.map((part) => ({ ...part, says: say.length(part.value) }))} off={off} onPick={take} /><Shares parts={Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, label: `Kind ${i + 1}`, value: 40 - i * 3 }))} format={String} /><Squares of={Array.from({ length: 40 }, (_, i) => i % 13 !== 4)} says="37 of 40 checks" /></div></Pad></Block>
       <Block span={6} kind="clock" title="Limits"><Pad><div className={css.stack} data-wide=""><Meter label="Far under" value={12} limit={300} /><Meter label="At its limit" value={300} limit={300} /><Meter label="Over" value={409} limit={300} usual={210} /><Meter label="Fifty times over" value={15_000} limit={300} usual={210} /><Meter label="Under a least" value={97.2} of={100} limit={99.5} under /><Meter label="Slots" value={6} of={8} /><Meter label="Nothing" value={0} of={0} /></div></Pad></Block>
     </Sheet>

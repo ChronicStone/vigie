@@ -2,6 +2,7 @@
 .unit:is(span) { color: var(--k-unit, var(--k-muted)); font-weight: var(--k-weight-plain); }
 [data-red] .unit:is(span) { color: inherit; }
 .bad { color: var(--k-bad-ink); }
+.main { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 /* After a large figure it is a small word. */
 :is([data-piece="figures"], [data-piece="measure"], [data-piece="ticker"]) b .unit:is(span) { font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
 

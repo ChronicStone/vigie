@@ -63,8 +63,8 @@ export function saysOf(field: string, value: string): string {
   return BEFORE.has(value) ? `${capital(value)} ${label.toLowerCase()}` : `${label} ${valueSaid(field, value)}`;
 }
 
-/** "eu-central", "≥ 40", "null", "none" when it was not sent. */
-export const traitSaid = ({ field, op, value }: Pick<Difference, "field" | "op" | "value">) => (op === "missing" ? "none" : op === "is" ? valueSaid(field, value) : `${op === "gte" ? "≥" : "≤"} ${amount(field, Number(value))}`);
+/** "eu-central", "40 or more", "null", "none" when it was not sent. */
+export const traitSaid = ({ field, op, value }: Pick<Difference, "field" | "op" | "value">) => (op === "missing" ? "none" : op === "is" ? valueSaid(field, value) : `${amount(field, Number(value))} or ${op === "gte" ? "more" : "less"}`);
 
 /** The parts of an event have no family that a name would tell: they take the shades of the steps in their order, the same in a row and in its page. */
 const SHADES = ["code", "database", "provider", "queue", "cache"] as const;

@@ -21,6 +21,9 @@ export function Amount({ bad, children }: { /** It is wrong now: all of it is in
   return bad ? <span className={css.bad} data-red="">{read}</span> : read;
 }
 
+/** "83%" in a column of them: the figure is read, its sign is the same on each row. `main`: the column that is read. */
+export const Percent = ({ main, children }: { main?: boolean; children: string }) => <span className={main ? css.main : undefined}>{children.slice(0, -1)}<span className={css.unit}>%</span></span>;
+
 /** The same in a node that changes with the cursor, sixty times a second: React is not asked. */
 export function writeAmount(node: HTMLElement, text: string) {
   if (node.textContent === text) return;

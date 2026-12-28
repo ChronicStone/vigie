@@ -326,7 +326,8 @@ export async function eventSides(input: EventsAsk): Promise<EventSide[]> {
   const limit = limitIn(input);
   const over = limit ? Number(limit.values[0]) : picked.main ? at(facts.get(picked.main)?.numbers ?? [], 0.95) : Number.NaN;
   const slow: Filter[] = picked.main && !Number.isNaN(over) ? [{ field: picked.main, op: limit?.op ?? "gt", values: [String(over)] }] : [];
-  const halves = picked.rail.flatMap((field): Filter[] => {
+  // What failed is worth it whether or not a rail would list it.
+  const halves = [...new Set(["level", ...picked.rail])].flatMap((field): Filter[] => {
     const values = [...(facts.get(field)?.values ?? [])].filter(([, n]) => n >= FEWEST);
     if (field === "level") return values.some(([value]) => value === "error") ? [{ field, op: "is", values: ["error"] }] : [];
     if (values.length !== 2) return [];

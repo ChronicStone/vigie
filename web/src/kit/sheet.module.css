@@ -85,7 +85,7 @@
 
 /* A part of a block: a line over it, and no ground of its own. */
 .within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
-:is(.top, .head) + .within { border-top: 0; }
+:is(.top, .head) + .within, .head + * > .within:first-child { border-top: 0; }
 /* In a block that has the height there is, the last part takes what the others leave. */
 .block[data-list] > .within:not(:nth-last-child(1 of .within)) { flex: none; }
 .block[data-list] > .within:nth-last-child(1 of .within) { min-height: 0; }
@@ -215,6 +215,9 @@
   :is(.block, .parts)[data-span="6"] { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
+  /* What it says of itself has a line under its name where one is not enough. */
+  .within > header:has(> .actions [data-legend]) { flex-wrap: wrap; gap: 4px 12px; padding-block: 12px 8px; }
+  .within > header > .actions:has([data-legend]) { flex: 0 1 auto; margin-left: 0; }
   :is(.block, .parts)[data-span] { grid-column: 1 / -1; }
   .block[data-first] { order: -1; }
   /* What does not fit beside the name goes under it. */
