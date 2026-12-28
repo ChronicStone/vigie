@@ -1,4 +1,5 @@
-.cells { display: block; flex: none; }
+/* Where a phone has less room for them, each one is narrower. */
+.cells { display: block; flex: none; max-width: 100%; }
 .cells path, .map path { fill: var(--k-blue); }
 .cells [data-is="off"] { fill: var(--k-unlit); }
 .map [data-is="off"] { fill: var(--k-track); }
@@ -7,7 +8,7 @@
 .map [data-is="top"] { fill: var(--k-lit); }
 
 /* The names of the days, then their hours, on the rows of the drawing. */
-.map { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 20px var(--k-edge) 24px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 20px var(--k-edge); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .map:not(:first-child) { border-top: 1px solid var(--k-line); }
 .map > p { position: relative; grid-column: 2; height: var(--k-lead); margin: 0; }
 .map > p span { position: absolute; }

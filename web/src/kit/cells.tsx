@@ -12,7 +12,7 @@ export function Cells({ cells, says, waiting = 0 }: { cells: readonly CellOf[]; 
   const [wide, apart] = many > 12 ? [4, 6] : [8, 11];
   const drawn = (is: CellOf["is"]) => (cells ?? Array.from({ length: waiting }, () => ({ is: "off" }))).map((one, i) => (one.is === is ? block(i * apart, 0, wide, 13) : "")).join("");
   return (
-    <svg data-piece="cells" className={css.cells} width={many * apart - (apart - wide)} height={13} role={says === undefined ? undefined : "img"} aria-label={says} aria-hidden={says === undefined || undefined}>
+    <svg data-piece="cells" className={css.cells} width={many * apart - (apart - wide)} height={13} viewBox={`0 0 ${many * apart - (apart - wide)} 13`} preserveAspectRatio="none" role={says === undefined ? undefined : "img"} aria-label={says} aria-hidden={says === undefined || undefined}>
       {says && <title>{says}</title>}
       {(["off", "on", "bad"] as const).map((is) => { const d = drawn(is); return d && <path key={is} data-is={is} d={d} />; })}
     </svg>
