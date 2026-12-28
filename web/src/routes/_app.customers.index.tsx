@@ -83,7 +83,7 @@ function CustomersRoute() {
   return (
     <>
       <BarTools><Find what="Find a customer" q={q} clears={["at"]} onEnter={() => { if (rows?.length === 1) open(customerOf(rows[0]!)); }} /></BarTools>
-      <Split label="Customers" lead={list} wide open={false}>{(here || !rows) && <CustomerRead row={here} now={to} />}</Split>
+      <Split label="Customers" lead={list} wide="days" open={false}>{(here || !rows) && <CustomerRead row={here} now={to} />}</Split>
     </>
   );
 }

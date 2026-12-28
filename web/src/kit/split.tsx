@@ -10,7 +10,7 @@ const held = (width: number) => Math.round(Math.min(MOST, Math.min(window.innerW
 
 type SplitProps = { /** Names what is beside the page: "Schedule", "Around this incident", "Queues". */ label: string; children: ReactNode };
 type RailProps = SplitProps & { /** null: nothing is chosen, the page takes the whole width. What is on the left stays as it is. */ rail: ReactNode; open?: boolean; onClose?: () => void };
-type LeadProps = SplitProps & { /** A narrow list on the left that chooses what is read. With nothing to read it has the whole width. */ lead: ReactNode; /** Its rows hold a drawing: under the name it takes a third, beside it more, and half when the list is what is read. */ wide?: boolean | "third" | "half"; /** Up to 900 px there is room for one of the two: what was chosen, or else the list. */ open: boolean };
+type LeadProps = SplitProps & { /** A narrow list on the left that chooses what is read. With nothing to read it has the whole width. */ lead: ReactNode; /** Its rows hold a drawing: under the name it takes a third, beside it more, `days` when it is one square a day, and half when the list is what is read. */ wide?: boolean | "third" | "days" | "half"; /** Up to 900 px there is room for one of the two: what was chosen, or else the list. */ open: boolean };
 
 /** The page in two: a list and what is read of it (`lead`), or a page and a rail of blocks about it (`rail`). */
 export const Split = (props: RailProps | LeadProps) => ("lead" in props ? <Led {...props} /> : <Railed {...props} />);

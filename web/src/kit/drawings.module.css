@@ -122,11 +122,13 @@
   .beat > :is(svg, .pulse) { grid-row: 2; grid-column: 1 / -1; }
   .hours { padding-inline: var(--k-edge); }
 }
-.among { padding: 0 var(--k-edge) var(--k-pad); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.among { padding: 12px var(--k-edge) var(--k-pad); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
 .among > span { position: relative; display: block; width: max-content; height: var(--k-lead); color: var(--k-lit); }
+.among > span:has(b) { color: inherit; }
 .among > i { position: relative; margin-block: 8px; }
 .among u { position: absolute; inset-block: -4px; width: 4px; translate: -100% 0; background: var(--k-lit); box-shadow: 0 0 0 2px var(--k-ground); }
-.among p { display: flex; justify-content: space-between; margin: 0; }
-.among b { color: var(--k-text); font-weight: var(--k-weight-plain); }
+.among p { display: flex; gap: var(--k-pad); justify-content: flex-end; margin: 0; }
+.among p > :nth-last-child(3) { margin-right: auto; }
+.among b { color: var(--k-text); font-weight: var(--k-weight-name); }
 
 @media (forced-colors: active) { .pips, .bars, .meter, .meter > i { forced-color-adjust: none; } }

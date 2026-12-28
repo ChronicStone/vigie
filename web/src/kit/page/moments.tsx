@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Amount, Answer, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, Feed, FeedItem, Figures, FlowWaits, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, OneLine, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, TwoSides, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
+import { Among, Amount, Answer, Bars, Beats, Block, Button, type CellOf, Cells, Chart, ChartGroup, Code, columnsOf, Feed, FeedItem, Figures, FlowWaits, Hole, HourMap, Ident, Jam, Measure, Meter, MiniBars, ObjectHeader, OneLine, Pad, Pairs, Read, Rows, RunBars, Segmented, Sheet, Sides, StepArea, Table, Tag, Timeline, TwoSides, Within, type Column, type Columns, type DayOf, type Figure, type Kind, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, HOUR, MINUTE, ms, msTick, NOW, random, START, tail } from "./world.ts";
 
@@ -44,6 +44,7 @@ const MOMENTS: Moment[] = [
   { id: "table", kind: "traces", title: "Routes", waits: <Table fit bare label="Routes" columns={ROUTES} rows={undefined} rowId={(one) => one.path} empty="" />, there: <Table fit bare label="Routes" columns={ROUTES} rows={CALLS} rowId={(one) => one.path} empty="No route" /> },
   { id: "timeline", kind: "traces", title: "Trace", waits: <Timeline waiting label="Trace" />, there: <Timeline label="Trace" steps={STEPS} whole={409} format={ms} /> },
   { id: "measure", kind: "queue", title: "Waiting orders", waits: <><Measure /><StepArea waiting /></>, there: <><Measure value={14} label="paid orders" aside="oldest 41 min" /><StepArea values={tail(DATA.waiting, 4, 60)} /></> },
+  { id: "among", kind: "database", title: "One statement", waits: <><Among waiting name="Avg" /><Within title="SQL"><Code lang="sql" waiting={2} /></Within></>, there: <><Among name="Avg" value={9.1} p95={18.8} most={22.7} format={ms} label="9.1 ms on average, 18.8 ms at p95, 22.7 ms at most" /><Within title="SQL" actions={<><Button kind="quiet">Show all</Button><Button kind="quiet">Copy</Button></>}><Code lang="sql">{"select id, sku, quantity\nfrom cart_line"}</Code></Within></> },
   { id: "pairs", kind: "run", title: "Run", waits: <Pairs waiting={["Runs on", "Order", "Tries", "Took"]} />, there: <Pairs rows={[["Runs on", "worker-2"], ["Order", <Ident key="o">order_7781</Ident>], ["Tries", "3 of 5"], ["Took", "1.24 s"]]} /> },
   { id: "runs", kind: "clock", title: "Last runs", waits: <div className={css.mini}><MiniBars waiting={24} /></div>, there: <div className={css.mini}><MiniBars values={Array.from({ length: 24 }, (_, i) => random(i, 4))} /></div> },
   { id: "code", kind: "file", title: "Code", waits: <Code waiting={5} lang="ts" from={46} />, there: <Code lang="ts" from={46}>{LINES}</Code> },

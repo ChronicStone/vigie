@@ -122,6 +122,7 @@
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
 .split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
 .split[data-lead="third"] { grid-template-columns: minmax(var(--k-list), 1fr) minmax(0, 2fr); }
+.split[data-lead="days"] { grid-template-columns: minmax(var(--k-list), 5fr) minmax(0, 8fr); }
 .split[data-lead="wide"] { grid-template-columns: minmax(var(--k-list), 2fr) minmax(0, 3fr); }
 .split[data-lead="half"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .column { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }

@@ -101,12 +101,12 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
 }
 
 /** A part of a block, under what it opens on: its name on the ground of the block, and at its end what a chart says of itself. */
-export function Within({ title, meta, children }: { title: string; /** Over which time, of what. */ meta?: ReactNode; children: ReactNode }) {
+export function Within({ title, meta, actions, children }: { title: string; /** Over which time, of what. */ meta?: ReactNode; /** Links, at its end: "Show all", "Copy". */ actions?: ReactNode; children: ReactNode }) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   useSameRoom(aside, title, "aside of a part");
   return (
     <section className={css.within} aria-label={title}>
-      <header><h3>{nameIn(title)}</h3>{meta && <span className={css.meta}>{nameIn(meta)}</span>}<span ref={setAside} className={css.aside} data-aside="" /></header>
+      <header><h3>{nameIn(title)}</h3>{meta && <span className={css.meta}>{nameIn(meta)}</span>}<span ref={setAside} className={css.aside} data-aside="" />{actions && <span className={css.actions}>{actions}</span>}</header>
       <Aside value={aside}>{children}</Aside>
     </section>
   );
