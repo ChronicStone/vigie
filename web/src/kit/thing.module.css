@@ -72,6 +72,12 @@
 .value > :has(> [role="combobox"]), .value [aria-haspopup] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }
 .value [aria-haspopup] { justify-content: space-between; background: var(--k-press-filled); }
 
+@media (max-width: 600px) {
+  /* What is said of it goes under its name, whole. */
+  .setting:has(> small:not(:empty)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-content: center; padding-block: 8px; }
+  .setting > small:not(:empty) { grid-row: 2; font-size: var(--k-text-small); line-height: var(--k-lead-small); white-space: normal; }
+  .setting > small:not(:empty) + .value { grid-area: 1 / 2 / span 2; }
+}
 .nothing { display: grid; align-content: center; justify-items: center; gap: 16px; min-height: 219px; padding: 16px var(--k-edge); text-align: center; }
 .nothing > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); }
 .nothing > b { color: var(--k-lit); font-weight: var(--k-weight-name); line-height: var(--k-lead); }

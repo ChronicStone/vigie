@@ -22,7 +22,7 @@ type Layout = {
   /** A CSS grid track: "120px", "minmax(160px, 2fr)". Below its minimum the table scrolls sideways. Never sized from the content: rows come and go. */
   width?: string;
   align?: "end";
-  /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "over": on the first one, for the name that everything else in the row is about. */
+  /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "below": the same from the second column on, where the first one is a time, and a row that has nothing to say there keeps one line. "over": on the first one, for the name that everything else in the row is about. */
   phone?: string | false;
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
@@ -195,6 +195,9 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
   const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : bars ? heights.bar : snug ? heights.snug : low ? heights.dense : heights.row, () => 0) || 36;
+  const single = useSyncExternalStore(watchTouch, heights.row, () => 0) || 36;
+  /** Its second line would be empty. */
+  const isSingle = (row: Row<Features, T>) => two && row.getAllCells().every((cell) => { const { phone: place } = layoutOf(cell.column); return !isAcross(place) || (place === "below" && !cell.getValue()); });
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   const isCards = use(Apart) && Boolean(group);
@@ -209,7 +212,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named + (index ? between : 0) : height; },
+    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named + (index ? between : 0) : typeof one === "number" && isSingle(model[one]!) ? single : height; },
     getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? `day ${one.says}` : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,
@@ -356,6 +359,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
                 data-comes=""
                 aria-rowindex={(one ?? 0) + 2}
                 aria-selected={here}
+                data-single={isSingle(row) || undefined}
                 data-last={item.index === lines.length - 1 || undefined}
                 data-ends={endsAt(item.index)}
                 data-bad={(tints && bad) || undefined}
@@ -388,7 +392,8 @@ function Lit({ at }: { at: number }) {
 }
 
 const NOTHING: never[] = [];
-const isAcross = (phone: Layout["phone"]): phone is "under" | "over" => phone === "under" || phone === "over";
+type Across = "under" | "below" | "over";
+const isAcross = (phone: Layout["phone"]): phone is Across => phone === "under" || phone === "below" || phone === "over";
 
 /** The row that was opened from each step of the browser's history, for the way back. */
 const left = new Map<string, string>();
@@ -437,7 +442,7 @@ function Drawn<T extends object>({ cell }: { cell: ReturnType<Row<Features, T>["
   return layoutOf(cell.column).align === "end" ? <Amount>{drawn}</Amount> : <Line>{drawn}</Line>;
 }
 
-type Placed = Layout & { under?: "under" | "over" };
+type Placed = Layout & { under?: Across };
 /** The last cell of a row that opens: a chevron, and what it opens on the row you are on. The keys have Enter for it, so it is no stop of its own. */
 export function RowEnd({ render, children }: { /** The router's link: a new tab too. */ render: ReactElement; children: ReactNode }) {
   return useRender({ render, props: { className: css.end, tabIndex: -1, onClick: (event: MouseEvent) => event.stopPropagation(), children: <><span>{children}</span><Icon name="chevron" size={16} /></> } });

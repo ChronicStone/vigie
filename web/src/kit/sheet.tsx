@@ -67,7 +67,7 @@ export interface BlockProps {
   tag?: ReactNode;
   /** A count or a short fact, muted. */
   meta?: ReactNode;
-  /** Its `meta` is a name as long as the title: on a phone it has the line under it, and the buttons stay beside the title. */
+  /** Its `meta` is a name, which is read whole: where it has no room beside the title it has the line under it. */
   under?: boolean;
   /** On the right: buttons, a Segmented, a Field. */
   actions?: ReactNode;

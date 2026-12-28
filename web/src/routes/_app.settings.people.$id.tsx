@@ -88,7 +88,7 @@ const did = columnsOf<One["did"][number]>();
 const DID = [
   did.accessor("at", { header: "Time", cell: ({ getValue }) => { const day = dayOf(getValue()); return day === "Today" ? hour(getValue()) : day; }, meta: { width: "108px", phone: "92px", quiet: true } }),
   did.accessor("action", { header: "What", cell: ({ getValue, row }) => <b>{row.original.agent ? `${getValue()}, by ${row.original.agent}` : getValue()}</b>, meta: { width: "250px", phone: "minmax(0, 1fr)" } }),
-  did.accessor("target", { header: "To", cell: ({ getValue }) => getValue(), meta: { width: "minmax(0, 1fr)", quiet: true, phone: "under" } }),
+  did.accessor("target", { header: "To", cell: ({ getValue }) => getValue(), meta: { width: "minmax(0, 1fr)", quiet: true, phone: "below" } }),
 ];
 
 /** Each way in, but the app of the second factor, which has its own row. Then where they are now, and who acts for them. */

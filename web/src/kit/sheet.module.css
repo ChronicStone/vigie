@@ -251,10 +251,10 @@
   .head:has(> .actions):not(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child)) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
   .head h2 { flex-shrink: 1; max-width: calc(100% - 28px); }
   .head:has(> .actions) { row-gap: 0; }
-  .head:has(> .actions) > h2, .block[data-under] > .head > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
-  .block[data-under] > .head { flex-wrap: wrap; height: auto; padding-block: 4px; }
-  .block[data-under] > .head > h2 { flex: 1 1 0; }
-  .block[data-under] > .head > .meta { order: 1; flex: 1 0 100%; height: calc(var(--k-lead) + 8px); padding: 0 8px 8px 24px; }
+  .head:has(> .actions) > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
+  .block[data-under] > .head { flex-wrap: wrap; row-gap: 0; align-content: center; height: auto; min-height: var(--k-block-head); padding: 8px var(--k-edge) 8px calc(var(--k-edge) + 24px); }
+  .block[data-under] > .head > svg:first-child { margin-left: -24px; }
+  .block[data-under] > .head > .aside:empty { display: none; }
   /* Tabs slide under the finger instead, and a search has the line under them. */
   .head:has(> [role="tablist"]) { padding-block: 0; }
   .head:has(> [role="tablist"]):not(:has(input)) { flex-wrap: nowrap; height: var(--k-block-head); }
