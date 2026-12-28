@@ -7,8 +7,10 @@
 .quiet { color: var(--k-muted); }
 
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
-.needs { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.needs { display: flex; flex: 1 0 auto; flex-direction: column; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .needs > li { position: relative; display: grid; flex: none; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px var(--k-edge); }
+/* All of them take the place of the first five, and pass in it. */
+.needs[data-whole] { flex: 1 1 0; min-height: calc(5 * (3 * var(--k-lead) + 28px) + 4px); }
 .needs[data-full] > li { flex-grow: 1; }
 .needs > li > * { min-height: var(--k-lead); }
 .needs > li + li { border-top: 1px solid var(--k-hair); }
@@ -25,7 +27,7 @@ a.called::after { content: ""; position: absolute; inset: 0; }
 .drawn > [role="meter"] { width: 180px; }
 .answers { position: relative; z-index: 1; display: flex; grid-column: 2 / -1; align-items: center; justify-content: flex-end; gap: var(--k-beside); margin-top: 8px; }
 
-@media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs { flex: none; } }
+@media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs[data-whole] { flex: none; } }
 @media (max-width: 600px) {
   .top { grid-template-columns: minmax(0, 1fr); }
   .now { order: -1; }

@@ -44,13 +44,13 @@ export function Now({ of, plan, to }: { of: Asked<{ needs: Need[] }>; /** Each r
   return (
     <Block kind="alert" tone={shown?.some(({ asks }) => !asks) ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : isMore || !all.length ? undefined : count(all.length)} actions={isMore && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
       <Answer of={of} waiting={<Rows isFull={plan.length >= MOST}>{plan.map((has, i) => <Coming key={i} has={has} nth={i} />)}</Rows>}>
-        {() => (shown?.length ? <Rows isFull={shown.length >= MOST}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
+        {() => (shown?.length ? <Rows isFull={shown.length >= MOST} isWhole={isWhole}><Each needs={shown} to={to} /></Rows> : <Empty kind="bell">Nothing needs you</Empty>)}
       </Answer>
     </Block>
   );
 }
 /** `isFull`: they share the height of the chart. */
-const Rows = ({ isFull, children }: { isFull: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-full={isFull || undefined}>{children}</ul>;
+const Rows = ({ isFull, isWhole = false, children }: { isFull: boolean; isWhole?: boolean; children: ReactNode }) => <ul className={css.needs} data-scrolls="" data-full={isFull || undefined} data-whole={isWhole || undefined}>{children}</ul>;
 
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
   <li data-wait="" aria-hidden="true">

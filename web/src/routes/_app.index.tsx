@@ -3,7 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useMemo } from "react";
 import { z } from "@web/lib/search.ts";
 import { homeFiguresFn, homeMachinesFn, homeNeedsFn, homeQueuesFn, homeRouteFn } from "@web/fns/home.ts";
-import { useScoped } from "@web/lib/api.ts";
+import { useFn, useScoped } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { AGAINST, LISTS, SHOWN, type Shown } from "../home/choices.ts";
@@ -40,9 +41,11 @@ const STILL: Asked<never> = { data: undefined, error: null, isFetching: false, d
 
 function Home() {
   const { at: { show, list = "routes", route, vs: against = "week" }, step } = useAddress(Route);
-  const { from, to, custom, env } = useScope();
+  const { from, to: end, custom, env, params } = useScope();
+  const now = useNow();
   const figures = useScoped(homeFiguresFn, { against });
-  const needs = useScoped(homeNeedsFn, {});
+  // What needs somebody needs them now, whatever period is looked at.
+  const needs = useFn(homeNeedsFn, custom ? { ...params, from: now - 6 * 3_600_000, to: now } : params);
   const queues = useScoped(homeQueuesFn, {});
   const machines = useScoped(homeMachinesFn, {});
   const [method = "", path = ""] = route?.split(" ") ?? [];
@@ -55,7 +58,9 @@ function Home() {
   // Until it is known that something came, an answer without anything in it is not a plan to keep.
   const has = data !== undefined && (data.any || (machines.data?.cpu.length ?? 0) > 0);
   // What this app has, so which blocks there are. An empty period says nothing of the next one.
-  const ids = usePlan("home figures", has ? figuresOf(data) : undefined, FIRST);
+  const plan = usePlan("home figures", has ? figuresOf(data) : undefined, FIRST);
+  // What the app counts of its own has its name in the answer only.
+  const ids = data && !data.totals.own ? plan.filter((id) => id !== "own") : plan;
   const urgent = usePlan<NeedPlan[]>("home needs rows", has && needs.data ? plansOf(needs.data.needs) : undefined, FIRST_ROWS);
   const works = usePlan("home works", !has ? undefined : queues.data && (data.totals.finished + data.totals.failedJobs > 0 || queues.data.queues.length > 0), true);
   const parts = usePlan<Part[]>("home machines", !has ? undefined : machines.data && partsOf(machines.data), ["cpu", "memory", "connections", "delay"]);
@@ -70,7 +75,7 @@ function Home() {
     const issues = <Block span={4} names title="Issues"><Room label="Open issues" most={7} /></Block>;
     const its = still ? undefined : data;
     return (
-      <ChartGroup period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
+      <ChartGroup period={[from, end]} events={events} now={custom ? undefined : end} onZoom={zoom}>
         <Screen
           of={{ screen: "home", id: "home" }}
           blocks={{
@@ -80,7 +85,7 @@ function Home() {
                 {ids.length > 1 && <HomeFigures data={its} ids={ids} shown={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />}
               </div>
             ),
-            now: <div className={css.now}><Now of={still ? STILL : needs} plan={urgent} to={to} /></div>,
+            now: <div className={css.now}><Now of={still ? STILL : needs} plan={urgent} to={custom ? now : end} /></div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
             issues: still ? issues : <Suspense fallback={issues}><Issues key={env} /></Suspense>,
             jobs: works && (
@@ -96,6 +101,6 @@ function Home() {
       </ChartGroup>
     );
   };
-  if (isEmpty) return <Suspense fallback={page(true)}><Nothing {...(data.works ? { one: "request or job", part: "work" } : { part: "event" })} kind="home" waiting={page(true)} /></Suspense>;
+  if (isEmpty) return <Suspense fallback={page(true)}><Nothing {...(data.works ? { one: "request or job", part: "work" } : { part: "event" })} kind="home" waiting={page(true)} page={page(false)} /></Suspense>;
   return page(false);
 }
