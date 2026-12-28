@@ -10,16 +10,6 @@ export function narrowed(values: readonly (number | null)[], most = BARS) {
   return Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size).reduce<number>((sum, value) => sum + (value ?? 0), 0));
 }
 
-const TOPS = [1, 1.6, 2, 3, 4, 6, 8, 10];
-/** Where a scale ends when a moment or two stand far over the others: at three times what most of them reach, and those few go out at the top. Undefined: all of them fit. */
-export function topOf(values: readonly (number | null)[]): number | undefined {
-  const all = values.filter((value) => value !== null).toSorted((a, b) => a - b);
-  const most = all[Math.floor((all.length - 1) * 0.9)] ?? 0;
-  if (!most || all.at(-1)! <= most * 4) return undefined;
-  const power = 10 ** Math.floor(Math.log10(most * 3));
-  return TOPS.map((top) => top * power).find((top) => top >= most * 3);
-}
-
 const UNITS = [[1, 999.5, "ms"], [1_000, 59_950, "s"], [60_000, Infinity, "min"]] as const;
 /** The round figures of a scale of time: 0, 100 ms, 200 for 485 ms, and 0, 10 s, 20 for 33.6 s. The first one says the unit. Hours are cut on the clock: 0, 30 min, 1 h. Six at most. */
 export function roundTimes(whole: number): { at: number; says: string }[] {

@@ -56,6 +56,17 @@ interface Input extends Pick<ChartProps, "low" | "max"> {
   beside?: string;
 }
 
+const short = new Intl.NumberFormat("en", { maximumSignificantDigits: 3 });
+/** How much one of a unit is: a power of ten, a kilobyte or a gigabyte, a minute, an hour. Anything else and the top was rounded: its half would be wrong. */
+const isUnit = (much: number) => much === 60_000 || much === 3_600_000 || Number.isInteger(Math.log10(much)) || Number.isInteger(Math.log2(much) / 10);
+/** The numbers of a scale are of one unit, that its top alone says: 6 s, 3, 0. What has no unit apart, 50% or 1 min 30 s, is said as it is. */
+export function inOneUnit(top: number, format: (value: number) => string) {
+  const [, much, unit] = /^([\d,.]+) (\S+)$/.exec(format(top)) ?? [];
+  const most = Number(much?.replaceAll(",", ""));
+  if (!unit || !(most > 0) || !isUnit(Number((top / most).toPrecision(9)))) return format;
+  return (value: number) => (value === top ? `${short.format(most)} ${unit}` : short.format((most * value) / top));
+}
+
 /** Where everything stands: the plot inside its axes, both scales, the ticks and the event names. */
 export function layOut({ size, inset, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows, beside }: Input) {
   const { width, height, font } = size;
@@ -68,7 +79,8 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
   // Four lines to follow, three numbers to read.
   const lines = height < 170 ? 2 : 4;
   // Nothing is nothing in every unit, and so is what its unit is too large to say.
-  const mark = (value: number) => { const label = formatTick(value); return label === formatTick(0) ? "0" : label; };
+  const say = tens ? formatTick : inOneUnit(axes && low ? ticksUnder(is!, whole).at(-1)! : is!, formatTick);
+  const mark = (value: number) => { const label = say(value); return label === formatTick(0) ? "0" : label; };
   const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? mark(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: mark(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 && (i === 0 || highest[1] > 0 || room !== undefined) ? mark((is! * i) / lines) : null })) : [];
   // Two marks never say the same: half of a second is no second one.
   const ends = [ticks[0]?.label, ticks.at(-1)?.label];

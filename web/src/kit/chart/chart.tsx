@@ -6,7 +6,7 @@ import { Hole, keepTime, lastTime, markOf, onPage, useArrival, whenNear, Wire } 
 import { Hidden } from "../kit.tsx";
 import { readName } from "../names.ts";
 import { useBlockAside } from "../sheet.tsx";
-import { bucketAt, bucketize, highest, touching, untilOver, usual, type Buckets, type Combine, type Values } from "./buckets.ts";
+import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { sayEvent, useChartGroup } from "./group.tsx";
@@ -171,7 +171,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     const seen = buckets.values.map((values, i) => (isDrawn(i) ? values : []));
     const tall = parts ? stacked(seen, series) : seen;
     const own = Math.max(highest(tall, on), (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
-    return past ? Math.max(own, own > 0 ? usual(past.values[0]!, on) : highest(past.values, on)) : own;
+    // What it is compared with is drawn whole too.
+    return past ? Math.max(own, highest(past.values, on)) : own;
   };
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const readAt = isLed ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;

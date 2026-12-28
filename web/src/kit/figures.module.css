@@ -52,6 +52,9 @@ button.figure { cursor: pointer; }
 :is([data-piece="block"], [data-piece="object"]) .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
 :is([data-piece="block"], [data-piece="object"]) .figures[data-cards] em { padding-right: var(--k-edge); }
 
+/* What is drawn under them stands under a line. */
+[data-piece="object"] .room:has(+ [data-piece="chart"]) { border-bottom: 1px solid var(--k-line); }
+
 /* The column beside a chart: each name and its figure on one line, and all of them as high as the chart. */
 .room:has(> [data-list]) { flex: 1; }
 .room > .figures[data-list] { grid-auto-flow: row; grid-auto-rows: minmax(var(--k-row-item), 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; }

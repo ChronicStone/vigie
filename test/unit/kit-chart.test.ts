@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { bucketAt, bucketize, highest, touching, untilOver } from "@web/kit/chart/buckets.ts";
 import { compact, moment } from "@web/kit/chart/format.ts";
 import { placeLabels } from "@web/kit/chart/labels.ts";
-import { layOut, peakOf, stacked } from "@web/kit/chart/marks.tsx";
+import { inOneUnit, layOut, peakOf, stacked } from "@web/kit/chart/marks.tsx";
 import { runs, stepped, under } from "@web/kit/chart/path.ts";
 import { bucketSize, cleanTop, DAY, timeTicks } from "@web/kit/chart/scale.ts";
+import { length } from "@web/lib/say.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -19,10 +20,29 @@ test("what is drawn begins after the numbers of the scale and runs to the edge o
 
 test("two marks of an axis never say the same", () => {
   const said = (highest: number, formatTick: (value: number) => string) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, room: 28, whole: false, events: [], formatTick, highest: [highest, highest] }).ticks.map(({ label }) => label);
-  expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0", null, null, null, "1 s"]);
+  expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0", null, "0.5", null, "1 s"]);
   // Half of so little is said as nothing too: it is not written twice.
   expect(said(0.7, (value) => `${Math.floor(value)} s`)).toEqual(["0", null, null, null, "0"]);
   expect(said(12, String)).toEqual(["0", null, "7.5", null, "15"]);
+});
+
+test("the numbers of a scale are of one unit, that its top alone says", () => {
+  const said = (top: number, format: (value: number) => string) => [top, top / 2].map(inOneUnit(top, format));
+  expect(said(6_000, length)).toEqual(["6 s", "3"]);
+  expect(said(1_600, length)).toEqual(["1.6 s", "0.8"]);
+  expect(said(400, length)).toEqual(["400 ms", "200"]);
+  expect(said(120_000, length)).toEqual(["2 min", "1"]);
+  // Two units, none that stands apart, and a top that was rounded are said as they are.
+  expect(said(90_000, length)).toEqual(["1 min 30 s", length(45_000)]);
+  expect(said(40, (value) => `${value}%`)).toEqual(["40%", "20%"]);
+  expect(said(1.2, length)).toEqual(["1 ms", length(0.6)]);
+});
+
+test("a chart is as high as all it draws", () => {
+  const top = (highest: number) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, room: 28, whole: false, events: [], formatTick: length, highest: [highest, highest] });
+  // One request of five seconds over a day of 300 ms.
+  expect(top(5_050).y(5_050)).toBeGreaterThanOrEqual(top(5_050).plotTop);
+  expect(top(5_050).ticks.map(({ label }) => label)).toEqual(["0", null, "3", null, "6 s"]);
 });
 
 test("the parts of a bar make its height together, what waits is a line over them, and one that is hidden leaves the scale", () => {

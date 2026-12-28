@@ -2,7 +2,6 @@ import type { ReleasePage } from "@server/api/releases.ts";
 import type { ReactNode } from "react";
 import { releasePageFn } from "@web/fns/releases.ts";
 import { useFn } from "@web/lib/api.ts";
-import { topOf } from "@web/lib/bars.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import { ago, clock, count, length, rate, share, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
@@ -32,7 +31,7 @@ export function ReleaseRead({ version, isChosen }: { /** Left out while the list
       <>
         <ObjectHeader kind="release" as="text" tone={isBad ? "bad" : undefined} name={page?.version} mono tag={page ? <>{page.now && <Tag tone="good">Live</Tag>}<VerdictTag of={{ ...page, broke: page.brokeInAll }} /></> : <Hole w={plan.tag} as="tag" />} menu={page ? <More page={page} /> : "waits"}
           actions={page ? <>{page.previous !== null && <ButtonLink render={<Go {...compared(page, page.previous)} />}>Compare</ButtonLink>}{!isChosen && <ButtonLink render={<Go {...toOf(releaseOf(page.version))} />}>Open</ButtonLink>}</> : plan.compares && <Hole w={isChosen ? 78 : 140} as="control" />}
-          facts={<><Figures label="This release" {...(page ? { figures: figuresOf(page) } : { waiting: true, figures: plan.figures })} /><Since page={page} under={plan.broken.length || Math.min(3, plan.changed)} /></>}>{page ? page.title : plan.isTitled && <Hole w={180} />}</ObjectHeader>
+          facts={<><Figures label="This release" {...(page ? { figures: figuresOf(page) } : { waiting: true, figures: plan.figures })} /><Since page={page}/></>}>{page ? page.title : plan.isTitled && <Hole w={180} />}</ObjectHeader>
         <Sheet>
           {hasMoved ? <Moves title={broke?.some((one) => one.failing || one.queries) ?? true ? "Broke" : "Slower"} bad={isBad} rows={broke?.map(brokenMove)} many={plan.broken.length} /> : plan.changed > 0 && <Moves title="Changed" rows={changed?.slice(0, 3)} many={Math.min(3, plan.changed)} />}
           <Block span={6} kind="issue" title="New issues" meta={page && count(page.news.length)}><News news={page?.news} /></Block>
@@ -85,13 +84,13 @@ function planOf(page: ReleasePage): Plan {
 
 const BEFORE = { name: "Hour before" };
 /** The time of a request, two minutes by two: the hour since it went out over the hour before. */
-function Since({ page, under }: { page: ReleasePage | undefined; /** How many rows stand under it: with them, the foot of the page is on the first screen. */ under: number }) {
-  const drawn = { title: "Time of a request", kind: "steps", height: Math.max(150, 288 - 52 * Math.max(0, under - 1)) } as const;
+function Since({ page }: { page: ReleasePage | undefined }) {
+  const drawn = { title: "Time of a request", kind: "steps", height: 330 } as const;
   if (!page) return <ChartGroup period={[0, HOUR]}><Chart waiting {...drawn} before={BEFORE} series={[{ id: "since", label: "Hour since", tone: 1 }]} /></ChartGroup>;
   const { series: { p95 }, start, step, after } = page;
   const half = Math.round(HOUR / step);
   const from = start + half * step;
-  return <ChartGroup period={[from, from + HOUR]}><Chart {...drawn} start={from} step={step} format={length} max={topOf(p95)} before={{ ...BEFORE, values: p95.slice(0, half) }} series={[{ id: "since", label: "Hour since", tone: 1, values: p95.slice(half), whole: after?.p95, fill: true }]} /></ChartGroup>;
+  return <ChartGroup period={[from, from + HOUR]}><Chart {...drawn} start={from} step={step} format={length} before={{ ...BEFORE, values: p95.slice(0, half) }} series={[{ id: "since", label: "Hour since", tone: 1, values: p95.slice(half), whole: after?.p95, fill: true }]} /></ChartGroup>;
 }
 function Failed({ page }: { page: ReleasePage | undefined }) {
   const drawn = { title: "Share of the requests that failed", kind: "steps", height: 160, names: "all" } as const;
