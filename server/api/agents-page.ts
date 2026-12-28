@@ -69,7 +69,7 @@ export async function approvalPage(id: string, actor: Actor, now = Date.now()) {
   const asked = approval(id, actor, now);
   const { arguments: args, place } = asked;
   const { grant } = db.query<{ grant: string }, [string]>("SELECT agent_grant_id AS grant FROM approval WHERE id = ?").get(id)!;
-  const { ids } = (args && typeof args === "object" && !Array.isArray(args) ? args : {}) as { ids?: unknown };
+  const { ids, id: about } = (args && typeof args === "object" && !Array.isArray(args) ? args : {}) as { ids?: unknown; id?: unknown };
   const runs = asked.permission === "tasks:act" && Array.isArray(ids) ? ids.map((one) => String(one).replace(/^run:/, "")) : [];
   const jobs = runs.length ? await jobsIn(runs, place.environment, now) : [];
   const project = projectsFor(authDb, actor.access).find((one) => one.id === place.project);
@@ -79,6 +79,8 @@ export async function approvalPage(id: string, actor: Actor, now = Date.now()) {
     project: project?.name ?? place.project,
     environment: project?.environments.find(({ key }) => key === place.environment)?.label ?? place.environment,
     person: actor.name,
+    /** The page of the one thing it is about, to see it before answering. */
+    to: pathOf(text(about)),
     jobs: jobs.length === runs.length ? jobs : [],
     looked: db.query<{ at: number; tool: string; arguments: string }, [string, number, number]>("SELECT at, tool, arguments FROM agent_call WHERE agent_grant_id = ? AND result = 'done' AND at BETWEEN ? AND ? ORDER BY at DESC LIMIT 30").all(grant, asked.asked - BEFORE, asked.asked).map(({ at, tool, arguments: given }) => ({ at, ...lookOf(tool, given) })).filter(({ says, asked: exactly }, i, all) => all.findIndex((other) => other.says === says && other.asked === exactly) === i).slice(0, 6),
     waiting: approvalsWaiting(actor, now).filter((other) => other.id !== id),

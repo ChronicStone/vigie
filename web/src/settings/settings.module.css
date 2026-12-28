@@ -13,6 +13,7 @@
 /* What is left of something that ends. */
 .life { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--k-text-2); }
 .life > :first-child { flex: 1; }
+@media (max-width: 600px) { .life > :first-child { display: none; } }
 .life > span:last-child { flex: none; min-width: 58px; text-align: end; }
 
 .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px var(--k-edge); }
