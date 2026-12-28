@@ -102,7 +102,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   low?: boolean;
   /** Its first cell says two things of each row, one under the other. `drawn`: a line of words over a drawing, `<OneLine>`. */
   pair?: boolean | "drawn";
-  /** Rows of one line and 24 px, in mono, without rules between them: logs. A wrong one has no ground: its level says it. */
+  /** Rows of one line and 24 px, in mono, with a hairline between them: logs. A wrong one has no ground: its level says it. */
   dense?: boolean;
   /** The day of a row. Where it changes a quiet line says it. */
   dayOf?: (row: T) => string;

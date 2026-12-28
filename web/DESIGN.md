@@ -52,6 +52,7 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 | What the reader chose is in the address | Back works, and a link shows what its sender saw | `useAddress(Route)`, `useStep` | `kit-only`: patch, address |
 | A list and what holds beside it scroll apart, and the list keeps its place | One compares ten rows without losing the tenth | `Split`, `Narrowed` | `kit-only`: scroll |
 | The traffic is the drawing of the map | Boxes around it hid what is broken and what it pulls down | `src/map/` | By eye |
+| **On the map each row has one road over it and one under it**, and the wires drop from them into the blocks. A block that is pointed at shows its own | A wire for each pair was a web nobody could follow past ten services | `src/map/plan.ts` | `map-plan` |
 
 ## 3. The surface
 
@@ -88,6 +89,7 @@ Host Grotesk for words, Geist Mono for code. Body 14, small 13, caption 12 for t
 | A request to answer is whole: what is wanted in the title, on two lines if it must, and why under the figure | Nobody can allow what they cannot read | `Block asks` | By eye |
 | **A short name never breaks in two.** When a tag and a button squeeze it, the name takes the line, what changed goes under it, and the action becomes an icon | A name in two halves is read twice | `Lines`, `Rows`, `ObjectHeader` | `looks`: breaks in two |
 | The rows of one list have one height | A list is scanned; a taller row says "look here" without meaning it | `Table`, `Lines` | `looks`: row |
+| **A line of a log is one line of 24 px, with a hairline under it**, and it opens in a drawer: what happened, where it broke, where its time went, then its fields | Two lines each and half of them are out of the window; none at all and the eye slips from one to the next | `Table dense`, `Over` | `looks`: row |
 | In a narrow list each thing has two lines: its name and a figure, over a drawing and a few words | Four facts of forty things are compared in 340 px | `TwoLines`, in a `Table` with `pair` | By eye |
 | `gpt-5.5` and `python3.12` are one word | A dot in a number separates nothing | `names.ts` | `kit-names` |
 
@@ -156,7 +158,9 @@ On light: the same hue, dark enough for 4.5 to 1.
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
 | A chart is stepped and touches the edges of its block | A curve between two minutes invents what happened there | `Chart`, `StepArea` | `kit-chart` |
+| **A zero has no unit on a scale** | Nothing is nothing in every unit, and `0 ms` under `2 ms` is one more word to read | `Chart` | `kit-chart` |
 | **A flow says at each step who came, day by day, and who stands there**: a column of squares for each day, then one square for each that waits, an edge, or gave up, whole, with the cause beside the count | A slab as high as its figure said the figure twice, and neither when nor why | `Reached`: lanes over a whole block, `rows` in a third of one, `fan` when the others begin where the first ends | `/kit#lanes`, `flows` |
+| **One lane for each thing that was waited for, all on one scale**, however often it was asked: forty queries of one table are one lane | A line for each call was forty lines that said the same, and hid the one that took the time | `TimeLanes` | By eye |
 | **One way to draw an amount**: a soft fill and a bright line of 2 px at its end. A curve, a bar of time | A full bar beside a soft curve shouts, and nothing in it is louder than the other. The figure leads, not the paint | `Chart` (bars), `StepArea` | By eye, on `/kit#moments` |
 | A mark carries its label, a chart its scale | A dot without a word is a riddle | `Chart` `events`, `limit` | The type of an event asks for it |
 | **What happened is one dashed line with its name, or no line**: only on the page that is about it. Elsewhere the cursor says it | Releases were grey lines through every chart, and nobody knew what they were | `Chart names` | `kit-chart`: a name without room has no line |
@@ -195,6 +199,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 | **A button at work keeps its width**: three squares take the place of its icon, or lie over its word | What stood beside it moved under the pointer | `Button working` | `little-to-say.e2e` |
 | **A phone gets the same things, never fewer**, in one column. A second line takes what had no room, a rail comes up from the bottom | What was hidden is what one needed at 3 in the morning | `Table` `phone: "under"`, `Split`, `Bar` | `looks`, `places` and `little-to-say.e2e` at 375 |
 | **The top bar says where one is, then in what the page is read**: the path at the left, and at the right the environment, the services, `Live` and the period, at the same place on every page. It lies on the ground, without a fill or a line | One looks for the period where it was on the page before | `TopBar`, `Crumbs` | `places` at 375, `little-to-say.e2e`: the longest period |
+| **On a phone the bar has one order and one shape on every page**: the search, the environment as its square, the period, the menu, and last what one makes here, as a plus | The buttons changed place from one page to the next, and the thumb does not look | `TopBar`, `Find`, `BarNew` | `places` at 375 |
 | **The environment is a square and its name**: green where a mistake is felt, amber for the others. With only one there is none | One reads a page knowing where it is from | `EnvironmentSwitch`; short of room its name goes and its square stays | `places` at 375 |
 | **The pages of a place are in the sidebar**, on a rail under the place that is open. Settings puts its rows in the same sidebar, with the way back at their top | Two menus on one screen are two places to look | `Side`, `places.ts`; on a phone and beside icons they are a row under the bar | `places`, `page-waits`: the menu stands where it stood |
 | **A list is searched from its own header** | In the bar it looks like the search of everything, which is one line away in the sidebar | `Find` in the `Bar` of its block | By eye |

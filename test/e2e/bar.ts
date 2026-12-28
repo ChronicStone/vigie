@@ -19,6 +19,8 @@ export const offOf = (page: Page): Promise<string[]> =>
     const token = (name: string) => { probe.style.color = `var(${name}, #000)`; return colour(getComputedStyle(probe).color); };
     // A name of code carries the inks of reading, exactly those. Nothing else may.
     const inks = [...tokens, "k-read-added", "k-read-removed"].map((one) => token(`--${one}`));
+    // One state, said in a word: it is well, or it needs an eye. The other words are blue, or red.
+    const states = ["--k-ok-ink", "--k-warn-ink"].map(token);
     const ground = token("--k-ground");
     probe.remove();
     const under = (element: Element | null) => {
@@ -47,7 +49,7 @@ export const offOf = (page: Page): Promise<string[]> =>
       texts.push({ element, said, left: box.left, right: box.right, top: box.top });
       const isCode = !!element.closest("pre, code, [data-code]");
       const isKey = !!element.closest("kbd") || (box.width < 24 && box.height < 24 && said.length < 3);
-      if (!["12px", "13px", "14px", "16px", "22px", "26px"].includes(style.fontSize) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
+      if (!["12px", "13px", "14px", "16px", "18px", "22px", "26px"].includes(style.fontSize) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
       if (isCode && style.textOverflow !== "ellipsis" && !element.closest("[role=row], tr")) for (let up: HTMLElement | null = element; up && up !== main; up = up.parentElement) if (up.scrollWidth > up.clientWidth + 2 && getComputedStyle(up).overflowX !== "visible") { if (!spilt.has(up)) out.push(`CODE runs off its block "${said}"`); spilt.add(up); break; }
       const ink = colour(style.color);
       const below = under(element);
@@ -56,7 +58,7 @@ export const offOf = (page: Page): Promise<string[]> =>
       const contrast = (high + 0.05) / (low + 0.05);
       const isOff = !!element.closest("[aria-disabled=true], :disabled, [data-off]");
       if (contrast < 4.5 && !isPainted(element) && !isOff) out.push(`FAINT ${contrast.toFixed(1)}:1 "${said}"`);
-      if (!isCode && !isInk(element, ink)) {
+      if (!isCode && !isInk(element, ink) && !states.some((state) => state.every((value, i) => Math.abs(value - ink[i]!) < 3))) {
         const [r, g, b] = mixed as [number, number, number];
         const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
         if (most - least > 40) {

@@ -36,7 +36,7 @@ export function Lives({ lives, came = [], from, to }: { /** Undefined: they are 
           </div>
         )) : Array.from({ length: lastTime<number>("lives") ?? 2 }, (_, i) => <div key={i} className={css.wait} data-wait=""><Hole w="100%" as="bar" /></div>)}
       </div>
-      <p className={css.hours} aria-hidden="true">{timeTicks([from, to], 5).ticks.filter((time) => at(time) < 0.92).map((time) => <span key={time} style={{ left: left(time) }}>{clock(time)}</span>)}<span data-now="">Now</span></p>
+      <p className={css.hours} aria-hidden="true">{timeTicks([from, to], 5).ticks.filter((time) => at(time) < 0.86).map((time) => <span key={time} style={{ left: left(time) }}>{clock(time)}</span>)}<span data-now="">Now</span></p>
     </div>
   );
 }
