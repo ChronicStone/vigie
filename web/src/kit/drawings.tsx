@@ -92,11 +92,11 @@ export function Feed({ children, waiting = 0, label }: { label?: string } & ({ c
   return <ol ref={list} data-piece="feed" className={css.feed}>{Array.from({ length: waiting }, (_, i) => <li key={i} aria-hidden="true" style={last && { height: last[i] }}><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p><time><Hole w={40} /></time></li>)}{children}</ol>;
 }
 
-/** `tone`: bad is what is wrong now, warn what nobody was told, act what someone did about it. `detail`: after it, quiet: who, or by how much. */
-export function FeedItem({ at, tone, detail, children }: { /** "14:02", "24 Dec 14:02", "Now" */ at: string; tone?: "bad" | "warn" | "act"; detail?: string; children: ReactNode }) {
+/** `tone`: bad is what is wrong now, warn what nobody was told, act what someone did about it. `detail`: after it, quiet: who, or by how much. `kind`: what sort of thing it was, in place of its square. `under`: more of it, on two lines at most. */
+export function FeedItem({ at, tone, kind, detail, under, children }: { kind?: Kind; under?: string; /** "14:02", "24 Dec 14:02", "Now" */ at: string; tone?: "bad" | "warn" | "act"; detail?: string; children: ReactNode }) {
   // The day is quiet beside its hour.
   const [, day, hour] = /^(.*?),? ?(\d\d:\d\d|Now)?$/.exec(at)!;
-  return <li data-tone={tone}><p>{nameIn(children)}{detail && <small>{nameIn(detail)}</small>}</p><time>{day}{day && hour && " "}{hour && <b>{hour}</b>}</time></li>;
+  return <li data-tone={tone} data-kind={kind}>{kind && <PixelIcon kind={kind} size={12.6} plain />}<p>{nameIn(children)}{detail && <small>{nameIn(detail)}</small>}{under && <span title={under}>{nameIn(under)}</span>}</p><time>{day}{day && hour && " "}{hour && <b>{hour}</b>}</time></li>;
 }
 
 /** How high it was put, in steps that go up: 2 of 3. `quiet`: the steps alone, for the head of a column. */
