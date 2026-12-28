@@ -6,6 +6,7 @@ import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu,
 import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { AGAINST, SHOWN, type Against, type Shown } from "./choices.ts";
+import { useNarrow } from "../kit/media.ts";
 import css from "./home.module.css";
 
 type FiguresData = Awaited<ReturnType<typeof homeFiguresFn>>;
@@ -29,10 +30,11 @@ export function figuresOf(data: FiguresData): Shown[] {
 /** Those of the first visit: an app that answers, works, counts something of its own and has customers. */
 export const FIRST: Shown[] = ["requests", "failed", "took", "jobs", "own", "customers"];
 
-/** Those the big chart can draw instead. The one that is pressed takes its place there, and leaves its own to the first. */
+/** Those the big chart can draw instead. The one that is pressed takes its place there, and leaves its own to the first. On a phone they stand over the chart, all of them, and it draws the one that is lit. */
 export function HomeFigures({ data, ids, shown, onChange }: { data: FiguresData | undefined; /** Those there are, or those there were the last time. */ ids: readonly Shown[]; shown: Shown; onChange: (value: Shown) => void }) {
-  const others = ids.slice(1).map((id) => (id === shown ? ids[0]! : id));
-  const said = { label: "This app", value: null, onChange: (id: string) => onChange(id as Shown) };
+  const isNarrow = useNarrow();
+  const others = isNarrow ? ids : ids.slice(1).map((id) => (id === shown ? ids[0]! : id));
+  const said = { label: "This app", value: isNarrow ? shown : null, onChange: (id: string) => onChange(id as Shown) };
   if (!data) return <Figures {...said} waiting figures={others.map((id) => ({ id, label: LABELS[id], trend: true }))} />;
   return <Figures {...said} figures={others.map((id): Figure => ({ id, label: nameOf(data, id), ...read(data, id) }))} />;
 }
@@ -89,15 +91,18 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
 
 /** As high as five things that need somebody beside it, so that both rows of the page end at the fold of a laptop. */
 const HEIGHT = 305;
+/** On a phone, where its figure is the card over it. */
+const LOW = 180;
 /** The figure that is chosen, over time, over the same hours of another day. `of`: what it is drawn from. */
 export function HomeChart({ data, shown, route, of, chip, release, against, onAgainst }: { /** What runs now, and since when. */ release: { version: string; at: number } | null | undefined; data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
   const title = nameOf(data, shown);
+  const isNarrow = useNarrow();
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
   const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? <Past>{`vs ${DAY_NAMES[against].toLowerCase()}`}</Past> : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
     <Block kind={KINDS[shown]} title={title || <Hole w={120} />} tag={chip || (shown === "requests" && release && <span className={css.release}><PixelIcon kind="release" plain /><Read as="release">{shortRelease(release.version)}</Read><time>{moment(release.at, "short")}</time></span>)} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
-      <Answer of={of} waiting={<><Measure main /><Chart waiting title={title} height={HEIGHT} {...named(shown)} /></>}>
-        {() => data && <><Whole of={route ? readRoute(route, shown) : read(data, shown)} /><Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={HEIGHT} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
+      <Answer of={of} waiting={<>{!isNarrow && <Measure main />}<Chart waiting title={title} height={isNarrow ? LOW : HEIGHT} {...named(shown)} /></>}>
+        {() => data && <>{(!isNarrow || route) && <Whole of={route ? readRoute(route, shown) : read(data, shown)} />}<Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={isNarrow ? LOW : HEIGHT} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
       </Answer>
     </Block>
   );

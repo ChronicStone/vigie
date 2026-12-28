@@ -9,6 +9,7 @@ import { filled, LIMIT_AT, limitSaid, nowSaid } from "@web/lib/limit.ts";
 import { Go } from "../shell/go.tsx";
 import { NEEDS } from "../shell/places.ts";
 import { refused } from "../shell/refused.ts";
+import { useNarrow } from "../kit/media.ts";
 import css from "./home.module.css";
 
 type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
@@ -53,14 +54,15 @@ const Rows = ({ isWhole = false, children }: { isWhole?: boolean; children: Reac
 
 const Coming = ({ has, nth }: { has: NeedPlan; nth: number }) => (
   <Case waiting>
-    <i /><span className={css.called}><Hole w={128 + ((nth * 37) % 60)} /></span><time><Hole w={40} /></time><p><Hole w={`${72 - ((nth * 13) % 27)}%`} /></p>
-    {has === "cells" && <span className={css.drawn}><Hole w="60%" as="bar" /></span>}
+    <i /><span className={css.called}><Hole w={128 + ((nth * 37) % 60)} /></span><time><Hole w={40} /></time>
+    <div className={css.said}><p><Hole w={132 - ((nth * 13) % 27)} /></p>{has === "cells" && <span className={css.drawn}><Hole w={96} as="bar" /></span>}</div>
     {has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}
   </Case>
 );
 
 function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
-  const cells = cellsOf(needs.flatMap(({ against, value }) => (against ? [] : (value ?? 0))));
+  // On a phone they end the line of the words.
+  const cells = cellsOf(needs.flatMap(({ against, value }) => (against ? [] : (value ?? 0))), useNarrow() ? 10 : undefined);
   const asked = needs.find(({ asks }) => asks);
   return needs.map((need) => {
     const { against, value, label, asks } = need;
@@ -69,9 +71,11 @@ function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
         <PixelIcon kind={NEEDS[need.about]} bad={!asks} />
         <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(NEEDS[need.about])}>{need.title}</Read></Go>
         <time>{length(to - need.since)}</time>
-        <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{` \u00b7 ${whyOf(need)}`}</span>}</p>
-        {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
-        {hasCells(need) && !asks && <span className={css.drawn}>{against ? <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(against)}`} /> : <Squares of={Array<"bad">(cells(value!)).fill("bad")} says={`${value} ${label}`} />}</span>}
+        <div className={css.said}>
+          <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{` \u00b7 ${whyOf(need)}`}</span>}</p>
+          {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
+          {hasCells(need) && !asks && <span className={css.drawn}>{against ? <Meter value={filled(against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(against)}`} /> : <Squares of={Array<"bad">(cells(value!)).fill("bad")} says={`${value} ${label}`} />}</span>}
+        </div>
         {asks && <span className={css.answers}>{asks.after && <Tag tone="quiet">{`After ${asks.after}`}</Tag>}<Decide id={asks.id} first={need === asked} /></span>}
       </Case>
     );
