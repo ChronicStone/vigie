@@ -24,6 +24,8 @@
 .name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name > :first-child { color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 .name > small { color: var(--said, var(--k-text-2)); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
+/* Somebody who cannot come in. */
+.thing[data-tone="quiet"] > .mark[data-who], .thing[data-tone="quiet"] > .mark[data-who] + .name > :first-child { color: var(--k-text-2); }
 .tagged { display: flex; align-items: center; gap: var(--k-beside); }
 .tagged > :first-child { min-width: 0; overflow: hidden; color: inherit; font: inherit; text-overflow: ellipsis; }
 .open { margin: 0; padding: 0; border: 0; outline: 0; background: none; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -36,7 +38,7 @@
 .lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .words { overflow: hidden; text-overflow: ellipsis; }
 .lane b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
-.lane [data-soon], .end [data-soon] { color: var(--k-warn-ink); }
+.lane [data-soon], .end [data-soon], .name [data-soon] { color: var(--k-warn-ink); }
 /* A choice in a lane is its words and a caret, and its words stand on the line of the lane. */
 .lane button:global([data-kind="quiet"]) { gap: 8px; max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
 .lane:has(button) { overflow: visible; }
