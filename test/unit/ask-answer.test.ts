@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { askedOf, pageOf, partsOf } from "../../web/src/ask/answer.ts";
+import { askedOf, pageOf, partsOf, type Said } from "../../web/src/ask/answer.ts";
 
 const HERE = "https://vigie.example";
 
@@ -19,7 +19,7 @@ describe("an answer", () => {
   });
 
   test("has its figures in rows, with a bar in a cell and a row that is still being written", () => {
-    const text = (said: string) => [{ kind: "text", text: said }];
+    const text = (said: string): Said[] => [{ kind: "text", text: said }];
     expect(partsOf("| Route | p95 |\n|---|---:|\n| `GET /a` | 83 ms |\n| a \\| b | 2 |\n| GET /b", HERE)).toEqual([
       { kind: "table", heads: ["Route", "p95"], rows: [[[{ kind: "code", text: "GET /a" }], text("83 ms")], [text("a | b"), text("2")], [text("GET /b"), []]] },
     ]);
