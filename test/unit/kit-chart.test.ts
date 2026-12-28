@@ -161,13 +161,19 @@ describe("the highest step", () => {
 });
 
 describe("the name of an event", () => {
-  test("sits beside its marker, before it when there is room", () => {
-    expect(placeLabels([{ x: 500, width: 100 }], 0, 900)).toEqual([{ side: "before", row: 0 }]);
-    expect(placeLabels([{ x: 60, width: 100 }], 0, 900)).toEqual([{ side: "after", row: 0 }]);
+  test("sits beside its line, after it when there is room", () => {
+    expect(placeLabels([{ x: 500, width: 100 }], 0, 900)).toEqual([{ side: "after", row: 0 }]);
+    expect(placeLabels([{ x: 860, width: 100 }], 0, 900)).toEqual([{ side: "before", row: 0 }]);
   });
 
   test("goes one row down rather than cover a neighbour's marker", () => {
-    expect(placeLabels([{ x: 880, width: 170 }, { x: 850, width: null }], 0, 900)).toEqual([{ side: "before", row: 1 }, null]);
+    expect(placeLabels([{ x: 880, width: 170 }, { x: 850, width: 170 }], 0, 900)).toEqual([{ side: "before", row: 1 }, { side: "before", row: 0 }]);
+  });
+
+  test("goes before its line first when what waits is drawn after it, and under the words that are there", () => {
+    expect(placeLabels([{ x: 500, width: 100 }], 0, 900, { first: "before" })).toEqual([{ side: "before", row: 0 }]);
+    expect(placeLabels([{ x: 500, width: 100 }], 0, 900, { said: [{ from: 520, to: 600 }] })).toEqual([{ side: "before", row: 0 }]);
+    expect(placeLabels([{ x: 860, width: 100 }], 0, 900, { said: [{ from: 700, to: 880 }] })).toEqual([{ side: "before", row: 1 }]);
   });
 
   test("is left out when nothing fits", () => expect(placeLabels([{ x: 50, width: 200 }], 0, 100)).toEqual([null]));

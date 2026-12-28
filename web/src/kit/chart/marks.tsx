@@ -6,9 +6,9 @@ import { touching } from "./buckets.ts";
 import type { ChartProps, ChartSeries } from "./chart.tsx";
 import css from "./chart.module.css";
 import type { Frame } from "./clock.ts";
-import { moment, tickLabel } from "./format.ts";
+import { tickLabel } from "./format.ts";
 import { Ground } from "./ground.tsx";
-import type { ChartEvent } from "./group.tsx";
+import { sayEvent, type ChartEvent } from "./group.tsx";
 import { placeLabels, type Placed } from "./labels.ts";
 import { runs, stepped, under, type Point } from "./path.ts";
 import { cleanTop, tensOf, timeTicks } from "./scale.ts";
@@ -23,7 +23,8 @@ function widthOf(text: string, font: string) {
   return pen.measureText(text).width;
 }
 
-const NAME_ROW = 20;
+/** The first row of words over the plot, and from one to the next. */
+const [WORDS_AT, NAME_ROW] = [14, 20];
 /** The least the numbers of the scale take: most charts then begin at one place, and share their hours one over the other. */
 export const NUMBER = 32;
 
@@ -42,10 +43,16 @@ interface Input extends Pick<ChartProps, "max"> {
   highest: [number, number];
   /** The lowest, when each step up is ten times more. */
   lowest?: number;
+  /** The highest step that is said over the plot. */
+  peak?: Peak | null;
+  /** What waits is drawn over it, most often from the event on: a name goes before. */
+  waits?: boolean;
+  /** While it waits: how many rows of names it had the last time. */
+  rows?: number;
 }
 
 /** Where everything stands: the plot inside its axes, both scales, the ticks and the event names. */
-export function layOut({ size, frame, axes, names, room, whole, events, max, formatTick, now, highest, lowest }: Input) {
+export function layOut({ size, frame, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
   const { width, height, font, edge } = size;
   const { view, to, done } = frame;
   const tens = lowest === undefined ? null : tensOf(lowest, highest[1]);
@@ -62,22 +69,24 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
   const left = axes ? edge + Math.max(NUMBER, room ?? 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
   const right = width;
   const base = Math.round(height) - (axes ? 26 : 2);
-  const plotTop = !axes ? 4 : names ? 30 : 24;
   const x = (at: number) => left + ((at - view[0]) / (view[1] - view[0])) * (right - left);
+  const marks = axes && names ? events.filter((event) => event.at >= view[0] && event.at <= view[1] && (names === "all" || event.tone === "bad")).toReversed() : [];
+  const said = peak ? saidAt(peak, { x, left, end: right - edge, font }) : null;
+  const placed = placeLabels(marks.map((event) => ({ x: x(event.at), width: widthOf(sayEvent(event), font) * 1.08 })), left, right - 8, { said: said ? [said] : [], first: waits ? "before" : "after" });
+  const named = rows ?? Math.max(0, ...placed.map((place) => place?.row ?? 0));
+  const plotTop = axes ? 24 + named * NAME_ROW : 4;
   const y = (value: number) => base - (tens ? Math.log(Math.max(value, tens.low) / tens.low) / Math.log(tens.top / tens.low) : value / top) * (base - plotTop);
-
-  const marks = axes ? events.filter((event) => event.at >= view[0] && event.at <= view[1]).toReversed() : [];
-  const placed = placeLabels(marks.map((event) => ({ x: x(event.at), width: names && (names === "all" || event.tone === "bad") ? widthOf(event.label, font) * 1.08 : null })), left, right - 8);
 
   const last = now !== undefined && to[1] >= now - 1000 ? "Now" : null;
   const hours = axes ? timeTicks(to, Math.max(2, Math.floor((right - left) / (width < 420 ? 72 : 86)))) : { step: 0, ticks: [] };
   const end = right - edge - (last ? 50 : 16);
   return {
-    left, right, edge, base, plotTop, top, x, y, ticks, last,
+    said, named, left, right, edge, base, plotTop, top, x, y, ticks, last,
     valueAt: (py: number) => { const share = (base - py) / (base - plotTop); return tens ? tens.low * (tens.top / tens.low) ** share : share * top; },
     time: (px: number) => Math.min(view[1], Math.max(view[0], view[0] + ((px - left) / (right - left)) * (view[1] - view[0]))),
     hours: hours.ticks.map((at) => ({ at, label: tickLabel(at, hours.step) })).filter(({ at }) => x(at) >= left && x(at) <= end),
-    events: marks.map((event, i) => ({ event, place: placed[i]! })),
+    // A line without its name is a riddle: it is not drawn.
+    events: marks.flatMap((event, i) => (placed[i] ? [{ event, place: placed[i] }] : [])),
   };
 }
 export type Layout = ReturnType<typeof layOut>;
@@ -93,6 +102,7 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts"> {
   /** Index of the only series being read. */
   shown: number | null;
   frame: Frame;
+  peak: Peak | null;
 }
 
 /** Its ink, and what stands under its curve: a wash, and the dots on it. */
@@ -126,19 +136,27 @@ export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean })
 export function peakOf(values: readonly (number | null)[], [first, last]: readonly [number, number]) {
   const seen = values.slice(first, last + 1).filter((value) => value !== null);
   const most = Math.max(...seen);
-  const isAlone = seen.length > 2 && seen.indexOf(most) === seen.lastIndexOf(most) && most > (seen.reduce((sum, value) => sum + value, 0) / seen.length) * 1.5;
+  const isAlone = seen.length > 2 && seen.indexOf(most) === seen.lastIndexOf(most) && most > (seen.reduce((sum, value) => sum + value, 0) / seen.length) * 1.25;
   return isAlone ? { index: values.indexOf(most, first), value: most } : null;
 }
 
+/** That step, and what is said of it. */
+export interface Peak { index: number; value: number; from: number; to: number; when: string; much: string }
+/** Over it, or from its left side where there is no room before it. Never out of the block. */
+function saidAt({ from, to, when, much }: Peak, { x, left, end, font }: { x: (at: number) => number; left: number; end: number; font: string }) {
+  const wide = widthOf(`${when} ${much}`, font) * 1.08;
+  const last = Math.min(end, x(to));
+  const isFirst = last - left < wide;
+  return isFirst ? { from: x(from), to: x(from) + wide, isFirst } : { from: last - wide, to: last, isFirst };
+}
+
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts }: MarksProps) {
-  const { left, right, edge, base, plotTop, x, y, events, ticks } = layout;
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak }: MarksProps) {
+  const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
-  // A step still filling would make last week seem to fall at the edge.
-  const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), y(past.values[0]![i]!)]);
-  // Where something else is read, a limit or what went wrong, the highest says nothing more.
-  const peak = kind !== "bars" && series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong.length ? peakOf(buckets.values[0]!, [first, end]) : null;
+  // A step still filling would make last week seem to fall at the edge. What is over the scale is closed at its top, or its two sides would be two lines.
+  const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), Math.max(plotTop, y(past.values[0]![i]!))]);
   const wide = x(buckets.size) - x(0);
   // Over a scale that ends under the highest, what goes out stops at its top, clear of the words there.
   const roof = Math.max(0, plotTop - 2);
@@ -146,7 +164,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   const level = kind === "bars" ? series.findIndex((one) => one.level) : -1;
   const words = level < 0 ? null : wordsAt(level, series, buckets, layout, Math.min(buckets.count - 1, end + 1));
   /** The name of an event that would run into the words of the level goes under them. */
-  const nameAt = (at: number, { side, row }: Placed) => { const high = plotTop + row * NAME_ROW; return words && at + (side === "before" ? 0 : WORDS) > right - edge - WORDS && Math.abs(words.y - high) < NAME_ROW ? words.y + NAME_ROW : high; };
+  const nameAt = (at: number, { side, row }: Placed) => { const high = WORDS_AT + row * NAME_ROW; return words && at + (side === "before" ? 0 : WORDS) > right - edge - WORDS && Math.abs(words.y - high) < NAME_ROW ? words.y + NAME_ROW : high; };
   // A mark is wrong or it is not, never half of it.
   const snap = (at: number, round: (n: number) => number) => x(buckets.origin + round((at - buckets.origin) / buckets.size) * buckets.size);
   const bands = wrong.map(([from, to]) => ({ from: snap(from, Math.floor), to: snap(to, Math.ceil) })).map(({ from, to }) => ({ from, wide: to - from })).filter(({ from, wide }) => from < right && from + wide > left);
@@ -154,20 +172,20 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
     <>
       <clipPath id={`${id}clip`}><rect x={left} y={roof} width={Math.max(0, right - left)} height={base + 1 - roof} /></clipPath>
       {bands.length > 0 && <clipPath id={`${id}wrong`}>{bands.map(({ from, wide }, i) => <rect key={i} x={Math.max(left, from)} y={0} width={Math.min(right, from + wide) - Math.max(left, from)} height={base + 1} />)}</clipPath>}
-      {events.map(({ event }) => {
+      {events.map(({ event, place }) => {
         const at = crisp(x(event.at));
         return (
-          <path key={`${event.at}${event.label}`} className={css.event} data-bad={event.tone === "bad" || undefined} d={`M${at} ${plotTop - 8}V${base}`} />
+          <path key={`${event.at}${event.label}`} className={css.event} data-bad={event.tone === "bad" || undefined} d={`M${at} ${nameAt(x(event.at), place) - 10}V${base}`} />
         );
       })}
       <g clipPath={`url(#${id}clip)`}><g data-comes={kind === "bars" ? "up" : undefined} style={{ "--base": `${base}px` } as CSSProperties}>
         {past && <path className={css.before} d={runs(Array.from({ length: Math.max(0, end - first + 1) }, (_, i) => beforeAt(first + i))).map((run) => stepped(run, wide)).join("")} />}
         <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
-        {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - 1} y={high} width={Math.max(4, Math.round(wide) + 2)} height={base - high} />}
+        {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
         {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
-      {peak && ticks.length > 0 && <Said at={x(buckets.origin + peak.index * buckets.size)} wide={wide} left={left} says={[moment(buckets.origin + peak.index * buckets.size, buckets.size, frame.view, false), format(peak.value)]} />}
+      {peak && said && ticks.length > 0 && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
       {limit && (
         <>
@@ -175,17 +193,11 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
           {!limit.onMove && <text className={css.name} data-limit="" data-bad={limit.passed || undefined} x={right - edge} y={y(limit.value) - 7} textAnchor="end">{limit.label}</text>}
         </>
       )}
-      {events.map(({ event, place }) => { const name = readName(event.label); return place && (
-        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}</text>
+      {events.map(({ event, place }) => { const name = readName(event.label); return (
+        <text key={`${event.at}${event.label}`} className={css.name} data-event="" data-code={(name && !isSentence(name)) || undefined} x={x(event.at) + (place.side === "before" ? -9 : 9)} y={nameAt(x(event.at), place)} textAnchor={place.side === "before" ? "end" : "start"}>{name?.map((piece, i) => <tspan key={i} data-ink={piece.ink}>{piece.text}</tspan>) ?? event.label}{event.says && <tspan className={css.strong}>{` ${event.says}`}</tspan>}</text>
       ); })}
     </>
   );
-}
-
-/** When the highest was, and how much: over it, or from its left side where there is no room before it. */
-function Said({ at, wide, left, says: [when, much] }: { at: number; wide: number; left: number; says: readonly [string, string] }) {
-  const isFirst = at + wide - left < 120;
-  return <text className={css.said} x={isFirst ? at : at + wide} y={14} textAnchor={isFirst ? "start" : "end"}><tspan>{when}</tspan>{` ${much}`}</text>;
 }
 
 /** The corners of the first line, as shares of the plot: its lit pixel goes that way. */

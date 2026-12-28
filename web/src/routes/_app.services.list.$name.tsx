@@ -126,7 +126,7 @@ function Runtime({ page, plan, asked, onGauge }: { page: ServicePage | undefined
   if (!first) return null;
   const { id, lines } = plan.find((one) => one.id === asked) ?? first;
   const { title, format } = GAUGES[id];
-  const common = { title, height: 220 };
+  const common = { title, height: 220, names: true };
   // A machine whose name is not here yet has its place in the legend.
   const drawn = page?.lines[id].map(({ name, values }, nth) => ({ id: name, label: machineOf({ service: page.name, name }), tone: TONES[nth]!, values, fill: nth === 0 })) ?? Array.from({ length: lines }, (_, nth) => ({ id: String(nth), label: "\u2007".repeat(8), tone: TONES[nth]!, values: [] }));
   return (

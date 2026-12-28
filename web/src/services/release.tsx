@@ -80,7 +80,7 @@ export function Broken({ nth, one, plan, page }: { /** Which of them it is. */ n
   const place = useRef<HTMLDivElement>(null);
   const kept = `code of a page ${nth}`;
   useEffect(() => { const code = one && place.current?.querySelector("pre"); if (code) keepTime(kept, linesIn(code)); });
-  const drawn = { title: "What it broke, over time", kind: "steps", height: 132, quiet: true } as const;
+  const drawn = { title: "What it broke, over time", kind: "steps", height: 132, quiet: true, names: "all" } as const;
   if (!one || !page) return <Block kind={KIND[plan.kind]} title={<Hole w={plan.title} />} meta={plan.head > 0 ? <Hole w={plan.head} /> : undefined} under actions={<Button kind="quiet" disabled>{plan.opens}</Button>}><Sides cause={plan.cause && <CauseToCome of={plan.cause} kept={kept} lines={lastTime(kept)} />}><Measure /><Chart waiting {...drawn} /></Sides></Block>;
   const { value, label, was, format } = figureOf(one);
   const cause = causeOf(one, kept);

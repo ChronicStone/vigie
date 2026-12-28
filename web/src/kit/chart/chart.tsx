@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Read } from "../ident.tsx";
 import { writeAmount } from "../unit.tsx";
@@ -9,8 +9,8 @@ import { useBlockAside } from "../sheet.tsx";
 import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
-import { useChartGroup } from "./group.tsx";
-import { courseOf, layOut, Marks, NUMBER, Scale, stacked, toneStyle, type Layout, type Size } from "./marks.tsx";
+import { sayEvent, useChartGroup } from "./group.tsx";
+import { courseOf, layOut, Marks, NUMBER, peakOf, Scale, stacked, toneStyle, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
 
 /** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. warn: to be seen, and not a failure. bad: what went wrong. Never a colour, always a meaning. */
@@ -71,7 +71,7 @@ export interface ChartProps {
   axes?: boolean;
   /** Its figure is already above it: the header does not say it again. */
   quiet?: boolean;
-  /** Writes the name of what went wrong beside its marker. One chart per page: the others keep the marker. "all": of each event, where few are expected. */
+  /** Which events are drawn, each as a dashed line with its name: what went wrong. "all": each of them, where the page is about them. The others are said under the cursor only. */
   names?: boolean | "all";
   /** A click on a moment, or Enter: open what is behind it. */
   onOpen?: (span: Span) => void;
@@ -81,6 +81,7 @@ export interface ChartProps {
 /** What is known of a chart before its answer: enough to stand at its size, with its hours, its lines and the names of its series. */
 export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "axes" | "quiet" | "names"> {
   waiting: true;
+  before?: Pick<NonNullable<ChartProps["before"]>, "name">;
   series?: readonly Pick<ChartSeries, "id" | "label" | "tone">[];
 }
 const ONE: ChartToCome["series"] = [{ id: "one", label: "", tone: 1 }];
@@ -95,7 +96,7 @@ const ROOM = { line: 8, steps: 4, count: 5, bars: 9 } as const;
 export function Chart(props: ChartProps | ChartToCome) {
   const lines = props.waiting ? (props.series ?? ONE) : null;
   const empty = useMemo(() => lines?.map((one) => ({ ...one, values: NOTHING })), [lines]);
-  return <Plot {...(props.waiting ? { ...props, series: empty!, start: 0, step: 60_000 } : props)} waiting={props.waiting ?? false} />;
+  return <Plot {...(props.waiting ? { ...props, before: props.before && { ...props.before, values: NOTHING }, series: empty!, start: 0, step: 60_000 } : props)} waiting={props.waiting ?? false} />;
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
@@ -153,15 +154,23 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     const tall = parts ? stacked(seen, series) : seen;
     return Math.max(highest(tall, on), past ? highest(past.values, on) : 0, (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
   };
+  // Where something else is read, a limit or what went wrong, the highest says nothing more.
+  const most = series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong?.length ? peakOf(buckets.values[0]!, touching(buckets, frame.view)) : null;
+  const peakAt = buckets.origin + (most?.index ?? 0) * length;
+  const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value) };
   // Orders cannot be cut, dollars can.
   const inOnes = buckets.values.every((values) => values.every((value) => value == null || Number.isInteger(value)));
   const lowest = tens ? Math.min(...buckets.values.flatMap((values) => values.filter((value) => value != null && value > 0) as number[])) : undefined;
   // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const rowed = `rows ${title}`;
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
   const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
   // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
   useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
+
+  const named = waiting ? undefined : layout?.named;
+  useEffect(() => { if (named || (named === 0 && lastTime(rowed))) keepTime(rowed, named); });
 
   const figure = useRef<HTMLElement>(null);
   const main = Math.max(0, series.findIndex((_, i) => isDrawn(i)));
@@ -224,7 +233,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       const label = moment(at, length, frame.view, adds && length > 60_000);
       const facts = series.map((one, i) => `${one.label} ${read(buckets.values[i]![index])}`);
       put(tip, "time", label);
-      const note = event?.label ?? (combine === "sum" && buckets.partial[index] ? "Incomplete" : "");
+      const note = event ? sayEvent(event) : (combine === "sum" && buckets.partial[index] ? "Incomplete" : "");
       write(tip, "event", note);
       series.forEach((one, i) => put(tip, one.id, read(buckets.values[i]![index]), shown === null || shown === i));
       if (past) put(tip, "before", read(past.values[0]![index]));
@@ -334,7 +343,10 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
 
   // What has no figure in the whole period is not named: its name would say "No data".
   const told = series.map((one) => waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null));
-  const legend = (
+  // One line beside another day: which is which, and no figure, that stands over the drawing.
+  const legend = before && series.length === 1 ? (
+    <div ref={legendRef} className={css.legend} style={toneStyle(series[0]!.tone)}><span><i /><Read>{series[0]!.label}</Read></span><Past>{before.name}</Past></div>
+  ) : (
     <div ref={legendRef} inert={waiting} className={css.legend} data-one={series.length === 1 || undefined} onPointerLeave={() => setHovered(null)}>
       {series.map((one, i) =>
         !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
@@ -349,7 +361,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   return (
     <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + 24 }} data-axes={axes || undefined} aria-label={title}>
       {/* Over the plot when the header has no room. One line needs no name: only its figure, and only in the header. */}
-      {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : series.length > 1 && legend)}
+      {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
       <div className={css.held}>
       <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": true } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
         {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={waiting} /></svg>}
@@ -357,7 +369,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
@@ -380,6 +392,9 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     </figure>
   );
 }
+
+/** The hours of another day, by the mark they are drawn with. */
+export const Past = ({ children }: { children: ReactNode }) => <span className={css.past}><i />{children}</span>;
 
 /** A limit that is set where it is seen. */
 function Pull({ limit: { value, round = (next) => Number(next.toPrecision(2)) }, onMove, layout: { base, top, y, valueAt }, say, onHold }: { limit: NonNullable<ChartProps["limit"]>; onMove: (value: number) => void; layout: Layout; say: (value: number) => string; onHold: (isHeld: boolean) => void }) {

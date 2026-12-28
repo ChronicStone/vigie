@@ -4,6 +4,8 @@
 .chart[data-axes] > .legend { padding-inline: var(--k-edge); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
+/* Names alone: nothing to press. */
+.legend > span, .past { display: flex; align-items: center; gap: 8px; height: var(--k-control-in); color: var(--k-text-2); font-size: var(--k-text-small); }
 .legend b { color: var(--k-text); font-weight: var(--k-weight-strong); }
 .legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
 /* On a phone one name can be wider than the chart. Its figure stays whole. */
@@ -16,6 +18,7 @@
 .legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); }
 
 /* A line in the drawing is a line in its legend. */
+.past > i:not([data-hole]) { width: 16px; height: 0; border-top: 1px dashed var(--k-compare); background: none; }
 .legend i[data-level] { height: var(--k-chart-line); }
 
 .named { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -62,7 +65,7 @@
 .pull { position: absolute; right: var(--k-edge); height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: none; transform: translateY(-50%); cursor: ns-resize; touch-action: none; }
 .pull > i { display: grid; align-items: center; height: 100%; padding: 0 var(--k-gap); border-radius: var(--k-radius-control); background: var(--k-lit); color: var(--k-primary-ink); font: var(--k-weight-name) var(--k-text-small) / 1 var(--k-sans); white-space: nowrap; }
 .pull:focus-visible > i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-.event { stroke: var(--k-event); }
+.event { stroke: var(--k-lit); stroke-dasharray: 3 3; }
 .event[data-bad] { stroke: var(--k-bad); }
 
 .hair, .column, .picked, .edges, .dot { visibility: hidden; }

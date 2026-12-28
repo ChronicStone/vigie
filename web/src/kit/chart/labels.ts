@@ -4,16 +4,15 @@ const AWAY = 9;
 const APART = 14;
 
 /**
- * Finds a place for the names of the events that have one. First beside the marker, where no other marker stands;
+ * Finds a place for the names of the events, in rows over the plot. First beside the line, where no other line stands;
  * then one row lower, over the thin line of a neighbour. Names come in order of importance.
- * null: no name, or no room for it. The marker stays alone and the cursor says what it is.
+ * `said`: what stands in the first row already. `first`: the side it takes when both are free. null: there is no room for it. Its line is not drawn either, and the cursor says what it is.
  */
-export function placeLabels(events: readonly { x: number; width: number | null }[], left: number, right: number): (Placed | null)[] {
-  const taken: { from: number; to: number; row: number }[] = [];
+export function placeLabels(events: readonly { x: number; width: number }[], left: number, right: number, { said = [], first = "after" }: { said?: readonly { from: number; to: number }[]; first?: Placed["side"] } = {}): (Placed | null)[] {
+  const taken = said.map((words) => ({ ...words, row: 0 }));
   return events.map(({ x, width }, i) => {
-    if (width === null) return null;
     for (const row of [0, 1]) {
-      for (const side of ["before", "after"] as const) {
+      for (const side of first === "after" ? (["after", "before"] as const) : (["before", "after"] as const)) {
         const from = side === "before" ? x - AWAY - width : x + AWAY;
         const to = from + width;
         if (from < left || to > right) continue;

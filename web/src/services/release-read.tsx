@@ -83,17 +83,18 @@ function planOf(page: ReleasePage): Plan {
   };
 }
 
+const BEFORE = { name: "Hour before" };
 /** The time of a request, two minutes by two: the hour since it went out over the hour before. */
 function Since({ page, under }: { page: ReleasePage | undefined; /** How many rows stand under it: with them, the foot of the page is on the first screen. */ under: number }) {
   const drawn = { title: "Time of a request", kind: "steps", height: Math.max(180, 320 - 52 * Math.max(0, under - 1)) } as const;
-  if (!page) return <ChartGroup period={[0, HOUR]}><Chart waiting {...drawn} series={[{ id: "since", label: "Hour since", tone: 1 }]} /></ChartGroup>;
+  if (!page) return <ChartGroup period={[0, HOUR]}><Chart waiting {...drawn} before={BEFORE} series={[{ id: "since", label: "Hour since", tone: 1 }]} /></ChartGroup>;
   const { series: { p95 }, start, step, after } = page;
   const half = Math.round(HOUR / step);
   const from = start + half * step;
-  return <ChartGroup period={[from, from + HOUR]}><Chart {...drawn} start={from} step={step} format={length} max={topOf(p95)} before={{ name: "Hour before", values: p95.slice(0, half) }} series={[{ id: "since", label: "Hour since", tone: 1, values: p95.slice(half), whole: after?.p95, fill: true }]} /></ChartGroup>;
+  return <ChartGroup period={[from, from + HOUR]}><Chart {...drawn} start={from} step={step} format={length} max={topOf(p95)} before={{ ...BEFORE, values: p95.slice(0, half) }} series={[{ id: "since", label: "Hour since", tone: 1, values: p95.slice(half), whole: after?.p95, fill: true }]} /></ChartGroup>;
 }
 function Failed({ page }: { page: ReleasePage | undefined }) {
-  const drawn = { title: "Share of the requests that failed", kind: "steps", height: 160 } as const;
+  const drawn = { title: "Share of the requests that failed", kind: "steps", height: 160, names: "all" } as const;
   if (!page) return <ChartGroup period={[0, HOUR]}><Chart waiting {...drawn} /></ChartGroup>;
   const { series: { failed }, start, step, at } = page;
   return <ChartGroup period={[start, start + failed.length * step]} events={[{ at, label: "Out" }]}><Chart {...drawn} start={start} step={step} format={share} series={[{ id: "failed", label: "Failed", tone: 1, values: failed, fill: true }]} /></ChartGroup>;

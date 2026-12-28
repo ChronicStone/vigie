@@ -28,12 +28,12 @@ export function barsOf({ start, step, series, hours }: Pick<IssuePage, "start" |
 export function OverTime({ issue }: { issue: IssuePage | undefined }) {
   const { from, to } = useScope();
   const { per, size } = barOf(to - from);
-  const drawn = { title: "Errors", kind: "bars", height: 150, names: "all", quiet: true } as const;
-  const line = { id: "errors", label: "Errors", tone: issue?.state ? "bad" : 1 } as const;
+  const drawn = { title: "Errors", kind: "count", every: size, height: 150, names: "all", quiet: true } as const;
+  const line = { id: "errors", label: "Errors", tone: 1 } as const;
   const { start, values } = issue ? barsOf(issue, from, to, size) : { start: from, values: [] };
   return (
     <Block kind="issue" title={`Errors per ${per}`}>
-      <ChartGroup period={issue ? [start, start + values.length * size] : [from, to]} events={issue?.releases.filter(({ at }) => at >= from).map(({ version, at }) => ({ at, label: shortRelease(version) }))}>
+      <ChartGroup period={issue ? [start, start + values.length * size] : [from, to]} events={issue?.releases.filter(({ at }) => at >= from).toSorted((a, b) => a.at - b.at).map(({ version, at }) => ({ at, label: shortRelease(version) }))}>
         <Chart {...drawn} {...(issue ? { start, step: size, series: [{ ...line, values }] } : { waiting: true, series: [line] })} />
       </ChartGroup>
     </Block>

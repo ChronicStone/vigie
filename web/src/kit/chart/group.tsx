@@ -4,8 +4,9 @@ import { Clock } from "./clock.ts";
 import type { Span } from "./scale.ts";
 import type { Tone } from "./chart.tsx";
 
-/** Something that happened at one moment, on every chart: a release, a worker that stops answering. */
-export interface ChartEvent { at: number; label: string; tone?: Tone }
+/** Something that happened at one moment, on every chart: a release, a worker that stops answering. `says`: what to read of it, after its name. */
+export interface ChartEvent { at: number; label: string; says?: string; tone?: Tone }
+export const sayEvent = ({ label, says }: ChartEvent) => (says ? `${label} ${says}` : label);
 
 interface Group {
   clock: Clock;

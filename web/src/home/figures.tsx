@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { homeFiguresFn, homeRouteFn } from "@web/fns/home.ts";
 import { change, count, figure, length, read as apart, share } from "@web/lib/say.ts";
-import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu, MenuItem, type Asked, type ChartProps, type Figure, type Reading, type Values } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu, MenuItem, Past, type Asked, type ChartProps, type Figure, type Reading, type Values } from "../kit/index.ts";
 import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { AGAINST, SHOWN, type Against, type Shown } from "./choices.ts";
@@ -87,7 +87,7 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
 export function HomeChart({ data, shown, route, of, chip, against, onAgainst }: { data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
   const title = nameOf(data, shown);
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
-  const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? `vs ${DAY_NAMES[against].toLowerCase()}` : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
+  const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? <Past>{`vs ${DAY_NAMES[against].toLowerCase()}`}</Past> : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
     <Block kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
       <Answer of={of} waiting={<><Measure /><Chart waiting title={title} height={336} {...named(shown)} /></>}>
