@@ -64,7 +64,7 @@ export { TimeLanes } from "./time-lanes.tsx";
 export { Timeline, type TimelineHours, type TimelineStep } from "./timeline.tsx";
 export { Tabs } from "./tabs.tsx";
 export type { GroupHead } from "./group.tsx";
-export { columnsOf, Table, type Columns, type TableHandle } from "./table.tsx";
+export { columnsOf, RowEnd, Table, type Columns, type TableHandle } from "./table.tsx";
 export { Avatar, State, Tag } from "./tag.tsx";
 export { Amount, Compared, withUnit } from "./unit.tsx";
 export { Titled } from "./titled.tsx";

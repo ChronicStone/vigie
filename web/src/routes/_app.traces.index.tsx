@@ -29,9 +29,10 @@ const search = z
   .object({
     /** What is typed: `route:/checkout took:>1s failed`. */
     q: z.coerce.string().optional().catch(undefined),
-    /** Only what began so. Left out: all of them. */
-    is: z.enum(["request", "job"]).optional().catch(undefined),
-    sort: z.enum(["slow", "failed"]).optional().catch(undefined),
+    /** Only what began so. Left out: the requests, or all of them where there is no request. */
+    is: z.enum(["request", "job", "all"]).optional().catch(undefined),
+    /** Left out: the slowest, or the newest while it follows what arrives. */
+    sort: z.enum(["new", "slow", "failed"]).optional().catch(undefined),
     /** Drawn on the picture: two moments, two lengths in ms. */
     box: z.string().regex(/^\d+,\d+,[\d.]+,[\d.]+$/).optional().catch(undefined),
     /** In the rail. */
@@ -44,18 +45,22 @@ const search = z
 export const Route = createFileRoute("/_app/traces/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: TracesPage });
 
 const DAY = 86_400_000;
+const WEEK = 7 * DAY;
 /** What is kept of this list under a name. A part drawn on the picture belongs to its moment. */
 const KEPT = ["q", "sort", "is"] as const;
 const LOUD = ["failed"];
 const ORDERS = [{ value: "new", label: "Newest" }, { value: "slow", label: "Slowest" }, { value: "failed", label: "Failed" }] as const;
-const KINDS = [["all", "All"], ["request", "Requests"], ["job", "Jobs"]] as const;
-const isOf = (one: string | undefined): TraceIs | undefined => (one === "request" || one === "job" ? one : undefined);
+const KINDS = [["request", "Requests"], ["job", "Jobs"], ["all", "All"]] as const;
+const kindOf = (one: string | undefined): TraceIs | "all" => (one === "request" || one === "job" ? one : "all");
+const orderOf = (one: string | undefined): "new" | "slow" | "failed" => (one === "slow" || one === "failed" ? one : "new");
+/** One kept before the two had a name is of all of them, the newest first. */
+const keptOf = (filter: string) => { const { q, sort, is } = readKept(filter, KEPT); return { q, sort: orderOf(sort), is: kindOf(is) }; };
 const boxOf = (text: string | undefined): TraceBox | null => { if (!text) return null; const [from, to, least, most] = text.split(",").map(Number) as [number, number, number, number]; return { from, to, least, most }; };
 const writeBox = ({ from, to, least, most }: TraceBox) => [Math.round(from), Math.round(to), Number(least.toPrecision(4)), Number(most.toPrecision(4))].join(",");
 const idOf = ({ id }: { id: string }) => id;
 
 function TracesPage() {
-  const { at: { q = "", is, sort, box: drawn, trace }, step, set } = useAddress(Route);
+  const { at: { q = "", is: only, sort, box: drawn, trace }, step, set } = useAddress(Route);
   const go = useGo();
   const scope = useScope();
   const [narrow, slim] = [useNarrow(), useSlim()];
@@ -64,15 +69,19 @@ function TracesPage() {
   const [text, setText] = useTyped(q, "trace");
 
   const box = useMemo(() => boxOf(drawn), [drawn]);
-  const words = useMemo(() => ({ ...(q.trim() && { q }), ...(sort === "failed" && { failed: true }) }), [q, sort]);
-  const asked = useMemo(() => ({ ...words, ...(is && { is }) }), [words, is]);
-  const { held, seen } = useHeld(asked);
-  const [isAway, setAway] = useState(false);
-  const still = useStill(seen, isAway);
-  const wanted = useMemo(() => ({ ...asked, ...(box && { box }), ...(sort === "slow" && { slowest: true }) }), [asked, box, sort]);
-  const what = useMemo(() => ({ ...still, ...wanted }), [still, wanted]);
+  const by = sort ?? (scope.live ? "new" : "slow");
+  const words = useMemo(() => ({ ...(q.trim() && { q }), ...(by === "failed" && { failed: true }) }), [q, by]);
+  const { held, seen } = useHeld(words);
   // The picture has every kind, so another tab asks nothing more of it.
   const field = useFn(traceFieldFn, { ...seen, ...words }, { refetchInterval: false });
+  const sums = field.data?.sums;
+  const shown = only ?? (sums?.request.traces === 0 && sums.all.traces > 0 ? "all" : "request");
+  const is: TraceIs | undefined = shown === "all" ? undefined : shown;
+  const asked = useMemo(() => ({ ...words, ...(is && { is }) }), [words, is]);
+  const [isAway, setAway] = useState(false);
+  const still = useStill(seen, isAway);
+  const wanted = useMemo(() => ({ ...asked, ...(box && { box }), ...(by === "slow" && { slowest: true }) }), [asked, box, by]);
+  const what = useMemo(() => ({ ...still, ...wanted }), [still, wanted]);
   const apart = useFn(traceApartFn, { ...seen, ...asked, box: box ?? { from: 0, to: 0, least: 0, most: 0 } }, { enabled: box !== null, refetchInterval: false });
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage, ...lines } = useInfiniteQuery({
     queryKey: ["traces", what],
@@ -82,21 +91,31 @@ function TracesPage() {
     placeholderData: lastOf(["traces", what]),
   });
   // Only where the newest stand first does one arrive.
-  const follows = scope.live && !box && sort !== "slow";
+  const follows = scope.live && !box && by !== "slow";
   const newest = useFn(traceLinesFn, { ...seen, ...wanted, offset: 0, limit: 100 }, { enabled: follows && isAway, refetchInterval: false }).data?.rows;
   const all = useMemo(() => withNewest(follows ? newest : undefined, data?.pages), [follows, newest, data]);
-  const { rows, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: follows, isReading: isAway });
+  const { rows: found, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: follows, isReading: isAway });
+
+  // Nothing like it in this period: the page shows all of the period around it, and those of the week before.
+  const lone = data?.pages[0]?.rows.length === 0 && !lines.isPlaceholderData && Boolean(q || by === "failed") && !box;
+  const week = { ...held, ...wanted, from: held.from - WEEK, to: held.from };
+  const earlier = useFn(traceLinesFn, { ...week, limit: 100 }, { enabled: lone, refetchInterval: false });
+  const latest = useFn(traceLinesFn, { ...week, slowest: false, limit: 1 }, { enabled: lone, refetchInterval: false }).data?.rows[0];
+  const whole = useFn(traceFieldFn, seen, { enabled: lone, refetchInterval: false }).data;
+  const before = lone && earlier.data?.rows.length ? earlier.data.rows : undefined;
+  const rows = before ?? found;
+  const drawnField = (lone && whole) || field.data;
 
   // The dot that was pressed: its row may be far down the list.
   const [dot, setDot] = useState<{ id: string; t: number; duration: number } | null>(null);
   const here = dot?.id === trace ? dot : (rows?.find(({ id }) => id === trace) ?? null);
 
-  const dated = seen.to - seen.from > DAY;
+  const dated = seen.to - seen.from > DAY || before !== undefined;
   const { customers, says, kinds } = usePlan<Listed>(`traces ${is ?? ""}`, rows?.length ? listedOf(rows) : undefined, { customers: true, says: false, kinds: ["database", "code"] });
   const columns = useMemo(() => traceColumns({ is, dated, customers, says }), [is, dated, customers, says]);
 
   const select = (id: string) => { set({ trace: id, box: undefined }); setOpen(true); };
-  const only = (name: string, value: string) => { step({ q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
+  const filter = (name: string, value: string) => { step({ q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
   const near = (part: TraceBox) => void traceNearFn({ data: { ...seen, ...asked, box: part } }).then((found) => { if (!found) return; setDot(found); select(found.id); });
   const surround = (next: TraceBox | null) => { step({ box: next ? writeBox(next) : undefined, trace: undefined, ...(next && { live: undefined }) }); setOpen(next !== null); };
   const close = () => { set({ box: undefined, trace: undefined }); setOpen(false); };
@@ -111,26 +130,26 @@ function TracesPage() {
   }, [drawn, trace, slim, set]);
 
   if (field.data?.never) return <Nothing one="trace" part="trace" kind="traces" />;
-  const none = q || is || sort === "failed" || box ? <Unmatched text={q} onClear={() => step({ q: undefined, is: undefined, sort: undefined, box: undefined })} /> : <Nothing one="trace" part="trace" kind="traces" />;
-  const rail = box ? <ApartRail of={apart} box={box} onOnly={only} onClose={slim ? undefined : close} /> : trace !== undefined ? <TraceRail id={trace} onOnly={only} onClose={slim ? undefined : close} /> : null;
-  const sums = field.data?.sums;
-  const orderBy = (next: string) => step({ sort: next === "slow" || next === "failed" ? next : undefined, trace: undefined });
+  const none = q || is || by === "failed" || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one="trace" part="trace" kind="traces" />;
+  const rail = box ? <ApartRail of={apart} box={box} onOnly={filter} onClose={slim ? undefined : close} /> : trace !== undefined ? <TraceRail id={trace} onOnly={filter} onClose={slim ? undefined : close} /> : null;
+  const orderBy = (next: string) => step({ sort: orderOf(next), trace: undefined });
   return (
     <Split label={box ? "What sets them apart" : "This trace"} open={open && rail !== null} onClose={() => setOpen(false)} rail={rail}>
       <Block
         title="Traces"
-        tabs={<Tabs label="Traces" waiting={!sums} tabs={KINDS.map(([value, label]) => ({ value, label, count: sums?.[value].traces }))} value={is ?? "all"} onChange={(next) => step({ is: isOf(next), box: undefined, trace: undefined })} />}
+        tabs={<Tabs label="Traces" waiting={!drawnField} tabs={KINDS.map(([value, label]) => ({ value, label, count: drawnField?.sums[value].traces }))} value={shown} onChange={(next) => step({ is: kindOf(next), box: undefined, trace: undefined })} />}
         actions={<>
-          <QueryField label="Find traces" hint="route:/checkout  took:>1s  failed" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
-          <Segmented label="Which first" options={ORDERS} value={sort ?? "new"} onChange={orderBy} />
-          <KeptSearches scope="traces" kind="traces" now={writeKept({ q, sort, is })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(kept) => { const { sort: by, q: found, is: kind } = readKept(kept, KEPT); step({ q: found, is: isOf(kind), sort: by === "slow" || by === "failed" ? by : undefined, box: undefined, trace: undefined }); }} />
+          <QueryField label="Find traces" hint="Search traces" loud={LOUD} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
+          <Segmented label="Which first" options={ORDERS} value={by} onChange={orderBy} />
+          <KeptSearches scope="traces" kind="traces" now={q || only || sort ? writeKept({ q, sort: by, is: shown }) : ""} read={(kept) => writeKept(keptOf(kept))} onPick={(kept) => step({ ...keptOf(kept), box: undefined, trace: undefined })} />
         </>}
       >
-        <FieldFacts of={sums?.[is ?? "all"]} />
-        <Field of={field.data} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} />
+        <FieldFacts of={drawnField?.sums[shown]} />
+        <Field of={drawnField} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} />
       </Block>
-      <Block list title={ORDERS.find(({ value }) => value === (sort ?? "new"))!.label} actions={<>{waits > 0 && <Button onClick={() => list.current?.top()}>{`${say.count(waits)} new`}</Button>}{!narrow && rows?.length !== 0 && <Legend of={kinds.map((kind) => ({ id: kind, label: FAMILY[kind], as: shadeOf(kind) }))} />}</>}>
-        <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: sort === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} fresh={fresh} onAway={setAway} empty={none} />
+      <Block list title={ORDERS.find(({ value }) => value === by)!.label} actions={<>{waits > 0 && <Button onClick={() => list.current?.top()}>{`${say.count(waits)} new`}</Button>}{!narrow && rows?.length !== 0 && <Legend of={kinds.map((kind) => ({ id: kind, label: FAMILY[kind], as: shadeOf(kind) }))} />}</>}>
+        {before && none}
+        <Table low ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: by === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} fresh={fresh} onAway={setAway} empty={none} />
       </Block>
     </Split>
   );

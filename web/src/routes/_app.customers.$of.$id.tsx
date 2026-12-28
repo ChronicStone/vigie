@@ -83,7 +83,7 @@ function More({ of, id, file }: { of: Of; id: string; file?: CustomerFile }) {
   const go = useGo();
   return (
     <ThingMenu of={customerOf({ of, id })} isOpen kind="secondary">
-      <MenuItem icon="traces" onSelect={() => go("/traces", { q: `customer:${JSON.stringify(file?.account?.name ?? file?.name ?? id)}` })}>Their traces</MenuItem>
+      <MenuItem icon="traces" onSelect={() => go("/traces", { is: "all", q: `customer:${JSON.stringify(file?.account?.name ?? file?.name ?? id)}` })}>Their traces</MenuItem>
       <MenuItem icon="copy" onSelect={() => copyText(id)}>Copy id</MenuItem>
     </ThingMenu>
   );

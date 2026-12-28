@@ -1,6 +1,7 @@
+import { useRender } from "@base-ui/react/use-render";
 import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref, type RefObject } from "react";
 import { type Fresh, LIT } from "./arriving.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Bars } from "./bars.tsx";
@@ -396,6 +397,11 @@ function Drawn<T extends object>({ cell }: { cell: ReturnType<Row<Features, T>["
 }
 
 type Placed = Layout & { under?: "under" | "over" };
+/** The last cell of a row that opens: a chevron, and what it opens on the row you are on. The keys have Enter for it, so it is no stop of its own. */
+export function RowEnd({ render, children }: { /** The router's link: a new tab too. */ render: ReactElement; children: ReactNode }) {
+  return useRender({ render, props: { className: css.end, tabIndex: -1, onClick: (event: MouseEvent) => event.stopPropagation(), children: <><span>{children}</span><Icon name="chevron" size={16} /></> } });
+}
+
 function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>; layouts: readonly Placed[]; box?: ReactNode }) {
   return row.getAllCells().map((cell, column) => (
     <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align} data-quiet={layoutOf(cell.column).quiet} data-opens={layoutOf(cell.column).opens}>

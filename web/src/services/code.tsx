@@ -54,7 +54,7 @@ export function CodeOf({ name, by, fn, q = "", step, set }: Search & { name: str
       </Block>
     </Split>
   );
-  return all?.length === 0 ? <Empty kind="service" behind={list} action={<ButtonLink render={<Go to="/traces" search={{ svc: name }} />}>Its traces</ButtonLink>}>No function named in its traces</Empty> : list;
+  return all?.length === 0 ? <Empty kind="service" behind={list} action={<ButtonLink render={<Go to="/traces" search={{ svc: name, is: "all" }} />}>Its traces</ButtonLink>}>No function named in its traces</Empty> : list;
 }
 
 /** What is said of a function, for the next wait: `place`: how many lines of its file, 0 for its address alone. `calls`: the same of the only one that calls it. */

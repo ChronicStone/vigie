@@ -3,7 +3,7 @@
 .facts > span > b { margin-left: 4px; }
 .facts > i { margin-left: auto; font-style: normal; }
 /* ---- Every trace by when it began and how long it took ---- */
-.field { position: relative; flex: none; height: 266px; overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.field { position: relative; flex: none; height: 274px; overflow: hidden; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .field svg { display: block; }
 .field path { fill: var(--k-blue); }
 .field path[data-dense="0"] { opacity: 0.4; }

@@ -74,7 +74,7 @@ export function StepRail({ trace, step, onSelect, onClose }: { trace: TracePage;
           </Block>
         ),
         host: root && <Busy trace={trace} />,
-        fields: <RecordedFields of={fields} onField={(name, value) => go("/traces", { q: toggled("", name, value) })} />,
+        fields: <RecordedFields of={fields} onField={(name, value) => go("/traces", { is: "all", q: toggled("", name, value) })} />,
       },
     },
   );

@@ -20,6 +20,12 @@
 .cell > svg { display: inline-block; vertical-align: middle; }
 .cell[data-opens] { color: var(--k-blue-ink); }
 .cell[data-opens] > svg { rotate: -90deg; color: var(--k-muted); }
+.end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: var(--k-row-dense); color: var(--k-blue-ink); text-decoration: none; }
+.end > span { visibility: hidden; }
+.end > svg { flex: none; rotate: -90deg; color: var(--k-muted); }
+.row[aria-selected="true"] .end > span { visibility: visible; }
+.row[aria-selected="true"] .end > svg { color: var(--k-lit); }
+@media (hover: hover) { .row:hover .end > span { visibility: visible; } }
 
 .head { position: sticky; top: 0; z-index: 2; height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); }
 .head[hidden] { display: none; }

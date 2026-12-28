@@ -49,7 +49,7 @@ export function Field({ of, is, from, to, now, box, here, onBox, onDot }: {
   const frame = useRef<HTMLDivElement>(null);
   const drawn = useRef<HTMLDivElement>(null);
   const start = useRef<[number, number] | null>(null);
-  const [[room, tall], setRoom] = useState([800, 266]);
+  const [[room, tall], setRoom] = useState([800, 274]);
   useEffect(() => {
     const seen = new ResizeObserver(() => frame.current && setRoom([frame.current.clientWidth, frame.current.clientHeight]));
     if (frame.current) seen.observe(frame.current);
@@ -92,7 +92,7 @@ export function Field({ of, is, from, to, now, box, here, onBox, onDot }: {
     return <g data-comes="">{paths.map((path, i) => path && <path key={i} d={path} data-dense={i} />)}{turned && <path d={turned} data-warn="" />}{broken && <path d={broken} data-bad="" />}</g>;
   }, [of, cells, wide, tall, low, scale]);
   const { step, ticks } = useMemo(() => timeTicks([from, to], Math.max(2, Math.floor(wide / 110))), [from, to, wide]);
-  const lines = ROUND.map((ms) => ({ ms, at: Math.round(y(Math.log10(ms))) + 0.5 })).filter(({ at }) => at > 8 && at < tall - FOOT - 8);
+  const lines = ROUND.map((ms) => ({ ms, at: Math.round(y(Math.log10(ms))) + 0.5 })).filter(({ at }) => at > 8 && at < tall - FOOT - 16);
   const last = x(to) - (now ? 76 : 24);
 
   // Its mark stands under its words, so it never leaves the frame.
