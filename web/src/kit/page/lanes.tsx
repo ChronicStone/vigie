@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Parts, Reached, type ReachedStep, type Stage, Stages, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Parts, placesOf, Reached, type ReachedStep, type Stage, Stages, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -124,13 +124,13 @@ export function Lanes() {
         </Block>
         <Block span={6} kind="logs" title="Fields" meta={only}>{waiting ? <Pairs waiting={FACTS} onPress={setOnly} /> : <Pairs onPress={setOnly} rows={[["http.response.status_code", <Read key="status" as="status">500</Read>], ["http.route", LONG], ["account.id", "acc_8f21", { is: "account", id: "acc_8f21", name: "acc_8f21" }], ["order.lines", "3"]]} />}</Block>
         <Block span={6} kind="run" title="Last runs">{waiting ? <Lines label="Last runs" waiting /> : <Lines label="Last runs"><Line name="order_7862" note="Manufacture d'instruments de précision" figure="14:32" onPress={() => {}} /><Line name="order_7861" figure="14:31" onPress={() => {}} /><Line name="order_7860" note="Hôtel des Trois Écluses" figure="14:09" onPress={() => {}} /></Lines>}</Block>
-        <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
-        <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
+        <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
         <Block kind="service" title="POST /v1/orders/:id/checkout">{waiting ? <TimeLanes waiting label="One request" /> : <TimeLanes label="One request" of={WAITED} format={ms} many={(n) => `${n} calls`} open={() => ({ to: "/kit" })} about={<><small>Slowest</small>22:58:17<Read as="status">200</Read></>} />}</Block>
         <Parts>{waiting ? <Stages waiting label="One order" /> : <Stages label="One order" steps={STAGES} picked={stage} onPick={setStage} />}</Parts>
         <Block span={6} kind="steps" title="Time of a trace"><TimeSplit waiting={waiting} parts={waiting ? undefined : SPENT} /></Block>
         <Block span={6} title="Where it broke" kind="issue"><BrokeAt frames={waiting ? undefined : FRAMES} code={waiting ? undefined : BROKE} onCopy={() => {}} /></Block>
-        <Block span={4} kind="steps" title="In a rail"><Reached as="rows" label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
+        <Block span={4} kind="steps" title="In a rail"><Reached as="rows" ends={["21 Dec", "27 Dec"]} label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
         <Block span={7} kind="issue" title="Stack of the longest names"><Stack>{TALL}</Stack></Block>
         <Block span={5} kind="agent" title="For an agent"><Code lang="text">{NOTE}</Code></Block>
       </Sheet>

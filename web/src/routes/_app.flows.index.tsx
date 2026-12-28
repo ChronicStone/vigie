@@ -7,9 +7,9 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { typed } from "@web/lib/words.ts";
-import { FIRST, FlowBlock, FoundBlock, HealthyBlock, LostBlock, type Place, placeOf, QuietBlock } from "../flows/blocks.tsx";
+import { FIRST, FlowBlock, FoundBlock, HealthyBlock, healthyOf, LostBlock, type Place, placeOf, QuietBlock } from "../flows/blocks.tsx";
 import { ofThings, ofVisits, planOf, type Seen } from "../flows/seen.ts";
-import { Answer, Block, Code, keepTime, lastTime, Parts, Sheet, type Span, Unmatched, usePlan } from "../kit/index.ts";
+import { Answer, Block, Code, keepTime, lastTime, Parts, placesOf, type ReachedPlace, Sheet, type Span, Unmatched, usePlan } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 
@@ -17,8 +17,8 @@ export const Route = createFileRoute("/_app/flows/")({ validateSearch: z.object(
 
 type Board = Awaited<ReturnType<typeof processBoardFn>>;
 /** `first`: the one that is drawn in full. */
-type Plan = { first: Place | null; lost: Place[]; healthy: string[]; quiet: string[] };
-const PLAN: Plan = { first: FIRST, lost: [], healthy: ["", ""], quiet: [] };
+type Plan = { first: Place | null; lost: Place[]; healthy: ReachedPlace[]; quiet: string[] };
+const PLAN: Plan = { first: FIRST, lost: [], healthy: [], quiet: [] };
 
 const allOf = ({ processes, visits }: Board) => [...processes.map(ofThings), ...visits.map((one) => ofVisits(one))];
 /** The one that needs a person most is drawn in full, or else the one that most went through. */
@@ -51,11 +51,11 @@ function Flows({ board, q, onClear }: { board?: Board; q: string; onClear: () =>
   const seen = board && sorted(board, q.trim().toLowerCase());
   const lostOf = (flow?: Seen) => flow && board!.lost.filter(({ process }) => process === flow.id);
   const titles = (flows: Seen[]) => flows.map(({ title }) => title);
-  const plan = usePlan("flows", seen && { first: seen.first ? placeOf(seen.first) : null, lost: seen.lost.map((flow) => placeOf(flow, lostOf(flow))), healthy: titles(seen.healthy), quiet: titles(seen.quiet) }, PLAN);
+  const plan = usePlan("flows", seen && { first: seen.first ? placeOf(seen.first) : null, lost: seen.lost.map((flow) => placeOf(flow, lostOf(flow))), healthy: placesOf(seen.healthy.map(healthyOf)), quiet: titles(seen.quiet) }, PLAN);
   const found = board?.found ?? [];
   if (seen && !plan.first && !plan.quiet.length && !found.length) return <Unmatched text={q} onClear={onClear} />;
   const lost = plan.lost.map((place, i) => <LostBlock key={seen?.lost[i]!.id ?? i} flow={seen?.lost[i]} place={place} lost={lostOf(seen?.lost[i])} now={params.to} />);
-  const well = plan.healthy.length > 0 && <HealthyBlock key="healthy" flows={seen?.healthy} names={plan.healthy} />;
+  const well = plan.healthy.length > 0 && <HealthyBlock key="healthy" flows={seen?.healthy} places={plan.healthy} />;
   const quiet = plan.quiet.length > 0 && <QuietBlock key="quiet" flows={seen?.quiet} names={plan.quiet} over={say.length(params.to - params.from)} isAll={!plan.first} />;
   // What is wrong has two columns at most, and what is not has the last one.
   const columns = (lost.length > 1 ? [lost.filter((_, i) => i % 2 === 0), lost.filter((_, i) => i % 2), [well, quiet]] : [lost, [well], [quiet]]).filter((column) => column.some(Boolean));

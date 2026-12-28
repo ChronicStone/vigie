@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties } from "react";
 import { count, type Reading, share } from "../lib/say.ts";
-import { Hole, useArrival } from "./arrive.tsx";
+import { Hole, lettersOf, useArrival, Words } from "./arrive.tsx";
 import { Ident } from "./ident.tsx";
 import { Squares } from "./meter.tsx";
 import { type Kind, PixelIcon } from "./pixel.tsx";
@@ -29,6 +29,12 @@ export interface ReachedStep {
   /** Those who stand there and are not through it. */
   held?: { waiting: number; failed: number; /** The cause, in two or three words: "429, too fast". */ why?: string; /** For how long: "56 d". */ since?: string; /** They do not move, or gave up. */ bad?: boolean };
 }
+
+/** What the wait of a step keeps of it: its name, which parts of it are drawn, and how many letters say who stands there. */
+export type ReachedPlace = { label: string; code: boolean; days: boolean; drop: boolean; since: boolean; says: number; why: readonly number[] };
+const TO_BE: ReachedPlace = { label: "", code: true, days: true, drop: false, since: false, says: 0, why: [] };
+export const placesOf = (steps: readonly ReachedStep[]): ReachedPlace[] => steps.map(({ label, code, passed, drop, held }) => ({ label, code: Boolean(code), days: passed !== undefined, drop: Boolean(drop), since: Boolean(held?.since), says: saidOf(held).length, why: lettersOf(held?.why ?? "") }));
+const saidOf = ({ waiting, failed }: NonNullable<ReachedStep["held"]> = { waiting: 0, failed: 0 }) => [waiting && `${count(waiting)} waiting`, failed && `${count(failed)} failed`].filter(Boolean).join(", ");
 
 type Steps = {
   /** Said, not drawn. */
@@ -73,24 +79,36 @@ function Stands({ held, drop, reached }: Pick<ReachedStep, "held" | "drop" | "re
   // Nobody came: that says nothing of how it is.
   if (!waiting && !failed && !reached && !drop) return <span className={css.stands} data-calm=""><span>–</span></span>;
   if (!waiting && !failed) return <span className={css.stands} data-bad={drop || undefined} data-calm=""><i data-square="" /><span>{drop ? "Fewer than usual" : "Healthy"}</span></span>;
-  const says = [waiting && `${count(waiting)} waiting`, failed && `${count(failed)} failed`].filter(Boolean).join(", ");
+  const says = saidOf(held);
   return (
     <span className={css.stands} data-bad={bad || undefined}>
       <span><b>{says}</b>{why && <span>{why}</span>}</span>
-      <Squares most={FITS} of={[...Array.from({ length: Math.min(failed, FITS) }, () => "bad" as const), ...Array.from({ length: Math.min(waiting, FITS) }, () => (bad ? "stopped" as const : "held" as const))]} says={says} />
+      <Squares of={[...Array.from({ length: Math.min(failed, FITS) }, () => "bad" as const), ...Array.from({ length: Math.min(waiting, FITS) }, () => (bad ? "stopped" as const : "held" as const))].slice(0, FITS)} says={says} />
       {since && <em><Amount>{since}</Amount></em>}
     </span>
   );
 }
 
-/** A flow, the same wherever it stands: at each step what it is, how many came, day by day, and who stands there with the cause. `waiting`: how many steps are to come, or their names when they are known. */
-export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[as], ends, picked, onPick }: Steps & { steps: readonly ReachedStep[] | undefined; waiting?: number | readonly string[] }) {
+/** As high as what will stand there. */
+function StandsToCome({ says, why, since, drop }: ReachedPlace) {
+  if (!says) return <span className={css.stands} data-bad={drop || undefined} data-calm=""><i>{"\u00a0"}</i><Hole w={64} /></span>;
+  return (
+    <span className={css.stands}>
+      <span><b><Hole w={says * 7} /></b>{why.length > 0 && <span><Words of={why} wide={6} /></span>}</span>
+      <Squares of={[false, false, false]} says="" />
+      {since && <em><Hole w={48} /></em>}
+    </span>
+  );
+}
+
+/** A flow, the same wherever it stands: at each step what it is, how many came, day by day, and who stands there with the cause. `waiting`: how many steps are to come, or `placesOf` those of the last time. */
+export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[as], ends, picked, onPick }: Steps & { steps: readonly ReachedStep[] | undefined; waiting?: number | readonly ReachedPlace[] }) {
   const place = useRef<HTMLOListElement>(null);
   useArrival(place, { waiting: !steps });
   const keys = useOneStop(place);
-  const names = typeof waiting === "number" ? Array.from({ length: waiting }, () => undefined) : waiting;
+  const places = typeof waiting === "number" ? Array.from({ length: waiting }, () => TO_BE) : waiting;
   return (
-    <div className={css.place}><ol ref={place} data-piece="reached" className={css.reached} data-as={as} style={{ "--high": high, "--rest": (steps ?? names).length - 1 } as CSSProperties} aria-label={label} aria-busy={!steps || undefined} {...(onPick && keys)}>
+    <div className={css.place}><ol ref={place} data-piece="reached" className={css.reached} data-as={as} style={{ "--high": high, "--rest": (steps ?? places).length - 1 } as CSSProperties} aria-label={label} aria-busy={!steps || undefined} {...(onPick && keys)}>
       {steps ? steps.map(({ id, label: name, kind = "steps", code, reached, unit, half, share: of, drop, passed, held }, i) => {
         const bad = drop || held?.bad;
         const inside = (
@@ -106,14 +124,14 @@ export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[a
         );
         const common = { className: css.step, "data-on": picked === id || undefined };
         return <li key={id} data-is={held?.failed ? "failed" : held?.bad ? "waits" : undefined}>{onPick ? <button type="button" {...common} data-press="" aria-pressed={picked === undefined ? undefined : picked === id} onClick={() => onPick(id)}>{inside}</button> : <div {...common}>{inside}</div>}</li>;
-      }) : names.map((name, i) => (
+      }) : places.map((to, i) => (
         <li key={i} aria-hidden="true"><div className={css.step} data-wait="">
           <span className={css.thread} />
-          <span className={css.name}><strong>{name || <Hole w={64 + ((i * 29) % 31)} />}</strong><span><Hole w={104} /></span></span>
-          <span className={css.figure}><b><Hole w={56} /></b></span>
-          <Days values={TO_COME} />
-          <span className={css.ends}>{i === 0 && <Hole w={36} />}</span>
-          <span className={css.stands} data-calm=""><Hole w={64} /></span>
+          <span className={css.name}><strong>{to.label || <Hole w={64 + ((i * 29) % 31)} />}</strong>{to.code && <span><Hole w={104} /></span>}</span>
+          <span className={css.figure}><b><Hole w={56} /></b><small>{"\u00a0"}</small></span>
+          {to.days && <Days values={TO_COME} />}
+          {to.days && <span className={css.ends}>{i === 0 && <span><Hole w={36} /></span>}</span>}
+          <StandsToCome {...to} />
         </div></li>
       ))}
     </ol></div>

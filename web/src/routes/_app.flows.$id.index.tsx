@@ -9,7 +9,6 @@ import { z } from "@web/lib/search.ts";
 import { spoken } from "@web/lib/spoken.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { typed } from "@web/lib/words.ts";
-import { namesOf } from "../flows/blocks.tsx";
 import { WhereTheyLeft } from "../flows/left.tsx";
 import { type FlowPlan, ofThings, ofVisitFile, planOf } from "../flows/seen.ts";
 import { WhoWaits } from "../flows/waits.tsx";
@@ -20,7 +19,7 @@ const search = z.object({ q: typed, /** The step the page is about. */ at: z.str
 export const Route = createFileRoute("/_app/flows/$id/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: FlowPage });
 
 type File = { visits?: VisitFile; things?: ProcessFile };
-const FIRST: FlowPlan = { title: "", tag: false, acts: 1, one: "", visits: false, fan: false, steps: ["", "", "", ""] };
+const FIRST: FlowPlan = { title: "", tag: false, acts: 1, one: "", visits: false, fan: false, steps: 4 };
 
 /** What a rule made from this flow watches. */
 function ruleOf({ visits, things }: File) {
@@ -65,7 +64,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
   const rule = file && ruleOf(file);
   const issue = visits?.issue;
   const jobs = things?.steps.filter(({ kind, on = "job:" }) => on.startsWith("job:") && (!at || kind === at)) ?? [];
-  const steps = <Reached label="Steps" as={plan.fan ? "fan" : "lanes"} high={plan.fan ? undefined : 16} ends={seen?.ends} steps={seen?.steps} waiting={namesOf(plan.steps)} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} />;
+  const steps = <Reached label="Steps" as={plan.fan ? "fan" : "lanes"} high={plan.fan ? undefined : 16} ends={seen?.ends} steps={seen?.steps} waiting={plan.steps} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} />;
   return (
     <>
       <PageName>{plan.title || spoken(id)}</PageName>

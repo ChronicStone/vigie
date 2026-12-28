@@ -2,7 +2,7 @@ import type { ProcessNow, StepNow } from "@server/api/process-board.ts";
 import type { VisitFile, VisitFlow } from "@server/api/visits.ts";
 import * as say from "@web/lib/say.ts";
 import { came, codeOf, daysOf, endsOf, kindOfKey, stepsOf } from "@web/lib/reached.ts";
-import type { Kind, ReachedStep } from "../kit/index.ts";
+import { type Kind, placesOf, type ReachedPlace, type ReachedStep } from "../kit/index.ts";
 
 /** A flow as it is drawn, whatever goes through it: orders that must all arrive, or visits of which many leave. */
 export type Seen = {
@@ -26,8 +26,8 @@ export type Seen = {
   one?: string;
 };
 /** What the wait of its page keeps of a flow. One of visits has a list of another kind. */
-export type FlowPlan = { title: string; tag: boolean; acts: number; one: string; visits: boolean; fan: boolean; steps: string[] };
-export const planOf = ({ title, tag, isFan, steps, one }: Seen, acts: number): FlowPlan => ({ title, tag: tag !== null, acts, one: one ?? "", visits: one === undefined, fan: isFan, steps: steps.map(({ label }) => label) });
+export type FlowPlan = { title: string; tag: boolean; acts: number; one: string; visits: boolean; fan: boolean; steps: number | ReachedPlace[] };
+export const planOf = ({ title, tag, isFan, steps, one }: Seen, acts: number): FlowPlan => ({ title, tag: tag !== null, acts, one: one ?? "", visits: one === undefined, fan: isFan, steps: placesOf(steps) });
 
 export const kindOf = ({ provider, on = "" }: { provider: boolean; on?: string }): Kind => (provider ? "provider" : on.includes(":") ? kindOfKey(on) : "queue");
 

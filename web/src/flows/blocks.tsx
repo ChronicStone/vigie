@@ -5,24 +5,25 @@ import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, Reached, State, Table, Tag } from "../kit/index.ts";
+import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, placesOf, Reached, type ReachedPlace, type ReachedStep, State, Table, Tag } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { Nothing, since } from "../shell/nothing.tsx";
 import css from "./flows.module.css";
 import type { Seen } from "./seen.ts";
 
 /** What the wait of a flow keeps of it. `lost`: how many are named under its steps, as `called`. */
-export type Place = { title: string; isBad: boolean; steps: string[]; lost: number; called: string };
-export const placeOf = ({ title, tag, steps }: Seen, lost: readonly Found[] = []): Place => ({ title, isBad: tag !== null, steps: steps.map(({ label }) => label), lost: lost.length, called: lost.some(({ failed }) => failed) ? "Failed" : "Late" });
-export const FIRST: Place = { title: "", isBad: true, steps: ["", "", "", "", ""], lost: 0, called: "" };
+export type Place = { title: string; isBad: boolean; steps: number | ReachedPlace[]; lost: number; called: string };
+export const placeOf = ({ title, tag, steps }: Seen, lost: readonly Found[] = []): Place => ({ title, isBad: tag !== null, steps: placesOf(steps), lost: lost.length, called: lost.some(({ failed }) => failed) ? "Failed" : "Late" });
+export const FIRST: Place = { title: "", isBad: true, steps: 5, lost: 0, called: "" };
 
-export const namesOf = (steps: readonly string[]) => (steps.every(Boolean) ? steps : steps.length);
 export const Said = ({ of }: { of?: Seen["said"] }) => <span className={css.said}>{of ? of.map(({ n, of: what }) => <span key={what}><b>{n}</b> {what}</span>) : <><Hole w={88} /><Hole w={88} /></>}</span>;
 
 /** One flow, in full: at each step how many came day by day, and who stands there. */
 export function FlowBlock({ flow, place }: { flow?: Seen; place: Place }) {
+  const narrow = useNarrow();
   return (
-    <Block kind="steps" tone={flow?.tag ? "bad" : undefined} title={flow?.title ?? (place.title || <Hole w={120} />)} tag={flow ? flow.tag && <Tag>{flow.tag}</Tag> : place.isBad && <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens actions={<Said of={flow?.said} />}>
-      <Reached label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={namesOf(place.steps)} />
+    <Block kind="steps" tone={flow?.tag ? "bad" : undefined} title={flow?.title ?? (place.title || <Hole w={120} />)} tag={flow ? flow.tag && <Tag>{flow.tag}</Tag> : place.isBad && <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens actions={!narrow && <Said of={flow?.said} />}>
+      <Reached label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={place.steps} />
     </Block>
   );
 }
@@ -31,7 +32,7 @@ export function FlowBlock({ flow, place }: { flow?: Seen; place: Place }) {
 export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Place; lost?: Found[]; now: number }) {
   return (
     <Block kind="steps" tone={flow ? "bad" : undefined} title={flow?.title ?? place.title} tag={flow ? <Tag>{flow.tag}</Tag> : <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens>
-      <Reached as="rows" label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={namesOf(place.steps)} />
+      <Reached as="rows" label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={place.steps} />
       {place.lost > 0 && <Lines label={place.called} headed={{ tone: lost && "bad", count: flow?.lost }} waiting={lost ? false : place.lost}>{lost?.map((one, nth) => <Line key={one.key} nth={nth} name={<Ident>{one.name}</Ident>} note={one.customer} figure={say.since(one.at, now)} to={subjectOf(one.process, one)} />)}</Lines>}
     </Block>
   );
@@ -39,13 +40,14 @@ export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Plac
 
 /** How many squares the highest day of all of them has. */
 const HIGH = 24;
+/** One where all is well is one step: how many came to its end. */
+export const healthyOf = ({ id, title, steps, done, underWay }: Seen): ReachedStep => ({ ...steps.at(-1)!, id, label: title, code: undefined, reached: done || underWay, unit: done || !underWay ? "finished" : "under way", held: undefined, half: undefined });
 /** The flows where all is well, one row each: how many came to its end, day by day. */
-export function HealthyBlock({ flows, names }: { flows?: Seen[]; names: readonly string[] }) {
+export function HealthyBlock({ flows, places }: { flows?: Seen[]; places: readonly ReachedPlace[] }) {
   const open = useOpen();
-  const rows = flows?.map(({ id, title, steps, done, underWay }) => { const last = steps.at(-1)!; return { ...last, id, label: title, reached: done || underWay, unit: done || !underWay ? "finished" : "under way", held: undefined, half: undefined }; });
   return (
     <Block kind="steps" title="Healthy" actions={<Count of={flows?.length} />}>
-      <Reached as="rows" label="Healthy" high={Math.max(5, Math.floor(HIGH / names.length))} ends={flows?.[0]?.ends} steps={rows} waiting={names} onPick={(id) => open({ is: "flow", id })} />
+      <Reached as="rows" label="Healthy" high={Math.max(5, Math.floor(HIGH / places.length))} ends={flows?.[0]?.ends} steps={flows?.map(healthyOf)} waiting={places} onPick={(id) => open({ is: "flow", id })} />
     </Block>
   );
 }
