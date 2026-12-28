@@ -75,7 +75,9 @@ function IssuesPage() {
   // While nobody gave one a priority, there is no column for it.
   const ranked = usePlan("issues ranked", rows?.some(({ priority }) => priority), false);
   const columns = useMemo(() => (narrow ? SMALL : COLUMNS.filter(({ id }) => id !== "priority" || ranked)), [narrow, ranked]);
-  const picks = usePicks({ rows, rowId: nameOf, able: data?.mayChange && (view === "open" || view === "mine") ? isOpen : null, named: titleOf });
+  // The boxes keep their room while the list waits.
+  const mayChange = usePlan("issues may change", data?.mayChange, true);
+  const picks = usePicks({ rows, rowId: nameOf, able: mayChange && (view === "open" || view === "mine") ? isOpen : null, named: titleOf });
   const { clear } = picks;
   // Another list: what was picked in the last one is not in it.
   useEffect(clear, [clear, wanted, view]);
@@ -94,7 +96,7 @@ function IssuesPage() {
           </>
         )}
       >
-        <MayChange value={data?.mayChange ?? false}><Table
+        <MayChange value={mayChange}><Table
           key={view}
           of={asked}
           label="Issues"

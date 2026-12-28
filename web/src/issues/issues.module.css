@@ -13,3 +13,6 @@
 [role="row"]:is(:hover, [aria-selected="true"]) .take, .take:is(:focus-within, [data-going]) { visibility: visible; }
 /* Without a pointer it is always there. */
 @media (hover: none) { .take { visibility: visible; } }
+/* Its errors stand under each other, whatever the length of what is before them. */
+.counted { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.counted > :first-child { min-width: 136px; }

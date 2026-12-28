@@ -19,7 +19,7 @@ const firstOf = (message: string) => message.trim().split("\n")[0] ?? "";
 
 const line = columnsOf<Part>();
 const SAYS: Columns<Part> = [
-  line.accessor("says", { header: "Message", enableSorting: false, cell: ({ row: { original } }) => <span className={css.title}><span title={original.says}>{original.says}</span>{original.by && <small>{`merged by ${original.by}`}</small>}</span>, meta: { width: "minmax(0, 1fr)" } }),
+  line.accessor("says", { header: "Message", enableSorting: false, cell: ({ row: { original } }) => <span title={original.says}>{original.says}</span>, meta: { width: "minmax(0, 1fr)" } }),
   line.accessor("n", { header: "Errors", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "80px", align: "end" } }),
   line.accessor("last", { header: "Last", enableSorting: false, cell: (cell) => (cell.getValue() ? at(cell.getValue()) : ""), meta: { width: "76px", align: "end" } }),
 ];

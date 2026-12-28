@@ -1,19 +1,20 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import type { IssuePage } from "@server/api/issues.ts";
-import { count, share as percent } from "@web/lib/say.ts";
+import { at, count, share as percent } from "@web/lib/say.ts";
 import { Tag, type Figure } from "../kit/index.ts";
 import { beganWith } from "./brief.ts";
 
-/** Its figures. The usual share of this work that fails: before the period on screen, over the last thirty days. */
-export function figuresOf(issue: IssuePage): Figure[] {
-  const { errors, customers, runs } = issue.series;
+/** Its facts. The usual share of this work that fails: before the period on screen, over the last thirty days. `seen` is not in what was shared before it was kept. */
+export function factsOf(issue: Omit<IssuePage, "seen"> & Partial<Pick<IssuePage, "seen">>): Figure[] {
   const all = issue.releases.reduce((sum, release) => ({ runs: sum.runs + release.runs, errors: sum.errors + release.errors }), { runs: -issue.runs, errors: -issue.errors });
   const usual = all.runs > 50 ? Math.max(0, all.errors) / all.runs : null;
-  const tone = issue.state ? "bad" : undefined;
+  const last = issue.latest[0]?.version;
   return [
-    { id: "customers", label: "Customers", value: count(issue.customersHit), tone, trend: customers },
-    { id: "errors", label: "Errors", value: count(issue.errors), tone, trend: errors },
-    ...(issue.runs > 0 ? [{ id: "share", label: issue.kind === "queue" ? "Runs that fail" : "Requests that fail", value: percent(Math.min(1, issue.errors / issue.runs)), note: usual === null ? undefined : `usually ${percent(usual)}`, tone, trend: errors.map((n, i) => (runs[i] ? n / runs[i]! : 0)) } satisfies Figure] : []),
+    { id: "errors", label: "Errors", value: count(issue.errors) },
+    { id: "customers", label: "Customers", value: count(issue.customersHit) },
+    ...(issue.runs > 0 ? [{ id: "share", label: issue.kind === "queue" ? "Runs that fail" : "Requests that fail", value: percent(Math.min(1, issue.errors / issue.runs)), note: usual === null ? undefined : `usually ${percent(usual)}` }] : []),
+    ...(issue.seen ? [{ id: "first", label: "First seen", value: at(issue.seen.first, "full") }, { id: "last", label: "Last seen", value: at(issue.seen.last, "full") }] : []),
+    ...(last ? [{ id: "release", label: "Release", value: shortRelease(last) }] : []),
   ];
 }
 

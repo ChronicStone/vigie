@@ -90,6 +90,7 @@ export function stateOf({ back, first, bars }: { back: boolean; first: number; b
   return isGrowing(bars) ? ("Growing" as const) : null;
 }
 
+const mayChange = (env: string, actor?: Actor) => actor !== undefined && can(actor.access, "issues:write", { project: projectHere() ?? DEFAULT_PROJECT, environment: env });
 /** Where an open issue stands in the list: what began today, what else failed today, and the rest. */
 const GROUPS = ["new", "active", "quiet"] as const;
 const groupOf = (state: ReturnType<typeof stateOf>, last: number, now: number): (typeof GROUPS)[number] => (state === "New" ? "new" : state !== null || last >= now - DAY ? "active" : "quiet");
@@ -177,7 +178,7 @@ export async function issueList(input: ScopeInput & { view?: IssueView; q?: stri
   const rankOf = ({ group }: (typeof rows)[number]) => (group ? GROUPS.indexOf(group) : 0);
   const isStill = ({ last }: (typeof rows)[number]) => Number(last >= now - HOUR);
   rows.sort((a, b) => rankOf(a) - rankOf(b) || isStill(b) - isStill(a) || b.customers - a.customers || b.n - a.n || b.last - a.last);
-  return { counts, open: { groups, fixes, errors, customers: reached?.customers ?? 0 }, mayChange: actor !== undefined && can(actor.access, "issues:write", { project: projectHere() ?? DEFAULT_PROJECT, environment: env }), total: rows.length, rows: rows.slice(0, MOST) };
+  return { counts, open: { groups, fixes, errors, customers: reached?.customers ?? 0 }, mayChange: mayChange(env, actor), total: rows.length, rows: rows.slice(0, MOST) };
 }
 export type IssueRow = Awaited<ReturnType<typeof issueList>>["rows"][number];
 
@@ -204,9 +205,9 @@ async function whatTheyShare(teller: Teller, params: Record<string, string | str
   return inCommon(held, sizes?.failed ?? 0, sizes?.well ?? 0).map((one) => (one.field === "customer" ? { ...one, value: accountName(one.value) || one.value } : one));
 }
 
-type Moment = { at: number; kind: "release" | "error" | "person" | "message" | "agent"; says: string; who?: string; note?: string };
+type Moment = { at: number; kind: "release" | "error" | "person" | "message" | "agent"; says: string; who?: string; note?: string; /** Of this issue, in this release. */ errors?: number };
 
-export async function issuePage(input: ScopeInput & { fp: string }) {
+export async function issuePage(input: ScopeInput & { fp: string }, actor?: Actor) {
   const issue = readable().query<IssueDb & { archived_until: number | null }, [string]>("SELECT * FROM issues WHERE fingerprint = ?").get(issueOf(input.fp));
   if (!issue || issue.environment !== input.env) throw new HttpError(404, "This issue does not exist here.");
   const now = Date.now();
@@ -221,11 +222,12 @@ export async function issuePage(input: ScopeInput & { fp: string }) {
   const [teller] = await Promise.all([tellerOf(lately), loadPeople()]);
   const { table, run, fingerprint } = teller;
   const MINE = `${fingerprint} IN {fps:Array(String)}`;
-  const [hits, runs, customers, latest, releases, common] = await Promise.all([
-    query<{ t: number; n: number; customers: number }>(`SELECT toUnixTimestamp(toStartOfInterval(Timestamp, toIntervalSecond({bucket:UInt32}))) * 1000 AS t, ${TIMES} AS n, uniqExactIf(Customer, Customer != '') AS customers FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} GROUP BY t`, { params }),
+  const [hits, hours, runs, customers, latest, releases, common] = await Promise.all([
+    query<{ t: number; n: number }>(`SELECT toUnixTimestamp(toStartOfInterval(Timestamp, toIntervalSecond({bucket:UInt32}))) * 1000 AS t, ${TIMES} AS n FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} GROUP BY t`, { params }),
+    query<{ t: number; n: number }>(`SELECT toUnixTimestamp(toStartOfHour(Timestamp)) * 1000 AS t, ${TIMES} AS n FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} GROUP BY t`, { params }),
     query<{ t: number; n: number }>(`SELECT toUnixTimestamp(toStartOfInterval(Timestamp, toIntervalSecond({bucket:UInt32}))) * 1000 AS t, count() AS n FROM ${table} WHERE ${TIME} AND ${run} GROUP BY t`, { params: { ...params, work } }),
     query<{ id: string; person: number; n: number; last: number; total: number }>(`SELECT Customer AS id, any(AccountId = '') AS person, ${TIMES} AS n, ${MS("max(Timestamp)")} AS last, count() OVER () AS total FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} AND Customer != '' GROUP BY id ORDER BY last DESC LIMIT 100`, { params }),
-    query<{ event: string; trace: string; task: string; customer: string; person: number; at: number; first: number }>(`SELECT EventId AS event, TraceId AS trace, TaskId AS task, Customer AS customer, AccountId = '' AS person, ${MS("Timestamp")} AS at, ${MS("min(Timestamp) OVER ()")} AS first FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} ORDER BY Timestamp DESC LIMIT 50`, { params: lately }),
+    query<{ event: string; trace: string; task: string; customer: string; person: number; at: number; version: string; first: number }>(`SELECT EventId AS event, TraceId AS trace, TaskId AS task, Customer AS customer, AccountId = '' AS person, ServiceVersion AS version, ${MS("Timestamp")} AS at, ${MS("min(Timestamp) OVER ()")} AS first FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)} ORDER BY Timestamp DESC LIMIT 50`, { params: lately }),
     query<{ version: string; first: number; runs: number; errors: number; firstError: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS first, countIf(${table === "logs" ? "Kind != 'log'" : run}) AS runs, ${timesIn(teller, MINE)} AS errors, ${MS(`minIf(Timestamp, ${MINE})`)} AS firstError FROM ${table} WHERE ${TIME} AND ServiceVersion != '' AND (${run} OR ${MINE}) GROUP BY version ORDER BY first DESC LIMIT 12`, { params: lately }),
     work ? whatTheyShare(teller, { ...lately, bucket: "" }, work).catch(() => []) : [],
   ]);
@@ -248,19 +250,20 @@ export async function issuePage(input: ScopeInput & { fp: string }) {
   const said = explained({ ...(knowsError(issue.name) && (await valuesOn("issue", issue.fingerprint, { env: input.env, from: scope.from, to: scope.to }))), "error.name": issue.name, "error.message": issue.message });
   const timeline: Moment[] = [
     ...activity.map(({ at, actor, action, note }): Moment => ({ at, kind: "person", who: actor, says: action, ...(note && { note }) })),
-    ...releases.slice(0, 6).map(({ version, first }): Moment => ({ at: first, kind: "release", says: `Release ${shortRelease(version)}` })),
+    ...releases.slice(0, 6).map(({ version, first, errors }): Moment => ({ at: first, kind: "release", says: `Release ${shortRelease(version)}`, ...(errors > 0 && { errors }) })),
     ...readable().query<{ at: number; agent: string }, [string]>("SELECT coalesce(sent_at, created_at) AS at, agent FROM agent_session WHERE about_kind = 'issue' AND about = ? AND refused IS NULL ORDER BY created_at DESC LIMIT 10").all(issue.fingerprint).map(({ at, agent }): Moment => ({ at, kind: "agent", says: `${agent} started` })),
     ...(first ? [{ at: first, kind: "error" as const, says: "First error" }] : []),
   ].toSorted((a, b) => b.at - a.at);
   return {
-    fp: issue.fingerprint, title: titleOf(issue), name: issue.name, message: issue.message, kind: kindOf(issue.entry), work: work || issue.service, service: issue.service,
+    fp: issue.fingerprint, mayChange: mayChange(input.env, actor), title: titleOf(issue), name: issue.name, message: issue.message, kind: kindOf(issue.entry), work: work || issue.service, service: issue.service,
     status: issue.status, view, state: view === "open" ? stateOf({ back: Boolean(issue.regressed) && issue.last_seen >= scope.from, first, bars: overTime }, scope, now) : null, cameBackIn: issue.regressed ? issue.regressed_in : null, until: issue.archived_until,
     assignee: issue.assignee, priority: givenPriorities().get(issue.fingerprint) ?? null, why: said.why || issue.why, fix: said.fix || issue.fix, /** The team wrote that it is not a problem. */ expectedInCode: isExpected(issue.name), link: webAddress(issue.link), stack, ticket: webAddress(issue.linear_url),
     ticketReady: Boolean(config.linear.apiKey && config.linear.teamId),
     verdict: verdict && { says: verdict.verdict, note: verdict.note, by: verdict.author_name, at: verdict.at, usual: verdict.usual },
     muted: issue.muted_by ? (readable().query<{ id: string; pattern: string; reason: string; created_by: string }, [string]>("SELECT id, pattern, reason, created_by FROM mute_rules WHERE id = ?").get(issue.muted_by) ?? null) : null,
     start, step, errors, runs: total, customersHit: customers[0]?.total ?? 0,
-    series: { errors: overTime, customers: lined(hits, (row) => row.customers), runs: lined(runs, (row) => row.n) },
+    series: { errors: overTime }, /** Those that had some: the reader's own hours and days are made of them. */ hours,
+    seen: { first: Math.min(issue.first_seen, first || Infinity), last: Math.max(issue.last_seen, latest[0]?.at ?? 0) },
     customers: customers.map(({ id, person, n, last }) => ({ id, person: Boolean(person), name: nameOf(id, person), n, last })),
     latest: latest.map(({ customer, person, first: _, ...one }) => ({ ...one, customer: customer && nameOf(customer, person) })),
     since: since && { version: since.version, at: since.first, firstError: since.firstError },

@@ -17,7 +17,7 @@ export type Plan = {
 };
 export const FIRST: Plan = {
   cause: ["Why", "What to do"], place: { source: false, lines: 6, frames: false }, releases: { shares: true }, common: true, customers: true, proof: false, moments: 3, tag: true, owner: false,
-  figures: [{ id: "customers", label: "Customers", trend: true }, { id: "errors", label: "Errors", trend: true }, { id: "share", label: "Requests that fail", trend: true, note: true }],
+  figures: [{ id: "errors", label: "Errors" }, { id: "customers", label: "Customers" }, { id: "share", label: "Runs that fail", note: true }, { id: "first", label: "First seen" }, { id: "last", label: "Last seen" }, { id: "release", label: "Release" }],
 };
 export const planOf = (issue: IssuePage, page: Pick<Plan, "tag" | "figures">): Plan => ({
   cause: causeOf(issue).map(([name]) => name), place: placeOf(issue), releases: releasesOf(issue), common: issue.common.length > 0, customers: issue.customers.length > 0, proof: issue.proof !== null, moments: momentsOf(issue), owner: Boolean(issue.assignee), ...page,

@@ -19,7 +19,7 @@ export function Many({ of, onClear }: { of: readonly IssueRow[]; onClear: () => 
       {of.length > 1 && <Button onClick={() => setAsks("merge")}>Merge</Button>}
       <Button onClick={() => setAsks("expected")}>Expected</Button>
       <Button kind="primary" working={judge.isPending} onClick={() => judge.mutate({ fps, verdict: "fixed" }, { onSuccess: onClear, onError: (error) => toast(errorText(error)) })}>Mark as fixed</Button>
-      {asks === "give" && <Give {...said} />}
+      {asks === "give" && <Give {...said} has={of.every(({ assignee }) => assignee === of[0]!.assignee) ? of[0]!.assignee : null} />}
       {asks === "expected" && <Expected {...said} />}
       {asks === "merge" && <Merge of={of} onClose={said.onClose} onDone={onClear} />}
     </>

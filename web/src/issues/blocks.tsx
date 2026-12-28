@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
 import type { IssuePage } from "@server/api/issues.ts";
 import { useOpen, Go } from "@web/lib/go.tsx";
-import { at, count, share as percent } from "@web/lib/say.ts";
+import { at, count, share as percent, times } from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Name, Pairs, Read, Stack, Table } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Name, Pairs, Read, Squares, Stack, Table } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { useAddedLinks } from "../kit/slot.tsx";
 import type { IssueActs } from "./act.tsx";
@@ -134,14 +134,20 @@ export function History({ issue, plan, acts }: Of & { acts: IssueActs }) {
       title="Timeline"
       actions={issue && issue.timeline.length > SHOWN && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}
       ruled
-      footer={<form className={css.write} onSubmit={(event) => { event.preventDefault(); add(); }}><Field label="Note" hideLabel placeholder="Write a note" value={note} maxLength={2000} onValueChange={setNote} /><Button type="submit" working={acts.working}>Add</Button></form>}
+      footer={(issue?.mayChange ?? true) && <form className={css.write} onSubmit={(event) => { event.preventDefault(); add(); }}><Field label="Note" hideLabel placeholder="Write a note" value={note} maxLength={2000} onValueChange={setNote} /><Button type="submit" working={acts.working}>Add</Button></form>}
     >
       {!issue ? <Feed waiting={plan.moments} /> : issue.timeline.length > 0 && <Moments of={all ? issue.timeline : issue.timeline.slice(0, SHOWN)} hot={issue.state !== null} />}
     </Block>
   );
 }
-export const Moments = ({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) => <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one)}</FeedItem>)}</Feed>;
-function momentOf({ who, says, note }: IssuePage["timeline"][number]): ReactNode {
+export function Moments({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) {
+  const most = Math.max(CELLS, ...of.map(({ errors = 0 }) => errors));
+  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one, most, hot)}</FeedItem>)}</Feed>;
+}
+/** One cell for one error, or its part of the release that had the most. */
+const CELLS = 24;
+function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], most: number, hot: boolean): ReactNode {
+  if (errors) return <span className={css.counted}><Read>{says}</Read><Squares of={Array<"bad" | "good">(Math.ceil((errors / most) * CELLS)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
   if (!who) return <Read>{says}</Read>;
   return <><b>{who}</b> {note && says === "Commented" ? note : <>{did(says)}{note && `: ${note}`}</>}</>;
 }

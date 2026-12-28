@@ -78,12 +78,12 @@ function Start({ issue, agent, onClose }: { issue: IssuePage; agent: { id: strin
   );
 }
 
-export function MoreActs({ issue, acts, kind, makeup }: { issue: IssuePage; acts: IssueActs; kind?: "quiet"; /** On its page: what can be taken out of it. */ makeup?: IssueMakeup }) {
-  const [asks, setAsks] = useState<"expected" | "give" | "priority" | "merge" | "split" | null>(null);
+export type Asked = "expected" | "give" | "priority" | "merge" | "split";
+export function MoreActs({ issue, acts, makeup, asks, setAsks }: { issue: IssuePage; acts: IssueActs; /** What can be taken out of it. */ makeup?: IssueMakeup; /** The form that is open: the page opens some of them too. */ asks: Asked | null; setAsks: (asks: Asked | null) => void }) {
   const open = issue.view === "open";
   return (
     <>
-      <Menu align="end" trigger={<IconButton icon="more" label="More" kind={kind} />}>
+      <Menu align="end" trigger={<IconButton icon="more" label="More" />}>
         {open && !issue.assignee && <MenuItem onSelect={acts.fixed}>Mark as fixed</MenuItem>}
         <MenuItem onSelect={() => setAsks("give")}>{issue.assignee ? "Give to someone else" : "Give to someone"}</MenuItem>
         <MenuItem onSelect={() => setAsks("priority")} aside={issue.priority ? PRIORITIES[issue.priority] : undefined}>Priority</MenuItem>

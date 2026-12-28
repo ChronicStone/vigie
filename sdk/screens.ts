@@ -10,8 +10,8 @@ export const SCREENS = {
   /** What is beside the drawing of a trace, for its request and for any other step of it. */
   request: ["summary", "cause", "statement", "tokens", "answer", "logs", "source", "host", "fields"],
   step: ["summary", "cause", "statement", "tokens", "answer", "logs", "source", "host", "fields"],
-  /** `agent`: the fix of an agent, `asks`: what it asks, `session`: what it did. `session`, `releases`, `common`, `customers` and `timeline` are beside the rest. */
-  issue: ["agent", "asks", "proof", "cause", "place", "occurrence", "group", "session", "releases", "common", "customers", "timeline"],
+  /** `agent`: the fix of an agent, `asks`: what it asks, `session`: what it did. `errors`: how many in each hour or day. `session`, `errors`, `releases`, `common`, `customers` and `timeline` are beside the rest. */
+  issue: ["agent", "asks", "proof", "cause", "place", "occurrence", "group", "session", "errors", "releases", "common", "customers", "timeline"],
   log: ["message", "cause", "stack", "trace", "fields", "drawn"],
   /** `step`, `ran`, `source` and `facts` are beside the rest: the step you are on, what ran behind it, and where it is written. */
   entity: ["steps", "logs", "story", "step", "ran", "source", "facts"],

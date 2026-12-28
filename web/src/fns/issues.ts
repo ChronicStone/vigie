@@ -6,7 +6,7 @@ import { may, scoped } from "./auth.ts";
 
 const fps = z.array(z.string()).min(1).max(500);
 export const issueListFn = createServerFn().middleware([may("telemetry:read")]).validator(scoped({ view: z.enum(["open", "mine", "expected", "fixed"]).optional(), q: z.string().optional() })).handler(({ data, context }) => issueList(data, context.actor));
-export const issuePageFn = createServerFn().middleware([may("telemetry:read")]).validator(scoped({ fp: z.string() })).handler(({ data }) => issuePage(data));
+export const issuePageFn = createServerFn().middleware([may("telemetry:read")]).validator(scoped({ fp: z.string() })).handler(({ data, context }) => issuePage(data, context.actor));
 export const issueOccurrenceFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ env: z.string(), fp: z.string(), trace: z.string(), event: z.string() })).handler(({ data }) => issueOccurrence(data));
 /** Each of them, one after the other. */
 export const judgeIssueFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ fps, verdict: z.enum(["expected", "watch", "fixed", "undo"]), note: z.string().max(500).optional() })).handler(async ({ data: { fps, ...data }, context }) => { for (const fp of fps) await judgeIssue({ ...data, fp }, context.actor); });

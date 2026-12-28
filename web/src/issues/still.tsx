@@ -1,16 +1,16 @@
 import type { Shared } from "@server/api/snapshot-pages.ts";
 import { Block, Chart, Feed, Figures, Hole, ObjectHeader, Split, toCome, usePlan } from "../kit/index.ts";
 import { Cause, Common, Customers, Moments, type Of as IssueOf, Place } from "./blocks.tsx";
-import { figuresOf, stateOf } from "./facts.tsx";
+import { factsOf, stateOf } from "./facts.tsx";
 import { metaOf, TOLD, Told, toldOf } from "./occurrence.tsx";
 import { FIRST, planOf } from "./plan.ts";
 
 const ERRORS = { title: "Errors", kind: "bars", height: 170 } as const;
 /** The page of an issue as it was: what it says, without what can be done. Without its content it waits. */
 export function StillIssue({ content: { issue, occurrence } = {} }: { content?: Partial<Extract<Shared, { kind: "issue" }>["content"]> }) {
-  const figures = issue && figuresOf(issue);
+  const figures = issue && factsOf(issue);
   const state = issue && stateOf(issue);
-  const plan = usePlan("shared issue", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures) }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, { ...FIRST, told: TOLD, kind: "queue" as const });
+  const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures) }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, { ...FIRST, told: TOLD, kind: "queue" as const });
   const of: IssueOf = issue ? { issue } : { plan };
   const kind = issue?.kind ?? plan.kind;
   return (
