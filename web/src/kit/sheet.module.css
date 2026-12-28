@@ -52,6 +52,8 @@
 .head[data-opens] { position: relative; padding-right: var(--k-edge); }
 .head[data-opens] .link::after { content: ""; position: absolute; inset: 0; }
 .head[data-opens] > svg:last-child { flex: none; rotate: -90deg; color: var(--k-muted); }
+/* Alone and without a ground, the dots end where the content does. */
+.head > .actions > :global([data-square][data-kind="quiet"]):only-child { margin-right: calc(var(--k-edge) - var(--k-around) - (var(--k-control-in) - var(--k-lane)) / 2); }
 .head[data-opens] > .actions { margin-right: 4px; }
 .head[data-opens] > .actions > span:last-child { padding-right: 0; }
 @media (hover: hover) { .head[data-opens]:hover > svg:last-child { color: var(--k-lit); } }
@@ -235,7 +237,7 @@
   :is(.block, .parts)[data-span] { grid-column: 1 / -1; }
   .block[data-first] { order: -1; }
   /* What does not fit beside the name goes under it. */
-  .head:has(> .actions) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
+  .head:has(> .actions):not(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child)) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
   .head h2 { flex-shrink: 1; max-width: calc(100% - 28px); }
   .head:has(> .actions) { row-gap: 0; }
   .head:has(> .actions) > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }

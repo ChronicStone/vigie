@@ -18,6 +18,8 @@
 /* A number on the right and a word on the left would read as one: 32 px between them. */
 @media (min-width: 601px) { .cell[data-align="end"] + .cell:not([data-align="end"]) { padding-left: 20px; } }
 .cell > svg { display: inline-block; vertical-align: middle; }
+.cell > label { align-items: center; gap: 0; min-height: var(--k-lead); vertical-align: top; }
+.cell > label > :global([role="checkbox"]) { top: 0; }
 .cell[data-opens] { color: var(--k-blue-ink); }
 .cell[data-opens] > svg { rotate: -90deg; color: var(--k-muted); }
 .end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: var(--k-row-dense); color: var(--k-blue-ink); text-decoration: none; }
@@ -28,6 +30,11 @@
 @media (hover: hover) { .row:hover .end > span { opacity: 1; } }
 
 .head { position: sticky; top: 0; z-index: 2; height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); }
+/* A column that is itself a thing: its name, and in the red while it does not work. */
+/* What is chosen in it ends where the rows do. */
+.head > [data-align="end"] :global([data-kind="quiet"]) { padding-right: 0; }
+.head b { color: var(--k-lit); font-weight: inherit; }
+.head b[data-bad] { color: var(--k-bad-ink); }
 .head[hidden] { display: none; }
 .head[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .head[data-bare] .cell { text-overflow: clip; }

@@ -1,18 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createContext, use, useMemo, useState } from "react";
 import type { ChannelRow } from "@server/api/channels-page.ts";
 import { channelsPageFn, tellWithFn } from "../fns/settings.ts";
-import { Answer, Button, Card, Checkbox, Hidden, Hole, Nothing, Opens, CardPart, Cards, Rows, Select, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, Checkbox, columnsOf, Hidden, Hole, IconButton, type Kind, Noted, NothingYet, Pad, Select, Sheet, type Span, Table, usePlan, Week } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { count } from "../lib/say.ts";
 import { useFn } from "../lib/api.ts";
-import { Go } from "../lib/go.tsx";
+import { Go, useGo } from "../lib/go.tsx";
 import { useDo } from "../settings/again.tsx";
-import { ChannelDialog, kindOf, markOf, NewChannel } from "../settings/channel-dialog.tsx";
+import { ChannelDialog, iconOf, kindOf, NewChannel } from "../settings/channel-dialog.tsx";
 import { UNREADABLE } from "../settings/company.ts";
 import form from "../settings/form.module.css";
-import { startedRow, useStarted } from "../settings/started.tsx";
-import { CardToCome, ToCome, UNSAID } from "../settings/to-come.tsx";
+import { useStarted, type Started } from "../settings/started.tsx";
+import { BarNew } from "../shell/bar.tsx";
 
 export const Route = createFileRoute("/_app/settings/channels")({ component: ChannelsPage });
 
@@ -24,70 +23,104 @@ function ChannelsPage() {
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }
 
-/** A reason that fits on the row is said there. */
-const SHORT = 32;
-function stateOf({ kind, sent, refused, unreadable }: ChannelRow, canMail: boolean) {
-  if (unreadable) return { state: refused?.waiting ? `${UNREADABLE}, ${count(refused.waiting)} not sent` : UNREADABLE, tone: "bad" as const };
-  if (!refused) return { state: `${count(sent)} this week` };
-  const why = kind === "email" && !canMail ? "No mail server" : refused.error.length <= SHORT ? refused.error.replace(/\.$/, "") : "Refused";
-  return { state: refused.waiting ? `${why}, ${count(refused.waiting)} not sent` : why, tone: "bad" as const };
+/** Where a message goes. While it waits, only what it is. */
+type Way = { id: string; name: string; kind: Kind; side: string; fails?: boolean; week?: Parameters<typeof Week>[0]; open?: () => void };
+const sum = (days: readonly number[]) => days.reduce((all, n) => all + n, 0);
+
+/** A reason longer than this is read in its window. */
+const SHORT = 24;
+function weekOf({ kind, sent, days, refused, unreadable }: ChannelRow, canMail: boolean): Way["week"] {
+  const why = unreadable ? UNREADABLE : !refused ? "" : kind === "email" && !canMail ? "No mail server" : refused.error.length <= SHORT ? refused.error.replace(/\.$/, "") : "Refused";
+  if (!why) return { value: sent, says: "sent this week", days };
+  const said = why.replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase());
+  return refused?.waiting ? { value: refused.waiting, says: `not sent, ${said}`, days, missed: refused.days, bad: true } : { value: sent, says: `sent, ${said}`, days, bad: true };
+}
+const agentWay = ({ id, name, trouble, heard, days }: Started, go: ReturnType<typeof useGo>): Way => {
+  const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
+  return { id, name, kind: "agent", side: "Agent", fails: isBad, week: { value: sum(days), says: trouble ? `sessions, ${trouble.toLowerCase()}` : "sessions this week", days, bad: isBad }, open: () => go("/alerts/triggers/connect", { id }) };
+};
+/** Lines of four at most, each of them full. */
+function spans(many: number): Span[] {
+  const lines = Math.ceil(many / 4);
+  return Array.from({ length: lines }, (_, i) => Math.ceil((many - i) / lines)).flatMap((n) => Array.from({ length: n }, () => (12 / n) as Span));
 }
 
 function Page({ data }: { data: Channels | undefined }) {
   const { channels, alerts, canMail = false } = data ?? {};
   /** The id of the one that is open. "" is a new one: no channel has it. */
   const [open, setOpen] = useState<string | null>(null);
+  const go = useGo();
   // An agent that Vigie starts is told like any other channel. Its rules are in Triggers, not in the table below.
   const { started, isComing } = useStarted();
-  const plan = usePlan("channels", data && { channels: data.channels.length, alerts: data.alerts.length }, { channels: 1, alerts: 4 });
-  const more = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 }).n;
-  const bots = started ? started.map(startedRow) : more ? <ToCome n={more} side={40} state={64} /> : isComing && UNSAID;
+  const told = channels?.map((one): Way => ({ id: one.id, name: one.name, kind: iconOf(one), side: kindOf(one), fails: !works(one), week: weekOf(one, canMail), open: () => setOpen(one.id) }));
+  const agents = started?.map((one) => agentWay(one, go));
+  const shape = (ways: Way[]) => ways.map(({ id, name, kind, side }): Way => ({ id, name, kind, side }));
+  const plan = usePlan("channels", told && shape(told), [{ id: "", name: "", kind: "message", side: "" }]);
+  const planned = usePlan("agents that Vigie starts", agents && shape(agents), []);
+  const ways = [...(told ?? plan), ...(agents ?? (isComing ? planned : []))];
+  const wide = spans(ways.length);
   const channel = channels?.find(({ id }) => id === open);
   const add = () => setOpen("");
   return (
-    <Cards grows>
-      <CardPart title="Channels" act={<Button kind="act" onClick={add}>Add a channel</Button>}>
-        {!channels ? <CardToCome n={plan.channels + more} side={40} state={88} /> : channels.length + more ? <Card>{channels.map((one) => <Opens key={one.id} mark={markOf(one)} name={one.name} side={kindOf(one)} {...stateOf(one, canMail)} onOpen={() => setOpen(one.id)} />)}{bots}</Card> : <Nothing>Alerts go nowhere yet</Nothing>}
-      </CardPart>
-      {plan.channels > 0 && plan.alerts > 0 && <Tells channels={channels ?? Array.from({ length: plan.channels }, (_, i) => ({ name: `Channel ${i + 1}` }))} alerts={alerts} />}
+    <Sheet>
+      <BarNew onPress={add}>Add a channel</BarNew>
+      {ways.map(({ id, name, kind, side, fails: isBad, week, open: press }, i) => (
+        <Block key={id} span={wide[i]} kind={kind} tone={isBad ? "bad" : undefined} title={name || <Hole w={96} />} called={name || "Channel"} meta={side} actions={<IconButton kind="quiet" icon="more" label={`More about ${name}`} disabled={!press} onClick={press} />}><Week {...week} says={week?.says} /></Block>
+      ))}
+      {!ways.length && <Block kind="message" title="Channels"><NothingYet icon="message" action={<Button kind="primary" onClick={add}>Add a channel</Button>}>Alerts go nowhere yet</NothingYet></Block>}
+      {(told ?? plan).length > 0 && alerts?.length !== 0 && <WhoHears channels={channels ?? plan.map(({ name }) => ({ name }))} alerts={alerts} />}
       {open === "" && <NewChannel canMail={canMail} onClose={() => setOpen(null)} />}
       {channel && <ChannelDialog key={channel.id} channel={channel} canMail={canMail} onClose={() => setOpen(null)} />}
-    </Cards>
+    </Sheet>
   );
 }
 
 /** Side by side, the names of more than these no longer fit. */
 const MOST = 6;
+const [ACROSS, LAST] = [190, 222];
+type Alert = Channels["alerts"][number];
+type Told = Pick<ChannelRow, "name"> & Partial<ChannelRow>;
+/** What the cells below need and that changes: a column made again would take the place on the page from whoever ticks with the keyboard. */
+const Telling = createContext<{ channels: readonly Told[]; shown: string; show: (name: string) => void; save: Pick<ReturnType<typeof useDo<typeof tellWithFn>>, "run" | "working"> } | null>(null);
+const works = ({ refused, unreadable }: Told) => !refused && !unreadable;
+
+function AlertName({ alert: { id, name, inCode, tells } }: { alert: Alert }) {
+  const { channels } = use(Telling)!;
+  return <Noted side={inCode && "In code"} soon={!channels.some((one) => works(one) && tells.includes(one.name)) && "Nowhere"}><Go to={`/alerts/${encodeURIComponent(id)}`}>{name}</Go></Noted>;
+}
+function ChannelName({ name }: { name: string }) {
+  const channel = use(Telling)!.channels.find((one) => one.name === name);
+  return <b data-bad={channel && !works(channel) ? "" : undefined} title={name}>{name}</b>;
+}
+function WhichChannel() {
+  const { channels, shown, show } = use(Telling)!;
+  return <Select quiet label="Channel" hideLabel options={channels.map(({ name }) => ({ value: name, label: name }))} value={shown} onChange={show} />;
+}
+function Tells({ alert: { id, name, inCode, tells }, channel }: { alert: Alert; channel?: string }) {
+  const { shown, save } = use(Telling)!;
+  const told = channel ?? shown;
+  const on = tells.includes(told);
+  return <Checkbox on={on} fixed={inCode || save.working} onChange={(next) => save.run({ alert: id, channels: next ? [...tells, told] : tells.filter((one) => one !== told) })}><Hidden>{`${name} tells ${told}`}</Hidden></Checkbox>;
+}
+
+const column = columnsOf<Alert>();
+const first = column.accessor("name", { header: "Alert", enableSorting: false, meta: { width: "minmax(0, 1fr)" }, cell: ({ row }) => <AlertName alert={row.original} /> });
+const ONE = [first, column.display({ id: "channel", header: () => <WhichChannel />, meta: { width: "190px", phone: "134px", align: "end", waits: "figure" }, cell: ({ row }) => <Tells alert={row.original} /> })];
 
 /** Alerts down, channels across. On a phone, or with many channels, one channel at a time, chosen in its own head. */
-function Tells({ channels, alerts }: { channels: readonly { name: string }[]; alerts: Channels["alerts"] | undefined }) {
+function WhoHears({ channels, alerts }: { channels: readonly Told[]; alerts: Channels["alerts"] | undefined }) {
   const isNarrow = useNarrow();
-  const [picked, setPicked] = useState(channels[0]!.name);
+  const [picked, setPicked] = useState("");
   const save = useDo(tellWithFn);
   const isOne = channels.length > 1 && (isNarrow || channels.length > MOST);
-  const shown = isOne ? [channels.find(({ name }) => name === picked) ?? channels[0]!] : channels;
-  type Alert = Channels["alerts"][number];
-  const columns: Column<Alert>[] = [
-    { head: "Alert", width: "minmax(0, 1fr)", cell: ({ name, inCode }) => <span className={form.named}><b>{name}</b>{inCode && <span>In code</span>}</span> },
-    ...shown.map((channel): Column<Alert> => ({
-      head: channel.name,
-      title: !alerts ? <Hole w={64} /> : isOne ? <Select quiet label="Channel" hideLabel options={channels.map(({ name }) => ({ value: name, label: name }))} value={channel.name} onChange={setPicked} /> : undefined,
-      width: isOne ? "152px" : "116px",
-      slim: isOne ? "112px" : undefined,
-      mid: isOne ? "152px" : "minmax(64px, 116px)",
-      align: isOne ? undefined : "center",
-      cell: ({ id, name, inCode, tells }) => {
-        const on = tells.includes(channel.name);
-        return <Checkbox on={on} disabled={inCode || save.working} onChange={(next) => save.run({ alert: id, channels: next ? [...tells, channel.name] : tells.filter((one) => one !== channel.name) })}><Hidden>{`${name} tells ${channel.name}`}</Hidden></Checkbox>;
-      },
-      waits: <Hole w={15} as="figure" />,
-    })),
-  ];
+  const names = JSON.stringify(channels.map(({ name }) => name));
+  const columns = useMemo(() => isOne ? ONE : [first, ...(JSON.parse(names) as string[]).map((name, i, all) => column.display({ id: `tells ${name}`, header: () => <ChannelName name={name} />, meta: { width: `minmax(96px, ${i === all.length - 1 ? LAST : ACROSS}px)`, waits: "figure" }, cell: ({ row }) => <Tells alert={row.original} channel={name} /> }))], [isOne, names]);
+  const shown = channels.find(({ name }) => name === picked) ?? channels[0]!;
   return (
-    <CardPart title="Alerts" count={alerts ? alerts.length : <Hole w={16} />}>
-      <Rows label="Who hears what" size="check" columns={columns} rows={alerts} rowId={({ id }) => id} open={({ id }) => <Go to={`/alerts/${encodeURIComponent(id)}`} />} />
-      {save.wrong && <p className={form.refused} role="alert">{save.wrong}</p>}
+    <Block kind="bell" title="Alerts" meta={alerts?.length}>
+      <Telling value={{ channels, shown: shown.name, show: setPicked, save }}><Table label="Who hears what" fit bars columns={columns} rows={alerts} rowId={({ id }) => id} empty="No alert" /></Telling>
+      {save.wrong && <Pad><p className={form.refused} role="alert">{save.wrong}</p></Pad>}
       {save.again}
-    </CardPart>
+    </Block>
   );
 }

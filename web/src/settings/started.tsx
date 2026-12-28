@@ -13,7 +13,7 @@ export function useStarted() {
   return { isMine, started: isMine === false ? [] : data, isComing: isMine !== false && isPending };
 }
 
-type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
+export type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
 export const startedRow = ({ id, name, trouble, heard, days }: Started) => {
   const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
   return (
