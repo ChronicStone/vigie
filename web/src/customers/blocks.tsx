@@ -4,7 +4,7 @@ import { customerStoryFn } from "@web/fns/customers.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { useGo, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { Block, Button, type Columns, columnsOf, Feed, FeedItem, Ident, type Kind, Meter, Name, Named, Pairs, Read, Segmented, State, Table } from "../kit/index.ts";
+import { Block, Button, type Columns, columnsOf, Feed, FeedItem, Ident, type Kind, Meter, Name, Named, Pairs, Read, State, Table, Tabs } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import css from "./customers.module.css";
 import { type Lane, Lanes, type LaneToCome } from "./day.tsx";
@@ -52,7 +52,7 @@ export function StoryBlock({ of, id, wrong, only, most = PAGE, onOnly, onMore }:
   const columns = useMemo(() => didFor(narrow), [narrow]);
   const open = (row: string) => { const to = rows?.find((one) => one.id === row)?.to; if (to) go(to); };
   return (
-    <Block kind="logs" title="Story" actions={wrong && <Segmented label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} options={[{ value: "all", label: "All" }, { value: "trouble", label: "Trouble" }]} />} footer={story.data?.more && <Button onClick={() => onMore(most + PAGE)}>Show more</Button>}>
+    <Block kind="logs" title="Story" tabs={wrong && <Tabs label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} tabs={[{ value: "all", label: "Story" }, { value: "trouble", label: "Trouble" }]} />} footer={story.data?.more && <Button onClick={() => onMore(most + PAGE)}>Show more</Button>}>
       <Table label={only ? "Their trouble" : "Their story"} of={story} fit columns={columns} rows={rows} rowId={(row) => row.id} onOpen={open} empty={only ? "Nothing went wrong in this period" : "Nothing in this period"} />
     </Block>
   );
