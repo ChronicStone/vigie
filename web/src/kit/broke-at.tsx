@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Hole } from "./arrive.tsx";
+import { Hole, usePlan } from "./arrive.tsx";
 import { IconButton } from "./button.tsx";
 import css from "./broke-at.module.css";
 import { breaking, Code } from "./code.tsx";
@@ -13,6 +13,7 @@ const langOf = (file: string): Lang | "text" => (/\.[cm]?[jt]sx?$/.test(file) ? 
 /** Where the app's own code gave way: the file and its line, the source around it when it is known, and the other frames in place, those of libraries quieter. */
 export function BrokeAt({ frames, code, onCopy }: { /** The nearest first. Left out: they are on their way. */ frames?: readonly Frame[]; /** undefined: on its way. null: Vigie does not have it. */ code?: CodeAround | null; onCopy: () => void }) {
   const [isOpen, setOpen] = useState(false);
+  const plan = usePlan("broke at", frames && { others: frames.length > 1 }, { others: true });
   const broke = frames?.find(({ own }) => own);
   if (frames && !broke) return null;
   const others = (frames?.length ?? 1) - 1;
@@ -21,6 +22,7 @@ export function BrokeAt({ frames, code, onCopy }: { /** The nearest first. Left 
       <header>
         <h3>Broke at</h3>{broke ? <File of={broke} /> : <code><Hole w={260} /></code>}
         {others > 0 && <button type="button" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>{isOpen ? "Fewer frames" : `${others} more ${others === 1 ? "frame" : "frames"}`}</button>}
+        {!frames && plan.others && <button type="button" disabled aria-label="Frames"><Hole w={88} /></button>}
         <IconButton kind="quiet" icon="copy" label="Copy the stack" onClick={onCopy} />
       </header>
       {code !== null && <Code lang={langOf(broke?.file ?? "")} from={code?.from ?? (broke ? broke.line - 1 : undefined)} hit={code?.hit} waiting={code ? undefined : 3}>{code?.text}</Code>}

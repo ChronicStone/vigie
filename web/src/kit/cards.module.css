@@ -13,6 +13,8 @@
 /* A target as high as any control, around words on that same line. */
 .title > :is(button, a) { margin: calc((28px - var(--k-control)) / 2) -8px; padding: 0 8px; font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
 .title > :is(button, a) + :is(button, a) { margin-left: 8px; }
+/* It stands 8 px out of its line already: its finger room would make a phone go sideways. */
+.title > :is(button, a)::after { inset-inline: 0; }
 
 .card { container: card / inline-size; overflow: hidden; min-width: 0; border-radius: var(--k-radius-card); background: var(--k-card); }
 .value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-set); padding: 0 var(--k-pad); }

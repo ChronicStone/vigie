@@ -2,7 +2,7 @@
 .broke > header { --k-control: 28px; display: flex; align-items: center; gap: var(--k-beside); height: 44px; padding: 0 calc(var(--k-edge) - 8px) 0 var(--k-edge); font-size: var(--k-text-small); }
 .broke h3 { flex: none; margin: 0; color: var(--k-lit); font-size: inherit; font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 /* A long path loses its folders before the file. */
-.broke header code { display: flex; flex: 1; min-width: 0; }
+.broke header code { display: flex; flex: 1; align-items: center; min-width: 0; min-height: var(--k-lead); }
 .broke header code span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .broke header code b { flex: none; max-width: calc(100% - 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .broke code { color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
