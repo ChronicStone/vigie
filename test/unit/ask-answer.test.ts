@@ -18,6 +18,13 @@ describe("an answer", () => {
     expect(partsOf("", HERE)).toEqual([]);
   });
 
+  test("has its figures in rows, with a bar in a cell and a row that is still being written", () => {
+    const text = (said: string) => [{ kind: "text", text: said }];
+    expect(partsOf("| Route | p95 |\n|---|---:|\n| `GET /a` | 83 ms |\n| a \\| b | 2 |\n| GET /b", HERE)).toEqual([
+      { kind: "table", heads: ["Route", "p95"], rows: [[[{ kind: "code", text: "GET /a" }], text("83 ms")], [text("a | b"), text("2")], [text("GET /b"), []]] },
+    ]);
+  });
+
   test("links only to pages of this Vigie", () => {
     expect(pageOf("https://vigie.example/issues/12", HERE)).toBe("/issues/12");
     for (const address of ["https://evil.example/?q=secret", "//evil.example", "javascript:alert(1)", "/api/auth/sign-out", "/..//api/auth/sign-out"]) expect(pageOf(address, HERE)).toBeNull();

@@ -44,7 +44,7 @@ export { Case, OneLine, Line, Lines, TwoLines, type LineProps } from "./lines.ts
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";
 export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
-export { type Fact, Happened, Over, Scrolls, Section } from "./over.tsx";
+export { type Fact, Happened, Over, Scrolls, Section, SidePanel } from "./over.tsx";
 export { TimeSplit, type TimePart } from "./time-split.tsx";
 export { useMore } from "./more.ts";
 export { MenuEnd, Page } from "./page-head.ts";
@@ -63,7 +63,7 @@ export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx"
 export { AtRest, Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type BlockProps, type Span } from "./sheet.tsx";
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
-export { Answer, Empty, EmptyToCome, Failed, Idle, None, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked, type Why } from "./states.tsx";
+export { Answer, Empty, EmptyToCome, Failed, Idle, InTrouble, None, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked, type Why } from "./states.tsx";
 export { type Stage, Stages } from "./stages.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";

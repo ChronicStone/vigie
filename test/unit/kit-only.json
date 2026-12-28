@@ -2,13 +2,11 @@
  "row": {
   "access/connect.module.css": 1,
   "alerts/alerts.module.css": 1,
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 2,
   "status/status.module.css": 3
  },
  "hover": {
   "access/connect.module.css": 1,
-  "ask/panel.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 1
  },
@@ -17,7 +15,6 @@
   "shell/finder.module.css": 1
  },
  "focus": {
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
   "settings/form.module.css": 3,
   "shell/bar.module.css": 1,
@@ -36,7 +33,6 @@
  },
  "button": {
   "access/ask-form.module.css": 1,
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 5,
   "settings/form.module.css": 1,
   "shell/base.css": 1,
@@ -45,7 +41,6 @@
   "triggers/triggers.module.css": 1
  },
  "scroll": {
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 4,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
@@ -54,7 +49,6 @@
  },
  "mono": {
   "access/second-factor.module.css": 2,
-  "ask/panel.module.css": 2,
   "settings/comment.module.css": 1,
   "settings/form.module.css": 3,
   "settings/settings.module.css": 1,
@@ -71,19 +65,15 @@
  "title": {
   "access/ashore.module.css": 1,
   "access/door.module.css": 1,
-  "ask/panel.module.css": 2,
+  "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 2
  },
- "width": {
-  "shell/bar.module.css": 1
- },
- "moves": {
-  "ask/panel.module.css": 1
- },
+ "width": {},
+ "moves": {},
  "format": {
   "settings/project-people.tsx": 1,
   "settings/words.ts": 3
@@ -135,7 +125,6 @@
  },
  "raw": {
   "access/code-form.tsx": 1,
-  "ask/panel.tsx": 1,
   "boards/chosen.tsx": 1,
   "boards/did.tsx": 1,
   "boards/elsewhere.tsx": 1,

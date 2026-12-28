@@ -73,7 +73,7 @@ function Frame() {
   return (
     <BarSlots>
       {(setTools, alone) => (
-        <div className={css.shell} data-tight={alone || undefined} data-asking={asking || undefined}>
+        <div className={css.shell} data-tight={alone || undefined}>
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
           <div className={css.page}>

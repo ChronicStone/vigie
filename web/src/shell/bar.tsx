@@ -18,7 +18,7 @@ declare module "@tanstack/react-router" {
   }
 }
 const NONE: readonly Tool[] = [];
-/** Under this the bar keeps the search and the period, and the rest goes to its More menu. Its own room, not the window: Ask Vigie takes a part of it. */
+/** Under this the bar keeps the search and the period, and the rest goes to its More menu. Its own room, not the window: the menu has a part of it. */
 const SHORT = 950;
 /** On a phone some pages have no room for the name of the environment: then none says it, and the bar has one shape. */
 const PHONE = 600;

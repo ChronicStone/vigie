@@ -37,7 +37,7 @@
 .bar[data-folds] .wide { display: none; }
 .bar[data-folds] .narrow { display: flex; }
 
-/* Short: a small window, or Ask Vigie beside it. No room for tabs beside the name: they take the next line. */
+/* Short: a small window. No room for tabs beside the name: they take the next line. */
 .bar[data-short]:has(> .page:not(:empty)) { flex-wrap: wrap; row-gap: 0; height: auto; }
 .bar[data-short]:has(> .page:not(:empty)) > nav:first-of-type { display: flex; align-items: center; min-height: var(--k-bar); }
 .bar[data-short] > :is(.tabs, .page) { order: 9; flex: 0 0 100%; box-sizing: border-box; margin: 0; padding-bottom: 8px; }
@@ -48,8 +48,6 @@
   .bar[data-short] > .tabs { overflow-x: auto; scrollbar-width: none; }
   .tabs[data-more] { mask: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
 }
-/* The panel takes its side of the bar. On a small screen it lies over all of it. */
-@media (min-width: 1000px) { :global([data-asking]) .bar { padding-right: calc(var(--k-rail) + var(--k-between)); } }
 @media (max-width: 600px) {
   .bar { padding: 0 8px; }
   .menu { display: flex; margin-right: -4px; }

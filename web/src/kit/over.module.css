@@ -1,10 +1,14 @@
 /* A block over the list, where the blocks of the page end, with the room of the canvas around it. What is under it reads --k-over: how much of its end cannot be seen. */
 [data-kit]:has(.over) { --k-over: calc(var(--k-drawer) + var(--k-between)); }
 .over { --k-over: 0px; position: fixed; top: var(--k-bar); right: var(--k-between); bottom: var(--k-between); z-index: 8; display: flex; width: var(--k-drawer); border-radius: var(--k-radius-block); background: var(--k-canvas); box-shadow: 0 0 0 var(--k-between) var(--k-canvas); }
+/* One that stands beside any page is as wide as a rail, over what is read there, and no higher than what it says. */
+[data-kit]:has(.over[data-beside]):not(:has(.over:not([data-beside]))) { --k-over: calc(var(--k-rail) + var(--k-between)); }
+.over[data-beside] { z-index: 9; width: var(--k-rail); }
+.over[data-beside]:not([data-full]) { bottom: auto; max-height: calc(100dvh - var(--k-bar) - var(--k-between)); }
 .over[data-slides] { animation: over 200ms var(--k-ease); }
 @keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
 .over > section { flex: 1; }
-.inside { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.inside { container: read / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 /* A block the project adds is one more part of it, not a block in a block. */
 .inside > [data-piece="block"] { border-width: 1px 0 0; border-radius: 0; }
 .inside > :first-child { border-top: 0; }

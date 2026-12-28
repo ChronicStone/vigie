@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useWayBack } from "./back.ts";
 import { Hole } from "./arrive.tsx";
 import { IconButton } from "./button.tsx";
@@ -10,11 +10,14 @@ import css from "./over.module.css";
 import { Page } from "./page-head.ts";
 import { Block, type BlockProps } from "./sheet.tsx";
 
-/** What is under the header of a block that has a height of its own: it scrolls there, and begins at its top for each one that is read. */
-export function Scrolls({ of, children }: { /** Which one is read. */ of: string | null; children: ReactNode }) {
+/** What is under the header of a block that has a height of its own: it scrolls there, and begins at its top for each one that is read. `grows`: it is being written, and its end stays in view until the reader scrolls up. */
+export function Scrolls({ of, grows, children }: { /** Which one is read. */ of: string | null; grows?: unknown; children: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (place.current) place.current.scrollTop = 0; }, [of]);
-  return <div ref={place} className={css.inside}>{children}</div>;
+  const isAway = useRef(false);
+  const isWritten = grows !== undefined;
+  useEffect(() => { isAway.current = false; if (place.current) place.current.scrollTop = isWritten ? place.current.scrollHeight : 0; }, [of, isWritten]);
+  useEffect(() => { if (isWritten && !isAway.current && place.current) place.current.scrollTop = place.current.scrollHeight; }, [grows, isWritten]);
+  return <div ref={place} className={css.inside} onScroll={isWritten ? ({ currentTarget: at }) => { isAway.current = at.scrollHeight - at.scrollTop - at.clientHeight > 40; } : undefined}>{children}</div>;
 }
 
 /** What is read of a row, over its list. `title`: when it was, in mono. `main`: the one white button. The list keeps its width and is used as before. From the right, and over the page where the window has no room beside it, its button at the foot under a thumb. Inside, one column: <Happened>, <BrokeAt>, <Section>. `of`: which row, or null for none. Another one takes its place, and nothing slides. */
@@ -40,6 +43,18 @@ export function Over({ label, of, onClose, title, tag, tone, main, actions, chil
       </Page>
     </div>
   );
+}
+
+/** A panel that is used beside any page, whatever is read there: over its end, as wide as a rail, and over the page where the window has no room. It is as high as what it holds until it is `full`. Escape closes it. `foot`: what is typed or pressed in it, always in sight. */
+export function SidePanel({ open, onClose, kind, title, actions, foot, full, of, grows, children }: { open: boolean; onClose: () => void; title: string; foot: ReactNode; full: boolean; /** Another one begins at its end. */ of: string; grows: unknown; children: ReactNode } & Pick<BlockProps, "kind" | "actions">) {
+  const covers = useOverPage();
+  const parts = usePopups();
+  useWayBack(open && !covers);
+  // The page a link in it leads to would open behind it.
+  const leave = ({ target }: MouseEvent) => { if ((target as HTMLElement).closest("a")) onClose(); };
+  const block = open && <Page value={null}><Block list kind={kind} title={title} actions={<>{actions}<IconButton kind="quiet" icon="close" label="Close" onClick={onClose} /></>} footer={foot} ruled><Scrolls of={of} grows={grows}>{covers ? <div onClick={leave}>{children}</div> : children}</Scrolls></Block></Page>;
+  if (covers) return parts && <parts.Drawer label={title} open={open} onClose={onClose} closes>{block}</parts.Drawer>;
+  return block && <aside className={css.over} data-beside="" data-full={full || undefined} data-slides="" aria-label={title} onKeyDown={(event) => { if (event.key !== "Escape" || event.defaultPrevented) return; event.preventDefault(); onClose(); }}>{block}</aside>;
 }
 
 /** One thing to know of what happened: "Took", "31 s", and beside it what it is read against, "usually 1.2 s". */

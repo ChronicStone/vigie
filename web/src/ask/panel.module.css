@@ -1,45 +1,21 @@
-/* As wide as a rail, under the bar, so it covers that and nothing of the page. */
-.panel { position: fixed; inset: 0 0 0 auto; z-index: 15; display: flex; flex-direction: column; box-sizing: border-box; width: var(--k-rail); border-left: 1px solid var(--k-line); outline: 0; background: var(--k-ground); transition: translate var(--k-appear) var(--k-ease); }
-.panel:is([data-starting-style], [data-ending-style]) { translate: 100% 0; }
-.panel[data-closed]:not([data-ending-style]) { display: none; }
+/* What was asked stands on its own band. The answer is on the ground of the block. */
+.asked { margin: 0; padding: 12px var(--k-edge); border-block: 1px solid var(--k-line); background: var(--k-band); font-size: var(--k-text-body); line-height: var(--k-lead); overflow-wrap: anywhere; white-space: pre-wrap; }
+.asked, .answer :is(h4, b) { color: var(--k-lit); font-weight: var(--k-weight-name); }
+.asked:first-child { border-top: 0; }
 
-.head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); box-sizing: border-box; height: var(--k-bar); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); --c: var(--k-blue); }
-.title { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
-.space { flex: 1; }
+.answer { color: var(--k-text); display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.answer:empty { display: none; }
+.answer:has(> [data-piece="lines"]:last-child) { padding-bottom: 0; }
+.answer > :is(p, h4, ul:not([data-piece]), ol) { margin: 0; padding: 0 var(--k-edge); line-height: var(--k-lead); overflow-wrap: anywhere; text-wrap: pretty; }
+.answer > :is(p, h4, ul:not([data-piece]), ol):first-child { padding-top: 16px; }
+.answer h4 { font-size: var(--k-text-body); }
+.answer > :is(ul:not([data-piece]), ol) { display: grid; gap: 8px; padding-left: calc(var(--k-edge) + 16px); }
+.answer li::marker { color: var(--k-muted); }
+.answer a { color: var(--k-lit); text-decoration: underline; text-decoration-color: var(--k-unlit); text-underline-offset: 3px; }
+@media (hover: hover) { .answer a:hover { text-decoration-color: currentcolor; } }
+/* What it read is a list of the block, and goes to its edges. So do code and figures. */
+.answer > [data-piece="lines"] { border-bottom: 1px solid var(--k-line); }
+.wide { border-block: 1px solid var(--k-line); }
 
-.talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
-.starts > button { display: flex; align-items: center; box-sizing: border-box; width: 100%; height: var(--k-row-tall); padding: 0 var(--k-edge); border: 0; border-bottom: 1px solid var(--k-line); background: none; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
-.starts > button:hover { background: var(--k-hover); }
-.starts > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-
-/* What was asked stands on its own band. The answer is on the ground. */
-.turn { display: grid; justify-items: start; gap: 12px; padding: 16px var(--k-edge); color: var(--k-text); overflow-wrap: anywhere; }
-.turn[data-who="user"] { border-block: 1px solid var(--k-line); background: var(--k-head); color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.turn:empty { display: none; }
-.turn[data-who="user"]:first-child { border-top: 0; }
-.turn :is(p, ul, ol, h3) { margin: 0; line-height: var(--k-lead); text-wrap: pretty; }
-.turn h3 { color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); }
-.turn :is(ul, ol) { display: grid; gap: 8px; padding-left: 20px; }
-.turn li::marker { color: var(--k-muted); }
-.turn b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.turn code { font-family: var(--k-mono); font-size: var(--k-text-small); }
-.turn a { color: var(--k-lit); text-decoration: underline; text-decoration-color: var(--k-unlit); text-underline-offset: 3px; }
-.turn a:hover { text-decoration-color: currentcolor; }
-/* Code goes to both edges, as in a block. */
-.code { width: calc(100% + 2 * var(--k-edge)); margin-inline: calc(-1 * var(--k-edge)); border-block: 1px solid var(--k-line); }
-
-.read { display: flex; align-items: center; gap: var(--k-gap); max-width: 100%; margin-block: -4px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; }
-.read > :last-child { overflow: hidden; font-family: var(--k-mono); text-overflow: ellipsis; }
-.waits { margin: 0; padding: 0 var(--k-edge) 16px; color: var(--k-muted); animation: breathe 1.4s ease-in-out infinite alternate; }
-.wrong { margin: 0; padding: 0 var(--k-edge) 16px; color: var(--k-bad-ink); }
-@keyframes breathe { to { opacity: 0.45; } }
-
-.ask { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--k-gap); padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
-
-@media (max-width: 600px) {
-  .panel { z-index: 55; width: 100%; border-left: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .panel { transition: none; }
-  .waits { animation: none; }
-}
+.waits { margin: 0; padding: 16px var(--k-edge); line-height: var(--k-lead); }
+.ask { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--k-gap); }
