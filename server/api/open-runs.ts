@@ -4,6 +4,7 @@ import { appDb } from "../lib/appdb.ts";
 import { query, type Params } from "../lib/clickhouse.ts";
 import { heldBy, SILENT } from "../answers/blocked.ts";
 import { pendingFromApp } from "./app-runs.ts";
+import { type Older, olderOf } from "./older-tries.ts";
 import { dt, type Scope } from "./http.ts";
 import { keep } from "./keep.ts";
 import { standsIn } from "../state/stands.ts";
@@ -252,7 +253,7 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
     ),
     life ?? workerLife(scope),
   ]) : [new Set<string>(), [], new Map<string, Life>()];
-  const open = rows.filter(({ run }) => !over.has(run));
+  const open = await since(scope, rows.filter(({ run }) => !over.has(run)));
   if (!open.length) return behindSwitches(await fromApp(scope, which), await switchesAt(scope.env, scope.to));
   const depths = new Map<string, Depth>();
   for (const { kind: of, state, first, oldest, ...group } of groups) {
@@ -268,7 +269,25 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
     // A run that was asked for later only waits from then on, and one that nobody took again is held since it could have been.
     return { ...run, ...stands, heldBy: "", next, started: taken ? run.started : 0, worker: taken ? run.worker : "", since: stands.passed ? Math.max(run.started, next) : stands.state === "waiting" && (did === "recorded" || early) ? Math.max(run.since, next) : run.since };
   });
+  for (const [of, here] of Map.groupBy(runs.filter(({ state }) => state === "waiting"), (run) => run.kind)) {
+    const depth = depths.get(of)!;
+    depths.set(of, { ...depth, oldest: Math.min(depth.oldest, ...here.map((run) => run.since)) });
+  }
   return behindSwitches(corrected({ runs, depths }, scope), await switchesAt(scope.env, scope.to));
+}
+
+/** A run that is put off for longer than these days look back: its page says since when and how often, and so does each list. At most so many are looked up. */
+const MOST_OLDER = 200;
+async function since<Run extends Pick<Row, "id" | "since" | "tries" | "putOff">>({ env, to }: Scope, runs: Run[]): Promise<Run[]> {
+  // Its first try here is no later than its usual pause after these days begin: it may have others before.
+  const cut = runs.filter((run) => run.putOff && run.since - (to - LOOK_BACK) <= (2 * (to - run.since)) / run.putOff).slice(0, MOST_OLDER);
+  if (!cut.length) return runs;
+  const asked = cut.map(({ id, since: before }) => ({ id, before }));
+  const older: Map<string, Older> = await keep(`older ${env} ${JSON.stringify([limits(), asked])}`, KEPT, () => olderOf(env, asked));
+  return runs.map((run) => {
+    const before = older.get(run.id);
+    return before ? { ...run, since: before.began, tries: run.tries + before.tries, putOff: run.putOff + before.putOff } : run;
+  });
 }
 
 /**

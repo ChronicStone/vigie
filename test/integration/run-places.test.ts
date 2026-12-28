@@ -292,7 +292,11 @@ test("a run that is put off again and again says how often, since when and why",
     expect(again.putOff).toMatchObject({ why: "NOT_THERE_YET" });
     expect(new Set(again.logs.map(({ says }) => says))).toEqual(new Set(["Put off: NOT_THERE_YET", "X: Refused"]));
     // The list says the two apart too: what was too early is not one of the tries that it is allowed.
-    expect((await runList({ env, from: NOW - 100 * DAY * MINUTE, to: NOW, state: "waiting" })).rows).toMatchObject([{ id: "later", tries: 1 }]);
+    const { rows } = await runList({ env, from: NOW - 100 * DAY * MINUTE, to: NOW, state: "waiting" });
+    expect(rows).toMatchObject([{ id: "later", tries: 1, putOff: TIMES }]);
+    // Its page, the list and the queue say the same: since the first of them, long before the last days.
+    expect(rows[0]!.at).toBe(file.began);
+    expect((await queueBoard({ env, from: NOW - HOUR * MINUTE, to: NOW })).queues.find(({ id }) => id === rows[0]!.kind)?.oldest).toBe(NOW - file.began);
   });
 }, 60_000);
 
