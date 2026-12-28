@@ -44,7 +44,7 @@
 .block[data-list] > :is(.head, .bar) { padding-right: calc(var(--k-over, 0px) + var(--k-around)); }
 /* Its menu comes over the end of it, and what is there ends where every header does. A finger has no pointer to bring it: it keeps its place. */
 .block[data-more-in] > .head { position: relative; padding-right: var(--k-edge); }
-@media (hover: none) { .block[data-more-in] > .head { padding-right: 40px; } }
+@media (hover: none) { .block[data-more-in] > .head { padding-right: calc(var(--k-control-in) + 12px); } }
 /* What is wrong washes its header, and what is pressed on it is an edge alone. */
 .block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
 .head[hidden] { display: none; }
@@ -67,6 +67,10 @@
 :is(.head > .aside, .head > .actions, .top > .actions):has([data-wait]) { width: var(--last, auto); }
 /* Its title is only said: the legend stands in its place. */
 .head > svg + .aside { margin-left: 0; }
+/* It is all there is to say: what the drawing would have said there goes. */
+.none { color: var(--k-muted); font-size: var(--k-text-small); white-space: nowrap; }
+.head > .aside:has(> .none) { width: auto; }
+.aside:has(> .none) > :not(.none) { display: none; }
 .aside:empty, .block[data-more-in] > .head > .aside { padding: 0; }
 .actions { display: flex; flex: none; align-items: center; gap: var(--k-in); }
 /* Words at the end of a header stop where the content does: a fact, and a link to the page of it. */

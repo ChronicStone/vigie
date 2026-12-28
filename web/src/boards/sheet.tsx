@@ -5,6 +5,7 @@ import { draw, equally, fitTo, gapIn, HIGH, PHONE, type Rect, type Sheet, stacke
 import { ChartGroup, type Kind } from "../kit/index.ts";
 import css from "./board.module.css";
 import { kindOf } from "./kind.ts";
+import { Silent } from "../shell/silent.tsx";
 import { Asked, Still, TileToCome } from "./tile.tsx";
 
 export const at = ({ x, y }: { x: number; y: number }, more: CSSProperties = {}): CSSProperties => ({ transform: `translate(${x}px, ${y}px)`, ...more });
@@ -51,7 +52,7 @@ const NO_TAGS: ReadonlyMap<string, string> = new Map();
 export function Reading({ board, phone, tags = NO_TAGS }: { board: Board; /** The order on a phone. */ phone?: readonly string[]; /** One word on some of its charts. */ tags?: ReadonlyMap<string, string> }) {
   const plan = useMemo(() => planOf(board, phone), [board, phone]);
   const { tiles } = board;
-  return <Read plan={plan}>{(id, { w, h }) => tiles[id] && <Asked tile={tiles[id]} w={w} h={h} tag={tags.get(id)} />}</Read>;
+  return <Silent><Read plan={plan}>{(id, { w, h }) => tiles[id] && <Asked tile={tiles[id]} w={w} h={h} tag={tags.get(id)} />}</Read></Silent>;
 }
 
 /** Nothing is drawn yet, wherever this stands: its charts are in a group of their own, of no time. */

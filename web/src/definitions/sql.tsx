@@ -46,23 +46,23 @@ export function SqlPanel({ widget, span = 6, tools }: { widget: Widget; span?: S
   const chart = widget.type === "series" || widget.type === "bars" || widget.type === "lines" || widget.type === "sparkline";
   return (
     <Block span={span} kind="chart" title={widget.title} link={tools}>
-      <Answer of={asked} waiting={<ToCome title={widget.title} isChart={chart} />}>{(answer) => <Drawing widget={widget} {...answer} />}</Answer>
+      <Answer of={asked} waiting={<ToCome title={widget.title} isChart={chart} />}>{(answer) => <Drawing widget={widget} isChart={chart} {...answer} />}</Answer>
     </Block>
   );
 }
 
-function Drawing({ widget, rows, columns }: { widget: Widget; rows: Row[]; columns: string[] }) {
+function Drawing({ widget, isChart, rows, columns }: { widget: Widget; isChart: boolean; rows: Row[]; columns: string[] }) {
   const { from, to } = useScope();
   const go = useGo();
   const shades = useShades();
   const format = writer(widget);
   const { title } = widget;
-  if (!rows.length) return <None title={title}>None in this period</None>;
+  if (!rows.length) return <None title={title} isChart={isChart}>None in this period</None>;
   if (widget.type === "stat") return <><Kept title={title} as={{ is: "one" }} /><Figures label={title} figures={[{ id: "one", label: title, value: format(Number(Object.values(rows[0]!)[0] ?? 0)) }]} /></>;
   if (columns.includes("t") && !["table", "list", "events"].includes(widget.type)) {
     const counted = widget.type === "series" || widget.type === "bars";
     const drawn = seriesOf(rows, columns, [from, to], counted, shades);
-    if (!drawn?.series.length) return <None title={title}>None in this period</None>;
+    if (!drawn?.series.length) return <None title={title} isChart={isChart}>None in this period</None>;
     return <ChartGroup period={[from, to]} now={to}><Kept title={title} as={{ is: "chart", kind: counted ? "bars" : "line", names: drawn.series.map(({ label }) => label) }} /><Chart title={title} kind={counted ? "bars" : "line"} start={drawn.start} step={drawn.step} series={drawn.series} height={HIGH} format={format} /></ChartGroup>;
   }
   if (widget.type === "pie" || widget.type === "list") {

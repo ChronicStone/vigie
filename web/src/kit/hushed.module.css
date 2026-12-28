@@ -5,4 +5,5 @@ header > .hushed > * { pointer-events: auto; }
 [data-tone="bad"] > header > .hushed { --under: var(--k-bad-head); }
 /* The figures there follow the chart that is read under them: it comes over them only when the pointer is on the header. */
 [data-more-in]:is(:hover, :focus-within) > .hushed, [data-more-in]:hover > header:has(> [data-aside]:empty) > .hushed, [data-more-in] > header:hover > .hushed, [data-more-in]:focus-within > header > .hushed, .hushed:has([aria-expanded="true"]) { opacity: 1; }
-@media (hover: none) { .hushed { opacity: 1; } }
+/* Where it always shows it has its own room, and comes over nothing. */
+@media (hover: none) { .hushed { opacity: 1; } header > .hushed { padding-left: 0; } }

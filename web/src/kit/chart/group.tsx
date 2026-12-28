@@ -10,6 +10,8 @@ export const sayEvent = ({ label, says }: ChartEvent) => (says ? `${label} ${say
 
 interface Group {
   clock: Clock;
+  /** What was asked, whatever part of it is being read. */
+  period: Span;
   events: readonly ChartEvent[];
   now?: number;
   zoomed: boolean;
@@ -50,6 +52,7 @@ export function ChartGroup({ period, events = NONE, now, onZoom, children }: Cha
   const group = useMemo<Group>(
     () => ({
       clock, events, now,
+      period: [from, to],
       zoomed: span !== null,
       zoom: (next) => {
         setZoom(next && { span: next, length: to - from });

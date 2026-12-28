@@ -55,7 +55,7 @@ export function Ranked({ tile, rows, means = NONE, by = "Name", w, still = false
   const aside = useBlockAside();
   return (
     <div className={css.scroll}>
-      {isTop && aside && "ask" in tile && createPortal(countedIn(tile.ask), aside)}
+      {isTop && aside && "ask" in tile && createPortal(<span>{countedIn(tile.ask)}</span>, aside)}
       <Table label={tile.title || "Chart"} bare={isTop} pair={isPair} columns={columns} rows={rows} rowId={({ id }) => id}
         actions={!still && things.size > 0 ? ({ id }) => things.has(id) && <ThingMenu of={things.get(id)!} /> : undefined} empty="None in this period" />
     </div>

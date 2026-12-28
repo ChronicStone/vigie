@@ -114,7 +114,7 @@ export function layOut({ size, inset, frame, low, axes, names, room, whole, even
 }
 export type Layout = ReturnType<typeof layOut>;
 
-interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts" | "low"> {
+interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "framed" | "parts" | "low"> {
   format: (value: number) => string;
   id: string;
   kind: NonNullable<ChartProps["kind"]>;
@@ -177,7 +177,7 @@ function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { 
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low, leads, isMin }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], framed, frame, format, parts, peak, low, leads, isMin }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
@@ -219,6 +219,7 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
       {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
       {isPast && shown === null && ticks.length > 0 && <Furthest {...{ wrong, buckets, layout, format, isMin }} view={frame.view} />}
+      {framed && <path className={css.framed} d={`M${Math.max(crisp(left), Math.min(crisp(x(framed[0])), right - 8.5))} ${base}V${crisp(plotTop)}H${right - 0.5}V${base}`} />}
       {limit && (
         <>
           {limit.was !== undefined && <path className={css.limit} data-was="" d={`M${left} ${crisp(y(limit.was))}H${right}`} />}

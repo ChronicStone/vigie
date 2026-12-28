@@ -54,7 +54,7 @@ export { isForeign, sqlLines } from "./reading.ts";
 export { Segmented } from "./segmented.tsx";
 export { Select, type Option } from "./select.tsx";
 export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx";
-export { Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type BlockProps, type Span } from "./sheet.tsx";
+export { AtRest, Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type BlockProps, type Span } from "./sheet.tsx";
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
 export { Answer, Empty, EmptyToCome, Failed, Idle, None, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked, type Why } from "./states.tsx";

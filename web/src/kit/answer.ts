@@ -54,7 +54,7 @@ export interface Trouble { /** Nothing answers, whatever is asked: one place say
 export interface Wait { /** Over two seconds. */ isSlow?: boolean; trouble?: Trouble | null; /** The whole page waits, not one block of it. */ isPage?: boolean; /** Nothing will come: it is only what the page would be. */ rests?: boolean }
 export const Awaited = createContext<Wait>({});
 /** The page is of a thing that is there and did nothing in the period: its header says so, and since when. */
-export const Quiet = createContext<{ says: string; last?: string; onGo: () => void } | null>(null);
+export const Quiet = createContext<{ says: string; last?: string; onGo?: () => void } | null>(null);
 /** How a block is told that it has nothing to show: its header says so. null outside a block. */
 export const Tell = createContext<((trouble: Trouble | null) => void) | null>(null);
 

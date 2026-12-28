@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { markersFn } from "@web/fns/sending.ts";
 import { useFn } from "@web/lib/api.ts";
 import { useGo, useZoom } from "@web/lib/go.tsx";
-import { at as moment } from "@web/lib/say.ts";
+import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { aboutAsked } from "../../../server/lib/asked.ts";
 import { AGAINST, Answer, Asks, Block, Button, Cell, Crumbs, Empty, Hole, Parts, Past, Pick, Question, Segmented, Sheet, usePlan } from "../kit/index.ts";
@@ -13,7 +13,7 @@ import { Second } from "../question/second.tsx";
 import { useQuestion } from "../question/use.ts";
 import { BarName } from "../shell/bar.tsx";
 import { Nothing } from "../shell/nothing.tsx";
-import { ALL, useAsked } from "./asked.ts";
+import { ALL, noneOf, useAsked } from "./asked.ts";
 import { Lines, LinesWait, LineTable, type Look, useRead } from "./lines.tsx";
 import { Questions } from "./rail.tsx";
 import { AsMetric, InExplore, KeepMenu, type Keeps, ToBoard, ToBoardButton } from "./save.tsx";
@@ -40,9 +40,9 @@ export function Builder({ at, step, set }: Address) {
   const go = useGo();
   const height = TALL[useNarrow() ? 1 : 0];
   const isSlim = useSlim();
-  const { around, metrics, more, meet, ask, choice, gone, isKnown, answer, data, before } = useAsked(at);
+  const { around, metrics, more, meet, ask, choice, gone, isKnown, answer, data, before, isLooking } = useAsked(at);
   const zoom = useZoom();
-  /** What is drawn: the answer, or where it has nothing the week before. */
+  /** What is drawn: the answer, or where it has nothing the day or the week before. */
   const seen = before ?? data;
   const markers = useFn(markersFn, { env: scope.env, from: scope.from, to: scope.to }, { refetchInterval: false });
   const events = useMemo(() => markers.data?.map(({ at: when, title }) => ({ at: when, label: title })), [markers.data]);
@@ -55,8 +55,6 @@ export function Builder({ at, step, set }: Address) {
   const drawn = useMemo(() => seen && drawnOf(seen.lines, off), [seen, off]);
   const one = useRead(drawn);
   const hasMore = usePlan("more lines", data && Boolean(data.more), true);
-  const isDrawn = data !== undefined && data.problem === null;
-  const isSilent = isDrawn && seen!.lines.length === 0;
   if (metrics?.length === 0) return <><Way on="Builder" /><Nothing part="event" kind="chart" waiting={null} /></>;
 
   const against = at.vs && AGAINST[at.vs];
@@ -71,7 +69,13 @@ export function Builder({ at, step, set }: Address) {
   const names = data ? { name: data.name, onClose: close } : null;
   const isTable = look === "table" && !data?.problem;
   const head = data?.split?.label ?? "Metric";
-  const note = before && <Empty note={`Last one ${moment(before.last.from, "full")}`} action={<>{everything}<Button onClick={() => zoom([before.last.from, before.last.to])}>{`Go to ${moment(before.last.from, "full")}`}</Button></>}>{WHY["nothing matched"]}</Empty>;
+  const isNone = data?.lines.length === 0 && !data.problem;
+  /** Which nothing it is, when the last one was, and the way there. */
+  const none = isNone && !isLooking ? {
+    says: data.nothing === "silent" || data.nothing === "nothing matched" ? noneOf(data.asked.from) : WHY[data.nothing ?? "silent"],
+    last: before && `Last one ${say.at(before.last.at, "full")}`,
+    way: <>{everything}{before && <Button onClick={() => zoom([before.last.from, before.last.to])}>{`Go to ${say.at(before.last.at, "full")}`}</Button>}</>,
+  } : null;
   const lines = <LineTable scrolls={isTable} alone={isTable} asked={answer} of={seen} drawn={drawn} row={one.row} head={head} fields={data?.asked.by ?? NO_FIELD} change={against && data?.split ? `vs ${against.toLowerCase()}` : undefined} onToggle={(id) => toggle(id)} onOnly={choice?.by ? (value) => change(onlyOf({ ...choice, by: null }, [...choice.only.filter(({ field }) => field.id !== choice.by!.id), { field: choice.by!, value }])) : undefined} empty={null} />;
   return (
     <>
@@ -80,7 +84,7 @@ export function Builder({ at, step, set }: Address) {
         {!isKnown ? <AsksWait end={looks} />
           : read ? <Asks end={looks}><Pick label="Show" hint="Find" empty="None" value={question.show.label} groups={question.show.groups} chosen={new Set()} onChoose={question.show.onChange} onTyped={question.show.onTyped} /><Cell isFixed mono={read.only !== undefined} label="Only" value={read.only ?? "All"} /><Cell isFixed label="Split by" value={read.by ?? "None"} /><Cell isFixed label="Against" value={against ?? "None"} /></Asks>
           : <Question layout="line" {...question} against={vs} end={looks}>{choice && <Second layout="line" {...{ choice, metrics, more, around }} onChange={change} onMeet={meet} />}</Question>}
-        <Block list={isTable} fills={!isTable} kind={data?.about ?? "chart"} title={data?.title ?? gone ?? <Hole w={148} />} meta={data && ([data.split && `by ${data.split.label.toLowerCase()}`, data.per && EACH[data.per]].filter(Boolean).join(", ") || undefined)} actions={
+        <Block list={isTable} fills={!isTable} kind={data?.about ?? "chart"} title={data?.title ?? gone ?? <Hole w={148} />} meta={data && ([data.split && `by ${data.split.label.toLowerCase()}`, seen!.per && EACH[seen!.per], before && `${scope.custom ? "" : "last "}${say.length(before.long)}`].filter(Boolean).join(", ") || undefined)} actions={
           <>
             {against && data?.past && !isSlim && <Past>{data.split ? `All of them, ${against.toLowerCase()}` : against}</Past>}
             <Button onClick={() => go("/explore/sql", elsewhere(at))}>View SQL</Button>
@@ -90,14 +94,12 @@ export function Builder({ at, step, set }: Address) {
           </>
         }>
           {/* A table holds all there is of each: it takes the place of the chart, and has its own rows while it waits. */}
-          {isTable && !isSilent ? <>{note}{lines}</> : <Answer of={answer} waiting={<LinesWait period={[scope.from, scope.to]} now={!scope.custom} height={height} />}>
+          {isTable ? <>{none && <Empty note={none.last} action={none.way}>{none.says}</Empty>}{(!none || before) && lines}</> : <Answer of={isLooking ? { ...answer, data: undefined } : answer} waiting={<LinesWait period={[scope.from, scope.to]} now={!scope.custom} height={height} />}>
             {(said) => said.problem ? <Empty>{said.problem.says}</Empty>
-              : before ? <Lines of={before} look={look as Look} drawn={drawn!} read={one} period={before.period} now against={against} height={height} />
-              : said.lines.length === 0 ? <><Empty action={everything}>{WHY[said.nothing ?? "silent"]}</Empty><Lines of={said} drawn={[]} read={one} period={[scope.from, scope.to]} now={!scope.custom} height={height} /></>
-              : <Lines of={said} look={look as Look} drawn={drawn!} read={one} period={[scope.from, scope.to]} now={!scope.custom} events={events} against={against} height={height} />}
+              : <Lines of={before ?? said} look={look as Look} drawn={drawn!} read={one} period={before?.period ?? [scope.from, scope.to]} framed={before && [scope.from, scope.to]} now={(before?.period[1] ?? scope.to) === scope.to && !scope.custom} events={before ? undefined : events} against={against} height={height} />}
           </Answer>}
         </Block>
-        {!isSilent && !isTable && <Block list title={head} ruled footer={hasMore && at.top === undefined && (data ? <Button onClick={() => set({ top: ALL })}>Show more</Button> : <Hole w={92} as="control" />)}>{note}{lines}</Block>}
+        {!isTable && !data?.problem && <Block list title={none?.says ?? head} meta={none?.last} actions={none?.way} ruled={!none} footer={!none && hasMore && at.top === undefined && (data ? <Button onClick={() => set({ top: ALL })}>Show more</Button> : <Hole w={92} as="control" />)}>{(!none || before) && lines}</Block>}
       </Parts></Sheet>
       <Questions isWide onAsk={step} />
       {names && keeping === "board" && <ToBoard {...names} at={kept} question={{ ask: data!.ask }} />}

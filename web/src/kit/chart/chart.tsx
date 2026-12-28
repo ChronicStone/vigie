@@ -69,6 +69,8 @@ export interface ChartProps {
   limit?: { value: number; label: string; was?: number; passed?: boolean; onMove?: (value: number) => void; round?: (value: number) => number };
   /** When it was wrong: the curve is red there. With a limit only what is past it is, and the two furthest are said. */
   wrong?: readonly Span[];
+  /** The period that was asked, where the chart is of a longer one: a frame stands around it. */
+  framed?: Span;
   /** The least height of the plot. It grows with its container, and a legend that has no room in the header takes its lines from it: how many there are is known only with the answer. */
   height?: number;
   /** count, in a few pixels: the highest touches the top with its words beside it, its parts are blocks on the ground, and dots stand only where there is more than usual. */
@@ -119,9 +121,9 @@ export function Chart(props: ChartProps | ChartToCome) {
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
   // The thing did nothing in the period: its axis stands with its hours and its zero, and no dots say that more comes.
   const isComing = use(Quiet) === null && waiting;
-  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, inset = false, limit, wrong, tens = false, parts = false, every = 0, lead, onOpen } = props;
+  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, inset = false, limit, wrong, framed, tens = false, parts = false, every = 0, lead, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
-  const { clock, events, now, zoomed, zoom } = useChartGroup();
+  const { clock, period: [asked, until], events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
   const aside = useBlockAside();
   const adds = kind === "count" || kind === "bars";
@@ -156,15 +158,16 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
 
   // Several lines over each other need more of it, a bare one under a figure less.
   const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 && !lead ? ROOM.line : ROOM[kind];
-  const length = every || bucketSize(step, (frame.to[1] - frame.to[0]) * Math.max(room / Math.max(80, size?.width ?? 600), lead ? 1 / FOLLOWED : 0));
-  const isCut = start < frame.to[0];
+  const length = every || bucketSize(step, (frame.to[1] - frame.to[0]) * Math.max(room / Math.max(80, size?.width ?? 600), lead && !framed ? 1 / FOLLOWED : 0));
+  const isCut = start < asked;
+  const over = Math.min(now ?? Infinity, until);
   const buckets = useMemo(() => {
-    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, now, isCut), start, step, length, combine);
+    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, over, isCut), start, step, length, combine);
     levelled(all, series, start, step);
     if (combine === "sum" && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
     // A line through a sum that misses some of its points would fall at the edge. A bar says it is incomplete instead.
     return combine === "sum" && !adds ? { ...all, values: all.values.map((values) => values.map((value, i) => (all.partial[i] ? null : value))) } : all;
-  }, [series, start, step, length, combine, adds, now, isCut]);
+  }, [series, start, step, length, combine, adds, now, over, isCut]);
   const past = useMemo(() => (before ? bucketize([before.values], start, step, length, combine) : null), [before, start, step, length, combine]);
 
   const shown = alone === null ? null : series.findIndex((one) => one.id === alone);
@@ -403,7 +406,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={isLed ? "" : undefined} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, isMin: combine === "min", frame, format, parts, peak, low, leads: isLed }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, framed, isMin: combine === "min", frame, format, parts, peak, low, leads: isLed }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />

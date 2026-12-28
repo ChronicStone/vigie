@@ -4,6 +4,7 @@ import { useSetScope, type RootSearch } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { BarTools, PageName } from "@web/shell/bar.tsx";
 import { CopyToEdit } from "../boards/elsewhere.tsx";
+import { Silent } from "@web/shell/silent.tsx";
 import { OneShade } from "../question/inks.tsx";
 import { Sheet } from "../kit/index.ts";
 import { useFilled, useLayouts, type Subject } from "@web/lib/definitions.ts";
@@ -28,9 +29,9 @@ export function CodeDashboard({ id, waiting }: { id: string; /** Stands while it
     <>
       <PageName>{own.title ?? spoken(id)}</PageName>
       <BarTools><CopyToEdit to={toOf({ is: "dashboard", id }).to} /></BarTools>
-      <OneShade key={id}><Sheet>
+      <OneShade key={id}><Silent><Sheet>
         {pieces.filter((piece): piece is Exclude<Piece, { is: "built" }> => piece.is !== "built").map((piece, i) => <Own key={i} piece={piece} of={of} values={filled.data ?? (filled.isError ? {} : undefined)} />)}
-      </Sheet></OneShade>
+      </Sheet></Silent></OneShade>
     </>
   );
 }

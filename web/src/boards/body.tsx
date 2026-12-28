@@ -3,7 +3,7 @@ import type { Drawing, Drawn, Line, Meaning } from "@server/boards/draw.ts";
 import type { Tile } from "../../../server/boards/board.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { SqlRows } from "../shell/sql-rows.tsx";
-import { AGAINST, Chart, Empty, EmptyToCome, Heat, keepTime, lastTime } from "../kit/index.ts";
+import { AGAINST, AtRest, Chart, Empty, Heat, keepTime, lastTime } from "../kit/index.ts";
 import { useChartGroup } from "../kit/chart/group.tsx";
 import { saidOf } from "../question/drawn.tsx";
 import { NOTHING, tickerOf, TONES, wholeOf, writerOf } from "../question/figures.ts";
@@ -31,8 +31,6 @@ type Room = { /** How wide it is. */ w: number; /** Without its figures in the h
 /** What one chart draws, whatever asked for it. It fills the height it is given. */
 export function Body({ tile, drawn: { drawing, means: all, by }, w, quiet = false, still = false }: Room & { tile: Tile; drawn: Drawn; /** A copy: nothing in it leads elsewhere. */ still?: boolean }) {
   const means = saidOf(tile.title, all);
-  const isNothing = drawing.is === "nothing" || drawing.is === "wrong";
-  useEffect(() => { if (isNothing || lastTime<string[]>(linesOf(tile))?.length === 0) keepTime(linesOf(tile), isNothing ? [] : [""]); }, [tile, isNothing]);
   switch (drawing.is) {
     case "lines": return <Lines {...{ tile, drawing, means, quiet }} />;
     case "list": return <Ranked {...{ tile, rows: drawing.rows, means, by, w, still }} />;
@@ -40,14 +38,14 @@ export function Body({ tile, drawn: { drawing, means: all, by }, w, quiet = fals
     case "rows": return <Found {...{ tile, drawing, still }} />;
     case "number": return null;
     case "wrong": return <Empty>{drawing.says}</Empty>;
-    default: return <Empty>{NOTHING[drawing.because]}</Empty>;
+    default: return <AtRest says={NOTHING[drawing.because]}><BodyToCome {...{ tile, w, quiet }} /></AtRest>;
   }
 }
 
-/** Its wait: the same drawing without what it says. The lines it had the last time are known by its id, and none is a chart that had nothing. */
+/** Its wait: the same drawing without what it says. The lines it had the last time are known by its id. With nothing in the period it stays so, at rest. */
 export function BodyToCome({ tile, w, quiet }: Room & { tile: Tile }) {
-  const lines = lastTime<string[]>(linesOf(tile)) ?? [""];
-  if (lines.length === 0) return <EmptyToCome />;
+  const last = lastTime<string[]>(linesOf(tile));
+  const lines = last?.length ? last : [""];
   if (tile.as === "top" || tile.as === "table") return <Ranked tile={tile} w={w} />;
   if (tile.as === "spread") return <Heat waiting title={tile.title} quiet={quiet} />;
   return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((label, i) => ({ id: String(i), label, tone: TONES[i % TONES.length]! }))} /></div>;

@@ -15,6 +15,7 @@ import { ask, askKey, thingAt, useAnswers, useFilled, useForget, useLayouts, use
 import { measureName, spoken, type Piece } from "./order.ts";
 import { NOTHING } from "../question/figures.ts";
 import { useShades } from "../question/inks.tsx";
+import { useTells } from "@web/shell/silent.tsx";
 import { useColumns } from "../shell/sql-rows.tsx";
 import css from "./definitions.module.css";
 import { Frame } from "./frame.tsx";
@@ -132,10 +133,14 @@ const titleOf = (signals: Readonly<Record<string, { title?: string }>>, { ask: a
   return "measure" in asked && asked.measure !== "count" ? `${source}, ${measureName(asked).toLowerCase()}` : source;
 };
 
+/** A count of none is nothing too. An answer that failed is not. */
+const has = (answer: Told) => (answer.state === "measured" ? answer.data.shape !== "one" || Boolean(answer.data.value) : answer.state === "failed");
+
 /** Numbers that follow each other, in ruled cells. */
 export function Numbers({ piece, subject }: { piece: Of<"figures">; subject: Subject }) {
   const { layouts } = useLayouts();
   const asked = useAsked(piece.items.map(({ at: place, block }) => ({ at: place, asks: block.ask })), subject);
+  useTells(asked.every(({ data }) => data) ? asked.some(({ data }) => has(data!)) : undefined);
   const sources = new Set(piece.items.map(({ block }) => ("from" in block.ask ? block.ask.from : "")));
   const [only] = sources.size === 1 ? sources : [];
   const figures = piece.items.map(({ block }, i): Figure | FigureToCome => {
@@ -211,13 +216,14 @@ export function FlowBlock({ id, span }: { id: string; span: 3 | 4 | 6 | 12 }) {
 
 function Asked({ at: place, asks, subject, span, title, panel }: { at: readonly (string | number)[]; asks: unknown; subject: Subject; span: 3 | 4 | 6 | 12; title: string; panel?: PanelJson }) {
   const [asked] = useAsked([{ at: place, asks }], subject);
+  useTells(asked!.data && has(asked!.data));
   const trend = panel && "over" in panel.ask;
   return (
     <Block span={span} kind={kindOf(panel)} title={title} meta={panel?.note}>
       <Answer of={asked!} waiting={<ToCome title={title} isChart={Boolean(trend)} />}>
         {(answer) => {
-          if (answer.state === "failed") return <None title={title}>{answer.problem.says}</None>;
-          if (answer.state === "no data") return <None title={title}>{NOTHING[answer.because]}</None>;
+          if (answer.state === "failed") return <Empty>{answer.problem.says}</Empty>;
+          if (answer.state === "no data") return <None title={title} isChart={Boolean(trend)}>{NOTHING[answer.because]}</None>;
           return <Drawn data={answer.data} told={answer} title={title} as={panel?.as} />;
         }}
       </Answer>

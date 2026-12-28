@@ -22,7 +22,7 @@ type Read = ReturnType<typeof useRead>;
 export type Look = "steps" | "bars";
 
 /** The lines, in steps: each one says a length of time, not a moment. In bars: what adds up stands one over the other, and of what does not, only the one that is read. */
-export function Lines({ of: { title, means, start, step, past, per }, look = "steps", drawn, read: { lead, row }, period, now, events, against, height }: { of: Plotted; drawn: readonly Drawn[]; read: Read; look?: Look; period: readonly [number, number]; /** It ends at this moment. */ now: boolean; events?: readonly ChartEvent[]; /** "Yesterday" */ against?: string; height: number }) {
+export function Lines({ of: { title, means, start, step, past, per }, look = "steps", drawn, read: { lead, row }, period, framed, now, events, against, height }: { of: Plotted; drawn: readonly Drawn[]; read: Read; look?: Look; period: readonly [number, number]; /** The one that was asked and has nothing: `period` is then a longer one. */ framed?: readonly [number, number]; /** It ends at this moment. */ now: boolean; events?: readonly ChartEvent[]; /** "Yesterday" */ against?: string; height: number }) {
   const zoom = useZoom();
   const shown = drawn.filter(({ off }) => !off);
   const isStack = look === "bars" && per != null;
@@ -31,7 +31,7 @@ export function Lines({ of: { title, means, start, step, past, per }, look = "st
   const highest = Math.max(0, ...[...series.map(({ values }) => values), past ?? []].flatMap((values) => values.map((value) => value ?? 0)));
   return (
     <ChartGroup period={period} events={events} now={now ? period[1] : undefined} onZoom={zoom}>
-      <Chart title={title} kind={look} parts={isStack} combine="mean" quiet lead={look === "steps" || (isStack && row.selected !== null) ? lead : undefined} tens={look === "steps" && needTens(means, drawn)} height={height} start={start} step={step} series={series} before={past && against ? { name: against, values: past } : undefined} format={writerOf(means)} formatTick={tickerOf(means)} max={wholeOf(means, highest)} />
+      <Chart title={title} kind={look} parts={isStack} combine="mean" quiet framed={framed} inset={framed !== undefined} lead={look === "steps" || (isStack && row.selected !== null) ? lead : undefined} tens={look === "steps" && needTens(means, drawn)} height={height} start={start} step={step} series={series} before={past && against ? { name: against, values: past } : undefined} format={writerOf(means)} formatTick={tickerOf(means)} max={wholeOf(means, highest)} />
     </ChartGroup>
   );
 }

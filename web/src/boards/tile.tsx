@@ -9,6 +9,7 @@ import { Figure, useDrawn } from "../question/drawn.tsx";
 import css from "./board.module.css";
 import { Body, BodyToCome } from "./body.tsx";
 import { kindOf } from "./kind.ts";
+import { useTells } from "../shell/silent.tsx";
 
 /** The same question in Explore. Its period is the one of the page. */
 export function exploreOf(tile: Tile): { to: string; search: Record<string, unknown> } | null {
@@ -33,6 +34,8 @@ export function lookIn({ as }: Pick<Tile, "as">, w: number, h: number): Look {
 
 /** Red over its name only when the one line it is about has gone up. A part that fails is red in the chart. */
 const inTrouble = ({ drawing }: Drawn) => (drawing.is === "lines" && drawing.lines.length === 1 && drawing.lines[0]!.bad) || (drawing.is === "list" && Boolean(drawing.rows[0]?.bad));
+/** A count of none is nothing too. */
+const isNothing = ({ drawing }: Drawn) => drawing.is === "nothing" || (drawing.is === "number" && !drawing.value) || (drawing.is === "lines" && drawing.lines.every(({ values }) => !values.some(Boolean)));
 /** The room of a figure for a long name. */
 const ROOMY = 190;
 
@@ -43,6 +46,7 @@ export const Asked = memo(function Asked({ tile, w, h, tag, agent, editing = fal
   const seen: Tile = as === tile.as ? tile : { ...tile, as };
   const asked = useDrawn(seen);
   const { data, error } = asked;
+  useTells("ask" in tile && /^(metric|gauge):/.test(tile.ask.from) ? null : data && !isNothing(data));
   const to = editing ? null : exploreOf(tile);
   const name = tile.title || "Chart";
   const more = editing ? undefined : <DeedMenu of={name} to={deedsFor(tile)} />;
