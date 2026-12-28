@@ -491,7 +491,7 @@ const Empty = ({ w }: { w?: number }) => <span data-wait=""><Hole w={w || 36} />
 
 const ROWS = 24;
 
-/** The same figures for a screen reader, in at most 24 lines. It follows a zoom once the zoom has landed. */
+/** The same figures for a screen reader, in at most 24 lines. One series is read as a text, where a table would be 75 parts of a page that has five charts. It follows a zoom once the zoom has landed. */
 function Table({ title, series, before, start, step, combine, format, span }: Pick<ChartProps, "title" | "series" | "before" | "start" | "step"> & { combine: Combine; format: (value: number) => string; span: Span }) {
   return useMemo(() => {
     const size = bucketSize(step, (span[1] - span[0]) / ROWS);
@@ -499,16 +499,20 @@ function Table({ title, series, before, start, step, combine, format, span }: Pi
     const buckets = bucketize(lists, start, step, size, combine);
     levelled(buckets, series, start, step);
     const [first, last] = touching(buckets, span);
+    const rows = Array.from({ length: Math.max(0, last - first + 1) }, (_, row) => first + row);
+    const when = (i: number) => moment(buckets.origin + i * size, size, span, true);
+    const said = (value: number | null | undefined, i: number) => (value == null ? "No data" : `${format(value)}${combine === "sum" && buckets.partial[i] ? ", incomplete" : ""}`);
+    if (lists.length === 1) return <Hidden>{`${title}. ${rows.map((i) => `${when(i)}: ${said(buckets.values[0]![i], i)}.`).join(" ")}`}</Hidden>;
     return (
       <Hidden>
         <table>
           <caption>{title}</caption>
           <thead><tr><th scope="col">Time</th>{series.map((one) => <th key={one.id} scope="col">{one.label}</th>)}{before && <th scope="col">{before.name}</th>}</tr></thead>
           <tbody>
-            {Array.from({ length: Math.max(0, last - first + 1) }, (_, row) => first + row).map((i) => (
+            {rows.map((i) => (
               <tr key={i}>
-                <th scope="row">{moment(buckets.origin + i * size, size, span, true)}</th>
-                {buckets.values.map((values, column) => <td key={column}>{values[i] == null ? "No data" : `${format(values[i])}${combine === "sum" && buckets.partial[i] ? ", incomplete" : ""}`}</td>)}
+                <th scope="row">{when(i)}</th>
+                {buckets.values.map((values, column) => <td key={column}>{said(values[i], i)}</td>)}
               </tr>
             ))}
           </tbody>
