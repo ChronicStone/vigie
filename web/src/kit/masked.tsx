@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
+import { Read } from "./ident.tsx";
 import css from "./masked.module.css";
 
 /** One line as it was written, and as it is kept. */
@@ -26,8 +27,9 @@ export function Masked({ label, lines, bare }: { label: string; /** Undefined wh
       {lines?.map((line) => {
         const { id, field, before, after } = line;
         const { from, end } = differs(line);
-        // The chip says what the brackets say.
-        return <li key={id} data-comes=""><code>{field && `${field} `}{after.slice(0, from)}<mark>{after.slice(from, after.length - end).replace(/^\[(.*)\]$/, "$1")}</mark>{after.slice(after.length - end)}</code><s>{before.slice(from, before.length - end)}</s></li>;
+        // The chip says what the brackets say. The line is read whole: a route keeps its inks around what is hidden.
+        const chip = after.slice(from, after.length - end).replace(/^\[(.*)\]$/, "$1");
+        return <li key={id} data-comes=""><code>{field && <><Read>{field}</Read> </>}<Read marks={[[from, from + chip.length]]}>{after.slice(0, from) + chip + after.slice(after.length - end)}</Read></code><s>{before.slice(from, before.length - end)}</s></li>;
       })}
     </ul>
   );
