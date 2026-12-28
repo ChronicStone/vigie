@@ -75,13 +75,14 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
 }
 
 /** How many buttons there are: a wait has as many. */
-const actsOn = ({ blocker, stopped, waiting }: QueueFile["queue"], canAct: boolean) => (blocker?.run ? 1 + Number(canAct) : Number(canAct && Boolean(blocker || stopped) && waiting > 0));
+const actsOn = ({ blocker, stopped, waiting }: QueueFile["queue"], canAct: boolean) => (blocker?.run ? 1 + Number(canAct) : Number(blocker?.kind === "provider") + Number(canAct && Boolean(blocker || stopped) && waiting > 0));
 /** What solves it is white, and stands last. */
 function Acts({ file: { queue } }: { file: QueueFile }) {
   const canAct = useCanAct();
   const { id, blocker, waiting } = queue;
   if (blocker?.run) return <>{opens({ is: "run", id: blocker.run }, "Open run")}<RunButton id={blocker.run} about={id} verb="requeue" on={{ job: id, stands: "held" }} kind="primary">Hand over</RunButton></>;
-  return actsOn(queue, canAct) ? <ManyButtons main="first" verbs={["run-now"]} count={waiting} which={{ filter: { state: "waiting", kind: id } }} /> : null;
+  const provider = blocker?.kind === "provider" ? whoIs(blocker) : undefined;
+  return <>{provider && opens(provider, "Open provider")}{canAct && (blocker || queue.stopped) && waiting > 0 && <ManyButtons main="first" verbs={["run-now"]} count={waiting} which={{ filter: { state: "waiting", kind: id } }} />}</>;
 }
 
 type Fact = LineProps & { to?: Subject; id: string; /** In the menu, where there is no room beside the first two. */ says: string; icon: "run" | "issue" | "alert" | "clock" };
@@ -123,4 +124,4 @@ function seriesOf({ queue, again, start, step, now }: QueueFile): ChartSeries[] 
   ];
 }
 /** Once nothing goes through, since when is what one looks for. */
-const eventsOf = ({ queue }: QueueFile, end: number): ChartEvent[] => (isStuck(queue) && queue.lastFinished && queue.lastFinished < end - 10 * MINUTE ? [{ at: queue.lastFinished, label: `Last finished ${say.at(queue.lastFinished, "full")}` }] : []);
+const eventsOf = ({ queue }: QueueFile, end: number): ChartEvent[] => (isStuck(queue) && queue.lastFinished && queue.lastFinished < end - 10 * MINUTE ? [{ at: queue.lastFinished, label: "Last finished", says: say.at(queue.lastFinished, "full") }] : []);
