@@ -49,9 +49,9 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
   // Asking again changes neither: it is not there, or not for this person.
   const isNo = phase === "failed" && [403, 404].includes(statusOf(error));
   const isMissing = (phase === "unreachable" || phase === "failed") && !isNo;
-  const isNothing = useMissing(isMissing, of.refetch);
+  const isNothing = useMissing(!has && !of.isFetching && error === null ? undefined : isMissing, of.refetch);
   const says = saidOf(error);
-  const isAway = isNothing || error === null || error instanceof TypeError || statusOf(error) === 503;
+  const isAway = isNothing || error === null || error instanceof TypeError || statusOf(error) === 503 || isPageOfAnother(error);
   const trouble = useMemo<Trouble | null>(() => (isMissing ? { away: isAway, says, working: asks, retry: askAll } : null), [isMissing, isAway, says, asks]);
   // Outside a block there is no header to say it in: it is said over what waits.
   const above = use(Tell);
@@ -87,6 +87,9 @@ export const Room = ({ label, most }: { /** The one of the table. */ label: stri
 export const statusOf = (error: unknown) => Number((error instanceof Error ? error.message : "").match(/^(\d{3})\|/)?.[1] ?? 500);
 /** What the server wrote for a person comes with its status in front. Anything else is a machine talking to another. One sentence alone has no full stop, two have. */
 export const saidOf = (error: unknown) => (error instanceof Error ? /^\d{3}\|(.+)/s.exec(error.message)?.[1]!.replace(/^([^.]+)\.$/s, "$1") : undefined);
+
+/** What stands in front of Vigie answered in its place, with a page of its own: a 502. */
+const isPageOfAnother = (error: unknown) => error instanceof Error && /^\s*</.test(error.message);
 
 /** The first sentence is the title, which is one line. What follows is read under it. */
 const halvesOf = (words = ""): readonly [string?, string?] => { const at = words.indexOf(". "); return at < 0 ? [words || undefined] : [words.slice(0, at), words.slice(at + 2).replace(/^([^.]+)\.$/s, "$1")]; };

@@ -66,16 +66,24 @@ export const askAll = () => { for (const ask of new Set(asked.values())) ask?.()
 /** A page where nothing at all came: it is one fact, and not one for each block. */
 const isNothing = () => asked.size > 1 && [...asked.values()].every((ask) => ask !== null);
 let nothing = false;
+/** One of them at least did not come. */
+let isShort = false;
 function put(id: string, ask: (() => unknown) | null | undefined) {
   if (ask === undefined) asked.delete(id);
   else asked.set(id, ask);
-  if (nothing === (nothing = isNothing())) return;
+  const was = [nothing, isShort];
+  nothing = isNothing();
+  isShort = [...asked.values()].some((ask) => ask !== null);
+  if (was[0] === nothing && was[1] === isShort) return;
   for (const read of waits) read();
 }
-/** Tells whether this one came, and says whether nothing did. */
-export function useMissing(isMissing: boolean, ask: () => unknown): boolean {
+const onWaits = (read: () => void) => { waits.add(read); return () => void waits.delete(read); };
+/** Something on the page did not come, and says it: nothing goes on running as if it were still on its way. */
+export const useShort = () => useSyncExternalStore(onWaits, () => isShort, () => false);
+/** Tells whether this one came, and says whether nothing did. undefined: it was not asked, since it is of another answer. */
+export function useMissing(isMissing: boolean | undefined, ask: () => unknown): boolean {
   const id = useId();
-  useEffect(() => { put(id, isMissing ? ask : null); }, [id, isMissing, ask]);
+  useEffect(() => { put(id, isMissing === undefined ? undefined : isMissing ? ask : null); }, [id, isMissing, ask]);
   useEffect(() => () => put(id, undefined), [id]);
-  return useSyncExternalStore((read) => { waits.add(read); return () => void waits.delete(read); }, () => nothing, () => false);
+  return useSyncExternalStore(onWaits, () => nothing, () => false);
 }

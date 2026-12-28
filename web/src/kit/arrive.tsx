@@ -1,5 +1,5 @@
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Awaited, Tell } from "./answer.ts";
+import { Awaited, Tell, useShort } from "./answer.ts";
 import "./arrive.css";
 
 /** The same as --k-arrive and --k-draw: a pixel that follows a curve is moved from here. */
@@ -109,6 +109,7 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
   const [isLit, setLit] = useState(false);
   const { isSlow, isPage, trouble, rests } = use(Awaited);
   const tell = use(Tell);
+  const isShort = useShort();
   const isAway = trouble !== null && trouble !== undefined;
   useLayoutEffect(() => {
     if (rests) return;
@@ -126,7 +127,7 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
     tell(trouble);
     return () => tell(null);
   }, [isLit, isPage, trouble, tell]);
-  return <span ref={place} data-light="" data-wait="" style={{ top, bottom, left, right }} aria-hidden="true">{isLit && <><i />{isSlow && !trouble && <b data-comes="">Still loading</b>}</>}</span>;
+  return <span ref={place} data-light="" data-wait="" style={{ top, bottom, left, right }} aria-hidden="true">{isLit && !isShort && <><i />{isSlow && !trouble && <b data-comes="">Still loading</b>}</>}</span>;
 }
 
 /** The baseline of a curve that has not come, along the bottom of its place. `tall`: the height of the chart over it, where the light of the wait may stand. */
