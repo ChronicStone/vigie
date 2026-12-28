@@ -78,6 +78,8 @@ describe("hours under the chart", () => {
     const { step, ticks } = timeTicks([NOON - 400 * DAY, NOON], 5, 0);
     expect(step % DAY).toBe(0);
     expect(ticks.length).toBeLessThanOrEqual(5);
+    // From the first day that is seen, so that the axis says where it begins.
+    expect(ticks[0]).toBe(Date.UTC(2026, 11, 25) - 400 * DAY);
   });
 });
 

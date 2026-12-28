@@ -106,6 +106,8 @@
 .measure i { color: var(--k-text-2); font-style: normal; }
 .measure i strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .measure b + i { margin-left: auto; }
+/* A second figure after the first, in the size of the words. */
+.measure > span > strong { margin-left: 12px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .pad { padding: 16px var(--k-edge); }
 .pad p { margin: 0; }
 /* A name, its figure and its drawing are read as one. */

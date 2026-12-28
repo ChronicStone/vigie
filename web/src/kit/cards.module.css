@@ -1,6 +1,6 @@
 /* Its block cuts the corners. */
 .card { container: card / inline-size; min-width: 0; }
-.card[data-size="fact"] > .opens { --k-unit: var(--k-text); min-height: var(--k-row-fact); }
+.card[data-size="fact"] > :is(.value, .opens) { --k-unit: var(--k-text); min-height: var(--k-row-fact); }
 :is(.card, [data-piece="measure"]) + .card { border-top: 1px solid var(--k-line); }
 .value, .opens { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: var(--k-row-set); padding: 0 var(--k-edge); }
 :is(.value, .opens) { position: relative; }
@@ -16,12 +16,15 @@
 .control:has([aria-haspopup], [data-hole="control"]) > * { flex: 1; min-width: 0; }
 .control [aria-haspopup] { width: 100%; }
 /* What it takes of its room, under its name and its control. */
-.value[data-fill] { flex-wrap: wrap; row-gap: 0; padding-block: 8px 16px; }
+.value[data-fill] { flex-wrap: wrap; row-gap: 0; padding-block: 8px 20px; }
 .value[data-fill] .words { min-width: 0; }
-.value[data-fill] .control { width: 116px; }
+.value[data-fill] .control { width: 104px; margin-bottom: 12px; }
 .square { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); forced-color-adjust: none; }
 .fill { display: flex; flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; color: var(--k-text); }
 .fill > :first-child { flex: 1 0 100%; }
+/* As high while they wait. */
+.fill > [data-hole] { height: 7px; margin-block: 4px; }
+.fill > span:not(:first-child) { min-height: var(--k-lead); }
 
 .opens { margin: 0; border: 0; border-radius: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; }
 :is(button, a).opens { cursor: pointer; }
@@ -115,6 +118,9 @@
   /* It goes under the first cell, on a line of its own. */
   .heads > [data-under] { display: none; }
   .row > [data-under] { grid-row: 2; grid-column: 1 / -1; margin-top: -8px; padding-right: 0; padding-bottom: 8px; }
+  /* Two lines in a row as low as one. */
+  .table[data-size="check"] .row:has(> [data-under]) > * { margin-top: 0; padding-top: 8px; }
+  .table[data-size="check"] .row > [data-under] { padding-top: 0; }
   .row > [data-under]:empty { display: none; }
   /* A choice is as high there as a word. */
   .row > [data-under] [aria-haspopup] { margin-block: calc((var(--k-lead) - var(--k-control)) / 2); }

@@ -38,6 +38,7 @@ interface Input extends Pick<ChartProps, "low" | "max"> {
   /** While it waits: how wide its numbers were the last time. */
   room?: number;
   whole: boolean;
+  inset?: boolean;
   events: readonly ChartEvent[];
   formatTick: (value: number) => string;
   now?: number;
@@ -54,8 +55,10 @@ interface Input extends Pick<ChartProps, "low" | "max"> {
 }
 
 /** Where everything stands: the plot inside its axes, both scales, the ticks and the event names. */
-export function layOut({ size, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
-  const { width, height, font, edge } = size;
+export function layOut({ size, inset, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
+  const { width, height, font } = size;
+  // How far what is said stands from the end of the plot.
+  const edge = inset ? 0 : size.edge;
   const { view, to, done } = frame;
   const tens = lowest === undefined ? null : tensOf(lowest, highest[1]);
   const [was, is] = highest.map((value) => tens?.top ?? max ?? (low ? value || 2 : cleanTop(value, whole)));
@@ -70,8 +73,8 @@ export function layOut({ size, frame, low, axes, names, room, whole, events, max
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
 
   // The numbers have their own column. What is drawn begins after it, and runs to the edge of the block.
-  const left = axes ? edge + Math.max(NUMBER, room ?? 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
-  const right = width;
+  const left = axes ? size.edge + Math.max(NUMBER, room ?? 0, ...ticks.map(({ label }) => (label === null || room !== undefined ? 0 : Math.ceil(widthOf(label, font))))) + 8 : 0;
+  const right = width - size.edge + edge;
   const base = Math.round(height) - (axes ? 26 : 2);
   const x = (at: number) => left + ((at - view[0]) / (view[1] - view[0])) * (right - left);
   const timeAt = (px: number) => view[0] + ((px - left) / (right - left)) * (view[1] - view[0]);
@@ -338,11 +341,16 @@ function Levels({ id, series, buckets, layout, shown, only, leads = false, range
   });
 }
 
-/** Counts: steps as wide as the time they add up. The first is the whole. The others are parts of it, solid, one over the other: each is drawn from the ground, under those after it. */
+/** A part in dots of its own tone. The one drawn first is under them all, and has the wash. */
+const dotsOf = (i: number) => ({ "--dots": "var(--tone)", "--soft": i === 1 ? "var(--k-blue-soft)" : "none" }) as CSSProperties;
+/** Counts: steps as wide as the time they add up. The first is the whole. The others are parts of it, solid, one over the other: each is drawn from the ground, under those after it. When they are all of it they are its dots, and the whole is their edge. */
 function Counts({ id, series, buckets, layout, shown, range: [first, last] }: SeriesProps) {
   const { base, x, y } = layout;
   const width = x(buckets.size) - x(0);
-  return series.map((one, i) => {
+  const isAll = series[0]?.sum === true;
+  const order = [...series.keys()];
+  return (isAll ? [...order.slice(1), 0] : order).map((i) => {
+    const one = series[i]!;
     // The step still filling, and those beside a hole, are fainter: their count is smaller than the truth.
     const draw = (part: boolean) => runs(Array.from({ length: Math.max(0, last - first + 1) }, (_, n): Point | null => {
       const value = buckets.values[i]![first + n];
@@ -353,12 +361,12 @@ function Counts({ id, series, buckets, layout, shown, range: [first, last] }: Se
     })).map((run) => { const path = stepped(run, width); return { path, area: under(path, run[0]![0], run.at(-1)![0] + width, base) }; });
     return (
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
-        {i === 0 && <Ground id={`${id}ground`} left={layout.left} base={layout.base} />}
+        {(i === 0) !== isAll && <g style={isAll ? dotsOf(i) : undefined}><Ground id={`${id}ground${i}`} left={layout.left} base={layout.base} /></g>}
         {[false, true].map((part) => {
           const drawn = draw(part);
           return drawn.length === 0 ? null : (
             <g key={String(part)} data-part={part ? "" : undefined}>
-              <path className={i > 0 ? css.solid : undefined} fill={i > 0 ? undefined : `url(#${id}ground)`} d={drawn.map(({ area }) => area).join("")} />
+              {!(isAll && i === 0) && <path className={i > 0 && !isAll ? css.solid : undefined} fill={i > 0 && !isAll ? undefined : `url(#${id}ground${i})`} d={drawn.map(({ area }) => area).join("")} />}
               {i === 0 && <path className={css.line} d={drawn.map(({ path }) => path).join("")} />}
             </g>
           );

@@ -39,12 +39,14 @@ const DRAWN = {
   hidden: "......... ..11111.. .1.....1. 1..111..1 1..111..1 1..111..1 .1.....1. ..11111.. .........",
   branch: "111...... 1.1..1... 111.1111. .1...1.1. .1.....1. .1.....1. 111...111 1.1...1.1 111...111",
   antenna: "1.1...1.1 1.1.1.1.1 1.1.1.1.1 1.1...1.1 ....1.... ....1.... ...111... ...111... ..11111..",
+  out: "1.......1 .1.....1. ..1...1.. ...1.1... ....1.... ...1.1... ..1...1.. .1.....1. 1.......1",
+  copies: "111111... 1........ 1..111111 1..1....1 1..1....1 1..1....1 ...1....1 ...1....1 ...111111",
   back: "....1.... ...11.... ..11..... .11...... 111111111 .11...... ..11..... ...11.... ....1....",
 } as const satisfies Record<string, string>;
 
 export type Kind = keyof typeof DRAWN;
 /** Those of the menu and the pages of Vigie. An app that is watched draws nothing with them, so the SDK does not name them. */
-export type OwnKind = "people" | "roles" | "hidden" | "branch" | "antenna" | "back";
+export type OwnKind = "people" | "roles" | "hidden" | "branch" | "antenna" | "out" | "copies" | "back";
 
 export const path = (squares: string) => squares.split(" ").flatMap((row, y) => [...row].map((square, x) => (square === "1" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
 export const KINDS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => [kind, path(squares)])) as Record<Kind, string>;

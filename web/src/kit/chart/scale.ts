@@ -49,7 +49,9 @@ export const localOffset = (at: number) => -new Date(at).getTimezoneOffset() * M
 export function timeTicks([from, to]: Span, count: number, offset = localOffset(from)) {
   const step = ROUND.find((size) => (to - from) / size <= count) ?? Math.ceil((to - from) / count / DAY) * DAY;
   const ticks: number[] = [];
-  for (let at = Math.ceil((from + offset) / step) * step - offset; at <= to; at += step) ticks.push(at);
+  // Several days apart, they are counted from the first one that is seen.
+  const round = Math.min(step, DAY);
+  for (let at = Math.ceil((from + offset) / round) * round - offset; at <= to; at += step) ticks.push(at);
   return { step, ticks };
 }
 

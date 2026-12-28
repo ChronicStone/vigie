@@ -28,7 +28,7 @@ export interface ChartSeries {
   whole?: number | null;
   /** Only its figure, until its legend is pointed at or pressed: one p99 of thirty seconds would flatten the other lines. */
   aside?: boolean;
-  /** The parts are all of it, so nothing is drawn in its tone: its figure stands without a mark. */
+  /** The parts are all of it: they are drawn in dots under its line, the last of them on the ground, and the legend names them from there, without their figures. */
   sum?: boolean;
   /** Its figure is the one its block opens on: the legend does not say it again. */
   told?: boolean;
@@ -76,6 +76,8 @@ export interface ChartProps {
   axes?: boolean;
   /** Its figure is already above it: the header does not say it again. */
   quiet?: boolean;
+  /** It ends where the text of its block does, not on its edge: it is about the period itself, and is read to its last step. */
+  inset?: boolean;
   /** Which events are drawn, each as a dashed line with its name: what went wrong. "all": each of them, where the page is about them. The others are said under the cursor only. */
   names?: boolean | "all";
   /**
@@ -89,7 +91,7 @@ export interface ChartProps {
 }
 
 /** What is known of a chart before its answer: enough to stand at its size, with its hours, its lines and the names of its series. */
-export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "low" | "axes" | "quiet" | "names"> {
+export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "low" | "axes" | "quiet" | "inset" | "names"> {
   waiting: true;
   before?: Pick<NonNullable<ChartProps["before"]>, "name">;
   series?: readonly Pick<ChartSeries, "id" | "label" | "tone">[];
@@ -114,7 +116,7 @@ export function Chart(props: ChartProps | ChartToCome) {
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
-  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, lead, onOpen } = props;
+  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, inset = false, limit, wrong, tens = false, parts = false, every = 0, lead, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
   const { clock, events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
@@ -181,8 +183,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
   const rowed = `rows ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting || lead ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
-  const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, inset, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting || isLed ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const taken = axes && !waiting && layout ? layout.left - size.edge - 8 : 0;
   // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
   useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
 
@@ -367,19 +369,22 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
 
   // What has no figure in the whole period is not named: its name would say "No data".
   const told = series.map((one) => !one.told && (waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null)));
+  const isAll = series[0]?.sum === true;
   // One line beside another day: which is which, and no figure, that stands over the drawing.
   const legend = series.every(({ told }) => told) ? null : before && series.length === 1 ? (
     <div ref={legendRef} className={css.legend} style={toneStyle(series[0]!.tone)}><span><i /><Read>{series[0]!.label}</Read></span><Past>{before.name}</Past></div>
   ) : (
     <div ref={legendRef} inert={waiting} className={css.legend} data-one={series.length === 1 || undefined} onPointerLeave={() => setHovered(null)}>
-      {series.map((one, i) =>
-        !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
+      {(isAll ? series.toReversed() : series).map((one) => {
+        const i = series.indexOf(one);
+        return !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
           <button key={one.id} type="button" style={toneStyle(one.tone)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
-            {!one.sum && <i data-level={one.level || undefined} />}
+            <i data-level={one.level || undefined} />
             <span><Read>{one.label}</Read></span>
-            <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>
+            {!isAll && <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>}
           </button>
-        ))}
+        );
+      })}
     </div>
   );
   return (
