@@ -1,13 +1,14 @@
 /* A dashboard in the list: its name is the link, and the whole block is pressed. */
-.card { display: flex; flex-direction: column; height: 172px; }
+.card { display: flex; flex-direction: column; height: 132px; }
+.card[data-large] { height: 232px; }
 section:has(> .card) h2 a::after { content: ""; position: absolute; inset: 0; }
 @media (hover: hover) { section:has(> .card):has(a):hover { border-color: var(--k-axis); } }
 /* A figure is there with its whole name, or it is not: what has no room falls under the edge. */
-.figures { display: flex; flex: none; flex-wrap: wrap; height: 68px; margin-right: var(--k-edge); overflow: hidden; }
-.figures > p { flex-wrap: nowrap; max-width: 100%; padding-right: 0; }
-.drawn { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; min-height: 0; }
-.drawn ul { margin: 0; padding: 0 var(--k-edge) 12px; list-style: none; }
-.drawn li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--k-pad); height: 22px; }
-.drawn li > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The block is red for one of its figures, and this is the curve of another. */
-.drawn[data-calm] { --c: var(--k-blue); --dim: var(--k-blue-dim); --soft: var(--k-blue-soft); }
+.figures { display: flex; flex: 1; flex-wrap: wrap; min-height: 0; margin-right: var(--k-edge); overflow: hidden; }
+.figures > p { flex-wrap: nowrap; max-width: 100%; padding: 12px 0 12px var(--k-edge); }
+.figures > p:not([data-piece]) { margin: 0; color: var(--k-text-2); }
+.card ul { flex: none; margin: 0; padding: 0 var(--k-edge) 8px; list-style: none; }
+.card li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 56px; align-items: center; gap: var(--k-gap); height: 18px; font-size: var(--k-text-small); }
+.card[data-large] li { height: 24px; }
+.card li > :first-child { overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.card li b { color: var(--k-lit); font-weight: var(--k-weight-strong); text-align: right; }

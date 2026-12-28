@@ -17,8 +17,9 @@ import { withUnit } from "./unit.tsx";
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
 /** The page: 12 columns of blocks on the canvas, the same room between all of them. A block never holds another. */
-export function Sheet({ fills, children }: { /** It has the height that is left, and its blocks end on one line. */ fills?: boolean; children: ReactNode }) {
-  return <div className={css.sheet} data-fills={fills || undefined}>{children}</div>;
+export function Sheet({ fills, name, count, children }: { /** It has the height that is left, and its blocks end on one line. */ fills?: boolean; /** Over it, where a page has several: "Last changed". */ name?: string; count?: number; children: ReactNode }) {
+  const sheet = <div className={css.sheet} data-fills={fills || undefined}>{children}</div>;
+  return name ? <section data-piece="named" className={css.named}><h2>{name}{count !== undefined && <span>{count}</span>}</h2>{sheet}</section> : sheet;
 }
 
 /** Blocks one under the other, each as high as what it says: a page of Settings, or with a `span` one side of a sheet. */

@@ -11,13 +11,13 @@ import { runConsole } from "./metrics.ts";
 import { admit, toChange, toCreate, typingSql } from "./place.ts";
 import { HttpError, scopeOf, scopeParams, where, type Actor, type ScopeInput } from "./http.ts";
 
-export type DashboardRecord = Board & { id: string; title: string; source: "code" | "app"; file: string; period?: PeriodJson; /** Who made it on screen. */ by?: string; phone?: string[]; /** How often it was saved. */ version?: number };
+export type DashboardRecord = Board & { id: string; title: string; source: "code" | "app"; file: string; period?: PeriodJson; /** Who made it on screen. */ by?: string; phone?: string[]; /** How often it was saved. */ version?: number; /** When it was last saved. */ saved?: number };
 
 const isSql = (tile: Tile): tile is SqlTile => "sql" in tile;
 
 function allDashboards(): DashboardRecord[] {
   const code = registry.dashboards.map((d): DashboardRecord => ({ id: d.id, title: d.title, source: "code", file: d.file, ...boardBefore(d) }));
-  const app = readable().query<{ id: string; name: string; definition: string; version: number }, []>("SELECT id, name, definition, version FROM dashboards ORDER BY name").all().map((d): DashboardRecord => ({ id: d.id, title: d.name, source: "app", file: "", version: d.version, ...readDefinition(d.definition) }));
+  const app = readable().query<{ id: string; name: string; definition: string; version: number; updated_at: number }, []>("SELECT id, name, definition, version, updated_at FROM dashboards ORDER BY name").all().map((d): DashboardRecord => ({ id: d.id, title: d.name, source: "app", file: "", version: d.version, saved: d.updated_at, ...readDefinition(d.definition) }));
   return [...code, ...app];
 }
 

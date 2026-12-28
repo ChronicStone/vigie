@@ -110,7 +110,14 @@ describe.skipIf(!CH)("a dashboard", () => {
     expect(read[0]).not.toHaveProperty("sql");
     expect(read[1]).toMatchObject({ says: "New", sql: expect.stringContaining("SELECT"), value: expect.any(Number) });
     // In the list: its first figure, and its first chart over time.
-    expect(await as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by))).toMatchObject({ figures: [{ title: "New", value: expect.any(Number) }], main: { is: "curve", values: expect.any(Array) } });
+    expect(await as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by))).toMatchObject({ figures: [{ title: "New", value: expect.any(Number) }], main: { is: "curve", counts: true, failing: false, values: expect.any(Array) } });
+  });
+
+  test("a dashboard is known by the drawing it opens with: who has most, and how many of each size", async () => {
+    const glanceOf = async (first: Tile) => { const { id } = as(() => saveDashboard({ title: `Glance ${first.as}`, rows: [{ tiles: [{ ...first, span: 12 }] }] }, by)); return as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by)); };
+    expect((await glanceOf(chart("top", { ...count, by: ["route"] }))).main).toMatchObject({ is: "list", rows: expect.any(Array) });
+    const { main } = await glanceOf(chart("spread", { from: "requests", measure: { p95: "duration" } }));
+    expect(main).toMatchObject({ is: "sizes", moments: expect.any(Array), slow: expect.any(Number) });
   });
 
   test("runs no SQL that nobody wrote down, for someone who may not write any", async () => {

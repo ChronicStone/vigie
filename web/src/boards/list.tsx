@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { Glance, Listed } from "@server/api/boards.ts";
+import type { Glance, Glimpse, Listed } from "@server/api/boards.ts";
 import type { Meaning } from "@server/boards/draw.ts";
 import type { PeriodJson } from "../../../sdk/json/index.ts";
 import { boardGlanceFn, boardListFn, saveBoardFn } from "@web/fns/boards.ts";
 import { useAct, useFn, useScoped } from "@web/lib/api.ts";
-import { Answer, Block, Button, columnsOf, Compared, Dialog, Empty, Field, Hole, Measure, Named, Read, Segmented, Sheet, StepArea, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, columnsOf, Dialog, Empty, Field, Hole, Measure, Meter, Named, Read, Segmented, Sheet, Sketch, type SketchAxis, type SketchOf, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { saidOf } from "../question/drawn.tsx";
 import { tickerOf } from "../question/figures.ts";
 import { BarTools } from "../shell/bar.tsx";
@@ -23,20 +23,33 @@ const plain = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").to
 /** Its name, or the name of one of its charts. */
 const found = (all: readonly Listed[], text: string) => { const words = plain(text).split(/\s+/).filter(Boolean); return all.filter(({ title, by, charts }) => { const said = plain([title, by, ...charts].join(" ")); return words.every((word) => said.includes(word)); }); };
 
-type Coming = Pick<Listed, "by" | "made" | "main" | "period"> & { title?: string };
+type Coming = Pick<Listed, "by" | "made" | "main" | "period"> & { title?: string; large?: true };
 /** Nothing is known of it yet. */
 const ONE: Coming = { made: "screen", by: null, main: null };
+const FIRST: Coming[] = [{ ...ONE, large: true }, { ...ONE, large: true }, { ...ONE, large: true }, ONE, ONE, ONE];
 /** As many as a screen shows: the others are under it. */
 const SEEN = 12;
-const ToCome = ({ all }: { all: readonly Coming[] }) => <Sheet>{all.map((one, i) => <Card key={i} of={one} />)}</Sheet>;
+const ToCome = ({ all }: { all: readonly Coming[] }) => <Groups all={all} grouped={Boolean(all[0]?.large)} waiting>{(one, i) => <Card key={i} of={one} />}</Groups>;
+
+/** So many of them are drawn large. */
+const LARGE = 3;
+/** Those someone changed last come first and large. Where all of them were found by a word, or none was made on screen, they are one list. */
+function inOrder(shown: readonly Listed[], all: boolean): (Listed & { large?: true })[] {
+  const last = all ? shown.filter(({ saved }) => saved).toSorted((a, b) => b.saved! - a.saved!).slice(0, LARGE) : [];
+  return last.length < LARGE ? [...shown] : [...last.map((one) => ({ ...one, large: true as const })), ...shown.filter((one) => !last.includes(one))];
+}
+function Groups<T extends { large?: true }>({ all, grouped, waiting, children }: { all: readonly T[]; grouped: boolean; waiting?: boolean; children: (one: T, i: number) => React.ReactNode }) {
+  if (!grouped) return <Sheet>{all.map(children)}</Sheet>;
+  return [all.filter(({ large }) => large), all.filter(({ large }) => !large)].map((some, i) => some.length > 0 && <Sheet key={i} name={i ? "Other dashboards" : "Last changed"} count={waiting ? undefined : some.length}>{some.map(children)}</Sheet>);
+}
 
 export type Shown = { q?: string; of?: Made; as?: "list" };
 export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) => void }) {
   const list = useFn(boardListFn, undefined, { staleTime: 30_000, refetchInterval: false });
   const [making, setMaking] = useState(false);
   const kept = list.data && found(list.data, q);
-  const shown = kept?.filter((one) => !of || madeIn(one) === of);
-  const plan = usePlan("dashboards", shown?.slice(0, SEEN).map(({ title, by, made, main, period }): Coming => ({ title, by, made, main, period })), [ONE, ONE, ONE]);
+  const shown = kept && inOrder(kept.filter((one) => !of || madeIn(one) === of), !of && !q);
+  const plan = usePlan("dashboards", shown?.slice(0, SEEN).map(({ title, by, made, main, period, large }): Coming => ({ title, by, made, main, period, large })), FIRST);
   const count = (which: Made) => kept?.filter((one) => madeIn(one) === which).length;
   const all = () => set({ q: undefined, of: undefined });
   const tabs = [{ value: "all" as const, label: "All", count: kept?.length }, ...(["code", "custom", "vigie"] as const).filter((which) => !list.data || which === of || list.data.some((one) => madeIn(one) === which)).map((which) => ({ value: which, label: MADE[which], count: count(which) }))];
@@ -44,7 +57,7 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
   const isList = as === "list";
   return (
     <>
-      <BarTools>{make}</BarTools>
+      <BarTools last>{make}</BarTools>
       <Block
         list={isList}
         title="Dashboards"
@@ -61,7 +74,7 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
           {(every) => {
             if (!every.length) return <Empty kind="boards" behind={<ToCome all={[ONE, ONE, ONE]} />} action={make}>No dashboard yet</Empty>;
             if (!shown?.length) return <Unmatched text={q || undefined} onClear={all} />;
-            return <Sheet>{shown.map((one) => <Board key={one.to} of={one} />)}</Sheet>;
+            return <Groups all={shown} grouped={Boolean(shown[0]?.large)}>{(one) => <Board key={one.to} of={one} />}</Groups>;
           }}
         </Answer>
       )}
@@ -82,32 +95,59 @@ function Rows({ of, rows, empty }: { of: Parameters<typeof Answer>[0]["of"]; row
   return <Table of={of} label="Dashboards" columns={COLUMNS} rows={rows} rowId={({ to }) => to} onOpen={go} empty={empty} />;
 }
 
-function Board({ of }: { of: Listed }) {
+function Board({ of }: { of: Listed & { large?: true } }) {
   const place = useRef<HTMLDivElement>(null);
   const seen = useSeen(place);
   const { data, isError } = useScoped(boardGlanceFn, { id: of.to }, { enabled: seen && of.made !== "draft", staleTime: 60_000, refetchInterval: false });
-  return <Card place={place} of={of} glance={data} lost={isError || of.made === "draft"} />;
+  return <Card place={place} of={of} glance={data} says={isError ? "No answer" : data && !data.main && !data.figures.length ? "None in this period" : of.made === "draft" ? "Not saved yet" : undefined} />;
 }
-/** One dashboard: what it is called, its first two figures, and one drawing. `lost`: its figures will not come. */
-function Card({ of: { title, by, made, main, period, ...of }, glance, lost = false, place }: { of: Coming & { to?: string }; glance?: Glance; lost?: boolean; place?: React.Ref<HTMLDivElement> }) {
+/** One dashboard: what it is called, its first two figures, and its first chart. `says`: why it has no figures. */
+function Card({ of: { title, by, made, main, period, large, ...of }, glance, says, place }: { of: Coming & { to?: string }; glance?: Glance; says?: string; place?: React.Ref<HTMLDivElement> }) {
   const isWrong = glance?.main?.is === "curve" && glance.main.bad;
   const bad = isWrong || glance?.figures.some((one) => one.bad);
+  const height = large ? 176 : 72;
   return (
     <Block span={4} kind={main ? kindOf(main) : "boards"} tone={bad ? "bad" : undefined} title={title ?? <Hole w={96} />} link={of.to ? <Go to={of.to} /> : undefined} tag={made === "draft" ? <Tag tone="quiet">Draft</Tag> : undefined} meta={title && (by ?? MADE[madeIn({ made })])} actions={period && <span>{LONG[period]}</span>}>
-      <div ref={place} className={css.card}>
-        {(!glance || glance.figures.length > 0) && <div className={css.figures}>{glance ? glance.figures.map(({ title: name, value, means }) => <Measure key={name} value={value === null ? "–" : tickerOf(means)(value)} unit={value === null ? undefined : unitOf(name, means)} label={name} />) : !lost && <Measure />}</div>}
-        <div className={css.drawn} data-calm={!isWrong || undefined}>{glance?.main ? <Drawing of={glance.main} height={glance.figures.length ? HIGH : 2 * HIGH - 32} /> : !glance && !lost && <StepArea waiting height={HIGH} />}</div>
+      <div ref={place} className={css.card} data-large={large}>
+        <div className={css.figures}>{says ? <p>{says}</p> : glance ? glance.figures.map(({ title: name, value, means, bad: isBad }) => <Measure key={name} bad={isBad} value={value === null ? "–" : tickerOf(means)(value)} unit={value === null ? undefined : unitOf(name, means)} label={name} />) : <Measure />}</div>
+        {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && <Sketch height={height} />}
       </div>
     </Block>
   );
 }
-const HIGH = 96;
+/** The line that everything would stand on. */
+const NONE: SketchOf = { is: "moments", values: [] };
 /** A share, a time and money are written with theirs. */
 const unitOf = (name: string, means: Meaning) => { const { kind, unit } = saidOf(name, means); return unit === "%" || kind === "duration" || kind === "money" ? undefined : unit; };
-function Drawing({ of, height }: { of: NonNullable<Glance["main"]>; height: number }) {
-  if (of.is !== "list") return <StepArea values={of.values} height={height} />;
-  const most = Math.max(...of.rows.map(({ value }) => value ?? 0)) || 1;
-  return <ul>{of.rows.map(({ label, value }) => <li key={label}><span title={label}><Read>{label}</Read></span><Compared share={(value ?? 0) / most}>{value === null ? "–" : tickerOf(of.means)(value)}</Compared></li>)}</ul>;
+
+const axisOf = (main: Exclude<Glimpse, { is: "list" }>): SketchAxis => ({ start: main.start, step: main.step, isNow: main.start + ((main.is === "sizes" ? main.moments : main.values).length + 1) * main.step > Date.now(), format: main.is === "sizes" ? String : tickerOf(main.means) });
+
+/** So many moments still are columns with air between them. */
+const COLUMNS_SEEN = 16;
+/** One moment in four, or fewer, had something. */
+const RARE = 0.25;
+/** The drawing that stands for its first chart: what counts is counted, what goes up and down is a line, and what never went wrong is calm. */
+function sketchOf(main: Exclude<Glimpse, { is: "list" }>): SketchOf {
+  if (main.is === "sizes") return { is: "cloud", moments: main.moments, slow: main.slow };
+  const { as, values, parts, counts, failing } = main;
+  const had = values.filter(Boolean).length;
+  if (failing && !had) return { is: "calm", many: values.length };
+  if (failing) return { is: "columns", values, bad: values.map((value) => value ?? 0) };
+  if (parts) return { is: "columns", values, bad: parts };
+  if (counts && had > 0 && had <= values.length * RARE) return { is: "moments", values };
+  if (counts && (as === "bars" || values.length <= COLUMNS_SEEN)) return { is: "columns", values };
+  return { is: "steps", values, usual: counts ? undefined : usualOf(values) };
+}
+/** Where a level stands most of the time. One that hardly moves is its own line. */
+function usualOf(values: readonly (number | null)[]) {
+  const known = values.filter((value) => value !== null).toSorted((a, b) => a - b);
+  const [middle, highest] = [known[known.length >> 1], known.at(-1)];
+  return middle !== undefined && highest! > middle * 1.15 ? middle : undefined;
+}
+function Ranked({ of: { rows, means }, many }: { of: Extract<Glimpse, { is: "list" }>; many: number }) {
+  const most = Math.max(...rows.map(({ value }) => value ?? 0)) || 1;
+  const write = (value: number | null) => (value === null ? "–" : tickerOf(means)(value));
+  return <ul>{rows.slice(0, many).map(({ label, value }) => <li key={label}><span title={label}><Read>{label}</Read></span><Meter value={value ?? 0} of={most} label={`${label} ${write(value)}`} /><b>{write(value)}</b></li>)}</ul>;
 }
 
 /** Asked only once it comes into view: a list may hold a hundred. */

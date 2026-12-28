@@ -18,6 +18,7 @@ export { EnvironmentSwitch } from "./environment.tsx";
 export { Live } from "./live.tsx";
 export { Field } from "./field.tsx";
 export { Fields } from "./fields.tsx";
+export { Sketch, type SketchAxis, type SketchOf } from "./sketch.tsx";
 export { Figures, toCome, type Figure, type FigureToCome, type Reading } from "./figures.tsx";
 export { FlowWaits, type FlowColumn } from "./flow.tsx";
 export { FormDialog, type Doing } from "./form-dialog.tsx";

@@ -79,6 +79,9 @@
 .pad p { margin: 0; }
 /* A name, its figure and its drawing are read as one. */
 :is(.pad:has(+ .measure), .measure:has(+ .pad)) { padding-bottom: 4px; }
+.named { display: flex; flex-direction: column; gap: var(--k-gap); }
+.named > h2 { display: flex; gap: var(--k-gap); margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.named > h2 span { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 .pad + .measure, .measure + .pad { padding-top: 0; }
 
 .footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); padding: 0 var(--k-edge) 16px; }

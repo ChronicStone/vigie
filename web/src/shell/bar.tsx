@@ -24,7 +24,7 @@ const ONE_LINE = 72;
 
 /** Where a page stands when it is not in the list its place opens with. */
 interface Up { label: string; to: string }
-interface Slots { /** After every tool: where the one More menu stands when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
+interface Slots { /** After every tool: the white button of a list, and the one More menu when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
 interface Rest { tools: readonly Tool[]; services: readonly string[] }
 const Bar = createContext<Slots | null>(null);
 
@@ -124,9 +124,9 @@ function useIsHere() {
 }
 
 /** Buttons of this page only, before the ones every page has. */
-export function BarTools({ alone = false, children }: { /** Instead of them: the page is being changed. */ alone?: boolean; children: ReactNode }) {
+export function BarTools({ alone = false, last = false, children }: { /** Instead of them: the page is being changed. */ alone?: boolean; /** After them, on the edge: the one white button of a list. */ last?: boolean; children: ReactNode }) {
   const isHere = useIsHere();
-  const { tools, setOwn, setAlone } = use(Bar) ?? {};
+  const { tools, end, setOwn, setAlone } = use(Bar) ?? {};
   useLayoutEffect(() => {
     if (!alone) return;
     setAlone?.(true);
@@ -136,7 +136,8 @@ export function BarTools({ alone = false, children }: { /** Instead of them: the
     setOwn?.((own) => own + 1);
     return () => setOwn?.((own) => own - 1);
   }, [setOwn]);
-  return tools && isHere ? createPortal(children, tools) : null;
+  const place = last ? end : tools;
+  return place && isHere ? createPortal(children, place) : null;
 }
 
 /** The one More menu of a page. Where the bar folds it is the last thing in it, and what no longer fits there is at its end: a page never has two. */
