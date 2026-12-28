@@ -1,13 +1,32 @@
-/* What needs a person: two blocks that share the height of the big chart. */
-.now { display: grid; grid-column: span 4; grid-auto-rows: minmax(0, 1fr); gap: var(--k-between); min-width: 0; }
-.now > section { grid-column: auto; }
-.calm { display: grid; place-items: center; padding: 24px var(--k-edge); border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); color: var(--k-text-2); }
+/* The big chart, and beside it the figures it can draw instead. Under it when they are many. */
+.top { display: grid; grid-column: span 8; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: var(--k-between); min-width: 0; }
+.top > section { grid-column: auto; }
+.top:is([data-others="0"], [data-others="5"]) { grid-template-columns: minmax(0, 1fr); }
+.top[data-others="5"] { grid-template-rows: 1fr auto; }
+.now { display: grid; grid-column: span 4; min-width: 0; }
 .quiet { color: var(--k-muted); }
 
-@media (max-width: 1180px) { .now { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+/* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
+.needs { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.needs > li { position: relative; display: grid; flex: none; align-content: center; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px var(--k-edge); }
+.needs[data-full] > li { flex-grow: 1; }
+.needs > li > * { min-height: var(--k-lead); }
+.needs > li + li { border-top: 1px solid var(--k-hair); }
+.needs p { display: flex; grid-column: 2 / -1; gap: 0 var(--k-beside); min-width: 0; margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.needs p > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.needs time { color: var(--k-muted); font-size: var(--k-text-small); }
+.needs > li > svg { min-height: 0; }
+.needs .reason { white-space: normal; }
+.called { min-width: 0; overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole row opens it, but for its buttons. */
+a.called::after { content: ""; position: absolute; inset: 0; }
+.drawn { display: flex; grid-column: 2 / -1; align-items: center; }
+.drawn > [role="meter"] { width: 180px; }
+.answers { position: relative; z-index: 1; display: flex; grid-column: 2 / -1; align-items: center; justify-content: flex-end; gap: var(--k-beside); margin-top: 8px; }
+
+@media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs { flex: none; } }
 @media (max-width: 600px) {
-  .now { order: -1; grid-auto-flow: row; }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .now { order: -1; }
 }
-/* Why an agent asks, right under what is left to answer it. */
-.reason { margin: 0; padding: 0 var(--k-edge); color: var(--k-text-2); }
-.reason:last-of-type { padding-bottom: 8px; }

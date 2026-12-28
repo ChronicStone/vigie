@@ -74,7 +74,7 @@ function Search({ shell, field, onClose }: { shell: ShellData | undefined; field
   // Before a word is typed, what somebody has to look at now is the likeliest reason to be here.
   const [opened] = useState(() => Date.now());
   const needs = useQuery({ queryKey: ["find-needs", env], queryFn: () => homeNeedsFn({ data: { env, from: opened - 6 * 3_600_000, to: opened } }), staleTime: 30_000 });
-  const waiting = useMemo(() => (needs.data?.needs ?? []).map((need): Hit => ({ group: "Needs you", kind: ABOUT[need.about], isCode: need.about === "queue" || need.about === "issue", label: need.title, to: need.to, aside: need.why ?? length(opened - need.since), bad: need.about !== "approval" })), [needs.data, opened]);
+  const waiting = useMemo(() => (needs.data?.needs ?? []).slice(0, 2).map((need): Hit => ({ group: "Needs you", kind: ABOUT[need.about], isCode: need.about === "queue" || need.about === "issue", label: need.title, to: need.to, aside: need.why ?? length(opened - need.since), bad: need.about !== "approval" })), [needs.data, opened]);
   const { layouts } = useLayouts();
   const own = useMemo(() => menuOf(PLACES, layouts).flatMap(({ title, items }) => items.flatMap((item): Hit[] => ("link" in item && !item.link.out ? [{ group: "Pages", kind: item.link.kind, label: item.link.label, to: item.link.to, aside: title }] : []))), [layouts]);
 

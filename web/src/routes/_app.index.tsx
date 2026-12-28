@@ -11,7 +11,7 @@ import { eventsOf } from "../home/events.ts";
 import { LongestWait, MachineCharts, type Part, partsOf } from "../home/charts.tsx";
 import { figuresOf, FIRST, HomeChart, HomeFigures, JobsChart, OF_A_ROUTE } from "../home/figures.tsx";
 import css from "../home/home.module.css";
-import { Now, planOf } from "../home/now.tsx";
+import { FIRST_ROWS, type NeedPlan, Now, plansOf } from "../home/now.tsx";
 import { Answer, Block, ChartGroup, Chip, Room, usePlan, type Asked, type ChartEvent, type TimeSpan } from "../kit/index.ts";
 import { Screen } from "../kit/slot.tsx";
 
@@ -33,6 +33,8 @@ const Slowest = lazy(() => lists().then((all) => ({ default: all.Slowest })));
 const Issues = lazy(() => lists().then((all) => ({ default: all.Issues })));
 const Waiting = lazy(() => import("../home/work.tsx").then((all) => ({ default: all.Waiting })));
 
+/** As many no longer stand beside the big chart: they are under it. */
+const MANY = 5;
 /** Asks nothing, and nothing comes. */
 const STILL: Asked<unknown> = { data: undefined, error: null, isFetching: false, dataUpdatedAt: 0, refetch: () => {} };
 
@@ -54,7 +56,7 @@ function Home() {
   const has = data !== undefined && (data.any || (machines.data?.cpu.length ?? 0) > 0);
   // What this app has, so which blocks there are. An empty period says nothing of the next one.
   const ids = usePlan("home figures", has ? figuresOf(data) : undefined, FIRST);
-  const urgent = usePlan("home needs each", has ? needs.data?.needs.map(planOf) : undefined, [{ curve: true, lines: 0 }]);
+  const urgent = usePlan<NeedPlan[]>("home needs rows", has && needs.data ? plansOf(needs.data.needs) : undefined, FIRST_ROWS);
   const works = usePlan("home works", !has ? undefined : queues.data && (data.totals.finished + data.totals.failedJobs > 0 || queues.data.queues.length > 0), true);
   const parts = usePlan<Part[]>("home machines", !has ? undefined : machines.data && partsOf(machines.data), ["cpu", "memory", "connections", "delay"]);
 
@@ -64,16 +66,20 @@ function Home() {
   /** `still`: nothing will come, and the page only says what it would be. */
   const page = (still: boolean) => {
     const waiting = <Block span={4} names kind="queue" title="Waiting now"><Room label="Queues" most={5} /></Block>;
-    const slowest = <Block span={7} title="Routes"><Room label="Routes" most={7} /></Block>;
-    const issues = <Block span={5} title="Issues"><Room label="Open issues" most={7} /></Block>;
+    const slowest = <Block span={8} title="Routes"><Room label="Routes" most={7} /></Block>;
+    const issues = <Block span={4} names title="Issues"><Room label="Open issues" most={7} /></Block>;
     const its = still ? undefined : data;
     return (
       <ChartGroup period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
-        <HomeFigures data={its} ids={ids} value={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />
         <Screen
           of={{ screen: "home", id: "home" }}
           blocks={{
-            chart: <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} route={narrowed ? (routeData ?? null) : null} of={still ? STILL : its && narrowed ? { ...one, data: routeData } : figures} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />,
+            chart: (
+              <div className={css.top} data-others={Math.min(ids.length - 1, MANY)}>
+                <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} route={narrowed ? (routeData ?? null) : null} of={still ? STILL : its && narrowed ? { ...one, data: routeData } : figures} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />
+                {ids.length > 1 && <HomeFigures data={its} ids={ids} shown={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />}
+              </div>
+            ),
             now: <div className={css.now}>{still ? <Now needs={undefined} plan={urgent} to={to} /> : <Answer of={needs} waiting={<Now needs={undefined} plan={urgent} to={to} />}>{(found) => <Now needs={found.needs} plan={urgent} to={to} />}</Answer>}</div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
             issues: still ? issues : <Suspense fallback={issues}><Issues key={env} /></Suspense>,

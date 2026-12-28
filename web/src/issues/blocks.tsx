@@ -1,3 +1,4 @@
+import { cellsOf } from "@web/lib/cells.ts";
 import { type ReactNode, useState } from "react";
 import type { IssuePage } from "@server/api/issues.ts";
 import { useOpen, Go } from "@web/lib/go.tsx";
@@ -141,13 +142,11 @@ export function History({ issue, plan, acts }: Of & { acts: IssueActs }) {
   );
 }
 export function Moments({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) {
-  const most = Math.max(CELLS, ...of.map(({ errors = 0 }) => errors));
-  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one, most, hot)}</FeedItem>)}</Feed>;
+  const cells = cellsOf(of.map(({ errors = 0 }) => errors));
+  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one, cells, hot)}</FeedItem>)}</Feed>;
 }
-/** One cell for one error, or its part of the release that had the most. */
-const CELLS = 24;
-function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], most: number, hot: boolean): ReactNode {
-  if (errors) return <span className={css.counted}><Read>{says}</Read><Squares of={Array<"bad" | "good">(Math.ceil((errors / most) * CELLS)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
+function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], cells: (n: number) => number, hot: boolean): ReactNode {
+  if (errors) return <span className={css.counted}><Read>{says}</Read><Squares of={Array<"bad" | "good">(cells(errors)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
   if (!who) return <Read>{says}</Read>;
   return <><b>{who}</b> {note && says === "Commented" ? note : <>{did(says)}{note && `: ${note}`}</>}</>;
 }

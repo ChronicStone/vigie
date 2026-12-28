@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { homeFiguresFn, homeRouteFn } from "@web/fns/home.ts";
 import { change, count, figure, length, read as apart, share } from "@web/lib/say.ts";
-import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Menu, MenuItem, type Asked, type ChartProps, type Figure, type Reading, type Values } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Chart, Figures, Hole, Measure, Menu, MenuItem, type Asked, type ChartProps, type Figure, type Reading, type Values } from "../kit/index.ts";
 import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { AGAINST, SHOWN, type Against, type Shown } from "./choices.ts";
@@ -22,18 +22,22 @@ export function figuresOf(data: FiguresData): Shown[] {
   return SHOWN.filter((id) => has[id]);
 }
 
-/** Those of the first visit: an app that answers, works and has customers. */
-export const FIRST: Shown[] = ["requests", "failed", "took", "jobs", "customers"];
+/** Those of the first visit: an app that answers, works, counts something of its own and has customers. */
+export const FIRST: Shown[] = ["requests", "failed", "took", "jobs", "own", "customers"];
 
-export function HomeFigures({ data, ids, value, onChange }: { data: FiguresData | undefined; /** Those there are, or those there were the last time. */ ids: readonly Shown[]; value: Shown; onChange: (value: Shown) => void }) {
-  const said = { label: "This app", value, onChange: (id: string) => onChange(id as Shown) };
-  if (!data) return <Figures {...said} waiting figures={ids.map((id) => ({ id, label: LABELS[id], trend: true }))} />;
-  return <Figures {...said} figures={ids.map((id): Figure => ({ id, label: id === "own" ? data.totals.own!.name : LABELS[id], ...read(data, id) }))} />;
+/** Those the big chart can draw instead. The one that is pressed takes its place there, and leaves its own to the first. */
+export function HomeFigures({ data, ids, shown, onChange }: { data: FiguresData | undefined; /** Those there are, or those there were the last time. */ ids: readonly Shown[]; shown: Shown; onChange: (value: Shown) => void }) {
+  const others = ids.slice(1).map((id) => (id === shown ? ids[0]! : id));
+  const said = { label: "This app", value: null, onChange: (id: string) => onChange(id as Shown) };
+  if (!data) return <Figures {...said} waiting figures={others.map((id) => ({ id, label: LABELS[id], trend: true }))} />;
+  return <Figures {...said} figures={others.map((id): Figure => ({ id, label: nameOf(data, id), ...read(data, id) }))} />;
 }
+const nameOf = (data: FiguresData | undefined, id: Shown) => (id === "own" ? (data?.totals.own?.name ?? "") : LABELS[id]);
 
 const short = (n: number): Reading => ({ value: count(n, "short") });
 const took = (ms: number) => apart(length(ms));
 const part = (of: number) => apart(share(of));
+const readRoute = ({ totals }: RouteData, id: Shown): Reading => (id === "requests" ? short(totals.requests) : id === "failed" ? part(totals.failed / Math.max(1, totals.requests)) : totals.took ? took(totals.took[1]) : { value: "\u2013" });
 const level = (n: number): Reading => ({ value: figure(n, "", "short") });
 
 function read(data: FiguresData, id: Shown): Reading & Pick<Figure, "note" | "trend" | "at"> {
@@ -80,17 +84,18 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
 
 /** The figure that is chosen, over time, over the same hours of another day. `of`: what it is drawn from. */
 export function HomeChart({ data, shown, route, of, chip, against, onAgainst }: { data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
-  const title = shown === "took" ? "Response time" : shown === "own" ? (data?.totals.own?.name ?? "") : LABELS[shown];
+  const title = nameOf(data, shown);
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
   const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? `vs ${DAY_NAMES[against].toLowerCase()}` : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
-    <Block span={8} kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
-      <Answer of={of} waiting={<Chart waiting title={title} height={336} {...named(shown)} />}>
-        {() => data && <Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={336} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} />}
+    <Block kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
+      <Answer of={of} waiting={<><Measure /><Chart waiting title={title} height={336} {...named(shown)} /></>}>
+        {() => data && <><Whole of={route ? readRoute(route, shown) : read(data, shown)} /><Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={336} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} /></>}
       </Answer>
     </Block>
   );
 }
+const Whole = ({ of: { value, unit, note } }: { of: Reading & Pick<Figure, "note"> }) => <Measure value={value} unit={unit} label={note} />;
 const named = (id: Shown) => { const { kind, series } = drawing(EMPTY, id, null); return { kind, series }; };
 
 /** Runs, on their own: work goes on or not, whatever the big chart shows. */

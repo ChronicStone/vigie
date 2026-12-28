@@ -1,46 +1,65 @@
+import { useState } from "react";
 import type { homeNeedsFn } from "@web/fns/home.ts";
 import { decideFn } from "@web/fns/approvals.ts";
-import { errorText, useAct } from "@web/lib/api.ts";
-import { figure, length, read } from "@web/lib/say.ts";
-import { Block, Button, ButtonLink, Hole, Measure, Read, StepArea, Tag, toast, type Kind } from "../kit/index.ts";
+import { useAct } from "@web/lib/api.ts";
+import { cellsOf } from "@web/lib/cells.ts";
+import { count, figure, length } from "@web/lib/say.ts";
+import { asOf, Block, Button, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
+import { filled, LIMIT_AT, limitSaid, nowSaid } from "@web/lib/limit.ts";
 import { Go } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 import css from "./home.module.css";
 
 type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
 export const ABOUT: Record<Need["about"], Kind> = { queue: "queue", channel: "message", alert: "bell", approval: "agent", issue: "issue" };
-const OPEN: Record<Need["about"], string> = { queue: "Open queue", channel: "Open channels", alert: "Open alert", approval: "Open", issue: "Open issue" };
+/** They share the height of the big chart. The others come when they are asked for. */
+const MOST = 5;
+/** An issue has its own list under this one, the new ones first. */
+const isShown = ({ about }: Need) => about !== "issue";
+/** What a row has besides its two lines, for the next time it waits. */
+export type NeedPlan = "cells" | "answers" | null;
+const planOf = (need: Need): NeedPlan => (need.asks ? "answers" : hasCells(need) ? "cells" : null);
+const hasCells = ({ value, against }: Need) => value !== null && (!against || against.spent !== null);
+/** Those of the first visit. */
+export const FIRST_ROWS: NeedPlan[] = Array(MOST).fill("cells");
+export const plansOf = (needs: readonly Need[]) => needs.filter(isShown).slice(0, MOST).map(planOf);
 
-const hasCurve = ({ trend }: Need) => trend.length > 1;
-/** The block of a need before it comes: its curve, and how many lines a reason takes. Never what it says. */
-export type NeedPlan = { curve: boolean; lines: number };
-export const planOf = (need: Need): NeedPlan => ({ curve: hasCurve(need), lines: need.reason ? Math.ceil(need.reason.length / 48) : 0 });
+/** Who is in the way, or what the figure of an alert is and where it should have stayed. */
+const whyOf = ({ against, label, why }: Need) => (against ? [label, against.goal !== null && `limit ${limitSaid(against)}`].filter(Boolean).join(", ") : why);
 
 /** The yes or the no an agent waits for. The same one as on its issue and in Triggers. */
-function Decide({ id }: { id: string }) {
+function Decide({ id, first }: { id: string; /** The one white button of the page. */ first: boolean }) {
   const decide = useAct(decideFn);
-  const answer = (yes: boolean) => decide.mutate({ id, yes }, { onError: (error) => toast(errorText(error)) });
+  const answer = (yes: boolean) => decide.mutate({ id, yes }, { onError: refused });
   const working = (yes: boolean) => decide.isPending && decide.variables?.yes === yes;
-  return <><Button disabled={decide.isPending} working={working(false)} onClick={() => answer(false)}>Refuse</Button><Button kind="primary" disabled={decide.isPending} working={working(true)} onClick={() => answer(true)}>Allow</Button></>;
+  return <><Button disabled={decide.isPending} working={working(false)} onClick={() => answer(false)}>Refuse</Button><Button kind={first ? "primary" : "secondary"} disabled={decide.isPending} working={working(true)} onClick={() => answer(true)}>Allow</Button></>;
 }
 
-/** What waits for a person, beside the big chart: two at most, the most urgent first. */
-export function Now({ needs, plan, to }: { needs: Need[] | undefined; /** Each block of the last time. */ plan: readonly NeedPlan[]; /** The end of the period. */ to: number }) {
-  if (!needs) return plan.length ? plan.map(({ curve, lines }, i) => <Block key={i} title={<Hole w={140} />} footer={<Hole w={112} as="control" />}><Measure />{Array.from({ length: lines }, (_, line) => <p key={line} className={css.reason}><Hole w={line + 1 < lines ? "92%" : "56%"} /></p>)}{curve && <StepArea waiting />}</Block>) : <div className={css.calm} />;
-  if (!needs.length) return <div className={css.calm}>Nothing needs you</div>;
-  return needs.map((need) => (
-    <Block
-      key={need.id}
-      kind={ABOUT[need.about]}
-      asks={Boolean(need.asks)}
-      tone={need.asks ? undefined : "bad"}
-      title={need.title}
-      link={need.asks && <Go to={need.to} />}
-      tag={need.asks ? need.asks.after && <Tag tone="quiet">{`After ${need.asks.after}`}</Tag> : <Tag>{length(to - need.since)}</Tag>}
-      footer={need.asks ? <Decide id={need.asks.id} /> : <ButtonLink render={<Go to={need.to} />}>{OPEN[need.about]}</ButtonLink>}
-    >
-      <Measure {...(need.value === null ? { value: "\u2013", unit: need.unit } : need.unit ? read(figure(need.value, need.unit, "short")) : { value: figure(need.value, "", "short") })} label={need.label} aside={need.why} />
-      {need.reason && <p className={css.reason}><Read>{need.reason}</Read></p>}
-      {hasCurve(need) && <StepArea values={need.trend} />}
+/** What waits for a person, beside the big chart, the most urgent first. */
+export function Now({ needs, plan, to }: { needs: Need[] | undefined; /** Each row of the last time. */ plan: readonly NeedPlan[]; /** The end of the period. */ to: number }) {
+  const [isWhole, setWhole] = useState(false);
+  const all = needs?.filter(isShown);
+  const shown = isWhole ? all : all?.slice(0, MOST);
+  const cells = cellsOf(shown?.flatMap((need) => (need.against ? [] : (need.value ?? 0))) ?? []);
+  const bad = shown?.some(({ asks }) => !asks);
+  if (shown && !shown.length) return <Block kind="alert" title="Needs attention"><Empty kind="bell">Nothing needs you</Empty></Block>;
+  return (
+    <Block kind="alert" tone={bad ? "bad" : undefined} title="Needs attention" meta={!all ? <Hole w={12} /> : all.length > MOST ? undefined : count(all.length)} actions={all && all.length > MOST && <Button onClick={() => setWhole(!isWhole)}>{isWhole ? "Fewer" : `All ${count(all.length)}`}</Button>} first>
+      <ul className={css.needs} data-scrolls="" data-full={(shown ?? plan).length >= MOST || undefined}>
+        {!shown ? plan.map((has, i) => (
+          <li key={i} data-wait="" aria-hidden="true"><i /><span className={css.called}><Hole w={128 + ((i * 37) % 60)} /></span><time><Hole w={40} /></time><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p>{has === "cells" && <span className={css.drawn}><Hole w="60%" as="bar" /></span>}{has === "answers" && <span className={css.answers}><Hole w={74} as="control" /><Hole w={62} as="control" /></span>}</li>
+        )) : shown.map((need) => (
+          <li key={need.id}>
+            <PixelIcon kind={ABOUT[need.about]} bad={!need.asks} />
+            <Go to={need.to} className={css.called}><Read as={asOf(ABOUT[need.about])}>{need.title}</Read></Go>
+            <time>{length(to - need.since)}</time>
+            <p><b>{need.against ? nowSaid(need.against) : need.value === null ? "\u2013" : figure(need.value, need.unit ?? "", "short")}{!need.against && need.label && ` ${need.label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
+            {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}
+            {hasCells(need) && !need.asks && <span className={css.drawn}>{need.against ? <Meter value={filled(need.against.spent)} of={1} limit={LIMIT_AT} bad label={`${need.title}: ${nowSaid(need.against)}`} /> : <Squares of={Array<"bad">(cells(need.value!)).fill("bad")} says={`${need.value} ${need.label}`} />}</span>}
+            {need.asks && <span className={css.answers}>{need.asks.after && <Tag tone="quiet">{`After ${need.asks.after}`}</Tag>}<Decide id={need.asks.id} first={need === shown.find(({ asks }) => asks)} /></span>}
+          </li>
+        ))}
+      </ul>
     </Block>
-  ));
+  );
 }

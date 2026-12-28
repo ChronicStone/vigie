@@ -245,9 +245,17 @@ export async function alertList(now = Date.now()): Promise<AlertRow[]> {
   const alerts = readable().query<AlertDb, []>("SELECT * FROM alerts").all();
   const triggers = new Map([...new Set(alerts.map(({ project_id }) => project_id))].map((project) => [project, triggersOf(project)]));
   const [rows, kept] = await Promise.all([Promise.all(alerts.map((alert) => standing(alert, now, caught.get(alert.id) ?? [], triggers.get(alert.project_id)))), unwatched({ env: config.alertEnvironment }, now)]);
+  return inOrder([...rows, ...kept.map(rowOf)], alerts);
+}
+function inOrder(rows: AlertRow[], alerts: readonly AlertDb[]): AlertRow[] {
   const stops = new Set(alerts.filter(({ rule }) => stopsWork(JSON.parse(rule) as AlertRule)).map(({ id }) => id));
   const near = ({ stands, against }: AlertRow) => (stands === "firing" || stands === "close" || stands === "untold" ? (against.spent ?? 0) : 0);
-  return [...rows, ...kept.map(rowOf)].toSorted((a, b) => ORDER[a.stands] - ORDER[b.stands] || (a.stands === "firing" ? Number(stops.has(b.id)) - Number(stops.has(a.id)) : 0) || near(b) - near(a) || (b.since ?? 0) - (a.since ?? 0) || a.name.localeCompare(b.name));
+  return rows.toSorted((a, b) => ORDER[a.stands] - ORDER[b.stands] || (a.stands === "firing" ? Number(stops.has(b.id)) - Number(stops.has(a.id)) : 0) || near(b) - near(a) || (b.since ?? 0) - (a.since ?? 0) || a.name.localeCompare(b.name));
+}
+/** Those that fire now, as the list says them. The ones about late work are left out: whoever asks has the queues themselves. */
+export async function firingAlerts(now = Date.now()): Promise<AlertRow[]> {
+  const alerts = readable().query<AlertDb, []>("SELECT * FROM alerts WHERE state = 'firing' AND paused = 0").all().filter(({ rule }) => (JSON.parse(rule) as AlertRule).when.source !== "oldest-due");
+  return inOrder(await Promise.all(alerts.map((alert) => standing(alert, now, []))), alerts);
 }
 /** An objective or a rule of the code, as the alert it could be. */
 function rowOf(one: Objective): AlertRow {

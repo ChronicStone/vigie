@@ -4,7 +4,6 @@ import { type Params, query } from "../lib/clickhouse.ts";
 import { unreached } from "../sending.ts";
 import { counters } from "../query/since-start.ts";
 import { join, raw, sql, type Sql } from "../query/sql.ts";
-import { readable } from "../state/readable.ts";
 import { EXT_FAILED, minuteWhere } from "./backend.ts";
 import { type Households, households } from "./households.ts";
 import { agedSince, clockOf, DAY, FIGURES, GAUGE, lastOf, line, MINUTE, paramsOf, SLOT, type Clock } from "./clock.ts";
@@ -12,9 +11,9 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { approvalsWaiting } from "../state/approvals.ts";
 import { wishOf } from "../state/wish.ts";
 import { projectHere } from "./place.ts";
-import { type Actor, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
-import { alertHistory } from "../alerts.ts";
-import type { AlertRule } from "../../sdk/v1.ts";
+import type { Against as Limit } from "./alert-standing.ts";
+import { firingAlerts } from "./alerts.ts";
+import { type Actor, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { issueList } from "./issues.ts";
 import { GAVE_UP, queueBoard, WENT_THROUGH } from "./queues.ts";
 
@@ -219,7 +218,7 @@ export async function homeRoute(input: Asked & { method: string; route: string }
 }
 
 export type HomeList = "routes" | "services" | "queries" | "providers";
-export type HomeRow = { id: string; lead: string; name: string; n: number; p95: number; failed: number; trend: (number | null)[]; /** Its p95 against the same hours of another day, when both had enough calls. */ change: number | null };
+export type HomeRow = { id: string; lead: string; name: string; n: number; p95: number; failed: number; /** Its p95 against the same hours of another day, when both had enough calls. */ change: number | null };
 /** Enough to sort by any column, and still a small answer. The full list is one click away. */
 const KEPT = 80;
 
@@ -227,7 +226,6 @@ const KEPT = 80;
 export async function homeList(input: Asked & { list: HomeList }) {
   const clock = clockOf(input, 40);
   const { scope } = clock;
-  const params = paramsOf(clock);
   const P95 = "quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2]";
   const OUT = `${where(scope)} AND PeerHost != '' AND DbStatement = '' AND SpanAttributes['db.system'] = ''`;
   const WORK = `${where(scope)} AND Kind IN ('request', 'task') AND Outcome != 'skipped'`;
@@ -248,12 +246,10 @@ export async function homeList(input: Asked & { list: HomeList }) {
   };
   const best = (value: (row: (typeof every)[number]) => number) => every.toSorted((a, b) => value(b) - value(a)).slice(0, KEPT / 4);
   const kept = [...new Set([...best((row) => row.p95), ...best((row) => row.n), ...best((row) => (row.failed ? row.failed / row.n : 0)), ...best((row) => changeOf(row) ?? 0)])];
-  const points = kept.length ? await query<{ id: string; slot: number; p95: number }>(`SELECT ${from.id} AS id, ${SLOT(from.time)} AS slot, ${from.p95} AS p95 FROM ${from.table} WHERE ${from.where} AND id IN {ids:Array(String)} GROUP BY id, slot`, { params: { ...params, ids: kept.map(({ id }) => id) } }) : [];
-  const trends = Map.groupBy(points, ({ id }) => id);
   return {
     list: input.list,
     total: every.length,
-    rows: kept.map((row): HomeRow => ({ ...row, name: input.list === "providers" ? (registry.catalog.providers[row.id] ?? row.id) : row.name, failed: row.n ? row.failed / row.n : 0, change: changeOf(row), trend: line(clock, trends.get(row.id) ?? [], (point) => point.p95, null) })),
+    rows: kept.map((row): HomeRow => ({ ...row, name: input.list === "providers" ? (registry.catalog.providers[row.id] ?? row.id) : row.name, failed: row.n ? row.failed / row.n : 0, change: changeOf(row) })),
   };
 }
 
@@ -354,21 +350,22 @@ export type Need = {
   unit?: string;
   label?: string;
   why?: string;
+  /** What an alert reads against its limit: it is said as in the list of alerts, in place of the figure. */
+  against?: Limit;
   /** Why an agent asks. */
   reason?: string;
-  trend: (number | null)[];
   to: string;
   /** What an agent waits a yes for. */
   asks?: { id: string; after: string | null };
 };
-const NEEDS = 2;
 
 /** What waits for a person, most urgent first: work that is stuck, an alert that rings, an error nobody has seen yet. */
 export async function homeNeeds(input: ScopeInput, actor: Actor) {
   const recent = { ...input, from: Math.max(input.from, input.to - 6 * 60 * MINUTE) };
-  const [{ queues }, issues] = await Promise.all([queueBoard(recent), issueList(recent)]);
+  // Alerts watch one environment.
+  const [{ queues }, issues, firing] = await Promise.all([queueBoard(recent), issueList(recent), input.env === config.alertEnvironment ? firingAlerts() : []]);
   const stuck = queues.filter(({ late, blocker }) => late || blocker);
-  const needs: Need[] = stuck.map(({ id, noun, waiting, oldest, blocker, trend }) => ({
+  const needs: Need[] = stuck.map(({ id, noun, waiting, oldest, blocker }) => ({
     id: `queue ${id}`,
     about: "queue",
     title: id || "Jobs",
@@ -376,44 +373,20 @@ export async function homeNeeds(input: ScopeInput, actor: Actor) {
     value: waiting,
     label: noun ? `${noun} waiting` : "waiting",
     why: blocker ? `${blocker.name} ${blocker.kind === "provider" ? "refuses" : "is silent"}` : undefined,
-    trend: trend.waiting,
     to: id ? `/jobs/kinds/${encodeURIComponent(id)}` : "/jobs",
   }));
   // Nobody hears an alert while a channel refuses it.
   for (const [channel, waiting] of Map.groupBy(unreached(), (one) => one.channel)) {
-    needs.push({ id: `channel ${channel}`, about: "channel", title: `${channel} cannot be reached`, since: Math.min(...waiting.map(({ since }) => since)), value: waiting.length, label: waiting.length === 1 ? "message waits" : "messages wait", why: waiting.at(-1)!.error, trend: [], to: "/settings/channels" });
+    needs.push({ id: `channel ${channel}`, about: "channel", title: `${channel} cannot be reached`, since: Math.min(...waiting.map(({ since }) => since)), value: waiting.length, label: waiting.length === 1 ? "message waits" : "messages wait", why: waiting.at(-1)!.error, to: "/settings/channels" });
   }
-  const free = NEEDS - needs.length;
-  if (free > 0) needs.push(...(await firing(recent)).slice(0, free));
+  needs.push(...firing.map(({ id, name, since, against, after }): Need => ({ id: `alert ${id}`, about: "alert", title: name, since: since ?? input.to, value: against.now, label: after, against, to: `/alerts/${id}` })));
   // Beside what is stuck, never behind it: an agent waits for this one, and only a person can answer.
   const asked = approvalsWaiting(actor).filter(({ place }) => place.environment === input.env && place.project === (projectHere() ?? DEFAULT_PROJECT));
-  needs.splice(1, 0, ...asked.map((one): Need => ({ id: `approval ${one.id}`, about: "approval", title: wishOf(one).says, reason: wishOf(one).why ?? undefined, since: one.asked, value: Math.max(1, Math.round((one.expires - Date.now()) / (one.expires - Date.now() < 2 * 60 * MINUTE ? MINUTE : 60 * MINUTE))), unit: one.expires - Date.now() < 2 * 60 * MINUTE ? "min" : "h", label: "left", why: one.agent.name ?? undefined, trend: [], to: `/approvals/${one.id}`, asks: { id: one.id, after: one.after && (one.session?.pull ? `#${one.session.pull}` : "the fix") } })));
+  needs.splice(1, 0, ...asked.map((one): Need => ({ id: `approval ${one.id}`, about: "approval", title: wishOf(one).says, reason: wishOf(one).why ?? undefined, since: one.asked, value: Math.max(1, Math.round((one.expires - Date.now()) / (one.expires - Date.now() < 2 * 60 * MINUTE ? MINUTE : 60 * MINUTE))), unit: one.expires - Date.now() < 2 * 60 * MINUTE ? "min" : "h", label: "left", why: one.agent.name ?? undefined, to: `/approvals/${one.id}`, asks: { id: one.id, after: one.after && (one.session?.pull ? `#${one.session.pull}` : "the fix") } })));
   for (const issue of issues.rows) {
     // One that grows is seen in the list below. These two ask for a decision.
     if (issue.state !== "New" && issue.state !== "Came back") continue;
-    needs.push({ id: `issue ${issue.fp}`, about: "issue", title: issue.title, since: issue.began, value: issue.n, label: issue.n === 1 ? "time" : "times", why: issue.customers ? `${issue.customers} ${issue.customers === 1 ? "customer" : "customers"}` : undefined, trend: issue.trend, to: `/issues/${issue.fp}` });
+    needs.push({ id: `issue ${issue.fp}`, about: "issue", title: issue.title, since: issue.began, value: issue.n, label: issue.n === 1 ? "time" : "times", why: issue.customers ? `${issue.customers} ${issue.customers === 1 ? "customer" : "customers"}` : undefined, to: `/issues/${issue.fp}` });
   }
-  return { needs: needs.slice(0, NEEDS), more: Math.max(0, needs.length - NEEDS) };
-}
-
-/** The history has no row where nothing happened, and its last step is still filling. */
-function evenly(history: { t: number; v: number }[]): number[] {
-  const times = history.map(({ t }) => Number(t));
-  const step = Math.min(...times.slice(1).map((time, i) => time - times[i]!));
-  if (!Number.isFinite(step) || step <= 0) return [];
-  const curve = Array<number>((times.at(-1)! - times[0]!) / step).fill(0);
-  history.slice(0, -1).forEach(({ t, v }) => (curve[(Number(t) - times[0]!) / step] = Number(v)));
-  return curve;
-}
-
-/** Alerts watch one environment. The one about late work is left out: the queues are read above, with what is in them. */
-async function firing(input: ScopeInput): Promise<Need[]> {
-  if (input.env !== config.alertEnvironment) return [];
-  const alerts = readable().query<{ id: string; name: string; value: number | null; rule: string; since: number | null }, []>("SELECT id, name, value, rule, since FROM alerts WHERE state = 'firing' AND paused = 0 ORDER BY since").all();
-  return Promise.all(alerts.flatMap(({ id, name, value, rule: text, since }) => {
-    const rule = JSON.parse(text) as AlertRule;
-    if (rule.when.source === "oldest-due") return [];
-    const limit = rule.sigma ? undefined : (rule.above ?? rule.below);
-    return alertHistory(rule, scopeOf(input)).catch(() => []).then((history): Need => ({ id: `alert ${id}`, about: "alert", title: name, since: since ?? input.to, value, unit: rule.unit, why: limit === undefined ? undefined : `limit ${limit}${rule.unit === "%" ? "%" : rule.unit ? ` ${rule.unit}` : ""}`, trend: evenly(history), to: `/alerts/${id}` }));
-  }));
+  return { needs };
 }
