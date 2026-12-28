@@ -9,8 +9,7 @@
 .line[data-on], .line[data-on]:hover { background: var(--k-selected); }
 .line[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
-.headed { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; box-sizing: border-box; height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-block: 1px solid var(--k-line); background: var(--k-band); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
-.headed:first-child { border-top: 0; }
+.headed { position: sticky; top: 0; z-index: 1; margin: 0; }
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
 .under > p { margin: 0; padding: 4px var(--k-edge) 0; }
 .under > dl { padding-block: 8px 12px; }
@@ -24,6 +23,7 @@
 .line[data-whole] .name > span { overflow-wrap: anywhere; white-space: normal; }
 .note { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .state { flex: 0 0 auto; min-width: 0; margin-left: auto; color: var(--k-text-2); white-space: nowrap; }
+.state > svg { display: block; }
 /* A drawing among them has one width, so that they are compared. */
 .state:has(> :is([role="meter"], [data-piece="area"])) { width: 30%; min-width: 72px; }
 /* Where something stands before it, the two make columns. Alone it leaves its room to the name. */

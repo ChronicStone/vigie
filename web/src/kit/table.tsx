@@ -3,6 +3,7 @@ import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Line } from "./ident.tsx";
+import { GroupBand, type GroupHead } from "./group.tsx";
 import { Icon } from "./icon.tsx";
 import { Hidden } from "./kit.tsx";
 import { useNarrow, useWide, watchTouch } from "./media.ts";
@@ -43,18 +44,6 @@ const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
 /** A dense list shows more of them at once: there it is one in five. */
 const tellsDense = (bad: readonly boolean[]) => { const first = bad.slice(0, 200); return first.filter(Boolean).length * 5 < first.length; };
-
-/** What the head of a group says beside its name. Left out, it is its name and how many are in it. */
-export interface GroupHead {
-  /** A square before the name. bad: wrong now. warn: late, or soon wrong. new: it has just come. good: it is well. quiet: nothing to do there. Left out: a day, a folder, no square. */
-  tone?: "bad" | "warn" | "new" | "good" | "quiet";
-  /** When the rows are only the first of many: how many there are in all. */
-  count?: number;
-  /** One short fact at the end: "worst 41 min". */
-  note?: string;
-  /** Folded until it is opened. */
-  isFolded?: boolean;
-}
 
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void }
 
@@ -265,7 +254,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 {sortable ? (
                   <button type="button" className={css.sort} data-sorted={sorted || undefined} onClick={head.column.getToggleSortingHandler()}>
                     <table.FlexRender header={head} />
-                    {sorted && <Icon name={sorted === "asc" ? "arrowUp" : "arrowDown"} size={12} />}
+                    {sorted && <Icon name="chevron" size={12} />}
                   </button>
                 ) : bare && header !== "" ? (
                   <Hidden><table.FlexRender header={head} /></Hidden>
@@ -286,8 +275,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
             const one = lines[item.index];
             const place = `translateY(${item.start - above}px)`;
             if (typeof one === "string") return (
-              <div key={item.key} className={css.group} role="row" data-comes="" data-tone={said?.[one]?.tone} style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
-                <span role="gridcell"><Folds name={one} count={countOf(one)} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
+              <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
+                <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
             const row = one === undefined ? undefined : model[one];
@@ -322,11 +311,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       {isEmpty && <div role="row"><span className={css.none} role="gridcell"><Place value="block">{typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span></div>}
     </div>
   );
-}
-
-/** The head of a group: all of it is pressed. */
-function Folds({ name, count, note, isOpen, onPress }: { name: string; count: number | undefined; note: string | undefined; isOpen: boolean; onPress: () => void }) {
-  return <button type="button" className={css.folds} aria-expanded={isOpen} onClick={onPress}><b>{name}</b>{count !== undefined && <span>{count.toLocaleString("en-GB")}</span>}{note && <small>{note}</small>}<Icon name="chevron" size={12} /></button>;
 }
 
 const NOTHING: never[] = [];

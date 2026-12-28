@@ -31,6 +31,26 @@ test("a list is one stop for Tab, then j, k and the arrows", async () => {
   expect(await lines.locator("[data-press][tabindex='0']").count()).toBe(1);
 });
 
+test("the head of a group folds what is under it, by a press or by the keys, in a list and in a table", async () => {
+  const blocked = page.getByRole("button", { name: "Blocked" });
+  const under = page.getByRole("list", { name: "Blocked" });
+  expect(await under.getByRole("button").count()).toBe(2);
+  await blocked.focus();
+  await page.keyboard.press("Enter");
+  expect([await blocked.getAttribute("aria-expanded"), await under.count()]).toEqual(["false", 0]);
+  // The keys are still on it, to open it again.
+  await page.keyboard.press("Space");
+  expect([await blocked.getAttribute("aria-expanded"), await under.getByRole("button").count()]).toEqual(["true", 2]);
+  expect(await page.getByRole("list", { name: "Idle" }).count()).toBe(0);
+
+  const table = page.getByRole("grid", { name: "Picked runs" });
+  const all = await table.locator("[aria-selected]").count();
+  await table.getByRole("button", { name: "Today" }).click();
+  expect(await table.locator("[aria-selected]").count()).toBe(all - 5);
+  await table.getByRole("button", { name: "Today" }).click();
+  expect(await table.locator("[aria-selected]").count()).toBe(all);
+});
+
 test("the five actions, in their words and their order", async () => {
   await page.getByRole("list", { name: "Names" }).getByRole("button", { name: "More" }).first().click();
   await page.getByRole("menuitem").first().waitFor();

@@ -20,7 +20,9 @@
 .value { padding: 0 var(--k-beside) 0 var(--k-edge); }
 .control { flex: none; width: 168px; margin: 8px 0 8px auto; }
 .value[data-wide] .control { width: 200px; }
-.control button { width: 100%; }
+.control button:not([role="switch"]) { width: 100%; }
+/* It stands under the arrows of what opens. */
+.value .control:has([role="switch"]) { width: auto; margin-right: var(--k-beside); }
 /* A value that cannot be chosen here is words, on the same edge as the words of a choice. */
 .control > span { display: block; padding: 0 12px; color: var(--k-muted); }
 
@@ -38,7 +40,7 @@
 
 .table { position: relative; display: grid; }
 .heads, .row { display: grid; grid-template-columns: var(--wide); align-items: center; padding: 0 var(--k-edge); }
-.heads { min-height: var(--k-row-head); color: var(--k-muted); font-size: var(--k-text-small); }
+.heads { min-height: var(--k-row-head); background: var(--k-head); color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-strong); }
 .heads[data-bare] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .heads[data-bare] + .row { border-top: 0; }
 .row { position: relative; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); color: var(--k-muted); }
@@ -70,7 +72,7 @@
 .more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
 .face { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.face > i, .head > i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
+.face > i, .head > i { display: grid; flex: none; place-items: center; width: var(--k-control-in); height: var(--k-control-in); border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text-2); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
 .face > span { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
 .face b { color: var(--k-text); font-weight: var(--k-weight-strong); overflow-wrap: break-word; }
 .face small { color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); overflow-wrap: anywhere; }
@@ -86,7 +88,7 @@
 /* The bar of a list, or a block of its own over several. */
 .tools { --k-control: var(--k-control-in); display: flex; flex-wrap: wrap; align-items: center; gap: var(--k-in); min-width: 0; min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .parts > .tools { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
-.tools > :has(input) { flex: 1 1 200px; }
+.tools > :has(input:not([type="radio"])) { flex: 1 1 200px; }
 
 @container card (max-width: 800px) {
   .heads, .row { grid-template-columns: var(--mid); }
@@ -108,7 +110,7 @@
 }
 @media (max-width: 600px) {
   .face > i { display: none; }
-  .tools > :has(input) { flex: 1 1 100%; }
+  .tools > :has(input:not([type="radio"])) { flex: 1 1 100%; }
 }
 @media (forced-colors: active) { .card { border: 1px solid; } }
 

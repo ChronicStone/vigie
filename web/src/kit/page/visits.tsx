@@ -50,7 +50,7 @@ export function Visits() {
   const press = (id: string) => setOn((now) => (now === id ? undefined : id));
   return (
     <>
-      <Bar end={<Segmented label="Shown" options={CASES} value={shown} onChange={setShown} />} />
+      <Block list title="Shown"><Bar end={<Segmented label="Shown" options={CASES} value={shown} onChange={setShown} />} /></Block>
       <Sheet>
         <Block span={8} kind="browser" title="Pages"><Ranks label="Pages of the kit" title="Page" heads={HEADS} rows={of(PAGES)} on={on} onPress={press} onMore={() => {}} /></Block>
         <Block span={4} kind="provider" title="Came from" tabs={<Tabs label="Came from" tabs={TABS} value={tab} onChange={setTab} />}><Ranks label="Came from, of the kit" heads={RAIL} rows={of(FROM)} on={on} onPress={press} under={{ name: "Bots, not counted", figure: "3,228" }} /></Block>

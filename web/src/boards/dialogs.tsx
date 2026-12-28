@@ -41,7 +41,7 @@ export function CopyTo({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <FormDialog title="Copy to a project" kind="boards" save="Copy" doing={doingOf(copy)} onSave={make} onClose={onClose}>
       <Select label="Project" options={others.map(({ id: value, name }) => ({ value, label: name }))} value={chosen} onChange={setChosen} />
-      {empty.length > 0 && <Lines headed label="No data there">{empty.map((title, i) => <Line key={i} name={title} />)}</Lines>}
+      {empty.length > 0 && <Lines headed={{ count: empty.length }} label="No data there">{empty.map((title, i) => <Line key={i} name={title} />)}</Lines>}
     </FormDialog>
   );
 }

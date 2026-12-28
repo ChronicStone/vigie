@@ -6,7 +6,7 @@ import type { IconName } from "./icon.tsx";
 import { Menu, MenuItem, MenuLine } from "./menu.tsx";
 import { MenuEnd } from "./page-head.ts";
 
-const MARKS: Record<Deed, IconName> = { open: "open", only: "filter", compare: "updown", alert: "alerts", board: "dashboards" };
+const MARKS: Record<Deed, IconName> = { open: "open", only: "filter", compare: "updown", alert: "bell", board: "boards" };
 
 /** The five deeds in their order and in their words, each with where it leads. What makes no sense is left out. The children are what only this one has, after a line: MenuItems. */
 export function DeedMenu({ to, onOnly, kind = "quiet", of, children }: { to: Partial<Record<Deed, Address>>; /** The page narrows itself instead of leaving for Logs. */ onOnly?: () => void; kind?: "quiet" | "secondary"; /** The name of what it is about, where a page has several. */ of?: string; children?: ReactNode }) {

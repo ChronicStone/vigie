@@ -1,15 +1,15 @@
 .line { display: inline-flex; align-items: flex-start; gap: var(--k-beside); min-width: 0; color: var(--k-text); cursor: pointer; }
 .line[data-off] { opacity: 0.45; cursor: default; }
-/* On, the track fills with blue. */
-.track { display: flex; flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); cursor: inherit; }
-.track[data-checked] { background: var(--k-data-1); }
-.thumb { width: 14px; height: 16px; border-radius: var(--k-radius-chip); background: var(--k-press); box-shadow: inset 0 0 0 1px var(--k-press-line); transition: translate var(--k-release) var(--k-ease); }
-.track[data-checked] > .thumb { translate: 16px 0; }
-.box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin: 2px 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); cursor: inherit; }
+.track { display: flex; flex: none; width: 30px; height: 16px; margin: 2px 0; padding: 2px; border: 0; border-radius: 0; background: var(--k-unlit); cursor: inherit; }
+.track[data-checked] { background: var(--k-blue); }
+.thumb { width: 12px; height: 12px; background: var(--k-text-2); transition: translate var(--k-release) var(--k-ease); }
+.track[data-checked] > .thumb { translate: 14px 0; background: var(--k-ground); }
+/* In the middle of the first line of its words. */
+.box { position: relative; top: 3px; display: grid; flex: none; place-items: center; width: 14px; height: 14px; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); cursor: inherit; }
 .box[data-checked] { background: var(--k-lit); box-shadow: none; }
 .tick { display: flex; }
 :is(.track, .box):focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-@media (hover: hover) { :is(.track, .box):hover:not([data-checked]) { box-shadow: var(--k-well-edge-hover); } }
-@media (pointer: coarse), (max-width: 600px) { .line { min-height: 44px; align-items: center; } }
+@media (hover: hover) { .track:hover:not([data-checked]) > .thumb { background: var(--k-lit); } .box:hover:not([data-checked]) { box-shadow: var(--k-well-edge-hover); } }
+@media (pointer: coarse), (max-width: 600px) { .line { min-height: 44px; align-items: center; } .box { top: 0; } }
 @media (forced-colors: active) { .track, .box { border: 1px solid; } .thumb { background: ButtonText; } }
 

@@ -70,15 +70,13 @@ describe("tokens", () => {
     expect(used).toEqual([]);
   });
 
-  // Those of charts are named by their number, and the steps by their kind.
-  // SOON goes with the pieces that draw them: the charts, the tags, the headers.
-  const SOON = new Set(["--k-blue-tag", "--k-ok-ink", "--k-ok-tag", "--k-warn", "--k-warn-ink", "--k-warn-tag", "--k-blue-dots", "--k-bad-soft", "--k-bad-dots", "--k-compare", "--k-text-caption", "--k-lead-caption"]);
+  // Those of charts are named by their number, the steps by their kind, and the shades of what is right or wrong are put together by tinted().
   test("every other token is used", () => {
     const text = app.map((one) => one.text).join("\n");
-    expect([...defined].filter((name) => !SOON.has(name) && !/^--k-(data|step|kept)-/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
+    expect([...defined].filter((name) => !/^--k-(?:(?:data|step|kept)-|(?:blue|bad)-(?:dim|soft|dots)$)/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
   });
 
-  test("six sizes of type, and 11 in a key", () => {
+  test("eight sizes of type", () => {
     const sizes = new Set([...TOKENS.matchAll(/--k-text-[\w-]+:\s*([\d.]+)px/g)].map(([, size]) => Number(size)));
     expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 18, 22, 26]);
   });

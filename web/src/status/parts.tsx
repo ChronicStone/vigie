@@ -36,7 +36,7 @@ export function Parts({ desk, parts, save, waiting = 0 }: { desk: StatusDesk; pa
             label={`What says ${one.name} is wrong`}
             hideLabel
             // What said it was deleted since: that is said, until something else is picked.
-            options={[...(byHand || source ? [] : [{ value: one.key, label: "Deleted" }]), { value: byHand ? one.key : NOTHING, label: "By hand" }, ...sources.filter(({ key }) => key === one.key || !taken.has(key)).map(({ key, kind, name }) => ({ value: key, label: name, icon: kind === "monitor" ? ("open" as const) : ("alerts" as const) }))]}
+            options={[...(byHand || source ? [] : [{ value: one.key, label: "Deleted" }]), { value: byHand ? one.key : NOTHING, label: "By hand" }, ...sources.filter(({ key }) => key === one.key || !taken.has(key)).map(({ key, kind, name }) => ({ value: key, label: name, icon: kind === "monitor" ? ("open" as const) : ("bell" as const) }))]}
             value={one.key}
             onChange={(key) => change(one.key, { key: key === NOTHING ? fresh() : key })}
           />

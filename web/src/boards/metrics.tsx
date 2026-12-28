@@ -42,7 +42,7 @@ export function Metrics({ metrics: listed, more, around, shows, onMeet, onTake: 
         {!metrics && <Lines label="Metrics" waiting={12} />}
         {groups.map(([id, { label, metrics: inside }]) => {
           const isSent = said.trim() !== "" && inside.some(({ label: name, key }) => also({ label: name, also: sentAs(key) }, said));
-          return <Lines key={id} headed label={label}>{inside.map((metric) => <Metered key={metric.key} metric={metric} isSent={isSent} isOn={metric.key === shows} onTake={(...taken) => { onMeet(metric); take(...taken); }} onAdd={(tile) => { onMeet(metric); add(tile); }} />)}</Lines>;
+          return <Lines key={id} headed={{ count: inside.length }} label={label}>{inside.map((metric) => <Metered key={metric.key} metric={metric} isSent={isSent} isOn={metric.key === shows} onTake={(...taken) => { onMeet(metric); take(...taken); }} onAdd={(tile) => { onMeet(metric); add(tile); }} />)}</Lines>;
         })}
         {metrics && groups.length === 0 && <Empty>None</Empty>}
       </div>

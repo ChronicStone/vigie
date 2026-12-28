@@ -1,11 +1,13 @@
 import { type ComponentProps, Fragment, useState } from "react";
-import { Answer, Avatar, Bar, Block, Button, Chart, ChartGroup, Checkbox, Chip, Code, CodeLine, Compared, Confirm, Dialog, Facts, Field, IconButton, Ident, Kbd, Level, Lines, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, Stack, State, StateBand, Switch, Table, Tag, Toggle, Tooltip, columnsOf, sqlLines, type Asked, type ButtonKind, type Columns, type GroupHead, type Kind, type Option } from "../index.ts";
+import { Answer, Bar, Block, Button, Chart, ChartGroup, Checkbox, Chip, Code, CodeLine, columnsOf, Compared, Confirm, Dialog, Facts, Field, Icon, IconButton, Ident, Kbd, Level, Lines, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, sqlLines, Stack, State, StateBand, Switch, Table, Tag, Toggle, Tooltip, Avatar, type Asked, type ButtonKind, type Columns, type GroupHead, type IconName, type Kind, type Option } from "../index.ts";
 import css from "./page.module.css";
 import { HOUR, NOW } from "./world.ts";
 
-const KINDS: Kind[] = ["service", "worker", "release", "queue", "run", "database", "provider", "person", "clock", "alert", "message", "file", "issue", "home", "bell", "logs", "traces", "chart", "boards", "steps", "key", "find"];
+const KINDS: Kind[] = ["service", "worker", "release", "queue", "run", "database", "provider", "person", "clock", "alert", "message", "file", "issue", "home", "bell", "logs", "traces", "chart", "boards", "steps", "key", "find", "settings", "agent", "lock", "mail", "country", "device", "people", "roles", "hidden", "branch", "antenna", "cache", "module", "browser"];
+const TONES = [["bad", "Blocked 41 min"], ["warn", "Late"], ["good", "Live"], ["new", "New"], ["quiet", "Draft"]] as const;
+const DEEDS: IconName[] = ["search", "filter", "zoom", "open", "copy", "check", "plus", "close", "retry", "undo", "back", "updown", "arrowUp", "arrowDown", "drag", "more", "menu"];
 const BUTTONS: ButtonKind[] = ["primary", "secondary", "quiet"];
-const WORKERS: Option<string>[] = [{ value: "all", label: "All workers", icon: "jobs" }, { value: "worker-1", label: "worker-1", icon: "worker" }, { value: "worker-2", label: "worker-2", icon: "worker" }, { value: "worker-3", label: "worker-3, stopped", icon: "worker", disabled: true }];
+const WORKERS: Option<string>[] = [{ value: "all", label: "All workers", icon: "queue" }, { value: "worker-1", label: "worker-1", icon: "worker" }, { value: "worker-2", label: "worker-2", icon: "worker" }, { value: "worker-3", label: "worker-3, stopped", icon: "worker", disabled: true }];
 const RANGES = [{ value: "15m", label: "15 min", name: "Last 15 minutes" }, { value: "1h", label: "1 h", name: "Last hour", usual: true }, { value: "6h", label: "6 h", name: "Last 6 hours", usual: true }, { value: "24h", label: "24 h", name: "Last 24 hours", usual: true }, { value: "7d", label: "7 days", name: "Last 7 days" }, { value: "30d", label: "30 days", name: "Last 30 days" }];
 const late = (value: string) => (/^\d+$/.test(value) ? undefined : "Use a whole number of minutes.");
 
@@ -33,11 +35,11 @@ export function Controls() {
           </div>
         </Pad>
       </Block>
-      <Block span={4} title="States"><Pad><div className={css.stack}><span className={css.line}><Tag>Blocked 41 min</Tag><Tag tone="quiet">Draft</Tag></span><span className={css.line}><State tone="good">Running</State><State>Waiting</State><State tone="bad">Failed</State></span><span className={css.line}><Avatar name="Inès Roche" />Inès Roche</span><span className={css.line}>{["mod+K", "/", "R", "escape"].map((keys) => <Kbd key={keys} keys={keys} />)}</span><Chip onRemove={() => {}}>POST /checkout</Chip></div></Pad></Block>
+      <Block span={4} title="States"><Pad><div className={css.stack}><span className={css.line}>{TONES.map(([tone, said]) => <Tag key={tone} tone={tone}>{said}</Tag>)}</span><span className={css.line}>{TONES.map(([tone, said]) => <State key={tone} tone={tone}>{said}</State>)}</span><span className={css.line}><Avatar name="Inès Roche" />Inès Roche</span><span className={css.line}>{["mod+K", "/", "R", "escape"].map((keys) => <Kbd key={keys} keys={keys} />)}</span><Chip onRemove={() => {}}>POST /checkout</Chip></div></Pad></Block>
       <Block span={4} title="Fields"><Pad><div className={css.stack} data-wide=""><Field label="Find a queue" hideLabel icon="search" placeholder="Find a queue" shortcut="/" /><Field label="Late after" value={limit} onValueChange={setLimit} unit="min" error={late(limit)} /><Field label="Order" mono defaultValue="order_7781" disabled /><Field label="Note" lines={3} placeholder="What did you try?" /></div></Pad></Block>
       <Block span={4} title="Choices"><Pad><div className={css.stack}><Select label="Worker" options={WORKERS} value={worker} onChange={setWorker} /><Segmented label="Issues" options={[{ value: "open", label: "Open", count: 7 }, { value: "new", label: "New", count: 2 }]} value={list} onChange={setList} /><Range options={RANGES} value={range} onChange={setRange} /><Toggle on={on} onChange={setOn}>Last week</Toggle></div></Pad></Block>
-      <Block span={4} title="Switches"><Pad><div className={css.stack}><Switch on={on} onChange={setOn}>Tell #shop-ops</Switch><Switch on={!on} onChange={(next) => setOn(!next)}>Write to customers</Switch><Checkbox on={on} onChange={setOn}>worker-1</Checkbox><Checkbox on={false} onChange={() => {}} disabled>worker-3, stopped</Checkbox></div></Pad></Block>
-      <Block span={8} title="Kinds"><Pad><div className={css.kinds}>{KINDS.map((kind) => <span key={kind} className={css.line}><PixelIcon kind={kind} />{kind}</span>)}</div></Pad></Block>
+      <Block span={4} title="Switches"><Pad><div className={css.stack}><Switch on={on} onChange={setOn}>Tell #shop-ops</Switch><Switch on={!on} onChange={(next) => setOn(!next)}>Write to customers</Switch><Checkbox on={on} onChange={setOn}>worker-1</Checkbox><Checkbox on={false} onChange={() => {}} disabled>worker-3, stopped</Checkbox><Switch on disabled onChange={() => {}}>Set in the code</Switch></div></Pad></Block>
+      <Block span={8} title="Kinds"><Pad><div className={css.kinds}>{KINDS.map((kind) => <span key={kind} className={css.line}><PixelIcon kind={kind} />{kind}</span>)}{DEEDS.map((name) => <span key={name} className={css.line}><Icon name={name} />{name}</span>)}</div></Pad></Block>
       <Floating />
     </Sheet>
   );
@@ -169,9 +171,9 @@ export function Rows() {
   const [shown, setShown] = useState<(typeof CASES)[number]["value"]>("many");
   const [selected, setSelected] = useState<string | null>(RUNS[2]!.id);
   return (
-    <div className={css.rows}>
+    <div className={css.rows}><Block list title="Runs">
       <Bar end={<Segmented label="Rows shown" options={CASES} value={shown} onChange={setShown} />}><Field label="Find a run" hideLabel icon="search" placeholder="Find a run" /></Bar>
       <Table acts={2} label="Runs" columns={COLUMNS} rows={shown === "loading" ? undefined : shown === "none" ? [] : RUNS} rowId={(row) => row.id} selected={selected} onSelect={setSelected} group={shown === "days" ? dayOf : shown === "states" ? stateOf : undefined} heads={HEADS} share={shown === "many" ? (row) => row.seconds / 180 : undefined} actions={(row) => <><IconButton kind="quiet" icon="retry" label={`Retry ${row.id}`} /><IconButton kind="quiet" icon="more" label={`More for ${row.id}`} /></>} empty="No run in this period." />
-    </div>
+    </Block></div>
   );
 }

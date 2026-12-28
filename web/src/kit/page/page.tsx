@@ -11,12 +11,13 @@ import { Hundred, Moments } from "./moments.tsx";
 import { Controls, Reading, Rows, Waiting } from "./pieces.tsx";
 import { Nothings, Things } from "./things.tsx";
 import { Led, Queue } from "./queue.tsx";
+import { Settings } from "./settings.tsx";
 import { Visits } from "./visits.tsx";
 
 const THEMES = [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }] as const;
 
 /** One alone: /kit#reading, /kit#moments&light. The hundred charts are there only when they are asked for. */
-const PARTS = { moments: Moments, queue: Queue, led: Led, board: Board, things: Things, limits: Limits, lanes: Lanes, visits: Visits, nothings: Nothings, controls: Controls, reading: Reading, rows: Rows, waiting: Waiting, hundred: Hundred };
+const PARTS = { moments: Moments, queue: Queue, led: Led, board: Board, things: Things, limits: Limits, lanes: Lanes, visits: Visits, nothings: Nothings, settings: Settings, controls: Controls, reading: Reading, rows: Rows, waiting: Waiting, hundred: Hundred };
 const ALL = (Object.keys(PARTS) as (keyof typeof PARTS)[]).filter((name) => name !== "hundred");
 
 /** Every piece of the kit, in every state, first as real pages then one by one. */

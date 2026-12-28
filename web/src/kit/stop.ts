@@ -3,7 +3,7 @@ import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type RefObject 
 /** A list whose lines are pressed is one stop for Tab, then the arrows or j and k. Its lines carry data-press, and data-on for the one that is open. */
 export function useOneStop(list: RefObject<HTMLElement | null>) {
   const here = useRef<HTMLElement | null>(null);
-  const pressed = () => [...list.current!.querySelectorAll<HTMLElement>("[data-press]")];
+  const pressed = () => [...(list.current?.querySelectorAll<HTMLElement>("[data-press]") ?? [])];
   // One of them holds the stop: the one that is open, else the first, and then the last one that was reached.
   useEffect(() => {
     const all = pressed();

@@ -12,9 +12,9 @@ import { Working } from "./working.tsx";
 /**
  * primary: the one action that solves it. At most one per area of the page.
  * secondary: everything else you can press.
- * quiet: a way out of a block ("Open"), or an action in a row, where a frame would be noise.
- * act: blue words, in the title of a part: it adds one. wrong: red words there, how many are wrong, and they lead to them.
- * Its height comes from its place: 32 in the bar and the header of an object, 28 in the header of a block and in a tool bar.
+ * quiet: words alone, for a way out ("Cancel") or in a row, where a frame would be noise. A link of it is blue.
+ * act: blue words, in the sidebar. wrong: red words in the title of a part, how many are wrong, and they lead to them.
+ * Its height comes from its place: 32 in the bar and the header of an object, 30 in the header of a block and in a tool bar.
  */
 export type ButtonKind = "primary" | "secondary" | "quiet" | "act" | "wrong";
 

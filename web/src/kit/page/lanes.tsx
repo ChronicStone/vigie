@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tag, Ticks, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -66,19 +66,21 @@ export function Lanes() {
   const [on, setOn] = useState<readonly string[]>(["error"]);
   const [line, setLine] = useState<string | null>("4");
   const [only, setOnly] = useState<string>();
+  const [page, setPage] = useState("overview");
   const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
   const waiting = shown === "waits";
   const tick = (id: string) => setOn((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
     <>
       <ObjectHeader kind="issue" tone="bad" name={waiting ? undefined : `TypeError: Cannot read properties of undefined (reading 'organisationId') in applyPartialRefundAdjustment`} tag={waiting ? <Hole w={90} as="tag" /> : <Tag tone="bad">Open 41 min</Tag>} actions={waiting ? <><Hole w={96} as="control" /><Hole w={72} as="control" /></> : <><Button kind="primary">Resolve</Button><Button>Give to</Button></>}>{waiting ? undefined : "412 times, 38 customers, since 2.31.0"}</ObjectHeader>
-      <ObjectHeader kind="service" name={waiting ? undefined : `DELETE ${LONG}`} actions={waiting ? <Hole w={96} as="control" /> : <Button>Alert me</Button>} />
-      <Figures label="A call" {...(waiting ? { waiting: true, figures: ["Calls", "p95", "Fails", "Time lost"].map((label) => ({ id: label, label })) } : { figures: [{ id: "Calls", label: "Calls", value: "9,310", note: "+3%" }, { id: "p95", label: "p95", value: "409", unit: "ms", note: "usually 210 ms" }, { id: "Fails", label: "Fails", value: "4.8", unit: "%", note: "since 2.31.0" }, { id: "Time lost", label: "Time lost", value: "1 h 26 min" }] })} />
-      <Bar end={<><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /><Button>Alert me</Button></>}>
+      <ObjectHeader kind="service" name={waiting ? undefined : `DELETE ${LONG}`} actions={waiting ? <Hole w={96} as="control" /> : <Button>Alert me</Button>}
+        facts={<Figures label="A call" {...(waiting ? { waiting: true, figures: ["Calls", "p95", "Fails", "Time lost"].map((label) => ({ id: label, label })) } : { figures: [{ id: "Calls", label: "Calls", value: "9,310", note: "+3%" }, { id: "p95", label: "p95", value: "409", unit: "ms", note: "usually 210 ms" }, { id: "Fails", label: "Fails", value: "4.8", unit: "%", note: "since 2.31.0" }, { id: "Time lost", label: "Time lost", value: "1 h 26 min" }] })} />}
+        tabs={<Tabs label="Of this call" waiting={waiting} tabs={[{ value: "overview", label: "Overview" }, { value: "times", label: "Occurrences", count: 9310 }, { value: "activity", label: "Activity" }, { value: "record", label: "JSON" }]} value={page} onChange={setPage} />} />
+      <Block list title="Lines found"><Bar end={<><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /><Button>Alert me</Button></>}>
         <Field label="Find a line" hideLabel icon="search" shortcut="/" placeholder="Find a line" written={FOUND} value={FOUND.map(({ text }) => text).join("")} found="139 of 2,400" readOnly />
         <Select label="Service" hideLabel options={[{ value: "all", label: "Every service" }]} value="all" onChange={() => {}} />
         <Chip onRemove={() => {}}>4.12.0</Chip><Chip onRemove={() => {}}>checkout</Chip>
-      </Bar>
+      </Bar></Block>
       <Sheet>
         <Block span={6} kind="run" title="Tries" meta="3 of 5">{waiting ? <Timeline waiting label="Tries" /> : <Timeline label="Tries" steps={TRIES} whole={30 * M} format={say.length} hours={{ from: "14:02", to: "14:32", now: { at: 21 * M } }} picked={picked} onPick={setPicked} />}</Block>
         <Block span={6} kind="steps" title="Steps">{waiting ? <Timeline waiting label="Steps" /> : <Timeline label="Steps" steps={STEPS} whole={604} format={ms} hours={{ from: "0", to: "604 ms" }} more="3 shorter steps" />}</Block>

@@ -4,7 +4,7 @@ import { useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { useScope } from "@web/lib/scope.ts";
 import { aboutAsked } from "../../../server/lib/asked.ts";
-import { AGAINST, Answer, Asks, Block, Button, Cell, Empty, Hole, Pad, Pick, Question, Split, Tabs, usePlan } from "../kit/index.ts";
+import { AGAINST, Answer, Asks, Block, Button, Cell, Empty, Hole, Pick, Question, Split, Tabs, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { askOf, type Choice, onlyOf, readOf, wholeNameOf } from "../question/ask.ts";
 import { drawnOf, EACH, NOTHING as WHY } from "../question/figures.ts";
@@ -77,8 +77,7 @@ export function Builder({ at, step, set }: Address) {
               : <Lines of={said} drawn={drawn!} period={[scope.from, scope.to]} live={scope.live} events={events} against={against} height={height} />}
           </Answer>
         </Block>
-        {!isSilent && !(answer.error && !data) && <LineTable of={data} drawn={drawn} head={data?.split?.label ?? "Metric"} fields={data?.asked.by ?? NO_FIELD} change={against && data?.split && data.past === null ? `Against ${against.toLowerCase()}` : undefined} onToggle={(id) => toggle(id)} onOnly={choice?.by ? (value) => change(onlyOf({ ...choice, by: null }, [...choice.only.filter(({ field }) => field.id !== choice.by!.id), { field: choice.by!, value }])) : undefined} empty={null} />}
-        {data?.more && at.top === undefined && <Pad><Button onClick={() => set({ top: 50 })}>Show more</Button></Pad>}
+        {!isSilent && !(answer.error && !data) && <Block list title={data?.split?.label ?? "Metric"} ruled footer={data?.more && at.top === undefined && <Button onClick={() => set({ top: 50 })}>Show more</Button>}><LineTable of={data} drawn={drawn} head={data?.split?.label ?? "Metric"} fields={data?.asked.by ?? NO_FIELD} change={against && data?.split && data.past === null ? `Against ${against.toLowerCase()}` : undefined} onToggle={(id) => toggle(id)} onOnly={choice?.by ? (value) => change(onlyOf({ ...choice, by: null }, [...choice.only.filter(({ field }) => field.id !== choice.by!.id), { field: choice.by!, value }])) : undefined} empty={null} /></Block>}
       </Split>
       {names && keeping === "board" && <ToBoard {...names} at={kept} question={{ ask: data!.ask }} />}
       {names && keeping === "metric" && <AsMetric name={choice ? wholeNameOf({ ...choice, by: null }) : data!.title} onClose={close} ask={{ ...data!.ask, by: undefined }} />}

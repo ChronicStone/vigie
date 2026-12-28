@@ -44,8 +44,8 @@ const DRAWN = {
 
 export type Kind = keyof typeof DRAWN;
 
-const path = (squares: string) => squares.split(" ").flatMap((row, y) => [...row].map((square, x) => (square === "1" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
-const PATHS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => [kind, path(squares)])) as Record<Kind, string>;
+export const path = (squares: string) => squares.split(" ").flatMap((row, y) => [...row].map((square, x) => (square === "1" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+export const KINDS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => [kind, path(squares)])) as Record<Kind, string>;
 
 const CALM = new Set<Kind>(["person", "browser", "clock", "file", "settings", "lock", "country", "device"]);
 /** Sets --c, the colour that the icon and the curve of one thing share: blue, or the red when it is wrong. With its shades: --dim, --soft under a curve, --dots in it. In a header every icon is blue. */
@@ -56,7 +56,7 @@ const inkOf = (kind: Kind | undefined, bad: boolean) => (bad ? "var(--k-bad)" : 
 export function PixelIcon({ kind, size = 14.4, plain = false, head = false, bad = false }: { kind: Kind; /** 14.4 in a header, 18 for the one thing of a page, 12.6 in a row, 10.8 in a feed. */ size?: number; /** In the colour of the words around it. */ plain?: boolean; /** In a header. */ head?: boolean; bad?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 9 9" aria-hidden="true" style={{ flex: "none", color: plain ? undefined : head && !bad ? "var(--k-blue)" : inkOf(kind, bad) }}>
-      <path fill="currentColor" d={PATHS[kind]} />
+      <path fill="currentColor" d={KINDS[kind]} />
     </svg>
   );
 }

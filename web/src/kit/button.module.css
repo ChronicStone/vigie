@@ -34,6 +34,7 @@
 .label { overflow: hidden; text-overflow: ellipsis; }
 .caret { display: flex; margin-left: auto; color: var(--k-muted); }
 .key { display: flex; }
+.button[data-kind="primary"] .key > * { color: inherit; }
 
 @media (hover: hover) {
   .button:hover { background: var(--k-press-hover); }

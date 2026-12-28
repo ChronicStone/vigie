@@ -14,18 +14,15 @@ export const has = (name: string | undefined, typed: string) => name !== undefin
 /** Found by its other name only. */
 export const also = ({ label, also: other }: { label: string; also?: string }, typed: string) => !has(label, typed) && has(other, typed);
 
-/** Letters over which a value may be cut. */
-const LONG = 32;
 /** "None", "Over 5%": it never gives room, there is none to give. */
 const SHORT = 10;
 /** One part of the question: its name, what is chosen, and the list behind it. */
 export function Cell({ label, value, mono, as, isFixed, ...rest }: { label: string; value: ReactNode; mono?: boolean; as?: NameOf; /** Said, and not chosen here. */ isFixed?: boolean } & Omit<ComponentProps<"button">, "value">) {
   const said = typeof value === "string" ? value : undefined;
-  // The long one gives its room, so that the short ones stay whole. What is cut is read on it.
-  const cell = { type: "button", className: css.cell, "data-long": said && said.length > LONG ? "" : undefined, "data-short": said && said.length < SHORT ? "" : undefined } as const;
+  const cell = { type: "button", className: css.cell, "data-short": said && said.length < SHORT ? "" : undefined } as const;
   const words = <><span>{label}</span><b className={mono ? css.mono : undefined} title={said}>{said ? <Read as={as}>{said}</Read> : value}</b></>;
   if (isFixed) return <button {...cell} disabled data-fixed="">{words}</button>;
-  return <button {...rest} {...cell}>{words}<Icon name="chevron" size={15} /></button>;
+  return <button {...rest} {...cell}>{words}<Icon name="chevron" size={12} /></button>;
 }
 
 /** A list that may hold hundreds: words narrow it. With `onSearch`, what is typed is looked for on the server as well. */
