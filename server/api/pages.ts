@@ -77,15 +77,20 @@ function brokeNamed(issue: IssueDb) {
 const MOST_ROWS = 5;
 type Named = { name: string; n: number; value: number | null; version: string };
 
+const MINE = " AND ServiceName = {service:String} AND Route = {page:String}";
+/** How often one page was seen, and when it was last. Nobody at all is a 404. */
+export async function pageSeen({ service, page, ...input }: ScopeInput & { service: string; page: string }) {
+  const scope = scopeOf(input, 60);
+  const [{ seen, last } = { seen: 0, last: 0 }] = await query<{ seen: number; last: number }>(`SELECT count() AS seen, ${MS("max(Timestamp)")} AS last FROM logs WHERE ${where(scope)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(scope), service, page } });
+  if (!seen) throw new HttpError(404, "Nobody saw this page in this period.");
+  return { seen, last };
+}
+
 export async function onePage(input: ScopeInput & { service: string; page: string }) {
   const { service, page } = input;
-  const whole = scopeOf(input, 60);
-  const mine = { service, page };
-  const MINE = " AND ServiceName = {service:String} AND Route = {page:String}";
-  const [{ seen, last } = { seen: 0, last: 0 }] = await query<{ seen: number; last: number }>(`SELECT count() AS seen, ${MS("max(Timestamp)")} AS last FROM logs WHERE ${where(whole)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(whole), ...mine } });
-  if (!seen) throw new HttpError(404, "Nobody saw this page in this period.");
+  const { seen, last } = await pageSeen(input);
   const scope = scopeOf(input, momentsFor(seen));
-  const params = { ...scopeParams(scope), ...mine };
+  const params = { ...scopeParams(scope), service, page };
   const views = viewsIn(scope, MINE);
   const sides = await query<Side>(`SELECT Version AS version, ${MS("min(Timestamp)")} AS at, ${SIDE} FROM (${views}) GROUP BY GROUPING SETS ((version), ())`, { params });
   const all = sides.toSorted((a, b) => b.views - a.views || a.version.length - b.version.length)[0]!;

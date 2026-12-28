@@ -27,7 +27,7 @@ function waysOf({ steps: all }: VisitFile, at?: string) {
 export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file?: VisitFile; at?: string }) {
   const rows = file && waysOf(file, at);
   const nobody = file?.began === 0;
-  const before = useBefore(processFileFn, { id: file?.id ?? "" }, { part: "event", isEmpty: nobody });
+  const before = useBefore(processFileFn, { id: file?.id ?? "" }, { part: "view", isEmpty: nobody });
   const past = before?.data.visits;
   const why = usePlan("where they left", rows && { why: rows.some((one) => one.why) }, { why: false }).why;
   const columns = useMemo(() => columnsFor(why), [why]);
@@ -35,5 +35,5 @@ export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file
     const next = all[i + 1];
     return [`After ${step.label}`, { tone: next?.drop ? "bad" : "new", count: step.left.reduce((sum, { count }) => sum + count, 0), note: next?.usual != null && next.share !== null ? `${say.share(next.share)} went on, usually ${say.share(next.usual)}` : step.here ? `${say.count(step.here)} still here` : undefined }];
   }));
-  return <Block list kind="person" title="Left"><Table low label="Where they left" of={asked} columns={columns} rows={rows} group={stepOf} heads={heads} rowId={({ id }) => id} before={before && past && { rows: waysOf(past, at), says: before.says }} empty={nobody ? <Nothing one="visit" part="event" kind="steps" /> : <Empty kind="steps">Nobody left</Empty>} /></Block>;
+  return <Block list kind="person" title="Left"><Table low label="Where they left" of={asked} columns={columns} rows={rows} group={stepOf} heads={heads} rowId={({ id }) => id} before={before && past && { rows: waysOf(past, at), says: before.says }} empty={nobody ? <Nothing one="visit" part="view" kind="steps" /> : <Empty kind="steps">Nobody left</Empty>} /></Block>;
 }

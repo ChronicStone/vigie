@@ -1,7 +1,7 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { createFileRoute } from "@tanstack/react-router";
 import type { OnePage } from "@server/api/pages.ts";
-import { onePageFn } from "@web/fns/pages.ts";
+import { onePageFn, pageSeenFn } from "@web/fns/pages.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { count, length, moved, read, times } from "@web/lib/say.ts";
@@ -45,7 +45,7 @@ function One() {
   const asked = useScoped(onePageFn, { service, page });
   const plan = usePlan("page", asked.data && planOf(asked.data), FIRST);
   const about = chosen ?? plan.about;
-  const file = (its: OnePage | undefined, known: OnePage | undefined) => {
+  const file = (its: OnePage | undefined, known: object | undefined) => {
     // Of the releases the one that broke it is drawn, and the others are said under the cursor.
     const events = its?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...((its.since ?? (its.fault ? its.now : null))?.version === version && { tone: "bad" as const }) }));
     const parts = its ? partsOf(its, about) : (plan.parts[about] ?? []);
@@ -81,7 +81,7 @@ function One() {
       </ChartGroup>
     );
   };
-  return <><PageName>{page}</PageName><OneThing of={asked} fn={onePageFn} asks={{ service, page }} last={({ last }) => last}>{file}</OneThing></>;
+  return <><PageName>{page}</PageName><OneThing of={asked} fn={pageSeenFn} asks={{ service, page }} last={({ last }) => last}>{file}</OneThing></>;
 }
 
 /** Those that something was heard of: a page that is not measured is counted, and no more. */

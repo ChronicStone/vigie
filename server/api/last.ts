@@ -6,7 +6,7 @@ import { projectHere } from "./place.ts";
 import { OUT } from "./providers.ts";
 
 /** What a page can be empty of. */
-export type Part = "event" | "work" | "trace" | "query" | "run" | "request" | "call" | "customer" | "thing";
+export type Part = "event" | "work" | "trace" | "query" | "run" | "request" | "call" | "customer" | "thing" | "view";
 const READ = {
   event: "SELECT max(Timestamp) AS last FROM logs WHERE Environment = {env:String}",
   /** What Home counts. An app that only writes lines has none. */
@@ -17,6 +17,8 @@ const READ = {
   query: "SELECT max(Minute) AS last FROM query_1m WHERE Environment = {env:String}",
   run: "SELECT max(Minute) AS last FROM task_1m WHERE Environment = {env:String}",
   customer: "SELECT max(Timestamp) AS last FROM logs WHERE Environment = {env:String} AND UserId != ''",
+  /** A page of a site that somebody saw: the server writes lines without them. */
+  view: "SELECT max(Timestamp) AS last FROM logs WHERE Environment = {env:String} AND Operation = 'page.viewed'",
 };
 /** Anything at all. A sensor sends no line: only what it reads. */
 const SENDS = `SELECT 1 AS last FROM (${["logs", "spans", "metrics_gauge", "metrics_sum", "metrics_histogram"].map((table) => `SELECT 1 FROM ${table} WHERE Environment = {env:String} LIMIT 1`).join(" UNION ALL ")})`;

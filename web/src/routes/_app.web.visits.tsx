@@ -55,7 +55,7 @@ function Visits() {
   const { end, isSeveral, isEmpty } = usePlan("visits", first && { end: first.end, isSeveral: first.sites.length > 1, isEmpty: first.counts.all === 0 }, { end: "", isSeveral: false, isEmpty: false });
   const isError = which === "error";
   const isRead = first !== undefined;
-  const before = useBefore(visitListFn, {}, { part: "event", isEmpty: first?.counts.all === 0 && !q && !which && !only });
+  const before = useBefore(visitListFn, {}, { part: "view", isEmpty: first?.counts.all === 0 && !q && !which && !only });
   const now = before?.period.to ?? params.to;
   const read = before?.data ?? first;
   const whole = useMemo(() => wholeOf(read?.rows ?? [], now), [read, now]);

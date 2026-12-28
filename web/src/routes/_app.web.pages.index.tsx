@@ -6,11 +6,12 @@ import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { count, times } from "@web/lib/say.ts";
 import { z } from "@web/lib/search.ts";
-import { Amount, Answer, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Split, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, type Columns, columnsOf, Field, Split, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarServices } from "../shell/bar.tsx";
 import { useBefore } from "../shell/before.ts";
-import { Go, useGo } from "../shell/go.tsx";
+import { Nothing } from "../shell/nothing.tsx";
+import { useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { failedOf, NAMES, PageShort, saidOf, verdictOf } from "../web/page.tsx";
 import css from "../web/web.module.css";
@@ -56,7 +57,7 @@ function Pages() {
   const [open, setOpen] = useState(false);
   const asked = useScoped(pageListFn, {});
   const { data } = asked;
-  const before = useBefore(pageListFn, {}, { part: "event", isEmpty: data?.rows.length === 0 });
+  const before = useBefore(pageListFn, {}, { part: "view", isEmpty: data?.rows.length === 0 });
   const all = before?.data.rows ?? data?.rows;
   const words = text.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -94,7 +95,7 @@ function Pages() {
           onOpen={read}
           isBad={(one) => one.fault !== null}
           defaultSort={narrow ? undefined : ORDER[by]}
-          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Empty kind="browser" action={!before && <ButtonLink render={<Go to="/services/connect" />}>Connect a site</ButtonLink>}>No page seen in this period</Empty>}
+          empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : <Nothing one="view" part="view" kind="browser" />}
         />
       </Block>
     </Split>
