@@ -29,12 +29,12 @@
 .ends { display: flex; grid-area: ends; justify-content: space-between; padding-top: 4px; color: var(--k-muted); font-size: var(--k-text-small); }
 .ends:empty { display: none; }
 
-.stands { display: grid; grid-area: stands; gap: 8px; min-width: 0; margin-top: 12px; color: var(--k-text-2); font-size: var(--k-text-small); }
-/* A cause that has no room beside the count goes under it. */
-.stands > span:first-child:not([role]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; white-space: nowrap; }
-.stands > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stands { display: grid; grid-area: stands; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-width: 0; margin-top: 12px; color: var(--k-text-2); font-size: var(--k-text-small); }
+/* A cause that has no room beside the count goes under it, and is never cut. */
+.stands > span:first-child:not([role]) { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; white-space: nowrap; }
+.stands > span > span { min-width: 0; white-space: normal; }
 .stands b { color: var(--k-text); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
-.stands em { margin-left: auto; color: var(--k-text); font-style: normal; }
+.stands em { align-self: center; color: var(--k-text); font-style: normal; }
 .stands[data-bad] b, .stands[data-bad][data-calm] { color: var(--k-bad-ink); }
 .stands[data-calm] { display: flex; align-items: center; gap: 8px; }
 .stands > [data-square] { width: 8px; height: 8px; background: var(--k-blue); }
@@ -91,14 +91,13 @@
   .reached[data-as="fan"] > li:first-child .days { box-sizing: content-box; }
   .reached[data-as="fan"] > li:first-child .stands { margin-top: 12px; padding-block: 12px 16px; border-top: 1px solid var(--k-line); }
 
-  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template: "thread name days figure stands" auto "thread name days half stands" auto / 14px minmax(0, 1.1fr) 95px 128px minmax(0, 1.4fr); align-content: center; column-gap: 12px 12px; min-height: 71px; padding-block: 12px; }
+  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template: "thread name days figure stands" auto "thread name days half stands" auto / 14px minmax(0, 1fr) 126px 128px minmax(0, 1.4fr); align-content: center; column-gap: 12px 12px; min-height: 71px; padding-block: 12px; }
   .reached[data-as="fan"] > li:not(:first-child) .thread { align-self: center; align-items: start; height: calc(var(--k-lead) * 2); padding-top: 4px; }
   .reached[data-as="fan"] > li:not(:first-child) .name { align-self: center; }
-  .reached[data-as="fan"] > li:not(:first-child) .days { --apart: 5px; align-self: center; margin: 0; }
+  .reached[data-as="fan"] > li:not(:first-child) .days { --apart: 4px; align-self: center; margin: 0; }
   .reached[data-as="fan"] > li:not(:first-child) :is(.figure, .half) { margin-left: 24px; }
   .reached[data-as="fan"] > li:not(:first-child) .ends { display: none; }
   .reached[data-as="fan"] > li:not(:first-child) .stands { align-self: center; margin: 0 0 0 16px; }
-  .reached[data-as="fan"] > li:not(:first-child) .stands > span:first-child:not([role]) { flex-wrap: nowrap; }
 
   /* The line from the first to each of the others: out of its middle, down along them, and into each one with a square, whole where runs gave up and an edge where they wait. */
   .reached[data-as="fan"] > li::before, .reached[data-as="fan"] > li::after { position: absolute; background: var(--k-event); content: ""; }
@@ -112,6 +111,4 @@
   .reached[data-as="fan"][aria-busy] > li:not(:first-child)::after { --hue: var(--k-event); }
   .reached[data-as="fan"] > li[data-is="waits"]:not(:first-child)::after { background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--k-canvas), var(--k-canvas)) calc(100% - 1px) 1px / 5px 5px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
 }
-/* The cause before how long. */
-@container (min-width: 820px) and (max-width: 1060px) { .reached[data-as="fan"] > li:not(:first-child) .stands em { display: none; } }
 @media (forced-colors: active) { .days > i, .stands > [data-square] { forced-color-adjust: none; } }

@@ -86,7 +86,7 @@ export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, on
   const NONE = { stuck: "Nothing is stuck", waiting: "Nothing waits", finished: "None in this period" };
   return (
     <Block list title={list} meta={step && `at ${step.label}`} tabs={<Tabs label={list} waiting={!file} tabs={tabs} value={shown} onChange={onWhich} />} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
-      <Table key={shown} label={list} of={shown === "finished" ? over : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
+      <Table low key={shown} label={list} of={shown === "finished" ? over : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
     </Block>
   );
 }

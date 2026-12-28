@@ -21,5 +21,5 @@ export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file
     const next = all[i + 1];
     return [`After ${step.label}`, { tone: next?.drop ? "bad" : "new", count: step.left.reduce((sum, { count }) => sum + count, 0), note: next?.usual != null && next.share !== null ? `${say.share(next.share)} went on, usually ${say.share(next.usual)}` : step.here ? `${say.count(step.here)} still here` : undefined }];
   }));
-  return <Block list kind="person" title="Left"><Table label="Where they left" of={asked} columns={COLUMNS} rows={rows} group={stepOf} heads={heads} rowId={({ id }) => id} empty={<Empty kind="steps">{file && !file.began ? "Nobody came in this period" : "Nobody left"}</Empty>} /></Block>;
+  return <Block list kind="person" title="Left"><Table low label="Where they left" of={asked} columns={COLUMNS} rows={rows} group={stepOf} heads={heads} rowId={({ id }) => id} empty={<Empty kind="steps">{file && !file.began ? "Nobody came in this period" : "Nobody left"}</Empty>} /></Block>;
 }

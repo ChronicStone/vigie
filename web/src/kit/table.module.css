@@ -38,6 +38,7 @@
 .table[data-tall] :is(.row, .waiting) { height: var(--k-row-tall); }
 .table[data-pair]:not([data-tall]) :is(.row, .waiting) { height: var(--k-row-two); }
 .table[data-pair="drawn"]:not([data-tall]) :is(.row, .waiting) { height: var(--k-row-drawn); }
+.table[data-low] :is(.row, .waiting) { height: var(--k-row-dense); }
 .pair { display: grid; gap: 8px; }
 /* Lines that are read one after the other: no rule, and the ground of the one you are on goes from edge to edge. */
 .table[data-dense] { --k-text-small: var(--k-text-caption); }
