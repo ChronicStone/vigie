@@ -23,6 +23,8 @@ export type Trial = {
   curve: Measured | undefined;
   /** Where its limit is on it. */
   line: number | null;
+  /** Where the limit that is kept is, while another one is tried on the same thing. */
+  was: number | null;
   /** Each time it is past it. */
   fired: readonly Firing[];
   isWaiting: boolean;
@@ -43,13 +45,16 @@ export function useTrial(rule: AlertRule | undefined, saved?: AlertPage): Trial 
   const read: { weeks: Measured; hourly: Hourly | null; line: number | null } | undefined = isSaved ? saved : unfinished ? undefined : data;
   const curve = useMemo(() => (read?.hourly ? failedOver(read.hourly) : read?.weeks), [read]);
   const usual = useMemo(() => (curve ? usualLine(curve.values) : null), [curve]);
+  const lineOf = (one: AlertRule) => (one.when.source === "budget" ? 100 - one.when.keep : one.sigma ? null : (one.below ?? one.above ?? null));
   const keep = rule?.when.source === "budget" ? rule.when.keep : null;
   const line = !rule ? null : keep !== null ? 100 - keep : rule.sigma ? (read?.line ?? null) : (rule.below ?? rule.above ?? usual);
+  const kept = isSaved && !isAddress ? lineOf(saved.asks ?? saved.rule) : null;
+  const was = kept === line ? null : kept;
   const under = rule !== undefined && isUnder(rule);
   const hold = secondsOf(rule?.for) * 1000;
   const fired = useMemo(() => (keep !== null ? (read?.hourly ? spoke(read.hourly, keep) : []) : curve && line !== null ? wouldFire(curve, { at: line, under, hold }) : []), [keep, read, curve, line, under, hold]);
   const status = !isSaved && error ? errorStatus(error) : 0;
-  return { curve, line, fired, isWaiting: !isSaved && !unfinished && isFetching, refused: status && status < 500 ? errorText(error) : null, again: status >= 500 && !data ? () => void refetch() : null, asks: data?.asks ?? null };
+  return { curve, line, was, fired, isWaiting: !isSaved && !unfinished && isFetching, refused: status && status < 500 ? errorText(error) : null, again: status >= 500 && !data ? () => void refetch() : null, asks: data?.asks ?? null };
 }
 
 /** What stood around each time, asked once the hand rests on a limit. By the moment it began. */
@@ -63,4 +68,4 @@ export function useTimes(rule: AlertRule | undefined, spans: readonly { from: nu
 /** The step of a limit pulled by hand: two digits that mean something, and three close to a hundred. */
 export const pulled = (rule: AlertRule) => (value: number) => (rule.when.source === "budget" ? Math.round(Math.min(99, Math.max(0.01, value)) * 100) / 100 : Number(value.toPrecision(2)));
 /** Before the alert itself came. */
-export const NOT_YET: Trial = { curve: undefined, line: null, fired: [], isWaiting: true, refused: null, again: null, asks: null };
+export const NOT_YET: Trial = { curve: undefined, line: null, was: null, fired: [], isWaiting: true, refused: null, again: null, asks: null };

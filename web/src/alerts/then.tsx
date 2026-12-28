@@ -6,6 +6,7 @@ import { useAct, useFn } from "@web/lib/api.ts";
 import { count } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Empty, type Kind, Line, Lines, Named, State, Switch, toast, Tooltip, usePlan } from "../kit/index.ts";
+import css from "./alerts.module.css";
 import { useShellData } from "../shell/data.ts";
 import { Go } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
@@ -73,6 +74,9 @@ export function useTelling(saved: AlertPage | undefined) {
 /** In its cell: whole names, then how many more. */
 export const thenSaid = ({ ones, names }: Then, room = 2) => (!ones ? undefined : !names.length ? "Nobody" : names.length <= room ? names.join(", ") : `${names.slice(0, room - 1).join(", ")}, ${count(names.length - room + 1)} more`);
 
+/** The same, and what did not reach one of them. */
+export const thenIn = (of: Then) => { const [said, bad] = [thenSaid(of), of.ones?.some(({ isOn, refused }) => isOn && refused !== undefined)]; return said && bad ? <>{said} <State tone="bad">Not sent</State></> : said; };
+
 /** Everyone it can tell, each with its switch. */
 export function ThenLines({ of: { ones } }: { of: Then }) {
   const { some } = usePlan("whom an alert tells", ones && { some: ones.length > 0 }, { some: true });
@@ -84,9 +88,9 @@ export function ThenLines({ of: { ones } }: { of: Then }) {
         <Line
           key={`${kind} ${name}`}
           nth={nth}
-          name={<Named kind={kind} bad={refused !== undefined}>{name}</Named>}
+          name={<span className={css.whom} data-off={!isOn || undefined}><Named kind={kind} bad={isOn && refused !== undefined}>{name}</Named></span>}
           note={by && kind !== "agent" ? by : undefined}
-          state={refused ? <Tooltip content={refused}><span><State tone="bad">Not sent</State></span></Tooltip> : undefined}
+          state={refused && isOn ? <Tooltip content={refused}><span><State tone="bad">Not sent</State></span></Tooltip> : undefined}
           {...(by && kind === "agent" ? { figure: "Every alert", to: toOf({ is: "trigger", id: by }) } : { control: <Switch hideLabel on={isOn} disabled={!turn} onChange={(on) => turn?.(on)}>{name}</Switch> })}
         />
       ))}

@@ -13,7 +13,7 @@ import { type Around, useQuestion } from "../question/use.ts";
 import { against, askIn, asking, at, choiceIn, facing, isUnder, type Limit, limitOf, limitSaid, SPREADS, spreadOf, type Than, THAN } from "./limit.ts";
 import { NumberField } from "./number-field.tsx";
 import { hostOf, isBeat, secondsOf, windowOf } from "./rule.ts";
-import { type Then, ThenLines, thenSaid } from "./then.tsx";
+import { type Then, thenIn, ThenLines } from "./then.tsx";
 import { asksOf } from "./would-fire.ts";
 
 type Change = (rule: AlertRule) => void;
@@ -37,6 +37,7 @@ export function Cells({ rule, change, line, saved, name, metrics, more, around, 
   const own = rule ? ownOf(rule) : null;
   const ask = rule && askIn(rule);
   const read = ask && !choice && metrics ? readOf(ask, metrics) : undefined;
+  const isMoved = saved !== undefined && rule !== undefined && limitSaid(rule, line) !== limitSaid(saved.asks ?? saved.rule, saved.line);
   const question = useQuestion({ choice, called: own ? OWN[own] : ask ? (read?.called ?? aboutAsked(ask).watches) : rule?.when.source === "log-count" ? "Logs" : name, metrics, more, around, whole: true, onMeet, onChange: (next) => rule && change(asking(rule, next, choice)) });
   usePlan(PLAN, isKnown ? namesOf(rule) : undefined, QUESTION);
   if (!isKnown) return <CellsWait />;
@@ -45,24 +46,24 @@ export function Cells({ rule, change, line, saved, name, metrics, more, around, 
   const owns: Choices = { label: "Vigie looks by itself", items: (Object.keys(OWN) as Own[]).filter((id) => id !== "address" || !saved).map((id) => ({ id: `${IS}${id}`, label: OWN[id] })) };
   const take = (id: string) => (id.startsWith(IS) ? change({ ...(rule.notify !== undefined && { notify: rule.notify }), ...(rule.quiet && { quiet: rule.quiet }), ...START[id.slice(IS.length) as Own] }) : question.show.onChange(id));
   const show = { ...question.show, ...(own && { id: `${IS}${own}` }), groups: [...question.show.groups, owns], onChange: take };
-  const tail = <><LimitCell rule={rule} change={change} line={line} choice={choice} /><ForCell rule={rule} change={change} /><ThenCell of={tells} /></>;
-  if (ask && !read) return <Question layout="line" {...question} show={show} by={limitOf(rule) === "kept" || limitOf(rule) === "each" ? { ...question.by, id: undefined, parts: [] } : question.by} against={null}>{choice && <Second layout="line" {...{ choice, metrics, more, around, onMeet }} onChange={(next) => change(asking(rule, next, choice))} />}{tail}</Question>;
+  const tail = <><LimitCell rule={rule} change={change} line={line} choice={choice} isMoved={isMoved} /><ForCell rule={rule} change={change} /><ThenCell of={tells} /></>;
+  if (ask && !read) return <Question layout="line" tall {...question} show={show} by={limitOf(rule) === "kept" || limitOf(rule) === "each" ? { ...question.by, id: undefined, parts: [] } : question.by} against={null}>{choice && <Second layout="line" {...{ choice, metrics, more, around, onMeet }} onChange={(next) => change(asking(rule, next, choice))} />}{tail}</Question>;
   const { when } = rule;
   const pick = isStuck ? <Cell isFixed label="Show" value={OWN.address} /> : <Pick label="Show" hint="Find" empty="None" value={show.label} groups={show.groups} chosen={new Set([show.id])} onChoose={take} onTyped={show.onTyped} />;
-  if (read) return <Asks>{pick}<Cell isFixed mono={read.only !== undefined} label="Only" value={read.only ?? "All"} /><Cell isFixed label="Split by" value={read.by ?? "None"} />{tail}</Asks>;
+  if (read) return <Asks tall>{pick}<Cell isFixed mono={read.only !== undefined} label="Only" value={read.only ?? "All"} /><Cell isFixed label="Split by" value={read.by ?? "None"} />{tail}</Asks>;
   switch (when.source) {
     case "address":
-      return <Asks>{pick}<AddressCell rule={rule} change={change} isFixed={saved?.address?.inCode} /><EveryCell rule={rule} change={change} isFixed={saved?.address?.inCode} /><ForCell rule={rule} change={change} /><ThenCell of={tells} /></Asks>;
+      return <Asks tall>{pick}<AddressCell rule={rule} change={change} isFixed={saved?.address?.inCode} /><EveryCell rule={rule} change={change} isFixed={saved?.address?.inCode} /><ForCell rule={rule} change={change} /><ThenCell of={tells} /></Asks>;
     case "new-error":
-      return <Asks>{pick}{tail}</Asks>;
+      return <Asks tall>{pick}{tail}</Asks>;
     case "oldest-due":
-      return <Asks>{pick}<QueueCell rule={rule} change={change} />{tail}</Asks>;
+      return <Asks tall>{pick}<QueueCell rule={rule} change={change} />{tail}</Asks>;
     case "log-count":
-      return <Asks>{pick}<LinesCell rule={rule} change={change} />{tail}</Asks>;
+      return <Asks tall>{pick}<LinesCell rule={rule} change={change} />{tail}</Asks>;
     case "sql":
-      return <Asks><QuestionPart label="Show" value="SQL"><Pad><Code lang="sql">{when.sql}</Code></Pad></QuestionPart>{tail}</Asks>;
+      return <Asks tall><QuestionPart label="Show" value="SQL"><Pad><Code lang="sql">{when.sql}</Code></Pad></QuestionPart>{tail}</Asks>;
     default:
-      return <Asks><Cell isFixed label="Show" value={isBeat(rule) ? "A schedule" : (saved?.measure ?? name)} /><Cell isFixed mono label="Only" value={saved?.only ?? "All"} />{isBeat(rule) ? <Cell isFixed label="Limit" value="Late or failed" /> : <><LimitCell rule={rule} change={change} line={line} choice={null} />{when.source === "metric" && <ForCell rule={rule} change={change} />}</>}<ThenCell of={tells} /></Asks>;
+      return <Asks tall><Cell isFixed label="Show" value={isBeat(rule) ? "A schedule" : (saved?.measure ?? name)} /><Cell isFixed mono label="Only" value={saved?.only ?? "All"} />{isBeat(rule) ? <Cell isFixed label="Limit" value="Late or failed" /> : <><LimitCell rule={rule} change={change} line={line} choice={null} isMoved={isMoved} />{when.source === "metric" && <ForCell rule={rule} change={change} />}</>}<ThenCell of={tells} /></Asks>;
   }
 }
 const HOLES = { Show: 128, Only: 96, Address: 128, Every: 40, "Split by": 40, With: 40, Limit: 56, For: 40, Then: 88 };
@@ -77,7 +78,7 @@ function namesOf(rule: AlertRule): Name[] {
   return askIn(rule) ? QUESTION : ["Show", "Only", "Limit", "Then"];
 }
 const PLAN = "the line of an alert";
-export const CellsWait = () => <Asks>{usePlan<Name[]>(PLAN, undefined, QUESTION).map((label) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={HOLES[label]} /></span>} />)}</Asks>;
+export const CellsWait = () => <Asks tall>{usePlan<Name[]>(PLAN, undefined, QUESTION).map((label) => <Cell key={label} isFixed label={label} value={<span data-wait=""><Hole w={HOLES[label]} /></span>} />)}</Asks>;
 
 // ── The limit ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -88,7 +89,7 @@ const typedIn = (unit: string | undefined) => (unit === "s" ? { by: 60, unit: "m
 const NONE = "";
 
 type Limiting = Editing & { choice: Choice | null };
-const LimitCell = (editing: Limiting) => <QuestionPart label="Limit" value={limitSaid(editing.rule, editing.line)}><LimitRows {...editing} /></QuestionPart>;
+const LimitCell = ({ isMoved, ...editing }: Limiting & { isMoved: boolean }) => <QuestionPart label="Limit" isMoved={isMoved} value={limitSaid(editing.rule, editing.line)}><LimitRows {...editing} /></QuestionPart>;
 function LimitRows({ rule, change, line, choice }: Limiting) {
   const { when } = rule;
   const kind: Limit = limitOf(rule);
@@ -128,7 +129,7 @@ function ForCell({ rule, change }: Pick<Editing, "rule" | "change">) {
   );
 }
 
-const ThenCell = ({ of }: { of: Then }) => <QuestionPart label="Then" value={thenSaid(of) ?? <span data-wait=""><Hole w={88} /></span>}><ThenLines of={of} /></QuestionPart>;
+const ThenCell = ({ of }: { of: Then }) => <QuestionPart label="Then" value={thenIn(of) ?? <span data-wait=""><Hole w={88} /></span>}><ThenLines of={of} /></QuestionPart>;
 
 // ── What no question says ────────────────────────────────────────────────────────────────────────────────────────────
 
