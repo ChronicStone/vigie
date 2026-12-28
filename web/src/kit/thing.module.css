@@ -56,6 +56,7 @@
 .setting[data-snug] { min-height: var(--k-row-set); }
 .setting + .setting { border-top: 1px solid var(--k-hair); }
 .setting > :first-child { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.setting[data-quiet] > :first-child { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
 .setting > small { flex: 1; min-width: 0; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-body); text-overflow: ellipsis; white-space: nowrap; }
 .value { flex: none; }
 .value > :has(> [role="combobox"]), .value [role="combobox"] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }

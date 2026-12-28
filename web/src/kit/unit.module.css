@@ -4,7 +4,7 @@
 .bad { color: var(--k-bad-ink); }
 .main { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 /* After a large figure it is a small word. */
-:is([data-piece="figures"], [data-piece="measure"], [data-piece="ticker"]) b .unit:is(span) { font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
+:is([data-piece="figures"], [data-piece="measure"], [data-piece="ticker"], [data-piece="filled"]) b .unit:is(span) { font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
 
 /* ---- Figures that compare: a bar as long as its share of the largest, against the figure ---- */
 .compared { display: flex; align-items: center; justify-content: flex-end; gap: var(--k-pad); min-width: 0; }

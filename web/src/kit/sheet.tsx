@@ -2,6 +2,9 @@ import { useRender } from "@base-ui/react/use-render";
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Hushed } from "./hushed.tsx";
+import { block } from "./blocks.ts";
+import type { Tone } from "./chart/chart.tsx";
+import { hueOf } from "./chart/tone.ts";
 import { Icon } from "./icon.tsx";
 import { Line, nameIn, Read } from "./ident.tsx";
 import { asOf, type NameOf } from "./names.ts";
@@ -44,6 +47,8 @@ export interface BlockProps {
   span?: Span;
   /** What it is about: the shape of its icon. */
   kind?: Kind;
+  /** A square of a colour in place of its icon, where that colour stands for it in a drawing beside. main: the environment where a mistake is felt. */
+  mark?: Tone | "main";
   /** It is wrong now: a tinted header, and its icon, its tag and its curve in the red. Never for a slow or a late thing: say it with a word. */
   tone?: "bad";
   /** A name of one to three words. Never a sentence. */
@@ -86,7 +91,7 @@ export interface BlockProps {
 }
 
 /** One part of the sheet, of a column or of a rail: a header that names it, then its content, tables and drawings to its edges. */
-export function Block({ span, kind, tone, title, tabs, link, called, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, fills, plain, children }: BlockProps) {
+export function Block({ span, kind, mark, tone, title, tabs, link, called, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, fills, plain, children }: BlockProps) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   const named = called ?? (typeof title === "string" ? title : undefined);
@@ -104,6 +109,7 @@ export function Block({ span, kind, tone, title, tabs, link, called, opens, tag,
     <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-apart={isApart || undefined} data-fills={fills || undefined} data-plain={plain || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
       {(!list || kind || tabs || actions) && <header className={css.head} data-opens={opens || undefined} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
+        {mark && <svg width={10} height={10} fill={mark === "main" ? "var(--k-ok)" : hueOf(mark)} aria-hidden="true"><path d={block(0, 0, 10, 10)} /></svg>}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
         {meta !== undefined && <span className={css.meta}>{nameIn(meta)}</span>}

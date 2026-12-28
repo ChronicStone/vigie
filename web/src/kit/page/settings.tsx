@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Button, Card, CardPart, Cards, Chips, Dots, Editor, Face, Field, Head, Hole, Line, Lines, MenuItem, Nothing, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Sheet, Switch, Tools, Total, Value, type Column } from "../index.ts";
+import { Block, Button, Card, CardPart, Cards, Chips, Counts, DiskSquares, Dots, Editor, Face, Field, Filled, Head, Hole, Line, Lines, MenuItem, Nothing, Opens, Pad, Parts, PixelIcon, Rows, Segmented, Select, Setting, Sheet, Switch, Tools, Total, Value, type Column, type Counted } from "../index.ts";
 
 type Person = { id: string; name: string; address: string; role: string; seen: string; isNew?: boolean };
 const PEOPLE: Person[] = [
@@ -25,6 +25,12 @@ const HELD: Column<Right>[] = [
   ...ROLES.map(({ value, label }): Column<Right> => ({ head: label, width: "minmax(0, 120px)", align: "end", cell: ({ has }) => (has.includes(value) ? "Yes" : "") })),
 ];
 const CASES = [{ value: "there", label: "There" }, { value: "waits", label: "Waiting" }, { value: "none", label: "None" }] as const;
+const HIDDEN: Counted[] = [
+  { id: "1", name: "E-mail addresses", kind: "Always", n: "18,204", part: 1, open: () => {} },
+  { id: "2", name: "customer.date_of_birth_as_written_on_the_identity_document", code: true, kind: "In code", n: "214", part: 0.012, open: () => {} },
+  { id: "3", name: "Card numbers", kind: "Always", n: "0", part: 0 },
+];
+const FILES: Counted[] = [{ id: "a", name: "vigie/alerts.ts", code: true, kind: "14 alerts", open: () => {} }, { id: "p", name: "vigie/project.ts", code: true }];
 const QUERY = `select route, quantile(0.95)(took) as p95\nfrom requests\nwhere route = '/v1/organisations/:organisationId/warehouses/:warehouseId/reservations'\ngroup by route -- since 2.31.0`;
 
 /** Settings: its parts, its rows, its values, what opens; and short lists under the heads of their groups. */
@@ -62,6 +68,14 @@ export function Settings() {
           <Lines headed={{ tone: "quiet", count: 1_204, isFolded: true }} label="Idle"><Line name="receipts.render" figure="0" onPress={() => {}} /></Lines>
         </Block>
         <Block span={4} kind="mail" title="Who may come in"><Pad><Chips label="Domains" hideLabel values={domains} onChange={setDomains} /></Pad></Block>
+        <Block span={4} mark={6} title="Logs">
+          <Filled tone={6} figure={waits ? undefined : "21.8 MB"} part={waits ? undefined : 0.19} aside={waits ? <Hole w={72} /> : "1.3 MB a day"} under={waits ? <Hole w={104} /> : "116 MB when full"} />
+          <Setting quiet name="Kept for">{waits ? <Hole w={176} as="control" /> : <Select hideLabel label="Logs are kept for" options={[{ value: "90", label: "90 days" }]} value="90" onChange={() => {}} />}</Setting>
+        </Block>
+        <Block span={4} kind="database" tone="bad" title="Disk of ClickHouse"><Filled tall bad figure={waits ? undefined : "2.1 GB"} label="free of 80 GB" part={waits ? undefined : 0.97} /></Block>
+        <Block span={4} mark="main" title="Prod"><Counts fine label="Files" rows={waits ? undefined : FILES} /></Block>
+        <Block span={8} kind="hidden" title="Hidden"><Counts gauges label="Hidden" rows={waits ? undefined : HIDDEN} /></Block>
+        <Block span={4} kind="service" title="Disk"><DiskSquares {...(waits ? {} : { own: { name: "Vigie", part: 0.04, says: "3.2 GB" }, other: { name: "Other", part: 0.61, says: "48.8 GB" } })} /></Block>
         <Block kind="database" title="A statement to write"><Editor value={sql} waiting={waits} onChange={setSql} /></Block>
       </Sheet>
     </>

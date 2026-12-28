@@ -112,8 +112,8 @@ export function RightCells({ families, small }: { families: readonly { name: str
 }
 
 /** One thing that is set: its name, a fact beside it when there is one, and at the end the <Select> that changes it. */
-export function Setting({ name, side, snug, children }: { /** A Hole while it waits. */ name: ReactNode; side?: ReactNode; /** Many of them in one block. */ snug?: boolean; children: ReactNode }) {
-  return <div className={css.setting} data-snug={snug || undefined}><span>{name}</span><small>{side}</small><span className={css.value}>{children}</span></div>;
+export function Setting({ name, side, snug, quiet, children }: { /** Its block is named after it, so its own name only says what the choice is of: "Kept for". */ quiet?: boolean; /** A Hole while it waits. */ name: ReactNode; side?: ReactNode; /** Many of them in one block. */ snug?: boolean; children: ReactNode }) {
+  return <div className={css.setting} data-snug={snug || undefined} data-quiet={quiet || undefined}><span>{name}</span><small>{side}</small><span className={css.value}>{children}</span></div>;
 }
 
 /** The whole of a block that holds nothing yet: its mark, one line, and the way to have some. */
