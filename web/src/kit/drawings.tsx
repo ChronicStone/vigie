@@ -190,8 +190,13 @@ export function Pairs({ rows, waiting, onPress, close, of = "" }: ({ rows: reado
   // A value on several lines: the next wait keeps its height. The others are as high as a line, and nothing is written down for them.
   useEffect(() => {
     if (waiting) return;
-    const tall = [...list.current!.querySelectorAll<HTMLElement>(":scope > *")].map((one) => one.offsetHeight);
-    if (tall.some((height) => height > ONE_LINE) || lastTime(known)) keepTime(known, tall);
+    const keep = () => {
+      const tall = [...(list.current?.children ?? [])].map((one) => (one as HTMLElement).offsetHeight);
+      if (tall.some((height) => height > ONE_LINE) || lastTime(known)) keepTime(known, tall);
+    };
+    keep();
+    // Its letters may still be those of the system, which are not as high.
+    if (document.fonts.status === "loading") void document.fonts.ready.then(keep);
   });
   const last = waiting && lastTime<number[]>(known);
   const heightOf = (i: number) => (last ? { height: last[i] } : undefined);
