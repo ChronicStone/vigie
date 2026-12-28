@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { markersFn } from "@web/fns/sending.ts";
 import { useFn } from "@web/lib/api.ts";
 import { useGo, useZoom } from "@web/lib/go.tsx";
@@ -102,9 +102,11 @@ export function Builder({ at, step, set }: Address) {
         {!isTable && !data?.problem && <Block list title={none?.says ?? head} meta={none?.last} actions={none?.way} ruled={!none} footer={!none && hasMore && at.top === undefined && (data ? <Button onClick={() => set({ top: ALL })}>Show more</Button> : <Hole w={92} as="control" />)}>{(!none || before) && lines}</Block>}
       </Parts></Sheet>
       <Questions isWide onAsk={step} />
-      {names && keeping === "board" && <ToBoard {...names} at={kept} question={{ ask: data!.ask }} />}
-      {names && keeping === "metric" && <AsMetric name={choice ? wholeNameOf({ ...choice, by: null }) : data!.title} onClose={close} ask={{ ...data!.ask, by: undefined }} />}
-      {names && keeping === "explore" && <InExplore {...names} at={kept} />}
+      <Suspense>
+        {names && keeping === "board" && <ToBoard {...names} at={kept} question={{ ask: data!.ask }} />}
+        {names && keeping === "metric" && <AsMetric name={choice ? wholeNameOf({ ...choice, by: null }) : data!.title} onClose={close} ask={{ ...data!.ask, by: undefined }} />}
+        {names && keeping === "explore" && <InExplore {...names} at={kept} />}
+      </Suspense>
     </>
   );
 

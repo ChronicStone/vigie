@@ -5,6 +5,7 @@ import type { Buckets } from "./buckets.ts";
 import { touching } from "./buckets.ts";
 import type { ChartProps, ChartSeries } from "./chart.tsx";
 import css from "./chart.module.css";
+import { Framed } from "./framed.tsx";
 import type { Frame } from "./clock.ts";
 import { moment, tickLabel } from "./format.ts";
 import { Fringe, Ground } from "./ground.tsx";
@@ -232,8 +233,6 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
   );
 }
 
-/** The period that was asked, in a chart of a longer one. It is never too thin to be seen. */
-export const Framed = ({ layout: { x, left, right, base, plotTop }, of }: { layout: Pick<Layout, "x" | "left" | "right" | "base" | "plotTop">; of: readonly [number, number] }) => <path className={css.framed} data-framed="" d={`M${Math.max(crisp(left), Math.min(crisp(x(of[0])), right - 8.5))} ${base}V${crisp(plotTop)}H${right - 0.5}V${base}`} />;
 /** What happened, beside its line: a commit in the face of code. */
 export function EventName({ event, place, x, y }: { event: ChartEvent; place: Placed; x: number; y: number }) {
   const name = readName(event.label);

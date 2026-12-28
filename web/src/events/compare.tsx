@@ -12,8 +12,7 @@ import { BarName } from "../shell/bar.tsx";
 import { since } from "../shell/nothing.tsx";
 import { QueryField } from "../shell/query-field.tsx";
 import css from "./compare.module.css";
-import { withKind } from "./list.tsx";
-import { amount, isTime, kindName, labelOf, noneOf, saysOf, traitSaid } from "./words.ts";
+import { amount, isTime, kindName, labelOf, noneOf, saysOf, traitSaid, withKind } from "./words.ts";
 
 type Row = EventCompare["rows"][number];
 type Asked = { q?: string; vs?: string; on?: string };
@@ -88,7 +87,7 @@ export function CompareEvents({ kind, q, vs, on, step, set }: Asked & { kind: st
       <Sheet fills><Parts>
         <Block fills title="Groups" actions={<Button onClick={() => setAsking(true)}>Other groups</Button>} tabs={isWaiting ? <Tabs label="Groups" waiting tabs={plan.tabs.map((label, nth) => ({ value: String(nth), label }))} value="0" onChange={() => {}} /> : <Tabs label="Groups" tabs={tabs.length ? tabs : [{ value: "", label: "Slow", count: 0 }]} value={mine ?? ""} onChange={(next) => step({ q: next || undefined, vs: undefined, on: undefined })} />}>
           {mine === undefined && !isWaiting ? <Drawn of={null} period={period} now={!scope.custom} />
-            : <Answer of={{ ...found, data: of, error: sides.error ?? found.error }} waiting={<Drawn period={period} />}>{(data) => <Drawn of={data} {...{ name, others, period, row, at }} framed={isPast && asked[1] > period[0] && asked[0] < period[1] ? asked : undefined} over={isPast ? `${scope.custom ? "" : "last "}24 h` : undefined} now={!scope.custom && period[1] === asked[1]} />}</Answer>}
+            : <Answer of={{ ...found, data: of, error: sides.error ?? found.error }} waiting={<Drawn period={period} />}>{(data) => <Drawn of={data} {...{ name, others, period, row, at }} framed={isPast ? asked : undefined} over={isPast ? `${scope.custom ? "" : "last "}24 h` : undefined} now={!scope.custom && period[1] === asked[1]} />}</Answer>}
         </Block>
         <Block title={none?.says ?? "What they share"} meta={none?.note || undefined} actions={none ? none.way : row && <><Button onClick={() => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: withKind(kind, narrowed) }, window: "10m" } })}>Alert me</Button><Button kind="primary" onClick={() => go("/logs", { kind, q: narrowed })}>{`Show ${say.count(row.has)}`}</Button></>}>
           {(!none || rows?.length) && <Table label="What they share" bars of={{ ...found, data: of }} columns={columns} rows={rows} rowId={({ search }) => search} selected={row?.search ?? null} group={of?.rows.length && of.split.length ? (one) => (of.split.includes(one) ? "Always" : "Often") : undefined} onSelect={(search) => set({ on: search })} fit empty={of ? `Nothing in ${say.count(of.fields)} fields` : ""} />}

@@ -5,7 +5,7 @@ import { eventFiguresFn, eventKindsFn, eventRowsFn, eventStripFn, eventTableFn }
 import { lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { useHeld, useStill, withNewest } from "@web/lib/held.ts";
-import { plainWords, termOf, toggled, wordsOf } from "@web/lib/query.ts";
+import { plainWords, toggled, wordsOf } from "@web/lib/query.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { Bar, Button, Crumbs, Figures, IconButton, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, Unmatched, useArriving, usePlan, type Figure, type FigureToCome, type TableHandle } from "../kit/index.ts";
@@ -20,7 +20,7 @@ import { OverTime } from "./over-time.tsx";
 import { eventColumns, FIRST, type Listed, listedOf, longestIn } from "./rows.tsx";
 import { Story } from "./story.tsx";
 import { Values, ValuesMenu } from "./values.tsx";
-import { amount, isTime, kindName, labelOf } from "./words.ts";
+import { amount, isTime, kindName, labelOf, withKind } from "./words.ts";
 
 const DAY = 86_400_000;
 export interface Asked { kind: string; q: string; /** The one that is open. */ event?: string; /** "cdn.pop,engine" */ by?: string; /** The columns this person chose. */ cols?: string; level?: string }
@@ -28,8 +28,6 @@ type Patch = Partial<Record<keyof Asked, string | undefined>> & { from?: number;
 /** The address of the page. `step`: Back undoes it. `set`: it stays on the same step. */
 type Address = { step: (patch: Patch) => void; set: (patch: Patch) => void };
 
-/** The kind that is looked at, in the search as in the address. */
-export const withKind = (kind: string, q: string) => [termOf("kind", kind), q].filter(Boolean).join(" ");
 /** `firstByte>300`, off or on: a search has one of them for a field. */
 export const withLimit = (q: string, field: string, over: number | null) => [...wordsOf(q).filter((word) => !(word.startsWith(`${field}>`))), ...(over === null ? [] : [`${field}>${over}`])].join(" ");
 

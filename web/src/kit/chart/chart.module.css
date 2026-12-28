@@ -96,7 +96,6 @@
 .column[data-mine] { fill-opacity: 0.14; }
 .picked { fill: var(--k-lit); fill-opacity: 0.1; }
 .edges { stroke: var(--k-lit); }
-.framed { fill: none; stroke: var(--k-lit); }
 .dot { fill: var(--k-lit); stroke: var(--k-ground); stroke-width: 2px; }
 
 .tip { position: absolute; inset: 0 auto auto 0; z-index: 5; min-width: 150px; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }

@@ -3,8 +3,9 @@ import { keepTime, lastTime, useArrival, usePlan, Wire } from "../arrive.tsx";
 import { sizeOf } from "./chart.tsx";
 import css from "./chart.module.css";
 import { compactTick } from "./format.ts";
+import { Framed } from "./framed.tsx";
 import { useChartGroup } from "./group.tsx";
-import { EventName, Framed, layOut, NUMBER, Scale, type Size } from "./marks.tsx";
+import { EventName, layOut, NUMBER, Scale, type Size } from "./marks.tsx";
 import type { Span } from "./scale.ts";
 
 /** One thing where it stands: when, how much, and what it is of. 2: what is read. 1: like it, without what is read. 0: all the others. */

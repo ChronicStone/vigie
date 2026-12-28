@@ -3,7 +3,7 @@ import type { TraceBox, TraceField, TraceIs, TraceSum } from "@server/api/trace-
 import { count, length as said, times } from "@web/lib/say.ts";
 import { useArrival } from "../kit/arrive.tsx";
 import { tickLabel } from "../kit/chart/format.ts";
-import { Framed } from "../kit/chart/marks.tsx";
+import { Framed } from "../kit/chart/framed.tsx";
 import { type Span, timeTicks } from "../kit/chart/scale.ts";
 import { Amount, Hole, Legend, usePlan, Wire } from "../kit/index.ts";
 import css from "./traces.module.css";

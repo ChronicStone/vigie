@@ -1,7 +1,11 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { ownNames } from "../../../server/lib/own-names.ts";
 import type { Difference } from "@server/answers/compare-events.ts";
+import { termOf } from "@web/lib/query.ts";
 import * as say from "@web/lib/say.ts";
+
+/** The kind that is looked at, in the search as in the address. */
+export const withKind = (kind: string, q: string) => [termOf("kind", kind), q].filter(Boolean).join(" ");
 
 /** What Vigie calls a field that has a name of its own in every app. */
 const KNOWN: Record<string, string> = ownNames({ version: "Release", "service.name": "Service", "cdn.pop": "Edge", "route.pattern": "Route", "task.kind": "Job", durationMs: "Took", duration: "Took", ttfb: "First byte", first_byte: "First byte" });

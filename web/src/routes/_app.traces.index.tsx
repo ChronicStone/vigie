@@ -142,7 +142,7 @@ function TracesPage() {
 
   if (field.data?.never) return <Nothing one="trace" part="trace" kind="traces" />;
   const none = (isNarrowed && !isQuiet) || box ? <Unmatched text={q} last={latest && say.at(latest.t, "full")} onClear={() => step({ q: undefined, is: "all", sort: undefined, box: undefined })} /> : <Nothing one={is ?? "trace"} part={PART[shown]} kind="traces" />;
-  const picture = (of?: TraceField) => <><FieldFacts of={of?.sums[shown]} over={isPast ? `${scope.custom ? "" : "Last "}24 h` : undefined} /><Field of={of} is={is} {...span} framed={isPast && seen.from < end ? [seen.from, seen.to] : undefined} now={!scope.custom && span.to === seen.to} box={box} here={here} onBox={surround} onDot={near} /></>;
+  const picture = (of?: TraceField) => <><FieldFacts of={of?.sums[shown]} over={isPast ? `${scope.custom ? "" : "Last "}24 h` : undefined} /><Field of={of} is={is} {...span} framed={isPast ? [seen.from, seen.to] : undefined} now={!scope.custom && span.to === seen.to} box={box} here={here} onBox={surround} onDot={near} /></>;
   const rail = box ? <ApartRail of={apart} box={box} onOnly={filter} onClose={slim ? undefined : close} /> : trace !== undefined ? <TraceRail id={trace} onOnly={filter} onClose={slim ? undefined : close} /> : null;
   const orderBy = (next: string) => step({ sort: orderOf(next), trace: undefined });
   return (

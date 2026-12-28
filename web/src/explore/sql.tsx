@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { runSqlFn } from "@web/fns/explore-page.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { exported } from "@web/lib/csv.ts";
@@ -112,8 +112,10 @@ export function SqlPage({ at, step, set }: Address) {
           {isChart && !refused && result?.rows.length !== 0 && <LineTable scrolls asked={asking} of={of} drawn={over ? drawn : undefined} row={one.row} head={same?.split?.label ?? reading?.split ?? "Metric"} fields={same?.asked.by ?? NO_FIELD} onToggle={toggle} empty={null} />}
         </Block>
       </Split>
-      {keeps === "board" && result && asked && <ToBoard {...names} question={same ? { ask: same.ask } : { env: scope.env, ...(isChart && reading ? { sql: panelSql(asked, reading, shown), drawn: "lines" } : { sql: asked, drawn: "table" }) }} />}
-      {keeps === "explore" && asked && <InExplore {...names} />}
+      <Suspense>
+        {keeps === "board" && result && asked && <ToBoard {...names} question={same ? { ask: same.ask } : { env: scope.env, ...(isChart && reading ? { sql: panelSql(asked, reading, shown), drawn: "lines" } : { sql: asked, drawn: "table" }) }} />}
+        {keeps === "explore" && asked && <InExplore {...names} />}
+      </Suspense>
     </>
   );
 }

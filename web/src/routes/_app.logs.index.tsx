@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import type { Filter, LogListRow } from "@server/api/logs.ts";
 import { eventKindsFn } from "@web/fns/events.ts";
@@ -12,7 +12,6 @@ import { useGo } from "@web/lib/go.tsx";
 import { asText, exactly, hasTerm, narrowed as keptTo, plainWords, saidOf, split, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
 import { at as sayTime, count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { EventList } from "../events/list.tsx";
 import { kindName } from "../events/words.ts";
 import { Bar, Block, Button, Chip, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { useNarrow, useWide } from "../kit/media.ts";
@@ -53,11 +52,14 @@ const search = z
   })
   // V1 said `kind=log` and `kind=all` for the lines.
   .transform(({ filters, kind, level, ...rest }) => ({ ...rest, kind: kind && !["log", "all", "operation"].includes(kind) ? kind : undefined, level: level === "all" ? undefined : level, q: [rest.q, filters && asText(filters as Filter[])].filter(Boolean).join(" ") || undefined }));
-export const Route = createFileRoute("/_app/logs/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: LogsPage });
+/** The events of one kind are a page of their own: the lines never load it, and it is there before it is drawn. */
+const events = () => import("../events/list.tsx");
+const EventList = lazy(async () => ({ default: (await events()).EventList }));
+export const Route = createFileRoute("/_app/logs/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, loaderDeps: ({ search: { kind } }) => ({ kind }), loader: async ({ deps: { kind } }) => { if (kind) await events(); }, component: LogsPage });
 
 function LogsPage() {
   const { at: { kind, q = "", event, by, cols, level }, step, set } = useAddress(Route);
-  return kind ? <EventList key={kind} {...{ kind, q, event, by, cols, level, step, set }} /> : <LinesPage />;
+  return kind ? <Suspense><EventList key={kind} {...{ kind, q, event, by, cols, level, step, set }} /></Suspense> : <LinesPage />;
 }
 
 const FOLDED = "log filters folded";

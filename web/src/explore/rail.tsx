@@ -1,12 +1,14 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { dropSavedViewFn } from "@web/fns/explore.ts";
 import { exploreAskFn, exploreKeptFn, madeMetricsFn, sqlTablesFn } from "@web/fns/explore-page.ts";
 import { useAct, useFn, useScoped } from "@web/lib/api.ts";
 import { Block, type Columns, columnsOf, Hole, IconButton, Ident, Line, Lines, Select, Sheet, type Span, Table, toast, Trend, usePlan } from "../kit/index.ts";
-import { Metrics } from "./made.tsx";
 import { type Asking, NOTHING } from "./search.ts";
 import { refused } from "../shell/refused.ts";
 import css from "./explore.module.css";
+
+/** Few projects made one. */
+const Metrics = lazy(async () => ({ default: (await import("./made.tsx")).Metrics }));
 
 type Suggested = Awaited<ReturnType<typeof exploreAskFn>>[number];
 type Saved = Awaited<ReturnType<typeof exploreKeptFn>>["saved"][number];
@@ -31,7 +33,7 @@ export function Questions({ isWide = false, onAsk }: { isWide?: boolean; onAsk: 
   const blocks = (
     <>
       {suggested.data?.length !== 0 && <Block span={isWide ? span : undefined} kind="find" title="Ask"><Table label="Ask" fit bare tall columns={ASK} rows={suggested.data} rowId={({ title }) => title} onOpen={(title) => { const one = suggested.data?.find((each) => each.title === title); if (one) take({ ask: one.ask }); }} of={suggested} empty={null} /></Block>}
-      {made && made.length > 0 && <Metrics span={span} all={made} onAsk={take} />}
+      {made && made.length > 0 && <Suspense><Metrics span={span} all={made} onAsk={take} /></Suspense>}
       {all && all.length > 0 && (
         <Block span={isWide ? span : undefined} kind="boards" title="Saved" meta={String(all.length)}>
           <Table label="Saved" fit bare columns={SAVED} rows={all} rowId={({ id }) => id} onOpen={(id) => take(asked(all.find((one) => one.id === id)!.at))} empty={null} actions={({ id, name }) => (id.startsWith("code:") ? null : <IconButton kind="quiet" icon="close" label={`Delete ${name}`} onClick={() => drop.mutate({ id }, { onSuccess: () => toast(`${name} deleted`), onError: refused })} />)} />
