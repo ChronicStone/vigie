@@ -1,3 +1,4 @@
 .find { width: 220px; }
-.find[data-in-block] { width: 240px; padding-right: 0; }
-@media (max-width: 600px) { .find { width: 104px; } .find[data-in-block] { flex: 1; width: auto; } }
+/* The room at its end is that of a button. */
+.find[data-in-block][data-in-block] { width: 240px; padding-right: 0; }
+@media (max-width: 600px) { .find { width: 104px; } .find[data-in-block][data-in-block] { flex: 1; width: auto; } }
