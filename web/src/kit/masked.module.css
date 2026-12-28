@@ -3,8 +3,6 @@
 .masked > li + li { border-top: 1px solid var(--k-hair); }
 .masked code { color: var(--k-lit); font: inherit; font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
 .masked mark { padding: 2px 4px; border-radius: var(--k-radius-chip); background: var(--k-blue-tag); color: var(--k-blue-ink); }
-/* What is hidden is no part of a name any more. */
-.masked mark [data-ink][data-ink] { color: inherit; }
 .masked s { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead-small); }
 .masked[data-bare] > li { padding-inline: 0; }
 @media (forced-colors: active) { .masked mark { forced-color-adjust: none; } }

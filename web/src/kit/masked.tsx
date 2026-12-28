@@ -27,9 +27,9 @@ export function Masked({ label, lines, bare }: { label: string; /** Undefined wh
       {lines?.map((line) => {
         const { id, field, before, after } = line;
         const { from, end } = differs(line);
-        // The chip says what the brackets say. The line is read whole: a route keeps its inks around what is hidden.
+        // The chip says what the brackets say, and is no part of a name: a route is read around it.
         const chip = after.slice(from, after.length - end).replace(/^\[(.*)\]$/, "$1");
-        return <li key={id} data-comes=""><code>{field && <><Read>{field}</Read> </>}<Read marks={[[from, from + chip.length]]}>{after.slice(0, from) + chip + after.slice(after.length - end)}</Read></code><s>{before.slice(from, before.length - end)}</s></li>;
+        return <li key={id} data-comes=""><code>{field && <><Read>{field}</Read> </>}<Read>{after.slice(0, from)}</Read><mark>{chip}</mark><Read>{after.slice(after.length - end)}</Read></code><s>{before.slice(from, before.length - end)}</s></li>;
       })}
     </ul>
   );
