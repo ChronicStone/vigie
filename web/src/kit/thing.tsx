@@ -22,6 +22,8 @@ export interface ThingProps {
   tone?: ThingTone;
   /** Undefined while it waits. */
   name?: string;
+  /** A <Tag> beside its name: "Did not work". What is under the name then keeps its own colour. */
+  tag?: ReactNode;
   under?: ReactNode;
   /** Its facts, in the lanes of its list. */
   lanes?: readonly Lane[];
@@ -37,16 +39,18 @@ export interface ThingProps {
   asks?: boolean;
   /** What its block is there for: larger. */
   main?: boolean;
+  /** One of few in a block of its own: a little larger. */
+  large?: boolean;
 }
 
 /** A key, a person, a session, a channel: its mark, its name over what it is, its facts in lanes, and what is done with it. In a <Block>, alone or in <Things>. */
-export function Thing({ icon, who, tone, name, under, lanes, end, menu, open, phone, asks, main }: ThingProps) {
+export function Thing({ icon, who, tone, name, tag, under, lanes, end, menu, open, phone, asks, main, large }: ThingProps) {
   const waits = name === undefined;
   return (
-    <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-main={main || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
+    <div role="listitem" className={css.thing} data-tone={tone} data-asks={asks || undefined} data-tagged={tag ? "" : undefined} data-main={main || undefined} data-large={large || undefined} data-comes="" data-wait={waits ? "" : undefined} aria-hidden={waits || undefined}>
       <span className={css.mark} data-who={who !== undefined || undefined} aria-hidden="true">{who === undefined ? icon && <PixelIcon kind={icon} size={main ? 22.5 : 18} plain /> : initials(who)}</span>
       <span className={css.name}>
-        {waits ? <><b><Hole w={120} /></b><small><Hole w={160} /></small></> : <><Pressed open={open} name={name} />{under !== undefined && <small data-wide={phone?.under !== undefined || undefined}>{nameIn(under)}</small>}{phone?.under !== undefined && <small data-phone="">{nameIn(phone.under)}</small>}</>}
+        {waits ? <><b><Hole w={120} /></b><small><Hole w={160} /></small></> : <>{tag ? <span className={css.tagged}><Pressed open={open} name={name} />{tag}</span> : <Pressed open={open} name={name} />}{under !== undefined && <small data-wide={phone?.under !== undefined || undefined}>{nameIn(under)}</small>}{phone?.under !== undefined && <small data-phone="">{nameIn(phone.under)}</small>}</>}
       </span>
       {lanes?.map(([called, says]) => <span key={called} className={css.lane}>{says ? <><Hidden>{`${called}: `}</Hidden>{typeof says === "string" ? <span className={css.words} title={says}>{says}</span> : says}</> : null}</span>)}
       <span className={css.end}>
@@ -67,18 +71,18 @@ function Pressed({ open, name }: { open: ThingProps["open"]; name: string }) {
 const PAGE = 50;
 
 /** Things of one kind, their facts one under the other. `lanes`: the room of the name, then of each fact, in px of a block at its full width; they keep these shares when it is narrower. */
-export function Things<T>({ label, rows, rowId, lanes, height, icon, main, thing }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** Each is what the block is there for: larger. */ main?: boolean; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
+export function Things<T>({ label, rows, rowId, lanes, height, icon, main, large, thing }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly T[] | undefined; rowId: (row: T) => string; lanes?: readonly number[]; /** Of a row, when it is not the usual one. */ height?: number; /** Each is what the block is there for: larger. */ main?: boolean; /** They are few: a little larger. */ large?: boolean; /** What stands in the marks while they wait. Left out, they are people. */ icon?: Kind; thing: (row: T) => ThingProps }) {
   const list = useRef<HTMLDivElement>(null);
   const [whole, setWhole] = useState(false);
   useArrival(list, { waiting: !rows });
   useLastTime(`rows ${label}`, rows && Math.min(rows.length, PAGE));
   const style = { "--lanes": lanes?.map((wide) => `minmax(0, ${wide}fr)`).join(" "), "--tall": height && `${height}px` } as CSSProperties;
-  const waiting = { icon, main, end: main && <Hole w={74} as="control" />, who: icon ? undefined : "", lanes: lanes?.slice(1).map((_, i): Lane => [String(i), <Hole key={i} w="56%" />]) };
+  const waiting = { icon, main, large, end: main && <Hole w={74} as="control" />, who: icon ? undefined : "", lanes: lanes?.slice(1).map((_, i): Lane => [String(i), <Hole key={i} w="56%" />]) };
   return (
     <div ref={list} role="list" aria-label={label} aria-busy={!rows || undefined} className={css.things} style={style}>
       {!rows && <Light rank={1} />}
       {!rows && Array.from({ length: Math.max(1, lastTime(`rows ${label}`) ?? 3) }, (_, i) => <Thing key={i} {...waiting} />)}
-      {rows?.slice(0, whole ? undefined : PAGE).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} main={main} /></Fragment>)}
+      {rows?.slice(0, whole ? undefined : PAGE).map((row) => <Fragment key={rowId(row)}><Thing {...thing(row)} main={main} large={large} /></Fragment>)}
       {rows && !whole && rows.length > PAGE && <div className={css.all}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${rows.length.toLocaleString("en-GB")}`}</Button></div>}
     </div>
   );
@@ -91,6 +95,23 @@ export function Who({ names, most = 5 }: { names: readonly string[]; most?: numb
   return <span className={css.who} role="img" aria-label={names.join(", ")}>{names.slice(0, most).map((name) => <i key={name} title={name}>{initials(name)}</i>)}{names.length > most && <span title={names.slice(most).join(", ")}>{`+${names.length - most}`}</span>}</span>;
 }
 
+
+/** People as tiles, in a line of six: those who lack something stand out, and the last ones. `more`: how many are not shown, and the way to them. */
+export function Tiles({ label, people, more }: { label: string; /** Undefined while it waits: as many as the last time. */ people: readonly { id: string; name: string; /** late: it is asked of them. */ lacks?: "late" | "still"; open: ReactElement }[] | undefined; more?: ReactElement }) {
+  const all = people && people.length + (more ? 1 : 0);
+  useLastTime(`tiles ${label}`, all);
+  return (
+    <div role="list" aria-label={label} aria-busy={!people || undefined} className={css.tiles}>
+      {!people && Array.from({ length: lastTime(`tiles ${label}`) ?? 6 }, (_, i) => <i key={i} data-wait="" aria-hidden="true" />)}
+      {people?.map(({ id, name, lacks, open }) => <span key={id} role="listitem"><Tile open={open} name={name} lacks={lacks}>{initials(name)}</Tile></span>)}
+      {more && <span role="listitem"><Tile open={more} /></span>}
+    </div>
+  );
+}
+function Tile({ open, name, lacks, children }: { open: ReactElement; name?: string; lacks?: "late" | "still"; children?: string }) {
+  return useRender({ render: open, props: { title: name, "aria-label": name, "data-lacks": lacks, ...(children && { children }) } as Record<string, unknown> });
+}
+
 const cells = (many: number, [wide, tall]: readonly [number, number], is: (nth: number) => boolean) => Array.from({ length: many }, (_, i) => (is(i) ? `M${i * (wide + 2)} 0h${wide}v${tall}h-${wide}z` : "")).join("");
 
 /** How much of a life is spent, in cells. Its words stand beside it: "78 days left". `spent`: from 0 to 1. */
@@ -99,12 +120,25 @@ export function LifeCells({ spent, tone, of = 24 }: { spent: number; /** first: 
   return <svg className={css.life} data-tone={tone} width={of * 7 - 2} height={8} viewBox={`0 0 ${of * 7 - 2} 8`} aria-hidden="true"><path d={cells(of, [5, 8], (i) => i >= lit)} data-off="" /><path d={cells(of, [5, 8], (i) => i < lit)} /></svg>;
 }
 
+/** What ends, the first one first: its name, how much of its life is spent, and its day. In a quarter of the page, with room for five lines. */
+export function Endings({ label, rows, more, none }: { label: string; /** Undefined while it waits: as many as the last time. */ rows: readonly { id: string; name: string; /** null: it has no end. */ spent: number | null; ends: string }[] | undefined; /** "5 more". */ more?: ReactNode; /** Said when there is none: "No agent". */ none: string }) {
+  useLastTime(`ends ${label}`, rows?.length);
+  return (
+    <ul aria-label={label} aria-busy={!rows || undefined} className={css.endings}>
+      {!rows && Array.from({ length: lastTime(`ends ${label}`) ?? 3 }, (_, i) => <li key={i} aria-hidden="true"><Hole w="70%" /><Hole w={96} as="bar" /><Hole w={36} /></li>)}
+      {rows?.map(({ id, name, spent, ends }, i) => <li key={id}><b title={name}>{name}</b>{spent === null ? <span /> : <LifeCells spent={spent} tone={i === 0 ? "first" : undefined} of={14} />}<span>{ends}</span></li>)}
+      {rows?.length === 0 && !more && <li data-all="">{none}</li>}
+      {more && <li data-all="">{more}</li>}
+    </ul>
+  );
+}
+
 /** What a role may do: a line for each family of rights, a cell for each right. */
 export function RightCells({ families, small }: { families: readonly { name: string; has: readonly boolean[] }[]; /** In a third or a quarter of the page. */ small?: boolean }) {
   const size = [small ? 15 : 20, 10] as const;
   const most = Math.max(...families.map(({ has }) => has.length));
   return (
-    <dl className={css.rights}>
+    <dl className={css.rights} data-small={small || undefined}>
       {families.map(({ name, has }) => {
         const held = has.filter(Boolean).length;
         return <div key={name} data-none={held === 0 || undefined}><dt>{name}</dt><dd title={`${held} of ${has.length}`}><Hidden>{`${held} of ${has.length}`}</Hidden><svg width={most * (size[0] + 2) - 2} height={10} aria-hidden="true"><path d={cells(has.length, size, (i) => !has[i])} data-off="" /><path d={cells(has.length, size, (i) => has[i]!)} /></svg></dd></div>;
@@ -116,6 +150,11 @@ export function RightCells({ families, small }: { families: readonly { name: str
 /** One thing that is set: its name, a fact beside it when there is one, and at the end the <Select> that changes it. */
 export function Setting({ name, side, snug, tall, quiet, beside, children }: { /** In the column beside a wide block: they share its height, and the choice is narrower. */ beside?: boolean; /** As tall as the things beside its block. */ tall?: boolean; /** Its block is named after it, so its own name only says what the choice is of: "Kept for". */ quiet?: boolean; /** A Hole while it waits. */ name: ReactNode; side?: ReactNode; /** Many of them in one block. */ snug?: boolean; children: ReactNode }) {
   return <div className={css.setting} data-snug={snug || undefined} data-tall={tall || undefined} data-quiet={quiet || undefined} data-beside={beside || undefined}><span>{name}</span><small>{side}</small><span className={css.value}>{children}</span></div>;
+}
+
+/** What is chosen of all that its block shows, at its foot: one or two <Setting quiet>. `beside`: <Select>s, each under its label, without a line over them. */
+export function AtFoot({ beside, children }: { beside?: boolean; children: ReactNode }) {
+  return <div className={css.foot} data-beside={beside || undefined}>{children}</div>;
 }
 
 /** The whole of a block that holds nothing yet: its mark, one line, and the way to have some. */

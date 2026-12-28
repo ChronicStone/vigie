@@ -8,10 +8,15 @@
 .thing[data-main] > .name > :first-child { font-size: var(--k-text-title); }
 .thing[data-main] > .name [data-ink] { font-size: inherit; }
 .thing[data-main] > .name > small { font-size: var(--k-text-body); line-height: var(--k-lead); }
+/* One of few in its block. */
+.thing[data-large] { --wide: 40px; }
+.thing[data-large] > .mark { width: 40px; height: 40px; }
+.thing[data-large] > .name { gap: 2px; }
 .thing[data-asks] { background: var(--k-blue-tag); }
 .thing[data-tone="quiet"] { --mark: var(--k-text); --chip: var(--k-chip); }
 .thing[data-tone="soon"] { --mark: var(--k-warn); --chip: var(--k-warn-tag); --said: var(--k-warn-ink); }
 .thing[data-tone="wrong"] { --mark: var(--k-bad); --chip: var(--k-bad-ground); --said: var(--k-bad-ink); }
+.thing[data-tagged] { --said: var(--k-text-2); }
 
 .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--k-radius-control); background: var(--chip); }
 .mark > svg { color: var(--mark); }
@@ -20,6 +25,8 @@
 .name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name > :first-child { color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 .name > small { color: var(--said, var(--k-text-2)); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
+.tagged { display: flex; align-items: center; gap: var(--k-beside); }
+.tagged > :first-child { min-width: 0; overflow: hidden; color: inherit; font: inherit; text-overflow: ellipsis; }
 .open { margin: 0; padding: 0; border: 0; outline: 0; background: none; font-family: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .open::after { content: ""; position: absolute; inset: 0; }
 .open:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
@@ -50,6 +57,30 @@
 .who > i { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-name) var(--k-text-key) / 1 var(--k-sans); }
 .who > span { margin-left: 4px; }
 
+
+.tiles { display: grid; grid-template-columns: repeat(6, 48px); justify-content: space-between; flex: 1 0 auto; align-content: center; min-height: 116px; padding: 0 var(--k-edge); }
+/* How many there are, over who they are. */
+[data-piece="measure"]:has(+ .tiles) { padding-top: 20px; }
+[data-piece="measure"]:has(+ .tiles) > b { font-weight: var(--k-weight-name); }
+[data-piece="measure"]:has(+ .tiles) a { color: inherit; text-decoration: none; }
+@media (hover: hover) { [data-piece="measure"]:has(+ .tiles) a:hover { color: var(--k-lit); } }
+.tiles > i, .tiles a { display: grid; place-items: center; box-sizing: border-box; width: 48px; height: 48px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); text-decoration: none; }
+.tiles > i { background: var(--k-track); }
+.tiles a[data-lacks] { border: 1px dashed var(--k-faint); background: none; }
+.tiles a[data-lacks="late"] { border-color: var(--k-warn); color: var(--k-warn-ink); }
+.tiles a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+@media (hover: hover) { .tiles a:hover { background: var(--k-hover); color: var(--k-lit); } }
+
+.endings { box-sizing: border-box; min-height: 172px; margin: 0; padding: 12px var(--k-edge) 8px; list-style: none; }
+@media (max-width: 600px) { .endings { min-height: 0; } }
+.endings > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 12px; height: var(--k-row-dense); color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
+.endings > li > b { overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
+.endings > li > :last-child { justify-self: end; }
+.endings > li:first-child > b ~ span:last-child { color: var(--k-lit); }
+.endings > [data-all] { display: flex; color: var(--k-muted); }
+.endings > [data-all] a { color: inherit; text-decoration: none; }
+@media (hover: hover) { .endings > [data-all] a:hover { color: var(--k-lit); } }
+
 .life, .rights svg { flex: none; fill: var(--k-blue); }
 .life { max-width: 100%; }
 .life[data-tone="soon"] { fill: var(--k-warn); }
@@ -57,9 +88,11 @@
 .life[data-tone="first"] { fill: var(--k-lit); }
 :is(.life, .rights) [data-off] { fill: var(--k-track); }
 .rights { display: grid; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); font-size: var(--k-text-small); }
+.rights[data-small] { align-content: center; box-sizing: border-box; min-height: 122px; }
 .rights > div { display: flex; align-items: center; justify-content: space-between; height: var(--k-row-line); }
 .rights > [data-none] { color: var(--k-muted); }
 .rights dd { display: flex; margin: 0; }
+
 
 .setting { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--k-row-setting); padding: 0 var(--k-beside) 0 var(--k-edge); }
 .setting[data-snug] { min-height: var(--k-row-set); }
@@ -72,6 +105,12 @@
 .value { flex: none; }
 .value > :has(> [role="combobox"]), .value [aria-haspopup] { box-sizing: border-box; width: var(--k-value); max-width: 46vw; }
 .value [aria-haspopup] { justify-content: space-between; background: var(--k-press-filled); }
+.foot { --k-value: 160px; display: grid; gap: var(--k-gap); margin-top: auto; padding: 12px 12px 12px var(--k-edge); border-top: 1px solid var(--k-hair); }
+.foot [aria-haspopup] { font-size: var(--k-text-body); }
+.foot > .setting { min-height: var(--k-control); padding: 0; border: 0; }
+.foot[data-beside] { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 12px; margin: 0; padding: 0 var(--k-edge) 20px; border: 0; }
+.foot[data-beside] label { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.foot[data-beside] [aria-haspopup] { justify-content: space-between; background: var(--k-press-filled); }
 
 @media (max-width: 600px) {
   /* What is said of it goes under its name, whole. */
