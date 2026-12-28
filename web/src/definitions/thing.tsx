@@ -134,9 +134,12 @@ const lastOf = (events: readonly Event[]) => (events.length ? [["First", say.at(
 /** Its id, what the app says of it that is no figure, then what is known of the step that is chosen. */
 function Facts({ at, id, label, events = [], rest, waiting }: { events?: readonly Event[]; at: Parameters<typeof useStepFacts>[0]; id: string; label: string; rest?: readonly ShownFact[]; waiting: readonly string[] }) {
   const ofStep = useStepFacts(at);
+  const called = label ? "Id" : "Key";
+  const isKnown = rest !== undefined && (ofStep !== undefined || !at.road);
+  const steps = usePlan(`facts of step ${at.kind} of ${at.flow}`, isKnown && ofStep ? ofStep.map(([name]) => name) : undefined, at.flow ? ["Started", "Took", "Release"] : []);
   return (
     <Block kind="file" title="Facts">
-      {rest && (ofStep || !at.road) ? <Pairs rows={[[label ? "Id" : "Key", <Ident key="id">{id}</Ident>], ...rest.map((fact) => [fact.label, fact.hidden ? "Hidden" : fact.thing && fact.thing.id !== id ? <Thing {...fact.thing} /> : written(fact.value, fact)] as const), ...(ofStep ?? lastOf(events))]} /> : <Pairs waiting={["Id", ...waiting, ...(at.flow ? ["Started", "Took", "Release"] : [])]} />}
+      {isKnown ? <Pairs rows={[[called, <Ident key="id">{id}</Ident>], ...rest.map((fact) => [fact.label, fact.hidden ? "Hidden" : fact.thing && fact.thing.id !== id ? <Thing {...fact.thing} /> : written(fact.value, fact)] as const), ...(ofStep ?? lastOf(events))]} /> : <Pairs waiting={[called, ...waiting, ...steps]} />}
     </Block>
   );
 }

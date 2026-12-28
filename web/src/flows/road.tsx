@@ -9,7 +9,7 @@ import { toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
 import { linesOfError, RunError, useRun, useRunHead } from "../jobs/run.tsx";
 import { LogsBlock } from "../jobs/tries.tsx";
-import { Block, Code, Empty, type Figure, Hole, Ident, Jam, Line, Lines, Name, Pairs, type Stage, Stages, State, Tag, TimeLanes, usePlan } from "../kit/index.ts";
+import { Block, Code, Empty, type Figure, Hole, Ident, Jam, lettersOf, Line, Lines, Name, Pairs, type Stage, Stages, State, Tag, TimeLanes, usePlan, Words } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { kindOf } from "./seen.ts";
 
@@ -44,8 +44,8 @@ export function RoadSteps({ road, tries, picked, onPick }: { road?: RoadFile; tr
 }
 
 /** Of what the block of a step was made, for its next wait. */
-type Plan = { jam: boolean; /** How many lines its error has. */ error: number; facts: string[]; run: boolean; acts: boolean; /** Its run wrote lines. */ logs: boolean };
-const FIRST: Plan = { jam: false, error: 0, facts: ["Started", "Took", "Allowed"], run: true, acts: false, logs: true };
+type Plan = { jam: boolean; /** How many lines its error has. */ error: number; facts: string[]; run: boolean; acts: boolean };
+const FIRST: Plan = { jam: false, error: 0, facts: ["Started", "Took", "Allowed"], run: true, acts: false };
 /** One that is stuck waits for a worker or a provider, and has its buttons. */
 const FIRST_STUCK: Plan = { ...FIRST, jam: true, facts: ["Step", "Started", "Allowed", "Job", "Worker"], acts: true };
 const wait = (flow: string, kind: string) => `step ${kind} of ${flow}`;
@@ -83,7 +83,7 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
     ...(run ? [["Job", <Name key="job" bare of={{ is: "job", name: run.kind }} />] as const] : []),
     ...(last?.worker ? [["Worker", <Name key="worker" bare of={{ is: "worker", name: last.worker }} />] as const] : []),
   ];
-  const plan = usePlan(name, step && isKnown ? { jam: blocker !== null, error: run && wrong ? linesOfError(run, narrow) : 0, facts: facts.map(([label]) => label), run: Boolean(step.run), acts: wrong && Boolean(step.run), logs: Boolean(run?.logs.length) } : undefined, of.kind === "stuck" ? FIRST_STUCK : FIRST);
+  const plan = usePlan(name, step && isKnown ? { jam: blocker !== null, error: run && wrong ? linesOfError(run, narrow) : 0, facts: facts.map(([label]) => label), run: Boolean(step.run), acts: wrong && Boolean(step.run) } : undefined, of.kind === "stuck" ? FIRST_STUCK : FIRST);
   const head = useRunHead({ id: step?.run || undefined, run, acts: plan.acts, calm });
   return (
     <>
@@ -118,7 +118,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
   const wrong = step !== undefined && isWrongAt(step) && !road?.ended;
   const blocker = road && step && step.state !== "failed" && isKnown ? blockerOf(road, step, run) : null;
   const last = run?.tries[run.told];
-  const plan = usePlan(`${name}, its run`, step && isKnown ? { jam: blocker !== null, run: Boolean(step.run), acts: wrong && Boolean(step.run) } : undefined, { jam: false, run: true, acts: false });
+  const plan = usePlan(`${name}, its run`, step && isKnown ? { jam: blocker !== null, worker: last?.worker?.length ?? 0, run: Boolean(step.run), acts: wrong && Boolean(step.run) } : undefined, { jam: false, worker: 8, run: true, acts: false });
   const head = useRunHead({ id: step?.run || undefined, run, acts: plan.acts, calm });
   const failed = Boolean(last?.failed) || (run?.state === "HELD" && last !== undefined);
   return (
@@ -127,7 +127,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
       title={run ? <Ident>{run.kind}</Ident> : step && isKnown ? step.label : <Hole w={128} />}
       called={run?.kind ?? step?.label}
       link={run && <Go {...toOf({ is: "job", name: run.kind })} />}
-      meta={last?.worker}
+      meta={last?.worker ?? (!isKnown && plan.worker > 0 && <Hole w={plan.worker * LETTER} />)}
       under
       {...(step ? head : plan.run && { actions: <Hole w={84} as="control" /> })}
     >
@@ -139,24 +139,29 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
   );
 }
 const ONE = "Last try";
+/** How wide a letter of a worker is, more or less. */
+const LETTER = 7;
 const NO_RUN: Partial<Record<RoadStep["state"], string>> = { ahead: "Not yet", skipped: "Not needed" };
 
 const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** What the chosen step gave up on: where the code gave way, how many failed as it did, and what to do. */
 export function StepError(of: Of) {
-  const { run, isKnown } = useStepRun(of);
+  const { run, isKnown, name } = useStepRun(of);
   const last = run?.state === "DONE" ? undefined : run?.tries.findLast(({ failed }) => failed);
-  if (isKnown && !last) return null;
-  if (!run || !last) return <Block kind="issue" title={<Hole w={160} />}><Lines label="Broke at" waiting={1} /><Pairs waiting={["Same error", "Why"]} /></Block>;
-  const { source, broke, same } = run;
-  const times = run.tries.filter(({ failed }) => failed).length;
+  const { source, broke, same = 0 } = run ?? {};
   const at = source ?? (broke && { path: broke.file, line: broke.line });
   const noun = of.road?.process.noun || "run";
+  const facts = [...(same > 1 ? [["Same error", `${say.times(same, noun)} in 24 h`] as const] : []), ...(last?.why ? [["Why", last.why] as const] : []), ...(last?.fix ? [["What to do", last.fix] as const] : [])];
+  const times = run?.tries.filter(({ failed }) => failed).length ?? 0;
+  const title = last ? last.message || last.code || "Failed" : "";
+  const plan = usePlan(`${name}, its error`, last && { title: lettersOf(title), many: times > 1, at: Boolean(at), code: source?.lines.length ?? 0, facts: facts.map(([label]) => label) }, { title: [22], many: false, at: true, code: 0, facts: ["Same error", "Why"] });
+  if (isKnown && !last) return null;
+  if (!run || !last) return <Block kind="issue" asks title={<Words of={plan.title} wide={LETTER} />} actions={plan.many && <Hole w={24} />}>{plan.at && <Lines label="Broke at" waiting={1} />}{plan.code > 0 && <Code lang="ts" waiting={plan.code} />}{plan.facts.length > 0 && <Pairs waiting={plan.facts} />}</Block>;
   return (
-    <Block kind="issue" tone="bad" asks title={last.message || last.code || "Failed"} actions={times > 1 && <State tone="bad">{say.count(times)}</State>}>
+    <Block kind="issue" tone="bad" asks title={title} actions={times > 1 && <State tone="bad">{say.count(times)}</State>}>
       {at && <Lines label="Broke at"><Line name={<Ident>{broke?.fn || nameOfFile(at.path)}</Ident>} figure={<Ident>{`${nameOfFile(at.path)}:${at.line}`}</Ident>} /></Lines>}
       {source && <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code>}
-      <Pairs rows={[same > 1 && ["Same error", `${say.times(same, noun)} in 24 h`], last.why && ["Why", last.why], last.fix && ["What to do", last.fix]].map((fact) => (fact ? (fact as [string, string]) : null))} />
+      <Pairs rows={facts} />
     </Block>
   );
 }
@@ -183,6 +188,6 @@ const momentOf = (time: number) => (say.at(time).includes(":") ? say.clock(time,
 /** The lines of the run behind a step, for a thing nobody described: then nothing else tells its story. */
 export function StepLogs({ onOpen, ...of }: Of & { onOpen: (event: string) => void }) {
   const { run, isKnown, name } = useStepRun(of);
-  const plan = usePlan<Plan>(name, undefined, FIRST);
-  return (isKnown ? !run : !plan.logs) ? null : <LogsBlock run={run} onOpen={onOpen} />;
+  const { logs } = usePlan(`${name}, its lines`, isKnown ? { logs: Boolean(run?.logs.length) } : undefined, { logs: true });
+  return (isKnown ? !run : !logs) ? null : <LogsBlock run={run} onOpen={onOpen} />;
 }
