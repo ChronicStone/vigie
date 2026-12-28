@@ -1,4 +1,2 @@
 .quiet { color: var(--k-text-2); }
 .top { padding-top: 16px; }
-/* The steps of one flow, over what stands at them. */
-.whole { flex: none; border-bottom: 1px solid var(--k-line); }

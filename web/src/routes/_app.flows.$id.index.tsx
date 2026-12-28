@@ -11,22 +11,20 @@ import { z } from "@web/lib/search.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { typed } from "@web/lib/words.ts";
 import { toCome } from "../flows/blocks.tsx";
-import css from "../flows/flows.module.css";
 import { StepOfVisits, WhereTheyLeft } from "../flows/left.tsx";
 import { ofThings, ofVisitFile } from "../flows/seen.ts";
 import { type Around, aroundOf, loudOf, StepAround, WhoWaits } from "../flows/waits.tsx";
 import { Answer, type Asked, Block, ButtonLink, Code, Figures, type FigureToCome, Hole, Ident, ObjectHeader, Reached, Split, Tabs, Tag, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
-import { BarTools, PageName } from "../shell/bar.tsx";
-import { Find } from "../shell/find.tsx";
+import { PageName } from "../shell/bar.tsx";
 
 const search = z.object({ q: typed, /** The step the page is about. */ at: z.string().optional().catch(undefined), view: z.enum(["code"]).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/flows/$id/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: FlowPage });
 
 type File = { visits?: VisitFile; things?: ProcessFile };
 /** What the wait keeps of this flow. `around`: the steps in its rail. A flow of visits has one of another kind. */
-type Plan = { title: string; tag: boolean; acts: number; one: string; visits: boolean; code: boolean; figures: FigureToCome[]; steps: string[]; around: Around[]; rail: boolean };
-const FIRST: Plan = { title: "", tag: false, acts: 0, one: "", visits: false, code: true, figures: ["Under way", "Stuck", "Late", "Finished"].map((label) => ({ id: label, label, trend: true })), steps: ["", "", "", ""], around: [], rail: false };
+type Plan = { title: string; tag: boolean; acts: number; one: string; noun: string; visits: boolean; code: boolean; figures: FigureToCome[]; steps: string[]; around: Around[]; rail: boolean };
+const FIRST: Plan = { title: "", tag: false, acts: 0, one: "", noun: "", visits: false, code: false, figures: ["Under way", "Stuck", "Late", "Finished"].map((label) => ({ id: label, label, trend: true })), steps: ["", "", "", ""], around: [], rail: false };
 
 /** What a rule made from this flow watches. */
 function ruleOf({ visits, things }: File) {
@@ -40,7 +38,7 @@ const planOf = (file: File, at: string | undefined): Plan => {
   const { visits, things } = file;
   const seen = visits ? ofVisitFile(visits) : ofThings(things!.process);
   const around = things ? aroundSteps(things, at).map(aroundOf) : [];
-  return { title: seen.title, tag: seen.tag !== null, acts: Number(Boolean(ruleOf(file))) + Number(Boolean(visits?.issue)), one: things?.process.one ?? "", visits: visits !== undefined, code: Boolean((visits ?? things)?.code), figures: toCome(seen.figures), steps: seen.steps.map(({ label }) => label), around, rail: visits ? stepOf(visits, at) !== undefined : around.length > 0 };
+  return { title: seen.title, tag: seen.tag !== null, acts: Number(Boolean(ruleOf(file))) + Number(Boolean(visits?.issue)), one: things?.process.one ?? "", noun: things?.process.noun ?? "", visits: visits !== undefined, code: Boolean((visits ?? things)?.code), figures: toCome(seen.figures), steps: seen.steps.map(({ label }) => label), around, rail: visits ? stepOf(visits, at) !== undefined : around.length > 0 };
 };
 const aroundSteps = ({ steps }: ProcessFile, at: string | undefined) => (at ? steps.filter(({ kind }) => kind === at) : loudOf(steps));
 const stepOf = ({ steps }: VisitFile, at: string | undefined) => steps.find((step) => (at ? step.name === at : step.drop));
@@ -63,14 +61,11 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
   const code = (visits ?? things)?.code;
   const rule = file && ruleOf(file);
   const issue = visits?.issue;
-  const { one } = plan;
-  const what = one ? `Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : "Find one";
   const rail: ReactNode = !plan.rail ? null : plan.visits ? <StepOfVisits file={visits} step={visits && stepOf(visits, at)} /> : plan.around.map((place, i) => <StepAround key={place.label || i} place={place} step={things && aroundSteps(things, at)[i]} now={things?.now ?? 0} />);
-  const list = plan.visits ? <WhereTheyLeft asked={asked} file={visits} at={at} /> : <WhoWaits key={id} flow={id} asked={asked} file={things} at={at} one={one} q={q} onClear={() => step({ q: undefined })} />;
+  const list = plan.visits ? <WhereTheyLeft asked={asked} file={visits} at={at} /> : <WhoWaits key={id} flow={id} asked={asked} file={things} at={at} one={plan.one} noun={plan.noun} q={q} onClear={() => step({ q: undefined })} />;
   return (
     <>
       <PageName>{plan.title || id}</PageName>
-      {!view && !plan.visits && <BarTools><Find what={what} q={q} /></BarTools>}
       <ObjectHeader
         kind="steps"
         tone={seen?.isBad ? "bad" : undefined}
@@ -84,7 +79,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
       </ObjectHeader>
       {view === "code" ? code && <Block kind="file" title={<Ident>{code.path}</Ident>}><Code lang="ts" from={code.from}>{code.lines.join("\n")}</Code></Block> : (
         <>
-          <div className={css.whole}><Reached label="Steps" tall={120} steps={seen?.steps} waiting={plan.steps.every(Boolean) ? plan.steps : plan.steps.length} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} /></div>
+          <Block kind="steps" title="Steps"><Reached label="Steps" tall={120} steps={seen?.steps} waiting={plan.steps.every(Boolean) ? plan.steps : plan.steps.length} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} /></Block>
           {slim && rail}
           <Split label="This step" rail={slim ? null : rail}>{list}</Split>
         </>

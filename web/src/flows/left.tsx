@@ -1,8 +1,6 @@
 import type { VisitFile, VisitStep } from "@server/api/visits.ts";
-import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { toOf } from "@web/lib/subject.ts";
-import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Hole, Ident, Measure, Pairs, State, Table, Tag } from "../kit/index.ts";
+import { type Asked, Block, columnsOf, type Columns, Empty, Hole, Ident, Measure, Pairs, State, Table, Tag } from "../kit/index.ts";
 import css from "./flows.module.css";
 import { came, kindOfKey } from "./seen.ts";
 
@@ -19,16 +17,15 @@ const COLUMNS = (whole: boolean): Columns<Way> => [
 /** Where those went who went no further, after each step or after one. */
 export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file?: VisitFile; at?: string }) {
   const rows = file?.steps.filter(({ name }) => !at || name === at).flatMap((step) => step.left.map((way): Way => ({ ...way, id: `${step.name} ${way.key} ${way.why}`, step: step.label, share: way.count / (step.reached || 1) })));
-  return <Table label="Where they left" of={asked} columns={COLUMNS(!at)} rows={rows} rowId={({ id }) => id} defaultSort={{ column: "count", desc: true }} isBad={(one) => one.failed} empty={<Empty kind="steps">{file && !file.began ? "Nobody came in this period" : "Nobody left"}</Empty>} />;
+  return <Block list title="Left"><Table label="Where they left" of={asked} columns={COLUMNS(!at)} rows={rows} rowId={({ id }) => id} defaultSort={{ column: "count", desc: true }} isBad={(one) => one.failed} empty={<Empty kind="steps">{file && !file.began ? "Nobody came in this period" : "Nobody left"}</Empty>} /></Block>;
 }
 
 /** The step they are lost at, or the one that was pressed: what part of them comes to it, and what part usually does. */
 export function StepOfVisits({ file, step }: { file?: VisitFile; step?: VisitStep }) {
   const before = file && step ? file.steps[file.steps.indexOf(step) - 1] : undefined;
   const left = step?.left.reduce((sum, { count }) => sum + count, 0) ?? 0;
-  const issue = step?.drop ? file?.issue : null;
   return (
-    <Block kind={step ? kindOfKey(step.key) : "steps"} tone={step?.drop ? "bad" : undefined} title={step?.label ?? <Hole w={72} />} tag={step?.drop && <Tag>Drop</Tag>} footer={issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink>}>
+    <Block kind={step ? kindOfKey(step.key) : "steps"} tone={step?.drop ? "bad" : undefined} title={step?.label ?? <Hole w={72} />} tag={step?.drop && <Tag>Drop</Tag>}>
       <Measure value={step && (step.share === null ? say.count(step.reached) : say.share(step.share))} label={step && (before ? `of those at ${before.label}` : "came to it")} aside={step?.usual != null ? `usually ${say.share(step.usual)}` : undefined} />
       {step && file ? <Pairs rows={[["Came", came(step.reached, file.follow)], left > 0 && ["Left", say.count(left)], step.here > 0 && ["Still here", say.count(step.here)]]} /> : <Pairs waiting={["Came", "Left"]} />}
     </Block>

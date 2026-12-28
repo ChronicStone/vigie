@@ -6,7 +6,8 @@ import * as say from "@web/lib/say.ts";
 import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
 import { RunButton } from "../shell/act.tsx";
-import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Hole, Ident, Jam, Line, Lines, Measure, Pairs, Read, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { useTyped } from "../shell/typed.ts";
+import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, Hole, Ident, Jam, Line, Lines, Measure, Pairs, Read, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { subjectOf } from "./blocks.tsx";
 import css from "./flows.module.css";
@@ -15,27 +16,29 @@ import { isStuck, kindOf } from "./seen.ts";
 /** One of them, where it stands. */
 type One = { key: string; name: string; customer: string; worth: string; step: string; label: string; says: string; bad: boolean; late: boolean; since: number; planned: boolean; subject: Subject };
 /** Which columns have something to say, so that none is empty. `worth`: what the project calls it. `name`: how many letters, so that it is not cut. */
-type Told = { name: number; customer: boolean; worth: string; step: boolean; says: boolean };
-const FIRST: Told = { name: 12, customer: true, worth: "", step: true, says: false };
+type Told = { name: number; customer: boolean; worth: string; says: boolean };
+const FIRST: Told = { name: 12, customer: true, worth: "", says: false };
 const longest = (all: readonly string[], most: number) => Math.min(most, Math.ceil(Math.max(0, ...all.map((one) => one.length)) / 4) * 4);
 
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Why it failed is on its own page: a code in one row of fifty takes the room of the names. */
 const saysOf = ({ state, late }: Waiting) => (state === "failed" ? "Failed" : state === "held" ? "Blocked" : state === "scheduled" ? "Planned" : late ? "Late" : "");
 const row = columnsOf<One>();
-const columnsFor = (one: string, { name, customer, worth, step, says }: Told, now: number, narrow: boolean): Columns<One> => [
+const columnsFor = (one: string, { name, customer, worth, says }: Told, now: number, narrow: boolean): Columns<One> => [
   row.accessor("name", { header: one ? upper(one) : "Name", cell: ({ row: { original } }) => (narrow && original.bad ? <State tone="bad"><Ident>{original.name}</Ident></State> : <Ident>{original.name}</Ident>), meta: { width: `minmax(${name * 8 + 36}px, 0.4fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.3fr)", phone: "under", waits: "name" } })] : []),
   ...(worth ? [row.accessor("worth", { header: worth, enableSorting: false, meta: { width: "112px", align: "end", phone: "88px" } })] : []),
-  ...(step ? [row.accessor("label", { header: "Step", meta: { width: "minmax(80px, 0.4fr)", phone: false } })] : []),
   ...(says ? [row.accessor("says", { header: "State", cell: ({ row: { original } }) => original.says && <State tone={original.bad ? "bad" : "quiet"}>{original.says}</State>, meta: { width: "minmax(96px, 0.4fr)", phone: false } })] : []),
-  row.accessor("since", { header: "For", cell: ({ row: { original } }) => <span className={original.late ? undefined : css.quiet}><Read>{original.planned ? (original.since > now ? say.ahead(original.since, now) : "planned") : say.since(original.since, now)}</Read></span>, meta: { width: "104px", align: "end", phone: "96px" } }),
+  row.accessor("since", { header: "For", cell: ({ row: { original } }) => <span className={original.late ? undefined : css.quiet}><Read>{original.planned ? (original.since > now ? say.ahead(original.since, now) : "planned") : say.since(original.since, now)}</Read></span>, meta: { width: "124px", align: "end", phone: "108px" } }),
 ];
+const stepOf = ({ label }: One) => label;
 
-/** Everyone who stands somewhere in the flow, or at one step of it, the longest first. While someone is looked for, those who are through as well. */
-export function WhoWaits({ flow, asked, file, at, one, q, onClear }: { flow: string; asked: Asked<unknown>; file?: ProcessFile; at?: string; /** "order" */ one: string; q: string; onClear: () => void }) {
+/** Everyone who stands somewhere in the flow, step by step, or at one step of it, the longest first. While someone is looked for, those who are through as well. */
+export function WhoWaits({ flow, asked, file, at, one, noun, q, onClear }: { flow: string; asked: Asked<unknown>; file?: ProcessFile; at?: string; /** "order" */ one: string; /** "orders" */ noun: string; q: string; onClear: () => void }) {
   const open = useOpen();
   const narrow = useNarrow();
+  const [text, setText] = useTyped(q);
+  const what = one ? `Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : "Find one";
   const { process, steps, finished = [], now = 0 } = file ?? {};
   const waits = useMemo(() => steps?.filter(({ kind }) => !at || kind === at).flatMap((step) => step.waits.map((wait) => ({ wait, step }))), [steps, at]);
   const things = useMemo(() => [...(waits ?? []).flatMap(({ wait }) => wait.thing ?? []), ...finished.flatMap(({ thing }) => thing ?? [])], [waits, finished]);
@@ -51,10 +54,15 @@ export function WhoWaits({ flow, asked, file, at, one, q, onClear }: { flow: str
     ...waits.map(({ wait, step }): One => ({ key: `${step.kind} ${wait.key}`, ...about(wait), step: step.kind, label: step.label, says: saysOf(wait), bad: wait.state === "failed" || wait.state === "held", late: wait.late, since: wait.since, planned: wait.state === "scheduled", subject: subjectOf(process.id, wait) })),
     ...(at ? [] : finished.map((done): One => ({ key: `done ${done.key}`, ...about(done), step: "", label: "Finished", says: "", bad: false, late: false, since: done.at, planned: false, subject: subjectOf(process.id, done) }))),
   ];
-  const told = usePlan(`who waits ${flow}${at ? " at a step" : ""}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), worth: worthOf(things.find((thing) => worthOf(thing)) ?? null)?.label ?? "", step: !at && new Set(rows.map(({ label }) => label)).size > 1, says: rows.some(({ says }) => says) } : undefined, FIRST);
+  const told = usePlan(`who waits ${flow}${at ? " at a step" : ""}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), worth: worthOf(things.find((thing) => worthOf(thing)) ?? null)?.label ?? "", says: rows.some(({ says }) => says) } : undefined, FIRST);
   const shape = JSON.stringify(told);
   const columns = useMemo(() => columnsFor(one, JSON.parse(shape) as Told, now, narrow), [one, shape, now, narrow]);
-  return <Table label="Who waits" of={asked} columns={columns} rows={rows} rowId={({ key }) => key} defaultSort={{ column: "since", desc: false }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{at ? "Nobody waits at this step" : "Nobody waits"}</Empty>} />;
+  const heads = useMemo(() => Object.fromEntries((steps ?? []).map((step) => [step.label, { tone: isStuck(step) ? "bad" as const : undefined, count: step.waiting + step.failed }])), [steps]);
+  return (
+    <Block list kind="file" title={noun ? upper(noun) : "Waiting"} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
+      <Table label="Who waits" of={asked} columns={columns} rows={rows} group={at ? undefined : stepOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: false }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{at ? "Nobody waits at this step" : "Nobody waits"}</Empty>} />
+    </Block>
+  );
 }
 
 /** What a step says of itself in the rail, kept for its wait. */
