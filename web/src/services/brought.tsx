@@ -8,7 +8,7 @@ export type Did = { version: string; did: (readonly [name: string, value: string
 export const namesOf = (release: Did | null) => release?.did.map(([name]) => name) ?? [];
 
 /** The release that brought it, or made it worse. `waiting`: the lines it had last time. */
-export function Brought({ of, waiting }: { /** null: no release did it. Left out while it is on its way. */ of: Did | null | undefined; waiting: readonly string[] }) {
-  if (of === undefined) return waiting.length > 0 && <Block kind="release" title="Release"><Pairs waiting={waiting} /></Block>;
-  return of && <Block kind="release" title="Release" meta={<Ident as="release">{of.version}</Ident>} actions={<ButtonLink render={<Go {...toOf({ is: "release", name: of.version })} />}>Open</ButtonLink>}><Pairs rows={of.did} /></Block>;
+export function Brought({ span, of, waiting }: { /** Left out in a rail. */ span?: 6 | 12; /** null: no release did it. Left out while it is on its way. */ of: Did | null | undefined; waiting: readonly string[] }) {
+  if (of === undefined) return waiting.length > 0 && <Block span={span} kind="release" title="Release"><Pairs waiting={waiting} /></Block>;
+  return of && <Block span={span} kind="release" title="Release" meta={<Ident as="release">{of.version}</Ident>} actions={<ButtonLink render={<Go {...toOf({ is: "release", name: of.version })} />}>Open</ButtonLink>}><Pairs rows={of.did} /></Block>;
 }

@@ -150,7 +150,8 @@ describe("what slides", () => {
   const slide = (to: number) => page.locator("main").evaluate((main, at) => { main.scrollTop = at; }, to);
   const isNamed = (inBar: boolean) => page.waitForFunction((is) => ((document.querySelector("header h1") as HTMLElement).offsetWidth > 1) === is, inBar);
   beforeEach(async () => {
-    await page.setViewportSize({ width: 375, height: 700 });
+    // Low enough for ten providers to be longer than the screen.
+    await page.setViewportSize({ width: 375, height: 420 });
     await visit("/services/providers");
   });
   const open = async () => {

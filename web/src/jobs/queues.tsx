@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Queue } from "@server/api/queues.ts";
+import { narrowed } from "@web/lib/bars.ts";
 import * as say from "@web/lib/say.ts";
 import { type Asked, Bar, Block, type Columns, columnsOf, Field, type GroupHead, Ident, MiniBars, Read, Squares, Table, Tabs, TwoLines, Unmatched } from "../kit/index.ts";
 import { isStuck } from "./words.ts";
@@ -19,12 +20,8 @@ const inOrder = (queues: readonly Queue[]) => queues.toSorted((a, b) => GROUPS.i
 /** The one that is read until somebody chooses: whichever needs a person. */
 export const firstOf = (queues: readonly Queue[]) => inOrder(queues)[0]?.id;
 
-/** As many squares, and as many bars, as the narrow column has room for. */
-const [SQUARES, BARS] = [18, 40];
-const barsOf = (values: readonly (number | null)[]) => {
-  const size = Math.max(1, Math.ceil(values.length / BARS));
-  return Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size).reduce<number>((sum, value) => sum + (value ?? 0), 0));
-};
+/** As many as the narrow column has room for. */
+const SQUARES = 18;
 /** What does not go on: how many wait, and since when. */
 const waitsOf = (queue: Queue) => (queue.held ? { runs: queue.held.runs, oldest: queue.held.oldest } : isStuck(queue) || queue.late ? { runs: queue.waiting, oldest: queue.oldest } : null);
 
@@ -39,7 +36,7 @@ function Row({ queue }: { queue: Queue }) {
   const long = waits ? waits.runs > 0 && say.since(0, waits.oldest) : usual > 0 && say.length(usual);
   const common = { name: <Ident>{id}</Ident>, figure: long && <Read>{long}</Read> };
   if (waits) return <TwoLines {...common} bad={bad} under={said} aside={<Squares of={Array.from({ length: Math.min(waits.runs, SQUARES) }, () => (bad ? "bad" : "held"))} says={said} />} />;
-  return <TwoLines {...common} under={<MiniBars values={barsOf(trend.finished)} height={12} />} aside={finished ? say.times(finished, "run") : lastRun ? say.ago(lastRun) : "Never ran"} />;
+  return <TwoLines {...common} under={<MiniBars values={narrowed(trend.finished)} height={12} />} aside={finished ? say.times(finished, "run") : lastRun ? say.ago(lastRun) : "Never ran"} />;
 }
 
 const VIEWS = ["All", "Blocked", "Active"] as const;

@@ -52,22 +52,16 @@ export async function providerBoard(input: ScopeInput) {
   const scope = scopeOf(input, 60);
   const params = paramsOf(scope);
   const MINE = `${where(scope)} AND ${OUT}`;
-  const [rows, series, before, users, { troubles, held }] = await Promise.all([
+  const [rows, series, before, { troubles, held }] = await Promise.all([
     query<{ host: string; said: string; calls: number; late: number; failed: number; p95: number; first: number }>(`SELECT PeerHost AS host, ${NAMED} AS said, count() AS calls, countIf(Timestamp >= toDateTime64({now:String}, 3)) AS late, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95, ${MS("min(Timestamp)")} AS first FROM spans WHERE ${MINE} GROUP BY host ORDER BY calls DESC LIMIT 500`, { params }),
     query<{ host: string; t: number; calls: number; failed: number }>(`SELECT PeerHost AS host, ${bucketOf("Timestamp")} AS t, count() AS calls, countIf(${EXT_FAILED}) AS failed FROM spans WHERE ${MINE} GROUP BY host, t`, { params }),
     query<{ host: string; calls: number }>(`SELECT PeerHost AS host, count() AS calls FROM spans WHERE Timestamp >= toDateTime64({prevFrom:String}, 3) AND Timestamp < toDateTime64({from:String}, 3) AND Environment = {env:String} AND ${OUT} GROUP BY host`, { params }),
-    query<{ host: string; entry: string }>(
-      `SELECT s.host AS host, topK(1)(l.entry)[1] AS entry FROM (SELECT PeerHost AS host, TraceId FROM spans WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT 100 BY host) AS s
-       INNER JOIN (SELECT TraceId, any(${ENTRY}) AS entry FROM logs WHERE ${where(scope)} AND Kind IN ('request', 'task') AND TraceId IN (SELECT TraceId FROM spans WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT 100 BY PeerHost) GROUP BY TraceId) AS l ON s.TraceId = l.TraceId GROUP BY host`,
-      { params },
-    ),
     inTrouble(input, params, scope.to),
   ]);
   const slots = bucketTimes(scope);
   const lined = linedOn(slots);
   const points = Map.groupBy(series, ({ host }) => host);
   const known = new Map(before.map((row) => [row.host, row.calls]));
-  const uses = new Map(users.map((row) => [row.host, row.entry]));
   const each = perMinuteIn(scope);
   const list = rows.map(({ host, said, calls, late, failed, p95, first }) => {
     const mine = points.get(host) ?? [];
@@ -76,7 +70,6 @@ export async function providerBoard(input: ScopeInput) {
       perMinute: calls / minutesOf(scope), perMinuteNow: late / Math.max(1, Math.min(NOW, scope.to - scope.from) / MINUTE), failed: failed / calls, p95, calls,
       /** Nobody called it before that. */
       since: !known.get(host) && first > scope.from + 2 * scope.bucket * 1000 ? first : null,
-      usedBy: uses.get(host) ?? "",
       trouble: troubles.get(host) ?? null,
       asked: lined(mine, (row) => row.calls * each(row.t), 0), refused: lined(mine, (row) => row.failed * each(row.t), 0),
     };
