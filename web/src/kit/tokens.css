@@ -181,10 +181,10 @@
   --k-row: 40px;
   /* Holds a drawing. */
   --k-row-tall: 52px;
-  /* Close to one another: the steps of a trace, the name of a group. */
+  /* Lines that are read one after the other. On a phone each has two. */
   --k-row-dense: 30px;
-  /* The lines of a log, read one after the other. */
-  --k-row-line: 24px;
+  /* The same with a second line. */
+  --k-row-pair: 48px;
   /* A row of two lines. */
   --k-row-two: 60px;
   --k-row-nav: 30px;
@@ -295,7 +295,7 @@
   [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
-@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-row-line: 32px; --k-edge: 14px; --k-between: 8px; --k-around: 6px; --k-cell: 8px; } }
+@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-edge: 14px; --k-between: 8px; --k-around: 6px; --k-cell: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
   [data-kit] { --k-release: 0ms; --k-appear: 0ms; --k-arrive: 0ms; }
