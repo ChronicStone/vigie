@@ -6,7 +6,7 @@ import { useGo } from "@web/lib/go.tsx";
 import { useScope } from "@web/lib/scope.ts";
 import { Button } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarTools, PageName } from "../shell/bar.tsx";
 import { sayRefused } from "../shell/refused.ts";
 import type { Kept } from "./board.tsx";
 import { Builder } from "./builder.tsx";
@@ -58,9 +58,9 @@ export function Editing({ board: { id, title, board, phone, version, draft: hasD
   return (
     <>
       <PageName tag={draft.changed || isNew ? "Draft" : undefined}>{title}</PageName>
-      <BarTools alone>
+      <BarTools alone last>
         {draft.canUndo && <Button kind="quiet" icon="undo" onClick={draft.undo}>Undo</Button>}
-        <Button onClick={() => void leave()}>Leave</Button>
+        <BarLeave onPress={() => void leave()}>Leave</BarLeave>
         <Button kind="primary" working={saving} onClick={() => void save()}>Save</Button>
       </BarTools>
       {!draft.doc ? <Reading board={kept} phone={phone ?? undefined} /> : narrow ? <PhoneOrder doc={draft.doc} onDo={draft.take} /> : <Builder draft={draft} doc={draft.doc} first={first} around={around} />}

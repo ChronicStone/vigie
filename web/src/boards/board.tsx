@@ -14,7 +14,7 @@ import { Answer, Button, ButtonLink, ChartGroup, Confirm, Empty, MenuItem, type 
 import { useNarrow } from "../kit/media.ts";
 import { OneShade } from "../question/inks.tsx";
 import { ShareButton } from "../sharing/share.tsx";
-import { BarMenu, BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarMenu, BarTools, PageName } from "../shell/bar.tsx";
 import { refused } from "../shell/refused.ts";
 import { CopyToEdit, download } from "./elsewhere.tsx";
 import { FIRST, type Plan, planOf, Reading, ToCome } from "./sheet.tsx";
@@ -116,8 +116,8 @@ function Back({ board: { id, mine, version: now }, version, onLeave }: { board: 
   const back = useAct(useVersionFn);
   const use = () => back.mutate({ id, version }, { onSuccess: onLeave, onError: refused });
   return (
-    <BarTools alone>
-      <Button onClick={onLeave}>Leave</Button>
+    <BarTools alone last>
+      <BarLeave onPress={onLeave}>Leave</BarLeave>
       {mine && version !== now && <Button kind="primary" working={back.isPending} onClick={use}>Use this version</Button>}
     </BarTools>
   );

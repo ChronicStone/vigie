@@ -89,8 +89,9 @@
 .did span > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 @media (hover: hover) { .did span > button:hover { color: var(--k-lit); } }
 /* ---- On a phone: what comes first ---- */
-.order { position: relative; flex: none; }
+.order { position: relative; flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
 .order > div { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; box-sizing: border-box; height: 56px; padding-right: var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-ground); transition: transform 170ms var(--k-ease); }
+.order > [data-last] { border-bottom: 0; }
 .order > div[data-held] { z-index: 3; background: var(--k-selected); box-shadow: 0 0 0 1px var(--k-focus); transition: none; }
 .order button { display: grid; flex: none; place-items: center; width: 52px; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--k-muted); touch-action: none; cursor: grab; }
 .order button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
