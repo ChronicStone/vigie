@@ -195,7 +195,7 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
   const { name, tag, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only, copies, here, drawn } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
-  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then the name of the environment, whose square stays. On a phone a chosen period is then its clock, and what the page can spare goes too, for its name. */
+  /** A long period or many buttons take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the tabs of a page to a line of their own, then a chosen period is its days, then the name of the environment goes, whose square stays. On a phone a chosen period is its clock, and what the page can spare goes too, for its name. */
   const fold = useCallback(() => {
     const row = bar.current;
     if (!row) return;
@@ -210,15 +210,17 @@ export function TopBar({ services: all, isFirstDay, setTools, onMenu }: { servic
     const over = is("folds", small || isOver());
     setFolds?.(over);
     setShort?.(is("short", small || isOver()));
-    const isPhone = is("bare", row.clientWidth <= PHONE || isOver()) && row.clientWidth <= PHONE;
+    const isPhone = row.clientWidth <= PHONE;
+    is("bare", isPhone);
     is("terse", false);
     is("tight", false);
     const title = [...row.querySelectorAll("h1")].find((one) => getComputedStyle(one).position !== "absolute");
     // By their boxes: a letter that lacks half a pixel is cut too, and a whole number does not say it.
     const isNameless = () => title !== undefined && title.clientWidth < NAME && (title.firstElementChild ?? title).getBoundingClientRect().width > title.getBoundingClientRect().width;
-    // The way back is a word on a phone, and a word has no end to give.
+    // The way back is a word, and a word has no end to give: it would run under what follows it.
     const way = row.querySelector(":scope > nav");
-    is("terse", isPhone && (isOver() || isNameless() || (way !== null && way.scrollWidth > way.clientWidth)));
+    const isCramped = () => isOver() || isNameless() || (way !== null && way.scrollWidth > way.clientWidth);
+    if (is("terse", isCramped()) && !isPhone) is("bare", isCramped());
     is("tight", isPhone && isNameless());
   }, [setFolds, setShort]);
   useLayoutEffect(() => {

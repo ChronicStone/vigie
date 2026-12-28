@@ -30,6 +30,9 @@
 /* The row says them. Twice as strong as what gives an item of a menu its place. */
 @media (min-width: 601px) {
   .usual.usual, .clock { display: none; }
+  /* No room for its hours: its days. */
+  [data-terse] .whole { display: none; }
+  [data-terse] .whole + .usual { display: inline; }
 }
 @media (max-width: 600px) {
   .option { padding: 0 8px; }
