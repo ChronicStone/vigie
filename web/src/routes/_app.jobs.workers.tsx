@@ -6,7 +6,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { z } from "@web/lib/search.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { typed } from "@web/lib/words.ts";
-import { WorkerQueues, WorkerRail } from "../jobs/worker.tsx";
+import { WorkerQueues, WorkerRail, WorkersToday } from "../jobs/worker.tsx";
 import { Workers } from "../jobs/workers.tsx";
 import { Answer, Bar, Field, Split, Unmatched } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
@@ -37,13 +37,13 @@ function WorkersPage() {
           slots={board?.slots ?? null}
           selected={slim ? undefined : one?.name}
           onSelect={(name) => { set({ w: name }); setOpen(true); }}
-          empty={q ? <Unmatched text={q} onClear={() => step({ q: undefined })} /> : <Nothing one="worker" part="run" kind="worker" calm="No worker has signed in yet" />}
+          empty={<Unmatched text={q || undefined} onClear={() => step({ q: undefined })} />}
         >
           <Bar><Field label="Find a worker" hideLabel icon="search" type="search" placeholder="Find a worker" shortcut="/" value={text} onValueChange={(next: string) => type(next)} /></Bar>
         </Workers>
-        {!none && <WorkerQueues key={one?.name} name={one?.name} now={now} />}
+        {!none && <><WorkerQueues key={one?.name} name={one?.name} now={now} /><WorkersToday to={now} /></>}
       </Split>
     );
   };
-  return <Answer of={asked} waiting={page()}>{page}</Answer>;
+  return <Answer of={asked} waiting={page()}>{(board) => (board.workers.length ? page(board) : <Nothing one="worker" part="run" kind="worker" calm="No worker has signed in yet" waiting={page()} />)}</Answer>;
 }

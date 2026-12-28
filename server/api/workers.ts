@@ -69,6 +69,26 @@ export async function workerBoard(input: ScopeInput) {
   return { from, to, slots: slots(), workers: workers.toSorted((a, b) => Number(b.silent) - Number(a.silent) || Number(a.stopped) - Number(b.stopped) || a.name.localeCompare(b.name, "en", { numeric: true })) };
 }
 
+/** A name that comes this long after another has gone took its place: a deploy starts a new one for each. */
+const TAKES_OVER = 30 * MINUTE;
+/** Who was there since midnight, on one lane for each place, and the releases that came meanwhile. Two marks less than a minute apart are one release that reached them all. */
+export async function workerDay({ env, to, day }: { env: string; to: number; day: number }) {
+  const scope = scopeOf({ env, from: day, to });
+  const rows = await query<{ worker: string; release: string; since: number; until: number }>("SELECT LogAttributes['workerId'] AS worker, ServiceVersion AS release, toUnixTimestamp64Milli(toDateTime64(min(Timestamp), 3)) AS since, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS until FROM logs WHERE Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND worker != '' GROUP BY worker, release ORDER BY since", { params: scopeParams(scope) });
+  const lanes: { name: string; release: string; from: number; to: number }[][] = [];
+  for (const { worker, release, since, until } of rows) {
+    const one = { name: worker, release, from: since, to: until };
+    const lane = lanes.find((held) => held.at(-1)!.name === worker) ?? lanes.find((held) => since >= held.at(-1)!.to - MINUTE && since - held.at(-1)!.to < TAKES_OVER);
+    if (lane) lane.push(one); else lanes.push([one]);
+  }
+  const first = new Map<string, number>();
+  for (const { release, since } of rows) if (release) first.set(release, Math.min(first.get(release) ?? Infinity, since));
+  // The one that was there at midnight came before.
+  const releases = [...first].map(([name, at]) => ({ name, at })).filter(({ at }) => at - day > 10 * MINUTE).toSorted((a, b) => a.at - b.at);
+  return { from: day, to, lanes, releases, workers: new Set(rows.map(({ worker }) => worker)).size };
+}
+export type WorkerDay = Awaited<ReturnType<typeof workerDay>>;
+
 const LANES = 120;
 /** The lines of one worker. A line the app writes itself has the name of its process. */
 const SAID = "(LogAttributes['workerId'] = {worker:String} OR (InstanceId = {instance:String} AND LogAttributes['workerId'] IN ('', {instance:String})))";

@@ -91,7 +91,7 @@ function Rest({ plan, schedule, file, now = 0 }: { plan: Plan; schedule?: Schedu
   return (
     <>
       {plan.runs && (
-        <Block fills kind="run" title="Last runs" actions={file && file.usual > 0 && <span>usually <b className={css.usual}><Amount>{say.length(file.usual)}</Amount></b></span>}>
+        <Block fills kind="run" title="Last runs" actions={file && file.usual > 0 && <span>usually <b className={css.lit}><Amount>{say.length(file.usual)}</Amount></b></span>}>
           {file && schedule ? <RunBars runs={barsOf(schedule, file)} format={say.length} from={say.at(first, "full", now)} to={schedule.state === "late" ? "Now" : say.at(schedule.last, "full", now)} /> : <RunBars waiting />}
         </Block>
       )}
