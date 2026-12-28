@@ -26,7 +26,11 @@ for (const [page, html] of pages) {
   for (const [, href] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) look(page, href)
   for (const [, src] of html.matchAll(/<(?:img|source|script|link)\s[^>]*?(?:src|href)="(\/[^"]+)"/g)) if (!existsSync(join(out, decodeURI(src.split('?')[0]))) && !pages.has(src.replace(/\/$/, '') || '/')) broken.push(`${page}  ${src}  (no such file)`)
 }
-for (const { source, destination } of redirects) if (!pages.has(destination.split('#')[0])) broken.push(`vercel.json  ${source} leads to ${destination}`)
+for (const { source, destination } of redirects) {
+  const [path, anchor] = destination.split('#')
+  if (!pages.has(path)) broken.push(`vercel.json  ${source} leads to ${destination}`)
+  else if (anchor && !ids.get(path).has(anchor)) broken.push(`vercel.json  ${source} leads to ${destination}  (no such heading)`)
+}
 
 // What people read on GitHub, on npm and in Vigie itself. Not there when only this folder is built.
 const SITE = /(?:https:\/\/vigie\.chronicstone\.dev|\$\{homepage\})(\/[\w/.#-]*[\w/])/g

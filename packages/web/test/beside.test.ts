@@ -35,7 +35,7 @@ test("one that registers later is not refused, and has what was asked of ours be
   trace.getTracer("shop").startSpan("own").end();
   expect(sent.getFinishedSpans().map(({ name }) => name)).toEqual(["after", "own"]);
   expect(told).toEqual(["before", "own", "still ours"]);
-  expect(said.mock.calls.map(([text]) => String(text))).toEqual([expect.stringContaining("/docs/install/beside")]);
+  expect(said.mock.calls.map(([text]) => String(text))).toEqual([expect.stringContaining("/docs/start/beside")]);
   // And when theirs was there first, ours does not start.
   expect(followSpans({ request: () => undefined, stage: () => undefined })).toBe(false);
   said.mockRestore();

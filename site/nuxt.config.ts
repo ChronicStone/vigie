@@ -30,7 +30,7 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'static',
     // "/" is the landing, written by modules/landing.ts.
-    prerender: { routes: ['/docs/install/local'], ignore: [/^\/$/], crawlLinks: true, failOnError: true },
+    prerender: { routes: ['/docs/start/quickstart'], ignore: [/^\/$/], crawlLinks: true, failOnError: true },
   },
   compatibilityDate: '2026-12-25',
 })

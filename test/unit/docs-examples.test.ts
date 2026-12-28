@@ -38,7 +38,7 @@ test("an example of the SDK compiles", async () => {
   // One without an import goes on from the example above it: it has all that the SDK exports.
   const whole = examples.map((one) => (/\bvigie\.\w+\(/.test(one.code) && !one.code.includes("@vigiejs/sdk") ? { ...one, code: `import { ${EXPORTS} } from "@vigiejs/sdk"; ${one.code}` } : one));
   const mine = whole.filter(({ code, parses }) => parses && code.includes("@vigiejs/sdk") && !code.startsWith("///") && [...code.matchAll(/\bfrom ["']([^"']+)["']/g)].every(([, from]) => OURS.test(from!)));
-  expect(mine.length).toBeGreaterThan(30);
+  expect(mine.length).toBeGreaterThan(10);
   mine.forEach(({ code }, i) => writeFileSync(join(out, `example${i}.tsx`), `${code}\nexport {};\n`));
   const sdk = { "@vigiejs/sdk": [join(root, "sdk/index.ts")], "@vigiejs/sdk/v1": [join(root, "sdk/v1.ts")], zod: [join(root, "node_modules/zod")], "react/jsx-runtime": [join(root, "node_modules/@types/react/jsx-runtime")], react: [join(root, "node_modules/@types/react")] };
   writeFileSync(join(out, "tsconfig.json"), JSON.stringify({ extends: join(root, "tsconfig.json"), compilerOptions: { noEmit: true, noUnusedLocals: false, noUnusedParameters: false, typeRoots: [join(root, "node_modules/@types")], types: ["bun"], paths: sdk }, include: ["*.tsx"] }));

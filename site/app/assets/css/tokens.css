@@ -21,6 +21,8 @@
   --hover: light-dark(#00000008, #ffffff08);
   --here: light-dark(#00000012, #ffffff12);
   --track: light-dark(#0000000f, #ffffff12);
+  --filled: light-dark(#f7f7f7, #161616);
+  --bad-soft: light-dark(#fdeff0, #241719);
   --well: light-dark(#fff, #050505);
   --blue: light-dark(#0a72ef, #4a9eff);
   --blue-2: light-dark(#7fb2f0, #3f76b5);

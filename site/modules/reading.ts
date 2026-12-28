@@ -6,6 +6,17 @@ import { imported, inks } from '../kit'
 type Node = string | [tag: string, props: Record<string, unknown>, ...inside: Node[]]
 type Block = { code: string; language?: string; highlights?: number[] }
 
+const textOf = (node: Node): string => (typeof node === 'string' ? node : node.slice(2).map((each) => textOf(each as Node)).join(''))
+const childrenOf = (node: Node, tag: string) => (typeof node === 'string' ? [] : (node.slice(2) as Node[]).filter((each): each is Exclude<Node, string> => typeof each !== 'string' && each[0] === tag))
+/** On a phone each row is a small list, so a cell says which column it is from. A table of names with their default is drawn as fields: the default under the name, what it does beside them. */
+function labelled(table: Exclude<Node, string>) {
+  const [head] = childrenOf(table, 'thead'), [body] = childrenOf(table, 'tbody')
+  if (!head || !body) return
+  const names = childrenOf(childrenOf(head, 'tr')[0]!, 'th').map(textOf)
+  if (names.length === 3 && names[1] === 'Default') table[1].class = 'fields'
+  for (const row of childrenOf(body, 'tr')) for (const [i, cell] of childrenOf(row, 'td').entries()) if (i && names.length > 2) cell[1]['data-label'] = names[i]
+}
+
 export default defineNuxtModule({
   meta: { name: 'reading' },
   async setup(_, nuxt) {
@@ -14,6 +25,7 @@ export default defineNuxtModule({
     const read = async (node: Node): Promise<void> => {
       if (typeof node === 'string') return
       const [tag, props, ...inside] = node
+      if (tag === 'table') labelled(node)
       if (tag !== 'pre') return void (await Promise.all(inside.map(read)))
       const { code, language = 'text', highlights = [] } = props as Block
       const lines = await readCode(code.replace(/\n$/, ''), language)

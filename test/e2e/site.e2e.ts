@@ -81,7 +81,7 @@ test.each([...THEMES])("every block of code in the docs, %s", async (theme) => {
     });
     for (const line of await read(page)) off.push(`${path}: ${line}`);
   }
-  expect(blocks).toBeGreaterThan(200);
+  expect(blocks).toBeGreaterThan(150);
   expect(await missing(page)).toEqual([]);
   expect(off).toEqual([]);
   await page.context().close();

@@ -164,7 +164,7 @@ function Backup({ data }: { data?: Server }) {
 }
 function BackupDialog({ data: { backup: { last, folder }, mode }, onClose }: { data: Server; onClose: () => void }) {
   return (
-    <ReadDialog title="Backup" onClose={onClose} actions={<><ButtonLink render={<a href="https://vigie.chronicstone.dev/docs/run/backups" target="_blank" rel="noreferrer" />}>Each day</ButtonLink><Button kind="primary" onClick={onClose}>Done</Button></>}>
+    <ReadDialog title="Backup" onClose={onClose} actions={<><ButtonLink render={<a href="https://vigie.chronicstone.dev/docs/self-host/backups" target="_blank" rel="noreferrer" />}>Each day</ButtonLink><Button kind="primary" onClick={onClose}>Done</Button></>}>
       <Facts rows={[["Last one", last === null ? "None yet" : moment(last)], ["Kept in", <span key="folder" className={form.mono}>{folder}</span>]]} />
       <Give label="Make one">{COMMAND[mode]}</Give>
     </ReadDialog>

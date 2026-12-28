@@ -67,7 +67,7 @@
     "url": "git+https://github.com/ChronicStone/vigie.git",
     "directory": "packages/sdk"
   },
-  "homepage": "https://vigie.chronicstone.dev/docs/name/start",
+  "homepage": "https://vigie.chronicstone.dev/docs/guides/code",
   "publishConfig": {
     "access": "public"
   },

@@ -111,7 +111,7 @@ export async function configure(command: Configure) {
     },
   })
 
-  if (beside && !hadOtel && !process.env.VIGIE_INIT) command.logger.info('OpenTelemetry follows this app already, and stays as it is. To have its requests in Vigie too: https://vigie.chronicstone.dev/docs/install/beside')
+  if (beside && !hadOtel && !process.env.VIGIE_INIT) command.logger.info('OpenTelemetry follows this app already, and stays as it is. To have its requests in Vigie too: https://vigie.chronicstone.dev/docs/start/beside')
   if (hadOtel) {
     command.logger.info('config/otel.ts already existed, so it was left alone. To send traces to Vigie, add this destination:')
     command.logger.log("  destinations: { vigie: destinations.otlp({ endpoint: env.get('VIGIE_URL') + '/otlp', headers: { authorization: 'Bearer ' + env.get('VIGIE_KEY') } }) }")

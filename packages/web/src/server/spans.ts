@@ -167,7 +167,7 @@ export function followSpans(reading: Reading) {
       fields: () => ["traceparent"],
     },
   });
-  giveWay(() => console.warn("vigie: something else follows the requests of this app, and Vigie leaves them to it. The pages, their errors and their visits still arrive. To see the requests in both: https://vigie.chronicstone.dev/docs/install/beside"));
+  giveWay(() => console.warn("vigie: something else follows the requests of this app, and Vigie leaves them to it. The pages, their errors and their visits still arrive. To see the requests in both: https://vigie.chronicstone.dev/docs/start/beside"));
   // What it calls goes on with the trace. Next times its calls and leaves the header to others, and SvelteKit does neither.
   type Asked = { request: { method: string; headers: unknown; origin: unknown; path: string; addHeader(name: string, value: string): void }; response?: { statusCode: number }; error?: unknown };
   const calls = new WeakMap<object, Span>();

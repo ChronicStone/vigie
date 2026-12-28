@@ -27,4 +27,4 @@ Then `VIGIE_URL` and `VIGIE_BROWSER_KEY` where you build, `VIGIE_KEY` where your
 
 You get page views by route, vitals with the element responsible, errors, calls in one trace with the click before them and the server behind them, clicks that do nothing, files that are gone after a deploy, and what the server did to make each page. What people type or choose, the values in an address, bodies and cookies are never sent, and nothing is stored in the browser.
 
-Everything else, from consent to what each framework says itself: [Connect a frontend](https://vigie.chronicstone.dev/docs/install/frontend).
+Everything else, from consent to what each framework says itself: [Connect a frontend](https://vigie.chronicstone.dev/docs/start/frontend).
