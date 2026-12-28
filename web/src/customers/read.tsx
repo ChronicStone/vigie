@@ -49,7 +49,7 @@ const call = columnsOf<Call>();
 const CALLS: Columns<Call> = [
   call.accessor("at", { header: "At", enableSorting: false, cell: (cell) => say.at(cell.getValue(), "full").replace(",", ""), meta: { width: "124px", waits: "word" } }),
   call.accessor("route", { header: "Call", enableSorting: false, cell: ({ row: { original: { route, times } } }) => { const name = <Ident as={asOf("service")}>{route}</Ident>; return times > 1 ? <span className={css.pair}>{name}<span>{`×${say.count(times)}`}</span></span> : name; }, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  call.accessor("status", { header: "Answer", enableSorting: false, cell: (cell) => (cell.getValue() < 400 ? String(cell.getValue()) : <Read as="status">{String(cell.getValue())}</Read>), meta: { width: "66px", align: "end" } }),
+  call.accessor("status", { header: "Answer", enableSorting: false, cell: (cell) => <Read as="status">{String(cell.getValue())}</Read>, meta: { width: "66px", align: "end" } }),
   call.accessor("took", { header: "Took", enableSorting: false, cell: (cell) => say.length(cell.getValue()), meta: { width: "84px", align: "end", phone: false } }),
 ];
 const NAMES = { writes: "Writes", reads: "Reads", refused: "Refused" } as const satisfies Record<Which, string>;
