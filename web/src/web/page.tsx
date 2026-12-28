@@ -126,8 +126,8 @@ export function SeenOn({ page, about, waiting }: { page: OnePage | undefined; ab
 const isBadIn = (page: OnePage | undefined, about: About, one: Visitor) => page?.fault === about && (about === "errors" ? one.failed / one.n > page.failed : isVital(about) && (one[about] ?? 0) > (page[about] ?? 0));
 
 /** What is kept of them for the next wait. */
-export type PartToCome = { kind: Kind; title: string; bad?: boolean; waits: number };
-export const toCome = (parts: readonly Part[]): PartToCome[] => parts.map(({ kind, title, bad, rows }) => ({ kind, title, bad, waits: rows.length }));
+export type PartToCome = { kind: Kind; title: string; bad?: undefined; waits: number };
+export const toCome = (parts: readonly Part[]): PartToCome[] => parts.map(({ kind, title, rows }) => ({ kind, title, waits: rows.length }));
 export const PartBlocks = ({ parts }: { parts: readonly (Part | PartToCome)[] }) => parts.map((part) => (
   <Block key={part.title} kind={part.kind} tone={part.bad ? "bad" : undefined} title={part.title} actions={part.bad && !("waits" in part) && part.rows.length > 1 ? <span><Amount bad>{count(part.rows.length)}</Amount></span> : undefined}>
     {"waits" in part ? <Lines label={part.title} waiting={part.waits} /> : (
