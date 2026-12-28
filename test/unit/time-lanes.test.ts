@@ -17,9 +17,15 @@ test("one lane for each thing it waited for, the longest first, and one for the 
   expect(all.lanes.flatMap(({ bars }) => bars).filter(({ longest }) => longest)).toHaveLength(1);
 });
 
+test("one name for many calls only when all of them did the same", () => {
+  const mail = select(26, 10, { statement: "insert into mail (id) values ($1)" });
+  const names = (...of: LaneSpan[]) => lanes(root(100), ...of).lanes.find(({ name }) => name === "Postgres")!.bars.map(({ name }) => name);
+  expect([names(select(10, 20), select(20, 20)), names(select(10, 20), mail)]).toEqual([["price"], [""]]);
+});
+
 test("calls that ran together are one bar, and their time counts once", () => {
   const { lanes: [s, own] } = lanes(root(100), s3(10, 50, "GetObject"), s3(20, 60, "GetObject"), s3(30, 10, "GetObject"));
-  expect([s!.took, s!.times, s!.bars.map(({ at, took, times, name }) => [at, took, times, name])]).toEqual([70, 3, [[10, 70, 3, ""]]]);
+  expect([s!.took, s!.times, s!.bars.map(({ at, took, times, name }) => [at, took, times, name])]).toEqual([70, 3, [[10, 70, 3, "GetObject"]]]);
   expect(own!.took).toBe(30);
 });
 

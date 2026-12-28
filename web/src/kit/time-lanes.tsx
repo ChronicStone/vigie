@@ -12,7 +12,7 @@ import { useOneStop } from "./stop.ts";
 import css from "./time-lanes.module.css";
 import { withUnit } from "./unit.tsx";
 
-/** One call, or `times` that ran together or too close to be told apart: they have no name of their own. */
+/** One call, or `times` that ran together or too close to be told apart: they have a name when it is the same for all. */
 type Bar = { step: string; at: number; took: number; /** On the clock, without the pauses that are too short to be seen. */ spent: number; name: string; times: number; bad: boolean; longest: boolean };
 type Lane = { id: string; kind: "code" | "database" | "provider" | "model" | "cache" | "queue"; name: string; /** How often it was asked. None for the code itself. */ times: number; /** On the clock. */ took: number; bad: boolean; bars: readonly Bar[] };
 type Known = { /** Whose times these are, for who cannot see them: "Slowest request". */ label: string };
@@ -113,7 +113,7 @@ function OneLane({ lane: { kind, name, times, took, bars }, whole, format, many,
         {under && isRead && <u ref={setSpot} key={under.step} className={css.spot} style={{ left: left(under), width: `${(under.took / whole) * 100}%` }} />}
       </span>
       <b className={css.took}>{withUnit(format(took))}</b>
-      {parts && spot && under && isRead && <parts.Tooltip over={spot}>{[under.name || (under.times > 1 && kind !== "code" ? many(under.times, kind) : name), format(under.spent), `at ${format(under.at)}`].join("  ")}</parts.Tooltip>}
+      {parts && spot && under && isRead && <parts.Tooltip over={spot}>{[under.name || name, under.times > 1 && kind !== "code" && many(under.times, kind), format(under.spent), `at ${format(under.at)}`].filter(Boolean).join("  ")}</parts.Tooltip>}
     </Go>
   );
 }

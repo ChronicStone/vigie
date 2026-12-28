@@ -3,7 +3,7 @@ import { failed, kindOf, type StepKind, type StepSpan } from "./trace-steps.ts";
 
 /** Turns the spans of one call into what it waited for: a lane for each thing, however often it was asked, and one for the code between. */
 export type LaneSpan = Pick<StepSpan, "id" | "parent" | "name" | "kind" | "service" | "start" | "duration" | "status" | "attrs" | "statement" | "peer" | "httpStatus">;
-/** One call, or those that ran together or too close to be told apart: `times` of them, and then it has no name. */
+/** One call, or those that ran together or too close to be told apart: `times` of them. They have a name when all of them did the same. */
 export type LaneBar = { step: string; at: number; /** How long the bar is. */ took: number; /** How long they took on the clock: less, when they have pauses too short to be seen. */ spent: number; name: string; times: number; bad: boolean; /** The longest call of them all. */ longest: boolean };
 /** `took` is time on the clock: what ran together counts once. */
 export type TimeLane = { id: string; kind: StepKind; name: string; times: number; took: number; bad: boolean; bars: LaneBar[] };
@@ -20,7 +20,7 @@ const THIN = 1 / 100;
 type Called = { step: string; at: number; took: number; name: string; bad: boolean };
 const pathOf = (url: string) => { try { return new URL(url).pathname.replace(/\/$/, ""); } catch { return ""; } };
 function calledOf(span: LaneSpan, kind: StepKind) {
-  if (kind === "database" && span.statement) { const { verb, table } = doesOf(span.statement); return `${verb} ${table}`.trim(); }
+  if (kind === "database" && span.statement) { const { verb, table } = doesOf(span.statement); return table || verb; }
   if (kind === "cache") return cacheCallOf(span.attrs["redis.command"] || span.statement || span.name);
   if (kind === "provider") return span.attrs["provider.operation"] || pathOf(span.attrs["url.full"] ?? "") || span.name;
   return span.name;
@@ -97,7 +97,7 @@ function barsOf(calls: readonly Called[], lasted: number, longest?: Called) {
       last.spent += Math.max(0, at + took - Math.max(at, last.at + last.took));
       last.took = Math.max(last.took, at + took - last.at);
       last.times++;
-      last.name = "";
+      if (last.name !== name) last.name = "";
       last.bad ||= bad;
     } else bars.push({ step, at, took, spent: took, name, times: 1, bad, longest: false });
   }
