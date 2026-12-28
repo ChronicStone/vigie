@@ -1,6 +1,7 @@
 import type { AskJson } from "../../sdk/json/index.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { expanded } from "../api/made-metrics.ts";
+import { without } from "../lib/asked.ts";
 import { halvesOf, otherOf } from "../lib/two.ts";
 import { duration, looking, nameOf, stepOf } from "../api/explore.ts";
 import { runWidget } from "../api/dashboards.ts";
@@ -145,7 +146,7 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
     const whole = all?.state === "measured" && all.data.shape === "one" ? all.data.value : 0;
     const rows = groups.data.groups.map(({ by: labels, value }): ListRow => {
       const name = nameOf(Object.values(labels));
-      return { id: name, label: name || "Not said", value, bad: isBadPart(fields, Object.values(labels)) && Boolean(value), ...(whole > 0 && value !== null && { share: value / whole }) };
+      return { id: name, label: name || without(told.by!), value, bad: isBadPart(fields, Object.values(labels)) && Boolean(value), ...(whole > 0 && value !== null && { share: value / whole }) };
     });
     return { ...told, drawing: rows.length ? { is: "list", rows, more: groups.data.more } : { is: "nothing", because: "nothing matched" } };
   }
@@ -167,7 +168,7 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
     const name = nameOf(Object.values(labels));
     // What adds up keeps its last step, said to be incomplete. A time or a share would only seem to fall.
     const values = adds ? line.map(({ value }) => value) : overOf(line);
-    return { id: name || "all", label: fields.length ? name || "Not said" : "", values, bad: failing ? hasRisen(values, counted ? 3 : 0.5) : isBadPart(fields, Object.values(labels)) && values.some(Boolean), ...(levels.has(name) && { whole: levels.get(name) ?? null }) };
+    return { id: name || "all", label: fields.length ? name || without(told.by!) : "", values, bad: failing ? hasRisen(values, counted ? 3 : 0.5) : isBadPart(fields, Object.values(labels)) && values.some(Boolean), ...(levels.has(name) && { whole: levels.get(name) ?? null }) };
   });
   const start = drawn.data.series[0]!.points[0]!.at;
   const lines = fields.join() === "release" ? newestFirst(input.env, found, { start, step: drawn.data.step }) : found;

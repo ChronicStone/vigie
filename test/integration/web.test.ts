@@ -205,7 +205,7 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("Web", () => {
     expect(await visits({ campaign: "Letter of December", device: "computer" })).toBe(1);
     expect(await ask((await shown({ show: "visits.failing", only: { from: "google.com" } })).ask)).toBe(50);
     const split = await shown({ by: "country" });
-    expect([split.title, split.lines.map(({ label }) => label).toSorted(), split.problem]).toEqual(["Visits", ["BE", "FR", "Not said"], null]);
+    expect([split.title, split.lines.map(({ label }) => label).toSorted(), split.problem]).toEqual(["Visits", ["BE", "FR", "No country"], null]);
     // A page is one of several of a visit: it narrows, and does not split.
     expect((await shown({ by: "page" })).split).toBeNull();
   }, 20_000);

@@ -16,7 +16,7 @@ import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { told } from "./alerts.ts";
 import { expanded, isMade, madeMetric, madeMetrics } from "./made-metrics.ts";
-import { type About, aboutAsked } from "../lib/asked.ts";
+import { type About, aboutAsked, without } from "../lib/asked.ts";
 import { halvesOf, narrowed, otherOf } from "../lib/two.ts";
 import { aboutFailures, isBadPart } from "../answers/failing.ts";
 import { asBefore, inKeys } from "../boards/names.ts";
@@ -220,7 +220,7 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
     const open = points.findIndex((point) => point.open);
     const was = before?.get(name) ?? (earlier && adds && before ? values.map(() => 0) : undefined);
     const shape = shapeOf(values, { start, step, closed: open < 0 ? values.length : open, before: earlier ? (was ?? values.map(() => null)) : undefined, ...(ask.measure === "count" && !otherOf(ask) && per && { enough: (average, ms) => (average / PER[per]) * ms >= FEW }) });
-    return { id: name || "all", label: split ? name || "Not said" : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
+    return { id: name || "all", label: split ? name || without(split.label) : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
   });
   const lines = split?.id === "release" ? newestFirst(input.env, found, { start, step }) : found;
   const reference = split ? (whole?.state === "measured" && whole.data.shape === "time" ? read(whole.data.series[0]?.points ?? []) : null) : (before?.get("") ?? null);

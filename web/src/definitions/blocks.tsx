@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { BlockJson, Data, FieldsJson, PanelJson } from "../../../sdk/json/index.ts";
 import { flowBlockFn, pressButtonFn } from "@web/fns/definitions.ts";
 import { errorText, useAct, useScoped } from "@web/lib/api.ts";
+import { without } from "../../../server/lib/asked.ts";
 import { fms, num } from "@web/lib/format.ts";
 import { clock } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
@@ -232,7 +233,7 @@ function kindOf(panel: PanelJson | undefined): Kind | undefined {
   return "by" in panel.ask ? ABOUT[panel.ask.by?.[0]?.toLowerCase() ?? ""] : "chart";
 }
 
-const labelOf = (by: Readonly<Record<string, string | null>>, fields: Told["fields"]) => Object.entries(by).map(([name, value]) => (value === null ? "Not said" : written(value, fields[name]))).join(" · ");
+const labelOf = (by: Readonly<Record<string, string | null>>, fields: Told["fields"]) => Object.entries(by).map(([name, value]) => (value === null ? without(spoken(name)) : written(value, fields[name]))).join(" · ");
 
 export function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, "means" | "fields">; title: string; as?: PanelJson["as"] }) {
   const { from, to, custom } = useScope();
