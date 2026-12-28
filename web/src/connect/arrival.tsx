@@ -1,6 +1,6 @@
 import type { FirstEvent, Part } from "@server/api/connect.ts";
 import type { arrivalsFn } from "../fns/connect.ts";
-import { Block, ButtonLink, type Columns, columnsOf, Ident, type Kind, Measure, Named, Pairs, Read, State, StepArea, Table, Tag } from "../kit/index.ts";
+import { Block, ButtonLink, Chart, ChartGroup, type Columns, columnsOf, Ident, Measure, Pairs, Read, State, Table, Tag } from "../kit/index.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import * as say from "../lib/say.ts";
 import { envLabel } from "../lib/scope.ts";
@@ -10,55 +10,51 @@ import css from "./connect.module.css";
 type Arrivals = Awaited<ReturnType<typeof arrivalsFn>>;
 type Refusal = Arrivals["refusals"][number];
 
-/** The kinds of what an app sends, and what to add to have each. */
-const PARTS: readonly { part: Part; name: string; missing: string }[] = [
-  { part: "visits", name: "Visits", missing: "Open a page of your site" },
-  { part: "requests", name: "Requests", missing: "Call one of its routes" },
-  { part: "database", name: "Database", missing: "Send its traces" },
-  { part: "logs", name: "Logs", missing: "Write a line in the log" },
-  { part: "jobs", name: "Jobs", missing: "Run a job" },
-  { part: "releases", name: "Releases", missing: "Send service.version" },
-  { part: "customers", name: "Customers", missing: "Send user.id" },
+/** The kinds of what an app sends, what to do to have each, and what its first one is. */
+const PARTS: readonly { part: Part; name: string; missing: string; first?: FirstEvent["kind"] }[] = [
+  { part: "visits", name: "Visits", missing: "Open a page", first: "page" },
+  { part: "requests", name: "Requests", missing: "Call a route", first: "request" },
+  { part: "database", name: "Database", missing: "Run a query", first: "database" },
+  { part: "logs", name: "Logs", missing: "Write a line", first: "log" },
+  { part: "jobs", name: "Jobs", missing: "Run a job", first: "job" },
+  { part: "releases", name: "Releases", missing: "service.version" },
+  { part: "customers", name: "Customers", missing: "user.id" },
 ];
-const KIND: Record<FirstEvent["kind"], Kind> = { page: "browser", request: "service", job: "queue", database: "database", span: "steps", log: "logs" };
-const TALL = 84;
+const [STEP, STEPS] = [15_000, 40];
 
-const event = columnsOf<FirstEvent & { id: string }>();
-const FIRST: Columns<FirstEvent & { id: string }> = [
-  event.accessor("at", { header: "At", cell: ({ getValue }) => <span className={css.quiet}>{say.clock(getValue(), "second")}</span>, meta: { width: "104px" } }),
-  event.accessor("name", { header: "What", cell: ({ row: { original } }) => <Named kind={KIND[original.kind]}>{original.name}</Named>, meta: { width: "minmax(0, 1fr)" } }),
-  event.accessor("took", { header: "Took", cell: ({ row: { original } }) => (original.kind === "log" ? "" : say.length(original.took)), meta: { width: "88px", align: "end" } }),
-];
-const part = columnsOf<(typeof PARTS)[number] & { here: boolean }>();
-const ARRIVES: Columns<(typeof PARTS)[number] & { here: boolean }> = [
-  part.accessor("name", { header: "What", cell: ({ row: { original } }) => <State tone={original.here ? "good" : "quiet"}>{original.name}</State>, meta: { width: "minmax(0, 1fr)" } }),
-  part.accessor("missing", { header: "To have it", cell: ({ row: { original } }) => <span className={css.quiet}>{original.here ? "" : <Read>{original.missing}</Read>}</span>, meta: { width: "minmax(0, 1.4fr)", align: "end" } }),
+type Arrives = (typeof PARTS)[number] & { isHere: boolean; seen?: FirstEvent };
+const part = columnsOf<Arrives>();
+const ARRIVES: Columns<Arrives> = [
+  part.accessor("name", { header: "What", cell: ({ row: { original } }) => <State tone={original.isHere ? "good" : "open"}><span className={css.name}>{original.name}</span></State>, meta: { width: "minmax(104px, 1fr)" } }),
+  part.accessor("missing", { header: "To have it", cell: ({ row: { original: { isHere, missing, seen } } }) => <span className={css.quiet}>{seen ? <Read>{seen.name}</Read> : !isHere && <Read>{missing}</Read>}</span>, meta: { width: "minmax(0, 2fr)", align: "end" } }),
 ];
 
 const WHY: Record<Refusal["why"], string> = { none: "The app sent no key", unknown: "No key like this here", revoked: "Revoked", ended: "Ended", other: "This key does not send" };
 
 /** What reached Vigie since the page was opened. It asks by itself, nobody presses a button. */
-export function Arrival({ name, data, after }: { name: string; data: Arrivals | undefined; /** When its key was made: what was refused before is over. */ after: number }) {
+export function Arrival({ name, data, now, after }: { name: string; data: Arrivals | undefined; now: number; /** When its key was made: what was refused before is over. */ after: number }) {
   const go = useGo();
   const came = data?.came;
-  const parts = <Block kind="boards" title="Arrives" meta={`${came?.parts.length ?? 0} of ${PARTS.length}`}><Table label="What arrives" columns={ARRIVES} rows={PARTS.map((one) => ({ ...one, here: came?.parts.includes(one.part) ?? false }))} rowId={({ part: id }) => id} fit bare empty="" /></Block>;
+  const rows = PARTS.map((one): Arrives => { const isHere = came?.parts.includes(one.part) ?? false; return { ...one, isHere, seen: isHere ? came?.seen.find(({ kind }) => kind === one.first) : undefined }; });
+  const parts = <Block kind="boards" title="Arrives" meta={`${came?.parts.length ?? 0} of ${PARTS.length}`}><Table label="What arrives" columns={ARRIVES} rows={rows} rowId={({ part: id }) => id} onOpen={(id) => { const trace = rows.find((one) => one.part === id)?.seen?.trace; if (trace) go(toOf({ is: "trace", id: trace }).to, { env: came?.environment }); }} fit bare empty="" /></Block>;
+  const start = now - STEPS * STEP;
+  // It listens: the light runs to Now, where the first event will be drawn.
+  const drawn = <ChartGroup period={[start, now]} now={now}>{came ? <Chart title="Events" kind="bars" quiet series={[{ id: "events", label: "Events", tone: 1, told: true, values: came.values }]} start={start} step={STEP} /> : <Chart waiting title="Events" kind="bars" quiet />}</ChartGroup>;
   if (came) return (
     <>
-      <Block kind="service" title={came.service} meta={`${envLabel(came.environment)}, connected ${say.clock(came.first)}`} actions={<ButtonLink kind="primary" render={<Go to={came.parts.includes("visits") ? "/web" : toOf({ is: "service", name: came.service }).to} search={{ env: came.environment }} />}>Open</ButtonLink>}>
-        <Measure value={say.count(came.events, "short")} label={came.events === 1 ? "event" : "events"} aside={`last ${say.clock(came.last, "second")}`} />
-        <StepArea values={came.values} height={TALL} />
+      <Block kind="service" first fills title={came.service} meta={`${envLabel(came.environment)}, since ${say.clock(came.first)}`} actions={<ButtonLink kind="primary" render={<Go to={came.parts.includes("visits") ? "/web" : toOf({ is: "service", name: came.service }).to} search={{ env: came.environment }} />}>Open</ButtonLink>}>
+        <Measure main value={say.count(came.events, "short")} label={came.events === 1 ? "event" : "events"} aside={`last ${say.clock(came.last, "second")}`} />
+        {drawn}
       </Block>
-      <Block kind="clock" title="First events"><Table label="First events" columns={FIRST} rows={came.seen.map((one, index) => ({ ...one, id: String(index) }))} rowId={({ id }) => id} onOpen={(id) => { const { trace } = came.seen[Number(id)]!; if (trace) go(toOf({ is: "trace", id: trace }).to, { env: came.environment }); }} fit bare empty="" /></Block>
       {parts}
     </>
   );
   const refusal = data?.refusals.find(({ last }) => last > after);
-  // It listens: the line is where the first event will be drawn.
-  const nothing = <><Measure value={data && "0"} label="events" /><StepArea waiting height={TALL} /></>;
-  if (!refusal) return <><Block kind="service" title={name || "Your app"} meta="listening">{nothing}</Block>{parts}</>;
+  const nothing = <><Measure main value={data && "0"} label="events" />{drawn}</>;
+  if (!refusal) return <><Block kind="service" fills title={name || "Your app"} meta="listening">{nothing}</Block>{parts}</>;
   return (
     <>
-      <Block kind="service" tone="bad" title={refusal.name ?? (name || "Your app")} tag={<Tag>{refusal.why === "none" ? "No key" : "Key refused"}{refusal.times > 1 && `, ${say.often(refusal.times)}`}</Tag>}>{nothing}</Block>
+      <Block kind="service" tone="bad" first fills title={refusal.name ?? (name || "Your app")} tag={<Tag>{refusal.why === "none" ? "No key" : "Key refused"}{refusal.times > 1 && `, ${say.often(refusal.times)}`}</Tag>}>{nothing}</Block>
       <Block kind="key" title="Received">
         <Pairs rows={[
           refusal.key !== "" && ["Key", <Ident key="key">{refusal.key}</Ident>],

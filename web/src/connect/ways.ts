@@ -5,7 +5,7 @@ import type { Build, Way } from "./choices.ts";
 
 /** Where this Vigie takes telemetry, and the key that was made for the app, if one was. */
 export interface Where { local: boolean; url: string; otlp: string; environment: string; name: string; secret: string | null }
-export interface Step { kind: Kind; title: string; lang: Lang | "text"; text: string; meta?: string; /** It differs with what builds the site. */ builds?: true }
+export interface Step { kind: Kind; title: string; lang: Lang | "text"; text: string; /** What is read of it, in short lines, when what is copied is for an agent. */ shown?: string; meta?: string; /** It differs with what builds the site. */ builds?: true }
 
 /** What a line of its own says about a request or a job. Without one, Vigie reads what the spans know. */
 const REQUEST = ["method", "path", "route.pattern", "status"];
@@ -33,13 +33,38 @@ const LINES: Record<Build, { file: string; text: string }> = {
   next: { file: "next.config.ts", text: "import { withVigie } from '@vigiejs/web/next'\n\nexport default withVigie({ /* your config */ })" },
 };
 
-/** What to do in the app, one block each, in order. Every command is one the packages have. */
+/** What an agent is told, for the person who gives it: the same steps, one line each. */
+const shortly = (where: Where) => [
+  `Connect this app to Vigie, at ${where.url}`,
+  "",
+  "# A website",
+  "npm install @vigiejs/web",
+  "Vite     vigie() from '@vigiejs/web/vite', last in the plugins of vite.config",
+  "Nuxt     '@vigiejs/web/nuxt' in the modules of nuxt.config",
+  "Next.js  withVigie(config) from '@vigiejs/web/next' in next.config",
+  "",
+  "# Its server",
+  `NestJS     npx @vigiejs/nestjs init${answers(where)}`,
+  `AdonisJS   node ace add @vigiejs/adonis${answers(where)}`,
+  `Any other  npx @vigiejs/cli init${answers(where)}`,
+  "",
+  "# What helps most",
+  "user.id and workspace.accountId on each request",
+  "service.version from the commit of the build",
+  "task.kind on each try of a job, named as in the code",
+  "",
+  "# Then",
+  "Start the app, open a page, call a route, run a job",
+  "Look for each of them in Vigie",
+].join("\n");
+
+/** What to do in the app, one part each, in order. Every command is one the packages have. */
 export function stepsOf(way: Way, where: Where, build: Build = "vite"): Step[] {
   switch (way) {
     case "agent":
       return [
         {
-          kind: "agent", title: "Give this to your agent", lang: "brief",
+          kind: "agent", title: "Give this to your agent", lang: "brief", shown: shortly({ ...where, secret: null }),
           text: [
             `Connect this app to Vigie, at ${where.url}.`,
             "",
@@ -68,10 +93,12 @@ export function stepsOf(way: Way, where: Where, build: Build = "vite"): Step[] {
             `Job: ${JOB.join(", ")}`,
             `Both: ${BOTH.join(", ")}`,
             "",
-            "Then start the app, call a route that works and one that fails, and look for both in Vigie.",
+            "What helps most: user.id and workspace.accountId on each request, for its customers, and service.version from the commit of the build, for its releases.",
+            "",
+            "Then start the app, open a page, call a route that works and one that fails, run a job, and look for each of them in Vigie.",
           ].join("\n"),
         },
-        { kind: "run", title: "Let it read Vigie too", lang: "bash", text: `claude mcp add --transport http vigie ${where.url}/mcp` },
+        { kind: "run", title: "It reads Vigie too", lang: "bash", text: `claude mcp add --transport http vigie ${where.url}/mcp` },
       ];
     case "web":
       return [
