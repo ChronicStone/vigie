@@ -3,12 +3,12 @@ import { useLocation } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useLayouts } from "@web/lib/definitions.ts";
 import { menuOf, type MenuLink, type MenuPart } from "../definitions/menu.ts";
-import { Avatar, Hidden, Hole, Icon, Kbd, Menu, MenuChoice, MenuItem, MenuLine, PixelIcon, usePlan } from "../kit/index.ts";
+import { Avatar, Hidden, Hole, Icon, Kbd, Menu, MenuChoice, MenuItem, MenuLine, PixelCaret, PixelIcon, usePlan } from "../kit/index.ts";
 import * as say from "@web/lib/say.ts";
 import { projectHere, projects } from "@web/lib/project.ts";
-import { environments, envLabel, useScope } from "@web/lib/scope.ts";
+import { useScope } from "@web/lib/scope.ts";
 import type { ShellData } from "./data.ts";
-import { Go, useGo, useStep } from "./go.tsx";
+import { Go, useGo } from "./go.tsx";
 import { Mark } from "./mark.tsx";
 import { type Place, PLACES, SETTINGS, whereIs, YOU } from "./places.ts";
 import { sessionQuery } from "./session.ts";
@@ -86,22 +86,25 @@ function OwnLink({ link: { label, to, kind, out }, here, onLeave }: { link: Menu
   return <Go to={to} className={css.place} aria-current={here ? "page" : undefined} title={label} onClick={onLeave}>{inside}</Go>;
 }
 
+/** Whose Vigie this is: the way home. With several projects, the way to the others. The environment is on the bar, before the name of the page. */
 function Project({ onLeave }: { onLeave?: () => void }) {
   const session = useQuery(sessionQuery);
-  const scope = useScope();
-  const step = useStep();
+  const { env } = useScope();
   const go = useGo();
   // As the server says them now: a project renamed in Settings has its new name here too.
   const several = session.data?.projects ?? projects();
   const project = several.find(({ id }) => id === projectHere()?.id);
   const name = project?.name ?? "Vigie";
+  const said = <><Mark /><span className={css.words}>{name}</span></>;
+  if (several.length < 2) return <Go to="/" className={css.project} aria-label={`${name}, home`} onClick={onLeave}>{said}</Go>;
+  const open = (id: string) => {
+    onLeave?.();
+    const next = several.find((one) => one.id === id)!;
+    if (next !== project) go("/", { project: next.slug, env: next.environments.some(({ key }) => key === env) ? env : undefined, svc: undefined });
+  };
   return (
-    <Menu trigger={<button type="button" className={css.project} aria-label={`${name} ${envLabel(scope.env)}, change the environment`}><Mark /><span className={`${css.words} ${css.names}`}><span>{name}</span>{" "}<small>{envLabel(scope.env)}</small></span><span className={css.end}><Icon name="updown" /></span></button>}>
-      {several.length > 1
-        ? several.map((one) => <MenuChoice key={one.id} label={one.name} options={one.environments.map(({ key, label }) => ({ value: key, label }))} value={one === project ? scope.env : null} onChange={(env) => { if (one === project) step({ env }); else go("/", { project: one.slug, env, svc: undefined }); onLeave?.(); }} />)
-        : <MenuChoice label="Environment" options={environments().map(({ key, label }) => ({ value: key, label }))} value={scope.env} onChange={(env) => { step({ env }); onLeave?.(); }} />}
-      <MenuLine />
-      <MenuItem onSelect={() => { go("/services/connect"); onLeave?.(); }}>Connect an app</MenuItem>
+    <Menu trigger={<button type="button" className={css.project} aria-label={`${name}, change the project`}>{said}<span className={css.end}><PixelCaret /></span></button>}>
+      <MenuChoice label="Projects" hideLabel options={several.map((one) => ({ value: one.id, label: one.name }))} value={project?.id ?? null} onChange={open} />
     </Menu>
   );
 }
@@ -119,6 +122,7 @@ function Person({ name, signsOut, onLeave }: { /** Undefined until the server ha
     <Menu side="top" trigger={<button type="button" className={css.person}><Hidden>{name ? `${name}, settings and theme` : "Settings and theme"}</Hidden><Avatar name={name ?? ""} /><span className={css.words} aria-hidden="true">{name ?? <Hole w={88} />}</span><span className={css.end}><Icon name="settings" /></span></button>}>
       <MenuItem onSelect={open(YOU.to)}>Account</MenuItem>
       <MenuItem onSelect={open(SETTINGS.to)}>Settings</MenuItem>
+      <MenuItem onSelect={open("/services/connect")}>Connect an app</MenuItem>
       <MenuItem onSelect={open("/settings/agents", { connect: true })}>Connect an agent</MenuItem>
       <MenuItem onSelect={() => window.dispatchEvent(new Event("vigie:keys"))}>Keyboard</MenuItem>
       <MenuLine />
