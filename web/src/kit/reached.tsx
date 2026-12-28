@@ -61,8 +61,10 @@ function Days({ values }: { values: readonly number[] }) {
   );
 }
 
-function Stands({ held, drop }: Pick<ReachedStep, "held" | "drop">) {
+function Stands({ held, drop, reached }: Pick<ReachedStep, "held" | "drop" | "reached">) {
   const { waiting = 0, failed = 0, why, since, bad } = held ?? {};
+  // Nobody came: that says nothing of how it is.
+  if (!waiting && !failed && !reached && !drop) return <span className={css.stands} data-calm=""><span>–</span></span>;
   if (!waiting && !failed) return <span className={css.stands} data-bad={drop || undefined} data-calm=""><i data-square="" /><span>{drop ? "Fewer than usual" : "Healthy"}</span></span>;
   const says = [waiting && `${count(waiting)} waiting`, failed && `${count(failed)} failed`].filter(Boolean).join(", ");
   return (
@@ -92,7 +94,7 @@ export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[a
             {half && <span className={css.half}>p50 <b>{withUnit(half.value, half.unit)}</b></span>}
             {passed && <Days values={passed} />}
             {passed && <span className={css.ends}>{i === 0 && ends?.map((day, end) => <span key={end}>{day}</span>)}</span>}
-            <Stands held={held} drop={drop} />
+            <Stands held={held} drop={drop} reached={reached} />
           </>
         );
         const common = { className: css.step, "data-on": picked === id || undefined };

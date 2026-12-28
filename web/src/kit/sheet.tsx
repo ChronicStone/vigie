@@ -47,6 +47,8 @@ export interface BlockProps {
   tabs?: ReactNode;
   /** The page of the thing it names: `<Link to="/queue">`. */
   link?: ReactElement;
+  /** Its name when `title` is not words, or still waits: what is read out, and what did not load. */
+  called?: string;
   /** All of its header is pressed, and goes there: a chevron ends it. It has no button. */
   opens?: boolean;
   /** `<Tag>Blocked 41 min</Tag>` */
@@ -77,10 +79,10 @@ export interface BlockProps {
 }
 
 /** One part of the sheet, of a column or of a rail: a header that names it, then its content, tables and drawings to its edges. */
-export function Block({ span, kind, tone, title, said, tabs, link, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, fills, children }: BlockProps) {
+export function Block({ span, kind, tone, title, said, tabs, link, called, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, fills, children }: BlockProps) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
-  const named = typeof title === "string" ? title : undefined;
+  const named = called ?? (typeof title === "string" ? title : undefined);
   useSameRoom(aside, named, `aside of ${kind}`);
   useSameRoom(ends, named, `actions of ${kind}`);
   // Nothing came for it: its header says so. Its tabs stay, and what is wrong is said under them.
