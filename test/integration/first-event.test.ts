@@ -22,4 +22,9 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("the first event of an environment"
     expect(await Promise.all(["PRD", "STG", "DEV", "NEW"].map((env) => firstEvent(project, env)))).toEqual([NOW - 600_000, NOW - 300_000, NOW - 900_000, null]);
     expect(await firstEvent({ id: "other", dataKey: "other" }, "PRD")).toBeNull();
   });
+
+  test("one that begins after the list was read is known at once", async () => {
+    await insert("spans", lines([{ Timestamp: at(20), TraceId: "c".repeat(32), SpanId: "d".repeat(16), SpanName: "GET /", ServiceName: "web", Environment: "LATE", Duration: 1000 }]));
+    expect(await firstEvent({ id: "default", dataKey: "" }, "LATE")).toBe(NOW - 20_000);
+  });
 });
