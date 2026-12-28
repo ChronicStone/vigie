@@ -1,11 +1,10 @@
-import { ownNames } from "../lib/own-names.ts";
 import { databaseFigures } from "../database-figures.ts";
 import { query } from "../lib/clickhouse.ts";
-import { tableOf } from "../lib/said-calls.ts";
+import { engineName, tableOf } from "../lib/said-calls.ts";
 import { minuteWhere, previousMinutes } from "./backend.ts";
-import { bucketOf, bucketTimes, dt, HttpError, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
+import { bucketOf, bucketTimes, dt, HttpError, MS, type Scope, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 import { type Place } from "./parts.ts";
-import { changeOf, codeAt, FEWEST, heardWhole, lateOf, linedOn, MANY_QUERIES, minutesOf, momentsFor, MS, type RouteFault, type Side } from "./routes.ts";
+import { changeOf, codeAt, FEWEST, heardWhole, lateOf, linedOn, MANY_QUERIES, minutesOf, momentsFor, type RouteFault, type Side } from "./routes.ts";
 
 const P95 = "quantilesTDigestMerge(0.5, 0.95)(Quantiles)[2]";
 const HASH = "toUInt64OrZero({hash:String})";
@@ -39,9 +38,6 @@ const LATE = "Minute >= toDateTime64({late:String}, 3)";
 const paramsOf = (scope: Scope) => ({ ...scopeParams(scope), late: dt(lateOf(scope)), latest: dt(Math.max(scope.from, scope.to - LATEST)), prevFrom: dt(scope.from - (scope.to - scope.from)) });
 const LATEST_SPANS = (scope: Scope) => `${where(scope)} AND Timestamp >= toDateTime64({latest:String}, 3) AND DbStatement != ''`;
 
-const ENGINES: Record<string, string> = ownNames({ postgresql: "Postgres", postgres: "Postgres", mysql: "MySQL", mariadb: "MariaDB", sqlite: "SQLite", mssql: "SQL Server", "microsoft.sql_server": "SQL Server", mongodb: "MongoDB", clickhouse: "ClickHouse", cockroachdb: "CockroachDB", redis: "Redis", valkey: "Valkey", memcached: "Memcached", dragonfly: "Dragonfly" });
-export const engineName = (system: string) => ENGINES[system] ?? system;
-
 export async function statementList(input: ScopeInput) {
   const scope = scopeOf(input, 60);
   const params = paramsOf(scope);
@@ -74,7 +70,7 @@ export async function statementList(input: ScopeInput) {
   const lined = linedOn(slots);
   const connections = pool.toSorted((a, b) => a.t - b.t).at(-1);
   return {
-    engine: ENGINES[engine?.name ?? ""] ?? "The database",
+    engine: engine?.name ? engineName(engine.name) : "The database",
     rows: list,
     calls: calls / minutes, each: calls ? total / calls : 0, failed: rows.reduce((sum, row) => sum + row.failed, 0),
     previous: before?.calls && heardWhole(before.first, scope) ? { calls: before.calls / minutes, each: before.each } : null,

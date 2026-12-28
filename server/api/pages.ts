@@ -1,10 +1,10 @@
 import { issueSql } from "../state/grouping.ts";
 import { query } from "../lib/clickhouse.ts";
 import { readable } from "../state/readable.ts";
-import { bucketOf, bucketTimes, HttpError, scopeOf, scopeParams, where, type ScopeInput } from "./http.ts";
+import { bucketOf, bucketTimes, HttpError, MS, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 import { titleOf } from "./issues.ts";
 import { type IssueDb } from "./reliability.ts";
-import { FEWEST, linedOn, momentsFor, MS } from "./routes.ts";
+import { FEWEST, linedOn, momentsFor } from "./routes.ts";
 
 /** What people saw, from the browser part of @vigiejs/web. A figure is what three people in four have or better, as Google counts it. */
 const fact = (name: string) => `toFloat64OrNull(LogAttributes['${name}'])`;
@@ -113,7 +113,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
     ),
     query<{ n: number; data: number | null; render: number | null; stream: number | null; cached: number; loader: string; loaderMs: number | null }>(`SELECT count() AS n, ${half("ssr.loadMs")} AS data, ${half("ssr.renderMs")} AS render, ${half("ssr.streamMs")} AS stream, countIf(LogAttributes['ssr.cache'] = 'hit') / count() AS cached, topKIf(1)(LogAttributes['ssr.slowestLoader'], LogAttributes['ssr.slowestLoader'] != '')[1] AS loader, ${half("ssr.slowestLoaderMs")} AS loaderMs FROM logs WHERE ${where(scope)} AND Kind = 'request' AND Method = 'GET'${MINE} AND (mapContains(LogAttributes, 'ssr.renderMs') OR mapContains(LogAttributes, 'ssr.cache'))`, { params }),
     // One real load: the one in the middle, so that it looks like most.
-    query<{ trace: string }>(`SELECT TraceId AS trace FROM (${views}) WHERE paint IS NOT NULL AND TraceId != '' ORDER BY abs(paint - (SELECT quantile(0.5)(paint) FROM (${views}))) LIMIT 1`, { params }),
+    query<{ trace: string; at: number }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at FROM (${views}) WHERE paint IS NOT NULL AND TraceId != '' ORDER BY abs(paint - (SELECT quantile(0.5)(paint) FROM (${views}))) LIMIT 1`, { params }),
   ]);
 
   const times = bucketTimes(scope);
@@ -137,7 +137,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
     otherIssues: issues.length > MOST_ROWS ? { count: issues.length - MOST_ROWS, n: issues.slice(MOST_ROWS).reduce((sum, { n }) => sum + n, 0) } : null,
     load: load && load.n > 0 && load.largest !== null ? { ...load, largest: load.largest } : null,
     server: server && server.n > 0 ? server : null,
-    trace: example?.trace ?? null,
+    trace: example?.trace ?? null, loadedAt: example?.at ?? null,
   };
 }
 export type OnePage = Awaited<ReturnType<typeof onePage>>;

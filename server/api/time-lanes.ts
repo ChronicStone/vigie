@@ -1,9 +1,8 @@
 import { lanesOf, type LaneSpan, type TimeLanes } from "../answers/time-lanes.ts";
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
-import { MS } from "./routes.ts";
-import { scopeOf, scopeParams, where, type ScopeInput } from "./http.ts";
-import { engineName } from "./statements.ts";
+import { engineName } from "../lib/said-calls.ts";
+import { MS, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 
 /** What says of a call what it is: the rest of its fields stays in the store. */
 const TOLD = ["db.system", "redis.command", "url.full", "provider.operation", "gen_ai.request.model", "gen_ai.response.model", "ai.model.id", "vigie.ai.kind"];
@@ -21,14 +20,25 @@ export async function traceLanes(trace: string): Promise<TimeLanes | null> {
   return lanesOf(spans, NAMES);
 }
 
+/** Those of these traces that are still there: a store keeps some of them only, and not as long as the calls. */
+export async function keptOf(calls: readonly { trace: string }[]) {
+  const traces = calls.map(({ trace }) => trace).filter(Boolean);
+  const kept = traces.length ? await query<{ trace: string }>("SELECT DISTINCT TraceId AS trace FROM spans WHERE TraceId IN {traces:Array(String)}", { params: { traces } }) : [];
+  return new Set(kept.map(({ trace }) => trace));
+}
+/** Among so many calls, the first whose trace is kept is the one that is shown. */
+const AMONG = 50;
+
 /** The slowest call of a route in the period, or with `failed` the last one that failed. null: none of them left a trace. */
 export async function routeCall(input: ScopeInput & { method: string; route: string; failed?: boolean }) {
   const scope = scopeOf(input);
-  const [call] = await query<{ trace: string; at: number; took: number; status: number }>(
+  const calls = await query<{ trace: string; at: number; took: number; status: number }>(
     `SELECT TraceId AS trace, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status FROM logs WHERE ${where(scope)} AND Kind = 'request' AND Method = {method:String} AND Route = {route:String} AND TraceId != ''
-     ORDER BY ${input.failed ? "Status >= 500 DESC, Timestamp DESC" : "DurationMs DESC"} LIMIT 1`,
+     ORDER BY ${input.failed ? "Status >= 500 DESC, Timestamp DESC" : "DurationMs DESC"} LIMIT ${AMONG}`,
     { params: { ...scopeParams(scope), method: input.method, route: input.route } },
   );
+  const kept = await keptOf(calls);
+  const call = calls.find(({ trace }) => kept.has(trace)) ?? calls[0];
   return call ? { ...call, hasFailed: call.status >= 500, lanes: await traceLanes(call.trace) } : null;
 }
 export type RouteCall = NonNullable<Awaited<ReturnType<typeof routeCall>>>;

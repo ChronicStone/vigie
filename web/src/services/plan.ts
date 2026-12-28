@@ -8,7 +8,7 @@ function bare(before: string, after: string) {
   return unit !== undefined && unit === AMOUNT.exec(after)?.[2] ? amount! : before;
 }
 /** What a change was, and what it is: "12 → 40 ms". */
-export const arrow = (before: string, after: string) => `${bare(before, after)} → ${after}`;
+export const arrow = (before: string, after: string) => (before === after ? after : `${bare(before, after)} → ${after}`);
 /** Beside the figure: "393 ms was 369". */
 export const was = (before: string, after: string) => `was ${bare(before, after)}`;
 

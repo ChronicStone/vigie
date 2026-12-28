@@ -11,7 +11,7 @@ import { readable } from "../state/readable.ts";
 import { thinsRoute } from "../state/left-out.ts";
 import { type MadeBy } from "../state/releases.ts";
 import { EXT_FAILED, EXT_METHOD, EXT_OP } from "./backend.ts";
-import { type Actor, dt, HttpError } from "./http.ts";
+import { type Actor, dt, HttpError, MS } from "./http.ts";
 import { titleOf, workOf } from "./issues.ts";
 import { type Marker, markers } from "./markers.ts";
 import { githubSite } from "../lib/github.ts";
@@ -20,7 +20,7 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { projectHere } from "./place.ts";
 import { type Parts, partsOf, type Place, WAITS } from "./parts.ts";
 import { type IssueDb } from "./reliability.ts";
-import { codeAt, FEWEST, linedOn, MANY_QUERIES, MS, type Side, worseThan } from "./routes.ts";
+import { codeAt, FEWEST, linedOn, MANY_QUERIES, type Side, worseThan } from "./routes.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
