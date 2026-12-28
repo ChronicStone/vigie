@@ -3,13 +3,13 @@ import { Children, use, type ReactElement, type ReactNode } from "react";
 import { Icon, type IconName } from "../icon.tsx";
 import { nameIn, Read } from "../ident.tsx";
 import { Kbd } from "../kbd.tsx";
-import { useLayer } from "../kit.tsx";
+import { Hidden, useLayer } from "../kit.tsx";
 import css from "../list.module.css";
 import { MenuEnd } from "../page-head.ts";
 import { spoken } from "../shortcut.ts";
 
 /** What you can do with one thing. The trigger is a Button or an IconButton; the children are MenuItems. */
-export function Menu({ trigger, align = "start", side = "bottom", pressed, children }: { trigger: ReactElement; /** It was pressed before this menu was there. */ pressed?: boolean; align?: "start" | "end"; side?: "top" | "bottom"; children: ReactNode }) {
+export function Menu({ trigger, align = "start", side = "bottom", slim = false, pressed, children }: { trigger: ReactElement; /** As wide as its longest name, for a few short ones. */ slim?: boolean; /** It was pressed before this menu was there. */ pressed?: boolean; align?: "start" | "end"; side?: "top" | "bottom"; children: ReactNode }) {
   const layer = useLayer();
   const end = use(MenuEnd);
   return (
@@ -17,7 +17,7 @@ export function Menu({ trigger, align = "start", side = "bottom", pressed, child
       <Base.Trigger render={trigger} />
       <Base.Portal container={layer}>
         <Base.Positioner className={css.place} align={align} side={side} sideOffset={6} collisionPadding={8}>
-          <Base.Popup className={css.list} data-keys-stay-here="">{children}{end && Children.toArray(children).length > 0 && <MenuLine />}{end}</Base.Popup>
+          <Base.Popup className={css.list} data-slim={slim || undefined} data-keys-stay-here="">{children}{end && Children.toArray(children).length > 0 && <MenuLine />}{end}</Base.Popup>
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>
@@ -36,14 +36,14 @@ export function MenuItem({ icon, shortcut, disabled, onSelect, aside, children }
 }
 
 /** One choice among several. The one that is on carries the tick. */
-export function MenuChoice<Value extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: Value; label: string }[]; value: Value | null; onChange: (value: Value) => void }) {
+export function MenuChoice<Value extends string>({ label, hideLabel = false, options, value, onChange }: { label: string; /** What the choice is of shows by itself. */ hideLabel?: boolean; options: readonly { value: Value; label: string; mark?: ReactNode }[]; value: Value | null; onChange: (value: Value) => void }) {
   return (
     <Base.RadioGroup value={value} onValueChange={(next: Value) => onChange(next)}>
       <Base.Group>
-        <Base.GroupLabel className={css.group}>{label}</Base.GroupLabel>
+        <Base.GroupLabel className={hideLabel ? undefined : css.group}>{hideLabel ? <Hidden>{label}</Hidden> : label}</Base.GroupLabel>
         {options.map((option) => (
           <Base.RadioItem key={option.value} value={option.value} closeOnClick className={css.item}>
-            <span className={css.name}><Read>{option.label}</Read></span>
+            {option.mark}<span className={css.name}><Read>{option.label}</Read></span>
             <Base.RadioItemIndicator className={css.tick}><Icon name="check" size={15} /></Base.RadioItemIndicator>
           </Base.RadioItem>
         ))}

@@ -40,6 +40,10 @@ describe("a key for a page", () => {
     // Nothing but pages: no key of a server lies around that nobody uses.
     const alone = startLink({ from: "192.0.2.1", service: "shop-web", pages: ["shop-web"], server: false });
     answerLink({ code: alone.code, allow: true }, owner);
+    // Said as the app says it, and heard as Vigie calls it.
+    const named = startLink({ from: "192.0.2.1", service: "shop", pages: [] });
+    expect(answerLink({ code: named.code, allow: true, environment: "production" }, owner)).toMatchObject({ environment: "PRD" });
+    expect(pollLink(named.secret)).toMatchObject({ status: "approved", environment: "PRD" });
     expect(pollLink(alone.secret)).toMatchObject({ status: "approved", key: undefined, pages: { "shop-web": expect.stringMatching(/^vb_/) } });
   });
 

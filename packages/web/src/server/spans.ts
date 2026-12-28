@@ -148,8 +148,10 @@ export function followSpans(reading: Reading) {
     const { traceId, spanId } = (context.getValue(SPAN) as Span | undefined)?.spanContext() ?? {};
     return traceId && `00-${traceId}-${spanId}-01`;
   };
-  all[API] = Object.assign(all[API] ?? {}, {
-    version: "1.9.0",
+  // A new one: from 1.10 on, nobody may write the version of the one that is there.
+  all[API] = Object.assign({ ...all[API] }, {
+    // An `@opentelemetry/api` takes no part in one that is older than itself, and every 1.x asks for what is here.
+    version: "1.99.0",
     trace: { getTracer: () => tracer },
     context: { active, with: run, bind: <Of>(context: Context, target: Of) => (typeof target === "function" ? (((...args: unknown[]) => run(context, target as never, undefined, ...args)) as Of) : target), enable: () => {}, disable: () => {} },
     propagation: {

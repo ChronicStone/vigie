@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { personAccess } from "../../server/access/can.ts";
 import { type ProjectPermission } from "../../server/access/permissions.ts";
-import { addEnvironments, projectsFor } from "../../server/access/projects.ts";
+import { projectsFor } from "../../server/access/projects.ts";
 import { reading } from "../../server/access/reading.ts";
 import { RESPONDER } from "../../server/access/roles.ts";
 import { type Allowance } from "../../server/access/types.ts";
@@ -30,8 +30,7 @@ const SHOP = "default";
 const WAREHOUSE = "warehouse";
 beforeAll(async () => {
   await startAccounts();
-  addProject(WAREHOUSE);
-  addEnvironments(authDb, WAREHOUSE, ["PRD", "EU"]);
+  addProject(WAREHOUSE, ["PRD", "EU"]);
 });
 
 const person = (...allowances: { project: string | null; environments?: string[]; permissions?: readonly ProjectPermission[] }[]): Actor => ({

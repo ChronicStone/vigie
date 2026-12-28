@@ -417,6 +417,14 @@ describe.skipIf(!CH)("requests and jobs of an app that sends only spans", () => 
     expect((await v.forVigie(() => v.traceLines({ ...input, q: "route:/orders/:id method:GET" }))).rows).toMatchObject([{ method: "GET", name: "/orders/:id" }]);
     expect(await v.forVigie(() => v.tracePage({ id: "e".repeat(32), env: "PRD" }))).toMatchObject({ name: "GET /orders/:id", route: "/orders/:id" });
   });
+  test("what the app says of its customer is on the request, and what a library writes is not", async () => {
+    v.accept("traces", { resourceSpans: [{ resource: resource("shop"), scopeSpans: [{ spans: [{ traceId: id(1, 32, "s"), spanId: id(1, 16, "s"), name: "GET", kind: 2, startTimeUnixNano: nano(now - 1000), endTimeUnixNano: nano(now - 900), attributes: kv({ "http.request.method": "GET", "url.path": "/tills", "http.response.status_code": 200, "server.port": 3000, customerId: "c_1", plan: "team", "vigie.says": "customerId,plan,region" }) }] }] }] }, origin("PRD"));
+    after(11);
+    await v.flushAll();
+    const [{ fields }] = (await v.forVigie(() => v.query<{ fields: Record<string, string> }>("SELECT LogAttributes AS fields FROM logs"))) as [{ fields: Record<string, string> }];
+    expect(fields).toMatchObject({ method: "GET", customerId: "c_1", plan: "team" });
+    expect(Object.keys(fields)).not.toContainAnyValues(["server.port", "region", "vigie.says"]);
+  });
   test("a request that failed without saying why is an issue, as a line that says 500 is", async () => {
     one("fastify", [{ spanId: "1".repeat(16), kind: 2, name: "POST", attributes: { "http.request.method": "POST", "http.route": "/orders", "url.path": "/orders", "http.response.status_code": 500 } }]);
     after(11);

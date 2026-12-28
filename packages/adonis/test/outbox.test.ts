@@ -8,6 +8,7 @@ import { createMemoryAdapter, createMemoryDeliveryStore, createMemoryInboxStore,
 import { OutboxInstrumentation } from 'adonis-outbox/otel'
 import { createLogger, initLogger, type WideEvent } from 'evlog'
 import { text, vigie } from '@vigiejs/sdk'
+import { connectEvents } from '../src/events.ts'
 import { actsOnTasks, recordOutbox, standsNow, turning, turnsSwitches } from '../src/outbox.ts'
 import { CAN, pressing } from '../src/press.ts'
 import { joined } from '../src/runs.ts'
@@ -452,6 +453,7 @@ test('one that somebody turned since, or that cannot be turned so, stays as it i
 })
 
 test('a run knows the request that recorded it, and what the app said of its customer in the run', async () => {
+  connectEvents({ service: 'shop', environment: 'test' } as never)
   const customer = vigie.context({ customerId: text() })
   let request = ''
   handler = async () => {

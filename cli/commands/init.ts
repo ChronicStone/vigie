@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { type Allowed, askForKey, firstRequest, type Found, logsOf, nameEnv, replacedIn, sayHello, setEnv, vigieGiven, vigieHere } from "../../sdk/setup.ts";
 import { homepage } from "../../package.json";
 import { type App, appsIn, configOf, from, hasServer, type Kind, makesPages, type Manager, managerOf, packageAt } from "../apps.ts";
+import { driversIn } from "../drivers.ts";
 import { inAdonis, inHandOf, inNest, inNext, inNuxt, inScript, inVite } from "../edits.ts";
 import { bad, bold, dim, ok } from "../say.ts";
 import { BESIDE, type Watching, watching } from "../watching.ts";
@@ -67,7 +68,7 @@ const flagsOf = ({ url }: Found, key: string) => [`--url=${url}`, ...(key ? [`--
 
 /** One of the lines that a build reads. */
 function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => string | null, byHand: string): Setup {
-  return (app, { vigie: { mode, url }, key, pages, also }) => {
+  return (app, { vigie: { mode, url }, key, pages, also, beside }) => {
     const { folder } = app;
     install(folder, "@vigiejs/web", ...also);
     const path = configOf(folder, name);
@@ -76,6 +77,7 @@ function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => stri
       ok("next.config.ts made, with withVigie()");
     } else if (path && change(path, edit)) ok(`${byHand.split("\n").at(-1)!.trim()} in ${basename(path)}`);
     else left(`${path ? basename(path) : `${name}.config`} is not written the way I know, so it was left as it is. Add:`, byHand);
+    if (!beside && BUILT[app.made] && driversIn(packageAt(folder)?.dependencies).length) startsWithUs(app, BUILT[app.made]!);
     // A Vigie of this machine is found by itself, and asks for no key.
     if (mode === "local") return;
     // The package of Adonis has written the key of the server already.
@@ -84,6 +86,15 @@ function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => stri
     if (!ofPage) left(`Its pages send nothing yet. Make a key for a page in ${url}/settings/keys, and add it in ${envOf(app)}:`, "VIGIE_BROWSER_KEY=vb_…");
   };
 }
+
+const FIRST = "--import @vigiejs/sdk/register";
+/** Their own part follows pages and routes, and no query. How each starts what it built, with the SDK in it. */
+const BUILT: Record<string, string> = {
+  // Windows has no way to set a variable for one command alone.
+  "Next.js": process.platform === "win32" ? `node ${FIRST} node_modules/next/dist/bin/next start` : `NODE_OPTIONS="${FIRST}" next start`,
+  SvelteKit: `node ${FIRST} build/index.js`,
+  ...Object.fromEntries(["Nuxt", "TanStack Start", "SolidStart"].map((name) => [name, `node ${FIRST} .output/server/index.mjs`])),
+};
 
 const SETUP: Record<Kind, Setup> = {
   /** What `node ace add` does, with all that is needed installed at once: npm takes ten seconds and more each time. */
@@ -114,7 +125,7 @@ const SETUP: Record<Kind, Setup> = {
   },
 };
 /** Ours is loaded first, from the script that starts the app. */
-function startsWithUs({ folder }: App) {
+function startsWithUs({ folder }: App, built?: string) {
   install(folder, "@vigiejs/sdk", "@opentelemetry/auto-instrumentations-node");
   const path = join(folder, "package.json");
   const source = readFileSync(path, "utf8");
@@ -124,8 +135,10 @@ function startsWithUs({ folder }: App) {
   const next = changed.reduce((text, script) => text.replace(`${JSON.stringify(scripts[script])}`, () => JSON.stringify(inScript(scripts[script]!))), source);
   if (next !== source) writeFileSync(path, next);
   const ready = ["start", "dev"].filter((script) => scripts[script] && inScript(scripts[script]).includes("@vigiejs/sdk/register"));
-  if (ready.length) ok(`${ready.map((script) => `"${script}"`).join(" and ")} in package.json ${ready.length > 1 ? "start" : "starts"} it first`);
-  else left("I could not tell how this app starts. Start it with one module more:", "node --import @vigiejs/sdk/register server.js");
+  // Of an app that is built, "dev" is the server of its framework: only "start" is what runs.
+  if (built ? ready.includes("start") : ready.length) ok(`${ready.map((script) => `"${script}"`).join(" and ")} in package.json ${ready.length > 1 ? "start" : "starts"} it first`);
+  else if (built) left("To see its queries too, start what you built with one module more:", built);
+  else left("I could not tell how this app starts. Start it with one module more:", `node ${FIRST} server.js`);
 }
 /** Theirs starts as it did. What to write, and where, is said and not done: the file is of whoever set it up. */
 function sayBeside({ by, file, lines, more, isIn }: Watching) {

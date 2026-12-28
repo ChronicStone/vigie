@@ -1,5 +1,22 @@
 # Changes
 
+## 2.2.0
+
+- **Elysia is followed, on Bun and on Node, from 1.2 on.** Each request has its route, what it asked of the database and what it called. A failure says its error, where Elysia answered 500 without a word. Your app answers as it did. An answer that is always the same, as `.get("/", "ok")`, is given by Bun itself and is not counted.
+- **A full-stack app shows its queries.** Nuxt, Next.js, SvelteKit, TanStack Start and SolidStart start with one module more, `node --import @vigiejs/sdk/register`, and one trace goes from the click to the page, to its API and to the SQL. `vigie init` sets it when the app has a database driver. TanStack Start and SolidStart pack that driver into one file, where nothing could follow it: with the SDK in the app, it now stays beside it.
+- **The requests of a full-stack app keep their name beside the SDK.** With both, a request of Nuxt was `GET` alone, without its route and without its error.
+- **Next.js and SvelteKit are seen with `@opentelemetry/api` 1.10.** That version takes no part in one that says it is older. With it in the app, `@vigiejs/web` saw no request of the server.
+- **Queries and pages of SvelteKit are one trace.** Beside an OpenTelemetry, a page was a second request in a trace of its own, without its route and its loaders.
+- **`vigie init` changes the program that is your app.** Of `node migrate.js && node server.js` it took the first one, and `node build` it left to you.
+- **The API routes of SolidStart have a name.**
+- **In Hono, an error in an app inside another is said once.** It was on the request twice.
+- **`customer.set` is for one request, whatever the framework.** With Express, Fastify, Hono and Elysia it was for the whole process: an event of another request could carry the wrong customer. It is now on that request, and on its events that have `...customer.fields`. A server that was started inside a `run` no longer shares one customer between its requests either. A job has what the `run` around it said, and what it learns is not on the next one.
+- **On a server, a `set` outside of any request, job or trace of yours is left out**, and the console says so. Around a message of a WebSocket or a script, use `customer.run({ … }, work)`. What is true of the whole process, such as its engine, is a function that you give when it starts: `engine.set(() => ({ engine: "v2" }))`. Given inside a request, it is for that request.
+- **SvelteKit says what went wrong.** With `@vigiejs/web` alone, an error of version 3 read "[object Object]".
+- **A full-stack app is one service.** `@vigiejs/sdk/register` reads `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` first, as `@vigiejs/web` does.
+- **The environment is the first word of the bar**, before the name of the page: `Prod / Logs`. It was a line under the name of the project, in a menu as wide as the side of the page. Its square is full where a mistake is felt, half full for the next one, empty for the rest. The name of the project leads home, or to your other projects, and **Connect an app** is in the menu under your name.
+- **A key is made for an environment that exists.** `vigie token --env production` made one for "production", where Vigie says `PRD`: what was sent with it was on no page. It now takes the name that an app sends, the one on the page or the key, and refuses any other.
+
 ## 2.1.0
 
 - **Vigie shows your server.** CPU, memory, load, disks and network of each machine, and what each container uses, are in a dashboard named **Server**. It is there as soon as they arrive: [two files and one command](https://vigie.chronicstone.dev/docs/install/server) start the standard OpenTelemetry Collector, with Docker and Swarm or without.

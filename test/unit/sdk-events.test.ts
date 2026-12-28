@@ -108,7 +108,7 @@ test("a context is known by all that runs in one request, and by no other", asyn
 
 test("what goes with a job into its queue comes back as its cause, and the first one is never lost", () => {
   const customer = vigie.context({ customerId: text() });
-  const first = within({ trace: "t1", user: "ada" }, () => { customer.set({ customerId: "c1" }); return pack(); });
+  const first = within({ trace: "t1", request: "r1", user: "ada" }, () => { customer.set({ customerId: "c1" }); return pack(); });
   const second = within({ ...unpack(first), trace: "t2" }, () => {
     expect(ambient()).toMatchObject({ trace: "t2", cause: "t1", root: "t1", user: "ada" });
     expect(carried()).toEqual({ customerId: "c1" });

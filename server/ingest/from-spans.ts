@@ -156,7 +156,9 @@ function lineOf({ work, route, span, from, end }: Seen, putBack: boolean, inside
     work === "request"
       ? { method: methodOf(a), path, status, "route.pattern": route, operation: `${methodOf(a)} ${route || path}`, outcome: status === "401" || status === "403" ? "denied" : failed || Number(status) >= 400 ? "failed" : "succeeded" }
       : { "task.kind": jobOf(row), "task.id": a["task.id"] ?? messageOf(a), "task.queue": queueOf(a), "task.attempt": a["bullmq.job.attempts.made"] ?? "", operation: jobOf(row), outcome: failed || again ? "failed" : "succeeded", "taskOutcome.type": again ? "RETRY" : failed ? "FAIL" : "DONE", ...(again && { reason: a["celery.retry.reason"] ?? "" }), workerId: row.InstanceId };
-  const all = { ...about, "user.id": a["user.id"] ?? a["enduser.id"] ?? "", "workspace.accountId": a["workspace.accountId"] ?? "", ...(failed ? { "error.message": row.StatusMessage, ...thrown } : {}), durationMs: String(Math.round(row.Duration / 1e4) / 100), "vigie.fingerprint": thrown?.["vigie.fingerprint"] || (a["vigie.fingerprint"] ?? ""), [FROM]: "span" };
+  /** What the app said of its customer, which the SDK names. */
+  const says = Object.fromEntries((a["vigie.says"] ?? "").split(",").flatMap((name) => (a[name] ? [[name, a[name]]] : [])));
+  const all = { ...says, ...about, "user.id": a["user.id"] ?? a["enduser.id"] ?? "", "workspace.accountId": a["workspace.accountId"] ?? "", ...(failed ? { "error.message": row.StatusMessage, ...thrown } : {}), durationMs: String(Math.round(row.Duration / 1e4) / 100), "vigie.fingerprint": thrown?.["vigie.fingerprint"] || (a["vigie.fingerprint"] ?? ""), [FROM]: "span" };
   const LogAttributes = redactMap(Object.fromEntries(Object.entries(all).filter(([, value]) => value)), maskingFor(from!.id));
   const Body = work === "request" ? [LogAttributes.method, LogAttributes.path, status].filter(Boolean).join(" ") : LogAttributes["task.kind"]!;
   const SeverityText = failed ? "error" : "info";

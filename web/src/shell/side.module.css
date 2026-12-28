@@ -5,11 +5,7 @@
 .words { overflow: hidden; text-overflow: ellipsis; }
 .end { display: flex; margin-left: auto; color: var(--k-muted); }
 
-.project { gap: var(--k-beside); width: 100%; height: var(--k-bar); padding: 0 16px 0 20px; border-bottom: 1px solid var(--k-line); background: var(--k-head); font-weight: var(--k-weight-name); }
-/* Side by side, or one under the other when the two are long: no name is cut for the other. */
-.names { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--k-beside); min-width: 0; line-height: var(--k-lead); }
-.names > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.project small { color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+.project { gap: var(--k-beside); width: 100%; height: var(--k-bar); padding: 0 16px 0 20px; border-bottom: 1px solid var(--k-line); background: var(--k-head); font-weight: var(--k-weight-name); text-decoration: none; }
 
 .finding { flex: none; padding: 12px; border-bottom: 1px solid var(--k-line); }
 .find { gap: var(--k-gap); width: 100%; height: var(--k-control); padding: 0 var(--k-in) 0 8px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-muted); }

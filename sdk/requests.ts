@@ -16,8 +16,8 @@ export type Request = {
   lines: (() => void)[];
 };
 
-const SPAN = Symbol.for("OpenTelemetry Context Key SPAN");
-const HTTP = Symbol.for("OpenTelemetry SDK Context Key RPC_METADATA");
+export const SPAN = Symbol.for("OpenTelemetry Context Key SPAN");
+export const HTTP = Symbol.for("OpenTelemetry SDK Context Key RPC_METADATA");
 /** For one request: a stream that never ends must not keep all that went wrong in it. */
 export const MOST = 200;
 

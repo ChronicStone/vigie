@@ -12,6 +12,8 @@ const read = (list: Listed = []): Attributes => Object.fromEntries(list.map(({ k
 export function standIn() {
   const spans: Sent[] = [];
   const lines: Line[] = [];
+  /** What the app says with `@vigiejs/sdk`. */
+  const events: Record<string, unknown>[] = [];
   let logs = "";
   const server = Bun.serve({
     port: 0,
@@ -20,6 +22,7 @@ export function standIn() {
       const raw = new Uint8Array(await request.arrayBuffer());
       const body = request.headers.get("content-encoding") === "gzip" ? new Uint8Array(gunzipSync(raw)) : raw;
       const { pathname } = new URL(request.url);
+      if (pathname === "/v1/events") events.push(...JSON.parse(new TextDecoder().decode(body)));
       if (pathname.endsWith("/v1/logs")) {
         logs += new TextDecoder().decode(body);
         if (request.headers.get("content-type") !== "application/json") for (const { scopeLogs } of decodeProtobuf("logs", body).resourceLogs) for (const { logRecords } of scopeLogs) lines.push(...logRecords);
@@ -42,5 +45,5 @@ export function standIn() {
     for (let i = 0; i < 200 && !find(); i++) await Bun.sleep(25);
     return find();
   }
-  return { url: `http://127.0.0.1:${server.port}`, spans, until, line, read, logs: () => logs, stop: () => server.stop(true) };
+  return { url: `http://127.0.0.1:${server.port}`, spans, events, until, line, read, logs: () => logs, stop: () => server.stop(true) };
 }

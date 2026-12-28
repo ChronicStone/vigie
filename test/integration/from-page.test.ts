@@ -63,7 +63,7 @@ const FACTS: Record<string, { say: (who: Who) => Promise<unknown>; believed: () 
 
 beforeAll(async () => {
   if (!CH) return;
-  await startAccounts();
+  await startAccounts(config.environments);
   await migrate();
   await learnWhoSendsLines(true);
   config.ingest.requireKey = true;

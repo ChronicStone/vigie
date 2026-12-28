@@ -6,6 +6,7 @@ import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { loadEnv, type Plugin, type ResolvedConfig, type Rolldown } from "vite";
+import { driversIn } from "../plugin/drivers.ts";
 import { codeOf, mentions, NAMES, type Program, type Side, takeOver } from "../plugin/hooks.ts";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { svelteRoutes } from "../plugin/routes.ts";
@@ -20,6 +21,7 @@ export type { Options } from "../plugin/settings.ts";
 /** Everything that this makes, for the build. `file/` are the files of this package. */
 const OWN = "\0vigie:";
 const PAGE = "virtual:vigie/page";
+const CHOSEN = "const route = match.route;";
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /**
@@ -29,6 +31,8 @@ const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 export function vigie(options: Options = {}): Plugin {
   return pluginOf(options).plugin;
 }
+/** Nitro makes the server of TanStack Start and of SolidStart, and asks each plugin what it adds. */
+type Nitro = { options: { rootDir: string; dev: boolean; node: boolean; traceDeps?: (string | RegExp)[] } };
 type Own = { settings: Settings; ownMaps: boolean; /** Nuxt keeps the lines of Vite to itself. */ say: (line: string) => void; /** Where the files of the app are, in what is published. */ folder: string };
 /** Nuxt has its own way for the page and for the server. The files of the app are the same. */
 export const withNuxt = (own: Own) => pluginOf({}, own);
@@ -56,9 +60,17 @@ function pluginOf(options: Options, nuxt?: Own) {
   const sideOf = ({ config: { consumer } }: { config: { consumer: string } }): Side => (consumer === "client" ? "page" : "server");
   const file = () => posix.join(nuxt?.folder ?? config.build.assetsDir, pageName);
 
-  const plugin: Plugin = {
+  const plugin: Plugin & { nitro: { name: string; setup(nitro: Nitro): void } } = {
     name: "vigie",
     enforce: "post",
+    nitro: {
+      name: "vigie",
+      // Packed into the file of the app, a database driver has no name left, and the SDK would not know it.
+      setup({ options }) {
+        const { dependencies } = packageOf(options.rootDir);
+        if (options.node && !options.dev && dependencies?.["@vigiejs/sdk"]) (options.traceDeps ??= []).push(...driversIn(dependencies));
+      },
+    },
 
     async config(user, { command, mode }) {
       const root = user.root ?? process.cwd();
@@ -105,7 +117,7 @@ function pluginOf(options: Options, nuxt?: Own) {
     load(id) {
       if (!id.startsWith(OWN)) return null;
       const name = id.slice(OWN.length);
-      if (name === "svelte") return `import "${OWN}server";\n${svelte?.hasApi ? `import "${OWN}file/server/svelte.js";\nexport * from "@opentelemetry/api";` : `export * from "${OWN}file/server/svelte.js";`}`;
+      if (name === "svelte") return `import "${OWN}server";\n${svelte?.hasApi ? `export * from "@opentelemetry/api";\nexport { trace } from "${OWN}file/server/svelte.js";` : `export * from "${OWN}file/server/svelte.js";`}`;
       if (name === "page" && hasHtml) return isBuild() ? `import "${OWN}file/page/${settings.inline ? "bundled" : "strict"}.js";` : "";
       if (name === "page") {
         const [file, start, options] = svelte ? ["named", "startNamed", { ...told(), routes: svelte.routes }] : ["start", "start", forPage()];
@@ -128,6 +140,8 @@ function pluginOf(options: Options, nuxt?: Own) {
       const words = saidIn(code, id);
       if (nuxt && side === "server") return words ? { code: code + words, map: null } : null;
       if (side === "server" && svelte?.follows && id.includes("@sveltejs/kit/") && code.includes("import('@opentelemetry/api')")) return { code: code.replace("import('@opentelemetry/api')", `import("${OWN}svelte")`), map: null };
+      // SolidStart chooses the route of its API in a file of its own, and tells nobody.
+      if (side === "server" && id.includes("@solidjs/start/") && code.includes(CHOSEN)) return { code: code.replace(CHOSEN, `${CHOSEN} globalThis[Symbol.for("vigie.solid")]?.(route);`), map: null };
       const isEntry = side === "page" && !nuxt && isBuild() && this.getModuleInfo(id)?.isEntry;
       const taken = mentions(side).test(code)
         ? takeOver(code, this.parse(code) as Program, side, (from) => {

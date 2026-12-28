@@ -1,6 +1,7 @@
 import { type AsyncLocalStorage } from "node:async_hooks";
 import { cleaned, cleanedStack, pageAt, shapeOf, words } from "../known.ts";
 import { builtin } from "./runtime.ts";
+import { isOurs } from "./place.ts";
 import { type Fields, sender } from "./send.ts";
 
 /** One answer that is being made: its trace, its stages, and what went wrong in it. Told once, when its last byte left. */
@@ -19,10 +20,14 @@ export type Answering = {
   /** A page was rendered in it, or found already made. */
   isPage?: boolean;
   isFile?: boolean;
+  /** The app made it now, also when nobody saw it render. */
+  isMade?: boolean;
   /** Who tells it: the one who sees its last byte. */
   taken?: boolean;
   /** OpenTelemetry has a request for it already, so this is only what the page adds. */
   followed?: boolean;
+  /** That one, until it was given what is known here. */
+  other?: Other;
   told?: boolean;
   /** What each stage took, for its own event. */
   facts: Fields;
@@ -62,17 +67,43 @@ export const when = (at: number) => performance.timeOrigin + at;
 export const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 export const round = (ms: number) => Math.round(ms * 10) / 10;
 
-type Api = { context?: { active(): { getValue(key: symbol): { spanContext(): { traceId: string; spanId: string } } | undefined } }; trace?: unknown };
+type Other = { spanContext(): { traceId: string; spanId: string }; kind?: number; attributes?: Fields; updateName(name: string): void; setAttribute(name: string, value: string): void; recordException(error: Error): void };
+type Api = { context?: { active(): { getValue(key: symbol): Other | undefined } }; trace?: unknown };
 const opentelemetry = () => (globalThis as Record<symbol, Api | undefined>)[Symbol.for("opentelemetry.js.api.1")];
 /** The app runs an OpenTelemetry of its own. It follows the calls, and nothing is said twice. */
 export const isFollowed = () => Boolean(opentelemetry()?.trace);
 
-const active = () => opentelemetry()?.context?.active().getValue(Symbol.for("OpenTelemetry Context Key SPAN"))?.spanContext();
+const active = () => opentelemetry()?.context?.active().getValue(Symbol.for("OpenTelemetry Context Key SPAN"));
 
 /** Its OpenTelemetry has a span for this request, which begins after Node says it does. Then this is a part of that one. */
 export function join(one: Answering) {
-  const span = one.followed ? undefined : active();
-  if (span) Object.assign(one, { trace: span.traceId, parent: span.spanId, followed: true });
+  const other = one.followed ? undefined : active();
+  if (!other) return;
+  const { traceId, spanId } = other.spanContext();
+  Object.assign(one, { trace: traceId, parent: spanId, followed: true, other });
+}
+
+/** The span of a server, for OpenTelemetry. */
+const SERVER = 1;
+/**
+ * Who follows the requests of Node knows no route of a framework that it has not heard of. Said while its span is open.
+ * True when that one now says all there is to say of a request that is no page.
+ */
+export function nameOther(one: Answering, status: number) {
+  const { other, method } = one;
+  one.other = undefined;
+  // One of the app is for its own Vigie, or for another: it stays as the app made it.
+  if (other?.kind !== SERVER || !isOurs()) return false;
+  const said = other.attributes?.["http.route"];
+  if (typeof said === "string") one.route ??= said;
+  const { route } = placeOf(one);
+  if (route && !said) {
+    other.updateName(`${method} ${route}`);
+    other.setAttribute("http.route", route);
+  }
+  // Of a page, it is said with the page. One that the app caught, and answered well after, is no failure of the request.
+  if (one.error && !one.isPage && status > 499) other.recordException(one.error);
+  return !one.isPage;
 }
 
 export function begin(method: string, address: string, traceparent?: string | null, start = now()): Answering {
@@ -125,9 +156,11 @@ const isAnswer = (thrown: unknown) => thrown instanceof Response || Boolean(thro
 /** Of a server that is one file while someone writes the app: how to read a stack as its own files. */
 let read = (stack: string) => stack;
 export const readStacks = (by: typeof read) => void (read = by);
+/** SvelteKit gives an error as an object with the same words. */
+const isLikeError = (thrown: unknown): thrown is Error => typeof (thrown as Error | null)?.message === "string" && typeof (thrown as Error).name === "string";
 /** What was thrown, without what was in its addresses. */
 export const errorOf = (thrown: unknown) => {
-  const { name, message, stack } = thrown instanceof Error ? thrown : { name: "Error", message: String(thrown), stack: undefined };
+  const { name, message, stack } = isLikeError(thrown) ? thrown : { name: "Error", message: String(thrown), stack: undefined };
   return { name, message: cleaned(message).slice(0, 500), stack: stack && cleanedStack(read(stack), message).slice(0, 8_000) };
 };
 export function failed(one: Answering, thrown: unknown, extra: Fields = {}) {
@@ -142,11 +175,8 @@ export function rootOf(one: Answering): Answering {
   return under && under !== Object.prototype ? rootOf(under) : one;
 }
 
-export function tell(one: Answering, status: number) {
-  if (one.told) return;
-  one.told = true;
-  const to = now();
-  const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
+/** What a request is called: its route, and what it is without one. */
+function placeOf(one: Answering) {
   let { route } = one;
   try {
     route = (route ?? one.find?.())?.replace(/(?<=.)\/$/, "") || undefined;
@@ -154,8 +184,16 @@ export function tell(one: Answering, status: number) {
   // What a route is called is written in the app, also when it is the name of a file.
   for (const part of route?.split("/") ?? []) if (/^[\w-]+$/.test(part)) words.add(part);
   const page = route && pageAt(route, one.path);
-  const path = page === route ? shapeOf(one.path) : page;
-  route = page;
+  return { route: page, path: page === route ? shapeOf(one.path) : page };
+}
+
+export function tell(one: Answering, status: number) {
+  if (one.told) return;
+  one.told = true;
+  if (nameOther(one, status)) return;
+  const to = now();
+  const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
+  const { route, path } = placeOf(one);
   const slowest = loaders.toSorted((a, b) => b.ms - a.ms)[0];
   const isBroken = Boolean(error) || status > 499;
   const name = `${method} ${route ?? path}`;

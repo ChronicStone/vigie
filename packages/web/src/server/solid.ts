@@ -16,6 +16,12 @@ export const reference =
     return real(id, run);
   };
 
+/** A route of its API, as its file is called: a folder in brackets is of no address. A page says its own once it is rendered. */
+(globalThis as Record<symbol, unknown>)[Symbol.for("vigie.solid")] = ({ path }: { path: string }) => {
+  const one = inside();
+  if (one) rootOf(one).find = () => path.replace(/\([^)/]+\)/g, "").replace(/\/+/g, "/");
+};
+
 /** SolidStart says nothing of what it does. What it renders is asked for the route it chose. */
 export const handler =
   (real: (render: (event: Event) => unknown, ...rest: unknown[]) => App) =>

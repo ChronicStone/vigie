@@ -91,3 +91,46 @@ test("a span says how long it took and what it threw, and outside everything an 
   expect(how).toEqual({ level: "error", durationMs: expect.any(Number) });
   expect(alone).toEqual({ operation: "bank.answered", "vigie.is": "event", order: "o_1" });
 });
+
+/** What each of your events said of the customer, then what each event of a run or a request ended with. */
+const customers = (...logs: ReturnType<typeof logOf>[]) => {
+  for (const log of logs) closed(log);
+  return { events: sent.map(([one]) => [one.order, one.customerId]), logs: logs.map((log) => log.getContext().customerId) };
+};
+const jobOf = (kind: string, id: string) => logOf({ task: { kind, id, attempt: 1 } });
+const shop = () => {
+  const customer = vigie.context({ customerId: text().optional() });
+  return { customer, till: vigie.events("till", { paid: event({ order: text(), ...customer.fields }) }) };
+};
+
+test("a job has the customer of the `run` around it, and what it learns is not on the next", () => {
+  const { customer, till } = shop();
+  const [one, two] = [jobOf("send", "1"), jobOf("send", "2")];
+  customer.run({ customerId: "c1" }, () => {
+    storage.run(one, () => { till.paid.emit({ order: "1" }); customer.set({ customerId: "learned" }); till.paid.emit({ order: "1 after" }); });
+    storage.run(two, () => { opened(two, undefined); till.paid.emit({ order: "2" }); });
+    till.paid.emit({ order: "around" });
+  });
+  expect(customers(one, two)).toEqual({ events: [["1", "c1"], ["1 after", "learned"], ["2", "c1"], ["around", "c1"]], logs: ["learned", "c1"] });
+});
+
+test("a job that takes another name on its way keeps its customer", () => {
+  const { customer, till } = shop();
+  const job = jobOf("SendInvoice", "1");
+  storage.run(job, () => customer.run({ customerId: "c1" }, () => {
+    till.paid.emit({ order: "before" });
+    job.set({ task: { kind: "emails.send" } });
+    till.paid.emit({ order: "in it" });
+  }));
+  expect(customers(job).events).toEqual([["before", "c1"], ["in it", "c1"]]);
+});
+
+test("work left behind by a request has the customer of the `run` around it, and a request nothing of what its server was opened in", () => {
+  const { customer, till } = shop();
+  const [request, left] = [logOf({ requestId: "r1" }), logOf({ requestId: "r2", _parentRequestId: "r1" })];
+  customer.run({ customerId: "who opened" }, () => storage.run(request, () => {
+    till.paid.emit({ order: "asked" });
+    customer.run({ customerId: "c1" }, () => storage.run(left, () => till.paid.emit({ order: "left" })));
+  }));
+  expect(customers(request, left)).toEqual({ events: [["asked", undefined], ["left", "c1"]], logs: [undefined, "c1"] });
+});

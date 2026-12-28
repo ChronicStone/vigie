@@ -1,6 +1,7 @@
 /** The servers that OpenTelemetry does not follow by itself: the one of Bun, and the routes of Fastify. All of it stops once something else follows the app. */
 import { subscribe } from "node:diagnostics_channel";
 import { isOurs } from "./place.ts";
+import { HTTP } from "./requests.ts";
 
 type Span = {
   spanContext(): { traceId: string; spanId: string };
@@ -15,7 +16,7 @@ export type Api = {
   propagation: { extract(context: object, headers: Headers, getter: object): object };
   trace: {
     getTracer(name: string): { startSpan(name: string, options: object, context: object): Span };
-    setSpan(context: object, span: Span): object;
+    setSpan(context: object, span: Span): { setValue(key: symbol, value: unknown): object };
     getActiveSpan(): Span | undefined;
   };
 };
@@ -59,7 +60,8 @@ export function followBun(api: Api) {
         span.end();
         throw error;
       };
-      return context.with(trace.setSpan(from, span), () => {
+      // As the one of Node.js does: a request that is not sampled is a request too.
+      return context.with(trace.setSpan(from, span).setValue(HTTP, { type: "http", span }), () => {
         try {
           const answer = handler.call(this, request, server);
           return answer instanceof Promise ? answer.then(answered, failed) : answered(answer);
