@@ -22,11 +22,11 @@ const CALLS = { asked: "latest", failed: "failed", p95: "slow" } as const;
 const LISTED: Record<Shown, string> = { asked: "Latest calls", failed: "Failed calls", p95: "Slowest calls" };
 const DRAWN: Record<Shown, string> = { asked: "Calls a minute", failed: "Failed", p95: "Time of a call" };
 
-/** What stands on the page of a provider, for the next time it waits. `last` and `release`: the names of their lines. `place`: the lines of code of the call. */
-type Plan = { figures: FigureToCome[]; tag: boolean; host: boolean; isFailing: boolean; held: boolean; last: string[]; release: string[]; place: number | null };
+/** What stands on the page of a provider, for the next time it waits. `last` and `release`: the names of their lines. `place`: how many lines of code are shown of the call. */
+type Plan = { figures: FigureToCome[]; tag: boolean; host: boolean; isFailing: boolean; held: boolean; last: string[]; release: string[]; place: number };
 const FIRST: Plan = {
   figures: [{ id: "asked", label: "Calls a minute", trend: true }, { id: "failed", label: "Failed", trend: true }, { id: "p95", label: "p95", trend: true }],
-  tag: false, host: true, isFailing: false, held: false, last: [], release: [], place: null,
+  tag: false, host: true, isFailing: false, held: false, last: [], release: [], place: 0,
 };
 
 /** One provider: how it goes, what waits for it, what it answers, and its calls. Its address is known at once, the rest comes with its file. */
@@ -42,7 +42,7 @@ export function ProviderRead({ host, isChosen, at: { about = "asked", show }, st
     return (
       <ChartGroup key={host} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={one?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : plan.tag && <Hole w={128} as="tag" />} menu={host && <More host={host} one={one} />} actions={<Held one={one} waits={plan.held} />}
-          facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}>{one ? one.name !== one.host && one.host : plan.host && <Hole w={120} />}</ObjectHeader>
+          facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />}>{one ? <>{one.name !== one.host && one.host}{one.place && !one.place.source && <> in <Ident>{placeOf(one.place)}</Ident></>}</> : plan.host && <Hole w={120} />}</ObjectHeader>
         <Sheet>
           <Block kind="chart" title={DRAWN[about]}><Plot one={one} about={about} isFailing={plan.isFailing} /></Block>
           <About one={one} plan={plan} />
@@ -66,8 +66,8 @@ function figuresOf(one: ProviderPage, period: readonly [number, number]): Figure
   ];
 }
 const planOf = (one: ProviderPage, period: readonly [number, number]): Plan => ({
-  figures: toCome(figuresOf(one, period)), tag: one.trouble !== null, host: one.name !== one.host, isFailing: isRefused(one.series.refused), held: one.waiting.length > 0,
-  last: lastOf(one)?.map(([name]) => name) ?? [], release: namesOf(releaseOf(one)), place: one.place && (one.place.source ? linesOf(one.place.source, true) : 0),
+  figures: toCome(figuresOf(one, period)), tag: one.trouble !== null, host: one.name !== one.host || one.place?.source === null, isFailing: isRefused(one.series.refused), held: one.waiting.length > 0,
+  last: lastOf(one)?.map(([name]) => name) ?? [], release: namesOf(releaseOf(one)), place: one.place?.source ? linesOf(one.place.source, true) : 0,
 });
 
 function Plot({ one, about, isFailing }: { one: ProviderPage | undefined; about: Shown; isFailing: boolean }) {
@@ -172,6 +172,9 @@ function releaseOf({ change }: ProviderPage): Did | null {
   };
 }
 
+/** Where the app calls it. Without its lines of code to show, it is a word of the header. */
+const placeOf = ({ path, line }: NonNullable<ProviderPage["place"]>) => `${path.split("/").at(-1)}:${line}`;
+
 /** What there is to know of it besides its calls, two by two. One that is left alone has the whole line. What it answers is always known, so it stands first and does not move for the others. */
 function About({ one, plan }: { one: ProviderPage | undefined; plan: Plan }) {
   const last = one && lastOf(one);
@@ -185,8 +188,8 @@ function About({ one, plan }: { one: ProviderPage | undefined; plan: Plan }) {
       {isThere.held && <WaitingFor span={spanOf("held")} name={one?.name} queues={one?.waiting} />}
       {isThere.last && <Block span={spanOf("last")} kind="message" title="Last answer" actions={one?.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: one.last.trace })} />}>Open trace</ButtonLink>}>{last ? <Pairs rows={last} /> : <Pairs waiting={plan.last} />}</Block>}
       <Brought span={spanOf("release")} of={one && releaseOf(one)} waiting={plan.release} />
-      {one ? place && <Block kind="service" title={<Ident>{`${place.path.split("/").at(-1)}:${place.line}`}</Ident>} meta={place.name}>{place.source && <Lines source={place.source} short />}</Block>
-        : plan.place !== null && <Block kind="service" title={<Hole w={132} />}>{plan.place > 0 && <Code lang="ts" waiting={plan.place} />}</Block>}
+      {one ? place?.source && <Block kind="service" title={<Ident>{placeOf(place)}</Ident>} meta={place.name}><Lines source={place.source} short /></Block>
+        : plan.place > 0 && <Block kind="service" title={<Hole w={132} />}><Code lang="ts" waiting={plan.place} /></Block>}
     </>
   );
 }
