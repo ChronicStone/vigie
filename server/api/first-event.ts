@@ -16,11 +16,13 @@ const firstIn = (which = "") => `SELECT project, environment, toUnixTimestamp64M
 
 let known: { until: number; first: Promise<First[]> } | undefined;
 
-/** The first event of every environment. It is read again often while one of them is new, then once an hour. Without ClickHouse nothing is known. */
+/** The first event of every environment. It is read again often while one of them is new, then once an hour. That there is none is not kept: it costs nothing to ask, and somebody waits for it to change. Without ClickHouse nothing is known. */
 function everyFirst(): Promise<First[]> {
   const now = Date.now();
   if (known && known.until > now) return known.first;
+  let hasFailed = false;
   const mine = { until: now + 5 * SECOND, first: forVigie(() => query<First>(firstIn(), { timeout: 5 })).catch((error: unknown): First[] => {
+    hasFailed = true;
     // Each page asks it. While the store is busy, as after an upgrade, asking what was too much once more keeps it busy.
     if (error instanceof ClickHouseError && error.problem !== "unreachable") mine.until = Date.now() + 60 * SECOND;
     return [];
@@ -28,6 +30,7 @@ function everyFirst(): Promise<First[]> {
   known = mine;
   void mine.first.then((all) => {
     if (all.length) mine.until = now + Math.max(5 * SECOND, Math.min(HOUR, (now - Math.max(...all.map(({ at }) => at))) / 10));
+    else if (!hasFailed) mine.until = now;
   });
   return mine.first;
 }
@@ -39,7 +42,7 @@ export async function firstEvent({ dataKey }: OfProject, environment: string) {
   const all = await everyFirst();
   const told = of(all, dataKey, environment);
   if (told !== null || !all.length) return told;
-  const [came] = await keep(`first ${dataKey} ${environment}`, 5 * SECOND, () => forVigie(() => query<First>(firstIn("WHERE Project = {project:String} AND Environment = {environment:String}"), { params: { project: dataKey, environment }, timeout: 5 }))).catch(() => []);
+  const [came] = await keep(`first ${dataKey} ${environment}`, 5 * SECOND, () => forVigie(() => query<First>(firstIn("WHERE Project = {project:String} AND Environment = {environment:String}"), { params: { project: dataKey, environment }, timeout: 5 })), (found) => found.length > 0).catch(() => []);
   return came?.at ?? null;
 }
 
