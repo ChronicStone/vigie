@@ -7,7 +7,7 @@ import { KeyBlock } from "../connect/key.tsx";
 import { BUILDS, WAYS, type Way } from "../connect/choices.ts";
 import { stepsOf } from "../connect/ways.ts";
 import { arrivalsFn, whereToSendFn } from "../fns/connect.ts";
-import { Answer, Block, Code, CopyButton, Hole, Segmented, Split, Tabs, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Code, CopyButton, Hole, Segmented, Split, Tabs, usePlan } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
 import { projectHere } from "../lib/project.ts";
@@ -22,6 +22,10 @@ type Where = Awaited<ReturnType<typeof whereToSendFn>>;
 type To = Pick<Where, "local" | "url" | "otlp">;
 /** Until the server says it, it is where this page was opened. */
 const HERE = typeof location === "undefined" ? "" : location.origin;
+/** What an agent is given is copied, and read by few: its first lines say what it is. */
+const FEW = 13;
+const isLong = (text: string) => text.split("\n").length > 2 * FEW;
+const headOf = (text: string) => text.split("\n").slice(0, FEW).join("\n");
 /** Nothing in an app does it for these: they are told the key, so it comes first. */
 const BY_HAND: readonly Way[] = ["node", "otel"];
 
@@ -45,6 +49,7 @@ function Page({ where, since }: { where?: Where; /** When the page was opened, o
   const [environment, setEnvironment] = useState(env);
   // The key of a page is not the one of an app: each way keeps to its own.
   const [made, setMade] = useState<{ secret: string; at: number; forSite: boolean }>();
+  const [whole, setWhole] = useState(false);
   const forSite = way === "web";
   const secret = made?.forSite === forSite ? made.secret : null;
   const [app, setApp] = useState<{ service: string; environment: string }>();
@@ -64,7 +69,7 @@ function Page({ where, since }: { where?: Where; /** When the page was opened, o
         <>
           <BarTabs><Tabs label="How" tabs={WAYS} value={way} onChange={(next: Way) => step({ way: next })} /></BarTabs>
           {keyFirst && key}
-          {steps.map(({ kind, title, lang, text, meta, builds }, i) => <Block key={i} kind={kind} title={title} meta={meta} actions={<>{builds && <Segmented label="Built with" options={BUILDS} value={build} onChange={(next) => step({ build: next })} />}{where ? <CopyButton kind={i === 0 && !asksKey && !came ? "primary" : "quiet"} text={text} /> : <Hole w={56} as="control" />}</>}><Code lang={lang}>{text}</Code></Block>)}
+          {steps.map(({ kind, title, lang, text, meta, builds }, i) => <Block key={i} kind={kind} title={title} meta={meta} actions={<>{isLong(text) && <Button kind="quiet" onClick={() => setWhole(!whole)}>{whole ? "Less" : "Show all"}</Button>}{builds && <Segmented label="Built with" options={BUILDS} value={build} onChange={(next) => step({ build: next })} />}{where ? <CopyButton kind={i === 0 && !asksKey && !came ? "primary" : "quiet"} text={text} /> : <Hole w={56} as="control" />}</>}><Code lang={lang}>{isLong(text) && !whole ? headOf(text) : text}</Code></Block>)}
           {!keyFirst && key}
         </>
       )}
