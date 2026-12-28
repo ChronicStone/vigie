@@ -28,6 +28,8 @@ type Coming = Pick<Listed, "by" | "made" | "main" | "period"> & { title?: string
 /** Nothing is known of it yet. */
 const ONE: Coming = { made: "screen", by: null, main: null };
 const FIRST: Coming[] = [{ ...ONE, large: true }, { ...ONE, large: true }, { ...ONE, large: true }, ONE, ONE, ONE];
+/** The page of a project that has sent nothing, which has not even those of Vigie. */
+const NEW: Coming[] = [...FIRST, ONE, ONE, ONE];
 /** As many as a screen shows: the others are under it. */
 const SEEN = 12;
 const ToCome = ({ all }: { all: readonly Coming[] }) => <Groups all={all} grouped={Boolean(all[0]?.large)} waiting>{(one, i) => <Card key={i} of={one} />}</Groups>;
@@ -68,12 +70,12 @@ export function BoardList({ q = "", of, as, set }: Shown & { set: (next: Shown) 
           <Segmented label="Shown as" options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} value={as ?? "grid"} onChange={(next) => set({ as: next === "list" ? next : undefined })} />
         </>}
       >
-        {isList && <Rows of={list} rows={shown} empty={list.data?.length ? <Unmatched text={q || undefined} onClear={all} /> : <Empty kind="boards" action={make}>No dashboard yet</Empty>} />}
+        {isList && <Rows of={list} rows={shown} empty={list.data?.length ? <Unmatched text={q || undefined} onClear={all} /> : <Empty kind="boards">No dashboard yet</Empty>} />}
       </Block>
       {!isList && (
         <Answer of={list} waiting={<ToCome all={plan} />}>
           {(every) => {
-            if (!every.length) return <Empty kind="boards" behind={<ToCome all={[ONE, ONE, ONE]} />} action={make}>No dashboard yet</Empty>;
+            if (!every.length) return <Empty kind="boards" behind={<Sheet>{NEW.map((one, i) => <Card key={i} of={one} />)}</Sheet>}>No dashboard yet</Empty>;
             if (!shown?.length) return <Unmatched text={q || undefined} onClear={all} />;
             return <Groups all={shown} grouped={Boolean(shown[0]?.large)}>{(one) => <Board key={one.to} of={one} />}</Groups>;
           }}
