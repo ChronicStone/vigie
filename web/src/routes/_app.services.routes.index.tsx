@@ -9,7 +9,7 @@ import { Go, useGo } from "@web/lib/go.tsx";
 import { at as when, count, length, rate, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Nothing } from "../shell/nothing.tsx";
-import { Answer, Bar, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Name, Segmented, Shares, Split, State, Table, ThingMenu, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Name, Shares, Split, State, Table, Tabs, ThingMenu, Unmatched, usePlan, type Columns } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { spentOn } from "../services/parts.tsx";
 import { Culprit, Fault, isWrong, nameOf, OneCall, Opening, routeOf, STORY, storyOf, type Story } from "../services/route.tsx";
@@ -55,16 +55,16 @@ function RoutesPage() {
   const rows = useMemo(() => data?.rows.filter(({ id }) => id.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
   const columns = useMemo(() => columnsFor(data?.rows ?? [], by, narrow), [data, by, narrow]);
   const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
-  const bar = (
-    <Bar end={<Segmented label="Which routes" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "slow", label: "Slowest" }, { value: "busy", label: "Busiest" }, { value: "refused", label: "Refused" }, { value: "unknown", label: "No route" }]} />}>
-      <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
-    </Bar>
-  );
-  if (by === "refused" || by === "unknown") return <Block list title={by === "refused" ? "Refused requests" : "Addresses without a route"}>{bar}<Away which={by} q={q} /></Block>;
+  const list = {
+    list: true,
+    title: by === "refused" ? "Refused requests" : by === "unknown" ? "Addresses without a route" : "Routes",
+    tabs: <Tabs label="Which routes" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} tabs={[{ value: "trouble", label: "Trouble" }, { value: "slow", label: "Slowest" }, { value: "busy", label: "Busiest" }, { value: "refused", label: "Refused" }, { value: "unknown", label: "No route" }]} />,
+    actions: <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />,
+  };
+  if (by === "refused" || by === "unknown") return <Block {...list}><Away which={by} q={q} /></Block>;
   return (
     <Split label="This route" open={open && here !== undefined} onClose={() => setOpen(false)} rail={rows?.length === 0 || (asked.error && !data) ? null : <Rail route={here} called={here ? nameOf(here) : at} />}>
-      <Block list title="Routes">
-        {bar}
+      <Block {...list}>
         <Table
           of={asked}
           key={by}
