@@ -12,7 +12,7 @@ import { Button, ButtonLink, CopyLine, Empty, EmptyToCome, type Kind, Place } fr
 const FirstDay = lazy(() => import("./first-day.tsx"));
 
 const [HALF, DAY] = [30 * 60_000, 86_400_000];
-const since = (at: number, now = Date.now()) => (now - at > DAY && now - at < 6 * DAY ? `${say.weekday(at)} ${say.clock(at)}` : say.at(at, "full", now));
+export const since = (at: number, now = Date.now()) => (now - at > DAY && now - at < 6 * DAY ? `${say.weekday(at)} ${say.clock(at)}` : say.at(at, "full", now));
 
 /** When each page was last asked again because of what came meanwhile. */
 const ASKED = new Map<string, number>();

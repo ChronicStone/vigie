@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { use, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import type { Reading } from "../lib/say.ts";
+import { Quiet } from "./answer.ts";
 import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
 import { useCursor } from "./chart/group.tsx";
 import { moment } from "./chart/format.ts";
@@ -50,6 +51,7 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
   const noted = waiting ? last?.noted ?? true : figures.some(({ note }: Figure | FigureToCome) => note);
   useEffect(() => { if (!waiting) keepTime(`figures ${label}`, { noted, tall: cards ? null : row.current!.offsetHeight }); }, [waiting, label, noted, cards]);
   const cursor = useCursor();
+  const isQuiet = use(Quiet) !== null;
   const at = Math.max(0, figures.findIndex((figure) => figure.id === value));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ...(list && { ArrowUp: at - 1, ArrowDown: at + 1 }), Home: 0, End: figures.length - 1 }[event.key];
@@ -66,7 +68,7 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
     const inside = (
       <>
         <span className={css.label}>{figure.mark && <i style={{ background: figure.mark }} />}{figure.label ? <Read>{figure.label}</Read> : <Hole w={88} />}{known?.says && <small>{known.says}</small>}</span>
-        <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : <Hole w={72} as="figure" />}</b>
+        <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : isQuiet ? "–" : <Hole w={72} as="figure" />}</b>
         <em data-comes="">{read ? moment(cursor!, 60_000, [cursor!, cursor!], false) : known?.note}</em>
         {known?.beside && <span className={css.beside}>{known.beside}</span>}
         {figure.trend && <span className={css.trend}>{figure.trend === true ? <StepArea waiting height={TALL} /> : <StepArea values={figure.trend} height={TALL} />}</span>}

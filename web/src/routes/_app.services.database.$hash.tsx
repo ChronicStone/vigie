@@ -11,13 +11,14 @@ import { isSeldom, paceOf, ratesOf } from "@web/lib/rate.ts";
 import { at as when, clock, count, rate, share } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Amount, Answer, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Empty, Figures, Hole, MenuItem, Name, ObjectHeader, Parts, Sheet, Stack, Table, ThingMenu, usePlan, type ChartSeries, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Amount, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Empty, Figures, Hole, MenuItem, Name, ObjectHeader, Parts, Sheet, Stack, Table, ThingMenu, usePlan, type ChartSeries, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Brought, namesOf, type Did } from "../services/brought.tsx";
 import { arrow, newAt, toCome, was } from "../services/plan.ts";
 import { codeOfStatement } from "../services/sql.ts";
 import { Again, AROUND, aroundOf, askerOf, CalledBy, Places, queryOf, ran, Sql, StatementTag, statementWrong, wholeOf, type Around } from "../services/statement.tsx";
 import { PageName } from "../shell/bar.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 
 const ABOUT = ["calls", "each", "rows", "share"] as const;
 type About = (typeof ABOUT)[number];
@@ -40,16 +41,16 @@ function OneStatement() {
   const zoom = useZoom();
   const asked = useScoped(statementPageFn, { hash, runs: RUNS[about] }, { moves: ["runs"] });
   const plan = usePlan("query", asked.data && planOf(asked.data, [from, to]), FIRST);
-  const file = (one?: StatementPage) => {
+  const file = (one?: StatementPage, known?: StatementPage) => {
     const release = one && releaseOf(one);
     const events = one?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...(release?.version === version && release.did.some(([, , isBad]) => isBad) && { tone: "bad" as const }) }));
     const common = { label: "This query", value: about, onChange: (next: string) => step({ about: next === "calls" ? undefined : (next as About) }) };
-    const under = one ? one.failure !== null || one.places.some(({ source }) => source) : plan.error > 0 || plan.around.places.length > 0;
+    const under = known ? known.failure !== null || known.places.some(({ source }) => source) : plan.error > 0 || plan.around.places.length > 0;
     return (
       <ChartGroup key={hash} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
-        <ObjectHeader kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} name={one && codeOfStatement(one)} mono
-          tag={one ? <StatementTag fault={one.fault} within={one.callers[0]?.job ? "run" : "request"} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />}
-          menu={one ? <More one={one} /> : "waits"} actions={one ? <Act one={one} /> : plan.act > 0 && <Hole w={plan.act} as="control" />}
+        <ObjectHeader kind="database" tone={one && statementWrong(one.fault) ? "bad" : undefined} name={known && codeOfStatement(known)} mono
+          tag={one ? <StatementTag fault={one.fault} within={one.callers[0]?.job ? "run" : "request"} /> : !known && plan.tag > 0 && <Hole w={plan.tag} as="tag" />}
+          menu={known ? <More one={known} /> : "waits"} actions={known ? <Act one={known} /> : plan.act > 0 && <Hole w={plan.act} as="control" />}
           facts={one ? <Figures {...common} figures={figuresOf(one, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />} />
         <Sheet fills>
           <Parts span={8}>
@@ -57,21 +58,21 @@ function OneStatement() {
             <Runs one={one} about={about} rows={plan.rows} />
           </Parts>
           <Parts span={4}>
-            <Sql key={hash} one={one} plan={plan.around} />
-            <CalledBy one={one} plan={plan.around} />
-            <Brought of={release} waiting={plan.release} />
+            <Sql key={hash} one={known} plan={plan.around} />
+            <CalledBy one={known} plan={plan.around} />
+            <Brought of={release} waiting={known ? [] : plan.release} />
           </Parts>
         </Sheet>
         {under && (
           <Sheet>
-            {one ? one.failure && <Block kind="issue" title="Last error"><Stack>{one.failure}</Stack></Block> : plan.error > 0 && <Block kind="issue" title="Last error"><Code lang="text" waiting={plan.error} /></Block>}
-            <Places one={one} waiting={plan.around.places} />
+            {known ? known.failure && <Block kind="issue" title="Last error"><Stack>{known.failure}</Stack></Block> : plan.error > 0 && <Block kind="issue" title="Last error"><Code lang="text" waiting={plan.error} /></Block>}
+            <Places one={known} waiting={plan.around.places} />
           </Sheet>
         )}
       </ChartGroup>
     );
   };
-  return <Answer of={asked} waiting={file()}>{(one) => <><PageName>{codeOfStatement(one)}</PageName>{file(one)}</>}</Answer>;
+  return <OneThing of={asked} fn={statementPageFn} asks={{ hash, runs: "latest" }} last={({ list }) => list[0]?.at}>{(one, known) => <>{known && <PageName>{codeOfStatement(known)}</PageName>}{file(one, known)}</>}</OneThing>;
 }
 
 /** Facts in one strip: the chosen one is drawn under it. */

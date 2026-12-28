@@ -82,7 +82,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
   const whole = scopeOf(input, 60);
   const mine = { service, page };
   const MINE = " AND ServiceName = {service:String} AND Route = {page:String}";
-  const [{ seen } = { seen: 0 }] = await query<{ seen: number }>(`SELECT count() AS seen FROM logs WHERE ${where(whole)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(whole), ...mine } });
+  const [{ seen, last } = { seen: 0, last: 0 }] = await query<{ seen: number; last: number }>(`SELECT count() AS seen, ${MS("max(Timestamp)")} AS last FROM logs WHERE ${where(whole)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(whole), ...mine } });
   if (!seen) throw new HttpError(404, "Nobody saw this page in this period.");
   const scope = scopeOf(input, momentsFor(seen));
   const params = { ...scopeParams(scope), ...mine };
@@ -129,6 +129,8 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
   };
   return {
     service, page, ...figuresOf(all, verdict), since,
+    /** When it was seen last. */
+    last,
     before: since && was(before),
     /** The release that is judged, when it came and how the one before it did, whether it brought what is wrong or not. */
     release: verdict.now.version !== "" && before ? { version: verdict.now.version, at: verdict.now.at, ...was(verdict.now)!, before: was(before)! } : null,

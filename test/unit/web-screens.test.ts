@@ -38,7 +38,7 @@ test("a fact is said as people say it", () => {
   expect([factSaid("country", "FR"), factSaid("from", ""), factSaid("campaign", ""), factSaid("browser", ""), factSaid("device", "phone")]).toEqual(["France", "Typed or saved", "No campaign", "Unknown", "Phone"]);
 });
 
-const measured = { service: "shop", page: "/", views: 40, failed: 0, press: 306, paint: 1_570, shift: 0.02, fault: null, since: null, now: null, before: null, start: 0, step: 60_000, series: { views: [], failed: [], press: [], paint: [], shift: [] }, releases: [], clicks: [{ name: 'button "Add to basket"', n: 9, value: 306, share: 0.94, since: null }], scripts: [], largest: [], moved: [], from: [], visitors: [], ignored: [], issues: [], otherIssues: null, load: null, server: null, trace: null, loadedAt: null, release: null } satisfies OnePage;
+const measured = { service: "shop", page: "/", last: 0, views: 40, failed: 0, press: 306, paint: 1_570, shift: 0.02, fault: null, since: null, now: null, before: null, start: 0, step: 60_000, series: { views: [], failed: [], press: [], paint: [], shift: [] }, releases: [], clicks: [{ name: 'button "Add to basket"', n: 9, value: 306, share: 0.94, since: null }], scripts: [], largest: [], moved: [], from: [], visitors: [], ignored: [], issues: [], otherIssues: null, load: null, server: null, trace: null, loadedAt: null, release: null } satisfies OnePage;
 
 test("a page that measures nothing shows how many see it, and one in trouble what is wrong", () => {
   expect(matters(measured)).toBe("press");

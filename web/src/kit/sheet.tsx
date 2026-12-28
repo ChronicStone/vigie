@@ -12,7 +12,7 @@ import { useRefusal } from "./refusal.ts";
 import { Awaited, Tell, type Trouble } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
 import css from "./sheet.module.css";
-import { InTrouble } from "./states.tsx";
+import { InTrouble, QuietBand } from "./states.tsx";
 import { withUnit } from "./unit.tsx";
 
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
@@ -185,6 +185,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
         <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
       </div>
       {facts}
+      <QuietBand />
       {tabs}
     </header>
   );

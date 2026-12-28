@@ -8,11 +8,12 @@ import { count, length, moved, read, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Chart, ChartGroup, Figures, Hole, MenuItem, ObjectHeader, Parts, Sheet, Tag, usePlan, ThingMenu, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Block, ButtonLink, Chart, ChartGroup, Figures, Hole, MenuItem, ObjectHeader, Parts, Sheet, Tag, usePlan, ThingMenu, type Figure, type FigureToCome } from "../kit/index.ts";
 import { Brought, type Did, namesOf } from "../services/brought.tsx";
 import { arrow, was } from "../services/plan.ts";
 import { PageName } from "../shell/bar.tsx";
 import { Go, useGo, useZoom } from "../shell/go.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 import { failedOf, faultSaid, isVital, Load, matters, NAMES, PageTag, PartBlocks, partsOf, saidOf, SeenOn, toCome, type PartToCome } from "../web/page.tsx";
 import { ABOUT, type About } from "../web/search.ts";
 
@@ -44,7 +45,7 @@ function One() {
   const asked = useScoped(onePageFn, { service, page });
   const plan = usePlan("page", asked.data && planOf(asked.data), FIRST);
   const about = chosen ?? plan.about;
-  const file = (its: OnePage | undefined) => {
+  const file = (its: OnePage | undefined, known: OnePage | undefined) => {
     // Of the releases the one that broke it is drawn, and the others are said under the cursor.
     const events = its?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...((its.since ?? (its.fault ? its.now : null))?.version === version && { tone: "bad" as const }) }));
     const parts = its ? partsOf(its, about) : (plan.parts[about] ?? []);
@@ -58,10 +59,10 @@ function One() {
           tone={its?.fault ? "bad" : undefined}
           name={page}
           mono
-          tag={its ? (its.fault === "errors" ? <Tag>{times(Math.round(its.views * its.failed), "error")}</Tag> : <PageTag page={its} />) : plan.tag && <Hole w={72} />}
+          tag={its ? (its.fault === "errors" ? <Tag>{times(Math.round(its.views * its.failed), "error")}</Tag> : <PageTag page={its} />) : !known && plan.tag && <Hole w={72} />}
           menu={<ThingMenu of={{ is: "page", service, page }} isOpen kind="secondary" alert={its && { to: "/alerts/new", search: { rule: alertOn(its), name: `${NAMES[matters(its)]} of ${page}` } }}><MenuItem onSelect={() => go(toOf({ is: "service", name: service }).to)}>Open service</MenuItem></ThingMenu>}
           actions={
-            its ? issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue.fp })} />}>Open issue</ButtonLink> : plan.act && <Hole w={96} as="control" />
+            its ? issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue.fp })} />}>Open issue</ButtonLink> : !known && plan.act && <Hole w={96} as="control" />
           }
           facts={its ? <Figures {...common} figures={figuresOf(its)} /> : <Figures {...common} waiting figures={plan.figures} />}
         />
@@ -74,13 +75,13 @@ function One() {
             <PartBlocks parts={parts.filter(({ title }) => !after(title))} />
             <SeenOn page={its} about={about} waiting={plan.seen} />
             <PartBlocks parts={parts.filter(({ title }) => after(title))} />
-            <Brought fills of={its && didOf(its)} waiting={plan.release} />
+            <Brought fills of={its && didOf(its)} waiting={known ? [] : plan.release} />
           </Parts>
         </Sheet>
       </ChartGroup>
     );
   };
-  return <><PageName>{page}</PageName><Answer of={asked} waiting={file(undefined)}>{file}</Answer></>;
+  return <><PageName>{page}</PageName><OneThing of={asked} fn={onePageFn} asks={{ service, page }} last={({ last }) => last}>{file}</OneThing></>;
 }
 
 /** Those that something was heard of: a page that is not measured is counted, and no more. */

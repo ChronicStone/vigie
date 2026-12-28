@@ -1,7 +1,7 @@
 import { use, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { nameIn } from "./ident.tsx";
 import { ARRIVE, Coming, Hole, lastTime, Light, onPage } from "./arrive.tsx";
-import { askAll, Awaited, LOST, phaseOf, SLOW, Tell, type Trouble, useMissing, useTellLost } from "./answer.ts";
+import { askAll, Awaited, LOST, phaseOf, Quiet, SLOW, Tell, type Trouble, useMissing, useTellLost } from "./answer.ts";
 import { Button, IconButton } from "./button.tsx";
 import { type Kind, PixelIcon } from "./pixel.tsx";
 import { Place } from "./place.ts";
@@ -132,6 +132,16 @@ export function Empty({ children, kind = "find", note, action, behind }: { child
   return <>{band}<div className={css.awaited} data-still="" inert><Awaited value={RESTS}>{behind}</Awaited></div></>;
 }
 const RESTS = { rests: true };
+/** Around the page of a thing that did nothing in the period. `<ObjectHeader>` says it under the name, with the way to the last time, and its figures are dashes. What still waits in the page is still: nothing will come. */
+export function Idle({ says, last, onGo, children }: { /** "This query did not run in this period" */ says: string; /** "18:18" */ last?: string; onGo: () => void; children: ReactNode }) {
+  const quiet = useMemo(() => ({ says, last, onGo }), [says, last, onGo]);
+  return <div className={css.awaited} data-still=""><Quiet value={quiet}><Awaited value={RESTS}>{children}</Awaited></Quiet></div>;
+}
+/** The line of it, in the header. */
+export function QuietBand() {
+  const quiet = use(Quiet);
+  return quiet && <Place value="block"><StateBand detail={quiet.last && `Last one ${quiet.last}`} action={quiet.last && <Button onClick={quiet.onGo}>{`Go to ${quiet.last}`}</Button>}>{quiet.says}</StateBand></Place>;
+}
 /** A block that had nothing to show the last time, while it asks again. */
 export const EmptyToCome = () => <div className={css.band} aria-hidden="true"><Hole w={132} /></div>;
 
