@@ -1,5 +1,5 @@
 import { useId, type FormEvent, type ReactNode } from "react";
-import { Button, CopyButton, Dialog, IconButton, Menu } from "../kit/index.ts";
+import { Button, CopyButton, Dialog, IconButton, Menu, Read } from "../kit/index.ts";
 import css from "./form.module.css";
 
 /** A form of Settings: labels over what is filled in, Cancel, and one white button. `more`: the items of its menu, for what is done to the thing as a whole. */
@@ -36,7 +36,7 @@ export function Shown({ label, code, tone, children, action }: { label: string; 
   return <div className={css.shown}><span>{label}</span><div data-code={code || undefined} data-tone={tone}><span>{children}</span>{action}</div></div>;
 }
 /** Something to carry to another program. */
-export const Give = ({ label, children }: { label: string; children: string }) => <Shown label={label} code action={<CopyButton text={children}>Copy</CopyButton>}>{children}</Shown>;
+export const Give = ({ label, as, children }: { label: string; /** A command, when the text alone does not say. */ as?: "bash"; children: string }) => <Shown label={label} code action={<CopyButton text={children}>Copy</CopyButton>}><Read as={as}>{children}</Read></Shown>;
 
 export const Divide = () => <hr className={css.divide} />;
 

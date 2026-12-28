@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { serverPageFn } from "../fns/settings.ts";
-import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Filled, Hole, type Kind, Measure, Parts, Read, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { count, rate, size } from "../lib/say.ts";
 import { Facts, Give, ReadDialog } from "../settings/form.tsx";
-import form from "../settings/form.module.css";
 import { counted, inWords, left, moment, seen, when } from "../settings/words.ts";
 import { Go } from "../shell/go.tsx";
 
@@ -76,8 +75,8 @@ function ToFix({ data }: { data?: Server }) {
     <Block fills kind="alert" tone={troubles && "bad"} title="To fix" meta={troubles?.length}>
       <Things label="To fix" rows={troubles} rowId={({ id }) => id} icon="database" thing={({ icon, name, under, says, to }) => ({ icon, name, under, tone: "wrong", end: says ? <Button onClick={() => setOpened(says)}>Open</Button> : <ButtonLink render={<Go to={to!} />}>Open</ButtonLink> })} />
       {data && opened === "backup" && <BackupDialog data={data} onClose={close} />}
-      {data && opened === "disk" && <ReadDialog title={DISKS.vigie} onClose={close} actions={done}><Give label="What fills it">{`${isLocal ? "" : `${run} exec vigie `}du -h -d 1 ${data.room.folder}`}</Give></ReadDialog>}
-      {opened === "store" && <ReadDialog title="ClickHouse" onClose={close} actions={done}>{isLocal ? <Give label="Start it again">vigie up</Give> : <><Give label="What it says">{`${run} logs --tail 50 clickhouse`}</Give><Give label="Start it again">{`${run} restart clickhouse`}</Give></>}</ReadDialog>}
+      {data && opened === "disk" && <ReadDialog title={DISKS.vigie} onClose={close} actions={done}><Give as="bash" label="What fills it">{`${isLocal ? "" : `${run} exec vigie `}du -h -d 1 ${data.room.folder}`}</Give></ReadDialog>}
+      {opened === "store" && <ReadDialog title="ClickHouse" onClose={close} actions={done}>{isLocal ? <Give as="bash" label="Start it again">vigie up</Give> : <><Give as="bash" label="What it says">{`${run} logs --tail 50 clickhouse`}</Give><Give as="bash" label="Start it again">{`${run} restart clickhouse`}</Give></>}</ReadDialog>}
     </Block>
   );
 }
@@ -160,8 +159,8 @@ function Backup({ data }: { data?: Server }) {
 function BackupDialog({ data: { backup: { last, folder }, mode }, onClose }: { data: Server; onClose: () => void }) {
   return (
     <ReadDialog title="Backup" onClose={onClose} actions={<><ButtonLink render={<a href="https://vigie.chronicstone.dev/docs/self-host/backups" target="_blank" rel="noreferrer" />}>Each day</ButtonLink><Button kind="primary" onClick={onClose}>Done</Button></>}>
-      <Facts rows={[["Last one", last === null ? "None yet" : moment(last)], ["Kept in", <span key="folder" className={form.mono}>{folder}</span>]]} />
-      <Give label="Make one">{COMMAND[mode]}</Give>
+      <Facts rows={[["Last one", last === null ? "None yet" : moment(last)], ["Kept in", <Read key="folder">{folder}</Read>]]} />
+      <Give as="bash" label="Make one">{COMMAND[mode]}</Give>
     </ReadDialog>
   );
 }
