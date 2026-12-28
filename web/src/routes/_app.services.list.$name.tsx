@@ -11,16 +11,17 @@ import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { type Address, toOf } from "@web/lib/subject.ts";
 import { typed } from "@web/lib/words.ts";
-import { Answer, Beats, Block, ButtonLink, Chart, ChartGroup, columnsOf, Compared, Figures, Hole, Ident, type Kind, Line, Lines, Name, Named, ObjectHeader, Read, Sheet, Split, Table, Tabs, Tag, ThingMenu, usePlan, type ChartEvent, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Answer, Beats, Block, ButtonLink, Chart, ChartGroup, columnsOf, Compared, Figures, Hole, Ident, type Kind, Line, Lines, Name, Named, ObjectHeader, Read, Split, Table, Tabs, ThingMenu, usePlan, type ChartEvent, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
 import { CodeOf } from "../services/code.tsx";
 import { toCome } from "../services/plan.ts";
 import { providerOf } from "../services/provider.tsx";
 import { releaseOf, VerdictTag } from "../services/release.tsx";
-import { cpuOf, DOES, lostOf, machineOf, Machines, type Said, saidOf, serviceOf, ServiceTag, sizeOf, spanOf, tagWide, workerOf } from "../services/service.tsx";
+import { cpuOf, DOES, lostOf, machineOf, Machines, type Said, saidOf, serviceOf, ServiceTag, sizeOf, tagWide, workerOf } from "../services/service.tsx";
 import { askerOf } from "../services/statement.tsx";
 import { PageName } from "../shell/bar.tsx";
 
-const search = z.object({ view: z.enum(["code"]).optional().catch(undefined), by: z.enum(["function"]).optional().catch(undefined), fn: z.string().optional().catch(undefined), q: typed });
+const CHARTS = ["cpu", "memory", "loop", "heap", "connections", "busy"] as const;
+const search = z.object({ view: z.enum(["code"]).optional().catch(undefined), by: z.enum(["function"]).optional().catch(undefined), fn: z.string().optional().catch(undefined), q: typed, gauge: z.enum(CHARTS).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/services/list/$name")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: OneService });
 
 function OneService() {
@@ -30,42 +31,45 @@ function OneService() {
 
 /** More machines than this are rows, not lanes. */
 const LANES = 6;
-const CHARTS = ["cpu", "memory", "loop", "heap", "connections", "busy"] as const;
 type Gauge = (typeof CHARTS)[number];
+const GAUGES: Record<Gauge, { title: string; format: (value: number) => string }> = {
+  cpu: { title: "CPU", format: cpuOf }, memory: { title: "Memory", format: sizeOf }, loop: { title: "Event loop", format: length },
+  heap: { title: "Heap", format: sizeOf }, connections: { title: "Connections", format: (n) => count(n) }, busy: { title: "Event loop busy", format: cpuOf },
+};
 /** What stands on the page of a service, for the next time it waits. */
-type Plan = { tag: number; version: boolean; routes: boolean; lost: boolean; figures: FigureToCome[]; lanes: number; machines: Said | null; charts: { id: Gauge; lines: number; tag: number }[]; busy: boolean; waits: boolean; code: boolean; releases: boolean };
+type Plan = { tag: number; version: boolean; routes: boolean; lost: boolean; figures: FigureToCome[]; lanes: number; machines: Said | null; gauges: (FigureToCome & { id: Gauge; /** How many machines say it. */ lines: number })[]; busy: boolean; waits: boolean; code: boolean; releases: boolean };
 const FIRST: Plan = {
-  tag: 0, version: true, routes: true, lost: false, figures: [{ id: "work", label: "Requests a minute", trend: true }, { id: "failed", label: "Failed", trend: true }, { id: "p95", label: "p95", trend: true }, { id: "cpu", label: "CPU", trend: true }],
-  lanes: 2, machines: null, charts: (["cpu", "memory", "loop", "heap"] as const).map((id) => ({ id, lines: 1, tag: 0 })), busy: true, waits: true, code: false, releases: true,
+  tag: 0, version: true, routes: true, lost: false, figures: [{ id: "work", label: "Requests a minute", trend: true }, { id: "failed", label: "Failed", trend: true }, { id: "p95", label: "p95", trend: true }],
+  lanes: 2, machines: null, gauges: (["cpu", "memory", "loop", "heap", "connections"] as const).map((id) => ({ id, label: GAUGES[id].title, trend: true, lines: 2 })), busy: true, waits: true, code: false, releases: true,
 };
 function planOf(page: ServicePage, period: readonly [number, number]): Plan {
-  const { work, fault, version, machines, lines, climbs, lags, busy, waits, code, releases } = page;
+  const { work, fault, version, machines, lines, busy, waits, code, releases } = page;
   const many = machines.length > LANES;
   return {
     tag: tagWide(fault), version: version !== "", routes: work === "calls", lost: lostOf(fault) !== null, figures: toCome(figuresOf(page, period)),
     lanes: many ? 0 : machines.length, machines: many ? saidOf(machines, true) : null,
-    charts: CHARTS.filter((id) => lines[id].length > 0).map((id) => ({ id, lines: lines[id].length, tag: id === "loop" && lags ? 36 : id === "heap" && climbs ? 76 : 0 })),
+    gauges: toCome(gaugesOf(page)).map((one) => ({ ...one, id: one.id as Gauge, lines: lines[one.id as Gauge].length })),
     busy: busy.length > 0, waits: waits.length > 0, code: code.length > 0, releases: releases.shown.length > 0,
   };
 }
 
+/** What a curve says under the cursor. */
+const readAt = (start: number, step: number, values: readonly (number | null)[], say: (value: number) => string) => (time: number) => { const value = values[Math.floor((time - start) / step)]; return value === null || value === undefined ? null : { value: say(value) }; };
+
 function figuresOf(page: ServicePage, period: readonly [number, number]): Figure[] {
-  const { name, work, previous, series, start, step, lines: { cpu } } = page;
-  const read = (values: readonly (number | null)[], say: (value: number) => string) => (time: number) => { const value = values[Math.floor((time - start) / step)]; return value === null || value === undefined ? null : { value: say(value) }; };
-  const [most] = cpu.toSorted((a, b) => (b.now ?? 0) - (a.now ?? 0));
+  const { work, previous, series, start, step } = page;
+  const read = (values: readonly (number | null)[], say: (value: number) => string) => readAt(start, step, values, say);
   return [
     { id: "work", ...pace(DOES[work], page.perMinute, period, previous?.perMinute), trend: series.work, at: read(series.work, (n) => rate(n / (step / 60_000))) },
     ...(work === "events" ? [] : [
       { id: "failed", label: "Failed", value: share(page.failed), note: previous ? `was ${share(previous.failed)}` : undefined, tone: page.failing ? "bad" as const : undefined, trend: series.failed, at: read(series.failed, count) },
       { id: "p95", label: "p95", value: length(page.p95 ?? 0), note: previous ? `was ${length(previous.p95)}` : undefined, trend: series.p95, at: read(series.p95, length) },
     ]),
-    // Of several machines the one that works most, by its name.
-    ...(most && most.now !== null ? [{ id: "cpu", label: "CPU", value: cpuOf(most.now), note: cpu.length > 1 ? machineOf({ service: name, name: most.name }) : undefined, trend: most.values, at: read(most.values, cpuOf) }] : []),
   ];
 }
 
 function Service({ name }: { name: string }) {
-  const { at: { view, by, fn, q }, step, set } = useAddress(Route);
+  const { at: { view, by, fn, q, gauge }, step, set } = useAddress(Route);
   const asked = useScoped(servicePageFn, { name });
   const { from, to, custom } = useScope();
   const zoom = useZoom();
@@ -74,7 +78,7 @@ function Service({ name }: { name: string }) {
     const fault = page?.fault ?? null;
     const lost = lostOf(fault);
     const events: ChartEvent[] = [...(page?.releases.inPeriod.map(({ at, version }) => ({ at, label: shortRelease(version) })) ?? []), ...(lost && lost.since >= from ? [{ at: lost.since, label: `${lost.machine} stops`, tone: "bad" as const }] : [])];
-    const isAlone = !plan.lanes && !plan.machines && !plan.charts.length;
+    const isAlone = !plan.lanes && !plan.machines && !plan.gauges.length;
     return (
       <ChartGroup period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="service" tone={fault ? "bad" : undefined} name={name} tag={page ? fault && <ServiceTag fault={fault} now={page.now} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />} menu={<ThingMenu of={serviceOf(name)} isOpen kind="secondary" />} actions={<>
@@ -88,7 +92,7 @@ function Service({ name }: { name: string }) {
             {plan.lanes > 0 && <Block kind="worker" title="Machines">{page ? <Life page={page} /> : <Beats waiting={plan.lanes} from={from} to={to} now />}</Block>}
             {plan.machines && <Machines machines={page?.machines} does={new Map(page && [[name, page.work]])} said={plan.machines} />}
             {isAlone && <Block kind="chart" title={page ? DOES[page.work] : plan.figures[0]?.label.replace(" a minute", "") ?? DOES.events}><Did page={page} /></Block>}
-            <Sheet>{plan.charts.map((one, nth, all) => <Runtime key={one.id} page={page} plan={one} span={spanOf(nth, all.length)} />)}</Sheet>
+            <Runtime page={page} plan={plan.gauges} asked={gauge} onGauge={(next) => step({ gauge: next === plan.gauges[0]?.id ? undefined : next })} />
           </Split>}
       </ChartGroup>
     );
@@ -107,17 +111,30 @@ function Did({ page }: { page: ServicePage | undefined }) {
 }
 
 const TONES = [1, 2, 5, 6, 7, 8] as const;
-const GAUGES: Record<Gauge, { title: string; format: (value: number) => string; tag?: string }> = {
-  cpu: { title: "CPU", format: cpuOf }, memory: { title: "Memory", format: sizeOf }, loop: { title: "Event loop", format: length, tag: "Late" },
-  heap: { title: "Heap", format: sizeOf, tag: "Only climbs" }, connections: { title: "Connections", format: (n) => count(n) }, busy: { title: "Event loop busy", format: cpuOf },
-};
-/** What its machines say about themselves. What none of them says has no place. */
-function Runtime({ page, plan: { id, lines, tag }, span }: { page: ServicePage | undefined; plan: Plan["charts"][number]; span: 4 | 6 | 12 }) {
-  const { title, format, tag: says } = GAUGES[id];
-  const common = { title, height: span === 4 ? 160 : 180 };
+/** What its machines say about themselves, each by the highest of them. What none of them says has no place. */
+function gaugesOf({ name, lines, climbs, lags, start, step }: ServicePage): Figure[] {
+  return CHARTS.flatMap((id) => {
+    const [most] = lines[id].toSorted((a, b) => (b.now ?? 0) - (a.now ?? 0));
+    if (!most) return [];
+    const { title, format } = GAUGES[id];
+    const wrong = id === "loop" && lags ? "Late" : id === "heap" && climbs ? "Only climbs" : undefined;
+    return [{ id, label: title, value: format(most.now ?? 0), note: wrong ?? (lines[id].length > 1 ? machineOf({ service: name, name: most.name }) : undefined), trend: most.values, at: readAt(start, step, most.values, format) }];
+  });
+}
+function Runtime({ page, plan, asked, onGauge }: { page: ServicePage | undefined; plan: Plan["gauges"]; asked: Gauge | undefined; onGauge: (id: Gauge) => void }) {
+  const [first] = plan;
+  if (!first) return null;
+  const { id, lines } = plan.find((one) => one.id === asked) ?? first;
+  const { title, format } = GAUGES[id];
+  const common = { title, height: 220 };
   // A machine whose name is not here yet has its place in the legend.
   const drawn = page?.lines[id].map(({ name, values }, nth) => ({ id: name, label: machineOf({ service: page.name, name }), tone: TONES[nth]!, values, fill: nth === 0 })) ?? Array.from({ length: lines }, (_, nth) => ({ id: String(nth), label: "\u2007".repeat(8), tone: TONES[nth]!, values: [] }));
-  return <Block span={span} title={title} tag={tag > 0 && (page ? <Tag tone="quiet">{says}</Tag> : <Hole w={tag} as="tag" />)}>{page ? <Chart {...common} start={page.start} step={page.step} format={format} series={drawn} /> : <Chart waiting {...common} series={drawn} />}</Block>;
+  return (
+    <>
+      {plan.length > 1 && (page ? <Figures label="Its machines" figures={gaugesOf(page)} value={id} onChange={(next) => onGauge(next as Gauge)} /> : <Figures label="Its machines" waiting figures={plan} value={id} />)}
+      <Block kind="chart" title={title}>{page ? <Chart key={id} {...common} start={page.start} step={page.step} format={format} series={drawn} /> : <Chart waiting {...common} series={drawn} />}</Block>
+    </>
+  );
 }
 
 type Part = { id: string; name: string; kind?: Kind; share: number; to: Address };
