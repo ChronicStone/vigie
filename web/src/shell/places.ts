@@ -72,7 +72,7 @@ export const PLACES: readonly Group[] = [
       { label: "Web", kind: "browser", to: "/web", key: "b", views: [{ label: "Overview", to: "/web" }, { label: "Visits", to: "/web/visits", key: "v" }, { label: "Pages", to: "/web/pages" }] },
       { label: "Flows", kind: "steps", to: "/flows", key: "f", holds: ["/entities"] },
       { label: "Customers", kind: "person", to: "/customers", key: "c" },
-      { label: "Status page", kind: "browser", to: "/status-page" },
+      { label: "Status page", kind: "antenna", to: "/status-page" },
     ],
   },
 ];
@@ -83,8 +83,8 @@ export interface Section extends View { kind: Kind; right?: Permission }
 export const YOU: Section = { label: "Account", kind: "person", to: "/settings/account" };
 export const GROUPS = {
   organisation: [
-    { label: "People", kind: "person", to: "/settings/people", right: "people:manage" },
-    { label: "Roles", kind: "lock", to: "/settings/roles" },
+    { label: "People", kind: "people", to: "/settings/people", right: "people:manage" },
+    { label: "Roles", kind: "roles", to: "/settings/roles" },
     { label: "Security", kind: "lock", to: "/settings/security", right: "sign-in:manage" },
     { label: "Audit", kind: "file", to: "/settings/audit", right: "audit:read" },
   ],
@@ -92,11 +92,11 @@ export const GROUPS = {
     { label: "Channels", kind: "message", to: "/settings/channels", right: "channels:manage" },
     { label: "Agents", kind: "agent", to: "/settings/agents", holds: ["/approvals"] },
     { label: "Keys", kind: "key", to: "/settings/keys", right: "keys:manage" },
-    { label: "GitHub", kind: "release", to: "/settings/github" },
+    { label: "GitHub", kind: "branch", to: "/settings/github" },
   ],
   data: [
     { label: "Storage", kind: "database", to: "/settings/storage", right: "project:manage" },
-    { label: "Privacy", kind: "lock", to: "/settings/privacy", right: "project:manage" },
+    { label: "Privacy", kind: "hidden", to: "/settings/privacy", right: "project:manage" },
     { label: "Server", kind: "service", to: "/settings/server", right: "system:read" },
   ],
 } as const satisfies Record<string, readonly Section[]>;

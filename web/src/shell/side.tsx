@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLayouts } from "@web/lib/definitions.ts";
 import { menuOf, type MenuPart } from "../definitions/menu.ts";
-import { Avatar, Button, Hidden, Hole, Icon, type Kind, Menu, MenuChoice, MenuItem, MenuLine, PixelCaret, PixelIcon, usePlan } from "../kit/index.ts";
+import { Avatar, Button, Hidden, Hole, type Kind, Menu, MenuChoice, MenuItem, MenuLine, PixelCaret, PixelIcon, usePlan } from "../kit/index.ts";
 import * as say from "@web/lib/say.ts";
 import { projectHere, projects } from "@web/lib/project.ts";
 import { useScope } from "@web/lib/scope.ts";
@@ -65,8 +65,11 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
   // What the project put here is nearer to the page than the place that would hold it.
   const own = parts.flatMap(({ items }) => items).find((item) => "link" in item && (path === item.link.to || path.startsWith(`${item.link.to}/`)));
   // The definitions may move every group, and a menu never moves under the pointer: until they are here it stands as it did the last time, and the first time of all it is not drawn.
+  const rows = useRef<HTMLElement>(null);
+  // In a low window the last places are under the edge: the open one never is.
+  useEffect(() => { void rows.current?.querySelector("[aria-current]")?.closest("li")?.scrollIntoView({ block: "nearest" }); }, [path]);
   return (
-    <nav className={css.rows} data-waits={(!isKnown && !stood) || undefined} data-slides={comes} aria-label="Places">
+    <nav ref={rows} className={css.rows} data-waits={(!isKnown && !stood) || undefined} data-slides={comes} aria-label="Places">
       {parts.map(({ title, items, toCome }, i) => (
         <Group key={i} title={title} toCome={toCome}>
           {items.map((item) => {
@@ -98,7 +101,7 @@ function Settings({ comes, onLeave }: { comes: string | undefined; onLeave?: () 
   const [adds, setAdds] = useState(false);
   return (
     <nav className={css.rows} data-slides={comes} aria-label={SETTINGS.label}>
-      <Go to={left.to} search={left.search} className={css.row} aria-label={`${SETTINGS.label}, back to ${left.label}`} title={`Back to ${left.label}`} onClick={onLeave}><Icon name="back" /><span className={css.words}>{SETTINGS.label}</span></Go>
+      <Go to={left.to} search={left.search} className={css.row} aria-label={`${SETTINGS.label}, back to ${left.label}`} title={`Back to ${left.label}`} onClick={onLeave}><PixelIcon kind="back" size={13.5} plain /><span className={css.words}>{SETTINGS.label}</span></Go>
       {useSettingsRows().map(({ title, rows, toCome, adds: mayAdd }, i) => (
         <Group key={i} title={title} toCome={toCome} end={mayAdd && <Button kind="act" onClick={() => setAdds(true)}>New</Button>}>
           {rows.map(({ label, to, kind, isOff }) => <Row key={to} label={label} to={to} kind={kind} isHere={to === at?.to || path === to || path.startsWith(`${to}/`)} count={isOff && <small className={css.count}>Archived</small>} onLeave={onLeave} />)}

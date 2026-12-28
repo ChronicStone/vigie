@@ -68,5 +68,8 @@ small.count { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 .side[data-phone] { padding: 0 8px 8px; }
 .side[data-phone] .key { display: none; }
 .side[data-phone] :is(.project, .row, .person) { font-size: var(--k-text-title); }
-.side[data-phone] :is(.row, .page) { height: 36px; }
+.side[data-phone] .row { height: 36px; }
+/* The pages of the open place are tabs over the page. */
+.side[data-phone] .pages { display: none; }
+.side[data-phone] .row[aria-current] { background: var(--k-here); }
 .side[data-phone] .project { padding-right: 60px; }
