@@ -1,4 +1,7 @@
 .sections { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; width: 100%; max-width: var(--k-settings); min-width: 0; }
+.sections[data-new] > :has([data-wait]) ~ * { visibility: hidden; }
+/* What did not come is said over all of it. */
+:global([data-piece="band"]):has(~ .sections) { max-width: var(--k-settings); margin-bottom: 16px; }
 .section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 
 /* Its words are on the edges of its card. */
@@ -23,6 +26,8 @@
 .opens { margin: 0; border: 0; border-radius: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: left; text-decoration: none; }
 :is(button, a).opens { cursor: pointer; }
 .mark { display: grid; flex: none; place-items: center; width: 20px; color: var(--k-text); }
+/* Until it is known what it is of. */
+:is(.opens[data-wait] > .mark, .row[data-wait] svg) { color: var(--k-faint); }
 .time { flex: none; width: 56px; color: var(--k-muted); }
 .words { display: flex; flex: 1 1 0; flex-wrap: wrap; column-gap: 12px; min-width: 45%; padding: 8px 0; }
 .state { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--k-muted); font-variant-numeric: tabular-nums; text-align: right; }
@@ -116,6 +121,15 @@
   .row > [data-under] { grid-row: 2; grid-column: 1 / -1; margin-top: -8px; padding-right: 0; padding-bottom: 8px; }
   .row > [data-under]:empty { display: none; }
   :is(.heads, .row) > [data-mid]:not([data-slim]) { display: block; }
+  /* The two that are left stand on the two edges. */
+  :is(.heads, .row) > :last-child:not([data-under]) { text-align: right; }
+  .row > :last-child:not([data-under]) button:global([data-kind="quiet"]) { align-self: flex-end; }
+  /* What is wrong takes words: they are under the name, not broken beside it. */
+  .opens:has(> .state[data-tone="bad"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .opens:has(> .state[data-tone="bad"]):has(> .mark) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .opens:has(> .state[data-tone="bad"]) > :is(.mark, .arrow) { grid-row: 1 / span 2; }
+  .opens:has(> .state[data-tone="bad"]) > .words { grid-column: -3 / -2; padding-bottom: 0; }
+  .opens > .state[data-tone="bad"] { grid-row: 2; grid-column: -3 / -2; padding-bottom: 8px; text-align: left; }
   /* A line of what happened: when, what, and under it to whom. */
   .opens:has(> .time) { flex-wrap: wrap; row-gap: 0; }
   .opens:has(> .time) > .words { flex: 1 1 40%; padding-bottom: 0; }

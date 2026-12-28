@@ -58,10 +58,10 @@
   /* The steps of a trace. The broken one is bad. */
   --k-step-code: var(--k-data-7);
   /* What the disk holds, in the order of Storage. */
-  --k-kept-traces: var(--k-blue);
-  --k-kept-logs: light-dark(#8fc4ff, #8fc4ff);
-  --k-kept-metrics: light-dark(#1d5fae, #c9e2ff);
-  --k-kept-totals: light-dark(#0d3c73, #2f6db3);
+  --k-kept-traces: light-dark(#1d63b8, var(--k-blue));
+  --k-kept-logs: light-dark(#b3d4f7, #8fc4ff);
+  --k-kept-metrics: light-dark(#5aa2f0, #c9e2ff);
+  --k-kept-totals: light-dark(#0d2f5c, #2f6db3);
   --k-step-database: var(--k-blue);
   --k-step-provider: var(--k-data-2);
   --k-step-queue: var(--k-blue-dim);

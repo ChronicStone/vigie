@@ -20,6 +20,9 @@
   transition: opacity var(--k-appear) var(--k-ease), scale var(--k-appear) var(--k-ease);
 }
 .dialog[data-small] { width: min(380px, calc(100vw - 24px)); }
+/* In Settings an address or a link is read whole. */
+.dialog[data-set] { width: min(560px, calc(100vw - 24px)); }
+.dialog[data-small][data-set] { width: min(440px, calc(100vw - 24px)); }
 .dialog:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.98; }
 
 /* A block that floats: the same header, corners and places. */

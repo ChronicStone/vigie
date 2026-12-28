@@ -5,6 +5,7 @@ import { projectHere, strangerIn } from "@web/lib/project.ts";
 import { environments, type RootSearch } from "@web/lib/scope.ts";
 import { Button, Empty, Kit } from "../kit/index.ts";
 import { usePopups } from "../kit/later.ts";
+import { Place } from "../kit/place.ts";
 import { BarSlots, TopBar } from "./bar.tsx";
 import { isSilent, useShellData } from "./data.ts";
 import { useGo, useStep } from "./go.tsx";
@@ -44,6 +45,7 @@ function Frame() {
   const drawn = usePopups() !== null;
   const path = useLocation({ select: (location) => location.pathname });
   const find = useCallback(() => { setMenuOn(null); setFinding((open) => !open); }, []);
+  const isSettings = path.startsWith("/settings");
   const stranger = strangerIn(useSearch({ strict: false }) as RootSearch);
   // No app ever sent here: a page that reads what comes has one thing to say, and all of them the same.
   const readsLive = useMatches({ select: (matches) => matches.at(-1)?.staticData.tools?.includes("live") ?? false });
@@ -71,13 +73,13 @@ function Frame() {
   return (
     <BarSlots>
       {(setTools, alone) => (
-        <div className={css.shell} data-tight={alone || undefined} data-set={path.startsWith("/settings") || undefined} data-asking={asking || undefined}>
+        <div className={css.shell} data-tight={alone || undefined} data-set={isSettings || undefined} data-asking={asking || undefined}>
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
           <div className={css.page}>
             <TopBar services={shell.data?.services ?? NO_SERVICES} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
-              {stranger ? <Stranger {...stranger} /> : <Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense>}
+              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "cards" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>
             <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
           </div>

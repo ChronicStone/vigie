@@ -25,7 +25,8 @@ export interface Asked<T> {
  * Figures once shown stay as they are: when the newest do not come, `Live` says it for the page.
  */
 export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: ReactNode; children: (data: T) => ReactNode }) {
-  const isPage = use(Place) === "page";
+  const place = use(Place);
+  const isPage = place !== "block";
   // An answer that was here before has nothing to play.
   const has = of.data !== undefined;
   const coming = useRef(!has);
@@ -74,7 +75,7 @@ export function Answer<T>({ of, waiting, children }: { of: Asked<T>; waiting?: R
   return (
     <div ref={box} className={css.awaited} role={has || trouble ? undefined : "status"} aria-label={has || trouble ? undefined : isSlow ? "Still loading" : "Loading"} data-still={trouble ? "" : undefined}>
       {own && <InTrouble of={own} />}
-      <Awaited value={!has ? wait : rests ? RESTS : HERE}><Tell value={above ?? tell}><Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
+      <Awaited value={!has ? wait : rests ? RESTS : HERE}><Tell value={above ?? tell}>{!has && place === "cards" && <Light rank={2} />}<Coming value={coming}>{has ? children(of.data as T) : waiting}</Coming>{!has && !isPage && <Light rank={2} top="var(--k-block-head)" />}</Tell></Awaited>
     </div>
   );
 }
@@ -109,7 +110,7 @@ function useWaited(asking: boolean) {
 
 /** What a block, or a page, is in one line: the state in two or three words, one fact that is still true, and at the end the way out of it. Never a line in the middle of nothing. */
 export function StateBand({ tone, kind, detail, action, children }: { tone?: "bad"; /** Where it is all there is, it is a block of its own, and has its icon. */ kind?: Kind; detail?: ReactNode; /** One button, or the line of code with its Copy. */ action?: ReactNode; children: ReactNode }) {
-  const isPage = use(Place) === "page";
+  const isPage = use(Place) !== "block";
   const bad = tone === "bad";
   return (
     <div data-piece="band" className={css.band} data-tone={tone} data-alone={isPage || undefined} data-nothing="" role={bad ? "alert" : undefined}>

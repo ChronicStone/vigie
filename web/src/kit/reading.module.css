@@ -42,6 +42,8 @@
 }
 .line[data-sign="+"] { background: var(--k-read-added); }
 .line[data-sign="-"] { background: var(--k-read-removed); }
+/* In Settings what a change put there is new, not good. */
+:global([data-set][role="dialog"]) .line[data-sign="+"] { background: var(--k-blue-tag); }
 .line[data-sign="+"] .sign { color: var(--k-lit); }
 .line[data-sign="-"] .sign { color: var(--k-bad-ink); }
 

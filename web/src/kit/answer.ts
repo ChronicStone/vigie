@@ -48,6 +48,11 @@ export function useTellLost(isLost: boolean, { since, asks, retry }: Lost) {
 /** What the top bar says of the page: null while every answer is good. */
 export const useLost = () => useSyncExternalStore((read) => { readers.add(read); return () => void readers.delete(read); }, () => one, () => null);
 
+let isLong = false;
+/** Where nothing runs over what waits, the bar says that the wait is long. */
+export function tellLong(is: boolean) { isLong = is; for (const read of readers) read(); }
+export const useLong = () => useSyncExternalStore((read) => { readers.add(read); return () => void readers.delete(read); }, () => isLong, () => false);
+
 /** Why a block has nothing to show, and the way to ask again. */
 export interface Trouble { /** Nothing answers, whatever is asked: one place says it for the whole page. Otherwise it is of this block alone. */ away: boolean; /** What the server wrote for a person. */ says?: string; working: boolean; /** Left out when it would be the same answer. */ retry?: () => void; /** It is of what was pressed, not of what is shown: it can be put away. */ close?: () => void }
 /** What stands here is still to come. Left empty, nothing is known of its answer. */

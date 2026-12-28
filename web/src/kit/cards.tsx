@@ -1,6 +1,6 @@
 import { useRender } from "@base-ui/react/use-render";
-import { useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import css from "./cards.module.css";
 import { nameIn } from "./ident.tsx";
@@ -12,9 +12,16 @@ import { isAmount } from "./unit.tsx";
 /** A name, read as what it is. A figure is no name. */
 const said = (shown: ReactNode) => (typeof shown === "string" && isAmount(shown) ? shown : nameIn(shown));
 
-/** A page of Settings: its sections one under the other, from the left edge of the canvas. */
-export function Cards({ children }: { children: ReactNode }) {
-  return <div className={css.sections}>{children}</div>;
+/**
+ * A page of Settings: its sections one under the other, from the left edge of the canvas.
+ * `grows`: how long a section is depends on the answer. The first time on this machine nobody knows it, so what is under the one that waits comes with it, and never moves. After that it waits as it stood.
+ */
+export function Cards({ grows = false, children }: { grows?: boolean; children: ReactNode }) {
+  const node = useRef<HTMLDivElement>(null);
+  const what = onPage("sections");
+  const isNew = grows && !lastTime<boolean>(what);
+  useEffect(() => { if (grows && !node.current!.querySelector("[data-wait]")) keepTime(what, true); });
+  return <div ref={node} className={css.sections} data-new={isNew || undefined}>{children}</div>;
 }
 
 /** One section: its title, how many are wrong and the way to add one, over its card. */

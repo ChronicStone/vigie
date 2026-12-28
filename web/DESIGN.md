@@ -43,7 +43,7 @@ One style, several structures. A grid of blocks suits a dashboard, where one wat
 | **Console** | Queues, workers | Queues on the left, their work on the right, acts that say what came of them | Temporal, Trigger.dev |
 | **Canvas** | The map | From edge to edge | |
 | **Workbench** | Explore, an alert, a trigger, a chart of a dashboard | The question on top, in one order everywhere; the answer changes as you choose | Hex, Axiom |
-| **Form** | Settings | Blocks side by side, one control per row | Vercel, Linear |
+| **Form** | Settings | Cards one under the other, one control per row | Vercel, Linear |
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ On light: the same hue, dark enough for 4.5 to 1.
 | In a table a choice is words and a caret | Ten boxes in a column are a wall | `Pick`, `Select` in a `Table` | By eye |
 | **What is on is blue, what is not is an outline**, in a box to tick as in a switch. One that is set in code keeps its state at half strength | It is seen from the other side of the room, and nobody presses what cannot be changed here | `Checkbox`, `Switch` | By eye |
 | A menu offers only what has an answer: on a page about visitors, the services that have some | One picks a service and gets an empty page: the menu said it was there | `BarServices` | By eye |
-| **A form is a dialog**: labels above the fields, Cancel and one white button | It is a short stop, and the page behind says where one comes back | `FormDialog` | `kit-things.e2e` |
+| **A form is a dialog**: labels above the fields, Cancel and one white button. In Settings it has no icon, unless its thing has one of its own | It is a short stop, and the page behind says where one comes back | `FormDialog` | `kit-things.e2e` |
 | **The main button always answers**: it says what is missing, it is never asleep | A grey button does not say why | `FormDialog`, `Button working` | `kit-only`: asleep. `kit-things.e2e` |
 | Controls side by side have one height: 32 in the top bar, 30 in the header of a block | A bar of three heights looks unfinished before one has read it | `--k-control`, `--k-control-in` | By eye |
 | Everything can be done from the keyboard; a list is one stop for Tab | Twenty rows are not twenty stops | `Table`, `Lines`, `Ticks`, `useOneStop` | `kit-things.e2e` |
@@ -255,6 +255,7 @@ A rail needs 900 px. Below, a `<Split>` is one column: the blocks about one thin
 | A press is answered in 100 ms, pushes nothing, and nothing goes and comes back | The eye follows what moves, and loses what it was reading | `useSameRoom`, `useCounts`, `Answer` | `movement.e2e`: every page, with a processor four times slower |
 | Under 120 ms no wait, over 2 s it says so, over 10 s it says what does not answer and offers a new try | A flash is worse than a short nothing | `Answer` | `waits`, `kit-answer` |
 | One light on a page, and only where it is seen | Two things that move are two places to look, and what nobody sees costs as much | `Light` | `waits`: one, in sight |
+| **Settings waits without the light**: dots, and "Still loading" in the bar when it is long. What is under a list whose length nobody knows yet comes with it | Nothing there is watched, and a section pushed down is read twice | `Cards grows`, `Crumbs` | By eye |
 | Nothing that failed is said twice | Five red headers for one server that is down are five things to read | `Answer`, `Live` | `little-to-say.e2e`: all of a page, then each question alone |
 | What goes to another place is placed once, then drawn from where it was | A size that changes at each image places the whole page again | `glide` | `movement.e2e`: nothing pushed |
 | Arriving once, in 320 ms, with `transform`, `opacity`, `clip-path` | Motion says "here it is". Twice, it says "wait for me" | `useArrival`, `--k-arrive`, `--k-appear`, `--k-ease` | `waits`, `smooth.e2e`: 60 images a second on 100 charts |

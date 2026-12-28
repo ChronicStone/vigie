@@ -29,12 +29,12 @@ const ONE_LINE = 72;
 
 /** Where a page stands when it is not in the list its place opens with. */
 interface Up { label: string; to: string }
-interface Slots { /** After every tool: the white button of a list, and the one More menu when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string; setName: (name: string) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
+interface Slots { /** After every tool: the white button of a list, and the one More menu when the bar folds. */ end: HTMLElement | null; setEnd: (element: HTMLElement | null) => void; /** The page says its name itself, and it is on the screen. */ named: boolean; name: string | null; setName: (name: string | null) => void; /** What it is, for how its name is read. */ kind: Kind | undefined; setKind: (kind: Kind | undefined) => void; /** Its state, in one word. */ tag: string; setTag: (tag: string) => void; up: Up | null | undefined; setUp: (up: Up | null | undefined) => void; /** The page draws its own name there. */ here: HTMLElement | null; setHere: (element: HTMLElement | null) => void; drawn: boolean; setDrawn: (drawn: boolean) => void; tools: HTMLElement | null; tabs: HTMLElement | null; setTabs: (element: HTMLElement | null) => void; /** How many pieces the page itself put in the bar. */ own: number; setOwn: (change: (own: number) => number) => void; /** The page is being changed: only its own buttons are there. */ alone: boolean; setAlone: (alone: boolean) => void; /** The page has a More menu of its own, which takes what does not fit in the bar. */ menus: number; setMenus: (change: (menus: number) => number) => void; /** What the bar offers here. */ rest: Rest | null; setRest: (rest: Rest | null) => void; /** No room for the lists beside the name. */ short: boolean; setShort: (short: boolean) => void; /** No room for everything it offers: the rest is in its More menu. */ folds: boolean; setFolds: (folds: boolean) => void; /** The page has a "Copy link" of its own, which can also freeze it. */ /** How the page itself copies its link. */ copies: (() => void) | null; setCopies: (copies: (() => void) | null) => void; /** The page answers only for some of the services. */ only: readonly string[] | null; setOnly: (only: readonly string[] | null) => void }
 interface Rest { tools: readonly Tool[]; services: readonly string[] }
 const Bar = createContext<Slots | null>(null);
 
 export function BarSlots({ children }: { children: (setTools: (element: HTMLElement | null) => void, /** The page is being changed. */ alone: boolean) => ReactNode }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState<string | null>("");
   const [kind, setKind] = useState<Kind>();
   const [tag, setTag] = useState("");
   const [up, setUp] = useState<Up | null>();
@@ -56,15 +56,15 @@ export function BarSlots({ children }: { children: (setTools: (element: HTMLElem
   return <Bar value={{ name, setName, kind, setKind, tag, setTag, up, setUp, here, setHere, drawn, setDrawn, tools, tabs, setTabs, own, setOwn, alone, setAlone, menus, setMenus, end, setEnd, named, rest, setRest, short, setShort, folds, setFolds, copies, setCopies, only, setOnly }}><Page value={page}>{children(setTools, alone)}</Page></Bar>;
 }
 
-/** The page is about one thing: this is its name, in the top bar and in the browser's tab. */
-export function PageName({ children, kind, tag = "", up }: { children: string; /** The icon of its header says how its name is read: `kind="database"` for a query. */ kind?: Kind; /** Its state, in one word: "Draft". */ tag?: string; /** The list it is one of, when no tab leads there: "Orders", before "Order 7781". null when nothing is above it. */ up?: Up | null }) {
+/** The page is about one thing: this is its name, in the top bar and in the browser's tab. Undefined while it is not known: the bar says already what it is one of. */
+export function PageName({ children, kind, tag = "", up }: { children: string | undefined; /** The icon of its header says how its name is read: `kind="database"` for a query. */ kind?: Kind; /** Its state, in one word: "Draft". */ tag?: string; /** The list it is one of, when no tab leads there: "Orders", before "Order 7781". null when nothing is above it. */ up?: Up | null }) {
   const bar = use(Bar);
   const [setName, setKind, setTag, setUp] = [bar?.setName, bar?.setKind, bar?.setTag, bar?.setUp];
   const { label, to } = up ?? {};
   const alone = up === null;
   // Before the first image of the page: the bar never says the name of its list for one image, then its own.
   useLayoutEffect(() => {
-    setName?.(children);
+    setName?.(children ?? null);
     return () => setName?.("");
   }, [setName, children]);
   useLayoutEffect(() => {
@@ -271,7 +271,7 @@ function Title({ at }: { at: ReturnType<typeof whereIs> }) {
   const to = ({ label, to: address }: Up) => ({ label, render: <Go to={address} /> });
   if (drawn) return <><Crumbs up={[to(at.place)]} /><span ref={setHere} className={css.here} /></>;
   // The sidebar says which page of Settings this is, where it has the room.
-  if (isSettings) return at.view && name ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named}>{name}</Crumbs> : <Crumbs place={place}>{at.view?.label ?? place}</Crumbs>;
+  if (isSettings) return at.view && (name || name === null) ? <Crumbs up={up === null ? [] : [to(at.view)]} named={named} coming>{name ?? undefined}</Crumbs> : <Crumbs place={place}>{at.view?.label ?? place}</Crumbs>;
   if (!name) return at.view ? <Crumbs within={to(at.place)}>{at.view.label}</Crumbs> : <Crumbs>{place}</Crumbs>;
   if (up === null) return <Crumbs kind={kind}>{name}</Crumbs>;
   if (up) return <Crumbs up={[to(up)]} kind={kind} named={named}>{name}</Crumbs>;
