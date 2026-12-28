@@ -74,6 +74,8 @@ button.figure { cursor: pointer; }
   .figures[data-figures="8"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container figures (300px < width <= 560px) {
+  /* One of them may take two lines: their names stay on one. */
+  .figures:not([data-cards]) > .figure { align-content: start; }
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figures .figure b { white-space: normal; }
   .figures:not([data-cards]):has(> [data-wide]) { display: grid; }

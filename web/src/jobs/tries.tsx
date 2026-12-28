@@ -163,8 +163,6 @@ export function LogsBlock({ run, fills, onOpen }: { run?: RunFile; /** It ends i
   );
 }
 
-/** Its neighbours in the queue: those behind it while it has the slot, those that wait to be tried again as it does, or those before it while it waits for its turn. */
-export const othersOf = (run: RunFile) => (!run.others.length ? "" : run.state === "HELD" ? "behind" : run.tries.length ? "also" : "before");
 const OTHERS = { behind: "Behind it", also: "Also waiting", before: "Before it" };
 type Other = RunFile["others"][number];
 const other = columnsOf<Other>();

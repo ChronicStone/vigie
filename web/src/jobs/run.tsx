@@ -6,12 +6,14 @@ import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf, whoIs } from "@web/lib/subject.ts";
-import { Answer, Block, type BlockProps, ButtonLink, Code, Hole, IconButton, Ident, Jam, Measure, Menu, MenuItem, Pad, Stack, Tag, usePlan } from "../kit/index.ts";
+import { Answer, Block, type BlockProps, ButtonLink, Code, Figures, Hole, IconButton, Ident, Line, Lines, Menu, MenuItem, Named, Pad, Stack, Tag, usePlan, Within } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { useWithin } from "@web/lib/known.ts";
 import { Team } from "../shell/team.tsx";
 import { RunButton, RunWhy, useMay, type Verb } from "../shell/act.tsx";
-import { Tried } from "./tries.tsx";
+import { figuresOf } from "./figures.ts";
+import { lastTry } from "./stands.ts";
+import { StepsBlock, Tried } from "./tries.tsx";
 import { isOver } from "./words.ts";
 import css from "./run.module.css";
 
@@ -23,8 +25,6 @@ export const useRun = (id: string | undefined, /** The trace of one of its tries
 
 /** It waits for a provider that still refuses most of what it is asked. */
 const refused = ({ state, lane }: RunFile) => (state === "WAITING" && lane?.kind === "provider" && lane.bad ? lane.name : "");
-/** The one that says where it stands. It is not always the newest: a run that is over may have been taken again by a worker that died. */
-export const lastTry = (run: RunFile) => run.tries[run.told];
 export const isWrong = (run: RunFile) => run.state === "HELD" || run.state === "FAILED" || refused(run) !== "";
 export const nameOfRun = ({ about, id }: { about: string; id: string }) => about || id;
 
@@ -73,34 +73,36 @@ export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has 
   };
 }
 
+/** Its two first figures, then who is in its way, and its tries once there are several. */
 function Opening({ run }: { run: RunFile }) {
-  const last = lastTry(run);
-  const usual = run.usual.took ? `usually ${say.length(run.usual.took)}` : undefined;
-  if (planOf(run).opens === "tries") return <Tried run={run} few={FEW} />;
-  if (last && !last.ended) return <Measure {...say.read(say.since(last.start, run.now))} label={`on ${last.worker}`} aside={usual} />;
-  if (run.held) return <Measure {...say.read(say.since(run.held.since, run.now))} label="nobody took it" />;
-  if (last) return <Measure {...say.read(say.length(last.ended - last.start))} label={last.worker} aside={usual} />;
-  if (run.waitsFor) return <Jam waiting={1} {...run.waitsFor} opens={whoIs(run.waitsFor)} />;
-  return run.recorded ? <Measure {...say.read(say.since(Math.max(run.recorded.at, run.recorded.later), run.now))} label="waiting" aside={run.usual.waited ? `usually ${say.length(run.usual.waited)}` : undefined} /> : null;
+  const within = useWithin({ job: run.kind });
+  const { lines, tries } = planOf(run);
+  const by = run.waitsFor ?? (run.held?.by ? { kind: "worker" as const, name: run.held.by, why: "silent", since: run.held.since } : null);
+  return (
+    <>
+      <Figures label="This run" figures={figuresOf(run, within).slice(0, 2)} />
+      {lines && by && <Lines label="In its way"><Line bad name={<Named kind={by.kind} bad>{by.name}</Named>} note={by.why} figure={say.since(by.since, run.now)} to={whoIs(by)!} /></Lines>}
+      {tries && <Within title="Tries" meta={run.of ? `${say.count(run.tries.length)} of ${say.count(Math.max(run.of, run.tries.length))}` : say.count(run.tries.length)}><Tried run={run} few={FEW} /></Within>}
+    </>
+  );
 }
+const OpeningWaits = ({ plan: { lines, tries } }: { plan: Plan }) => <><Figures waiting label="This run" figures={[{ id: "0", label: "" }, { id: "1", label: "" }]} />{lines && <Lines label="In its way" waiting={1} />}{tries && <Within title="Tries"><Tried /></Within>}</>;
 
 /** The way back to what the rail showed before. Where it comes over the page it has a cross of its own. */
 export const Back = ({ label = "Back to the queue", onClose }: { label?: string; onClose?: () => void }) => (useSlim() || !onClose ? null : <IconButton kind="quiet" icon="close" label={label} onClick={onClose} />);
 
 /** What the rail of a run is made of: how it opens, and how long its texts are. */
-type Plan = { opens: "tries" | "figure" | "jam"; error: number; asked: number; result: number };
-const FIRST: Plan = { opens: "figure", error: 0, asked: 3, result: 0 };
+type Plan = { /** Somebody is in its way. */ lines: boolean; tries: boolean; steps: boolean; error: number; asked: number; result: number };
+const FIRST: Plan = { lines: false, tries: false, steps: true, error: 0, asked: 3, result: 0 };
 /** As many tries as a rail shows. */
-const FEW = 5;
+const FEW = 4;
 /** How many lines it takes where so many letters stand on one. */
 export const linesOf = (text: string, wide = Infinity) => (text ? text.replace(/\n+$/, "").split("\n").reduce((all, line) => all + Math.max(1, Math.ceil(line.length / wide)), 0) : 0);
 /** What it says goes on under itself. Its frames are cut to one line each. */
 export const linesOfError = (run: RunFile, narrow = false) => { const [says = "", ...frames] = (errorOf(run)?.text ?? "").replace(/\n+$/, "").split("\n"); return says ? linesOf(says, narrow ? 43 : 48) + frames.length : 0; };
 const planOf = (run: RunFile): Plan => {
-  const last = lastTry(run);
-  const line = run.tries.length > 1 || Boolean(last?.ended && last.retryAt && !isOver(run) && !run.held);
   const { asked, result } = textsOf(run);
-  return { opens: line ? "tries" : !last && !run.held && run.waitsFor ? "jam" : "figure", error: linesOfError(run), asked: linesOf(asked), result: linesOf(result) };
+  return { lines: Boolean(run.waitsFor || run.held?.by), tries: run.tries.length > 1 && !run.putOff, steps: Boolean(run.steps[run.tries.at(-1)?.trace ?? ""]), error: linesOfError(run), asked: linesOf(asked), result: linesOf(result) };
 };
 
 /** One run beside its list: enough to judge it, and the way in. Until its id is known it waits. */
@@ -122,11 +124,12 @@ function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onC
         tag={run && <><RunState run={run} /><Team job={run.kind} /></>}
         link={page}
         {...(nth !== undefined && head)}
-        {...(nth === undefined && { actions: <Back onClose={onClose} />, footer: <><RunActs run={run} first /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></> })}
+        {...(nth === undefined && { actions: <Back onClose={onClose} />, ruled: true, footer: <><RunActs run={run} first /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></> })}
       >
-        {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <Jam /> : <Tried />}
+        {run ? <Opening run={run} /> : <OpeningWaits plan={plan} />}
       </Block>
       {run ? <RunError run={run} /> : plan.error > 0 && <RunError waiting={plan.error} />}
+      {nth === undefined && plan.steps && <StepsBlock run={run} trace={run?.tries.at(-1)?.trace ?? ""} title="What it did" />}
       {nth === undefined && (run ? <Asked run={run} /> : <Asked waiting={plan} />)}
     </>
   );
