@@ -19,14 +19,16 @@ export type Layouts = {
   routes: Shows;
   errors: Shows;
   known: Readonly<Record<"jobs" | "routes" | "errors", Readonly<Record<string, { owner?: string; /** Milliseconds. */ within?: number }>>>>;
-  entities: Readonly<Record<string, { title?: string; ids: readonly IdJson[]; show?: readonly BlockJson[]; load: boolean; /** It goes through a flow. */ walks: boolean; facts: readonly { label: string; kind?: FieldJson["kind"] }[] }>>;
+  entities: Readonly<Record<string, { title?: string; ids: readonly IdJson[]; show?: readonly BlockJson[]; load: boolean; /** Those it goes through, by id. */ flows: readonly string[]; facts: readonly { label: string; kind?: FieldJson["kind"] }[] }>>;
+  /** How many steps each has. */
+  flows: Readonly<Record<string, number>>;
   dashboards: Readonly<Record<string, { title?: string; group?: string; period?: PeriodJson; show: readonly BlockJson[] }>>;
   signals: Readonly<Record<string, { title?: string }>>;
   /** A mark that changes with what the component is. */
   components: Readonly<Record<string, string>>;
   actions: readonly Offered[];
 };
-const NONE: Layouts = { version: 0, screens: {}, jobs: {}, routes: {}, errors: {}, known: { jobs: {}, routes: {}, errors: {} }, entities: {}, dashboards: {}, signals: {}, components: {}, actions: [] };
+const NONE: Layouts = { version: 0, screens: {}, jobs: {}, routes: {}, errors: {}, known: { jobs: {}, routes: {}, errors: {} }, entities: {}, flows: {}, dashboards: {}, signals: {}, components: {}, actions: [] };
 
 const LAYOUTS = ["definitions", "layouts"];
 /** Read once, then every half minute: what somebody applies shows without a reload. While they save files with `vigie apply --watch`, every second. */

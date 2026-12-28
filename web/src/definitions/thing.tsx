@@ -11,7 +11,7 @@ import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { PageName } from "@web/shell/bar.tsx";
 import { OrGone } from "@web/shell/gone.tsx";
-import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, useStepFacts } from "../flows/road.tsx";
+import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, useIsRunKnown, useStepFacts } from "../flows/road.tsx";
 import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { useScreen } from "../kit/slot.tsx";
@@ -23,12 +23,17 @@ import { written } from "@web/lib/write.ts";
 
 type File = { thing: ThingPage | null; road: RoadFile | null };
 /** What the wait keeps of such things: which blocks they have, and how long each is. */
-type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
-const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", at: "", error: false, facts: [], described: true, says: false };
+type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; /** How many the flow has. */ steps: number; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
+const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", steps: 0, at: "", error: false, facts: [], described: true, says: false };
+/** It goes through a flow, and nobody opened one of them yet. */
+const ANY = "any";
 /** The first of its kind that is opened waits for what the project says of them all: its facts, and whether they go through a flow. */
-const firstOf = (kind: Layouts["entities"][string] | undefined): Plan => {
-  const many = kind ? Math.min(MOST, kind.facts.length) : 2;
-  return { ...FIRST, figures: many < 2 ? [] : Array.from({ length: many }, (_, i) => ({ id: String(i), label: "" })), ...((kind?.walks ?? true) && { flow: "any" }) };
+const firstOf = ({ entities, flows }: Layouts, of: string): Plan => {
+  const kind = entities[of] ?? Object.values(entities).find((one) => one.flows.includes(of));
+  const steps = Math.max(0, ...(kind?.flows ?? [of]).map((flow) => flows[flow] ?? 0));
+  // When the app says nothing of it, its flow says when it began and at which step it is.
+  const many = Math.min(MOST, kind?.facts.length || (steps && 2));
+  return { ...FIRST, figures: many < 2 ? [] : Array.from({ length: many }, (_, i) => ({ id: String(i), label: "" })), ...(steps > 0 && { flow: ANY, steps }) };
 };
 const MOST = 5;
 /** Longer than that it is read among the facts. */
@@ -65,7 +70,7 @@ function planOf(file: File, picked: string | undefined): Plan {
   const step = stepOf(road, picked);
   return {
     kind: "file", tag: road ? !road.ended : thing!.held !== null || thing!.issues.length > 0, acts: Number(Boolean(thing?.link)) + Number(Boolean(issueOf(file))), figures: toCome(figures),
-    flow: road?.process.id ?? "", at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
+    flow: road?.process.id ?? "", steps: road?.steps.length ?? 0, at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
   };
 }
 /** How many times each of its runs failed. */
@@ -79,8 +84,8 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
   const { thing, road } = file ?? {};
   const slim = useSlim();
   const open = useOpen();
-  const { layouts: { entities }, known: isTold } = useLayouts();
-  const plan = usePlan(`one ${of}`, file && planOf(file, picked), isTold ? firstOf(entities[of]) : FIRST);
+  const { layouts, known: isTold } = useLayouts();
+  const plan = usePlan(`one ${of}`, file && planOf(file, picked), isTold ? firstOf(layouts, of) : FIRST);
   useAskAgain(Boolean(thing?.problem));
   const name = thing?.name ?? road?.name;
   const { figures, rest } = file ? saidOf(file) : { figures: [], rest: [] };
@@ -89,10 +94,15 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
   const step = stepOf(road, picked);
   const at = { flow: plan.flow, kind: plan.at, road: road ?? undefined, step };
   const hasSteps = plan.flow !== "";
+  // Which blocks there are, and how tall, depends on how its run went. The first time nothing says it before: they are drawn once it is known.
+  const isRunKnown = useIsRunKnown(step);
+  const [isFirst, setFirst] = useState(false);
+  if (!isFirst && plan.flow === ANY) setFirst(true);
+  if (isFirst && file && isRunKnown) setFirst(false);
   const error = hasSteps && plan.error && { step: <StepError key={plan.at} {...at} /> };
   const { main, beside } = useScreen({ screen: "entity", id, name: thing?.entity }, {
     blocks: {
-      ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
+      ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} many={plan.steps} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
       // Under a thumb what broke comes right after the steps.
       ...(slim && error),
       ...(hasSteps && { ran: <StepRun key={plan.at} {...at} calm={issue !== undefined} /> }),
@@ -123,7 +133,7 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
       />
       {plan !== FIRST && <>
         {main.filter(isStrip)}
-        <Split label="Around it" rail={beside.length ? <Sheet fills><Parts>{beside}</Parts></Sheet> : null}><Sheet fills><Parts>{main.filter((node) => !isStrip(node))}</Parts></Sheet></Split>
+        {!isFirst && plan.flow !== ANY && <Split label="Around it" rail={beside.length ? <Sheet fills><Parts>{beside}</Parts></Sheet> : null}><Sheet fills><Parts>{main.filter((node) => !isStrip(node))}</Parts></Sheet></Split>}
       </>}
     </>
   );

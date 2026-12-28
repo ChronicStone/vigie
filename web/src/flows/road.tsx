@@ -39,8 +39,8 @@ export function roadFigures({ steps, at, ended, began, now, behind, process }: R
 const figureOf = ({ state, from, to, run }: RoadStep, now: number, tries: ReadonlyMap<string, number>) => (state === "failed" ? ((tries.get(run) ?? 0) > 1 ? say.times(tries.get(run)!, "try") : "Failed") : state === "skipped" ? "Not needed" : state === "ahead" ? "Not yet" : !from ? (state === "done" ? "Done" : "") : to ? say.length(to - from) : say.since(from, now));
 const stageOf = (step: RoadStep, now: number, tries: ReadonlyMap<string, number>): Stage => ({ id: step.kind, name: step.label, bad: isWrongAt(step), state: step.state === "held" || step.state === "failed" || step.state === "done" || step.state === "skipped" || step.state === "ahead" ? step.state : "now", figure: figureOf(step, now, tries) });
 /** Its steps, side by side. The one that is chosen is read under them. */
-export function RoadSteps({ road, tries, picked, onPick }: { road?: RoadFile; tries: ReadonlyMap<string, number>; picked: string; onPick: (kind: string) => void }) {
-  return road ? <Stages label="Steps" steps={road.steps.map((step) => stageOf(step, road.now, tries))} picked={picked} onPick={onPick} /> : <Stages waiting label="Steps" />;
+export function RoadSteps({ road, many, tries, picked, onPick }: { road?: RoadFile; /** How many it waits for. */ many: number; tries: ReadonlyMap<string, number>; picked: string; onPick: (kind: string) => void }) {
+  return road ? <Stages label="Steps" steps={road.steps.map((step) => stageOf(step, road.now, tries))} picked={picked} onPick={onPick} /> : <Stages waiting={many} label="Steps" />;
 }
 
 /** Of what the block of a step was made, for its next wait. */
@@ -56,6 +56,12 @@ function useStepRun({ flow, kind, step }: Of) {
   const run = step?.run ? asked.data : undefined;
   const isKnown = step !== undefined && (!step.run || run !== undefined || asked.isError);
   return { run, isKnown, name: wait(flow, kind) };
+}
+
+/** How the run of this step went is known, or it has none. */
+export function useIsRunKnown(step: RoadStep | undefined) {
+  const { data, isError } = useRun(step?.run || undefined);
+  return !step?.run || data !== undefined || isError;
 }
 
 /** Who holds it there: the one its queue waits for, or the one this run needed. */
