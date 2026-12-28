@@ -41,11 +41,10 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
     const { failed, held } = one ? { failed: one.failed > 0, held: one.waiting.length > 0 } : plan;
     return (
       <ChartGroup key={host} period={[from, to]} now={custom ? undefined : to} onZoom={zoom}>
-        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={known?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : waits && plan.tag && <Hole w={128} as="tag" />} menu={host && <More host={host} />}
-          actions={known ? known.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: known.last.trace })} />}>Open last failure</ButtonLink> : plan.failed && <Hole w={132} as="control" />}
+        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={known?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : waits && plan.tag && <Hole w={128} as="tag" />} menu={host && <More host={host} last={isStill ? known.last?.trace : undefined} />}
           facts={<Asked of={one} />}>{known ? known.name !== known.host && known.host : plan.host && <Hole w={120} />}</ObjectHeader>
         <Sheet>
-          {!isStill && <Block span={7} kind="traces" title={failed ? "Failed calls" : "Latest calls"}><First calls={one?.first} /></Block>}
+          {!isStill && <Block span={7} kind="traces" title={failed ? "Failed calls" : "Latest calls"} actions={failed && (one ? one.last && <ButtonLink render={<Go {...toOf(traceOf(one.last.trace))} />}>Open last</ButtonLink> : <Hole w={78} as="control" />)}><First calls={one?.first} /></Block>}
           <Parts span={isStill ? 12 : 5}>
             {!isStill && <Block kind="message" title="Answers"><Answers codes={one?.codes} waiting={plan.answers} /></Block>}
             {held ? <WaitingFor queues={known?.waiting} /> : <CalledBy of={known?.callers} over={isStill ? "30 days" : undefined} />}
@@ -141,7 +140,10 @@ const KIND: Columns<Kind> = [
 const Kinds = ({ one }: { one: ProviderPage | undefined }) => <Table label="Kinds of calls" fit columns={KIND} rows={one?.kinds} rowId={({ method, call: name }) => `${method} ${name}`} empty="" />;
 
 /** Its address is known before anything else is. */
-const More = ({ host }: { host: string }) => <ThingMenu of={providerOf(host)} isOpen kind="secondary"><MenuItem icon="copy" onSelect={() => copyText(host)}>Copy its address</MenuItem></ThingMenu>;
+function More({ host, last }: { host: string; /** The trace of its last failure, when the page has no list of them. */ last?: string }) {
+  const open = useOpen();
+  return <ThingMenu of={providerOf(host)} isOpen kind="secondary">{last && <MenuItem icon="traces" onSelect={() => open(traceOf(last))}>Open last failure</MenuItem>}<MenuItem icon="copy" onSelect={() => copyText(host)}>Copy its address</MenuItem></ThingMenu>;
+}
 
 type Caller = ProviderPage["callers"][number];
 const caller = columnsOf<Caller>();
