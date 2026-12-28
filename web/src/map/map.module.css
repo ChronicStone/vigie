@@ -1,18 +1,18 @@
 /* The canvas of the map: a ground, wires drawn on it, and blocks. plan.ts places them by these heights: a head of 42 px with its edge, a course of 52, figures of 54, lines of 32. Every colour is the kit's. */
 .page { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--k-canvas); }
-.room { position: absolute; inset: 0; overflow: clip; outline: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.room { --z: 1; position: absolute; inset: 0; overflow: clip; outline: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .room[data-held] { cursor: grabbing; }
 .room > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.room > [data-ink="ground"] { color: var(--k-line); }
-.room > [data-ink="wire"] { color: var(--k-axis); }
-.room > [data-ink="blue"] { color: var(--k-blue); }
-.room > [data-ink="bad"] { color: var(--k-bad); }
-.room > [data-ink="badWire"] { color: var(--k-bad-dim); }
-.room > [data-ink="port"] { color: var(--k-text-2); }
-.room > [data-ink="wireDim"] { color: color-mix(in srgb, var(--k-axis) 60%, var(--k-canvas)); }
-.room > [data-ink="blueDim"] { color: color-mix(in srgb, var(--k-blue) 36%, var(--k-canvas)); }
-.room > [data-ink="badDim"] { color: color-mix(in srgb, var(--k-bad) 36%, var(--k-canvas)); }
+.room > [data-paint="ground"] { color: var(--k-line); }
+.room > [data-paint="wire"] { color: var(--k-axis); }
+.room > [data-paint="blue"] { color: var(--k-blue); }
+.room > [data-paint="bad"] { color: var(--k-bad); }
+.room > [data-paint="badWire"] { color: var(--k-bad-dim); }
+.room > [data-paint="port"] { color: var(--k-text-2); }
+.room > [data-paint="wireDim"] { color: color-mix(in srgb, var(--k-axis) 60%, var(--k-canvas)); }
+.room > [data-paint="blueDim"] { color: color-mix(in srgb, var(--k-blue) 36%, var(--k-canvas)); }
+.room > [data-paint="badDim"] { color: color-mix(in srgb, var(--k-bad) 36%, var(--k-canvas)); }
 .layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 
 /* ---- A block ---- */
@@ -21,7 +21,7 @@
 /* The ground does not show through what is dimmed. */
 .block[data-dim] > *, .column > [data-dim] > *, .column[data-dim] > .head > * { opacity: 0.32; }
 .block[data-on] { border-color: var(--k-lit); }
-.head, .line, .part button { display: flex; flex: none; align-items: center; gap: var(--k-beside); width: 100%; padding: 0 14px; border: 0; background: none; color: var(--k-lit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.head, .line, .part button { display: flex; flex: none; align-items: center; gap: var(--k-beside); width: 100%; padding: 0 12px; border: 0; background: none; color: var(--k-lit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 .head { height: 40px; line-height: var(--k-lead); }
 .head:not(:last-child) { height: 41px; border-bottom: 1px solid var(--k-line); }
 .head:not(:last-child) + .facts { height: 53px; }
@@ -35,7 +35,7 @@
 .course [data-is="dots"] { fill: var(--k-blue-dots); mask: conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 5px 5px, conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 10px 10px; mask-composite: intersect; }
 .course [data-is="line"] { fill: none; stroke: var(--k-blue); stroke-width: 1.5px; }
 .course [data-is="best"] { fill: var(--k-lit); }
-.facts { display: flex; flex: none; align-items: center; gap: 24px; height: 54px; margin: 0; padding: 0 14px; }
+.facts { display: flex; flex: none; align-items: center; gap: 24px; height: 54px; margin: 0; padding: 0 12px; }
 .course + .facts { border-top: 1px solid var(--k-line); }
 .facts:not(:last-child) { border-bottom: 1px solid var(--k-line); }
 .facts > div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -70,7 +70,7 @@
 .part { position: absolute; right: 0; left: 0; overflow: clip; font-size: var(--k-text-small); content-visibility: auto; contain: strict; }
 .part[data-first] { border-top: 1px solid var(--k-line); }
 .part[data-bad] { background: var(--k-bad-head); }
-.part > p { display: flex; align-items: center; gap: var(--k-gap); height: 25px; margin: 0; padding: 0 14px; white-space: nowrap; }
+.part > p { display: flex; align-items: center; gap: var(--k-gap); height: 25px; margin: 0; padding: 0 12px; white-space: nowrap; }
 .part span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .part > p > span { color: var(--k-lit); }
 .part > p > b { color: var(--k-lit); }
@@ -80,7 +80,7 @@
 /* ---- From far ---- */
 /* The same block at the same place says its name and its figure, as large as they can be read. */
 .room[data-far] .block > :not(.head) { opacity: 0; }
-.room[data-far] .block > .head { position: absolute; inset: 0; z-index: 1; gap: calc(6px / var(--z)); height: auto; padding: 0 calc(5px / var(--z)); border: 0; background-color: var(--k-ground); font-size: min(12px / var(--z), (var(--wide) * 1px - 16px / var(--z)) / (var(--letters) * 0.6)); line-height: 1.2; }
+.room[data-far] .block > .head { position: absolute; inset: 0; z-index: 1; gap: calc(4px / var(--z)); height: auto; padding: 0 calc(4px / var(--z)); border: 0; background-color: var(--k-ground); font-size: min(12px / var(--z), (var(--wide) * 1px - 16px / var(--z)) / (var(--letters) * 0.6)); line-height: calc(14px / var(--z)); }
 .room[data-far] .block[data-bad] > .head { background-color: var(--k-bad-head); }
 .room[data-far] .block > .head small, .room[data-far] .block > .head > svg, .room[data-far] .block[data-small] > .head > b { display: none; }
 .room[data-far] .block[data-long] > .head { flex-direction: column; align-items: start; justify-content: center; }
@@ -88,7 +88,7 @@
 
 .room[data-far] :is(.part > *, .column > .facts) { opacity: 0; }
 .room[data-far] .part { border-color: transparent; }
-.room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: min(12px / var(--z), (var(--wide) * 1px - 10px / var(--z)) / (var(--letters) * 0.6)); line-height: 1.4; }
+.room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: min(12px / var(--z), (var(--wide) * 1px - 10px / var(--z)) / (var(--letters) * 0.6)); line-height: calc(16px / var(--z)); }
 .room[data-far] .column > .head > :is(svg, b) { display: none; }
 
 /* ---- Over the canvas ---- */
@@ -117,7 +117,7 @@
 .read { --k-edge: 16px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 /* Two facts on each line. */
 .figures { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
-.figures > div { padding: 10px var(--k-edge); border-bottom: 1px solid var(--k-line); }
+.figures > div { padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-line); }
 .figures > div:nth-child(even) { padding-left: 0; }
 .figures > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .figures > :is(:last-child, :nth-last-child(2):nth-child(odd)) { border-bottom: 0; }

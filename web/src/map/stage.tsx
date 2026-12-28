@@ -45,8 +45,8 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
 
   useLayoutEffect(() => {
     const place = room.current!;
-    const inks = [...place.querySelectorAll<HTMLElement>("[data-ink]")];
-    const painted = new Wires(canvas.current!, () => Object.fromEntries(inks.map((one) => [one.dataset.ink, getComputedStyle(one).color])) as unknown as Inks);
+    const inks = [...place.querySelectorAll<HTMLElement>("[data-paint]")];
+    const painted = new Wires(canvas.current!, () => Object.fromEntries(inks.map((one) => [one.dataset.paint, getComputedStyle(one).color])) as unknown as Inks);
     wires.current = painted;
     let soon: ReturnType<typeof setTimeout> | undefined;
     let sticks: { head: HTMLElement; top: number; room: number }[] = [];
@@ -183,7 +183,7 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
     <div className={css.stage}>
       <div ref={room} className={css.room} role="group" aria-label="Map" onClick={press} onPointerMove={(event) => { if (event.pointerType === "mouse" && !event.buttons) point(event.target); }} onPointerLeave={() => point(null)} onKeyDown={type} onFocus={focused} onDoubleClick={(event) => { const id = event.target instanceof Element && event.target.closest<HTMLElement>("[data-block]")?.dataset.block; if (id) to(id); }}>
         <canvas ref={canvas} aria-hidden="true" />
-        {INKS.map((ink) => <i key={ink} data-ink={ink} hidden />)}
+        {INKS.map((ink) => <i key={ink} data-paint={ink} hidden />)}
         <div ref={layer} className={css.layer} style={{ width: plan.width, height: plan.height }}>
           {columns.map(({ column, box, parts, isLast }) => <MapColumn key={column.block.id} column={column} box={box} places={parts} isOn={shown === column.block.id} isLast={isLast} lit={lit} />)}
           {[...plan.boxes].map(([id, box]) => !along.has(id) && <MapBlock key={id} block={city.blocks.get(id)!} box={box} isDim={isDim(id)} isOn={shown === id} />)}

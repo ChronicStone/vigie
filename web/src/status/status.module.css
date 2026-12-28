@@ -58,9 +58,9 @@ section + section > .of, .parts + .parts { border-top: 1px solid var(--k-line); 
 .said { display: grid; flex: none; align-content: start; padding: 16px var(--k-edge); }
 .said > small { color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); }
 .said > strong > span[data-tone] { align-items: start; gap: 12px; color: inherit; font-weight: inherit; white-space: normal; }
-.said > strong > span::before { margin-top: 9px; }
+.said > strong > span::before { margin-top: calc((var(--k-lead-name) - 8px) / 2); }
 .said > p { margin: 8px 0 0; color: var(--k-text); overflow-wrap: anywhere; }
-.brief ul { flex: 1; margin: 0; padding: 14px var(--k-edge); border-top: 1px solid var(--k-line); list-style: none; }
+.brief ul { flex: 1; margin: 0; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); list-style: none; }
 .brief li { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 12px; color: var(--k-text-2); font-size: var(--k-text-small); }
 .brief li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 /* The word, then its square on the edge. */
