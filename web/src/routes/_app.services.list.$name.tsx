@@ -91,8 +91,10 @@ function Service({ name }: { name: string }) {
   const asked = useScoped(servicePageFn, { name });
   const { from, to, custom } = useScope();
   const zoom = useZoom();
-  const plan = usePlan("service", asked.data && planOf(asked.data, [from, to]), FIRST);
+  const kept = usePlan("service", asked.data && planOf(asked.data, [from, to]), FIRST);
   const file = (one?: ServicePage, known?: ServicePage) => {
+    // With nothing in the period, what stands is what is known of it.
+    const plan = known && !one ? planOf(known, [from, to]) : kept;
     const lost = lostOf(one?.fault);
     const events: ChartEvent[] = [...(one?.releases.inPeriod.map(({ at, version }) => ({ at, label: shortRelease(version) })) ?? []), ...(lost && lost.since >= from ? [{ at: lost.since, label: `${lost.machine} stops`, tone: "bad" as const }] : [])];
     const isBeside = plan.busy || plan.waits || plan.releases;
@@ -135,8 +137,8 @@ function Top({ name, one, plan, view, onView, children }: { name: string; one: S
       // On a phone the first machine says it, or the figure in the red.
       tag={!narrow && (one ? fault && <ServiceTag fault={fault} now={one.now} link={lost ? <Go {...toOf(workerOf(lost.machine))} /> : undefined} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />)}
       actions={<>{bar ? <bar.Menu waits={false}>{menu}</bar.Menu> : menu}<ButtonLink icon="logs" render={<Go to="/logs" search={{ svc: name }} />}>Logs</ButtonLink></>}>
-      <QuietBand />
       {children}
+      <QuietBand />
     </Block>
   );
 }

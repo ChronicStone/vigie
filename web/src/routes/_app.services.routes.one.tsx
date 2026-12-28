@@ -11,7 +11,7 @@ import { isSeldom, paceOf, ratesOf } from "@web/lib/rate.ts";
 import { at as when, count, length, rate, share } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Amount, Answer, Block, ButtonLink, Chart, ChartGroup, columnsOf, Empty, Figures, Hole, longestOf, Measure, ObjectHeader, Parts, Read, Shares, Sheet, Table, Tag, ThingMenu, TimeLanes, usePlan, type ChartSeries, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Amount, Block, ButtonLink, Chart, ChartGroup, columnsOf, Empty, Figures, Hole, longestOf, Measure, ObjectHeader, Parts, Read, Shares, Sheet, Table, Tag, ThingMenu, TimeLanes, usePlan, type ChartSeries, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { partName, present, spentOn } from "../services/parts.tsx";
 import { Brought, namesOf, type Did } from "../services/brought.tsx";
@@ -22,6 +22,7 @@ import { useWithin } from "@web/lib/known.ts";
 import { Team } from "../shell/team.tsx";
 import { written } from "@web/lib/write.ts";
 import { PageName } from "../shell/bar.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 
 const ABOUT = ["calls", "failed", "p95", "queries"] as const;
 type About = (typeof ABOUT)[number];
@@ -47,9 +48,12 @@ function OneRoute() {
   const named = [`${method} ${route}`, route];
   const within = useWithin({ route: named });
   const asked = useScoped(routePageFn, { method, route, calls: LIST[about] }, { moves: ["calls"] });
-  const plan = usePlan("route", asked.data && planOf(asked.data, [from, to], within), FIRST);
+  const kept = usePlan("route", asked.data && planOf(asked.data, [from, to], within), FIRST);
   const of = routeOf({ method, route });
-  const file = (page?: RoutePage) => {
+  const file = (page?: RoutePage, known?: RoutePage) => {
+    // With nothing in the period, what stands is what is known of it.
+    const plan = known && !page ? planOf(known, [from, to], within) : kept;
+    const waits = !known;
     const fault = page?.fault ?? null;
     const release = page && releaseOf(page);
     const events = page?.releases.map(({ at, version }) => ({ at, label: shortRelease(version), ...(release?.version === version && release.did.some(([, , isBad]) => isBad) && { tone: "bad" as const }) }));
@@ -57,25 +61,25 @@ function OneRoute() {
     return (
       <ChartGroup key={nameOf(of)} period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <ObjectHeader kind="service" tone={isWrong(fault) ? "bad" : undefined} name={nameOf(of)} mono
-          tag={page ? <><Fault fault={fault} />{within > 0 && !isWrong(fault) && page.p95 > within && <Tag>Slow</Tag>}<Team route={named} /></> : plan.tag && <Hole w={80} as="tag" />}
-          menu={<ThingMenu of={of} isOpen kind="secondary" />} actions={page ? <Act route={page} /> : plan.act && <Hole w={96} as="control" />}
+          tag={<>{page ? <><Fault fault={fault} />{within > 0 && !isWrong(fault) && page.p95 > within && <Tag>Slow</Tag>}</> : waits && plan.tag && <Hole w={80} as="tag" />}{known && <Team route={named} />}</>}
+          menu={<ThingMenu of={of} isOpen kind="secondary" />} actions={page ? <Act route={page} /> : waits && plan.act && <Hole w={96} as="control" />}
           facts={page ? <Figures {...common} figures={figuresOf(page, [from, to])} /> : <Figures {...common} waiting figures={plan.figures} />} />
         <Sheet fills>
           <Parts span={8}>
             <Plot route={page} about={about} plan={plan} period={[from, to]} />
-            <Block kind="traces" title="Where time goes" actions={page ? page.call?.lanes && <ButtonLink render={<Go {...toOf({ is: "trace", id: page.call.trace })} />}>Open trace</ButtonLink> : <Hole w={92} as="control" />}>
-              {page ? <CallLanes label={ONE} call={page.call} one={page.call?.isUsual ? "Usual" : "One"} /> : <TimeLanes waiting label={ONE} />}
+            <Block kind="traces" title="Where time goes" actions={known ? known.call?.lanes && <ButtonLink render={<Go {...toOf({ is: "trace", id: known.call.trace })} />}>Open trace</ButtonLink> : <Hole w={92} as="control" />}>
+              {known ? <CallLanes label={ONE} call={known.call} one={known.call?.isUsual ? "Usual" : "One"} /> : <TimeLanes waiting label={ONE} />}
             </Block>
           </Parts>
           <Parts span={4}>
-            <Culprit route={page} story={plan.story} />
+            {(page || waits) && <Culprit route={page} story={plan.story} />}
             <Block kind="clock" title={TITLE[about]} actions={<ButtonLink render={<Go to="/traces" search={{ q: route }} />}>All</ButtonLink>}><Calls route={page} about={about} plan={plan} /></Block>
-            <Brought of={release} waiting={plan.release} />
+            <Brought of={release} waiting={waits ? plan.release : []} />
           </Parts>
         </Sheet>
         <Sheet>
           <Parts span={8}>
-            <WrittenAt route={page} story={plan.story} />
+            <WrittenAt route={known} story={plan.story} />
             <Block kind="chart" title="Time by part"><ByPart route={page} within={within} waits={plan.waits} /></Block>
             {/* A phone has room for no more of them than the list over it says, unless they say something of themselves. */}
             {(!narrow || plan.says) && <Block kind="traces" title="Request by request"><EachCall route={page} about={about} plan={plan} /></Block>}
@@ -85,7 +89,7 @@ function OneRoute() {
       </ChartGroup>
     );
   };
-  return <><PageName>{nameOf(of)}</PageName><Answer of={asked} waiting={file()}>{file}</Answer></>;
+  return <><PageName>{nameOf(of)}</PageName><OneThing of={asked} fn={routePageFn} asks={{ method, route, calls: "latest" }} last={({ list }) => list[0]?.at}>{file}</OneThing></>;
 }
 const ONE = "One request";
 

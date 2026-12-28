@@ -6,7 +6,7 @@ import { Go, useOpen, useZoom } from "@web/lib/go.tsx";
 import { at as when, count, length, share } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Amount, Read, Answer, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, copyText, Empty, Hole, Ident, Line, Lines as Listed, Measure, MenuItem, Meter, Name, ObjectHeader, Pairs, Parts, Sheet, State, Table, Tabs, ThingMenu, usePlan, type Columns } from "../kit/index.ts";
+import { Amount, Read, Block, ButtonLink, Chart, ChartGroup, Code, columnsOf, copyText, Empty, Hole, Ident, Line, Lines as Listed, Measure, MenuItem, Meter, Name, ObjectHeader, Pairs, Parts, Sheet, State, Table, Tabs, ThingMenu, usePlan, type Columns } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { Brought, namesOf, type Did } from "./brought.tsx";
 import { arrow } from "./plan.ts";
@@ -14,6 +14,7 @@ import { CalledBy, providerOf, TroubleTag, WaitingFor } from "./provider.tsx";
 import { Lines, linesOf } from "./route.tsx";
 import { askerOf } from "./statement.tsx";
 import { PageName } from "../shell/bar.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 import type { ProviderSearch } from "./search.ts";
 
 type List = "slow" | "latest" | "failed";
@@ -31,22 +32,25 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
   const zoom = useZoom();
   const list: List = show === "latest" || show === "failed" ? show : "slow";
   const asked = useScoped(providerPageFn, { host: host ?? "", calls: list }, { moves: ["calls"], enabled: host !== undefined });
-  const plan = usePlan("provider", asked.data && planOf(asked.data), FIRST);
-  const file = (one?: ProviderPage) => {
+  const kept = usePlan("provider", asked.data && planOf(asked.data), FIRST);
+  const file = (one?: ProviderPage, known?: ProviderPage) => {
+    // With nothing in the period, what stands is what is known of it.
+    const plan = known && !one ? planOf(known) : kept;
+    const waits = !known;
     const { failed, held } = one ? { failed: one.failed > 0, held: one.waiting.length > 0 } : plan;
     return (
       <ChartGroup key={host} period={[from, to]} now={custom ? undefined : to} onZoom={zoom}>
-        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={one?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : plan.tag && <Hole w={128} as="tag" />} menu={host && <More host={host} />}
-          actions={one ? one.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: one.last.trace })} />}>Open last failure</ButtonLink> : plan.failed && <Hole w={132} as="control" />}
-          facts={<Asked of={one} />}>{one ? one.name !== one.host && one.host : plan.host && <Hole w={120} />}</ObjectHeader>
+        <ObjectHeader kind="provider" tone={one?.trouble ? "bad" : undefined} name={known?.name} tag={one ? <TroubleTag trouble={one.trouble} /> : waits && plan.tag && <Hole w={128} as="tag" />} menu={host && <More host={host} />}
+          actions={known ? known.last && <ButtonLink render={<Go {...toOf({ is: "trace", id: known.last.trace })} />}>Open last failure</ButtonLink> : plan.failed && <Hole w={132} as="control" />}
+          facts={<Asked of={one} />}>{known ? known.name !== known.host && known.host : plan.host && <Hole w={120} />}</ObjectHeader>
         <Sheet>
           <Block span={7} kind="traces" title={failed ? "Failed calls" : "Latest calls"}><First calls={one?.first} /></Block>
           <Parts span={5}>
             <Block kind="message" title="Answers"><Answers codes={one?.codes} waiting={plan.answers} /></Block>
-            {held ? <WaitingFor queues={one?.waiting} /> : <CalledBy of={one?.callers} />}
+            {held ? <WaitingFor queues={one?.waiting} /> : <CalledBy of={known?.callers} over={known && !one ? "30 days" : undefined} />}
           </Parts>
           <Block kind="chart" title="Call time" meta={one?.previous ? `was ${length(one.previous.p95)}` : undefined}><Took of={one} /></Block>
-          <About one={one} plan={plan} />
+          <About one={known} plan={plan} />
           <Block kind="provider" title="Calls" tabs={<Tabs label="Calls" waiting={!one} value={show ?? "slow"} onChange={(next) => step({ show: next === "slow" ? undefined : (next as ProviderSearch["show"]) })} tabs={[...(["slow", "latest", ...(failed ? ["failed" as const] : [])] as const).map((value) => ({ value, label: LISTED[value] })), { value: "kinds", label: "By kind", count: one?.kinds.length }, ...(held ? [{ value: "callers", label: "Called by", count: one?.callers.length }] : [])]} />}>
             {show === "kinds" ? <Kinds one={one} /> : show === "callers" ? <Callers one={one} /> : <Calls one={one} list={list} />}
           </Block>
@@ -54,7 +58,7 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
       </ChartGroup>
     );
   };
-  return <Answer of={asked} waiting={file()}>{(one) => <>{isChosen && <PageName>{one.name}</PageName>}{file(one)}</>}</Answer>;
+  return <OneThing of={asked} fn={providerPageFn} asks={{ host: host ?? "", calls: "latest" }} last={({ list }) => list[0]?.at}>{(one, known) => <>{isChosen && known && <PageName>{known.name}</PageName>}{file(one, known)}</>}</OneThing>;
 }
 
 const planOf = (one: ProviderPage): Plan => ({
