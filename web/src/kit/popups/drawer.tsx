@@ -6,7 +6,7 @@ import { useWayBack } from "../back.ts";
 import css from "../sheet.module.css";
 
 /** The rail of `Split` on a phone: it comes up from the bottom, over the list. */
-export function Drawer({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
+export function Drawer({ label, open, onClose, closes, children }: { label: string; open: boolean; onClose: () => void; /** What it holds has its own Close. */ closes?: boolean; children: ReactNode }) {
   useWayBack(open);
   const layer = useLayer();
   const sheet = useRef<HTMLDivElement>(null);
@@ -17,7 +17,7 @@ export function Drawer({ label, open, onClose, children }: { label: string; open
         {/* The sheet itself has the focus: a finger sees no ring on Close, and the Tab key goes there first. */}
         <Dialog.Popup ref={sheet} initialFocus={sheet} className={css.drawer} data-keys-stay-here="">
           <Dialog.Title render={<Hidden>{label}</Hidden>} />
-          <div className={css.grip}><Dialog.Close render={<IconButton kind="quiet" icon="close" label="Close" />} /></div>
+          {!closes && <div className={css.grip}><Dialog.Close render={<IconButton kind="quiet" icon="close" label="Close" />} /></div>}
           <div className={css.rail}>{children}</div>
         </Dialog.Popup>
       </Dialog.Portal>

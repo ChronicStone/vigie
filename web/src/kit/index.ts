@@ -1,4 +1,5 @@
 export { AGAINST, type Against } from "./against.ts";
+export { type Fresh, useArriving } from "./arriving.ts";
 export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } from "./arrive.tsx";
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Bars, Sides } from "./bars.tsx";
@@ -16,6 +17,7 @@ export { Editor } from "./editor.tsx";
 export { EnvironmentSwitch } from "./environment.tsx";
 export { Live } from "./live.tsx";
 export { Field } from "./field.tsx";
+export { Fields } from "./fields.tsx";
 export { Figures, toCome, type Figure, type FigureToCome, type Reading } from "./figures.tsx";
 export { FlowWaits, type FlowColumn } from "./flow.tsx";
 export { FormDialog, type Doing } from "./form-dialog.tsx";
@@ -29,7 +31,7 @@ export { Case, OneLine, Line, Lines, TwoLines, type LineProps } from "./lines.ts
 export { Menu, MenuCheck, MenuChoice, MenuItem, MenuLine } from "./menu.tsx";
 export { calledOf, Name, shapeOf } from "./name.tsx";
 export { Order } from "./order.tsx";
-export { Over } from "./over.tsx";
+export { Over, Section } from "./over.tsx";
 export { MenuEnd, Page } from "./page-head.ts";
 export { Place } from "./place.ts";
 export { PixelCaret, PixelIcon, PixelMore, type Kind } from "./pixel.tsx";
@@ -50,7 +52,6 @@ export { Answer, Empty, EmptyToCome, Failed, None, Note, Room, StateBand, Unmatc
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";
 export { DeedMenu, ThingMenu } from "./things.tsx";
-export { Wide } from "./wide.tsx";
 export { Ticker } from "./ticker.tsx";
 export { Narrow, Narrowed, Ticks, type Tick } from "./ticks.tsx";
 export { Timeline, type TimelineHours, type TimelineStep } from "./timeline.tsx";

@@ -1,0 +1,17 @@
+.fields { font: var(--k-weight-plain) var(--k-text-caption) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.fields { margin: 0; padding: 0; list-style: none; }
+.fields li { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-pad); min-height: var(--k-row-dense); padding: 4px var(--k-edge); border-bottom: 1px solid var(--k-hair); }
+.fields > :last-child { border-bottom: 0; }
+/* Beside its name a value is as wide as it is, so it ends on the edge. Under it, it has the whole line. */
+.fields :is(button, li > span:first-child) { flex: 99999 0 auto; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--k-muted); font: inherit; letter-spacing: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.fields b { flex: 1 1 auto; min-width: 0; max-width: 100%; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
+.fields b[data-leads] { color: var(--k-blue-ink); }
+/* The whole row is pressed. */
+.fields button::before { content: ""; position: absolute; inset: 0; }
+.fields button:is(:focus-visible, [data-popup-open]) { outline: 0; }
+.fields button:focus-visible::before { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.fields li:has([data-popup-open]) { background: var(--k-selected); }
+@media (hover: hover) { .fields li:has(button):hover { background: var(--k-hover); } }
+/* They end where the value begins, over the end of a long name, and give the row no width. */
+.tools { --k-control: 24px; position: relative; width: 0; margin-left: calc(-1 * var(--k-pad)); }
+.tools > span { position: absolute; right: -8px; bottom: -8px; display: flex; background: var(--k-ground); }

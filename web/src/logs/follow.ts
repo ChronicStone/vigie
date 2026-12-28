@@ -26,8 +26,8 @@ export function joined(...lists: readonly (readonly LogListRow[])[]) {
  */
 export function follow({ stream, ask, since, onLines, onTooMany, now = Date.now }: {
   stream: Stream; ask: (span: { from: number; to: number; before?: number; limit: number }) => Promise<Page>; since: number;
-  /** All of them, and how many are new since the last time. */
-  onLines: (rows: LogListRow[], fresh: number) => void;
+  /** All of them. */
+  onLines: (rows: LogListRow[]) => void;
   /** More than a page can hold: the list has to begin again. */
   onTooMany: () => void; now?: () => number;
 }) {
@@ -60,12 +60,11 @@ export function follow({ stream, ask, since, onLines, onTooMany, now = Date.now 
   const show = setInterval(() => {
     if (!came.length) return;
     const next = joined(all, came);
-    const fresh = next.length - all.length;
     came = [];
     if (next.length > MOST) return onTooMany();
-    if (fresh === 0) return;
+    if (next.length === all.length) return;
     all = next;
-    onLines(all, fresh);
+    onLines(all);
   }, DRAW);
   return () => { over = true; stream.close(); clearInterval(show); timers.forEach(clearTimeout); };
 }

@@ -15,3 +15,15 @@ export function useHeld(asked: unknown) {
   const again = useCallback(() => setNow((last) => ({ ...last, on: false })), []);
   return { held: now.held, seen: now.seen, on, again };
 }
+
+type Span = ReturnType<typeof useHeld>["seen"];
+/** The period of a list that asks for its pages again as the clock moves: it stands still while somebody reads further down, or the rows under their eyes would leave. */
+export function useStill(seen: Span, isReading: boolean): Span {
+  const [last, setLast] = useState(seen);
+  if (!isReading && last !== seen) setLast(seen);
+  return isReading ? last : seen;
+}
+/** The pages of a list with the newest rows before them, each once. */
+export function withNewest<T extends { id: string }>(newest: readonly T[] | undefined, pages: readonly { rows: readonly T[] }[] | undefined): T[] | undefined {
+  return pages && [...new Map([...(newest ?? []), ...pages.flatMap(({ rows }) => rows)].map((row) => [row.id, row])).values()];
+}

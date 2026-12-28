@@ -4,5 +4,13 @@
 @keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
 .over:focus-visible { outline: 2px solid var(--k-focus); }
 .over > section { flex: 1; }
-.inside { flex: 1; min-height: 0; overflow-y: auto; padding: 16px var(--k-edge) 20px; border-top: 1px solid var(--k-line); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.when { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
+.section > header { --k-control: 28px; font-size: var(--k-text-small); display: flex; align-items: center; gap: var(--k-pad); height: 39px; padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); }
+/* What was over it ends with it. */
+.section:not(:first-child, [data-piece="pairs"] + *) { border-top: 1px solid var(--k-line); }
+.section h3 { flex: 1; margin: 0; color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.section:last-child > [data-piece="fields"] { border-bottom: 1px solid var(--k-hair); }
+/* The last icon ends on the edge, where the values do. */
+.actions { display: flex; align-items: center; gap: var(--k-gap); margin-right: -8px; }
 @media (prefers-reduced-motion: reduce) { .over[data-slides] { animation: none; } }

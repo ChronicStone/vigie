@@ -1,6 +1,7 @@
 import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { type Fresh, LIT } from "./arriving.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Bars } from "./bars.tsx";
 import { Line } from "./ident.tsx";
@@ -51,18 +52,14 @@ const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).lengt
 
 export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void }
 
-/** What a list is made of, in order: a row by its index, the name of a group, what a row holds under it, or the day of the rows that follow. */
-type Item = number | string | { is: "under"; of: number; leaves?: true } | { is: "day"; says: string };
-/** How long a row takes to unfold, and the time in which what came after it finds its height. */
-const [TURN, SETTLES] = [180, 700];
-/** Unfolded at the bottom of the list, it shows at least this much of itself. */
-const GLIMPSE = 240;
+/** What a list is made of, in order: a row by its index, the name of a group, or the day of the rows that follow. */
+type Item = number | string | { is: "day"; says: string };
 
 /**
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
- * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. With `under` Enter and the arrow to the right unfold it, the one to the left folds it, Escape folds them all. Tab goes on to the sorts, then to that row's actions.
+ * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, under, dayOf, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -91,8 +88,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   pair?: boolean | "drawn";
   /** Rows of one line and 24 px, in mono, without rules between them: logs. A wrong one has a mark on its edge, and no ground. */
   dense?: boolean;
-  /** What a row holds: a press unfolds it in place, another folds it, and several can be open. It is drawn once it is open and in sight. */
-  under?: { of: (row: T) => ReactNode; open: readonly string[]; onOpen: (open: readonly string[]) => void };
   /** The day of a row. Where it changes a quiet line says it. */
   dayOf?: (row: T) => string;
   /** As tall as its rows, for a short list in a block. Otherwise it fills its container and scrolls. */
@@ -101,12 +96,12 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   bare?: boolean;
   /** Several rows can be picked, for what is done to all of them at once: a box in the margin of each. `usePicks`. Not on a phone. */
   picks?: Picks<T>;
-  /** It came while the list was open: its ground says so, once. */
-  isNew?: (row: T) => boolean;
+  /** Those that have just arrived, from `useArriving`: the ground of each is lit in the colour of its state, and goes out. */
+  fresh?: Fresh;
   /** The last row is near: time to ask for more. */
   onEnd?: () => void;
-  /** The reader went down the list: what comes at its top must not move it. */
-  onLeaveTop?: () => void;
+  /** The reader went down the list, or is back at its top: `isReading` of `useArriving`. */
+  onAway?: (isAway: boolean) => void;
   /** For the row under the pointer and the one you are on: two quiet IconButtons at most, the second being More. */
   actions?: (row: T) => ReactNode;
   /** The question its rows are the answer of: when none comes, it says so in their place. */
@@ -128,9 +123,10 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const [reached, setReached] = useState(() => (onSelect ? null : leftOn(label)));
   const returned = useRef(reached !== null);
   const placed = useRef(false);
+  const isAway = useRef(false);
   const open = onOpen && ((id: string) => { leave(label, id); onOpen(id); });
   const selected = onSelect ? shownRow : (reached ?? shownRow);
-  const reach = onSelect ?? ((onOpen || under) && setReached);
+  const reach = onSelect ?? (onOpen && setReached);
   const [phone, wide, room] = [useNarrow(), useWide(), useRoom(scroller)];
   const { shown, tight } = useMemo(() => (phone ? { shown: columns.filter(({ meta }) => meta?.phone !== false), tight: true } : fitting(columns.filter(({ meta }) => wide || !meta?.roomy), room)), [columns, phone, wide, room]);
   const table = useTable({ features, columns: shown, data: rows ?? NOTHING, getRowId: rowId, manualSorting: onSort !== undefined, state: { sorting: onSort ? asked : sorting }, onSortingChange: (next) => {
@@ -143,34 +139,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   // Folded or opened by a hand, for as long as the page is here.
   const [turned, setTurned] = useState<readonly string[]>([]);
   const isFolded = useCallback((name: string) => (said?.[name]?.isFolded ?? false) !== turned.includes(name), [said, turned]);
-  const unfolded = under?.open;
-  // What is being folded stays until it is closed, and what stands below slides over it.
-  const [leaves, setLeaves] = useState<readonly string[]>(NOTHING);
-  const [slides, setSlides] = useState(0);
-  const justOpened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!slides) return;
-    const show = () => {
-      setLeaves(NOTHING);
-      const [list, its] = [scroller.current, justOpened.current && document.getElementById(`${base}under${justOpened.current}`)];
-      justOpened.current = null;
-      if (!list || !its || fit) return;
-      const [box, held] = [list.getBoundingClientRect(), its.getBoundingClientRect()];
-      const short = Math.min(GLIMPSE, held.height) - (box.bottom - held.top);
-      if (short > 0) list.scrollBy({ top: short, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    };
-    const [gone, still] = [setTimeout(show, TURN), setTimeout(() => setSlides(0), SETTLES)];
-    return () => { clearTimeout(gone); clearTimeout(still); };
-  }, [slides, base, fit]);
-  const turn = (id: string, to = !under!.open.includes(id)) => {
-    if (to === under!.open.includes(id)) return;
-    setSlides((n) => n + 1);
-    placed.current = true;
-    if (to) justOpened.current = id;
-    else setLeaves((now) => [...now, id]);
-    under!.onOpen(to ? [...under!.open, id] : under!.open.filter((one) => one !== id));
-  };
-  const foldAll = () => { setSlides((n) => n + 1); setLeaves(under!.open); under!.onOpen(NOTHING); };
   /** What is drawn, in order. The rows of a folded group are not there, for the keys either. */
   const { model, lines, counts } = useMemo(() => {
     const drawn: { model: typeof all; lines: Item[]; counts: Record<string, number> } = { model: [], lines: [], counts: {} };
@@ -180,8 +148,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       if (day !== undefined && its !== day) drawn.lines.push({ is: "day", says: its! });
       day = its;
       drawn.lines.push(drawn.model.length);
-      if (unfolded?.includes(row.id)) drawn.lines.push({ is: "under", of: drawn.model.length });
-      else if (leaves.includes(row.id)) drawn.lines.push({ is: "under", of: drawn.model.length, leaves: true });
       drawn.model.push(row);
     };
     if (!group) { all.forEach(add); return drawn; }
@@ -195,7 +161,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       if (!isFolded(name)) its.forEach(add);
     }
     return drawn;
-  }, [all, rows, group, isFolded, dayOf, unfolded, leaves]);
+  }, [all, rows, group, isFolded, dayOf]);
   /** How many are in it, when it is known: what is here may be the first of many. */
   const countOf = (name: string) => said?.[name]?.count ?? (onEnd || most !== undefined ? undefined : counts[name]);
   const tints = useMemo(() => isBad !== undefined && (dense || tells(model.map(({ original }) => isBad(original) === true))), [model, isBad, dense]);
@@ -213,8 +179,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named : typeof one === "object" && one.is === "under" ? (one.leaves ? 0 : 240) : height; },
-    getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? (one.is === "day" ? `day ${one.says}` : `${one.leaves ? "leaves" : "under"} ${model[one.of]?.id}`) : `group ${one}`; },
+    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named : height; },
+    getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? `day ${one.says}` : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,
     scrollPaddingStart: above,
@@ -229,8 +195,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     if (line < 0) return void (placed.current = shownRow === null);
     placed.current = true;
     if (returned.current) scroller.current?.focus({ preventScroll: true });
-    if (!fit) virtual.scrollToIndex(under ? Math.max(0, line - 4) : line, { align: under ? "start" : "auto" });
-  }, [lines, line, fit, virtual, under, shownRow]);
+    if (!fit) virtual.scrollToIndex(line, { align: "center" });
+  }, [lines, line, fit, virtual, shownRow]);
 
   const items = virtual.getVirtualItems();
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
@@ -260,9 +226,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       PageUp: () => move(at - page),
       Home: () => move(0),
       End: () => move(model.length - 1),
-      Enter: () => at >= 0 && (under ? turn(model[at]!.id) : open?.(model[at]!.id)),
-      ...(under && at >= 0 && { ArrowRight: () => turn(model[at]!.id, true), ArrowLeft: () => turn(model[at]!.id, false) }),
-      ...(under?.open.length && { Escape: foldAll }),
+      Enter: () => at >= 0 && open?.(model[at]!.id),
     };
     const step = steps[event.key];
     if (!step) return;
@@ -291,7 +255,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const isPicking = picks !== undefined && picks.picked.size > 0;
   const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen || under ? "" : undefined} data-unfolds={under && ""} role={under ? "treegrid" : "grid"} aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={isEmpty} style={tracks}>
           {heads.map((head, column) => {
@@ -320,7 +284,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           })}
         </div>
         {of ? <Answer of={of} waiting={toCome}>{() => toCome}</Answer> : toCome}
-        <div className={css.body} role="rowgroup" data-slides={slides ? "" : undefined} style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
+        <div className={css.body} role="rowgroup" style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
           {items.map((item, nth) => {
             const one = lines[item.index];
             const place = `translateY(${item.start - above}px)`;
@@ -329,15 +293,13 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
-            if (typeof one === "object") {
-              if (one.is === "day") return <div key={item.key} className={css.day} role="row" style={{ transform: place }}><span role="gridcell">{one.says}</span></div>;
-              const its = model[one.of]!;
-              // It keeps its key while it is folded: what it shows is not drawn again to leave.
-              return <div key={`under ${its.id}`} id={`${base}under${its.id}`} ref={one.leaves ? undefined : virtual.measureElement} data-index={item.index} className={css.under} role="row" data-leaves={one.leaves} style={{ transform: place }}><div role="gridcell">{under!.of(its.original)}</div></div>;
-            }
+            if (typeof one === "object") return <div key={item.key} className={css.day} role="row" style={{ transform: place }}><span role="gridcell">{one.says}</span></div>;
             const row = one === undefined ? undefined : model[one];
             if (!row) return null;
             const here = row.id === selected;
+            const bad = isBad?.(row.original);
+            const arrived = fresh?.get(row.id);
+            const isLit = arrived !== undefined && performance.now() - arrived < LIT;
             return (
               <div
                 key={item.key}
@@ -347,17 +309,17 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 data-comes=""
                 aria-rowindex={(one ?? 0) + 2}
                 aria-selected={here}
-                aria-expanded={under ? unfolded!.includes(row.id) : undefined}
                 data-last={item.index === lines.length - 1 || undefined}
-                data-bad={(tints && isBad!(row.original)) || undefined}
-                data-new={isNew?.(row.original) || undefined}
+                data-bad={(tints && bad) || undefined}
+                data-fresh={isLit ? (bad === true ? "bad" : bad || "") : undefined}
                 style={{ ...tracks, "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
                 onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(row.id)}
                 // Words that were just selected in it are to be copied.
-                onClick={() => { if (!getSelection()?.toString()) if (under) { setReached(row.id); turn(row.id); } else (onSelect ?? open)?.(row.id); }}
+                onClick={() => { if (!getSelection()?.toString()) (onSelect ?? open)?.(row.id); }}
                 onDoubleClick={() => onSelect && open?.(row.id)}
               >
-                <Cells row={row} layouts={layouts} box={under ? <span className={css.turn} aria-hidden="true"><Icon name="chevron" size={14} /></span> : picks && <PickBox of={picks} row={row.original} order={order} />} />
+                {isLit && <Lit at={arrived} />}
+                <Cells row={row} layouts={layouts} box={picks && <PickBox of={picks} row={row.original} order={order} />} />
                 {/* Over the end of the row that is pointed at or reached: every row ends where its header does. */}
                 {actions && <div role="gridcell" className={css.actions} onClick={(event) => event.stopPropagation()}>{(here || row.id === hovered) && actions(row.original)}</div>}
               </div>
@@ -368,6 +330,12 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
       {isEmpty && <div role="row"><span className={css.none} role="gridcell"><Place value="block">{typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span></div>}
     </div>
   );
+}
+
+/** The light under a row that has just arrived. Drawn again after a scroll, it goes on from where it was. */
+function Lit({ at }: { at: number }) {
+  const [since] = useState(() => performance.now() - at);
+  return <i className={css.lit} aria-hidden="true" style={{ animationDelay: `-${since}ms` }} />;
 }
 
 const NOTHING: never[] = [];

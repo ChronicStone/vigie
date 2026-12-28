@@ -129,15 +129,17 @@ test("a line in the logs, found and opened", async () => {
   await page.keyboard.type("GET");
   await page.waitForURL(/q=GET/);
   // The lines of before stay until those of the search are there.
-  await page.waitForFunction(() => document.querySelector("main [role=treegrid] [role=row][id]")?.textContent?.includes("GET"));
+  await page.waitForFunction(() => document.querySelector("main [aria-label=Lines] [role=row][id]")?.textContent?.includes("GET"));
   await type("Escape", "j");
   expect(await here()).toContain("GET");
-  // It is unfolded in its place, folded from the keys too, and none of the heads is a stop.
-  const line = page.locator("main [role=treegrid] [aria-selected=true]");
+  // It opens over the list, the keys go on to the next line, and Escape closes it. None of the heads is a stop.
+  const line = page.getByRole("region", { name: "This line" });
   await type("Enter");
-  expect(await line.getAttribute("aria-expanded")).toBe("true");
-  await type("ArrowLeft");
-  expect(await line.getAttribute("aria-expanded")).toBe("false");
+  const first = await line.getByRole("time").or(line.locator("time")).first().innerText();
+  await type("j");
+  await page.waitForFunction((was) => document.querySelector("[aria-label='This line'] time")?.textContent !== was, first);
+  await type("Escape");
+  await line.waitFor({ state: "detached" });
   await type("Tab");
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=columnheader]")))).toBe(false);
 });

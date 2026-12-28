@@ -9,6 +9,14 @@
 /* Lanes that are pressed are the rows of a list. */
 .timeline[data-presses] { padding-block: 0; }
 .timeline[data-presses] .step { height: var(--k-row); }
+/* A few of them, thin and ruled. */
+.timeline[data-brief] { padding: 0; font-size: var(--k-text-small); }
+.timeline[data-brief] .step { height: var(--k-row-dense); border-bottom: 1px solid var(--k-hair); }
+.timeline[data-brief] .item:last-child .step { border-bottom: 0; }
+.timeline[data-brief][data-ends] .steps { grid-template-columns: fit-content(48%) minmax(0, 1fr) auto auto; }
+.timeline[data-brief] .step:not([data-bad]) .name > svg { color: var(--k-text-2); }
+.timeline[data-brief] .step[data-bad] .name > svg { color: var(--k-bad); }
+.timeline[data-brief] .lane { border: 0; background: none; }
 .step[data-press] { cursor: pointer; }
 @media (hover: hover) { .step[data-press]:hover { background: var(--k-hover); } }
 .step[data-on], .step[data-on]:hover { background: var(--k-selected); }
@@ -66,7 +74,7 @@
   .hours:not(.timeline[data-ends] *) > span { grid-column: 1; margin-left: var(--k-edge); }
   .light { grid-column: 1 / -1; }
 }
-@container (max-width: 520px) {
+@container (max-width: 440px) {
   .timeline[data-ends] > .steps, .timeline[data-ends][aria-busy] > .steps { grid-template-columns: minmax(0, 1fr) auto auto; }
   .timeline[data-ends] .step { grid-template-rows: var(--k-lead) 16px; align-content: center; height: 52px; }
   .timeline[data-ends] .lane { grid-row: 2; grid-column: 1 / -1; margin-inline: var(--k-edge); height: 16px; }

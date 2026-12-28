@@ -3,21 +3,15 @@
 .less { display: none; }
 @media (max-width: 1180px) { .less { display: contents; } .more { display: none; } }
 
-/* What a line holds, under its words. */
-.entry { --k-edge: 0px; --k-control: 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; }
-.entry > [data-piece="steps"] { --k-edge: 8px; }
-.entry > [data-piece="code"] { padding-block: 0; }
-.entry > * { min-width: 0; }
-.message header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-.says { margin: 0; color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
-.message .says { margin-top: 8px; }
-.when { display: flex; align-items: center; gap: 4px; color: var(--k-text-2); }
-.acts { display: flex; flex-wrap: wrap; gap: 4px; }
-/* The event and its trace side by side, where both can be read. */
-.entry[data-drawer] > [data-piece="steps"] { margin: -8px -8px 0; }
-@container (min-width: 720px) {
-  .entry:has(> [data-piece="steps"]) { grid-auto-flow: dense; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
-  .entry > * { grid-column: 1 / -1; }
-  .entry > [data-piece="wide"] { grid-column: 1; }
-  .entry > [data-piece="steps"] { grid-column: 2; padding-left: 12px; border-left: 1px solid var(--k-line); }
-}
+/* The line itself, larger, and under it where it comes from. */
+.message { padding: 12px var(--k-edge); }
+.message p { margin: 0; }
+.message p:first-child { color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message p:first-child code { font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+.message p:first-child[data-bad], .message p:first-child[data-bad] * { color: var(--k-bad-ink); }
+.from { display: flex; gap: 12px; padding-top: 4px; color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.from > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.from > .took { display: flex; flex: none; gap: 12px; margin-left: auto; color: var(--k-lit); }
+.stack { background: var(--k-well); }
+.stack pre { padding-block: 12px; font-size: var(--k-text-caption); }
+.sought { width: 176px; }

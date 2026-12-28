@@ -14,12 +14,12 @@ import { count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { EventList } from "../events/list.tsx";
 import { kindName } from "../events/words.ts";
-import { Bar, Block, Button, Chip, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, usePlan } from "../kit/index.ts";
+import { Bar, Block, Button, Chip, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { useNarrow, useWide } from "../kit/media.ts";
 import { Facets, LEVELS } from "../logs/facets.tsx";
 import { joined, pageAfter } from "../logs/follow.ts";
-import { Entry, EntryDrawer } from "../logs/entry.tsx";
-import { idOf, isError, lineColumns, markOf, toldBy } from "../logs/lines.tsx";
+import { EntryDrawer } from "../logs/entry.tsx";
+import { idOf, isError, lineColumns, lineOf, markOf, toldBy } from "../logs/lines.tsx";
 import css from "../logs/logs.module.css";
 import { hasNews, patternColumns, patternId, usualIn } from "../logs/patterns.tsx";
 import { QueryField } from "../shell/query-field.tsx";
@@ -39,10 +39,8 @@ const search = z
     view: z.literal("patterns").optional().catch(undefined),
     /** Only the lines of one shape. */
     pattern: z.string().optional().catch(undefined),
-    /** The line that was unfolded last. */
+    /** The line that is open. */
     event: z.string().optional().catch(undefined),
-    /** Where a line is read: under it, or in a drawer. For the choice between the two, then one of them leaves. */
-    detail: z.literal("drawer").optional().catch(undefined),
     /** The filters of V1, still in links people kept: they become words of the search. */
     filters: z.array(z.object({ field: z.string(), op: z.string(), values: z.array(z.string()) })).optional().catch(undefined),
     /** Only events of one kind, in a table of their own: `ssr.render`. */
@@ -70,20 +68,19 @@ const saidIn = (text: string, field: string) => listOf(wordsOf(text).find((word)
 const shapeSaid = (pattern: string) => pattern.replaceAll("<any>", "*").replace(/<(\w+)>/g, "$1");
 
 function LinesPage() {
-  const { at: { q = "", level, view, pattern, event, detail }, step, set } = useAddress(Route);
+  const { at: { q = "", level, view, pattern, event }, step, set } = useAddress(Route);
   const go = useGo();
   const scope = useScope();
   /** Rules of the project leave some lines and requests out: whoever looks for one here is told. */
   const gone = useShellData().data?.leftOut.filter(({ kind }) => kind === "line" || kind === "request") ?? [];
   const list = useRef<TableHandle>(null);
   const [folded, setFolded] = useState(() => lastTime<boolean>(FOLDED) ?? false);
-  const [open, setOpen] = useState<readonly string[]>(event ? [event] : []);
-  const [came, setCame] = useState(event);
-  if (came !== event) { setCame(event); if (event && !open.includes(event)) setOpen([...open, event]); }
   const [text, setText] = useTyped(q);
 
   const asked = useMemo(() => ({ ...(q.trim() && { q }), ...(level && { level }), ...(pattern && { pattern }) }), [q, level, pattern]);
-  const { held, seen, live, fresh } = useTail(asked);
+  // Under a list that was scrolled nothing moves. The drawer stands over one that goes on.
+  const [isReading, setReading] = useState(false);
+  const { held, seen, live } = useTail(asked, { isReading, onTooMany: () => set({ live: undefined }) });
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage, ...lines } = useInfiniteQuery({
     queryKey: ["log lines", held, asked],
     initialPageParam: undefined as number | undefined,
@@ -92,7 +89,8 @@ function LinesPage() {
     placeholderData: lastOf(["log lines", held, asked]),
     enabled: view !== "patterns",
   });
-  const rows = useMemo(() => data && joined(data.pages.flatMap((page) => page.rows), live), [live, data]);
+  const all = useMemo(() => data && joined(data.pages.flatMap((page) => page.rows), live), [live, data]);
+  const { rows, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: scope.live, isReading });
   // A link to a line that is not among the first ones: the list goes to where it was written.
   const [sought, setSought] = useState(event);
   const isHere = rows?.some(({ id }) => id === sought);
@@ -104,7 +102,6 @@ function LinesPage() {
     if (lost.data) set({ from: lost.data.t - 600_000, to: lost.data.t + 1, live: undefined });
     else toast(errorText(lost.error));
   }, [sought, isHere, lost.data, lost.error, set]);
-  const news = useMemo(() => new Set(rows?.slice(0, fresh).map(idOf)), [rows, fresh]);
   const volume = useFn(logVolumeFn, { ...seen, ...asked }, { refetchInterval: false });
   const facets = useFn(logFacetsFn, { ...seen, ...asked }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
   const kinds = useFn(eventKindsFn, { ...seen, ...asked }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });
@@ -116,7 +113,7 @@ function LinesPage() {
   const told = usePlan("log columns", rows?.length ? toldBy(rows) : undefined, { service: 12, status: true, took: true });
   const narrow = useNarrow();
   // The drawer takes the end of the lines: the filters leave their room to the words while it is open.
-  const drawn = detail && rows?.find(({ id }) => id === event);
+  const drawn = rows?.find(({ id }) => id === event);
   const beside = !useWide() && drawn !== undefined;
   const columns = useMemo(() => lineColumns({ words, narrow, beside, told }), [words, narrow, beside, told]);
   const shapes = patterns.data?.rows;
@@ -124,24 +121,23 @@ function LinesPage() {
   const isNews = usePlan("log patterns", shapes && hasNews(shapes, usual), false);
   const heads = useMemo(() => patternColumns(usual, isNews), [usual, isNews]);
   const more = useCallback(() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  // Whoever reads a line does not want it to move: Live stops, as it does further down the list.
-  const unfold = (next: readonly string[]) => { setOpen(next); set({ event: next.at(-1), ...(scope.live && next.length > 0 && { live: undefined }) }); };
   const only = (name: string, value: string) => (name === "service" ? step({ svc: flip(on.service, value) }) : name === "level" ? step({ level: flip(on.level, value) }) : step({ q: toggled(q, name === "route.pattern" ? "route" : name, value) || undefined }));
 
-  // Escape folds the lines first, which the list does, then leaves the shape.
+  // Escape closes the line first, then leaves the shape.
   useEffect(() => {
     const back = (key: globalThis.KeyboardEvent) => {
       if (key.key !== "Escape" || key.defaultPrevented || (key.target as HTMLElement).closest("input, textarea, [role=dialog], [role=menu]")) return;
-      if (detail ? event : open.length) unfold([]);
+      if (event) set({ event: undefined });
       else if (pattern) step({ pattern: undefined });
     };
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
-  }, [open, pattern, unfold, step, detail, event]);
+  }, [pattern, set, step, event]);
 
   const deeds = { words, onOnly: only, onWithout: (name: string, value: string) => step({ q: without(q, name === "route.pattern" ? "route" : name, value) }), onAround: ({ service, t }: { service: string; t: number }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined }) };
   const narrowed = Boolean(q || level || pattern);
   const empty = narrowed ? <Unmatched text={q} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
+  const alertOn = (line: LogListRow) => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: line.route ? termOf("route", line.route) : line.taskKind ? termOf("task.kind", line.taskKind) : withWord("", lineOf(line)), ...(line.level !== "info" && { level: line.level }) }, window: "10m" } });
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
   return (
     <>
@@ -149,6 +145,7 @@ function LinesPage() {
         <Narrowed by={!folded && !drawn && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} on={on} onPress={only} onKind={(value) => step({ kind: value, q: undefined, event: undefined, view: undefined, pattern: undefined })} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
           <Block list title="Lines" tabs={<Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} />}
             actions={<>
+              {waits > 0 && view !== "patterns" && <Button onClick={() => list.current?.top()}>{`${count(waits)} new`}</Button>}
               <QueryField label="Filter lines" value={text} onChange={setText} onLeave={() => list.current?.focus()} />
               <span className={css.more}><IconButton icon="filter" label={folded ? "Show the filters" : "Hide the filters"} onClick={() => { keepTime(FOLDED, !folded); setFolded(!folded); }} /></span>
               <span className={css.less}>
@@ -163,10 +160,10 @@ function LinesPage() {
             {pattern && <Bar><Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip></Bar>}
             {view === "patterns"
               ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
-              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} isNew={({ id }) => news.has(id)} dayOf={dayOf} selected={event ?? null} {...(detail ? { onSelect: (id: string) => set({ event: id }) } : { under: { open, onOpen: unfold, of: (row: LogListRow) => <Entry row={row} {...deeds} /> } })} onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={empty} />}
+              : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
           </Block>
         </Narrowed>
-      {detail && <EntryDrawer row={drawn} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} {...deeds} />}
+      <EntryDrawer row={drawn} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} onAlert={alertOn} {...deeds} />
     </>
   );
 }

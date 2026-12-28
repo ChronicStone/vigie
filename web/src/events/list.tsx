@@ -1,14 +1,14 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventFigures, EventTable } from "@server/api/events.ts";
 import { eventFiguresFn, eventKindsFn, eventRowsFn, eventStripFn, eventTableFn } from "@web/fns/events.ts";
 import { lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
-import { useHeld } from "@web/lib/held.ts";
+import { useHeld, useStill, withNewest } from "@web/lib/held.ts";
 import { plainWords, termOf, toggled, wordsOf } from "@web/lib/query.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Bar, Button, Crumbs, Figures, IconButton, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, Unmatched, usePlan, type Figure, type FigureToCome, type TableHandle } from "../kit/index.ts";
+import { Bar, Button, Crumbs, Figures, IconButton, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, Unmatched, useArriving, usePlan, type Figure, type FigureToCome, type TableHandle } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarMenu, BarName, BarTools } from "../shell/bar.tsx";
 import { QueryField } from "../shell/query-field.tsx";
@@ -33,6 +33,7 @@ export const withKind = (kind: string, q: string) => [termOf("kind", kind), q].f
 /** `firstByte>300`, off or on: a search has one of them for a field. */
 export const withLimit = (q: string, field: string, over: number | null) => [...wordsOf(q).filter((word) => !(word.startsWith(`${field}>`))), ...(over === null ? [] : [`${field}>${over}`])].join(" ");
 
+const idOf = ({ id }: { id: string }) => id;
 /** Events of one kind: how many and how long, when, what splits them, then each of them. Pressed, one opens beside the list. */
 export function EventList({ kind, q, event, by, cols, level, step, set }: Asked & Address) {
   const go = useGo();
@@ -42,7 +43,9 @@ export function EventList({ kind, q, event, by, cols, level, step, set }: Asked 
   const [text, setText] = useTyped(q);
 
   const asked = useMemo(() => ({ q: withKind(kind, q), ...(level && { level }) }), [kind, q, level]);
-  const { seen } = useHeld(asked);
+  const { held, seen } = useHeld(asked);
+  const [isAway, setAway] = useState(false);
+  const still = useStill(seen, isAway);
   const kinds = useFn(eventKindsFn, seen, { refetchInterval: false, staleTime: 60_000 });
   const table = useFn(eventTableFn, { ...seen, ...asked }, { refetchInterval: false, staleTime: 60_000 });
   const of = table.data;
@@ -50,7 +53,8 @@ export function EventList({ kind, q, event, by, cols, level, step, set }: Asked 
   const strip = useFn(eventStripFn, { ...seen, ...asked }, { refetchInterval: false });
   const groups = by?.split(",").filter(Boolean).slice(0, 2) ?? [];
   const chosen = useMemo(() => (cols === undefined ? (of?.columns ?? []) : cols.split(",").filter(Boolean)), [cols, of]);
-  const reading = useMemo(() => ({ ...seen, ...asked, title: of?.title ?? null, main: of?.main ?? null, spent: of?.spent ?? [], columns: chosen }), [seen, asked, of, chosen]);
+  const wanted = useMemo(() => ({ ...asked, title: of?.title ?? null, main: of?.main ?? null, spent: of?.spent ?? [], columns: chosen }), [asked, of, chosen]);
+  const reading = useMemo(() => ({ ...still, ...wanted }), [still, wanted]);
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage, ...rows } = useInfiniteQuery({
     queryKey: ["events", reading],
     initialPageParam: undefined as number | undefined,
@@ -59,7 +63,8 @@ export function EventList({ kind, q, event, by, cols, level, step, set }: Asked 
     placeholderData: lastOf(["events", reading]),
     enabled: of !== undefined && !groups.length,
   });
-  const all = useMemo(() => { const known = new Set<string>(); return data?.pages.flatMap((page) => page.rows).filter(({ id }) => !known.has(id) && known.add(id)); }, [data]);
+  const newest = useFn(eventRowsFn, { ...seen, ...wanted, limit: 100 }, { enabled: scope.live && isAway && of !== undefined, refetchInterval: false }).data?.rows;
+  const { rows: all, fresh, waits } = useArriving({ rows: useMemo(() => withNewest(scope.live ? newest : undefined, data?.pages), [scope.live, newest, data]), id: idOf, of: held, isBefore: rows.isPlaceholderData, live: scope.live, isReading: isAway });
   const more = useCallback(() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const first = data?.pages[0]?.rows;
@@ -99,8 +104,8 @@ export function EventList({ kind, q, event, by, cols, level, step, set }: Asked 
   const compare = () => go("/logs/compare", { kind, q: q || undefined });
 
   const table_ = (
-    <Table ref={list} label={name} of={of ? { ...rows, data } : table} columns={columns} rows={of && all} rowId={({ id }) => id} isBad={(one) => listed.title === null && (one.level === "error" || one.level === "fatal")} selected={event ?? null} onSelect={open}
-      onEnd={more} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={none} />
+    <Table ref={list} label={name} of={of ? { ...rows, data } : table} columns={columns} rows={of && all} rowId={idOf} isBad={(one) => listed.title === null && (one.level === "error" || one.level === "fatal")} selected={event ?? null} onSelect={open}
+      onEnd={more} fresh={fresh} onAway={setAway} empty={none} />
   );
   const above = (
     <>
@@ -127,6 +132,7 @@ export function EventList({ kind, q, event, by, cols, level, step, set }: Asked 
         </Menu>}
         <ColumnsButton of={of} kind={kind} columns={chosen} onChange={(to) => step({ cols: to?.join(",") })} />
       </>}>
+        {waits > 0 && <Button onClick={() => list.current?.top()}>{`${say.count(waits)} new`}</Button>}
         <QueryField label="Filter" hint={of?.main ? `${of.main}>300` : "Filter"} end={found && (narrowed ? `${say.count(found.events)} of ${say.count(found.of)}` : say.count(found.of))} value={text} onChange={setText} onLeave={() => list.current?.focus()} />
       </Bar>
       {isOpen ? <div className={css.beside}>{!slim && <div>{table_}</div>}<Story id={event} limit={of?.limit ?? null} rail={of?.rail ?? []} onOnly={press} onNext={next && (() => open(next.id))} onClose={slim ? () => step({ event: undefined }) : undefined} /></div>

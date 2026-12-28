@@ -92,9 +92,6 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .pairs > li:has(button[data-press]):hover { background: var(--k-hover); } }
 
 
-/* In what a line unfolds. */
-.pairs[data-close] > * { min-height: 28px; padding-block: 4px; }
-
 .rank { vertical-align: middle; fill: var(--k-chip); }
 .rank path[data-on] { fill: var(--k-blue); }
 .rank[data-quiet] path { fill: currentColor; }

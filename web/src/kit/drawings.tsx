@@ -180,10 +180,9 @@ type Fact = readonly [name: string, value: ReactNode, /** Its page: the value op
 const ANSWERS = /^(?:answer|answered|status|it says)$/i;
 /**
  * Facts in ruled rows: the name at the left, the value at the right edge. One that has no room there goes under its name, whole. `waiting`: the names of the facts to come.
- * `close`: near one another, in what a line unfolds.
  * `onPress`: a fact is pressed, to keep only what has it: one stop for Tab, then the arrows or j and k. A value that has a page still opens it.
  */
-export function Pairs({ rows, waiting, onPress, close, of = "" }: ({ rows: readonly (Fact | null | false | undefined)[]; waiting?: undefined } | { waiting: readonly string[]; rows?: undefined }) & { onPress?: (name: string) => void; close?: boolean; /** Which one it is, where a page has several of the same facts. */ of?: string }) {
+export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fact | null | false | undefined)[]; waiting?: undefined } | { waiting: readonly string[]; rows?: undefined }) & { onPress?: (name: string) => void; /** Which one it is, where a page has several of the same facts. */ of?: string }) {
   const list = useRef<HTMLUListElement & HTMLDListElement>(null);
   const keys = useOneStop(list);
   // The same facts on another page, or in its rail, are as high as what they say there.
@@ -204,7 +203,7 @@ export function Pairs({ rows, waiting, onPress, close, of = "" }: ({ rows: reado
   const facts = waiting?.map((name, i): Fact => [name, <span key={name} data-wait=""><Hole w={`${50 - ((i * 13) % 27)}%`} /></span>]) ?? rows!.filter((row) => row !== null && row !== false && row !== undefined);
   const read = (value: ReactNode, name = "") => (typeof value === "string" ? <Read wraps as={ANSWERS.test(name) && statusInk(value) ? "status" : undefined}>{value}</Read> : value);
   const valueOf = ([name, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value, name)}</Go> : read(value, name));
-  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} data-close={close || undefined} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <div key={fact[0]} style={heightOf(i)}><dt>{read(fact[0])}</dt><dd>{valueOf(fact)}</dd></div>)}</dl>;
+  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <div key={fact[0]} style={heightOf(i)}><dt>{read(fact[0])}</dt><dd>{valueOf(fact)}</dd></div>)}</dl>;
   return (
     <ul ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined} {...keys}>
       {facts.map((fact, i) => {

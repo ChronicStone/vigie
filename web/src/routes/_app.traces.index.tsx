@@ -7,11 +7,12 @@ import { traceApartFn, traceFieldFn, traceLinesFn, traceNearFn } from "@web/fns/
 import { useAddress } from "@web/lib/address.ts";
 import { lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
-import { useHeld } from "@web/lib/held.ts";
+import * as say from "@web/lib/say.ts";
+import { useHeld, useStill, withNewest } from "@web/lib/held.ts";
 import { toggled } from "@web/lib/query.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Block, Legend, Segmented, Split, Table, type TableHandle, Tabs, Unmatched, usePlan } from "../kit/index.ts";
+import { Block, Button, Legend, Segmented, Split, Table, type TableHandle, Tabs, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { FAMILY, shadeOf } from "@web/lib/steps.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { readKept, writeKept } from "../shell/keep.ts";
@@ -65,8 +66,11 @@ function TracesPage() {
   const box = useMemo(() => boxOf(drawn), [drawn]);
   const words = useMemo(() => ({ ...(q.trim() && { q }), ...(sort === "failed" && { failed: true }) }), [q, sort]);
   const asked = useMemo(() => ({ ...words, ...(is && { is }) }), [words, is]);
-  const { seen } = useHeld(asked);
-  const what = useMemo(() => ({ ...seen, ...asked, ...(box && { box }), ...(sort === "slow" && { slowest: true }) }), [seen, asked, box, sort]);
+  const { held, seen } = useHeld(asked);
+  const [isAway, setAway] = useState(false);
+  const still = useStill(seen, isAway);
+  const wanted = useMemo(() => ({ ...asked, ...(box && { box }), ...(sort === "slow" && { slowest: true }) }), [asked, box, sort]);
+  const what = useMemo(() => ({ ...still, ...wanted }), [still, wanted]);
   // The picture has every kind, so another tab asks nothing more of it.
   const field = useFn(traceFieldFn, { ...seen, ...words }, { refetchInterval: false });
   const apart = useFn(traceApartFn, { ...seen, ...asked, box: box ?? { from: 0, to: 0, least: 0, most: 0 } }, { enabled: box !== null, refetchInterval: false });
@@ -77,7 +81,11 @@ function TracesPage() {
     getNextPageParam: ({ next }) => next ?? undefined,
     placeholderData: lastOf(["traces", what]),
   });
-  const rows = useMemo(() => { const known = new Set<string>(); return data?.pages.flatMap((page) => page.rows).filter(({ id }) => !known.has(id) && known.add(id)); }, [data]);
+  // Only where the newest stand first does one arrive.
+  const follows = scope.live && !box && sort !== "slow";
+  const newest = useFn(traceLinesFn, { ...seen, ...wanted, offset: 0, limit: 100 }, { enabled: follows && isAway, refetchInterval: false }).data?.rows;
+  const all = useMemo(() => withNewest(follows ? newest : undefined, data?.pages), [follows, newest, data]);
+  const { rows, fresh, waits } = useArriving({ rows: all, id: idOf, of: held, isBefore: lines.isPlaceholderData, live: follows, isReading: isAway });
 
   // The dot that was pressed: its row may be far down the list.
   const [dot, setDot] = useState<{ id: string; t: number; duration: number } | null>(null);
@@ -121,8 +129,8 @@ function TracesPage() {
         <FieldFacts of={sums?.[is ?? "all"]} />
         <Field of={field.data} is={is} from={seen.from} to={seen.to} now={!scope.custom} box={box} here={here} onBox={surround} onDot={near} />
       </Block>
-      <Block list title={ORDERS.find(({ value }) => value === (sort ?? "new"))!.label} actions={!narrow && rows?.length !== 0 && <Legend of={kinds.map((kind) => ({ id: kind, label: FAMILY[kind], as: shadeOf(kind) }))} />}>
-        <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: sort === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} onLeaveTop={() => { if (scope.live) set({ live: undefined }); }} empty={none} />
+      <Block list title={ORDERS.find(({ value }) => value === (sort ?? "new"))!.label} actions={<>{waits > 0 && <Button onClick={() => list.current?.top()}>{`${say.count(waits)} new`}</Button>}{!narrow && rows?.length !== 0 && <Legend of={kinds.map((kind) => ({ id: kind, label: FAMILY[kind], as: shadeOf(kind) }))} />}</>}>
+        <Table ref={list} of={{ ...lines, data: rows }} label="Traces" columns={columns} rows={rows} rowId={idOf} selected={trace ?? null} onSelect={select} onOpen={(id) => go(toOf({ is: "trace", id }).to)} sort={{ column: sort === "slow" ? "duration" : "t", desc: true }} onSort={(next) => { if (next) orderBy(next.column === "duration" ? "slow" : "new"); }} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} fresh={fresh} onAway={setAway} empty={none} />
       </Block>
     </Split>
   );

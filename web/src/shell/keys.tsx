@@ -14,10 +14,10 @@ const typing = (target: EventTarget | null) => target instanceof Element && Bool
 
 /** The first list of the page takes the key, wherever one stood. In it, it answers by itself. */
 function walk(event: KeyboardEvent) {
-  const list = [...document.querySelectorAll<HTMLElement>("main [role=grid][tabindex='0'], main [role=treegrid] button[role=row]")].find((one) => one.checkVisibility());
-  if (!list || list.closest("[role=grid], [role=treegrid]")?.contains(event.target as Node)) return false;
+  const list = [...document.querySelectorAll<HTMLElement>("main [role=grid][tabindex='0']")].find((one) => one.checkVisibility());
+  if (!list || list.contains(event.target as Node)) return false;
   list.focus();
-  if (list.getAttribute("role") === "grid") list.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
+  list.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
   return true;
 }
 

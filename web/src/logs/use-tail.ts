@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { LogListRow } from "@server/api/logs.ts";
 import { logLinesFn } from "@web/fns/logs.ts";
 import { namedProject } from "@web/lib/project.ts";
@@ -7,10 +7,11 @@ import { follow } from "./follow.ts";
 
 export interface Asked { q?: string; level?: string; pattern?: string }
 
-/** The stored lines are asked over `held`, their counts over `seen`. `live` are the lines that came since, the newest first. */
-export function useTail(asked: Asked) {
+/** The stored lines are asked over `held`, their counts over `seen`. `live` are the lines that came since, the newest first. More of them than a page can hold, and the list begins again, or calls `onTooMany` while somebody reads it. */
+export function useTail(asked: Asked, { isReading, onTooMany }: { isReading: boolean; onTooMany: () => void }) {
   const { held, seen, on, again } = useHeld(asked);
-  const [tail, setTail] = useState<{ of: object; rows: LogListRow[]; fresh: number }>({ of: held, rows: NONE, fresh: 0 });
+  const [tail, setTail] = useState<{ of: object; rows: LogListRow[] }>({ of: held, rows: NONE });
+  const tooMany = useEffectEvent(() => (isReading ? onTooMany() : again()));
   const { q = "", level = "", pattern = "" } = asked;
   useEffect(() => {
     if (!on) return;
@@ -20,11 +21,10 @@ export function useTail(asked: Asked) {
       stream: new EventSource(`/api/live?${wanted}`),
       since: held.to,
       ask: (span) => logLinesFn({ data: { env, services, ...(q.trim() && { q }), ...(level && { level }), ...(pattern && { pattern }), ...span } }),
-      onLines: (rows, fresh) => setTail({ of: held, rows, fresh }),
-      onTooMany: again,
+      onLines: (rows) => setTail({ of: held, rows }),
+      onTooMany: tooMany,
     });
-  }, [on, held, q, level, pattern, again]);
-  const mine = tail.of === held;
-  return { held, seen, live: mine ? tail.rows : NONE, fresh: mine && on ? tail.fresh : 0 };
+  }, [on, held, q, level, pattern]);
+  return { held, seen, live: tail.of === held ? tail.rows : NONE };
 }
 const NONE: LogListRow[] = [];
