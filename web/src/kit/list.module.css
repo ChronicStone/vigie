@@ -18,6 +18,7 @@
 }
 .list:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.98; }
 .list[data-ending-style] { transition: none; }
+.list[data-slim] { min-width: 148px; }
 
 .item {
   display: flex;
