@@ -18,7 +18,7 @@ export function StepArea({ values: given = NONE, behind: behindGiven, height = 5
     <span ref={place} data-piece="area" className={css.step} data-edge="" style={{ "--tall": `${height}px` } as CSSProperties} aria-hidden="true">
       {waiting ? <Wire /> : (
         <svg data-comes="curve" viewBox={`0 0 600 ${height}`} preserveAspectRatio="none">
-          {behind && <Area values={behind} top={top} height={height} colour="var(--k-data-2)" />}
+          {behind && <Area values={behind} top={top} height={height} colour="var(--k-blue-dim)" />}
           <Area values={values} top={top} height={height} />
         </svg>
       )}

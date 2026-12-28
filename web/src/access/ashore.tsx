@@ -13,7 +13,6 @@ export function Ashore({ title, note, footer, children }: { title: ReactNode; no
         <div className={css.rules} />
         <Sea sheet={sheet} />
         <main ref={sheet} className={css.sheet}>
-          {["top left", "top right", "bottom left", "bottom right"].map((corner) => <i key={corner} className={css.cross} data-at={corner} />)}
           <header className={css.head}><Lighthouse /><div><h1>{title}</h1>{note && <p>{note}</p>}</div></header>
           {children}
           {footer && <footer className={css.foot}>{footer}</footer>}

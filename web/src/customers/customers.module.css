@@ -1,8 +1,8 @@
 /* When someone was there, in a row of the list. */
 .presence { display: block; width: 100%; height: 18px; }
 .presence path { stroke: var(--k-line); vector-effect: non-scaling-stroke; }
-.presence rect { fill: var(--k-data-2); }
-.presence rect[data-bad] { fill: var(--k-fill-bad); }
+.presence rect { fill: var(--k-blue-dim); }
+.presence rect[data-bad] { fill: var(--k-bad); }
 /* What the list is cut into, and the plan they are on. */
 .cut { display: flex; flex: none; align-items: center; padding-right: 8px; border-bottom: 1px solid var(--k-line); }
 .cut > :first-child { flex: 1; border-bottom: 0; }
@@ -11,7 +11,7 @@
 .pair > :first-child { min-width: 0; }
 .pair > :last-child { flex: none; color: var(--k-muted); }
 /* What they are worth is no trouble. */
-.calm { --c: var(--k-data-1); --fill: var(--k-fill); }
+.calm { --c: var(--k-data-1); --fill: var(--k-blue); }
 .hours { display: flex; justify-content: space-between; width: 100%; container-type: inline-size; }
 @container (max-width: 124px) { .hours > :nth-child(2) { display: none; } }
 
@@ -20,8 +20,8 @@
 .lanes { display: grid; grid-template-columns: 156px minmax(0, 1fr) fit-content(44%); }
 .lane { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: 40px; border-bottom: 1px solid var(--k-hair); }
 .lane > svg { display: block; width: 100%; height: 40px; }
-.lane rect { fill: var(--k-data-2); }
-.lane rect[data-bad], .lane g[data-bad] rect { fill: var(--k-fill-bad); }
+.lane rect { fill: var(--k-blue-dim); }
+.lane rect[data-bad], .lane g[data-bad] rect { fill: var(--k-bad); }
 /* Solid: seen through, a wait over something that went well is purple. */
 .lane g[data-bad] rect[data-long] { fill: color-mix(in srgb, var(--k-bad) 40%, var(--k-ground)); }
 .name { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; padding: 0 var(--k-gap) 0 var(--k-edge); }

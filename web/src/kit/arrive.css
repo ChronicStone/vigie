@@ -9,14 +9,14 @@
 [data-wait] { animation: k-shows 80ms linear 120ms backwards; }
 /* A wait inside another one comes with it. */
 [data-wait] [data-wait], [data-still] [data-wait] { animation: none; }
-[data-hole] { display: inline-block; flex: none; max-width: 100%; height: 8px; border-radius: var(--k-radius-mark); background: var(--k-track); vertical-align: middle; }
+[data-hole] { display: inline-block; flex: none; max-width: 100%; height: 8px; background: var(--k-track); vertical-align: middle; }
 [data-hole="figure"] { height: 14px; }
 [data-hole="control"] { height: var(--k-control); border-radius: var(--k-radius-control); }
-[data-hole="tag"] { height: var(--k-tag); border-radius: var(--k-radius-key); }
+[data-hole="tag"] { height: var(--k-tag); border-radius: var(--k-radius-chip); }
 [data-hole="bar"] { height: 4px; opacity: 0.7; }
 
 /* The signal is on its way: a dotted line, and one lit pixel that runs along it. The only ornament there is. */
-[data-wire] { position: absolute; inset: auto 0 0; height: 4px; overflow: hidden; contain: strict; background: repeating-linear-gradient(90deg, var(--k-node) 0 4px, transparent 4px 8px) 0 1px / 100% 1px no-repeat; pointer-events: none; }
+[data-wire] { position: absolute; inset: auto 0 0; height: 4px; overflow: hidden; contain: strict; background: repeating-linear-gradient(90deg, var(--k-unlit) 0 4px, transparent 4px 8px) 0 1px / 100% 1px no-repeat; pointer-events: none; }
 [data-wire] > i { position: absolute; inset: 0; background: linear-gradient(var(--k-lit), var(--k-lit)) right 0 top 0 / 4px 4px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 8px top 1px / 4px 2px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 16px top 1px / 4px 2px no-repeat; transform: translateX(-100%); }
 /* Out of sight it stands still. */
 [data-wire][data-seen] > i { animation: k-runs 1600ms linear infinite; }

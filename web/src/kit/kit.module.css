@@ -1,5 +1,5 @@
 .kit {
-  background: var(--k-ground);
+  background: var(--k-canvas);
   color: var(--k-text);
   font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans);
   font-variant-numeric: tabular-nums;

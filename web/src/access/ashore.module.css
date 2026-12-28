@@ -8,11 +8,6 @@
 .sheet::before, .sheet::after { content: ""; position: absolute; right: -100vw; left: -100vw; z-index: -1; height: 1px; background: var(--k-line); }
 .sheet::before { top: -1px; }
 .sheet::after { bottom: -1px; }
-.cross { position: absolute; z-index: 3; width: 9px; height: 9px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; }
-.cross[data-at~="top"] { top: -5px; }
-.cross[data-at~="bottom"] { bottom: -5px; }
-.cross[data-at~="left"] { left: -5px; }
-.cross[data-at~="right"] { right: -5px; }
 
 .head { display: flex; align-items: center; gap: 12px; padding: 20px var(--k-edge); background: var(--k-head); }
 .mark { flex: none; width: 36px; height: 36px; }
@@ -28,5 +23,4 @@
   .rules { box-shadow: none; }
   .sheet { --k-control: 40px; }
   .foot { --k-control: 40px; }
-  .cross { display: none; }
 }

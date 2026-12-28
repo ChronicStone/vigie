@@ -7,7 +7,7 @@
 .title { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 .space { flex: 1; }
 
-.talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 .starts > button { display: flex; align-items: center; box-sizing: border-box; width: 100%; height: var(--k-row-tall); padding: 0 var(--k-edge); border: 0; border-bottom: 1px solid var(--k-line); background: none; color: var(--k-text); font: inherit; text-align: left; cursor: pointer; }
 .starts > button:hover { background: var(--k-hover); }
 .starts > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
@@ -23,7 +23,7 @@
 .turn li::marker { color: var(--k-muted); }
 .turn b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .turn code { font-family: var(--k-mono); font-size: var(--k-text-small); }
-.turn a { color: var(--k-lit); text-decoration: underline; text-decoration-color: var(--k-node); text-underline-offset: 3px; }
+.turn a { color: var(--k-lit); text-decoration: underline; text-decoration-color: var(--k-unlit); text-underline-offset: 3px; }
 .turn a:hover { text-decoration-color: currentcolor; }
 /* Code goes to both edges, as in a block. */
 .code { width: calc(100% + 2 * var(--k-edge)); margin-inline: calc(-1 * var(--k-edge)); border-block: 1px solid var(--k-line); }

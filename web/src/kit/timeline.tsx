@@ -124,7 +124,7 @@ function Lane({ step, nth, notes, figures, whole, format, hours, onPick, isOn }:
       {figures && <span className={css.figure}>{read && withUnit(read.value, read.unit)}</span>}
     </>
   );
-  const common = { className: css.step, "data-bad": bad || undefined, "data-on": isOn || undefined, "data-planned": planned || undefined, style: { "--depth": depth, "--hue": bad ? "var(--k-fill-bad)" : `var(--k-step-${as})` } as CSSProperties };
+  const common = { className: css.step, "data-bad": bad || undefined, "data-on": isOn || undefined, "data-planned": planned || undefined, style: { "--depth": depth, "--hue": bad ? "var(--k-bad)" : `var(--k-step-${as})` } as CSSProperties };
   const address = to && ("is" in to ? toOf(to) : to);
   return (
     <div role="listitem" className={css.item}>

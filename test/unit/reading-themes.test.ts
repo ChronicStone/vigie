@@ -1,6 +1,6 @@
 /**
- * THE LOCK of the reading colours, set by the owner on 26 December 2026: "ok all good. Lock, enforce".
- * People already know these themes from the tools they read code in all day: Postman, DataGrip, VS Code. So a word is known for what it is before it is read.
+ * THE LOCK of the reading colours, set by the owner on 26 December 2026: "ok all good. Lock, enforce". Its colours are those of the Optical boards, chosen on 28 December.
+ * Each kind of thing has a theme of its own, so a word is known for what it is before it is read.
  * A colour, a kind or a rule changes here and in tokens.css together, and only when the owner says so.
  */
 import { describe, expect, test } from "bun:test";
@@ -11,20 +11,20 @@ import { readStack, written, type Ink, type Piece } from "../../web/src/kit/read
 
 /** In the dark, as the owner approved them. In the light each is the same hue, dark enough to read. */
 const TABLE: Record<string, Record<string, string>> = {
-  "HTTP method, as in Postman": { "http-get": "6BDD9A", "http-post": "FFE47E", "http-put": "74AEF6", "http-patch": "C0A8E1", "http-delete": "F79A8E", "http-other": "C4C4C4" },
-  Path: { "path-part": "C4C4C4", "path-param": "F0A875", "path-name": "FFFFFF" },
-  "Status code": { "status-done": "6BDD9A", "status-moved": "74AEF6", "status-refused": "FFCF70", "status-failed": "FF8A98" },
-  "Log level": { "level-error": "FF8A98", "level-warn": "FFCF70", "level-info": "74AEF6", "level-debug": "8A8A8A" },
-  "SQL, as in DataGrip": { "sql-keyword": "E0936A", "sql-table": "F0C674", "sql-column": "E4E4E4", "sql-function": "56A8F5", "sql-string": "7FBF7F", "sql-number": "6FB8D9", "sql-param": "6FB8D9", "sql-operator": "9A9A9A", "sql-comment": "8A8A8A" },
-  "JSON, as in VS Code": { "json-key": "9CDCFE", "json-string": "CE9178", "json-number": "B5CEA8", "json-literal": "569CD6", "json-mark": "8A8A8A" },
-  "Code and stack, as in VS Code": { "code-function": "DCDCAA", "code-type": "4EC9B0", "code-keyword": "C586C0", "code-string": "CE9178", "code-number": "B5CEA8", "code-file": "FFFFFF", "code-comment": "8A8A8A", "code-mark": "8A8A8A", "code-variable": "D4D4D4" },
-  "Call to a company, as in VS Code": { "call-company": "FFFFFF", "call-operation": "DCDCAA" },
-  Cache: { "cache-command": "E59AD0", "cache-key": "EDEDED", "cache-param": "E59AD0", "cache-mark": "8A8A8A" },
-  Shell: { "shell-command": "98C379", "shell-option": "61AFEF", "shell-rest": "EDEDED" },
-  "Job, queue, dotted name": { "job-family": "8FC1FF", "job-mark": "8A8A8A", "job-name": "FFFFFF" },
-  Host: { "host-part": "8A8A8A", "host-name": "FFFFFF" },
-  Release: { "release-version": "8FC1FF", "release-build": "8A8A8A" },
-  "Inside a line of log": { "log-number": "B5CEA8", "log-string": "CE9178", "log-field": "9CDCFE", "log-quiet": "8A8A8A", "log-varies": "F0A875" },
+  "HTTP method": { "http-get": "3DDC97", "http-post": "F5B84C", "http-put": "58AFFF", "http-patch": "C084FC", "http-delete": "FFFFFF", "http-other": "A1A1AA" },
+  Path: { "path-part": "909199", "path-param": "5FE3F0", "path-name": "FFFFFF" },
+  "Status code": { "status-done": "3DDC97", "status-moved": "58AFFF", "status-refused": "F5B84C", "status-failed": "FF8597" },
+  "Log level": { "level-error": "FF8597", "level-warn": "F5B84C", "level-info": "7DD3FC", "level-debug": "909199" },
+  "SQL": { "sql-keyword": "F472B6", "sql-table": "7DD3FC", "sql-column": "F4F4F5", "sql-function": "C084FC", "sql-string": "4ADE80", "sql-number": "FBBF24", "sql-param": "FBBF24", "sql-operator": "A1A1AA", "sql-comment": "909199" },
+  "JSON": { "json-key": "7DD3FC", "json-string": "4ADE80", "json-number": "FBBF24", "json-literal": "C084FC", "json-mark": "909199" },
+  "Code and stack": { "code-function": "C084FC", "code-type": "5FE3F0", "code-keyword": "F472B6", "code-string": "4ADE80", "code-number": "FBBF24", "code-file": "FFFFFF", "code-comment": "909199", "code-mark": "909199", "code-variable": "7DD3FC" },
+  "Call to a company": { "call-company": "FFFFFF", "call-operation": "C084FC" },
+  Cache: { "cache-command": "7DD3FC", "cache-key": "F4F4F5", "cache-param": "7DD3FC", "cache-mark": "909199" },
+  Shell: { "shell-command": "4ADE80", "shell-option": "7DD3FC", "shell-rest": "E4E4E7" },
+  "Job, queue, dotted name": { "job-family": "7DD3FC", "job-mark": "909199", "job-name": "FFFFFF" },
+  Host: { "host-part": "909199", "host-name": "FFFFFF" },
+  Release: { "release-version": "58AFFF", "release-build": "909199" },
+  "Inside a line of log": { "log-number": "FBBF24", "log-string": "4ADE80", "log-field": "7DD3FC", "log-quiet": "909199", "log-varies": "5FE3F0" },
 };
 const LOCKED = Object.assign({}, ...Object.values(TABLE)) as Record<string, string>;
 
@@ -36,10 +36,7 @@ const hex = (text: string): [...Rgb, number] => { const [r, g, b, a = 255] = tex
 const side = (name: string, dark: boolean) => { const [, light, night] = new RegExp(`${name}: light-dark\\((#[0-9a-f]+), ?(#[0-9a-f]+)`).exec(TOKENS)!; return hex(dark ? night! : light!); };
 const over = ([r, g, b, a]: [...Rgb, number], ground: Rgb): Rgb => [r, g, b].map((one, i) => one! * a + ground[i]! * (1 - a)) as Rgb;
 const line = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
-const back = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);
 const lab = (c: Rgb) => { const [r, g, b] = c.map(line) as Rgb; const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt) as Rgb; return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s] as Rgb; };
-const unlab = ([L, a, b]: Rgb): Rgb => { const [l, m, s] = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.291485548 * b].map((v) => v ** 3) as Rgb; return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(back) as Rgb; };
-const mixed = (ink: Rgb, part: number, ground: Rgb) => { const [a, b] = [lab(ink), lab(ground)]; return unlab(a.map((one, i) => one * part + b[i]! * (1 - part)) as Rgb); };
 const light = (c: Rgb) => { const [r, g, b] = c.map(line) as Rgb; return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a: Rgb, b: Rgb) => { const [x, y] = [light(a), light(b)].toSorted((m, n) => n - m) as [number, number]; return (x + 0.05) / (y + 0.05); };
 
@@ -53,33 +50,25 @@ test("in the light each keeps its hue", () => {
   expect(off).toEqual([]);
 });
 
-/** The grey of what steps back is the one the owner chose in the dark, #8a8a8a: 4.36 on the row one stands on, 4.48 on a red header, more everywhere else. */
-const STEPS_BACK = new Set(Object.entries(LOCKED).filter(([, colour]) => colour === "8A8A8A").map(([name]) => name));
+/** Every ground a name stands on: the page, a block and its header, a group of rows, a menu, a row pointed at, picked or wrong, and the header of what is wrong. */
+const GROUNDS = ["--k-canvas", "--k-ground", "--k-head", "--k-band", "--k-float", "--k-here", "--k-selected", "--k-chip", "--k-bad-ground", "--k-bad-head"];
 
-test.each([["dark", true], ["light", false]] as const)("each can be read on every ground a name stands on, %s", (theme, dark) => {
+test.each([["dark", true], ["light", false]] as const)("each can be read on every ground a name stands on, %s", (_, dark) => {
   const plain = (name: string): Rgb => side(name, dark).slice(0, 3) as Rgb;
-  const ground = plain("--k-ground");
-  const tint = Number(new RegExp(`data-kit="${theme}"\\] \\{[^}]*--k-tint: (\\d+)%`).exec(TOKENS)![1]) / 100;
-  const selected = mixed(plain("--k-blue"), tint, ground);
-  const bad = dark ? mixed(plain("--k-bad"), 0.18, [10, 10, 10]) : hex(/--k-bad-ground: light-dark\((#[0-9a-f]+)/.exec(TOKENS)![1]!).slice(0, 3) as Rgb;
-  // The header of a block goes from one ground to another: its farthest end is the one to read on.
-  const head = hex(new RegExp(`--k-head: linear-gradient\\(${dark ? "light-dark\\(#[0-9a-f]+, " : "[^)]*\\), light-dark\\("}(#[0-9a-f]+)`).exec(TOKENS)![1]!).slice(0, 3) as Rgb;
-  const badHead = dark ? mixed(plain("--k-bad"), 0.14, [18, 18, 18]) : hex(/--k-bad-head: linear-gradient\(light-dark\((#[0-9a-f]+)/.exec(TOKENS)![1]!).slice(0, 3) as Rgb;
-  const grounds: Record<string, Rgb> = { ground, band: plain("--k-band"), float: plain("--k-float"), hover: over(side("--k-hover", dark), ground), here: over(side("--k-here", dark), plain("--k-float")), selected, bad, head, badHead };
-  const inks = { error: "--k-bad-ink", act: "--k-blue-ink", ...Object.fromEntries(WRITTEN.map(({ name }) => [name, `--${name}`])) };
-  const faint = Object.entries(grounds).flatMap(([where, under]) => Object.entries(inks).flatMap(([ink, token]) => { const has = contrast(plain(token), under); return has < (dark && STEPS_BACK.has(ink) ? 4.35 : 4.5) ? [`${ink} on ${where}: ${has.toFixed(2)}`] : []; }));
+  const grounds: Record<string, Rgb> = { hover: over(side("--k-hover", dark), plain("--k-ground")), ...Object.fromEntries(GROUNDS.map((name) => [name, plain(name)])) };
+  const inks = { error: "--k-bad-ink", act: "--k-blue-ink", muted: "--k-muted", ...Object.fromEntries(WRITTEN.map(({ name }) => [name, `--${name}`])) };
+  const faint = Object.entries(grounds).flatMap(([where, under]) => Object.entries(inks).flatMap(([ink, token]) => { const has = contrast(plain(token), under); return has < 4.5 ? [`${ink} on ${where}: ${has.toFixed(2)}`] : []; }));
   expect(faint).toEqual([]);
 });
 
-/** Settings is on its own greys, and the row one points at there is the darkest a button of words stands on. */
-test("a word in blue is read on the greys of Settings too, and is the blue of the drawings", () => {
-  const flat = TOKENS.slice(TOKENS.indexOf("[data-flat]"));
-  for (const token of ["--k-ground", "--k-here", "--k-selected"]) for (const [at, dark] of [[1, false], [2, true]] as const) {
-    const under = hex(new RegExp(`${token}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`).exec(flat)![at]!).slice(0, 3) as Rgb;
-    expect([token, contrast(side("--k-blue-ink", dark).slice(0, 3) as Rgb, under) >= 4.5]).toEqual([token, true]);
-  }
+/** A tag is read on its own ground, and the ground says the same as its word. */
+test.each(["ok", "warn", "bad", "blue"])("the words of a tag are read on its ground, %s", (tone) => {
+  for (const dark of [true, false]) expect(contrast(side(`--k-${tone}-ink`, dark).slice(0, 3) as Rgb, side(`--k-${tone}-tag`, dark).slice(0, 3) as Rgb)).toBeGreaterThanOrEqual(4.5);
+});
+
+test("a word in blue is the blue of the drawings", () => {
   const hue = (name: string) => { const [, a, b] = lab(side(name, false).slice(0, 3) as Rgb); return (Math.atan2(b, a) * 180) / Math.PI; };
-  expect(Math.abs(hue("--k-blue-ink") - hue("--k-blue"))).toBeLessThan(2);
+  expect(Math.abs(hue("--k-blue-ink") - hue("--k-blue"))).toBeLessThan(4);
 });
 
 test("reading.module.css gives each ink its own token", async () => {

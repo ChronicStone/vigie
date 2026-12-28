@@ -5,7 +5,6 @@
 /* The long name of a thing gives way before a control does. */
 .bar:not([data-list]) > nav:first-of-type { flex-shrink: 1000; }
 .menu { display: none; }
-@media (min-width: 901px) { [data-flat] > .bar { padding-left: 32px; } }
 .space { flex: 1; }
 .own { display: contents; }
 .own > :has(input) { min-width: 0; }
@@ -49,7 +48,7 @@
   .menu { display: flex; margin-right: 4px; }
   /* A search is its icon, blue when something is typed in it. Touched, it takes the whole bar. */
   .own > :has(input[type="search"]) { flex: none; width: var(--k-control); }
-  .own :has(> input[type="search"]) { position: relative; justify-content: center; padding: 0; background: var(--k-raised); box-shadow: var(--k-raised-edge); }
+  .own :has(> input[type="search"]) { position: relative; justify-content: center; padding: 0; background: var(--k-press); box-shadow: inset 0 0 0 1px var(--k-press-line); }
   .own input[type="search"] { position: absolute; inset: 0; opacity: 0; }
   .own :has(> input[type="search"]:not(:placeholder-shown)) > svg { color: var(--k-blue); }
   .own > :has(input[type="search"]:focus) { position: absolute; inset: 0 0 auto; z-index: 1; display: grid; align-items: center; width: auto; height: calc(var(--k-bar) - 1px); padding: 0 8px; background: var(--k-head); }

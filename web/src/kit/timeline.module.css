@@ -5,7 +5,7 @@
 .timeline[aria-busy] .steps { grid-template-columns: var(--names, 36%) minmax(0, 1fr); }
 .timeline[aria-busy][data-ends] .steps { grid-template-columns: var(--names, 36%) minmax(0, 1fr) var(--note, 0) var(--figure, 72px); }
 .item { display: contents; }
-.step { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; height: var(--k-part); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; }
+.step { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; width: 100%; height: var(--k-row-dense); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; }
 /* Lanes that are pressed are the rows of a list. */
 .timeline[data-presses] { padding-block: 0; }
 .timeline[data-presses] .step { height: var(--k-row); }
@@ -30,10 +30,10 @@
 /* Another drawing on the same hours. */
 .lane > svg { position: absolute; inset-block: calc(50% - 10px); }
 /* Now, across all of them. */
-.lane > u { position: absolute; inset-block: 0; width: 1px; background: var(--k-node); }
+.lane > u { position: absolute; inset-block: 0; width: 1px; background: var(--k-unlit); }
 /* What it may take is ink and goes past the bar. What it usually takes is only a mark on it. */
 .lane > s { position: absolute; inset-block: calc(50% - 8px); width: 2px; margin-left: -1px; background: var(--k-lit); }
-.lane > s[data-usual] { inset-block: calc(50% - 5px); background: var(--k-calm); box-shadow: 0 0 0 1px var(--k-ground); }
+.lane > s[data-usual] { inset-block: calc(50% - 5px); background: var(--k-faint); box-shadow: 0 0 0 1px var(--k-ground); }
 .lane > em { position: absolute; top: calc(50% - var(--k-lead) / 2); padding-left: 8px; color: var(--k-muted); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
 /* Its lane is known, how long it took is not. */
 .lane[data-empty]::before { content: ""; position: absolute; inset: calc(50% - 0.5px) 0 auto; height: 1px; background: var(--k-grid); }

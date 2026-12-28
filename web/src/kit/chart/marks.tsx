@@ -97,7 +97,7 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong"> {
 }
 
 const inkOf = (tone: ChartSeries["tone"]) => (tone === "bad" ? "var(--k-bad)" : `var(--k-data-${tone})`);
-const fillOf = (tone: ChartSeries["tone"]) => (tone === "bad" ? "var(--k-fill-bad)" : tone === 1 ? "var(--k-fill)" : `color-mix(in srgb, var(--k-data-${tone}) var(--k-chart-solid), var(--k-ground))`);
+const fillOf = (tone: ChartSeries["tone"]) => (tone === "bad" ? "var(--k-bad)" : tone === 1 ? "var(--k-blue)" : `color-mix(in srgb, var(--k-data-${tone}) var(--k-chart-solid), var(--k-ground))`);
 export const toneStyle = (tone: ChartSeries["tone"]) => ({ "--tone": inkOf(tone), "--fill": fillOf(tone) }) as CSSProperties;
 /** For a name beside its square: the colour the mark has in this kind of chart. */
 export const legendStyle = (tone: ChartSeries["tone"], kind: ChartProps["kind"]) => ({ "--tone": kind === "count" && tone === "bad" ? fillOf(tone) : inkOf(tone) }) as CSSProperties;

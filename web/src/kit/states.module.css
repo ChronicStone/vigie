@@ -1,6 +1,6 @@
 .loading { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .ghost { animation: breathe 1.6s ease-in-out infinite alternate; }
-.ghost i { display: block; border-radius: var(--k-radius-mark); background: var(--k-track); }
+.ghost i { display: block; background: var(--k-track); }
 @keyframes breathe { from { opacity: 1; } to { opacity: 0.4; } }
 
 /* The axis lines of the chart to come. */
@@ -46,14 +46,14 @@
 .veil[data-quiet] { background: none; }
 @keyframes come { from { opacity: 0; } }
 .panel { display: flex; flex-direction: column; width: min(400px, 100%); overflow: hidden; background: var(--k-float); box-shadow: var(--k-float-edge); }
-.panel > [data-board] { flex: none; align-self: center; fill: var(--k-node); background: var(--k-well); }
+.panel > [data-board] { flex: none; align-self: center; fill: var(--k-unlit); background: var(--k-well); }
 .panel > [data-board] > [data-lit] { fill: currentColor; animation: lit var(--k-arrive) steps(9, end) backwards; }
 /* Its nine rows, one after the other. */
 @keyframes lit { from { clip-path: inset(0 0 100%); } }
 .said { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 28px; border-top: 1px solid var(--k-line); color: var(--k-text-2); text-align: center; }
 .said:first-child { border-top: 0; }
 .said > div { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
-.said h2 { margin: 0; overflow-wrap: anywhere; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-name); line-height: var(--k-lead-name); text-wrap: balance; }
+.said h2 { margin: 0; overflow-wrap: anywhere; color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-wrap: balance; }
 .said p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
 /* A line of code to copy. */
 .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }

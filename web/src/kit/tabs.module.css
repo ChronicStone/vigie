@@ -4,7 +4,7 @@
 @media (hover: hover) { .tab:hover { color: var(--k-text); } }
 .tab[aria-selected="true"] { color: var(--k-lit); }
 .tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: var(--k-rule); background: var(--k-lit); }
-.tab:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-key); }
+.tab:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-chip); }
 .filters { display: flex; flex: none; min-width: 0; height: var(--k-block-head); border-bottom: 1px solid var(--k-line); overflow: auto hidden; scrollbar-width: none; }
 .filters > .tab { padding: 0 var(--k-edge); border-right: 1px solid var(--k-line); }
 .filters > .tab[aria-selected="true"] { background: var(--k-band); }

@@ -1,227 +1,220 @@
 /*
- * The material of Vigie V2, for every piece of the kit, the shell and the charts. Everything is scoped to [data-kit], set by <Kit>.
- * A page is one ruled sheet: what touches shares a 1 px line, corners are square, nothing floats.
- * Raised is pressed, sunken is filled in.
+ * The material of Vigie, for every piece of the kit, the shell and the charts. Everything is scoped to [data-kit], set by <Kit>.
+ * A page is a dark canvas with blocks on it, 12 px apart. A block is one flat ground with a 1 px edge and corners of 5. What is pressed has an edge too, and nothing is lit, sunken or shaded.
  *
  * Every size, weight, space, height, radius and colour is in this file, and test/unit/kit-tokens.test.ts keeps it so.
  * Four widths change the layout, and CSS cannot name them: 600 (a phone), 860 (half blocks go full width), 900 (the menu of Settings becomes one list), 1180 (the places become icons).
- *
- * Settings is not a sheet: it is flat cards on a slightly lighter ground, [data-flat] at the end of this file. The same names, other values, so every piece of the kit follows.
  */
 @import "@fontsource-variable/host-grotesk/wght.css";
 @import "@fontsource-variable/geist-mono/wght.css";
 
 /* What shows before the app does. */
-:root { --k-page: light-dark(#ffffff, #0a0a0a); }
+:root { --k-page: light-dark(#f1f2f5, #060608); }
 
 [data-kit] {
   /*
    * ---- The colours. Change these and the whole app follows: nothing else in the kit or the shell writes one. ----
-   * Everything is blue: it works, or you selected it. The soft red is only for a problem happening now: its icon, its tag, its line or bars, and the tint of its header.
+   * Blue: it works, or it can be followed. Coral: a problem happening now. Green and amber: a state that is said as one, "Healthy", "Late".
    * Names and figures stay in ink even then. The kind of a thing is said by the shape of its icon.
-   * More hues only where words are read one by one: code, statements, payloads, logs.
+   * More hues in two places only: words of code, and the series of a chart.
    */
-  --k-blue: light-dark(#0a72ef, #4a9eff);
-  --k-bad: light-dark(#e0586a, #ff8a98);
-  /*
-   * What is filled: bars, areas, bands, dots, squares of a legend. On white the two inks above are too heavy for a surface, so it takes a softer pair; on black they are the same.
-   * many: hundreds of marks side by side. A word, an icon, a curve and a 1 px line keep the ink. A square of a legend has the colour of its mark.
-   */
-  --k-fill: light-dark(#6aaef8, #4a9eff);
-  --k-fill-bad: light-dark(#f0919f, #ff8a98);
-  --k-fill-many: light-dark(#7fb2f0, #2f6db3);
-  /* Every word in red. The plain red is for drawings: too pale to read on white. */
-  --k-bad-ink: light-dark(#b52f42, #ff8a98);
-  /* A word in blue, one that is pressed: the same blue, darker until it reads on every ground it stands on. */
-  --k-blue-ink: light-dark(#0763d1, #4a9eff);
-  --k-bad-ground: light-dark(#fde9ea, color-mix(in oklab, var(--k-bad) 18%, #0a0a0a));
-  /* A tag on the tinted header. */
-  --k-bad-tag: light-dark(#fbdadd, color-mix(in oklab, var(--k-bad) 26%, #141212));
-  --k-bad-line: light-dark(#f0a9ae, color-mix(in oklab, var(--k-bad) 50%, #0a0a0a));
-  --k-bad-head: linear-gradient(light-dark(#fdeff0, color-mix(in oklab, var(--k-bad) 14%, #121212)), light-dark(#fef6f6, color-mix(in oklab, var(--k-bad) 9%, #101010)));
-  /* The icon of a person, a time, a file: what neither works nor fails. */
-  --k-calm: light-dark(#555555, #a8a8a8);
-  --k-selected: color-mix(in oklab, var(--k-blue) var(--k-tint), var(--k-ground));
-  /* Curves. 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. */
+  --k-blue: light-dark(#1d7ae5, #3b9eff);
+  --k-bad: light-dark(#d93850, #ff6b81);
+  --k-ok: light-dark(#12a066, #3ddc97);
+  --k-warn: light-dark(#d97f00, #f5b84c);
+  /* A word in one of them: darker by day, until it reads on every ground it stands on. */
+  --k-blue-ink: light-dark(#1864c7, #58afff);
+  --k-bad-ink: light-dark(#b92f43, #ff8597);
+  --k-ok-ink: light-dark(#00703f, #3ddc97);
+  --k-warn-ink: light-dark(#865e0b, #f5b84c);
+  /* The same thing at rest, or the last time: hundreds of marks, the bars around the one that counts. */
+  --k-blue-dim: light-dark(#8fbdf2, #2d5c8f);
+  --k-bad-dim: light-dark(#f0b4be, #7c3645);
+  /* Under a curve: the wash, and the dots drawn on it. */
+  --k-blue-soft: light-dark(#1d7ae51f, #3b9eff29);
+  --k-blue-dots: light-dark(#1d7ae58c, #3b9effbf);
+  --k-bad-soft: light-dark(#d938501f, #ff6b8129);
+  --k-bad-dots: light-dark(#d938508c, #ff6b81bf);
+  /* The ground of a tag. */
+  --k-chip: light-dark(#e9ebf0, #282a31);
+  --k-blue-tag: light-dark(#e3effc, #14263b);
+  --k-bad-tag: light-dark(#fbe1e5, #4a2230);
+  --k-ok-tag: light-dark(#ddf3e7, #12291f);
+  --k-warn-tag: light-dark(#fcf1da, #30240f);
+  /* What is wrong: its header, the line under it, the edge of its buttons, and a row of it. */
+  --k-bad-head: light-dark(#fdf2f4, #24151b);
+  --k-bad-line: light-dark(#f3cdd4, #3a2129);
+  --k-bad-press: light-dark(#ebc0c8, #4a333b);
+  --k-bad-ground: light-dark(#fcecef, #2a141b);
+  /* The series of a chart, in the order they are taken. */
   --k-data-1: var(--k-blue);
-  --k-data-2: light-dark(#7fb2f0, #3f76b5);
-  --k-data-3: light-dark(#a8a8a8, #6b6b6b);
-  --k-data-4: light-dark(#5aa2f5, #9ccaff);
-  --k-data-5: light-dark(#0a4a9c, #7d8ea6);
-  --k-data-6: light-dark(#8d99a8, #c9d6e6);
-  --k-data-7: light-dark(#3f5f86, #2c568a);
-  --k-data-8: light-dark(#b4c6dc, #5b6b80);
+  --k-data-2: light-dark(#0d9488, #2dd4bf);
+  --k-data-3: light-dark(#b45309, #f5b84c);
+  --k-data-4: light-dark(#84a000, #cff56a);
+  --k-data-5: light-dark(#3f3f46, #e4e4e7);
+  --k-data-6: light-dark(#0e7490, #7dd3fc);
+  --k-data-7: light-dark(#9499a6, #525560);
+  --k-data-8: var(--k-blue-dim);
   /* What fills the disk, side by side. */
-  --k-kept-traces: light-dark(#4a9eff, #4a9eff);
-  --k-kept-logs: light-dark(#8fc4ff, #8fc4ff);
-  --k-kept-metrics: light-dark(#1d5fae, #c9e2ff);
-  --k-kept-totals: light-dark(#0d3c73, #2f6db3);
-  /* The steps of a trace, in shades of blue and slate. The broken one is bad. */
-  --k-step-code: var(--k-fill);
-  --k-step-database: light-dark(#a0c8fa, #2f6db3);
-  --k-step-provider: light-dark(#5f90de, #9ccaff);
-  --k-step-queue: light-dark(#a9b5c4, #5b6b80);
-  --k-step-cache: light-dark(#c4c4c4, #4a4a4a);
+  --k-kept-traces: var(--k-blue);
+  --k-kept-logs: var(--k-data-6);
+  --k-kept-metrics: var(--k-blue-dim);
+  --k-kept-totals: var(--k-data-7);
+  /* The steps of a trace. The broken one is bad. */
+  --k-step-code: var(--k-data-7);
+  --k-step-database: var(--k-blue);
+  --k-step-provider: var(--k-data-2);
+  --k-step-queue: var(--k-blue-dim);
+  --k-step-cache: var(--k-data-6);
   /*
-   * Reading. Words of code are read by hue, and each kind has a theme of its own that people already know: a statement is told from a payload, and a GET from a POST, before a word is read.
-   * One map per kind, and none borrows from another. They are for words of code only: charts, bars, buttons, links, icons and grounds are blue, and red there is for what is wrong.
-   * The word is always written too. test/unit/kit-names.test.ts keeps each at 4.5 to 1 on every ground.
+   * Reading. Words of code are read by hue, each kind in a theme of its own: a statement is told from a payload, and a GET from a POST, before a word is read.
+   * They are for words of code only. The word is always written too. test/unit/reading-themes.test.ts keeps each at 4.5 to 1 on every ground.
    */
-  /* What an HTTP request does, as in Postman. */
-  --http-get: light-dark(#017a46, #6bdd9a);
-  --http-post: light-dark(#7d6805, #ffe47e);
-  --http-put: light-dark(#336bae, #74aef6);
-  --http-patch: light-dark(#7b5ca1, #c0a8e1);
-  --http-delete: light-dark(#a65148, #f79a8e);
-  --http-other: light-dark(#5a5a5a, #c4c4c4);
+  /* What an HTTP request does. */
+  --http-get: light-dark(#00703f, #3ddc97);
+  --http-post: light-dark(#865e0b, #f5b84c);
+  --http-put: light-dark(#0268b0, #58afff);
+  --http-patch: light-dark(#7e22ce, #c084fc);
+  --http-delete: light-dark(#09090b, #ffffff);
+  --http-other: light-dark(#52525b, #a1a1aa);
   /* A path: what leads there, what varies, and the word that tells it from its neighbours. */
-  --path-part: light-dark(#5a5a5a, #c4c4c4);
-  --path-param: light-dark(#9c5924, #f0a875);
-  --path-name: light-dark(#000000, #ffffff);
+  --path-part: light-dark(#65636b, #909199);
+  --path-param: light-dark(#097179, #5fe3f0);
+  --path-name: light-dark(#09090b, #ffffff);
   /* What was answered: 2xx, 3xx, 4xx, 5xx. */
-  --status-done: light-dark(#017a46, #6bdd9a);
-  --status-moved: light-dark(#336bae, #74aef6);
-  --status-refused: light-dark(#896403, #ffcf70);
-  --status-failed: light-dark(#b24557, #ff8a98);
+  --status-done: light-dark(#00703f, #3ddc97);
+  --status-moved: light-dark(#0268b0, #58afff);
+  --status-refused: light-dark(#865e0b, #f5b84c);
+  --status-failed: light-dark(#b63753, #ff8597);
   /* The level of a line, and what else is read in it. */
-  --level-error: light-dark(#b24557, #ff8a98);
-  --level-warn: light-dark(#896403, #ffcf70);
-  --level-info: light-dark(#336bae, #74aef6);
-  --level-debug: light-dark(#6a6a6a, #8a8a8a);
-  --log-number: light-dark(#4b7530, #b5cea8);
-  --log-string: light-dark(#a15535, #ce9178);
-  --log-field: light-dark(#00729b, #9cdcfe);
-  --log-quiet: light-dark(#6a6a6a, #8a8a8a);
-  --log-varies: light-dark(#9c5924, #f0a875);
-  /* A statement, as in DataGrip. */
-  --sql-keyword: light-dark(#9f572e, #e0936a);
-  --sql-table: light-dark(#896404, #f0c674);
-  --sql-column: light-dark(#2b2b2b, #e4e4e4);
-  --sql-function: light-dark(#0f6db5, #56a8f5);
-  --sql-string: light-dark(#39773b, #7fbf7f);
-  --sql-number: light-dark(#007397, #6fb8d9);
-  --sql-param: light-dark(#007397, #6fb8d9);
-  --sql-operator: light-dark(#606060, #9a9a9a);
-  --sql-comment: light-dark(#6a6a6a, #8a8a8a);
-  /* A payload, as in VS Code. */
-  --json-key: light-dark(#00729b, #9cdcfe);
-  --json-string: light-dark(#a15535, #ce9178);
-  --json-number: light-dark(#4b7530, #b5cea8);
-  --json-literal: light-dark(#266ea5, #569cd6);
-  --json-mark: light-dark(#6a6a6a, #8a8a8a);
-  /* TypeScript, a stack, a file and its line, as in VS Code. */
-  --code-keyword: light-dark(#91558d, #c586c0);
-  --code-function: light-dark(#706d07, #dcdcaa);
-  --code-type: light-dark(#077866, #4ec9b0);
-  --code-variable: light-dark(#3a3a3a, #d4d4d4);
-  --code-string: light-dark(#a15535, #ce9178);
-  --code-number: light-dark(#4b7530, #b5cea8);
-  --code-file: light-dark(#000000, #ffffff);
-  --code-mark: light-dark(#6a6a6a, #8a8a8a);
-  --code-comment: light-dark(#6a6a6a, #8a8a8a);
+  --level-error: light-dark(#b63753, #ff8597);
+  --level-warn: light-dark(#865e0b, #f5b84c);
+  --level-info: light-dark(#056e92, #7dd3fc);
+  --level-debug: light-dark(#65636b, #909199);
+  --log-number: light-dark(#826100, #fbbf24);
+  --log-string: light-dark(#00703f, #4ade80);
+  --log-field: light-dark(#056e92, #7dd3fc);
+  --log-quiet: light-dark(#65636b, #909199);
+  --log-varies: light-dark(#097179, #5fe3f0);
+  /* A statement. */
+  --sql-keyword: light-dark(#b6287c, #f472b6);
+  --sql-table: light-dark(#056e92, #7dd3fc);
+  --sql-column: light-dark(#09090b, #f4f4f5);
+  --sql-function: light-dark(#7e22ce, #c084fc);
+  --sql-string: light-dark(#00703f, #4ade80);
+  --sql-number: light-dark(#826100, #fbbf24);
+  --sql-param: light-dark(#826100, #fbbf24);
+  --sql-operator: light-dark(#52525b, #a1a1aa);
+  --sql-comment: light-dark(#65636b, #909199);
+  /* A payload. */
+  --json-key: light-dark(#056e92, #7dd3fc);
+  --json-string: light-dark(#00703f, #4ade80);
+  --json-number: light-dark(#826100, #fbbf24);
+  --json-literal: light-dark(#7e22ce, #c084fc);
+  --json-mark: light-dark(#65636b, #909199);
+  /* TypeScript, a stack, a file and its line. */
+  --code-keyword: light-dark(#b6287c, #f472b6);
+  --code-function: light-dark(#7e22ce, #c084fc);
+  --code-type: light-dark(#097179, #5fe3f0);
+  --code-variable: light-dark(#056e92, #7dd3fc);
+  --code-string: light-dark(#00703f, #4ade80);
+  --code-number: light-dark(#826100, #fbbf24);
+  --code-file: light-dark(#09090b, #ffffff);
+  --code-mark: light-dark(#65636b, #909199);
+  --code-comment: light-dark(#65636b, #909199);
   /* What a company was asked to do. */
-  --call-company: light-dark(#000000, #ffffff);
-  --call-operation: light-dark(#706d07, #dcdcaa);
+  --call-company: light-dark(#09090b, #ffffff);
+  --call-operation: light-dark(#7e22ce, #c084fc);
   /* A command of a cache, and its key. */
-  --cache-command: light-dark(#975285, #e59ad0);
-  --cache-key: light-dark(#1f1f1f, #ededed);
-  --cache-param: light-dark(#975285, #e59ad0);
-  --cache-mark: light-dark(#6a6a6a, #8a8a8a);
+  --cache-command: light-dark(#056e92, #7dd3fc);
+  --cache-key: light-dark(#18181b, #f4f4f5);
+  --cache-param: light-dark(#056e92, #7dd3fc);
+  --cache-mark: light-dark(#65636b, #909199);
   /* A command to paste in a terminal. */
-  --shell-command: light-dark(#4d742d, #98c379);
-  --shell-option: light-dark(#1a6faa, #61afef);
-  --shell-rest: light-dark(#1f1f1f, #ededed);
+  --shell-command: light-dark(#00703f, #4ade80);
+  --shell-option: light-dark(#056e92, #7dd3fc);
+  --shell-rest: light-dark(#18181b, #e4e4e7);
   /* A job, a queue, a schedule, a switch, a field: its family, and its own word. */
-  --job-family: light-dark(#3a6ca8, #8fc1ff);
-  --job-mark: light-dark(#6a6a6a, #8a8a8a);
-  --job-name: light-dark(#000000, #ffffff);
+  --job-family: light-dark(#056e92, #7dd3fc);
+  --job-mark: light-dark(#65636b, #909199);
+  --job-name: light-dark(#09090b, #ffffff);
   /* An address. */
-  --host-part: light-dark(#6a6a6a, #8a8a8a);
-  --host-name: light-dark(#000000, #ffffff);
+  --host-part: light-dark(#65636b, #909199);
+  --host-name: light-dark(#09090b, #ffffff);
   /* A release, and the commit it was built from. */
-  --release-version: light-dark(#3a6ca8, #8fc1ff);
-  --release-build: light-dark(#6a6a6a, #8a8a8a);
+  --release-version: light-dark(#0268b0, #58afff);
+  --release-build: light-dark(#65636b, #909199);
   /* The lines of a diff. */
-  --k-read-added: light-dark(#e6f0fd, #12273d);
-  --k-read-removed: light-dark(#fdeeef, color-mix(in oklab, var(--k-bad) 15%, #0a0a0a));
+  --k-read-added: var(--k-ok-tag);
+  --k-read-removed: var(--k-bad-ground);
 
   /* ---- Everything else. ---- */
   --k-sans: "Host Grotesk Variable", system-ui, sans-serif;
   /* Code, statements, paths, ids, and the names of jobs. The name of a service or of a person is a name: it is not in mono. */
   --k-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  /* Four sizes. small: heads of columns, times, code. body: everything. name: the one thing a page is about. figure: how much. The fifth lives in a key and an avatar. */
+  /* key: a key, a face. caption: heads of columns, axes, tags. small: times, code. body: everything. title: the thing a page is about. name: a page with one thing on it. figure: how much. */
+  --k-text-key: 11px;
+  --k-text-caption: 12px; --k-lead-caption: 16px;
   --k-text-small: 13px;
   --k-text-body: 14px;
   --k-lead: 20px;
-  --k-text-name: 18px; --k-lead-name: 24px; --k-track-name: -0.01em;
-  --k-text-figure: 22px; --k-lead-figure: 28px; --k-track-figure: -0.015em;
-  --k-text-key: 11px;
+  --k-text-title: 16px;
+  --k-text-name: 22px; --k-lead-name: 26px; --k-track-name: -0.01em;
+  --k-text-figure: 26px; --k-lead-figure: 30px; --k-track-figure: -0.01em;
   --k-track-code: -0.01em;
   /* What is typed in a field. */
   --k-text-field: 14px; --k-lead-field: 20px;
   /* Code is typed one smaller, except on a phone: below 16 px an iPhone zooms the page on the field. */
   --k-text-field-code: 13px;
-  /* name: pages, blocks, objects. strong: a control, a figure, a name in a row. */
+  /* name: pages, blocks, objects, buttons, tags. strong: a name in a row. */
   --k-weight-plain: 400;
   --k-weight-strong: 500;
   --k-weight-name: 600;
 
-  /* Heights, by place. A header or a tool bar gives its controls the smaller one. */
-  --k-bar: 52px;
-  --k-object: 68px;
-  --k-block-head: 44px;
-  --k-row-head: 32px;
-  --k-row: 36px;
+  /* Heights, by place. A header or a tool bar gives its controls the smaller one: 30 in 48, 9 px on three sides. */
+  --k-bar: 56px;
+  --k-object: 56px;
+  --k-block-head: 48px;
+  --k-row-head: 34px;
+  --k-row: 40px;
   /* Holds a drawing. */
-  --k-row-tall: 44px;
+  --k-row-tall: 52px;
   /* Lines that are read one after the other. On a phone each has two. */
-  --k-row-dense: 26px;
+  --k-row-dense: 30px;
   /* The same with a second line. */
-  --k-row-pair: 44px;
-  /* On a phone, a row of two lines. */
+  --k-row-pair: 48px;
+  /* A row of two lines. */
   --k-row-two: 60px;
-  --k-row-nav: 36px;
+  --k-row-nav: 30px;
   --k-row-item: 32px;
   --k-control: 32px;
-  --k-control-in: 28px;
-  --k-tag: 22px;
+  --k-control-in: 30px;
+  --k-tag: 20px;
   --k-key: 20px;
-  /* A row of a card: one name, and one value or one thing that opens. */
-  --k-row-card: 54px;
-  --k-row-check: 44px;
-  --k-head-card: 40px;
-  --k-part: 28px;
-  --k-face: 30px;
   --k-mark: 8px;
   /* Under the tab that is on. The only thick line there is. */
   --k-rule: 2px;
 
   /* Widths. */
-  --k-side: 232px;
+  --k-side: 220px;
   --k-side-icons: 60px;
   --k-rail: 440px;
 
-  /* Space: 4 8 12 16 20 24. edge: from the line of a block to its words, the same on the whole page. */
+  /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. */
   --k-edge: 20px;
+  --k-between: 12px;
   --k-cell: 12px;
   --k-gap: 8px;
   --k-pad: 16px;
   /* Two steps between those, each for one thing. in: inside a control, and from a control to its own label. beside: from an icon or a face to the name it stands for. */
   --k-in: 6px;
   --k-beside: 10px;
-  /* In a card, from an icon to its name, and from a state to its arrow. */
-  --k-apart: 14px;
 
-  --k-radius-mark: 1px;
-  --k-radius-key: 4px;
-  --k-radius-item: 5px;
-  --k-radius-control: 6px;
-  --k-radius-track: 7px;
-  --k-radius-float: 8px;
-  --k-radius-card: 12px;
-  --k-radius-dialog: 14px;
-  --k-radius-round: 99px;
+  /* Three corners: a tag or a key, what is pressed or filled in, a block or what floats. A mark of a chart is square. */
+  --k-radius-chip: 3px;
+  --k-radius-control: 4px;
+  --k-radius-block: 5px;
 
   /* A press answers at once. Only the release takes time. */
   --k-release: 120ms;
@@ -232,58 +225,62 @@
   /* What is drawn goes at an even pace, or nobody sees it drawn. The same in arrive.tsx. */
   --k-draw: cubic-bezier(0.3, 0, 0.5, 1);
 
-  --k-ground: light-dark(#ffffff, #0a0a0a);
-  /* Heads of columns, tool bars, the header of an object, the figure that is on. */
-  --k-band: light-dark(#fafafa, #111111);
-  /* The bar of the page and the header of a block, lit from above. */
-  --k-head: linear-gradient(light-dark(#fcfcfc, #181818), light-dark(#f6f6f6, #131313));
-  --k-line: light-dark(#e6e6e6, #232323);
+  /* The page behind the blocks, and the ground of a block. */
+  --k-canvas: light-dark(#f1f2f5, #060608);
+  --k-ground: light-dark(#ffffff, #111114);
+  /* The header of a block, its tool bar and the heads of its columns. */
+  --k-head: light-dark(#f6f7f9, #111114);
+  /* The head of a group of rows, and what is quiet inside a block. */
+  --k-band: light-dark(#f1f2f5, #18191f);
+  /* Around a block, and under its header. */
+  --k-line: light-dark(#dde0e7, #232429);
   /* Between rows. */
-  --k-hair: light-dark(#f0f0f0, #191919);
-  /* The small cross where two lines meet. */
-  --k-node: light-dark(#b5b5b5, #444444);
+  --k-hair: light-dark(#eceef2, #1c1d22);
   --k-focus: var(--k-blue);
 
   /* The bright ink: names of blocks and objects, figures, and the place you are in. */
-  --k-lit: light-dark(#000000, #ffffff);
-  --k-text: light-dark(#171717, #ededed);
-  --k-text-2: light-dark(#4d4d4d, #a8a8a8);
-  --k-muted: light-dark(#696969, #8c8c8c);
-  /* Never a word that has to be read: a slash, an icon at rest, an empty square. */
-  --k-faint: light-dark(#a3a3a3, #6a6a6a);
+  --k-lit: light-dark(#09090b, #ffffff);
+  --k-text: light-dark(#18181b, #e4e4e7);
+  --k-text-2: light-dark(#52525b, #a1a1aa);
+  --k-muted: light-dark(#65636b, #909199);
+  /* Never a word that has to be read: a slash, an icon at rest. */
+  --k-faint: light-dark(#6b6a73, #7e8088);
+  /* A square that is not lit, the bar of what scrolls, a mark that says nothing yet. */
+  --k-unlit: light-dark(#cfd3db, #33353c);
 
-  --k-hover: light-dark(#00000008, #ffffff08);
-  /* The place you are in, a grey tag, an avatar. */
-  --k-here: light-dark(#00000012, #ffffff12);
-  --k-track: light-dark(#0000000f, #ffffff12);
+  /* Under the pointer, picked, and the place you are in. */
+  --k-hover: light-dark(#09090b08, #ffffff0a);
+  --k-selected: light-dark(#eef0f4, #232429);
+  --k-here: light-dark(#e3e5eb, #1c1d22);
+  --k-track: light-dark(#e5e7ee, #1f2026);
 
-  /* Raised: what you press. */
-  --k-raised: linear-gradient(light-dark(#ffffff, #282828), light-dark(#f4f4f4, #1d1d1d));
-  --k-raised-hover: linear-gradient(light-dark(#f7f7f7, #333333), light-dark(#ececec, #272727));
-  --k-raised-down: light-dark(#e9e9e9, #161616);
-  --k-raised-ring: light-dark(#d8d8d8, #3a3a3a);
-  --k-raised-edge: inset 0 0 0 1px var(--k-raised-ring), inset 0 1px 0 1px light-dark(#ffffff, #ffffff14), 0 1px 2px light-dark(#00000012, #00000099);
-  --k-primary: linear-gradient(light-dark(#333333, #ffffff), light-dark(#111111, #dedede));
-  --k-primary-hover: linear-gradient(light-dark(#444444, #ffffff), light-dark(#222222, #ffffff));
-  --k-primary-down: light-dark(#000000, #c9c9c9);
-  --k-primary-edge: inset 0 0 0 1px light-dark(#000000, #ffffff), 0 1px 2px light-dark(#00000033, #00000099);
-  --k-primary-ink: light-dark(#ffffff, #0a0a0a);
+  /* What you press. */
+  --k-press: light-dark(#ffffff, #141519);
+  --k-press-hover: light-dark(#eef0f4, #232429);
+  --k-press-down: light-dark(#e3e5eb, #1c1d22);
+  --k-press-line: light-dark(#d4d8e0, #2a2c33);
+  --k-primary: light-dark(#09090b, #ffffff);
+  --k-primary-hover: light-dark(#2c2c31, #dddee3);
+  --k-primary-down: light-dark(#000000, #c4c5cc);
+  --k-primary-ink: light-dark(#ffffff, #060608);
 
-  /* Sunken: what you fill in, and the track of a choice. */
-  --k-well: light-dark(#ffffff, #050505);
-  --k-well-shade: inset 0 2px 4px light-dark(#0000000d, #000000), 0 1px 0 light-dark(#ffffff, #ffffff12);
-  --k-well-edge: inset 0 0 0 1px light-dark(#d4d4d4, #303030), var(--k-well-shade);
-  --k-well-edge-hover: inset 0 0 0 1px light-dark(#bbbbbb, #444444), var(--k-well-shade);
-  --k-well-edge-focus: inset 0 0 0 1px var(--k-focus), 0 0 0 3px color-mix(in oklab, var(--k-blue) 24%, var(--k-ground));
-  --k-well-edge-bad: inset 0 0 0 1px var(--k-bad), var(--k-well-shade);
+  /* What you fill in, and the track of a choice. */
+  --k-well: light-dark(#ffffff, #0b0b0e);
+  --k-well-edge: inset 0 0 0 1px var(--k-press-line);
+  --k-well-edge-hover: inset 0 0 0 1px light-dark(#b9bec8, #3a3c43);
+  --k-well-edge-focus: inset 0 0 0 1px var(--k-focus), 0 0 0 3px var(--k-blue-soft);
+  --k-well-edge-bad: inset 0 0 0 1px var(--k-bad);
 
-  --k-float: light-dark(#ffffff, #161616);
-  --k-float-edge: 0 0 0 1px light-dark(#00000022, #333333), 0 12px 32px light-dark(#0000001f, #000000cc);
-  --k-veil: light-dark(#0a0a0a52, #000000a6);
+  /* A menu, a dialog, a tooltip. */
+  --k-float: light-dark(#ffffff, #18191e);
+  --k-float-edge: 0 0 0 1px light-dark(#d4d8e0, #2a2c33), 0 12px 32px light-dark(#09090b1f, #000000cc);
+  --k-veil: light-dark(#09090b52, #000000a6);
 
-  --k-grid: light-dark(#0000000f, #ffffff0f);
-  --k-axis: light-dark(#0000002e, #ffffff2e);
-  --k-event: light-dark(#00000040, #ffffff40);
+  --k-grid: light-dark(#eceef2, #1d1e23);
+  --k-axis: light-dark(#b9bec8, #3a3c43);
+  --k-event: light-dark(#9499a6, #525560);
+  /* The line of the time before. */
+  --k-compare: light-dark(#747781, #a3a5ad);
   --k-chart-line: 1.5px;
   /* Under a count, flat. Under a level, fading to nothing at the baseline. */
   --k-chart-area: 0.28;
@@ -292,60 +289,17 @@
   --k-chart-solid: 100%;
   --k-step-area: 0.2;
   --k-chart-dim: 0.16;
-
-  /* A card of Settings, and the row in it that waits for an answer. */
-  --k-card: light-dark(#ffffff, #1b1b1d);
-  --k-card-edge: 0 0 0 1px light-dark(#00000014, #ffffff0f);
-  --k-card-line: light-dark(#0000000f, #ffffff0d);
-  --k-asks: light-dark(#4a9eff14, #4a9eff14);
-  --k-asks-face: light-dark(#d5e8ff, #2a4467);
-  --k-asks-ink: light-dark(#0a5fc8, #7db9ff);
-  --k-off: light-dark(#c4c4c7, #3a3a3d);
 }
 
-/* Flat: a ground, cards on it, controls on them. No light from above, nothing sunken but what is typed in. */
-[data-flat] {
-  --k-control: 34px;
-  --k-control-in: 34px;
-  --k-radius-item: 6px;
-  --k-radius-control: 8px;
-  --k-radius-float: 10px;
-  --k-ground: light-dark(#f6f6f7, #131314);
-  --k-head: var(--k-ground);
-  --k-band: var(--k-ground);
-  --k-hair: var(--k-card-line);
-  --k-muted: light-dark(#68686b, #8f8f92);
-  --k-text-2: light-dark(#55555a, #a0a0a3);
-  --k-here: light-dark(#e8e8ea, #262628);
-  --k-selected: light-dark(#e8e8ea, #262628);
-  --k-raised: light-dark(#ffffff, #262628);
-  --k-raised-hover: light-dark(#f1f1f2, #2f2f32);
-  --k-raised-down: light-dark(#e8e8ea, #202022);
-  --k-raised-ring: light-dark(#00000024, #ffffff14);
-  --k-raised-edge: inset 0 0 0 1px var(--k-raised-ring);
-  --k-primary: light-dark(#0a0a0a, #ffffff);
-  --k-primary-hover: light-dark(#2c2c2e, #e6e6e8);
-  --k-primary-down: light-dark(#000000, #d0d0d3);
-  --k-primary-edge: 0 0 #00000000;
-  --k-well: light-dark(#ffffff, #141415);
-  --k-well-edge: inset 0 0 0 1px light-dark(#00000029, #ffffff1f);
-  --k-well-edge-hover: inset 0 0 0 1px light-dark(#00000047, #ffffff33);
-  --k-well-edge-focus: inset 0 0 0 1.5px var(--k-focus), 0 0 0 3px color-mix(in srgb, var(--k-focus) 20%, transparent);
-  --k-well-edge-bad: inset 0 0 0 1px var(--k-bad);
-  --k-float: light-dark(#ffffff, #1f1f21);
-  --k-float-edge: 0 0 0 1px light-dark(#0000001f, #ffffff14), 0 32px 80px light-dark(#0000002e, #000000cc);
-}
-
-[data-kit="dark"] { color-scheme: dark; --k-tint: 17%; }
-[data-kit="light"] { color-scheme: light; --k-tint: 9%; --k-chart-area: 0.16; --k-chart-solid: 62%; --k-step-area: 0.3; }
+[data-kit="dark"] { color-scheme: dark; }
+[data-kit="light"] { color-scheme: light; --k-chart-area: 0.16; --k-step-area: 0.3; }
 
 /* A finger needs room, and iOS zooms into a field whose text is under 16. */
 @media (pointer: coarse), (max-width: 600px) {
-  [data-flat] { --k-control: 40px; --k-control-in: 40px; }
   [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-row: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
-@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-edge: 16px; --k-cell: 8px; } }
+@media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-edge: 14px; --k-cell: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
   [data-kit] { --k-release: 0ms; --k-appear: 0ms; --k-arrive: 0ms; }

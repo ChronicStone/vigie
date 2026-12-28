@@ -1,6 +1,6 @@
 /* The square lies on the edge of the page, under the icons of the blocks: only the lit ground goes past it. */
 .here { display: flex; flex: none; align-items: center; margin-left: -8px; }
-.env { display: flex; align-items: center; gap: var(--k-beside); height: 28px; padding: 0 8px; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+.env { display: flex; align-items: center; gap: var(--k-beside); height: 28px; padding: 0 8px; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
 .env > svg:last-child { color: var(--k-muted); }
 .name { overflow: hidden; max-width: 160px; text-overflow: ellipsis; }
 .slash { margin-left: 4px; color: var(--k-faint); }

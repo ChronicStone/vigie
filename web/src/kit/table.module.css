@@ -1,4 +1,4 @@
-.table { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.table { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; outline: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 .table[data-fit] { flex: none; overflow: auto hidden; overscroll-behavior: auto; }
 .table:focus-visible:not([aria-activedescendant]) { box-shadow: inset 0 0 0 2px var(--k-focus); }
 
@@ -21,7 +21,7 @@
 .head[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .head[data-bare] .cell { text-overflow: clip; }
 
-.sort { display: inline-flex; vertical-align: top; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: inherit; font: inherit; line-height: var(--k-lead); cursor: pointer; }
+.sort { display: inline-flex; vertical-align: top; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); cursor: pointer; }
 /* What each shade is, when it names a column: it may take all of it. */
 .sort:has([data-fits]) { width: 100%; }
 .sort[data-sorted] { color: var(--k-lit); }
@@ -94,7 +94,7 @@
 /* ---- Picked: the boxes stand on the margin, under the words of the bar, and the names after them ---- */
 @media (min-width: 601px) { .table[data-picks] :is(.cell:first-child, .cell[data-under]) { padding-left: calc(var(--k-edge) + 24px); } }
 .pick { position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; width: calc(var(--k-edge) + 24px); margin: 0; padding: 0 0 0 var(--k-edge); border: 0; outline: 0; background: none; opacity: 0; cursor: pointer; }
-.pick i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: var(--k-radius-key); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); }
+.pick i { display: grid; place-items: center; width: 14px; height: 14px; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); }
 .pick:is([aria-checked="true"], [aria-checked="mixed"]) i { background: var(--k-lit); box-shadow: none; }
 .pick[aria-checked="mixed"] i::before { content: ""; width: 8px; height: 2px; background: var(--k-primary-ink); }
 /* In the head, on the row under the pointer, on the one you are on, and on all once one is picked. */

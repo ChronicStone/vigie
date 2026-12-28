@@ -19,7 +19,7 @@ button.figure { cursor: pointer; }
 .label { grid-column: 1 / -1; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 /* The one that is wrong, when it is what is drawn below. */
 .figure[aria-selected="true"][data-tone="bad"] .label { color: var(--k-bad-ink); }
-.label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; border-radius: var(--k-radius-mark); }
+.label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; }
 .figure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
 .figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); font-style: normal; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .trend { grid-column: 1 / -1; margin: 8px calc(-1 * var(--k-edge)) 0; }

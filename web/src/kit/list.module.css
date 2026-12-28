@@ -8,7 +8,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
-  border-radius: var(--k-radius-float);
+  border-radius: var(--k-radius-block);
   outline: 0;
   background: var(--k-float);
   box-shadow: var(--k-float-edge);
@@ -26,7 +26,7 @@
   gap: var(--k-gap);
   height: var(--k-row-item);
   padding: 0 8px;
-  border-radius: var(--k-radius-item);
+  border-radius: var(--k-radius-chip);
   outline: 0;
   color: var(--k-text);
   font-size: var(--k-text-body);

@@ -1,7 +1,7 @@
-.sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
+.sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--k-between); padding: var(--k-between); }
 
 /* ---- Block ---- */
-.block { position: relative; display: flex; flex: none; flex-direction: column; grid-column: 1 / -1; min-width: 0; background: var(--k-ground); }
+.block { position: relative; display: flex; flex: none; flex-direction: column; grid-column: 1 / -1; min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
 .block[data-span="3"] { grid-column: span 3; }
 .block[data-span="4"] { grid-column: span 4; }
 .block[data-span="5"] { grid-column: span 5; }
@@ -11,8 +11,6 @@
 .block[data-span="9"] { grid-column: span 9; }
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
-/* The cross belongs to the block under it and to its right. */
-.sheet > .block::after { content: ""; position: absolute; top: -5px; left: -5px; z-index: 3; width: 9px; height: 9px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; pointer-events: none; }
 
 .head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .block[data-more-in] > .head { position: relative; padding-right: 40px; }
@@ -22,7 +20,7 @@
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
 .link { color: inherit; text-decoration: none; }
 @media (hover: hover) { .link:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
-.link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
+.link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 /* The name of a block is the last thing to be cut. */
 .meta { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .aside { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; min-width: 0; margin-left: auto; padding-right: 12px; }
@@ -53,7 +51,7 @@
 .object { --tag: var(--k-bad-tag); display: flex; flex: none; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); }
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.object h2 { min-width: 0; min-height: var(--k-lead-name); margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); overflow-wrap: anywhere; }
+.object h2 { min-width: 0; min-height: var(--k-lead); margin: 0; color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
 .object .meta { white-space: normal; }
 .object h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
@@ -70,14 +68,14 @@
 /* ---- Two columns ---- */
 .split { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
-.column { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.column { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 .rail { position: relative; border-left: 1px solid var(--k-line); }
 :is(.column, .rail) > .block { border-bottom: 1px solid var(--k-line); }
 .handle { position: absolute; inset: 0 auto 0 0; z-index: 4; width: 6px; min-height: 100%; margin-left: -1px; outline: 0; cursor: col-resize; touch-action: none; }
 .handle:is(:hover, :focus-visible, :active) { border-left: 1px solid var(--k-focus); }
 
 .veil { position: fixed; inset: 0; z-index: 20; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
-.drawer { position: fixed; inset: auto 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-node); outline: 0; background: var(--k-ground); transition: translate var(--k-appear) var(--k-ease); }
+.drawer { position: fixed; inset: auto 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-unlit); outline: 0; background: var(--k-ground); transition: translate var(--k-appear) var(--k-ease); }
 .drawer .rail { border: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
 .drawer:is([data-starting-style], [data-ending-style]) { translate: 0 100%; }
 .veil:is([data-starting-style], [data-ending-style]) { opacity: 0; }

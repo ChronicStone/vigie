@@ -3,8 +3,8 @@
 /* Each event at its place. The shades are those of the legend, in its order: with it, the others, the rest of the first ones. */
 .dots { position: relative; height: 380px; overflow: hidden; }
 .dots svg { display: block; }
-.dots path { fill: var(--k-data-2); }
-.dots path[data-dot="rest"] { fill: var(--k-data-4); }
+.dots path { fill: var(--k-blue-dim); }
+.dots path[data-dot="rest"] { fill: var(--k-data-6); }
 .dots path[data-dot="with"] { fill: var(--k-data-1); }
 .dots path[data-line] { fill: none; stroke: var(--k-grid); }
 .dots path[data-line="floor"] { stroke: var(--k-axis); }

@@ -3,13 +3,12 @@
 .shell[data-tight] { grid-template-columns: var(--k-side-icons) minmax(0, 1fr); }
 .side { min-height: 0; border-right: 1px solid var(--k-line); }
 .page { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.page[data-flat] { background: var(--k-ground); }
 
 .skip { position: absolute; top: 8px; left: 8px; z-index: 80; padding: 8px 12px; border-radius: var(--k-radius-control); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); translate: 0 -200%; }
 .skip:focus { translate: none; }
 
 /* A page brings its own regions: a sheet scrolls here, a <Split> takes the height and scrolls inside. */
-.sheet { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
+.sheet { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
 
 /* The page with nothing in it is a picture: it does not scroll, and what is said is in the middle of it. */
 .sheet:has([data-nothing]:not([data-quiet])) { position: relative; overflow: hidden; }

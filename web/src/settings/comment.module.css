@@ -9,4 +9,4 @@
 .comment a { color: var(--k-blue-ink); text-decoration: none; }
 .comment a code { color: inherit; }
 @media (hover: hover) { .comment a:hover { text-decoration: underline; text-underline-offset: 3px; } }
-.source { overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-here); }
+.source { overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-band); }

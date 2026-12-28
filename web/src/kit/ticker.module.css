@@ -5,7 +5,7 @@
 .ticker[data-bad] > span:first-child { color: var(--k-bad-ink); }
 .ticker a { color: inherit; text-decoration: none; }
 @media (hover: hover) { .ticker a:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
-.ticker a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
+.ticker a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 .ticker b { padding-left: var(--k-edge); color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
 .ticker em { padding-right: var(--k-edge); overflow: hidden; color: var(--k-muted); font-style: normal; white-space: nowrap; }
 .ticker > p { grid-column: 1 / -1; margin: 0; padding: 0 var(--k-edge); color: var(--k-text-2); line-height: var(--k-lead); }

@@ -1,6 +1,6 @@
 .shares { display: block; width: 100%; min-width: 24px; height: 10px; }
 .shares > span { display: flex; gap: 1px; height: 100%; }
-.shares i { flex: 0 1 0; min-width: 2px; border-radius: var(--k-radius-mark); }
+.shares i { flex: 0 1 0; min-width: 2px; }
 /* Longer than its column: a gap near the end, as on a broken axis. */
 .shares > [data-cut] { mask: linear-gradient(to right, black calc(100% - 13px), transparent 0 calc(100% - 9px), black 0 calc(100% - 6px), transparent 0 calc(100% - 2px), black 0); }
 
@@ -9,8 +9,8 @@
 .fits .legend { display: inline-flex; flex-wrap: nowrap; vertical-align: top; }
 .fits[data-fits="no"] .legend { position: absolute; visibility: hidden; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: var(--k-text-2); font-size: var(--k-text-small); }
-.legend > * { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: inherit; font: inherit; line-height: var(--k-lead); }
-.legend i { flex: none; width: var(--k-mark); height: var(--k-mark); border-radius: var(--k-radius-mark); background: var(--shade); }
+.legend > * { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); }
+.legend i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--shade); }
 .legend span > span, .legend button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend b { color: var(--k-lit); font-weight: var(--k-weight-strong); white-space: nowrap; }
 .legend button { cursor: pointer; }

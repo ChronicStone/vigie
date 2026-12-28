@@ -1,10 +1,10 @@
-.tag { display: inline-flex; flex: none; align-items: center; height: var(--k-tag); padding: 0 8px; border-radius: var(--k-radius-item); background: var(--tag, var(--k-bad-ground)); color: var(--k-bad-ink); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); white-space: nowrap; }
-.tag[data-tone="quiet"] { background: var(--k-here); color: var(--k-text-2); }
+.tag { display: inline-flex; flex: none; align-items: center; height: var(--k-tag); padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--tag, var(--k-bad-ground)); color: var(--k-bad-ink); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); white-space: nowrap; }
+.tag[data-tone="quiet"] { background: var(--k-chip); color: var(--k-text-2); }
 
 .state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
-.state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); border-radius: var(--k-radius-mark); box-shadow: inset 0 0 0 1.5px var(--k-faint); forced-color-adjust: none; }
-.state[data-tone="good"]::before { box-shadow: none; background: var(--k-data-2); }
+.state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); box-shadow: inset 0 0 0 1.5px var(--k-faint); forced-color-adjust: none; }
+.state[data-tone="good"]::before { box-shadow: none; background: var(--k-ok); }
 .state[data-tone="bad"] { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.state[data-tone="bad"]::before { box-shadow: none; background: var(--k-fill-bad); }
+.state[data-tone="bad"]::before { box-shadow: none; background: var(--k-bad); }
 
-.avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-here); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }
+.avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }

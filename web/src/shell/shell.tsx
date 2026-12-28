@@ -29,11 +29,10 @@ export function Shell() {
     // What the browser draws itself, such as its scrollbars, follows the same choice.
     document.documentElement.dataset.theme = theme;
   }, [theme]);
-  const flat = useLocation({ select: ({ pathname }) => pathname.startsWith("/settings/") });
-  return <Kit theme={theme} flat={flat}><Frame flat={flat} /></Kit>;
+  return <Kit theme={theme}><Frame /></Kit>;
 }
 
-function Frame({ flat }: { flat: boolean }) {
+function Frame() {
   const [finding, setFinding] = useState(false);
   // Open on the page where it was opened: any other page closes it, the back button too.
   const [menuOn, setMenuOn] = useState<string | null>(null);
@@ -71,7 +70,7 @@ function Frame({ flat }: { flat: boolean }) {
         <div className={css.shell} data-tight={alone || undefined} data-asking={asking || undefined}>
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
-          <div className={css.page} data-flat={flat || undefined}>
+          <div className={css.page}>
             <TopBar services={shell.data?.services ?? NO_SERVICES} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">

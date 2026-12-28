@@ -2,7 +2,7 @@
 .disk p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0; color: var(--k-muted); }
 .disk p b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-figure); line-height: var(--k-lead-figure); }
 .disk p > span { margin-left: auto; }
-.bar { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: var(--k-radius-round); background: var(--k-track); }
+.bar { display: flex; gap: 2px; height: 10px; overflow: hidden; background: var(--k-track); }
 .bar i { flex: none; min-width: 2px; }
 :is(.bar, .what) i { background: var(--k-kept-traces); }
 :is(.bar, .what) i[data-kind="logs"] { background: var(--k-kept-logs); }
@@ -13,7 +13,7 @@
 .meter { margin-block: 4px; }
 .meter > i { height: 6px; }
 .what { display: flex; align-items: center; gap: 12px; font-weight: var(--k-weight-strong); }
-.what i { flex: none; width: 8px; height: 8px; border-radius: var(--k-radius-mark); }
+.what i { flex: none; width: 8px; height: 8px; }
 @media (forced-colors: active) { :is(.bar, .what) i { forced-color-adjust: none; } }
 .place { display: flex; flex-wrap: wrap; gap: 0 8px; }
 @media (max-width: 600px) { .disk p > span { flex: 1 0 100%; margin: 0; } }

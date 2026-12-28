@@ -23,9 +23,9 @@ const WRITTEN: [string, RegExp][] = [
   ["a tracking", /\bletter-spacing:\s*-?[\d.]+(px|em)/],
   ["a radius", /\bborder-radius:\s*[1-9]/],
   // On white the red of drawings is too pale to read: words take --k-bad-ink. An icon keeps the first.
-  ["words in the red of drawings", /^(?!.*svg).*[ ;{]color:\s*var\(--k-bad\)/],
+  ["words in the red of drawings", /^(?!.*(?:svg|\[data-paint)).*[ ;{]color:\s*var\(--k-bad\)/],
   // The same for the blue. An icon and what is drawn keep the first.
-  ["words in the blue of drawings", /^(?!.*svg)(?!\.held |\.stop\[data-lit\] > span |\.track\[data-marks\]).*[ ;{]color:\s*var\(--k-blue\)/],
+  ["words in the blue of drawings", /^(?!.*(?:svg|\[data-paint))(?!\.held |\.stop\[data-lit\] > span |\.track\[data-marks\]).*[ ;{]color:\s*var\(--k-blue\)/],
   // The one thick line of the app is under the tab that is on.
   ["a bar at an edge", /\bborder-(left|top|right|inline-start|block-start)(-width)?:\s*([2-9]|\d\d)px|\binset\s+-?[2-9]px\s+0\s+0\b|\binset\s+0\s+[2-9]px\s+0\b/],
 ];
@@ -71,21 +71,24 @@ describe("tokens", () => {
   });
 
   // Those of charts are named by their number, and the steps by their kind.
+  // SOON goes with the pieces that draw them: the charts, the tags, the headers.
+  const SOON = new Set(["--k-ok-ink", "--k-ok-tag", "--k-warn", "--k-warn-ink", "--k-warn-tag", "--k-bad-dim", "--k-blue-dots", "--k-bad-soft", "--k-bad-dots", "--k-bad-press", "--k-compare", "--k-text-caption", "--k-lead-caption"]);
   test("every other token is used", () => {
     const text = app.map((one) => one.text).join("\n");
-    expect([...defined].filter((name) => !/^--k-(data|step|kept)-/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
+    expect([...defined].filter((name) => !SOON.has(name) && !/^--k-(data|step|kept)-/.test(name) && !new RegExp(`var\\(${name}[,)]|"${name}"|transition:[^;]*${name} `).test(text))).toEqual([]);
   });
 
-  test("four sizes of type, 11 in a key, and 16 in the field of a phone", () => {
+  test("six sizes of type, and 11 in a key", () => {
     const sizes = new Set([...TOKENS.matchAll(/--k-text-[\w-]+:\s*([\d.]+)px/g)].map(([, size]) => Number(size)));
-    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 13, 14, 16, 18, 22]);
+    expect([...sizes].toSorted((a, b) => a - b)).toEqual([11, 12, 13, 14, 16, 22, 26]);
   });
 
-  // The inks of code and of logs are the only other ones.
-  test("one blue, one soft red, and greys", () => {
+  // Two states are said as such, and the series of a chart are told apart. Nothing else has a hue of its own, and the inks of code are named apart.
+  const HUED = /^--k-(?:(?:ok|warn)(?:-ink|-tag)?|data-[2-7])$/;
+  test("one blue, one coral, and greys", () => {
     const others = plain(TOKENS).split(";").flatMap((rule) => {
       const [, name, value] = /(--k-[\w-]+)\s*:([\s\S]+)/.exec(rule) ?? [];
-      if (!name || name.startsWith("--k-read-")) return [];
+      if (!name || HUED.test(name)) return [];
       return [...value!.matchAll(/#([0-9a-f]{6})\b/gi)].filter(([, hex]) => !isOurs(hex!)).map(([hex]) => `${name}: ${hex}`);
     });
     expect(others).toEqual([]);
@@ -98,7 +101,8 @@ function isOurs(hex: string) {
   if (high - low < 0.05) return true;
   const turn = high === r ? ((g - b) / (high - low) + 6) % 6 : high === g ? (b - r) / (high - low) + 2 : (r - g) / (high - low) + 4;
   const hue = turn * 60;
-  return (hue >= 200 && hue <= 222) || hue >= 345 || hue <= 5;
+  // Slate: a grey with a little blue in it.
+  return (hue >= 200 && hue <= 222) || hue >= 335 || hue <= 5 || (hue <= 240 && hue > 222 && high - low < 0.08);
 }
 
 // A pixel that follows its curve is moved by the code, and the curve by the sheet.

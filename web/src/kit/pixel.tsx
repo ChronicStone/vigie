@@ -43,8 +43,8 @@ const PATHS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => 
 
 const CALM = new Set<Kind>(["person", "browser", "clock", "file", "settings", "lock", "country", "device"]);
 /** Sets --c, the colour that the icon and the curve of one thing share: blue, or the red when it is wrong. In a header every icon is blue. */
-export const tinted = (bad = false) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-blue)", "--fill": bad ? "var(--k-fill-bad)" : "var(--k-fill)" }) as CSSProperties;
-const inkOf = (kind: Kind | undefined, bad: boolean) => (bad ? "var(--k-bad)" : kind && CALM.has(kind) ? "var(--k-calm)" : "var(--k-blue)");
+export const tinted = (bad = false) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-blue)", "--fill": bad ? "var(--k-bad)" : "var(--k-blue)" }) as CSSProperties;
+const inkOf = (kind: Kind | undefined, bad: boolean) => (bad ? "var(--k-bad)" : kind && CALM.has(kind) ? "var(--k-faint)" : "var(--k-blue)");
 
 /** What a thing is, at a glance. Drawn with soft edges: asked for crisp ones, Safari fills every pixel a square touches and the drawing closes up. The shape says the kind, never a hue. Always beside a name. */
 export function PixelIcon({ kind, size = 14.4, plain = false, head = false, bad = false }: { kind: Kind; /** 14.4 in a header, 18 for the one thing of a page, 12.6 in a row, 10.8 in a feed. */ size?: number; /** In the colour of the words around it. */ plain?: boolean; /** In a header. */ head?: boolean; bad?: boolean }) {

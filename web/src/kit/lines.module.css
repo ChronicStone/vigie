@@ -38,9 +38,6 @@
 [data-wait] .figure { display: flex; justify-content: flex-end; }
 .line[data-bad] .figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 
-/* In a card a line is as high as the rest of the card. */
-[data-flat] .lines { --k-row: var(--k-row-card); }
-[data-flat] .lines > li + li { border-top-color: var(--k-card-line); }
 
 /* No room for both: the note goes under the name, for all of them, so they keep one height. */
 @container (max-width: 380px) {

@@ -5,7 +5,7 @@ import { stepPath } from "../kit/step.ts";
 import css from "./list.module.css";
 
 const [WIDE, HIGH] = [100, 100];
-const inked = (bad: boolean) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-data-1)", "--fill": bad ? "var(--k-fill-bad)" : "var(--k-fill)" }) as CSSProperties;
+const inked = (bad: boolean) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-data-1)", "--fill": bad ? "var(--k-bad)" : "var(--k-blue)" }) as CSSProperties;
 const LINES = ["var(--k-data-1)", "var(--k-data-4)", "var(--k-data-5)", "var(--k-data-2)", "var(--k-data-6)"];
 type Values = SmallTile["lines"][number]["values"];
 

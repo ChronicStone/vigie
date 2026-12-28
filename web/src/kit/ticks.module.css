@@ -9,7 +9,7 @@
 .ticks > * > span { flex: 1; }
 .ticks b { flex: none; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); font-variant-numeric: tabular-nums; }
 .ticks > button[data-bad] b { color: var(--k-bad-ink); }
-.ticks > * > i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: var(--k-radius-key); background: var(--k-well); box-shadow: var(--k-well-edge); }
+.ticks > * > i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); }
 .ticks > button[aria-checked="true"] { color: var(--k-lit); }
 .ticks > button[aria-checked="true"] > i { background: var(--k-blue); box-shadow: none; }
 .ticks > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }

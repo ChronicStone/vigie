@@ -16,7 +16,7 @@
   transition: opacity var(--k-appear) var(--k-ease), scale var(--k-appear) var(--k-ease);
 }
 .tip[data-key] { padding-right: 4px; }
-.tip:has(.facts) { padding: 8px 12px; border-radius: var(--k-radius-float); }
+.tip:has(.facts) { padding: 8px 12px; border-radius: var(--k-radius-block); }
 .tip:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.98; }
 .tip[data-ending-style] { transition: none; }
 .tip[data-instant] { transition: none; }

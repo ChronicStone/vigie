@@ -1,10 +1,10 @@
 .step { position: relative; display: block; flex: none; width: 100%; height: var(--tall); margin-top: auto; overflow: clip; }
 .step > svg { display: block; width: 100%; height: 100%; }
 .mini { display: block; }
-.area { fill: var(--fill, var(--k-fill)); fill-opacity: var(--k-step-area); }
+.area { fill: var(--fill, var(--k-blue)); fill-opacity: var(--k-step-area); }
 .line { fill: none; stroke: var(--c, var(--k-data-1)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
 .rest { fill: none; stroke: var(--k-line); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
 .trend { display: block; }
-.bars { display: block; fill: var(--k-data-2); }
-.bars[data-bad] { fill: var(--k-fill-bad); }
+.bars { display: block; fill: var(--k-blue-dim); }
+.bars[data-bad] { fill: var(--k-bad); }
 .bars [data-none] { fill: var(--k-track); }

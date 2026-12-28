@@ -40,7 +40,7 @@ function Standing({ spread, mine }: { spread: readonly number[]; mine: number })
   const [most, wide] = [Math.max(...bars, 1), 440 / bars.length];
   return (
     <svg className={css.standing} viewBox="0 0 440 84" preserveAspectRatio="none" role="img" aria-label={`This one took ${length(mine)}, among ${spread.length} others`}>
-      {bars.map((n, i) => { const tall = i === at ? 56 : n ? Math.max(2, Math.sqrt(n / most) * 52) : 0; return tall > 0 && <rect key={i} x={i * wide} y={84 - tall} width={wide - 1} height={tall} fill={i === at ? "var(--k-lit)" : "var(--k-fill-many)"} />; })}
+      {bars.map((n, i) => { const tall = i === at ? 56 : n ? Math.max(2, Math.sqrt(n / most) * 52) : 0; return tall > 0 && <rect key={i} x={i * wide} y={84 - tall} width={wide - 1} height={tall} fill={i === at ? "var(--k-lit)" : "var(--k-blue-dim)"} />; })}
       <text x={(at + 0.5) * wide} y={20} textAnchor={at > bars.length * 0.82 ? "end" : at < bars.length * 0.14 ? "start" : "middle"}>this one</text>
     </svg>
   );

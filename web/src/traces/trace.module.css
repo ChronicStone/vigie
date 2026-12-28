@@ -3,7 +3,7 @@
 
 /* ---- Steps on a lane of time ---- */
 /* The names take what the longest needs, up to half: the bars have the rest. */
-.lane { --name: clamp(312px, var(--need), 48%); --took: 88px; position: relative; flex: 1; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; user-select: none; }
+.lane { --name: clamp(312px, var(--need), 48%); --took: 88px; position: relative; flex: 1; min-height: 0; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; user-select: none; }
 .fixed { position: sticky; top: 0; z-index: 5; background: var(--k-ground); }
 .heads, .row { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--took); align-items: center; }
 .heads { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-muted); font-size: var(--k-text-small); }
@@ -18,7 +18,7 @@
 .find > :first-child { flex: 1; min-width: 0; }
 .overview { position: relative; flex: 1; height: 28px; margin-right: var(--took); overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); cursor: crosshair; touch-action: none; }
 .overview svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.overview b { position: absolute; inset-block: 0; background: var(--k-track); box-shadow: 0 0 0 1px var(--k-node); }
+.overview b { position: absolute; inset-block: 0; background: var(--k-track); box-shadow: 0 0 0 1px var(--k-unlit); }
 
 .rows { position: relative; outline: 0; }
 .rows:focus-visible:not(:has([aria-selected="true"])) { box-shadow: inset 0 0 0 2px var(--k-focus); }
@@ -45,12 +45,12 @@
 .track[data-empty] { background: linear-gradient(var(--k-grid), var(--k-grid)) 0 50% / 100% 1px no-repeat; }
 .took:has([data-hole]) { display: flex; justify-content: flex-end; }
 .row[data-holds] .track i { top: calc(50% - 2px); height: 4px; opacity: 0.5; }
-.row[data-bad] .track i { background: var(--k-fill-bad); }
+.row[data-bad] .track i { background: var(--k-bad); }
 .track i[data-open] { mask: linear-gradient(90deg, var(--k-lit) 40%, transparent); opacity: 0.6; }
 .track u { position: absolute; top: calc(50% - 10px); width: 1px; height: 20px; background: var(--k-lit); opacity: 0.75; }
 .track em { position: absolute; top: 50%; translate: 0 -50%; color: var(--k-bad-ink); font-size: var(--k-text-small); font-style: normal; white-space: nowrap; }
-.cursor { position: absolute; inset-block: 0; z-index: 3; width: 1px; background: var(--k-node); pointer-events: none; }
-.cursor b { position: sticky; top: 50px; display: block; width: max-content; padding: 0 8px; border-radius: var(--k-radius-key); background: var(--k-float); box-shadow: 0 0 0 1px var(--k-node); color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-tag); translate: -50% 0; }
+.cursor { position: absolute; inset-block: 0; z-index: 3; width: 1px; background: var(--k-unlit); pointer-events: none; }
+.cursor b { position: sticky; top: 50px; display: block; width: max-content; padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--k-float); box-shadow: 0 0 0 1px var(--k-unlit); color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-tag); translate: -50% 0; }
 .picked { position: absolute; inset-block: 0; z-index: 2; background: var(--k-selected); opacity: 0.6; pointer-events: none; }
 .none { margin: 0; padding: 24px var(--k-edge); color: var(--k-muted); }
 

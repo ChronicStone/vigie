@@ -8,18 +8,18 @@
 .shown > [data-code] > span { font-family: var(--k-mono); font-size: var(--k-text-small); letter-spacing: var(--k-track-code); }
 .shown > [data-tone="bad"] > span { color: var(--k-bad-ink); }
 
-.divide { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--k-raised-ring); }
+.divide { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--k-press-line); }
 
 .facts { display: grid; margin: 0; }
 .facts > div { display: flex; align-items: center; gap: 16px; min-height: 40px; padding: 8px 0; }
-.facts > div + div { border-top: 1px solid var(--k-card-line); }
+.facts > div + div { border-top: 1px solid var(--k-hair); }
 .facts dt { flex: none; width: 128px; color: var(--k-muted); }
 .facts dd { flex: 1; min-width: 0; margin: 0; color: var(--k-text); overflow-wrap: anywhere; }
 .facts dd > button { margin-block: -4px; }
 
 .people { display: grid; margin: 0; padding: 0; list-style: none; }
 .people li { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.people li + li { border-top: 1px solid var(--k-card-line); }
+.people li + li { border-top: 1px solid var(--k-hair); }
 .people li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .people small { display: block; color: var(--k-muted); font-size: var(--k-text-small); }
 .people li > span:last-child { color: var(--k-muted); }
@@ -35,7 +35,7 @@
 .link { color: inherit; text-decoration: none; }
 .link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 @media (hover: hover) { .link:hover { color: var(--k-text); text-decoration: underline; text-underline-offset: 3px; } }
-.more { display: grid; place-items: center; min-height: var(--k-row-card); border-top: 1px solid var(--k-card-line); }
+.more { display: grid; place-items: center; min-height: var(--k-row-tall); border-top: 1px solid var(--k-hair); }
 
 .find { flex: 0 1 260px; min-width: 0; }
 .team { flex: 0 1 auto; min-width: 130px; }
@@ -44,14 +44,14 @@
 .bad { color: var(--k-bad-ink); }
 .lit { color: var(--k-text); }
 .strong { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.asks { color: var(--k-asks-ink); }
+.asks { color: var(--k-blue-ink); }
 /* What a column says where there is room for it. */
 .onPhone { display: none; color: var(--k-bad-ink); font-style: normal; }
 @container card (max-width: 480px) { .onPhone { display: block; } }
 
 .checks { display: grid; }
 .checks label { align-items: center; min-height: 44px; }
-.checks label + label { border-top: 1px solid var(--k-card-line); }
+.checks label + label { border-top: 1px solid var(--k-hair); }
 .checks small { display: block; color: var(--k-muted); font-size: var(--k-text-small); }
 .named { display: flex; flex-wrap: wrap; column-gap: 12px; }
 .named b { color: var(--k-text); font-weight: var(--k-weight-plain); }

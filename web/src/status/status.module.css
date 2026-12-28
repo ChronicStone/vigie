@@ -27,11 +27,11 @@
 .part > b { overflow-wrap: anywhere; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .part > :last-child { justify-self: end; }
 .uptime { color: var(--k-muted); text-align: end; }
-.days { display: block; width: 100%; height: 20px; fill: var(--k-data-2); }
+.days { display: block; width: 100%; height: 20px; fill: var(--k-blue-dim); }
 span.days { display: grid; align-items: center; }
 .line { display: block; }
 .days [data-day="bad"] { fill: var(--k-text-2); }
-.days [data-day="now"] { fill: var(--k-fill-bad); }
+.days [data-day="now"] { fill: var(--k-bad); }
 .days [data-day="unknown"] { fill: var(--k-track); }
 
 .before { border-top: 1px solid var(--k-line); }

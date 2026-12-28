@@ -6,9 +6,9 @@
   height: var(--k-key);
   min-width: var(--k-key);
   padding: 0 4px;
-  border-radius: var(--k-radius-key);
-  background: var(--k-raised);
-  box-shadow: inset 0 0 0 1px var(--k-raised-ring);
+  border-radius: var(--k-radius-chip);
+  background: var(--k-press);
+  box-shadow: inset 0 0 0 1px var(--k-press-line);
   color: var(--k-text-2);
   font: var(--k-weight-strong) var(--k-text-key) / var(--k-key) var(--k-sans);
   white-space: pre;

@@ -23,7 +23,6 @@
 /* A form in a dialog brings its own margins. */
 .bleed { margin: -16px calc(-1 * var(--k-edge)) -20px; }
 .bleed > :first-child { border-top: 0; }
-[data-flat] .bleed { margin: -4px calc(-1 * var(--k-edge)) -24px; }
 
 .quietLink { color: inherit; text-decoration: none; }
 @media (hover: hover) { .quietLink:hover { text-decoration: underline; text-underline-offset: 3px; } }

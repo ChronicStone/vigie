@@ -31,12 +31,12 @@ const shapesOf = (tiles: Readonly<Record<string, Tile>>) => Object.fromEntries(O
 export type Plan = { sheet: Sheet; shapes: Record<string, Shape>; phone?: readonly string[] };
 export const planOf = ({ sheet, tiles }: Board, phone?: readonly string[]): Plan => ({ sheet, shapes: shapesOf(tiles), ...(phone && { phone }) });
 
-/** A sheet that is read: its charts in their places, and a small cross where lines meet. */
+/** A sheet that is read: its charts in their places. */
 const PHONE = 600;
 function Read({ plan: { sheet, shapes, phone }, children }: { plan: Plan; children: (id: string, box: Rect) => ReactNode }) {
   const surface = useRef<HTMLDivElement>(null);
   const width = useWidth(surface);
-  const { rects, crosses, height } = useMemo(() => {
+  const { rects, height } = useMemo(() => {
     const is = (what: "isLong" | "isSplit") => (id: string) => shapes[id]?.[what] === true;
     const isSmall = (id: string) => shapes[id]?.as === "number";
     return draw(width <= PHONE ? stacked(sheet, phone, isSmall, is("isLong"), is("isSplit")) : fitTo(sheet, width, isSmall), width);
@@ -44,7 +44,6 @@ function Read({ plan: { sheet, shapes, phone }, children }: { plan: Plan; childr
   return (
     <div ref={surface} className={css.sheet} style={{ height }}>
       {width > 0 && [...rects].map(([id, box]) => <div key={id} className={css.tile} style={boxOf(box)}>{children(id, box)}</div>)}
-      {crosses.map((cross) => <span key={cross.id} className={css.cross} style={at(cross)} />)}
     </div>
   );
 }

@@ -209,7 +209,7 @@ export function Overview({ steps, whole, zoom, onZoom }: { /** None: they are to
   const shape = useMemo(() => {
     const leaves = steps.filter((step) => step.own > 0 && !step.missing && !step.run);
     const every = Math.ceil(leaves.length / 600);
-    return leaves.filter((step, i) => step.bad || i % every === 0).map((step, i) => <rect key={step.id} x={(step.start / whole) * 1000} width={Math.max(1.5, (step.duration / whole) * 1000)} y={4 + ((i * 3) % 20)} height={2} fill={step.bad ? "var(--k-fill-bad)" : hueOf(step)} />);
+    return leaves.filter((step, i) => step.bad || i % every === 0).map((step, i) => <rect key={step.id} x={(step.start / whole) * 1000} width={Math.max(1.5, (step.duration / whole) * 1000)} y={4 + ((i * 3) % 20)} height={2} fill={step.bad ? "var(--k-bad)" : hueOf(step)} />);
   }, [steps, whole]);
   const time = (event: PointerEvent) => { const { left, width } = box.current!.getBoundingClientRect(); return Math.min(1, Math.max(0, (event.clientX - left) / width)) * whole; };
   const [a, z] = zoom;

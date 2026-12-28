@@ -5,8 +5,6 @@ import type { ReactElement, ReactNode } from "react";
 import css from "./button.module.css";
 import { Icon, type IconName } from "./icon.tsx";
 import { Kbd } from "./kbd.tsx";
-import { useFlat } from "./kit.tsx";
-import { PixelCaret } from "./pixel.tsx";
 import { spoken } from "./shortcut.ts";
 import { Tooltip } from "./tooltip.tsx";
 import { Working } from "./working.tsx";
@@ -44,7 +42,7 @@ export function Button({ icon, caret = false, children, ...press }: Press & { ic
 }
 
 function Caret() {
-  return <span className={css.caret}>{useFlat() ? <PixelCaret /> : <Icon name="chevron" size={12} />}</span>;
+  return <span className={css.caret}><Icon name="chevron" size={12} /></span>;
 }
 
 /** A link that looks like a button: it opens a page, in a new tab too. `render` is the router's link. */

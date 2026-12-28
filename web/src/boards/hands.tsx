@@ -232,7 +232,7 @@ export function Hands({ doc, marks, chosen, onChoose, onDo, onSay, take }: { doc
           );
         })}
         {!lifted && drawn.lines.map((line) => <div key={line.id} className={css.line} data-line={line.id} data-dir={line.dir} data-pulled={live?.pulled === line.id || undefined} style={line.dir === "v" ? at(line, { height: line.h }) : at(line, { width: line.w })} onPointerDown={(event) => drag(event, line.id, line.dir === "v" ? [line] : [], line.dir === "h" ? [line] : [])} onDoubleClick={() => equal(line)} />)}
-        {drawn.crosses.map((cross) => <span key={cross.id} className={`${read.cross} ${css.cross}`} data-cross={cross.id} data-pulls={lifted ? undefined : ""} style={at(cross)} onPointerDown={(event) => dragCross(event, cross)} />)}
+        {drawn.crosses.map((cross) => <span key={cross.id} className={css.cross} data-cross={cross.id} data-pulls={lifted ? undefined : ""} style={at(cross)} onPointerDown={(event) => dragCross(event, cross)} />)}
         {live?.guides?.map((guide) => <span key={`${guide.x}.${guide.y}`} className={css.guide} style={at(guide, { height: guide.h })} />)}
         {!lifted && chosen.map((id) => { const box = drawn.rects.get(id); return box && <span key={id} className={css.on} style={around(box)} />; })}
         {handles && (

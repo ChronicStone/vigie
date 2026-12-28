@@ -1,8 +1,8 @@
 .trail { display: flex; align-items: center; gap: 2px; width: 100%; min-width: 0; height: 100%; overflow: hidden; color: var(--k-text); }
-.trail > i { flex: none; height: 14px; background: var(--k-data-2); }
+.trail > i { flex: none; height: 14px; background: var(--k-blue-dim); }
 .trail > i[data-is="even"] { background: var(--k-data-1); }
-.trail > i[data-is="bad"] { background: var(--k-fill-bad); }
-.trail > i[data-is="end"] { background: var(--k-data-4); }
+.trail > i[data-is="bad"] { background: var(--k-bad); }
+.trail > i[data-is="end"] { background: var(--k-data-6); }
 /* They are still there. */
 .trail > i[data-open] { background: none; box-shadow: inset 0 0 0 1px var(--k-data-1); }
 .trail > em { flex: none; box-sizing: border-box; max-width: 50%; margin-left: 8px; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,6 +1,6 @@
 .box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; min-height: var(--k-control); padding: 4px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); cursor: text; }
-.chip { display: inline-flex; align-items: center; min-width: 0; min-height: 24px; padding-left: 8px; border-radius: var(--k-radius-item); background: var(--k-here); color: var(--k-text); font-size: var(--k-text-small); overflow-wrap: anywhere; }
-.chip button { display: grid; flex: none; place-items: center; align-self: stretch; width: 24px; padding: 0; border: 0; border-radius: var(--k-radius-item); background: none; color: var(--k-muted); cursor: pointer; }
+.chip { display: inline-flex; align-items: center; min-width: 0; min-height: 24px; padding-left: 8px; border-radius: var(--k-radius-chip); background: var(--k-chip); color: var(--k-text); font-size: var(--k-text-small); overflow-wrap: anywhere; }
+.chip button { display: grid; flex: none; place-items: center; align-self: stretch; width: 24px; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-muted); cursor: pointer; }
 .chip button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 .input { flex: 1 1 120px; min-width: 0; height: 24px; margin: 0; padding: 0 8px; border: 0; outline: 0; background: none; color: var(--k-lit); font: var(--k-weight-plain) var(--k-text-field) / var(--k-lead-field) var(--k-sans); }
 .input::placeholder { color: var(--k-muted); opacity: 1; }

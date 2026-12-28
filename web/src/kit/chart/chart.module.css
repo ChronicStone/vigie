@@ -5,7 +5,7 @@
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
 .legend b { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+.legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
 /* On a phone one name can be wider than the chart. Its figure stays whole. */
 .legend button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .legend button > b { flex: none; }
@@ -13,7 +13,7 @@
 .legend button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: currentColor; }
 @media (hover: hover) { .legend button:hover { color: var(--k-lit); } }
 .legend button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-.legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); border-radius: var(--k-radius-mark); background: var(--tone); }
+.legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); }
 
 .named { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .named[data-off] { color: var(--k-muted); }
@@ -24,7 +24,7 @@
 .plot { position: relative; flex: 1; font-size: var(--k-text-small); cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .plot[data-open] { cursor: pointer; }
 .plot[aria-busy] { cursor: default; }
-.plot:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-key); }
+.plot:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-chip); }
 /* A pixel that follows the curve never makes the page scroll. */
 .drawn { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 12px; pointer-events: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -66,7 +66,7 @@
 .name[data-pulled] { fill: var(--k-lit); }
 .wrong { fill: var(--k-bad-ground); fill-opacity: 0.55; }
 .pull { position: absolute; left: 0; right: 0; height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: none; transform: translateY(-50%); cursor: ns-resize; touch-action: none; }
-.pull > i { position: absolute; inset: 0; width: 28px; height: 6px; margin: auto; border-radius: var(--k-radius-mark); background: var(--k-lit); }
+.pull > i { position: absolute; inset: 0; width: 28px; height: 6px; margin: auto; background: var(--k-lit); }
 .pull:focus-visible > i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .event { stroke: var(--k-event); stroke-dasharray: 2 3; }
 
@@ -79,7 +79,7 @@
 .edges { stroke: var(--k-lit); }
 .dot { fill: var(--tone); stroke: var(--k-ground); stroke-width: 2px; }
 
-.tip { position: absolute; inset: 0 auto auto 0; z-index: 5; min-width: 150px; padding: 8px 12px; border-radius: var(--k-radius-float); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }
+.tip { position: absolute; inset: 0 auto auto 0; z-index: 5; min-width: 150px; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }
 .tip[data-on] { visibility: visible; }
 .tip p { display: flex; align-items: center; gap: var(--k-gap); margin: 0; }
 .tip p[hidden] { display: none; }

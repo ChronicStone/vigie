@@ -7,7 +7,6 @@
 :is(.tile, .card) header::before { content: ""; height: calc(var(--k-block-head) - 1px); margin-right: calc(-1 * var(--k-beside)); }
 :is(.tile, .card) header h2 { display: -webkit-box; max-width: calc(100% - 15px - var(--k-beside)); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :is(.tile, .card) header > [data-aside] { flex-shrink: 0; white-space: nowrap; }
-.cross { position: absolute; top: 0; left: 0; z-index: 3; width: 9px; height: 9px; margin: -4px 0 0 -4px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; pointer-events: none; }
 
 /* What fills a chart takes the height that is left. */
 .fill { display: flex; flex: 1; flex-direction: column; min-height: 0; }

@@ -7,7 +7,7 @@
 /* Only while a hand holds one: once let go each stands where it is drawn. */
 .order[data-moving] > li { transform: translateY(var(--by)); transition: transform var(--k-appear) var(--k-ease); }
 .order[data-moving] > li[data-held] { z-index: 1; background: var(--k-selected); transition: none; }
-.grip { display: grid; flex: none; place-items: center; width: 24px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-faint); cursor: grab; touch-action: none; }
+.grip { display: grid; flex: none; place-items: center; width: 24px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-faint); cursor: grab; touch-action: none; }
 .order[data-moving] .grip { cursor: grabbing; }
 @media (hover: hover) { .grip:hover { color: var(--k-text); } }
 .grip:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; color: var(--k-text); }

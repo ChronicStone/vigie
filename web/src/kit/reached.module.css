@@ -10,11 +10,11 @@
 .drawing { position: relative; grid-column: 1 / -1; align-self: end; height: var(--tall); margin-top: 12px; overflow: hidden; }
 /* Drawn as a curve is: a soft fill under a bright line, so that the figure leads. */
 .drawing i { --c: var(--k-data-1); position: absolute; inset: auto 0 0; height: var(--came); box-shadow: inset 0 2px var(--c); }
-.drawing i::before { content: ""; position: absolute; inset: 0; background: var(--k-fill); opacity: var(--k-step-area); }
+.drawing i::before { content: ""; position: absolute; inset: 0; background: var(--k-blue); opacity: var(--k-step-area); }
 /* Those who are there stand on those who are through. */
-.drawing i[data-there] { --c: var(--k-data-2); bottom: var(--came); height: var(--there); }
-.drawing i[data-bad] { --c: var(--k-fill-bad); }
-.drawing i[data-bad]::before { background: var(--k-fill-bad); }
+.drawing i[data-there] { --c: var(--k-blue-dim); bottom: var(--came); height: var(--there); }
+.drawing i[data-bad] { --c: var(--k-bad); }
+.drawing i[data-bad]::before { background: var(--k-bad); }
 
 .step[data-press] { cursor: pointer; }
 .step[data-on] { background: var(--k-selected); }

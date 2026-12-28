@@ -5,10 +5,10 @@
 /* ---- Figures that compare: a bar as long as its share of the largest, against the figure ---- */
 .compared { display: flex; align-items: center; justify-content: flex-end; gap: var(--k-pad); min-width: 0; }
 .compared > i { flex: 1 1 0; min-width: 0; max-width: 120px; height: 6px; container-type: inline-size; }
-.compared > i > s { display: block; width: max(2px, var(--share)); height: 100%; background: var(--k-fill-many); }
+.compared > i > s { display: block; width: max(2px, var(--share)); height: 100%; background: var(--k-blue-dim); }
 .compared > i > [data-hole] { display: block; height: 100%; }
 .compared > b { flex: none; min-width: var(--figure, 58px); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
-.compared[data-red] > i > s { background: var(--k-fill-bad); }
+.compared[data-red] > i > s { background: var(--k-bad); }
 .compared[data-red] > b { color: var(--k-bad-ink); }
 /* Too little to compare, and there is no bar. */
 @container (max-width: 23px) { .compared > i > s { display: none; } }

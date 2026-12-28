@@ -1,22 +1,15 @@
 .line { display: inline-flex; align-items: flex-start; gap: var(--k-beside); min-width: 0; color: var(--k-text); cursor: pointer; }
 .line[data-off] { opacity: 0.45; cursor: default; }
-/* The track is sunken, the thumb raised. On, the track fills with blue. */
+/* On, the track fills with blue. */
 .track { display: flex; flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); cursor: inherit; }
 .track[data-checked] { background: var(--k-data-1); }
-.thumb { width: 14px; height: 16px; border-radius: var(--k-radius-key); background: var(--k-raised); box-shadow: var(--k-raised-edge); transition: translate var(--k-release) var(--k-ease); }
+.thumb { width: 14px; height: 16px; border-radius: var(--k-radius-chip); background: var(--k-press); box-shadow: inset 0 0 0 1px var(--k-press-line); transition: translate var(--k-release) var(--k-ease); }
 .track[data-checked] > .thumb { translate: 16px 0; }
-.box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin: 2px 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); cursor: inherit; }
+.box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin: 2px 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-primary-ink); cursor: inherit; }
 .box[data-checked] { background: var(--k-lit); box-shadow: none; }
 .tick { display: flex; }
 :is(.track, .box):focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
 @media (hover: hover) { :is(.track, .box):hover:not([data-checked]) { box-shadow: var(--k-well-edge-hover); } }
 @media (pointer: coarse), (max-width: 600px) { .line { min-height: 44px; align-items: center; } }
 @media (forced-colors: active) { .track, .box { border: 1px solid; } .thumb { background: ButtonText; } }
-/* Flat: a pill, and what is ticked is blue. */
-[data-flat] .track { align-items: center; width: 36px; height: 22px; padding: 0 4px; border-radius: var(--k-radius-round); background: var(--k-off); box-shadow: none; }
-[data-flat] .track[data-checked] { background: var(--k-blue); }
-[data-flat] .thumb { width: 16px; height: 16px; border-radius: var(--k-radius-round); background: var(--k-card); box-shadow: none; }
-[data-flat] .track[data-checked] > .thumb { translate: 12px 0; }
-[data-flat] .line[data-off]:has(.box) { opacity: 1; }
-[data-flat] .box { width: 18px; height: 18px; margin: 1px 0; border-radius: var(--k-radius-item); background: none; box-shadow: inset 0 0 0 1.5px var(--k-faint); }
-[data-flat] .box[data-checked] { background: var(--k-blue); box-shadow: none; color: var(--k-card); }
+
