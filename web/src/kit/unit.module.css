@@ -1,6 +1,8 @@
 /* The figure is what is read: its unit steps back, except where the figure itself is in the red. */
 .unit:is(span) { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 [data-red] .unit:is(span) { color: inherit; }
+/* After a large figure it is a small word. */
+:is([data-piece="figures"], [data-piece="measure"]) b .unit:is(span) { font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
 
 /* ---- Figures that compare: a bar as long as its share of the largest, against the figure ---- */
 .compared { display: flex; align-items: center; justify-content: flex-end; gap: var(--k-pad); min-width: 0; }

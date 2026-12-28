@@ -10,8 +10,6 @@ button.figure { cursor: pointer; }
 .label { overflow: hidden; font-size: var(--k-text-small); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; }
 .figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); letter-spacing: var(--k-track-figure); white-space: nowrap; }
-/* Its unit is a word after it, small. */
-.figure b span { color: var(--k-muted); font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
 .figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-caption); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 /* The one that is wrong says so beside its name. Its figure stays in ink. */
 .figure[data-tone="bad"] em { color: var(--k-bad-ink); }
