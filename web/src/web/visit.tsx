@@ -51,7 +51,8 @@ export function VisitRead({ of, asked, end, onClose }: { /** Undefined while the
 /** The error they met, or else where they came from and with what: what is known, and nothing of what is not. */
 export function VisitAbout({ of, asked }: { of?: VisitLine; asked: Asked }) {
   const its = asked.data;
-  const isBad = its?.error ?? of?.error ?? false;
+  // Which of the two it was the last time, until one is chosen.
+  const { isBad } = usePlan("visit about", of && { isBad: its?.error ?? of.error }, { isBad: false });
   const fault = its && seenOf(its).find((one) => one.isBad);
   const facts = its && [
     ["From", factRead("from", its.from ?? "")] as const,
