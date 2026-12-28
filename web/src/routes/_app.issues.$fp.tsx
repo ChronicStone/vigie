@@ -106,7 +106,7 @@ function Overview({ of, makeup, session, asks }: { of: Of; makeup: IssueMakeup |
   const on = issue ? session && <Session issue={issue} session={session} asks={mine} /> : plan.session && <SessionToCome {...plan.session} />;
   const errors = <ErrorsOver issue={issue} period={[from, to]} says={DAYS} fills />;
   const releases = (issue ? releasesOf(issue) : plan.releases) && <Releases {...of} />;
-  const common = (issue ? issue.common.length > 0 : plan.common) && <Common {...of} />;
+  const common = (issue ? issue.common.length > 0 : plan.common > 0) && <Common {...of} />;
   const customers = (issue ? issue.customers.length > 0 : plan.customers) && <Customers {...of} />;
   const left: Pieces = { asks: others.length > 0 && others.map((each) => <Asks key={each.id} asked={each} />), proof: isProved && (issue ? <Proof issue={issue} proof={issue.proof!} /> : <Proof />), place: <Place {...of} />, occurrence: <Before issue={issue} one={issue?.latest[0]} /> };
   const right: Pieces = { ...(isProved ? { releases } : { errors }), common, session: on };

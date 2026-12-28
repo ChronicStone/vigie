@@ -34,4 +34,4 @@ export function StillIssue({ content: { issue, occurrence } = {}, period }: { co
   );
 }
 /** Most open one copy, once: only what every copy has waits, and the rest comes after it without moving it. */
-const AT_FIRST = { ...FIRST, figures: FIRST.figures.filter(({ id }) => id !== "first" && id !== "last"), cause: [], place: { source: false, lines: 0, frames: 0 }, common: false, moments: 0, told: null as ReturnType<typeof toldOf> | null, kind: "queue" as const };
+const AT_FIRST = { ...FIRST, figures: FIRST.figures.filter(({ id }) => id !== "first" && id !== "last"), cause: [], place: { source: false, lines: 0, frames: 0 }, common: 0, moments: 0, told: null as ReturnType<typeof toldOf> | null, kind: "queue" as const };

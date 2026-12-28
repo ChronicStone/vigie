@@ -92,7 +92,7 @@ export function Common({ issue, plan }: Of) {
   if (issue ? !issue.common.length : !plan.common) return null;
   return (
     <Block kind="logs" title="Common attributes" meta="vs all runs">
-      <Lines label="Fields the errors share, against the same work that went well" waiting={issue ? undefined : 2}>
+      <Lines label="Fields the errors share, against the same work that went well" drawn waiting={issue ? undefined : plan.common}>
         {issue?.common.map(({ field, value, share, usual }) => <Line key={`${field} ${value}`} name={<span><Ident>{field}</Ident> <Recorded name={field}>{value}</Recorded></span>} figure={<><b>{percent(share)}</b> {`vs ${percent(usual)}`}</>} under={<Meter value={share} of={1} usual={usual} label={`${percent(share)} of the errors, ${percent(usual)} of the others`} />} />)}
       </Lines>
     </Block>
