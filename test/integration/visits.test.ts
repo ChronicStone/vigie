@@ -29,7 +29,7 @@ const lines = () => query<Line>("SELECT Visit AS visit, sum(Views) AS views, sum
 
 beforeAll(async () => {
   if (!CH) return;
-  await startAccounts();
+  await startAccounts(config.environments);
   await migrate();
   config.ingest.requireKey = true;
   keys.app = createToken({ kind: "ingest", name: "Shop", environment: env }, owner).secret;

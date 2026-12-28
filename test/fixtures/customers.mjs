@@ -27,6 +27,14 @@ const job = (id, also) => trace.getTracer("shop").startActiveSpan("job", { kind:
 });
 customer.run({ customerId: "of a job" }, () => { job(1); job(2, { customerId: "learned" }); job(3); });
 
+// A task of a clock, whose first step is over when it knows for whom it works.
+trace.getTracer("shop").startActiveSpan("clock", (task) => {
+  trace.getTracer("shop").startActiveSpan("query", (step) => step.end());
+  customer.set({ customerId: "of the clock" });
+  bank.answered.emit({ orderId: "c_1" });
+  task.end();
+});
+
 /** Bun hands what was around the start of the server to each message. */
 const websocket = {
   message(socket, id) {
@@ -40,6 +48,8 @@ async function answer(url) {
   const id = searchParams.get("id");
   // Said in a step of the request, as a middleware is one, and known after it.
   if (id) await trace.getTracer("shop").startActiveSpan("who", async (step) => { customer.set({ customerId: id, plan: "team" }); step.end(); });
+  // A worker that the first who needs it opens: what it does later is not for them.
+  if (id === "quick") bank.opened.run(() => setInterval(() => job("later"), 40).unref());
   await wait(Number(searchParams.get("wait")));
   bank.answered.emit({ orderId: `o_${id}` });
   // For this work alone, also in a step of it.
@@ -54,5 +64,5 @@ async function open() {
   console.log(`port ${server.address().port}`);
 }
 // A server hands what was around its start to all that it answers.
-if (process.argv.includes("in-a-run")) await bank.opened.run(() => customer.run({ customerId: "who opened", plan: "none" }, open));
+if (process.argv.includes("in-a-run")) await bank.opened.run(() => customer.run({ customerId: "who opened", plan: "none" }, async () => { await open(); await new Promise(() => {}); }));
 else await open();

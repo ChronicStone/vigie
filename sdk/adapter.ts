@@ -23,12 +23,12 @@ function isRequest(log: Log) {
   return Boolean(requestId && !task && !_parentRequestId);
 }
 
-const units = new WeakMap<Log, string>();
+const units = new WeakMap<Log, unknown>();
 /** Which request or job an event is of. The first that is known: a run may take another name on its way. An event of your own inside a request is in that request. */
-function unitOf(log: Log): string | undefined {
+function unitOf(log: Log): unknown {
   const { task, requestId } = log.getContext() as Known;
-  const unit = units.get(log) ?? (task?.kind ? `${task.kind} ${task.id} ${task.attempt}` : text(requestId));
-  if (unit) units.set(log, unit);
+  const unit = units.get(log) ?? (task?.kind ? `${task.kind} ${task.id} ${task.attempt}` : (text(requestId) ?? log));
+  units.set(log, unit);
   return unit;
 }
 
@@ -58,7 +58,7 @@ function around(log: Log | undefined, { traceId: trace, spanId: span }: Traced):
   const { user, task, requestId } = log.getContext() as Known;
   const mine = heldBy(log);
   const unit = unitOf(log);
-  return { ...mine, ...(unit && { unit }), trace, span, user: text(user?.id) ?? mine.user, request: text(requestId), ...(task?.kind && { run: { kind: task.kind, id: task.id, attempt: task.attempt, queue: task.queue } }) };
+  return { ...mine, unit, trace, span, user: text(user?.id) ?? mine.user, request: text(requestId), ...(task?.kind && { run: { kind: task.kind, id: task.id, attempt: task.attempt, queue: task.queue } }) };
 }
 
 /** Sends one of your events the way the adapter sends its own: masked, printed and kept with them. */

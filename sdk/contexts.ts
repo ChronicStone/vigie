@@ -10,19 +10,26 @@ type Span = { kind?: number; attributes: Wire };
 const [SERVER, CONSUMER] = [1, 4];
 
 const said = new WeakMap<object, Wire>();
-/** Those of a request or a job. */
+/** Those that are for one request, one job, or one trace of the app that goes on. */
 const units = new WeakSet<Wire>();
-/** Those of a step that was in none, and that ended. */
-const ended = new WeakSet<Wire>();
-const of = (span: object) => said.get(span) ?? said.set(span, {}).get(span)!;
+/** The spans that opened one. */
+const first = new WeakSet<object>();
+function open(span: object, wire: Wire) {
+  said.set(span, wire);
+  units.add(wire);
+  first.add(span);
+  return wire;
+}
+/** Anyone may ask a server, wherever it was opened. Any other work is what the `run` around it is for. */
+const begun = (span: object, unit?: unknown) => open(span, (span as Span).kind === SERVER ? {} : brought(unit));
 
-/** What was said in the request or the job that this context is in. With another OpenTelemetry, all that is known of a step is its request. */
-export function saidIn(around: Around): { context?: Wire; unit?: Wire; ended?: boolean } {
+/** What was said in the request or the job that this context is in. Of a step that is not sampled, or that another OpenTelemetry follows, all that is known is its request. */
+export function saidIn(around: Around): { context?: Wire; unit?: Wire } {
   const span = around.getValue(SPAN) as object | undefined;
   if (!span) return {};
   const { span: http } = (around.getValue(HTTP) ?? {}) as { span?: object };
-  const context = of(said.has(span) || !http ? span : http);
-  return { context, ...(units.has(context) || (http && of(http) === context) ? { unit: context } : { ended: ended.has(context) }) };
+  const context = said.get(span) ?? (http ? (said.get(http) ?? open(http, {})) : begun(span));
+  return { context, ...(units.has(context) && { unit: context }) };
 }
 
 /** A processor of spans, to be put before the one that sends them. The names go too, so that Vigie knows these from what a library writes. */
@@ -31,18 +38,19 @@ export const eachSays = {
     void quietly(() => {
       const above = (parent as Around | undefined)?.getValue(SPAN) as object | undefined;
       const { kind } = span as Span;
-      const isUnit = kind === SERVER || kind === CONSUMER;
-      // A server that was opened in a `run` is asked by anyone. A job there is one that this `run` is for.
-      const mine = kind === CONSUMER ? brought(parent && saidIn(parent as Around).unit) : (!isUnit && above && said.get(above)) || {};
-      said.set(span, mine);
-      if (isUnit) units.add(mine);
+      const same = kind !== SERVER && kind !== CONSUMER && above && said.get(above);
+      if (same) said.set(span, same);
+      else begun(span, parent && saidIn(parent as Around).unit);
     }),
   onEnd: (span: object) =>
     void quietly(() => {
       const { kind, attributes } = span as Span;
-      const mine = of(span);
-      if (!units.has(mine)) ended.add(mine);
-      if (kind !== SERVER && kind !== CONSUMER) return;
+      const mine = said.get(span) ?? {};
+      if (kind !== SERVER && kind !== CONSUMER) {
+        // What still runs in it, such as a server that it opened, serves everybody.
+        if (first.has(span)) units.delete(mine);
+        return;
+      }
       const fields = within({ context: mine }, carried);
       const names = Object.keys(fields);
       if (names.length) Object.assign(attributes, fields, { "vigie.says": names.join() });

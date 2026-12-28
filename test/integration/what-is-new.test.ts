@@ -40,7 +40,7 @@ const counted = async (name: string, minutes = 60) => (await ask(metric(name).co
 const drawn = async (question: Question, minutes: number) => { const data = await ask(question, minutes); return data.shape === "time" ? data.series.map(({ points }) => points.reduce((sum, { value }) => sum + (value ?? 0), 0)) : []; };
 
 describe.skipIf(!process.env.CLICKHOUSE_URL)("what is new in a metric", () => {
-  beforeAll(async () => { await startAccounts(); await migrate(); }, 60_000);
+  beforeAll(async () => { await startAccounts(config.environments); await migrate(); }, 60_000);
   afterAll(() => exec(`DROP DATABASE IF EXISTS ${config.clickhouse.database} SYNC`, { withDatabase: false }));
 
   // First of all: the others say something of the last hour.

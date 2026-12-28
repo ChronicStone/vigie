@@ -5,12 +5,14 @@ import { localAccess } from "../../server/access/can.ts";
 import { auth, authDb } from "../../server/auth.ts";
 import { type Comer } from "../../server/state/audit.ts";
 
-/** The accounts database as a new server has it on its first start, without needing ClickHouse to list environments. */
-export const startAccounts = () =>
-  upgradeAccess(authDb, {
+/** The accounts database as a new server has it on its first start, without needing ClickHouse to list environments. `more`: those that it was told of beside them. */
+export async function startAccounts(more: readonly string[] = []) {
+  await upgradeAccess(authDb, {
     identity: async () => (await getMigrations(auth.options)).runMigrations(),
     describeV1: async () => ({ environments: [{ key: "PRD", label: "Prod", protected: true }, { key: "STG", label: "Test", protected: false }], tokens: [] }),
   });
+  addEnvironments(authDb, "default", more);
+}
 
 /** A second project, whose telemetry carries its own name. It has the environments of the first one, as one made in Settings has, or its own. */
 export function addProject(id: string, environments?: string[]) {

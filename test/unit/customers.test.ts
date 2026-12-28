@@ -26,7 +26,10 @@ test.concurrent.each(RUNS.flatMap(([runs, first]) => PLACES.map((where) => [runs
   expect(requests.map(({ attributes: { customerId, plan, engine, "vigie.says": says } }) => [customerId, plan, engine, says])).toEqual([undefined, "quick", undefined, "slow", undefined].map((id) => (id ? [id, "team", "v2", "customerId,plan,engine"] : [undefined, undefined, "v2", "engine"])));
   expect(said("o_")).toEqual([["o_null", undefined], ["o_quick", "quick"], ["o_null", undefined], ["o_slow", "slow"], ["o_null", undefined]]);
   expect(said("g_")).toEqual([["g_quick", "guest of quick"], ["g_slow", "guest of slow"]]);
-  expect(said("j_")).toEqual([["j_1", "of a job"], ["j_2", "learned"], ["j_3", "of a job"]]);
+  expect(said("j_").slice(0, 3)).toEqual([["j_1", "of a job"], ["j_2", "learned"], ["j_3", "of a job"]]);
+  expect(said("j_later").length).toBeGreaterThan(1);
+  expect(new Set(said("j_later").map(([, id]) => id))).toEqual(new Set([undefined]));
+  expect(said("c_")).toEqual([["c_1", "of the clock"]]);
   // A message is in no request: what its server was opened with is all that is known.
   if (runs === "bun") expect(said("w_").map(([, id]) => id)).toEqual(Array(2).fill(where === "in-a-run" ? "who opened" : undefined));
   expect(said("m_").length).toBeGreaterThan(1);
@@ -38,6 +41,8 @@ test.concurrent.each(RUNS.flatMap(([runs, first]) => PLACES.map((where) => [runs
   const { said, end } = await shop(runs, first, where, { OTEL_TRACES_SAMPLER: "always_off" });
   expect(said("o_")).toEqual([["o_null", undefined], ["o_quick", "quick"], ["o_null", undefined], ["o_slow", "slow"], ["o_null", undefined]]);
   expect(said("g_")).toEqual([["g_quick", "guest of quick"], ["g_slow", "guest of slow"]]);
+  expect(said("j_").slice(0, 3)).toEqual([["j_1", "of a job"], ["j_2", "learned"], ["j_3", "of a job"]]);
+  expect(said("c_")).toEqual([["c_1", "of the clock"]]);
   await end();
 }, 20_000);
 

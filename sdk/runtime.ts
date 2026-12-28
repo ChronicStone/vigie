@@ -41,8 +41,8 @@ export type Ambient = {
   run?: { kind: string; id?: string; attempt?: number; queue?: string };
   context?: Wire;
 };
-/** What an adapter says: with it, which request or which job this is, once it knows. `ended`: it is in none, and what it was in is over. */
-export type Around = Ambient & { unit?: unknown; ended?: boolean };
+/** What an adapter says: with it, which request or which job this is, once it knows. */
+export type Around = Ambient & { unit?: unknown };
 
 /** The store itself, for a library that says its work on a channel of Node: `channel.start.bindStore(store, …)`. Undefined in a page. */
 export const store = around.storage;
