@@ -146,7 +146,7 @@ export function readOf(asked: AskJson, metrics: readonly Metric[]): { called?: s
   const [metric, ask] = [metricOf(asked, metrics), inKeys(asked)];
   const only = (ask.where ?? []).map((each) => ("$sql" in each ? "SQL" : saidOf(Object.values(each)))).join(", ");
   const nameOf = (field: string) => metric?.fields.find(({ names }) => names.includes(field))?.label ?? capital(field);
-  return { ...(otherOf(asked) ? { called: aboutAsked(asked).watches } : metric && { called: calledBy({ metric, how: howOf(ask.measure) }) }), ...(only && { only }), ...(ask.by?.length && { by: ask.by.map(nameOf).join(", ") }) };
+  return { ...(otherOf(asked) ? { called: aboutAsked(asked).watches } : metric && { called: calledBy({ metric, how: howOf(ask.measure) }) }), ...(only && { only }), ...(ask.by?.length && { by: [...new Set(ask.by.map(nameOf))].join(", ") }) };
 }
 
 const halfOf = ({ metric, how, only }: Half) => ({ from: metric.key, ...(only.length && { where: only.map(({ field, value, as }) => as ?? filterOf(field, value)) }), measure: measureOf(how, metric) });

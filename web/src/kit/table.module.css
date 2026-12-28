@@ -45,6 +45,7 @@
 .body { position: relative; }
 .row { position: absolute; inset: 0 0 auto; height: var(--k-row); border-bottom: 1px solid var(--k-hair); background: linear-gradient(var(--k-selected), var(--k-selected)) 0 0 / var(--share, 0) 100% no-repeat; color: var(--k-text); }
 .table[data-tall] :is(.row, .waiting) { height: var(--k-row-tall); }
+.table[data-bars] :is(.row, .waiting) { height: var(--k-row-bar); }
 .table[data-low] :is(.row, .waiting) { height: var(--k-row-dense); }
 .table[data-pair]:not([data-tall]) :is(.row, .waiting) { height: var(--k-row-two); }
 .table[data-pair="drawn"]:not([data-tall]) :is(.row, .waiting) { height: var(--k-row-drawn); }

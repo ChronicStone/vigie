@@ -2,6 +2,7 @@
 
 .parts { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
 .sheet[data-fills] { flex: 1 0 auto; }
+.sheet[data-fills="window"] { flex-basis: 100%; }
 .sheet[data-fills] > .parts { display: flex; flex-direction: column; }
 /* What is left goes to the block that says it fills, or else to the last one. */
 .sheet[data-fills] > .parts:not(:has(> [data-fills])) > :last-child { flex: 1 0 auto; }
@@ -21,6 +22,12 @@
 .block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
 /* It grows with its drawing, and is never less than what it says. */
 .block[data-fills] { flex: 1 0 auto; }
+/* Never taller than its column: its rows scroll in it, and the last one that is seen is whole. What is left of a row goes to the drawing over them, which has 254 px at least. */
+@media (min-width: 901px) {
+  .block[data-fills="window"] { --foot: 0px; flex: 1 0 0; min-height: 480px; }
+  .block[data-fills="window"]:has(> .footer) { --foot: 60px; }
+  .block[data-fills="window"] > [data-piece="table"] { flex: none; max-height: calc(var(--k-row-head) + max(3 * var(--k-row-bar), round(down, 100% - var(--k-block-head) - var(--k-row-head) - 254px - var(--foot), var(--k-row-bar)))); }
+}
 .block[data-fills] > .within:has(+ :not(.footer)) { flex: none; }
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }

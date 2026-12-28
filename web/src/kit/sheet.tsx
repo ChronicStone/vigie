@@ -18,7 +18,7 @@ import { withUnit } from "./unit.tsx";
 export type Span = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
 /** The page: 12 columns of blocks on the canvas, the same room between all of them. A block never holds another. */
-export function Sheet({ fills, name, count, children }: { /** It has the height that is left, and its blocks end on one line. */ fills?: boolean; /** Over it, where a page has several: "Last changed". */ name?: string; count?: number; children: ReactNode }) {
+export function Sheet({ fills, name, count, children }: { /** It has the height that is left, and its blocks end on one line. "window": all of it, so that its last row is whole at the fold, and what follows is under it. */ fills?: boolean | "window"; /** Over it, where a page has several: "Last changed". */ name?: string; count?: number; children: ReactNode }) {
   const sheet = <div className={css.sheet} data-fills={fills || undefined}>{children}</div>;
   return name ? <section data-piece="named" className={css.named}><h2>{name}{count !== undefined && <span>{count}</span>}</h2>{sheet}</section> : sheet;
 }
@@ -69,8 +69,8 @@ export interface BlockProps {
   asks?: boolean;
   /** A list that takes the height there is and scrolls inside: a <Bar>, its <Tabs> or a header with something at its end open it, a <Table> fills it. Without such a header, or a `kind`, its title is only said. */
   list?: boolean;
-  /** In a rail, it takes the height the others leave: its chart or its runs grow with it, so that the column ends where the list does. */
-  fills?: boolean;
+  /** In a rail, it takes the height the others leave: its chart or its runs grow with it, so that the column ends where the list does. "window": a drawing over its rows, in one column with others: it is never taller than that column, and its last row is whole. */
+  fills?: boolean | "window";
   children?: ReactNode;
 }
 

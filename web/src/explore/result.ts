@@ -28,8 +28,11 @@ export function readingOf({ columns, rows }: ConsoleResult): Reading | null {
 
 const MOST = 50;
 export type Over = { start: number; step: number; lines: Line[]; more: number };
-/** One line for each name, or for each number. A moment without a row holds nothing, or zero for what is counted. */
-export function linesOf({ rows }: ConsoleResult, { time, numbers, split }: Reading, { to, counted, title }: { to: number; counted: boolean; title: string }): Over {
+/**
+ * One line for each name, or for each number. A moment without a row holds nothing, or zero for what is counted.
+ * `per`: how long the numbers of a count are for. So many a minute, every 30 seconds, is half as many in all.
+ */
+export function linesOf({ rows }: ConsoleResult, { time, numbers, split }: Reading, { to, per, title }: { to: number; per: number | undefined; title: string }): Over {
   const times = [...new Set(rows.map((row) => momentOf(row[time])))].toSorted((a, b) => a - b);
   const step = Math.max(1000, times.slice(1).reduce((least, at, i) => Math.min(least, at - times[i]!), Number.POSITIVE_INFINITY));
   const start = times[0]!;
@@ -37,7 +40,7 @@ export function linesOf({ rows }: ConsoleResult, { time, numbers, split }: Readi
   const held = new Map<string, (number | null)[]>();
   const put = (name: string, row: Row, value: Row[string]) => {
     let values = held.get(name);
-    if (!values) held.set(name, (values = Array.from({ length }, () => (counted ? 0 : null))));
+    if (!values) held.set(name, (values = Array.from({ length }, () => (per ? 0 : null))));
     values[Math.round((momentOf(row[time]) - start) / step)] = value === null || value === "" ? null : Number(value);
   };
   for (const row of rows) {
@@ -46,7 +49,7 @@ export function linesOf({ rows }: ConsoleResult, { time, numbers, split }: Readi
   }
   const closed = Math.max(1, Math.min(length, Math.floor((to - start) / step)));
   const size = (values: (number | null)[]) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  const all = [...held].map(([name, values]) => ({ id: name || "none", label: split ? name || "Not said" : numbers.length > 1 ? name : title, values, whole: counted ? size(values) : null, trouble: false, ...shapeOf(values, { start, step, closed }) }));
+  const all = [...held].map(([name, values]) => ({ id: name || "none", label: split ? name || "Not said" : numbers.length > 1 ? name : title, values, whole: per ? (size(values) * step) / per : null, trouble: false, ...shapeOf(values, { start, step, closed }) }));
   const lines = split ? all.toSorted((a, b) => size(b.values) - size(a.values)).slice(0, MOST) : all;
   return { start, step, lines, more: all.length - lines.length };
 }

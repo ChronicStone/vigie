@@ -115,6 +115,10 @@ describe("points into marks", () => {
     expect([as("sum"), as("mean"), as("max"), as("last")]).toEqual([110, 27.5, 50, 20]);
   });
 
+  test("a bucket of one point starts where the point does: four hours of UTC are not four hours here", () => {
+    expect(bucketize([[1, 2]], NOON, 240 * MINUTE, 240 * MINUTE, "mean", 60 * MINUTE)).toMatchObject({ origin: NOON, values: [[1, 2]] });
+  });
+
   test("survive an empty chart", () => {
     const got = bucketize([[]], NOON, MINUTE, MINUTE, "sum", 0);
     expect(got.count).toBe(0);
@@ -155,6 +159,11 @@ describe("the highest step", () => {
   test("is said when it stands out, alone, among those that are seen", () => {
     expect(peakOf([1, 2, 9, 2, 1], [0, 4])).toEqual({ index: 2, value: 9 });
     expect(peakOf([20, 2, 9, 2, null], [1, 4])).toEqual({ index: 2, value: 9 });
+  });
+
+  test("is always said of a line that is read, unless it is flat", () => {
+    expect(peakOf([5, 5, 6, 5], [0, 3], true)).toEqual({ index: 2, value: 6 });
+    for (const values of [[5, 5, 5], [null, 3, null], []]) expect(peakOf(values, [0, values.length - 1], true)).toBeNull();
   });
 
   test("is not when all are alike, when two are as high, or when there is nothing", () => {

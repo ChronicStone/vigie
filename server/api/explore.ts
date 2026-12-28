@@ -109,7 +109,9 @@ function measureNamed(here: Awaited<ReturnType<typeof looking>>, id: string): Me
 
 // ── One question ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const STEPS = [10_000, 30_000, MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, 60 * MINUTE, 180 * MINUTE, 360 * MINUTE, DAY];
+const STEPS = [10_000, 30_000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, 60 * MINUTE, 180 * MINUTE, 240 * MINUTE, 360 * MINUTE, DAY];
+/** Of lines that cross: more of them, and none can be followed. */
+const FOLLOWED = 48;
 export const stepOf = ({ from, to }: Pick<ScopeInput, "from" | "to">, most = 150) => STEPS.find((step) => (to - from) / step <= most) ?? 7 * DAY;
 export const duration = (ms: number) => (ms % DAY === 0 ? `${ms / DAY}d` : `${ms / 1000}s`) as `${number}s`;
 
@@ -181,7 +183,7 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
   /** A metric that nothing sent in this period: it was here before, and may be again. */
   const isSilent = halvesOf(ask).some(({ from }) => !isKnown(here.bounds.vocabulary, from));
   const adds = addsUp(ask);
-  const step = stepOf(input);
+  const step = stepOf(input, split ? FOLLOWED : undefined);
   const over = duration(step);
   const top = Math.min(MOST, input.top ?? ("ask" in input ? input.ask.top : undefined) ?? LINES);
   const { time } = here.bounds;

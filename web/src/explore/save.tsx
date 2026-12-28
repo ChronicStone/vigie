@@ -3,9 +3,9 @@ import type { AskJson } from "../../../sdk/json/index.ts";
 import { boardQuestionFn, exploreKeptFn, makeMetricFn, saveQuestionFn } from "@web/fns/explore-page.ts";
 import { errorText, useAct, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
-import { Button, Field, FormDialog, MenuItem, Select, toast } from "../kit/index.ts";
+import { Button, Field, FormDialog, IconButton, Menu, MenuItem, Select, toast } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { BarMenu } from "../shell/bar.tsx";
+import { BarMenu, BarTools } from "../shell/bar.tsx";
 
 type Question = Parameters<typeof boardQuestionFn>[0]["data"]["question"];
 type Keeping = { /** What it is called until somebody says. */ name: string; onClose: () => void };
@@ -38,7 +38,7 @@ export function ToBoard({ name: first, at, question, onClose }: Keeping & { /** 
   );
 }
 
-export const ToBoardButton = ({ onPress }: { onPress: () => void }) => <Button kind="primary" onClick={onPress} aria-label="Add to a dashboard">{useNarrow() ? "Add" : "Add to a dashboard"}</Button>;
+export const ToBoardButton = ({ kind, onPress }: { kind?: "primary"; onPress: () => void }) => <Button kind={kind} onClick={onPress} aria-label="Add to a dashboard">{useNarrow() ? "Add" : "Add to a dashboard"}</Button>;
 
 /** Gives the question a name that every chart and alert can ask by. */
 export function AsMetric({ name, ask, onClose }: Keeping & { ask: AskJson }) {
@@ -65,5 +65,8 @@ export function InExplore({ name: first, at, onClose }: Keeping & { at: string }
 }
 
 export type Keeps = "board" | "metric" | "explore";
-/** What is kept less often than on a dashboard. */
-export const KeepMenu = ({ isMetric, onKeep }: { /** A question can be one. SQL cannot. */ isMetric: boolean; onKeep: (as: Keeps) => void }) => <BarMenu>{isMetric && <MenuItem onSelect={() => onKeep("metric")}>Make it a metric</MenuItem>}<MenuItem onSelect={() => onKeep("explore")}>Save in Explore</MenuItem></BarMenu>;
+/** What is kept less often than on a dashboard. On a phone it is in the one menu of the page. */
+export function KeepMenu({ onKeep }: { onKeep: (as: Keeps) => void }) {
+  const items = <><MenuItem onSelect={() => onKeep("metric")}>Make it a metric</MenuItem><MenuItem onSelect={() => onKeep("explore")}>Save in Explore</MenuItem></>;
+  return useNarrow() ? <BarTools><BarMenu>{items}</BarMenu></BarTools> : <Menu align="end" trigger={<IconButton icon="more" label="More" />}>{items}</Menu>;
+}

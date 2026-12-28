@@ -76,6 +76,11 @@ export interface ChartProps {
   quiet?: boolean;
   /** Which events are drawn, each as a dashed line with its name: what went wrong. "all": each of them, where the page is about them. The others are said under the cursor only. */
   names?: boolean | "all";
+  /**
+   * Several lines on one plot are a hedge: this one is read, in full and over the others, which stand behind it, in 48 steps at most.
+   * `onPoint`: the mouse is on a line, or has left them all.
+   */
+  lead?: { id: string; onPoint?: (id: string | null) => void };
   /** A click on a moment, or Enter: open what is behind it. */
   onOpen?: (span: Span) => void;
   waiting?: false;
@@ -93,6 +98,10 @@ const NOTHING: Values = [];
 const COMBINE = { line: "mean", steps: "last", count: "sum", bars: "sum" } as const;
 /** Under this a curve says nothing more. */
 const LEAST = 120;
+/** Lines that cross can be followed up to so many steps. */
+const FOLLOWED = 48;
+/** How near a line the mouse is on it. */
+const NEAR = 16;
 /** Pixels one mark needs before it can be told from the next. */
 const ROOM = { line: 8, steps: 4, count: 5, bars: 9 } as const;
 
@@ -103,7 +112,7 @@ export function Chart(props: ChartProps | ChartToCome) {
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
-  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, onOpen } = props;
+  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, lead, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
   const { clock, events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
@@ -113,7 +122,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const [size, setSize] = useState<Size | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
-  const alone = series.length > 1 ? (hovered ?? pinned) : null;
+  const alone = series.length > 1 ? (lead?.id ?? hovered ?? pinned) : null;
 
   // While the limit is held the scale stays still, or the line would run away from the hand.
   const [still, setStill] = useState<number>();
@@ -138,8 +147,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   }, []);
 
   // Several lines over each other need more of it, a bare one under a figure less.
-  const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 ? ROOM.line : ROOM[kind];
-  const length = every || bucketSize(step, (room * (frame.to[1] - frame.to[0])) / Math.max(80, size?.width ?? 600));
+  const room = adds ? ROOM[kind] : !axes ? 4 : series.length > 1 && !lead ? ROOM.line : ROOM[kind];
+  const length = every || bucketSize(step, (frame.to[1] - frame.to[0]) * Math.max(room / Math.max(80, size?.width ?? 600), lead ? 1 / FOLLOWED : 0));
   const buckets = useMemo(() => {
     const all = bucketize(adds ? series.map((one) => one.values) : untilOver(series.map((one) => one.values), start, step, combine, now), start, step, length, combine);
     levelled(all, series, start, step);
@@ -158,16 +167,17 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     return Math.max(highest(tall, on), past ? highest(past.values, on) : 0, (limit?.value ?? 0) * (limit?.onMove ? 1.15 : 1));
   };
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
-  const most = series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong?.length ? peakOf(buckets.values[0]!, touching(buckets, frame.view)) : null;
+  const readAt = lead ? shown : series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown ? 0 : null;
+  const most = readAt !== null && !limit && !wrong?.length ? peakOf(buckets.values[readAt] ?? NOTHING, touching(buckets, frame.view), lead !== undefined) : null;
   const peakAt = buckets.origin + (most?.index ?? 0) * length;
-  const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value), near: (from: number, to: number) => highest([buckets.values[0]!], touching(buckets, [from, to])) };
+  const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value), near: (from: number, to: number) => highest([buckets.values[readAt ?? 0]!], touching(buckets, [from, to])) };
   // Orders cannot be cut, dollars can.
   const inOnes = buckets.values.every((values) => values.every((value) => value == null || Number.isInteger(value)));
   const lowest = tens ? Math.min(...buckets.values.flatMap((values) => values.filter((value) => value != null && value > 0) as number[])) : undefined;
   // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
   const rowed = `rows ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting || lead ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
   const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
   // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
   useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
@@ -238,7 +248,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       put(tip, "time", label);
       const note = event ? sayEvent(event) : (combine === "sum" && buckets.partial[index] ? "Incomplete" : "");
       write(tip, "event", note);
-      series.forEach((one, i) => put(tip, one.id, read(buckets.values[i]![index]), shown === null || shown === i));
+      series.forEach((one, i) => put(tip, one.id, read(buckets.values[i]![index]), lead !== undefined || shown === null || shown === i));
       if (past) put(tip, "before", read(past.values[0]![index]));
       plot.current!.setAttribute("aria-valuenow", String(at));
       plot.current!.setAttribute("aria-valuetext", [label, note, ...facts].filter(Boolean).join(", "));
@@ -275,6 +285,11 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   /* Pointer, touch, keys. */
   const press = useRef<{ x: number; at: number; pull: boolean; hold: number } | null>(null);
   const timeAt = (event: PointerEvent) => layout!.time(event.clientX - plot.current!.getBoundingClientRect().left);
+  const lineAt = (event: PointerEvent, at: number) => {
+    const [index, high] = [bucketAt(buckets, at, frame.view), event.clientY - plot.current!.getBoundingClientRect().top];
+    const near = series.map((one, i) => ({ id: one.id, off: Math.abs((buckets.values[i]![index] == null ? Infinity : layout!.y(buckets.values[i]![index]!)) - high) }));
+    return near.filter(({ off }) => off <= NEAR).toSorted((a, b) => a.off - b.off)[0]?.id ?? null;
+  };
   const zoomTo = (from: number, to: number) => {
     const [a, b] = [Math.min(from, to), Math.max(from, to)];
     clock.point(null);
@@ -303,6 +318,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       if (!layout) return;
       const at = timeAt(event);
       const held = press.current;
+      if (event.pointerType === "mouse" && !held) lead?.onPoint?.(lineAt(event, at));
       const moved = held && Math.abs(event.clientX - held.x) > 4;
       if (moved) clearTimeout(held.hold);
       clock.point({ at, owner: id }, held?.pull && (moved || clock.drag) ? { from: held.at, to: at, owner: id } : null);
@@ -321,6 +337,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       clock.point(null);
     },
     onPointerLeave(event: PointerEvent<HTMLDivElement>) {
+      lead?.onPoint?.(null);
       if (event.pointerType !== "touch" && !press.current) clock.point(null);
     },
   };
@@ -371,8 +388,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && waiting && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
         {layout && !waiting && (
           <>
-            <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak, low }} />
+            <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={lead ? "" : undefined} aria-hidden="true">
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak, low, leads: lead !== undefined }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />
@@ -383,7 +400,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
             </svg>
             <div ref={tooltip} className={css.tip} aria-hidden="true">
               <p><b data-part="time" /><span data-part="event" /></p>
-              {series.toReversed().map((one) => <p key={one.id} style={toneStyle(one.tone)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
+              {series.toReversed().map((one) => <p key={one.id} data-lead={one.id === lead?.id || undefined} style={toneStyle(one.tone)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
               {past && <p className={css.faint}>{before!.name}<b data-part="before" /></p>}
             </div>
           </>

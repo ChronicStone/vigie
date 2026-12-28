@@ -25,9 +25,9 @@ const COMBINE: Record<Combine, (points: number[]) => number> = {
   last: (points) => points.at(-1)!,
 };
 
-/** Groups points into buckets that start at round local times. */
+/** Groups points into buckets that start at round local times. Those that are one bucket each keep their own start: four hours of UTC are not four hours here. */
 export function bucketize(series: readonly Values[], start: number, step: number, size: number, combine: Combine, offset = localOffset(start)): Buckets {
-  const origin = Math.floor((start + offset) / size) * size - offset;
+  const origin = size === step ? start : Math.floor((start + offset) / size) * size - offset;
   const length = Math.max(0, ...series.map((values) => values.length));
   const count = length === 0 ? 0 : Math.floor((start + (length - 1) * step - origin) / size) + 1;
   const partial = Array.from({ length: count }, () => false);

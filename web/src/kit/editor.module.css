@@ -1,7 +1,7 @@
 /* Code, coloured under the cursor: the words are drawn behind a field whose own words are clear. */
 .editor { position: relative; flex: none; border-bottom: 1px solid var(--k-line); background: var(--k-well); }
 .editor:last-child { border-bottom: 0; }
-.editor > div, .editor > textarea { margin: 0; padding: 16px var(--k-edge) 16px calc(var(--k-edge) + 4ch); border: 0; font: var(--k-weight-plain) var(--k-text-field-code) / var(--k-lead-field) var(--k-mono); letter-spacing: var(--k-track-code); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.editor > div, .editor > textarea { margin: 0; padding: 16px var(--k-edge) 16px calc(var(--k-edge) + 4ch); border: 0; font: var(--k-weight-plain) var(--k-text-field-code) / var(--k-lead-code) var(--k-mono); letter-spacing: var(--k-track-code); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .editor > div { min-height: 160px; pointer-events: none; }
 .editor > textarea { position: absolute; inset: 0; width: 100%; height: 100%; outline: 0; background: none; color: transparent; caret-color: var(--k-lit); resize: none; overflow: hidden; }
 .editor > textarea::selection { background: color-mix(in oklab, var(--k-blue) 30%, transparent); color: transparent; }

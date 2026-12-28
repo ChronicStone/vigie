@@ -35,7 +35,11 @@ const working = (seed: number, until = 70) => Array.from({ length: 70 }, (_, i) 
 const LINES = DATA.requests.map((_, i) => 4 + (i % 3) + ((i * i) % 31 < 4 ? 14 : 0));
 const once = (ago: number) => LINES.map((_, i) => (LINES.length - i === ago ? 1 : 0));
 
+/** Seven routes over one day: which one is read is the whole of it. */
+const ROUTES = (["GET /v1/cart", "GET /v1/products/:id", "POST /v1/orders/:id/checkout", "GET /v1/search", "GET /v1/session", "POST /v1/payments/webhook", "GET /v1/notifications"] as const).map((label, i) => ({ id: label, label, tone: (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7, values: Array.from({ length: 144 }, (_, at) => 60 + 30 * (7 - i) + 45 * Math.sin(at / 19 + i) + 50 * random(at, i + 11)) }));
+
 export function Board() {
+  const [read, setRead] = useState<string | null>(null);
   const [hours, setHours] = useState<(typeof PERIODS)[number]["value"]>("6");
   const [week, setWeek] = useState(false);
   const [late, setLate] = useState("parcel.pickup.book");
@@ -59,6 +63,7 @@ export function Board() {
           <Chart {...data} title="Orders waiting" kind="steps" height={200} series={[{ id: "waiting", label: "Orders waiting", tone: "bad", values: DATA.waiting, fill: true }]} before={week ? { name: "Last week", values: DATA.waitingBefore } : undefined} />
         </Block>
         <Block span={12} kind="logs" title="Lines per minute"><Chart {...data} title="Lines per minute" kind="count" low height={104} series={[{ id: "all", label: "All", tone: 1, values: LINES }, { id: "warns", label: "Warn", tone: "warn", values: once(90) }, { id: "errors", label: "Error", tone: "bad", values: once(330) }]} /></Block>
+        <Block span={12} kind="chart" title="Slowest 5%" meta="by route"><ChartGroup period={[NOW - 24 * HOUR, NOW]}><Chart title="Slowest 5% by route" kind="steps" combine="mean" quiet start={NOW - 24 * HOUR} step={10 * MINUTE} lead={{ id: read ?? ROUTES[0]!.id, onPoint: setRead }} height={240} format={ms} formatTick={msTick} series={ROUTES} /></ChartGroup></Block>
         <Block span={4} kind="worker" title="Processor"><Chart {...data} title="Processor" height={140} max={100} format={percent} series={[{ id: "one", label: "worker-1", tone: 1, values: DATA.cpu1 }, { id: "two", label: "worker-2", tone: 2, values: DATA.cpu2 }]} /></Block>
         <Block span={4} kind="database" title="Connections"><Chart {...data} title="Connections" height={140} limit={{ value: 100, label: "Limit 100" }} series={[{ id: "open", label: "Open", tone: 1, values: DATA.connections, fill: true }]} /></Block>
         <Block span={4} kind="service" title="Event loop delay"><Chart {...data} title="Event loop delay" height={140} combine="max" format={ms} formatTick={msTick} series={[{ id: "delay", label: "Delay", tone: 1, values: DATA.delay, fill: true }]} /></Block>

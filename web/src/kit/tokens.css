@@ -163,6 +163,8 @@
   --k-text-field: 14px; --k-lead-field: 20px;
   /* Code is typed one smaller, except on a phone: below 16 px an iPhone zooms the page on the field. */
   --k-text-field-code: 13px;
+  /* Between the lines of code that is written, where the hand has to find its place. */
+  --k-lead-code: 24px;
   /* name: pages, blocks, objects, buttons, tags. strong: a name in a row. */
   --k-weight-plain: 400;
   --k-weight-strong: 500;
@@ -177,6 +179,8 @@
   --k-row: 40px;
   /* Holds a drawing. */
   --k-row-tall: 51px;
+  /* Holds a bar, on the line of its words. */
+  --k-row-bar: 44px;
   /* Close to one another: the steps of a trace, the name of a group. */
   --k-row-dense: 30px;
   /* The lines of a log, read one after the other. */
@@ -285,6 +289,8 @@
   --k-chart-line: 2px;
   /* Of a bar that is neither the first nor in trouble. */
   --k-chart-dim: 0.16;
+  /* Of the lines behind the one that is read. */
+  --k-chart-behind: 0.35;
 }
 
 [data-kit="dark"] { color-scheme: dark; }

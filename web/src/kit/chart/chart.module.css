@@ -19,11 +19,13 @@
 .legend button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); }
 
+.past:has(+ button) { margin-right: var(--k-gap); }
 /* A line in the drawing is a line in its legend. */
 .past > i:not([data-hole]) { width: 16px; height: 0; border-top: 1px dashed var(--k-compare); background: none; }
 .legend i[data-level] { height: var(--k-chart-line); }
 
 .named { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.named > i + * { flex: 1; min-width: 0; }
 .named[data-off] { color: var(--k-muted); }
 .named[data-off] > i { background: none; box-shadow: inset 0 0 0 1px var(--tone); }
 
@@ -54,6 +56,7 @@
 
 .series { transition: opacity var(--k-release) var(--k-ease); }
 .series[data-dim] { opacity: var(--k-chart-dim); }
+.layer[data-lead] .series[data-dim] { opacity: var(--k-chart-behind); }
 .line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
 .solid { fill: var(--tone); }
 .wash { fill: var(--soft); }
@@ -88,6 +91,7 @@
 .tip b { margin-left: auto; padding-left: 20px; color: var(--k-text); font-weight: var(--k-weight-strong); }
 .tip p:first-child b { margin: 0; padding: 0; }
 .tip p:first-child span { margin-left: auto; padding-left: 20px; color: var(--k-muted); }
+.tip [data-lead] { color: var(--k-lit); }
 .tip .faint, .tip .faint b { color: var(--k-muted); }
 
 @media (forced-colors: active) {

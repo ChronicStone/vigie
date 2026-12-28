@@ -27,7 +27,6 @@ export function drawnOf(lines: readonly Line[], off: ReadonlySet<string>): Drawn
   let [next, before] = [0, 0];
   return lines.map((line) => ({ line, tone: line.trouble ? "bad" : line.old ? QUIET[before++ % QUIET.length]! : TONES[next++ % TONES.length]!, off: off.has(line.id) }));
 }
-export const inkOf = (tone: ChartSeries["tone"]) => (tone === "bad" ? "var(--k-bad)" : `var(--k-data-${tone})`);
 
 /** Lines of very different sizes, such as a page and a report: on one plain axis, the small ones would be flat. */
 export function needTens(means: Means, drawn: readonly Drawn[]): boolean {

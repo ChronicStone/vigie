@@ -17,6 +17,7 @@ function firstOf(metrics: readonly Metric[]): AskJson | undefined {
 }
 
 const NONE: readonly string[] = [];
+const WEEK = 7 * 86_400_000;
 /** The question of the address, its answer, and all that could be asked in its place. */
 export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearch, options: { refetchInterval?: false } = {}) {
   const { env, from, to } = useScope();
@@ -26,7 +27,8 @@ export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearc
   const { metrics: listed, more, isOlder, missing } = useMetrics(around, written ? [written.from] : NONE);
   const metrics = useMemo(() => (listed && met.length ? [...new Map([...listed, ...met].map((one) => [one.key, one])).values()] : listed), [listed, met]);
   const given = useMemo(() => written ?? (show === undefined && metrics ? firstOf(metrics) : undefined), [written, show, metrics]);
-  const answer = useScoped(exploreFn, { ...(given ? { ask: given } : { show: show ?? "", only, by }), against: vs, top }, { enabled: given !== undefined || show !== undefined, moves: ["ask", "show", "by", "only", "top", "against"], ...options });
+  const asks = { ...(given ? { ask: given } : { show: show ?? "", only, by }), against: vs, top };
+  const answer = useScoped(exploreFn, asks, { enabled: given !== undefined || show !== undefined, moves: ["ask", "show", "by", "only", "top", "against"], ...options });
   const old = answer.isPlaceholderData;
   // What was drawn for another question is not what a new one that fails has to say.
   const data = answer.error && old ? undefined : answer.data;
@@ -36,7 +38,21 @@ export function useAsked({ ask: written, show, only, by, vs, top }: ExploreSearc
   const gone = !ask && answer.error && show ? show.replace(/^[a-z]+:/, "") : undefined;
   const isKnown = gone !== undefined || ask !== undefined && metrics !== undefined && (choice !== null || !isOlder);
   const drawn = useMemo(() => data && metrics && saidOf(data, metrics), [data, metrics]);
-  return { around, metrics, more, meet: (metric: Metric) => setMet((now) => [...now, metric]), ask, choice, gone, isKnown, answer: { ...answer, ...missing, data: drawn }, data: drawn };
+  // Nothing in this period: what the same question drew over the week that ends with it.
+  const isEmpty = data?.lines.length === 0 && data.problem === null && !old && to - from < WEEK;
+  const lately = { ...asks, from: to - WEEK, to };
+  const week = useScoped(exploreFn, lately, { enabled: isEmpty, refetchInterval: false }).data;
+  const before = useMemo(() => {
+    const last = isEmpty && week && metrics ? lastOf(week) : undefined;
+    return last === undefined ? undefined : { ...saidOf(week!, metrics!), period: [to - WEEK, to] as const, last };
+  }, [isEmpty, week, metrics, to]);
+  return { around, metrics, more, meet: (metric: Metric) => setMet((now) => [...now, metric]), ask, choice, gone, isKnown, answer: { ...answer, ...missing, data: drawn }, data: drawn, before };
+}
+
+/** The last step that held something. */
+function lastOf({ lines, start, step }: Explored) {
+  const at = Math.max(-1, ...lines.map(({ values }) => values.findLastIndex(Boolean)));
+  return at < 0 ? undefined : { from: start + at * step, to: start + (at + 1) * step };
 }
 
 export type Said = Explored & { /** With what it is narrowed to and split by: what it is called once it is kept. */ name: string };

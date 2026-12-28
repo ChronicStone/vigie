@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import type { AskJson } from "../../../sdk/json/index.ts";
 import type { Tile } from "../../../server/boards/board.ts";
-import { changeMetricFn, dropMetricFn, madeMetricsFn } from "@web/fns/explore-page.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { changeMetricFn, dropMetricFn, type madeMetricsFn } from "@web/fns/explore-page.ts";
+import { errorText, useAct } from "@web/lib/api.ts";
 import { Figure, useDrawn } from "../question/drawn.tsx";
 import { times } from "@web/lib/say.ts";
-import { Block, Button, type Columns, columnsOf, Confirm, Dialog, Field, FormDialog, IconButton, Menu, MenuItem, Table, Tag } from "../kit/index.ts";
+import { Block, Button, type Columns, columnsOf, Confirm, Dialog, Field, FormDialog, IconButton, Menu, MenuItem, type Span, Table, Tag } from "../kit/index.ts";
 import css from "./explore.module.css";
 import type { Asking } from "./search.ts";
 import { refused } from "../shell/refused.ts";
@@ -18,14 +18,12 @@ const COLUMNS: Columns<Made> = [
   column.accessor("by", { header: "Owner", cell: ({ row: { original: { by, twin } } }) => (twin ? <Tag tone="quiet">In code</Tag> : <>{by}</>), meta: { width: "minmax(72px, 30%)", align: "end", phone: "minmax(72px, 30%)" } }),
 ];
 /** The metrics that people made here, and what the code says of the same ones since. */
-export function Metrics({ onAsk }: { onAsk: (next: Asking) => void }) {
-  const all = useFn(madeMetricsFn, undefined, { refetchInterval: false }).data ?? [];
+export function Metrics({ span, all, onAsk }: { span: Span; all: Made[]; onAsk: (next: Asking) => void }) {
   const [open, setOpen] = useState<{ what: "change" | "code" | "delete"; metric: Made } | null>(null);
-  if (!all.length) return null;
   const close = () => setOpen(null);
   const take = (id: string) => { const { measure } = JSON.parse(all.find((one) => one.id === id)!.ask) as AskJson; onAsk({ ask: { from: id, measure } }); };
   return (
-    <Block kind="chart" title="Metrics" meta={String(all.length)}>
+    <Block span={span} kind="chart" title="Metrics" meta={String(all.length)}>
       <Table label="Metrics" fit bare columns={COLUMNS} rows={all} rowId={({ id }) => id} onOpen={take} empty={null} actions={(metric) => (
         <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More on ${metric.label}`} />}>
           {metric.twin && <MenuItem onSelect={() => setOpen({ what: "code", metric })}>Use the one in code</MenuItem>}

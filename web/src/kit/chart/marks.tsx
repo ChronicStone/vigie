@@ -109,6 +109,8 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts" | "low
   shown: number | null;
   frame: Frame;
   peak: Peak | null;
+  /** The one being read stands over the others, with its highest step said on it. */
+  leads: boolean;
 }
 
 const crisp = (n: number) => Math.round(n) + 0.5;
@@ -135,12 +137,12 @@ export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean })
   );
 }
 
-/** The highest step, when it stands out from the others: white, and said. */
-export function peakOf(values: readonly (number | null)[], [first, last]: readonly [number, number]) {
+/** The highest step, when it stands out from the others: white, and said. `always`: of a line that is read, unless it is flat. */
+export function peakOf(values: readonly (number | null)[], [first, last]: readonly [number, number], always = false) {
   const seen = values.slice(first, last + 1).filter((value) => value !== null);
   const most = Math.max(...seen);
   const isAlone = seen.length > 2 && seen.indexOf(most) === seen.lastIndexOf(most) && most > (seen.reduce((sum, value) => sum + value, 0) / seen.length) * 1.25;
-  return isAlone ? { index: values.indexOf(most, first), value: most } : null;
+  return isAlone || (always && seen.some((value) => value < most)) ? { index: values.indexOf(most, first), value: most } : null;
 }
 
 /** That step, and what is said of it. */
@@ -156,7 +158,7 @@ function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { 
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low, leads }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
   const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
@@ -187,10 +189,11 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         {past && <path className={css.before} d={runs(Array.from({ length: Math.max(0, end - first + 1) }, (_, i) => beforeAt(first + i))).map((run) => stepped(run, wide)).join("")} />}
         <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
-        {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
+        {peak && !leads && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
         {low && <Blocks {...{ series, buckets, layout, shown }} range={[first, end]} />}
         {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
+      {peak && leads && <Summit peak={peak} layout={layout} />}
       {peak && said && ticks.length > 0 && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
       {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
@@ -206,6 +209,20 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
     </>
   );
 }
+
+/** The highest step of the line being read: a lit pixel on it, and its figure beside it. */
+function Summit({ peak: { value, from, to, when, much }, layout: { x, y, left, right, edge } }: { peak: Peak; layout: Layout }) {
+  const [middle, high] = [Math.round((Math.max(left, x(from)) + x(to)) / 2), Math.round(y(value))];
+  const isAfter = right - edge - x(to) > SUMMIT;
+  return (
+    <>
+      <rect className={css.peak} x={middle - 4} y={high - 4} width={8} height={8} />
+      <text className={css.name} data-summit="" x={isAfter ? Math.max(middle + 4, x(to)) + 12 : Math.min(middle - 4, x(from)) - 12} y={high + 5} textAnchor={isAfter ? "start" : "end"}><tspan className={css.strong}>{much}</tspan>{` ${when}`}</text>
+    </>
+  );
+}
+/** The room of "1.2 s 23 Dec 11:40". */
+const SUMMIT = 150;
 
 /** The corners of the first line, as shares of the plot: its lit pixel goes that way. */
 export function courseOf(values: readonly (number | null)[], buckets: Buckets, { x, y, left, right, base }: Layout, { width, height }: Size, [first, end]: readonly [number, number]): Course {

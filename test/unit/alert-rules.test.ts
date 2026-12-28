@@ -76,7 +76,7 @@ describe("an alert as the page writes it", () => {
   test("a question in a link may hold one condition alone, and what is no question is left out", () => {
     const from = { from: "all:requests", measure: "count" };
     expect(askInAddress.parse({ ...from, where: { route: "/cart" }, by: "route", dividedBy: { ...from, where: { route: "/" } } })).toEqual({ ...from, where: [{ route: "/cart" }], by: ["route"], dividedBy: { ...from, where: [{ route: "/" }] } } as never);
-    for (const none of [{ from: "all:requests" }, { ...from, where: "cart" }, { ...from, where: ["cart"] }, { ...from, minus: {} }, "all:requests", null]) expect(askInAddress.optional().catch(undefined).parse(none)).toBeUndefined();
+    for (const none of [{ from: "all:requests" }, { ...from, measure: "p95" }, { ...from, where: "cart" }, { ...from, where: ["cart"] }, { ...from, minus: {} }, "all:requests", null]) expect(askInAddress.optional().catch(undefined).parse(none)).toBeUndefined();
   });
   test("only narrowed, it keeps its limit; another thing starts again, and still tells the same people", () => {
     expect(asking(rule, { ...failing, only: [] }, failing)).toMatchObject({ above: 5, notify: ["#shop"], when: { ask: { from: "all:requests" } } });

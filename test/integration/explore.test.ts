@@ -108,7 +108,8 @@ describe.skipIf(!CH)("Explore", () => {
     const only = await as(() => explore({ ...hours, services: "shop-api", ask: whole }, by));
     expect([only.asked, only.ask.where]).toEqual([whole, [...whole.where!, { service: ["shop-api"] }]]);
     const jobs = await as(() => explore({ ...hours, ask: { from: "all:jobs", measure: "count", by: ["job"] } }, by));
-    expect([jobs.split?.label, jobs.per, jobs.lines.map(({ label }) => label).toSorted()]).toEqual(["Job", "minute", ["receipt.send", "stock.count"]]);
+    // Over steps of five minutes the busiest had less than one a minute.
+    expect([jobs.split?.label, jobs.per, jobs.lines.map(({ label }) => label).toSorted()]).toEqual(["Job", "hour", ["receipt.send", "stock.count"]]);
     expect(await as(() => explore({ ...hours, ask: { from: "metric:gone", measure: { avg: "value" } } }, by))).toMatchObject({ lines: [], nothing: "silent" });
     await expect(as(() => explore({ ...hours, ask: { from: "gone", measure: "count" } }, by))).rejects.toThrow("Nothing here is called gone.");
     // Two fields to split by are one line for each pair.
@@ -117,7 +118,8 @@ describe.skipIf(!CH)("Explore", () => {
 
   test("so many a minute, split by route, with what is in trouble now", async () => {
     const { lines, per, step } = await ask({ show: "requests", by: "route" });
-    expect({ per, step }).toEqual({ per: "minute", step: 60_000 });
+    // Lines that cross are followed up to 48 steps.
+    expect({ per, step }).toEqual({ per: "minute", step: 300_000 });
     expect(lines.map(({ label, now, trouble }) => ({ label, now, trouble }))).toEqual([{ label: "GET /cart", now: 4, trouble: false }, { label: "POST /checkout", now: 1, trouble: false }]);
     const failed = await ask({ show: "requests.failed", by: "route" });
     expect(failed.lines).toMatchObject([{ label: "POST /checkout", now: 1, change: "new", trouble: true }]);
