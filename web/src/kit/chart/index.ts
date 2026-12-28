@@ -1,4 +1,5 @@
 export { Chart, Past, type ChartProps, type ChartSeries } from "./chart.tsx";
+export { ChartAfter } from "./after.tsx";
 export { ChartGroup, useCursor, type ChartEvent } from "./group.tsx";
 export { Heat } from "./heat.tsx";
 export { Target } from "./target.tsx";
