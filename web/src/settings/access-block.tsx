@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Held } from "@server/access/grants.ts";
 import { changeReachFn } from "../fns/settings.ts";
-import { Button, Card, Hole, Menu, MenuCheck, MenuItem, MenuLine, CardPart, Select, usePlan, Value } from "../kit/index.ts";
+import { Block, Button, Hole, Menu, MenuCheck, MenuItem, MenuLine, RightCells, Select, Setting, usePlan } from "../kit/index.ts";
 import { Go } from "../lib/go.tsx";
 import { type Access as Accesses, pieceOf, type Project, readAccess, type RoleName, type Roles, rolesIn, whereOf, withRole, writeAccess } from "./access.ts";
 import { useDo } from "./again.tsx";
 import form from "./form.module.css";
 import { FormDialog } from "./form.tsx";
 import { ownOf } from "./people.ts";
-import { Chosen } from "./to-come.tsx";
+import { familiesOf, RIGHTS } from "./roles.ts";
 import { date } from "./words.ts";
 
 const [NONE, SEVERAL] = ["", "*"];
@@ -17,33 +17,44 @@ const NEXT = "next";
 /** With more projects than this, those where it is the same as everywhere else are one row. */
 const FEW = 8;
 
-type AccessProps = { to: { person: string } | { team: string }; held: readonly Held[]; data: { projects: readonly Project[]; roles: readonly RoleName[] }; /** A row after the role. */ children?: React.ReactNode };
+type AccessProps = { to: { person: string } | { team: string }; held: readonly Held[]; data: { projects: readonly Project[]; roles: readonly RoleName[] }; /** Beside its name: whose it is. */ meta?: ReactNode; /** What else went wrong on the page. */ wrong?: ReactNode; /** A row after the role. */ children?: ReactNode };
 /** Undefined `held`: it waits, with as many places as the last time. */
-export function AccessCard({ to, held, data, children }: Partial<AccessProps> & Pick<AccessProps, "to">) {
+export function AccessBlock({ to, held, data, meta, wrong, children }: Partial<AccessProps> & Pick<AccessProps, "to">) {
   const { places, more } = usePlan(PLACES, undefined, FIRST);
-  if (held && data) return <Access to={to} held={held} data={data}>{children}</Access>;
+  if (held && data) return <Access to={to} held={held} data={data} meta={meta} wrong={wrong}>{children}</Access>;
   return (
-    <CardPart title={titleOf(to)}>
-      <Card>
-        <Value name="Role" side={<Hole w={88} />}><Chosen w={64} /></Value>
-        {children}
-        {Array.from({ length: places }, (_, i) => <Value key={i} name={<Hole w={96 + ((i * 31) % 43)} />}><Chosen w={96} /></Value>)}
-        {more && <div className={form.more}><Hole w={128} /></div>}
-      </Card>
-    </CardPart>
+    <Block kind="lock" title={titleOf(to)} meta={meta} under={meta !== undefined}>
+      <Setting {...sizeOf(to)} name="Role"><Hole w={176} as="control" /></Setting>
+      {children}
+      {Array.from({ length: places }, (_, i) => <Setting {...sizeOf(to)} key={i} name={<Hole w={96 + ((i * 31) % 43)} />}><Hole w={176} as="control" /></Setting>)}
+      {more && <div className={form.more}><Hole w={128} /></div>}
+    </Block>
   );
 }
 const PLACES = "places of access";
 const FIRST = { places: 2, more: false };
 const titleOf = (to: AccessProps["to"]) => ("team" in to ? "Gives" : "Access");
+const sizeOf = (to: AccessProps["to"]) => ("team" in to ? { tall: true } : { snug: true });
+
+/** The widest of the roles they have, and what it lets them do. */
+export function RoleBlock({ held, roles }: { held: readonly Held[] | undefined; roles: readonly RoleName[] | undefined }) {
+  const role = roles?.find(({ id }) => id === held?.[0]?.role.id);
+  const permissions = role?.permissions ?? [];
+  return (
+    <Block kind="roles" called="Role" title={!held ? <Hole w={80} /> : (role?.name ?? "No role")} link={role && <Go to={`/settings/roles/${role.id}`} />} meta={held ? `${permissions.length} of ${RIGHTS.length}` : <Hole w={48} />}>
+      <RightCells families={familiesOf(permissions)} />
+    </Block>
+  );
+}
 
 /** Which role, and where. One row per project, the environments ticked in it. Each change is saved as it is made. */
-function Access({ to, held, data, children }: AccessProps) {
+function Access({ to, held, data, meta, wrong, children }: AccessProps) {
   const { projects, roles } = data;
   const isTeam = "team" in to;
   const own = ownOf(held, isTeam ? "team" : "person");
   const given = held.filter((one) => !own.includes(one));
   const save = useDo(changeReachFn);
+  const size = sizeOf(to);
   const [whole, setWhole] = useState(false);
   const [each, setEach] = useState<string | null>(null);
   // A role chosen before any place is: nothing is given until one is ticked.
@@ -80,39 +91,34 @@ function Access({ to, held, data, children }: AccessProps) {
   const main = used[0] ?? meant ?? (byId("viewer") ? "viewer" : roles[0]!.id);
 
   const expires = own.find((one) => one.expires)?.expires;
-  const total = new Set(roles.flatMap(({ permissions }) => permissions)).size;
-  const rights = byId(role) && `${byId(role)!.permissions.length} of ${total} rights`;
   const open = places.find(({ id }) => id === each);
   return (
-    <CardPart title={titleOf(to)}>
-      <Card>
-        <Value name="Role" side={byId(role) && <><Go className={form.link} to={`/settings/roles/${role}`}>{rights}</Go>{expires ? `, to ${date(expires)}` : ""}</>}>
-          <Select quiet label="Role" hideLabel disabled={save.working} options={[...(role === NONE || used.length || org ? [{ value: NONE, label: given.length ? "As the team" : "None" }] : []), ...(role === SEVERAL ? [{ value: SEVERAL, label: `${used.length} roles` }] : []), ...offered.map(({ id, name }) => ({ value: id, label: name }))]} value={role} onChange={choose} />
-        </Value>
-        {children}
-        {shown.map(({ id, name, environments, held: mine, theirs: through }) => {
-          const says = rolesHere(mine, role === SEVERAL, roles);
-          const reach = Object.keys(mine).length ? `${says}${whereOf(mine, environments)}` : Object.keys(through).length ? "As the team" : "No access";
-          return (
-            <Value key={id} name={name} side={throughOf(given, id, through, roles)}>
-              {org ? <span>Every environment</span> : (
-                <Menu align="end" trigger={<Button caret kind="quiet" disabled={save.working} aria-label={`${name}: ${reach}`}>{reach}</Button>}>
-                  {environments.map(({ key, label }) => <MenuCheck key={key} on={Boolean(mine[key])} onChange={(on) => change(id, on ? { ...mine, [key]: Object.values(mine)[0] ?? main } : without(mine, key))}>{label}</MenuCheck>)}
-                  <MenuLine />
-                  {environments.length > 1 && <MenuItem onSelect={() => change(id, Object.fromEntries(environments.map(({ key }) => [key, mine[key] ?? Object.values(mine)[0] ?? main])))}>Every environment</MenuItem>}
-                  {Object.keys(mine).length > 0 && <MenuItem onSelect={() => change(id, {})}>No access</MenuItem>}
-                  <MenuItem onSelect={() => setEach(id)}>One role each</MenuItem>
-                </Menu>
-              )}
-            </Value>
-          );
-        })}
-        {folded.length > 0 && <div className={form.more}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${projects.length} projects`}</Button></div>}
-      </Card>
-      {save.wrong && <p className={form.refused} role="alert">{save.wrong}</p>}
+    <Block kind="lock" title={titleOf(to)} meta={meta} under={meta !== undefined} footer={(wrong || save.wrong) && <p className={form.refused} role="alert">{wrong || save.wrong}</p>} ruled>
+      <Setting {...size} name="Role" side={expires && `To ${date(expires)}`}>
+        <Select label="Role" hideLabel disabled={save.working} options={[...(role === NONE || used.length || org ? [{ value: NONE, label: given.length ? "As the team" : "None" }] : []), ...(role === SEVERAL ? [{ value: SEVERAL, label: `${used.length} roles` }] : []), ...offered.map(({ id, name }) => ({ value: id, label: name }))]} value={role} onChange={choose} />
+      </Setting>
+      {children}
+      {shown.map(({ id, name, environments, held: mine, theirs: through }) => {
+        const says = rolesHere(mine, role === SEVERAL, roles);
+        const reach = Object.keys(mine).length ? `${says}${whereOf(mine, environments)}` : Object.keys(through).length ? "As the team" : "No access";
+        return (
+          <Setting {...size} key={id} name={name} side={throughOf(given, id, through, roles)}>
+            {org ? <span>Every environment</span> : (
+              <Menu align="end" trigger={<Button caret disabled={save.working} aria-label={`${name}: ${reach}`}>{reach}</Button>}>
+                {environments.map(({ key, label }) => <MenuCheck key={key} on={Boolean(mine[key])} onChange={(on) => change(id, on ? { ...mine, [key]: Object.values(mine)[0] ?? main } : without(mine, key))}>{label}</MenuCheck>)}
+                <MenuLine />
+                {environments.length > 1 && <MenuItem onSelect={() => change(id, Object.fromEntries(environments.map(({ key }) => [key, mine[key] ?? Object.values(mine)[0] ?? main])))}>Every environment</MenuItem>}
+                {Object.keys(mine).length > 0 && <MenuItem onSelect={() => change(id, {})}>No access</MenuItem>}
+                <MenuItem onSelect={() => setEach(id)}>One role each</MenuItem>
+              </Menu>
+            )}
+          </Setting>
+        );
+      })}
+      {folded.length > 0 && <div className={form.more}><Button kind="quiet" onClick={() => setWhole(true)}>{`Show all ${projects.length} projects`}</Button></div>}
       {open && <Each key={open.id} title={open.name} environments={open.environments} held={open.held} roles={offered.filter(({ level }) => level === "project")} working={save.working} onClose={() => setEach(null)} onSave={(next) => { change(open.id, next); setEach(null); }} />}
       {save.again}
-    </CardPart>
+    </Block>
   );
 }
 

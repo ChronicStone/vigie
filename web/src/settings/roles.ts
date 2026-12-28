@@ -17,3 +17,6 @@ export const heldBy = (role: Role) => (isForKeys(role) ? "Keys only" : role.peop
 
 /** The owners choose the owners, and only a machine sends telemetry: no role made here can. A role on projects cannot act on the whole organisation. */
 export const isOffered = (right: Pick<Right, "id" | "forMachines">, level: Role["level"]) => right.id !== "owners:manage" && !right.forMachines && (level !== "project" || isProjectPermission(right.id));
+
+/** What these rights are, family by family: a yes or a no for each there is. */
+export const familiesOf = (permissions: readonly string[]) => GROUPS.map((name) => ({ name, has: RIGHTS.filter((right) => groupOf(right) === name).map(({ id }) => permissions.includes(id)) }));
