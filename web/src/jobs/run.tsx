@@ -1,16 +1,16 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { RunFile } from "@server/api/run-file.ts";
 import { runFileFn } from "@web/fns/jobs.ts";
 import { useFn } from "@web/lib/api.ts";
-import { Go } from "@web/lib/go.tsx";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf, whoIs } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Code, Hole, IconButton, Ident, Jam, Measure, Pad, Stack, Tag, usePlan } from "../kit/index.ts";
+import { Answer, Block, type BlockProps, ButtonLink, Code, Hole, IconButton, Ident, Jam, Measure, Menu, MenuItem, Pad, Stack, Tag, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { useWithin } from "@web/lib/known.ts";
 import { Team } from "../shell/team.tsx";
-import { RunButton, useMay, type Verb } from "../shell/act.tsx";
+import { RunButton, RunWhy, useMay, type Verb } from "../shell/act.tsx";
 import { TriesLine } from "./tries.tsx";
 import { isOver } from "./words.ts";
 import css from "./run.module.css";
@@ -48,13 +48,28 @@ export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean
 const verbsOf = (run: RunFile): Verb[] => (run.state === "RUNNING" ? [] : run.state === "FAILED" ? ["ignore", "requeue"] : run.state === "HELD" ? ["cancel", "requeue"] : isOver(run) ? ["requeue"] : ["cancel", "run-now"]);
 const wordOf = (verb: Verb, { state }: RunFile) => (verb === "ignore" ? "Dismiss" : verb === "cancel" ? "Cancel" : verb === "run-now" ? "Run now" : state === "HELD" ? "Hand over" : state === "FAILED" ? "Retry" : "Run again");
 /** What the app can be asked to do about it, and a place for as many buttons as the last run had until that is known. The one that solves it is the last of a header, and the `first` of a block. */
-export function RunActs({ run, first = false, calm = false }: { run?: RunFile; first?: boolean; /** Another one on the page comes before it: none of its buttons is white. */ calm?: boolean }) {
+export function RunActs({ run, first = false }: { run?: RunFile; first?: boolean }) {
   const verbs = useMay(run ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
   const places = usePlan("acts on a run", verbs?.length, 1);
   if (!run || !verbs) return Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />);
-  const about = { id: run.id, about: nameOfRun(run), on: { job: run.kind, stands: run.state.toLowerCase() } };
-  const wrong = run.state === "HELD" || run.state === "FAILED";
-  return (first ? verbs.toReversed() : verbs).map((verb) => <RunButton key={verb} {...about} verb={verb} kind={wrong && !calm && verb === "requeue" ? "primary" : undefined} again={!wrong && verb === "requeue"}>{wordOf(verb, run)}</RunButton>);
+  return (first ? verbs.toReversed() : verbs).map((verb) => <RunButton key={verb} {...askOf(run, verb)} kind={standsStill(run) && verb === "requeue" ? "primary" : undefined}>{wordOf(verb, run)}</RunButton>);
+}
+const standsStill = ({ state }: RunFile) => state === "HELD" || state === "FAILED";
+const askOf = (run: RunFile, verb: Verb) => ({ id: run.id, about: nameOfRun(run), verb, on: { job: run.kind, stands: run.state.toLowerCase() }, again: !standsStill(run) && verb === "requeue" });
+
+/** The same in the header of a block that is about more than its run: the one that solves it, and the others in the menu of the block. Where the app allows none, the way to its page. */
+export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has no run. */ id: string | undefined; run?: RunFile; /** Something is wrong with it. */ acts: boolean; /** Another one on the page comes before it: its button is not white. */ calm?: boolean }): Pick<BlockProps, "actions" | "more"> {
+  const open = useOpen();
+  const [asked, setAsked] = useState<Verb>();
+  const verbs = useMay(run && acts ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
+  if (id === undefined) return {};
+  if (acts && !verbs) return { actions: <Hole w={84} as="control" /> };
+  const main = run && verbs?.at(-1);
+  if (!main) return { actions: <ButtonLink render={<Go {...toOf({ is: "run", id })} />}>Open run</ButtonLink> };
+  return {
+    actions: <><RunButton {...askOf(run, main)} kind={standsStill(run) && !calm && main === "requeue" ? "primary" : undefined}>{wordOf(main, run)}</RunButton>{asked && <RunWhy {...askOf(run, asked)} says={wordOf(asked, run)} onClose={() => setAsked(undefined)} />}</>,
+    more: <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${nameOfRun(run)}`} />}><MenuItem onSelect={() => open({ is: "run", id })}>Open run</MenuItem>{verbs.slice(0, -1).map((verb) => <MenuItem key={verb} onSelect={() => setAsked(verb)}>{wordOf(verb, run)}</MenuItem>)}</Menu>,
+  };
 }
 
 function Opening({ run }: { run: RunFile }) {
@@ -96,6 +111,7 @@ export function RunRail({ id, trace, onClose, nth }: { id?: string; /** Which ru
 function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onClose?: () => void; nth?: number }) {
   const plan = usePlan(nth === undefined ? "a run beside its list" : `a run of a customer, ${nth}`, run && planOf(run), FIRST);
   const page = run && <Go {...toOf({ is: "run", id: run.id, trace })} />;
+  const head = useRunHead({ id: run?.id ?? "", run, acts: true, calm: Boolean(nth) });
   return (
     <>
       <Block
@@ -104,8 +120,8 @@ function Rail({ run, trace, onClose, nth }: { run?: RunFile; trace?: string; onC
         title={!run ? <Hole w={120} /> : run.said ? run.about : <Ident>{nameOfRun(run)}</Ident>}
         tag={run && <><RunState run={run} /><Team job={run.kind} /></>}
         link={page}
-        actions={<Back onClose={onClose} />}
-        footer={<><RunActs run={run} first calm={Boolean(nth)} /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></>}
+        {...(nth !== undefined && head)}
+        {...(nth === undefined && { actions: <Back onClose={onClose} />, footer: <><RunActs run={run} first /><span className={css.end}>{page ? <ButtonLink render={page}>Open run</ButtonLink> : <Hole w={84} as="control" />}</span></> })}
       >
         {run ? <Opening run={run} /> : plan.opens === "figure" ? <Measure /> : plan.opens === "jam" ? <div className={css.top}><Jam /></div> : <TriesLine few={FEW} />}
       </Block>

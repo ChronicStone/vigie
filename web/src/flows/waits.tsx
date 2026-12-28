@@ -5,9 +5,9 @@ import { useBriefs } from "@web/lib/definitions.ts";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
-import { RunButton } from "../shell/act.tsx";
+import { RunButton, useMay } from "../shell/act.tsx";
 import { useTyped } from "../shell/typed.ts";
-import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, Hole, Ident, Jam, Line, Lines, Measure, Pairs, Read, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, Hole, IconButton, Ident, Jam, Line, Lines, Measure, Menu, MenuItem, Pairs, Read, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { subjectOf } from "./blocks.tsx";
 import css from "./flows.module.css";
@@ -85,13 +85,19 @@ export function StepAround({ step, place, now }: { step?: StepFile; place: Aroun
   const job = step && isJob(step);
   const [stuck, holder] = [step !== undefined && isStuck(step), step && holderOf(step)];
   const { blocker } = step ?? {};
+  const open = useOpen();
+  const mayHand = useMay(["requeue"], stuck && blocker!.run && job ? { job, stands: "held" } : undefined)?.length === 1;
+  const opens = [...(stuck && holder ? [{ says: blocker!.kind === "worker" ? "Open worker" : "Open provider", of: holder }] : []), ...(job ? [{ says: "Open queue", of: { is: "job", name: job } as const }] : [])];
+  // One in the header, and the others in its menu.
+  const [first, ...others] = mayHand ? [undefined, ...opens] : opens;
   return (
     <Block
       kind={step ? kindOf(step) : "queue"}
       tone={stuck ? "bad" : undefined}
       title={place.label || <Hole w={72} />}
       tag={stuck ? <Tag>{`Stuck ${say.since(blocker!.since, now)}`}</Tag> : !step && place.tag && <Hole w={104} as="tag" />}
-      footer={step ? (job || (stuck && holder)) && <>{stuck && blocker!.run && job && <RunButton id={blocker!.run} about={step.label} verb="requeue" on={{ job, stands: "held" }} kind="primary">Hand over</RunButton>}{stuck && holder && <ButtonLink render={<Go {...toOf(holder)} />}>{blocker!.kind === "worker" ? "Open worker" : "Open provider"}</ButtonLink>}{job && <ButtonLink render={<Go {...toOf({ is: "job", name: job })} />}>Open queue</ButtonLink>}</> : place.acts > 0 && Array.from({ length: place.acts }, (_, i) => <Hole key={i} w={96} as="control" />)}
+      actions={!step ? place.acts > 0 && <Hole w={96} as="control" /> : mayHand ? <RunButton id={blocker!.run!} about={step.label} verb="requeue" on={{ job: job as string, stands: "held" }} kind="primary">Hand over</RunButton> : first && <ButtonLink render={<Go {...toOf(first.of)} />}>{first.says}</ButtonLink>}
+      more={others.length > 0 && <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More for ${place.label}`} />}>{others.map(({ says, of }) => <MenuItem key={says} onSelect={() => open(of)}>{says}</MenuItem>)}</Menu>}
     >
       {place.jam ? <div className={css.top}>{stuck ? <Jam waiting={step!.waits.some(({ state }) => state === "held") ? step!.waiting - 1 : step!.waiting} kind={blocker!.kind} name={blocker!.name} why={blocker!.why} opens={whoIs(blocker!)} /> : <Jam />}</div> : null}
       <Measure value={step && say.count(step.waiting || step.failed)} label={step && !step.waiting && step.failed ? "failed here" : stuck ? "stuck" : "waiting"} aside={stuck && step!.oldest ? `oldest ${say.since(0, step!.oldest)}` : undefined} />

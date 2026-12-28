@@ -39,12 +39,13 @@ export function RunButton({ id, about, verb, on, again, kind, children }: { id: 
   return (
     <>
       <Button kind={kind} onClick={() => setOpen(true)}>{children}</Button>
-      {open && <Why id={id} about={about} says={children} verb={verb} again={again} onClose={() => setOpen(false)} />}
+      {open && <RunWhy id={id} about={about} says={children} verb={verb} again={again} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Why({ id, about, says, verb, again, onClose }: { id: string; about: string; says: string; verb: Verb; again?: boolean; onClose: () => void }) {
+/** Asks why, then asks the app. */
+export function RunWhy({ id, about, says, verb, again, onClose }: { id: string; about: string; says: string; verb: Verb; again?: boolean; onClose: () => void }) {
   const { env } = useScope();
   const act = useAct(taskActionFn, ONCE_TOLD);
   const [reason, setReason] = useState("");

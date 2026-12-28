@@ -6,7 +6,7 @@ import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
-import { linesOf, linesOfError, RunActs, RunError, useRun } from "../jobs/run.tsx";
+import { linesOf, linesOfError, RunError, useRun, useRunHead } from "../jobs/run.tsx";
 import { LogsBlock, StepsBlock } from "../jobs/tries.tsx";
 import { Block, ButtonLink, Code, type Figure, Hole, Ident, Jam, Name, Pairs, Tag, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
@@ -100,7 +100,7 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
     ...(last?.worker ? [["Worker", <Name key="worker" bare of={{ is: "worker", name: last.worker }} />] as const] : []),
   ];
   const plan = usePlan(name, step && isKnown ? { jam: blocker !== null, error: run && wrong ? linesOfError(run, narrow) : 0, facts: facts.map(([label]) => label), run: Boolean(step.run), acts: wrong && Boolean(step.run), ran: Boolean(run && last && run.steps[last.trace]), logs: Boolean(run?.logs.length) } : undefined, of.kind === "stuck" ? FIRST_STUCK : FIRST);
-  const runOf: Subject | undefined = step?.run ? { is: "run", id: step.run } : undefined;
+  const head = useRunHead({ id: step?.run || undefined, run, acts: plan.acts, calm });
   return (
     <>
       <Block
@@ -109,7 +109,7 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
         title={stuck?.name ?? step?.label ?? <Hole w={72} />}
         link={stuck?.link}
         meta={stuck?.meta}
-        footer={plan.run && <>{plan.acts && <RunActs run={run} first calm={calm} />}{runOf ? <ButtonLink render={<Go {...toOf(runOf)} />}>Open run</ButtonLink> : <Hole w={84} as="control" />}</>}
+        {...(step ? head : plan.run && { actions: <Hole w={84} as="control" /> })}
       >
         {plan.jam && <div className={css.top}>{blocker ? <Jam waiting={(road?.behind ?? 0) + (step?.state === "held" ? 0 : 1)} kind={blocker.kind} name={blocker.name} why={blocker.why} opens={whoIs(blocker)} /> : <Jam />}</div>}
         {isKnown ? <Pairs rows={facts} /> : <Pairs waiting={plan.facts} />}
