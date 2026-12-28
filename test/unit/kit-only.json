@@ -75,7 +75,6 @@
   "access/door.module.css": 1,
   "ask/panel.module.css": 2,
   "boards/builder.module.css": 3,
-  "settings/storage.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
@@ -89,8 +88,7 @@
   "ask/panel.module.css": 1
  },
  "format": {
-  "settings/hidden.tsx": 4,
-  "settings/left-out.tsx": 1,
+  "settings/hidden.tsx": 2,
   "settings/project-people.tsx": 1,
   "settings/words.ts": 3
  },

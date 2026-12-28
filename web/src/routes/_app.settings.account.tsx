@@ -34,7 +34,7 @@ function AccountPage() {
   const page = (you?: You) => (
     <Sheet>
       <Parts span={5}><Who you={you} plan={plan} />{plan.signedIn && <WayIn you={you} plan={plan} refetch={() => void asked.refetch()} />}</Parts>
-      <Parts span={7}>{plan.signedIn && <SignedIn sessions={you?.sessions} plan={plan} />}<Reaches channels={you?.reaches} plan={plan} />{plan.signedIn && <Agents agents={you?.agents} plan={plan} />}</Parts>
+      <Parts span={7}>{plan.signedIn && <><SignedIn sessions={you?.sessions} plan={plan} /><Agents agents={you?.agents} plan={plan} /></>}<Reaches channels={you?.reaches} plan={plan} /></Parts>
     </Sheet>
   );
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
