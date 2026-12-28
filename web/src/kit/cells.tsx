@@ -33,6 +33,8 @@ export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: u
   const [on, setOn] = useState<{ day: number; hour: number } | null>(null);
   useArrival(place, { waiting: waiting !== undefined });
   useLayoutEffect(() => {
+    // Before it is painted: the observer comes an image later.
+    setWidth(Math.round(plot.current!.clientWidth));
     const seen = new ResizeObserver(([entry]) => setWidth(Math.round(entry!.contentRect.width)));
     seen.observe(plot.current!);
     return () => seen.disconnect();

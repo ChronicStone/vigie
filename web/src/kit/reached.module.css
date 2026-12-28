@@ -74,7 +74,7 @@
 }
 
 @container (min-width: 820px) {
-  .reached[data-as="fan"] { grid-template-rows: repeat(var(--rest), auto); grid-template-columns: minmax(0, 1fr) minmax(0, 2.84fr); gap: 8px 64px; }
+  .reached[data-as="fan"] { grid-template-rows: repeat(var(--rest), auto); grid-template-columns: minmax(240px, 1fr) minmax(0, 2.84fr); gap: 8px 64px; }
   .reached[data-as="fan"] > li:first-child { grid-row: 1 / -1; }
   .reached[data-as="fan"] > li:not(:first-child) { grid-column: 2; }
   .reached[data-as="fan"] .half { display: block; }
@@ -91,7 +91,8 @@
   .reached[data-as="fan"] > li:first-child .days { box-sizing: content-box; }
   .reached[data-as="fan"] > li:first-child .stands { margin-top: 12px; padding-block: 12px 16px; border-top: 1px solid var(--k-line); }
 
-  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template: "thread name days figure stands" auto "thread name days half stands" auto / 14px minmax(0, 1fr) 126px 128px minmax(0, 1.4fr); align-content: center; column-gap: 12px 12px; min-height: 71px; padding-block: 12px; }
+  /* All are as high as one where somebody stands: nothing is pushed when somebody does. */
+  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template: "thread name days figure stands" auto "thread name days half stands" auto / 14px minmax(0, 1fr) 126px 128px minmax(0, 1.4fr); align-content: center; column-gap: 12px 12px; min-height: 73px; padding-block: 12px; }
   .reached[data-as="fan"] > li:not(:first-child) .thread { align-self: center; align-items: start; height: calc(var(--k-lead) * 2); padding-top: 4px; }
   .reached[data-as="fan"] > li:not(:first-child) .name { align-self: center; }
   .reached[data-as="fan"] > li:not(:first-child) .days { --apart: 4px; align-self: center; margin: 0; }
@@ -110,5 +111,10 @@
   .reached[data-as="fan"] > li[data-is]:not(:first-child)::after { --hue: var(--k-bad); }
   .reached[data-as="fan"][aria-busy] > li:not(:first-child)::after { --hue: var(--k-event); }
   .reached[data-as="fan"] > li[data-is="waits"]:not(:first-child)::after { background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--k-canvas), var(--k-canvas)) calc(100% - 1px) 1px / 5px 5px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
+}
+/* The name of its job has no room beside its own: it is under it, as in the others. */
+@container (min-width: 820px) and (max-width: 1099px) {
+  .reached[data-as="fan"] > li:first-child .step { grid-template-rows: 57px auto auto 1fr auto; }
+  .reached[data-as="fan"] > li:first-child .name { display: grid; align-content: center; justify-content: start; gap: 0; }
 }
 @media (forced-colors: active) { .days > i, .stands > [data-square] { forced-color-adjust: none; } }
