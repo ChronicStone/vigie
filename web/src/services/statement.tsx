@@ -42,7 +42,7 @@ export const statementColumns = (top: number, narrow = false, faults = false): C
   one.accessor("perMinute", { header: "Calls/min", cell: (cell) => rate(cell.getValue()), meta: { width: "92px", align: "end", phone: false } }),
   ...(narrow && faults ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "116px" } })] : []),
   one.accessor("each", { header: "Each", cell: (cell) => ran(cell.getValue()), meta: { width: "84px", align: "end", phone: faults ? false : "84px" } }),
-  one.accessor("share", { header: "Of the time", cell: (cell) => <Compared share={cell.getValue() / (top || 1)}>{share(cell.getValue())}</Compared>, meta: { width: "142px", phone: false, waits: "compared" } }),
+  one.accessor("share", { header: "Of the time", cell: (cell) => <Compared share={cell.getValue() / (top || 1)}>{share(cell.getValue())}</Compared>, meta: { width: "minmax(142px, 0.4fr)", phone: false, waits: "compared" } }),
 ];
 
 /** The figure that matters for this statement now. */

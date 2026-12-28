@@ -69,18 +69,19 @@ function culpritOf({ fault, issue, repeated }: RoutePage, short: boolean) {
   if (issue && fault?.kind !== "queries") {
     const code = issue.source ? sourceOf(issue.source, short) : null;
     const stack = issue.stack.split("\n").slice(0, short ? 4 : 8);
-    return { kind: "issue", title: issue.title, tag: undefined, open: <Open of={{ is: "issue", id: issue.fp }}>Open issue</Open>, lines: code ? code.lines.length : issue.stack ? stack.length : 0, drawn: code ? <Source {...code} /> : issue.stack && <Stack>{stack.join("\n")}</Stack> } as const;
+    return { kind: "issue", title: issue.title, tag: undefined, of: { is: "issue", id: issue.fp }, opens: "Open issue", lines: code ? code.lines.length : issue.stack ? stack.length : 0, drawn: code ? <Source {...code} /> : issue.stack && <Stack>{stack.join("\n")}</Stack> } as const;
   }
   if (!repeated) return null;
   const { place, source, statement } = repeated;
   const code = source && sourceOf(source, short);
   const sql = sqlLines(statement);
-  return { kind: "database", title: place ? place.name || <Ident>{`${place.path}:${place.line}`}</Ident> : "The query", tag: <Tag>{often(repeated.times)}</Tag>, open: <Open of={{ is: "query", hash: repeated.hash }}>Open query</Open>, lines: code ? code.lines.length : sql.split("\n").length, drawn: code ? <Source {...code} /> : <Code lang="sql">{sql}</Code> } as const;
+  return { kind: "database", title: place ? place.name || <Ident>{`${place.path}:${place.line}`}</Ident> : "The query", tag: <Tag>{often(repeated.times)}</Tag>, of: { is: "query", hash: repeated.hash }, opens: "Open query", lines: code ? code.lines.length : sql.split("\n").length, drawn: code ? <Source {...code} /> : <Code lang="sql">{sql}</Code> } as const;
 }
 export function Culprit({ route, story, short = false }: { route: RoutePage | undefined; story: Story; short?: boolean }): ReactNode {
   if (!route) return story.code && <Block kind={story.code.of} title={<Hole w={168} />}>{story.code.lines > 0 && <Code lang="ts" waiting={story.code.lines} />}</Block>;
   const said = culpritOf(route, short);
-  return said && <Block kind={said.kind} title={said.title} tag={said.tag} actions={said.open}>{said.drawn}</Block>;
+  // On its own page the button is in the header.
+  return said && <Block kind={said.kind} title={said.title} tag={said.tag} link={short ? undefined : <Go {...toOf(said.of)} />} actions={short && <Open of={said.of}>{said.opens}</Open>}>{said.drawn}</Block>;
 }
 
 type Written = { line: number; lines: { n: number; text: string }[] };
