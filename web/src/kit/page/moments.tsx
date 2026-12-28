@@ -60,7 +60,7 @@ const MOMENTS: Moment[] = [
   { id: "cells", kind: "person", title: "Here, by day and by hour", waits: <Pad><Cells waiting={7} /></Pad>, there: <Pad><Cells cells={PRESENT.slice(0, 7)} says="4 days of 7" /><br /><Cells cells={PRESENT} says="13 hours of 24, trouble in 2" /></Pad> },
   { id: "drawn", kind: "provider", title: "Bars across a row", waits: <Table fit bare pair="drawn" label="Providers" columns={PROVIDERS} rows={undefined} rowId={(one) => one.name} empty="" />, there: <Table fit bare pair="drawn" label="Providers" columns={PROVIDERS} rows={ASKS} rowId={(one) => one.name} selected="Parcelo" onSelect={() => {}} empty="No provider" /> },
   { id: "sides", kind: "release", title: "Before, since", waits: <Table fit bare label="Releases" columns={RELEASES} rows={undefined} rowId={(one) => one.id} empty="" />, there: <Table fit bare label="Releases" columns={RELEASES} rows={OUT} rowId={(one) => one.id} selected="4a8459e" onSelect={() => {}} empty="No release" /> },
-  { id: "hour-map", kind: "person", title: "Asks", waits: <HourMap waiting={7} />, there: <HourMap days={ASKED} /> },
+  { id: "hour-map", kind: "person", title: "Asks", waits: <HourMap waiting={ASKED.map(({ name }) => name)} />, there: <HourMap days={ASKED} /> },
   { id: "feed", kind: "clock", title: "What happened", waits: <Feed waiting={3} />, there: <Feed><FeedItem at="14:02" tone="bad">14 orders waiting</FeedItem><FeedItem at="13:21" tone="bad">worker-2 stopped</FeedItem><FeedItem at="13:20">Version 4.12.0</FeedItem></Feed> },
 ];
 const PLAYED = 900;

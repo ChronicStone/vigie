@@ -4,10 +4,11 @@ import { customerCallsFn, customerFileFn } from "@web/fns/customers.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { useState } from "react";
 import { asOf, Block, Button, ButtonLink, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, HourMap, Ident, type Kind, Parts, QuietBand, Ranks, Read, Sheet, Table, Tabs, Tag } from "../kit/index.ts";
 import css from "./customers.module.css";
-import { daysOf, WEEK } from "./day.tsx";
+import { daysOf } from "./day.tsx";
 import { OneThing } from "../shell/one-thing.tsx";
 import { agoOf, customerTo, troubleOf } from "./words.ts";
 
@@ -23,7 +24,8 @@ function figuresOf({ of, requests, calls, p95, people, seen, isHere, now }: Cust
 
 /** How much they ask, and at which hours of the last seven days. */
 export function Habits({ of: file }: { of?: CustomerFile }) {
-  if (!file) return <><Figures waiting label="This customer" figures={FIGURES} /><HourMap waiting={WEEK} /></>;
+  const { to } = useScope();
+  if (!file) return <><Figures waiting label="This customer" figures={FIGURES} /><HourMap waiting={daysOf([], to).map(({ name }) => name)} /></>;
   return <><Figures label="This customer" figures={figuresOf(file)} /><HourMap days={daysOf(file.hours, file.now)} /></>;
 }
 

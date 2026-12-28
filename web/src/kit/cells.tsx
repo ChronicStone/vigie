@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { count } from "../lib/say.ts";
-import { Hole, useArrival } from "./arrive.tsx";
+import { useArrival } from "./arrive.tsx";
 import { block } from "./blocks.ts";
 import css from "./cells.module.css";
 
@@ -25,8 +25,8 @@ const NONE = { n: 0, refused: 0, bad: 0 };
 const ORDER = [4, 0, 8, 2, 6, 1, 7, 3, 5];
 const NAMED = [0, 6, 12, 18];
 
-/** At which hours of which days, and how much: nine squares for each hour, the busiest one white when it is the only one, amber for what was refused, coral for what failed. `waiting`: how many days are to come. */
-export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: undefined } | { waiting: number; days?: undefined }) {
+/** At which hours of which days, and how much: nine squares for each hour, the busiest one white when it is the only one, amber for what was refused, coral for what failed. `waiting`: the days that are to come, by their names. */
+export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: undefined } | { waiting: readonly string[]; days?: undefined }) {
   const place = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(644);
@@ -37,7 +37,7 @@ export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: u
     seen.observe(plot.current!);
     return () => seen.disconnect();
   }, []);
-  const all: readonly DayOf[] = days ?? Array.from({ length: waiting }, () => ({ name: "", hours: [] }));
+  const all: readonly DayOf[] = days ?? waiting.map((name) => ({ name, hours: [] }));
   const counts = all.flatMap(({ hours }) => hours.map(({ n }) => n));
   const most = Math.max(0, ...counts);
   // Two that have as many are both only blue.
@@ -66,7 +66,7 @@ export function HourMap({ days, waiting }: { days: readonly DayOf[]; waiting?: u
   return (
     <div ref={place} data-piece="hour-map" className={css.map} aria-hidden={waiting !== undefined || undefined}>
       <p aria-hidden="true">{NAMED.map((hour) => <span key={hour} style={{ left: left(hour) }}>{clockOf(hour)}</span>)}</p>
-      <ol aria-hidden="true">{all.map(({ name }, i) => <li key={i}>{name || <Hole w={40} />}</li>)}</ol>
+      <ol aria-hidden="true">{all.map(({ name }, i) => <li key={i}>{name}</li>)}</ol>
       <div ref={plot} className={css.plot} role={days && "img"} aria-label={days && (busiest ? `Busiest ${busiest.at}: ${count(busiest.n)}` : "Nothing")} onPointerMove={days && point} onPointerLeave={() => setOn(null)}>
         <svg width={width} height={all.length * high - 4} data-comes="up" aria-hidden="true">{(Object.keys(paths) as (keyof typeof paths)[]).map((is) => paths[is] && <path key={is} data-is={is} d={paths[is]} />)}</svg>
         {read && <div className={css.tip} data-after={on.hour > 11 || undefined} style={{ left: left(on.hour), top: on.day * high }} aria-hidden="true"><b>{all[on.day]!.name}, {clockOf(on.hour)}</b>{read.n ? count(read.n) : "Nothing"}{read.refused > 0 && `, ${count(read.refused)} refused`}{read.bad > 0 && `, ${count(read.bad)} failed`}</div>}

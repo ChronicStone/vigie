@@ -5,7 +5,7 @@ import { Cells, type CellOf, type DayOf } from "../kit/index.ts";
 export type Period = readonly [from: number, to: number];
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
 /** The days that a customer's hours are drawn on, whatever the period. */
-export const WEEK = 7;
+const WEEK = 7;
 
 /** The day of the reader that is so many days before this moment: a day of 23 or 25 hours is one day. */
 const dayBefore = (time: number, days: number) => { const at = new Date(time); return new Date(at.getFullYear(), at.getMonth(), at.getDate() - days).getTime(); };
