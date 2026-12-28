@@ -8,6 +8,7 @@ import { tell, unreached } from "../sending.ts";
 import { audit } from "../state/audit.ts";
 import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
+import { subjectOf } from "./alerts.ts";
 import { HttpError, type Actor } from "./http.ts";
 import { projectHere, toChange, toCreate } from "./place.ts";
 import { mayUsePrivateAddress } from "../lib/checked-url.ts";
@@ -65,9 +66,10 @@ export function channelsPage(now = Date.now()) {
     /** Without it no address of an e-mail channel can work: it is set on the server, not here. */
     canMail: canSendMail(),
     alerts: readable().query<AlertDb, []>("SELECT id, name, rule, managed_in FROM alerts ORDER BY name").all().map(({ rule, managed_in, ...alert }) => {
-      const only = [(JSON.parse(rule) as AlertRule).notify ?? []].flat().filter((name) => names.includes(name));
+      const { when, notify } = JSON.parse(rule) as AlertRule;
+      const only = [notify ?? []].flat().filter((name) => names.includes(name));
       // One that names nobody who still exists tells everybody.
-      return { ...alert, inCode: managed_in === "code", tells: only.length ? only : names };
+      return { ...alert, kind: subjectOf(when).kind, inCode: managed_in === "code", tells: only.length ? only : names };
     }),
   };
 }

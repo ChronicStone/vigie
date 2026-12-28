@@ -16,7 +16,7 @@ export const KINDS: Record<ChannelKind, { label: string; address: string; like: 
   webhook: { label: "Webhook", address: "Address", like: "https://pager.example/vigie", mark: "provider" },
 };
 const CHOICES = (Object.keys(KINDS) as ChannelKind[]).map((value) => ({ value, label: KINDS[value].label }));
-export const markOf = ({ kind, refused, unreadable }: Pick<ChannelRow, "kind" | "refused" | "unreadable">) => <PixelIcon kind={kind ? KINDS[kind].mark : "file"} size={18} plain={!refused && !unreadable} bad={refused !== null || unreadable} />;
+export const markOf = ({ kind, refused, unreadable }: Pick<ChannelRow, "kind" | "refused" | "unreadable">) => <PixelIcon kind={kind ? KINDS[kind].mark : "file"} plain={!refused && !unreadable} bad={refused !== null || unreadable} />;
 export const kindOf = ({ kind }: Pick<ChannelRow, "kind">) => (kind ? KINDS[kind].label : "In code");
 
 const AGENT = "agent";

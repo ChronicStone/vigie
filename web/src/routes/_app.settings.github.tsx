@@ -35,7 +35,7 @@ const Waits = ({ plan: { repository, connected, says, last, code } }: { plan: Re
 );
 
 type Opened = "lost" | "connect" | "choose" | "repository" | "last" | "code";
-const icon = (kind: Kind, bad = false) => <PixelIcon kind={kind} size={18} plain={!bad} bad={bad} />;
+const icon = (kind: Kind, bad = false) => <PixelIcon kind={kind} plain={!bad} bad={bad} />;
 
 function Page({ data }: { data: Github }) {
   const { problem = "" } = useAddress(Route).at;

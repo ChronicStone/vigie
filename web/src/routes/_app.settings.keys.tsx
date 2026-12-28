@@ -19,7 +19,7 @@ function endOf(key: KeyRow) {
   if (key.expires === null) return "Never";
   return hasStopped(key) ? `Ended ${date(key.expires)}` : `${left(key.expires)} left`;
 }
-const MARK = <PixelIcon kind="key" size={18} plain />;
+const MARK = <PixelIcon kind="key" plain />;
 const COLUMNS: Column<Row>[] = [
   { head: "Key", width: "minmax(0, 1.3fr)", mid: "minmax(0, 1.2fr)", slim: "minmax(0, 1fr)", cell: ({ name }) => <span className={form.who}>{MARK}<b className={form.strong}>{name}</b></span>, waits: <span className={form.who}>{MARK}<Hole w={136} /></span> },
   { head: "Does", width: "minmax(0, 1fr)", slim: "under", cell: (key) => doesOf(key) },

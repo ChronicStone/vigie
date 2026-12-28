@@ -48,7 +48,7 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
       <ObjectHeader kind="people" as="text" name={team?.name} actions={<><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}>{team ? counted(team.people.length, "person", "people") : <Hole w={56} />}</ObjectHeader>
       <AccessCard to={{ team: id }} held={team?.access} data={data} />
       <Block kind="person" title="People" actions={<Button onClick={() => setOpened("people")}>Add people</Button>}>
-        {n ? <Rows label="People of this team" size="face" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : team ? <Empty>Nobody yet</Empty> : <EmptyToCome />}
+        {n ? <Rows label="People of this team" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : team ? <Empty>Nobody yet</Empty> : <EmptyToCome />}
         {member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>}
       </Block>
       {team && opened === "name" && <Rename team={team} onClose={close} />}

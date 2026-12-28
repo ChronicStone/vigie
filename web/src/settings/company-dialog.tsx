@@ -12,7 +12,7 @@ import { GoogleMark } from "./marks.tsx";
 import { ReachFields } from "./reach-fields.tsx";
 import { counted, date, inWords } from "./words.ts";
 
-export const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
+export const markOf = (provider: Provider, size = 14.4) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="people" size={size} plain />);
 
 /** The first question, because it decides all the others. */
 export function ChooseProvider({ onChoose, onClose }: { onChoose: (provider: Provider) => void; onClose: () => void }) {

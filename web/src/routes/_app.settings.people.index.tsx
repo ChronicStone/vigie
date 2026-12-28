@@ -94,7 +94,7 @@ function Page({ data }: { data: People | undefined }) {
           {role && <Button icon="close" onClick={() => step({ role: undefined })}>{data?.roles.find(({ id }) => id === role)?.name ?? "One role"}</Button>}
         </Bar>
         {!rows || rows.length ? (
-          <Rows label="People" size="face" columns={columns} rows={rows} rowId={({ person, invite }) => person?.id ?? invite!.id} asks={({ person }) => Boolean(person && isAsking(person))}
+          <Rows label="People" columns={columns} rows={rows} rowId={({ person, invite }) => person?.id ?? invite!.id} asks={({ person }) => Boolean(person && isAsking(person))}
             open={({ person, invite }) => (invite ? () => setOpened({ is: "invited", invite }) : isAsking(person) ? () => setOpened({ is: "answer", person }) : <Go to={`/settings/people/${person.id}`} />)} />
         ) : wanted || team || only || role ? <Empty action={<Button onClick={clear}>Show all</Button>}>{wanted ? `Nobody matches "${text.trim()}"` : "Nobody"}</Empty> : <Empty>Nobody has an account yet</Empty>}
         {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}

@@ -21,7 +21,7 @@ import { setTheme, useThemeChoice, type Choice } from "../shell/theme.ts";
 export const Route = createFileRoute("/_app/settings/account")({ component: AccountPage });
 
 type You = Awaited<ReturnType<typeof youPageFn>>;
-const icon = (kind: Kind) => <PixelIcon kind={kind} size={18} plain />;
+const icon = (kind: Kind) => <PixelIcon kind={kind} plain />;
 
 /** How this person comes in, and how much of each there is. */
 const planOf = ({ signedIn, hasPassword, twoFactor, companies, sessions, agents, reaches }: You) => ({ signedIn, hasPassword, codes: twoFactor, companies: companies.length, sessions: sessions.length, agents: agents.length, reaches: reaches.length });

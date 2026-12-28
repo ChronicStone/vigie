@@ -20,7 +20,7 @@ export function SharedCopies() {
   return (
     <Block kind="browser" title="Shared copies" meta={n ? (asked.data ? n : <Hole w={8} />) : undefined}>
       <Answer of={asked} waiting={<CardToCome n={n} side={120} state={72} />}>
-        {(rows) => (rows.length ? <Card>{rows.map((row) => <Opens key={row.id} mark={<PixelIcon kind={DRAWN[row.kind]} size={18} plain />} name={row.title} side={forWhom(row)} state={`${left(row.ends)} left`} onOpen={() => setOpened(row.id)} />)}</Card> : <Empty>No link opens a copy</Empty>)}
+        {(rows) => (rows.length ? <Card>{rows.map((row) => <Opens key={row.id} mark={<PixelIcon kind={DRAWN[row.kind]} plain />} name={row.title} side={forWhom(row)} state={`${left(row.ends)} left`} onOpen={() => setOpened(row.id)} />)}</Card> : <Empty>No link opens a copy</Empty>)}
       </Answer>
       {copy && <Copy copy={copy} onClose={() => setOpened(null)} />}
     </Block>

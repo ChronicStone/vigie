@@ -23,7 +23,7 @@ const search = z.object({
 });
 export const Route = createFileRoute("/_app/settings/agents")({ validateSearch: search, component: AgentsPage });
 
-const MARK = <PixelIcon kind="agent" size={18} plain />;
+const MARK = <PixelIcon kind="agent" plain />;
 export type Agents = Awaited<ReturnType<typeof agentsPageFn>>;
 
 function AgentsPage() {
@@ -77,7 +77,7 @@ function Waiting({ projects }: { projects: readonly Project[] }) {
     { head: "Left", width: "96px", slim: false, cell: ({ expires }) => `${left(expires)} left` },
     { head: "Answer", isBare: true, width: "76px", align: "end", cell: ({ id }) => <ButtonLink render={<Go to={`/approvals/${id}`} />}>Answer</ButtonLink>, waits: <Hole w="100%" as="control" /> },
   ];
-  return <Block kind="message" title="Waiting for an answer" meta={data ? n : <Hole w={8} />}><Rows label="Waiting for an answer" bare size="face" columns={columns} rows={data} rowId={({ id }) => id} asks={() => true} open={({ id }) => <Go to={`/approvals/${id}`} />} /></Block>;
+  return <Block kind="message" title="Waiting for an answer" meta={data ? n : <Hole w={8} />}><Rows label="Waiting for an answer" bare columns={columns} rows={data} rowId={({ id }) => id} asks={() => true} open={({ id }) => <Go to={`/approvals/${id}`} />} /></Block>;
 }
 
 const labelOf = (projects: readonly Project[], project: string, environment: string) => projects.find(({ id }) => id === project)?.environments.find(({ key }) => key === environment)?.label ?? environment;

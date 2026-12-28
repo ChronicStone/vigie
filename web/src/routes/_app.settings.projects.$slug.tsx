@@ -87,8 +87,8 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
         {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
       </Block>
       {mayGive && <PeopleHere key={slug} />}
-      {!project && plan.code && <Block kind="file" title="In code"><CardToCome n={1} mark={<PixelIcon kind="file" size={18} plain />} side={40} state={48} /></Block>}
-      {code && <Block kind="file" title="In code"><Card><Opens mark={<PixelIcon kind="file" size={18} plain={!code.failed.length} bad={code.failed.length > 0} />} name="Definitions" side={counted(code.files, "file")} state={code.failed.length ? `${code.failed.length} failed` : "All read"} tone={code.failed.length ? "bad" : "quiet"} onOpen={() => setOpened("code")} /></Card></Block>}
+      {!project && plan.code && <Block kind="file" title="In code"><CardToCome n={1} mark={<PixelIcon kind="file" plain />} side={40} state={48} /></Block>}
+      {code && <Block kind="file" title="In code"><Card><Opens mark={<PixelIcon kind="file" plain={!code.failed.length} bad={code.failed.length > 0} />} name="Definitions" side={counted(code.files, "file")} state={code.failed.length ? `${code.failed.length} failed` : "All read"} tone={code.failed.length ? "bad" : "quiet"} onOpen={() => setOpened("code")} /></Card></Block>}
       {project && opened === "rename" && <RenameProject project={project} onClose={close} />}
       {project && opened === "add" && <NewEnvironment project={project} onClose={close} />}
       {opened === "code" && code && <Definitions code={code} onClose={close} />}

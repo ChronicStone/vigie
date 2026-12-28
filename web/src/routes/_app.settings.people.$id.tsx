@@ -73,7 +73,7 @@ function TeamsOf({ person, data }: { person: PersonRow; data: People }) {
 }
 
 type Opened = { is: "password" | "second" } | { is: "session"; session: OwnSession } | { is: "agent"; agent: Agent };
-const icon = (kind: "key" | "lock" | "browser" | "agent") => <PixelIcon kind={kind} size={18} plain />;
+const icon = (kind: "key" | "lock" | "browser" | "agent") => <PixelIcon kind={kind} plain />;
 
 type One = Awaited<ReturnType<typeof onePersonFn>>;
 /** Each way to sign in, but the app of the second factor: it has its own row. */
