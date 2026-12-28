@@ -2,9 +2,10 @@
 .place { z-index: 30; outline: 0; }
 
 .list {
+  position: relative;
   min-width: max(var(--anchor-width), 180px);
   max-width: min(360px, var(--available-width));
-  max-height: min(420px, var(--available-height));
+  max-height: var(--available-height);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;

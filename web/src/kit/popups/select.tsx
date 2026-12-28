@@ -5,6 +5,7 @@ import { Read } from "../ident.tsx";
 import { useLayer } from "../kit.tsx";
 import { Labelled, type Labelling } from "../labelled.tsx";
 import css from "../list.module.css";
+import { EDGES, endsInARow } from "./room.ts";
 
 export type Option<Value extends string> = { value: Value; label: string; icon?: IconName; disabled?: boolean };
 
@@ -18,8 +19,8 @@ export function Select<Value extends string>({ options, value, onChange, disable
           <Base.Value>{(chosen: Value) => <Read>{options.find((option) => option.value === chosen)?.label ?? ""}</Read>}</Base.Value>
         </Base.Trigger>
         <Base.Portal container={layer}>
-          <Base.Positioner className={css.place} sideOffset={6} collisionPadding={8} alignItemWithTrigger={false}>
-            <Base.Popup className={css.list} data-keys-stay-here="">
+          <Base.Positioner className={css.place} sideOffset={6} collisionPadding={EDGES} alignItemWithTrigger={false}>
+            <Base.Popup ref={endsInARow} className={css.list} data-keys-stay-here="">
               <Base.List>
                 {options.map((option) => (
                   <Base.Item key={option.value} value={option.value} disabled={option.disabled} className={css.item}>
