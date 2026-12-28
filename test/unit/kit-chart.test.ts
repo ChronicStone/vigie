@@ -19,7 +19,9 @@ test("what is drawn begins after the numbers of the scale and runs to the edge o
 
 test("two marks of an axis never say the same", () => {
   const said = (highest: number, formatTick: (value: number) => string) => layOut({ size: { width: 400, height: 200, font: "14px sans-serif", edge: 20 }, frame: { view: [0, HOUR], from: [0, HOUR], to: [0, HOUR], done: 1 }, axes: true, names: false, room: 28, whole: false, events: [], formatTick, highest: [highest, highest] }).ticks.map(({ label }) => label);
-  expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0 s", null, null, null, "1 s"]);
+  expect(said(0.9, (value) => `${Math.round(value)} s`)).toEqual(["0", null, null, null, "1 s"]);
+  // Half of so little is said as nothing too: it is not written twice.
+  expect(said(0.7, (value) => `${Math.floor(value)} s`)).toEqual(["0", null, null, null, "0"]);
   expect(said(12, String)).toEqual(["0", null, "7.5", null, "15"]);
 });
 
