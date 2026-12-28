@@ -137,10 +137,18 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
       blocker: blockers.get(id) ?? null,
       stopped: still.get(id) ?? null,
       held: off.has(id) ? heldOf(off.get(id)!, here, open.get(id)?.behind ?? 0, said.get(id), scope.to) : null,
-      trend,
+      trend: { ...trend, waiting: withThose(trend.waiting, waits, clock) },
     };
   });
   return { start: clock.start, step: clock.step, now: scope.to, scope, runs, depths: open, life, queues, switches };
+}
+/** The gauge leaves out those that wait for their next try. A step has at least the runs that waited in it and still do. */
+function withThose(levels: readonly (number | null)[], waits: readonly OpenRun[], { start, step }: { start: number; step: number }) {
+  if (!waits.length) return [...levels];
+  const came = Array<number>(levels.length).fill(0);
+  for (const { since } of waits) { const at = Math.max(0, Math.floor((since - start) / step)); if (at < came.length) came[at]!++; }
+  let still = 0;
+  return levels.map((level, i) => { still += came[i]!; return level === null && !still ? null : Math.max(level ?? 0, still); });
 }
 /** The app counts them whole, also those from before Vigie was there. What came since it counted is known from the runs. */
 function heldOf(by: Switch, open: readonly OpenRun[], all: number, counted: KindNow | undefined, now: number): Held {
