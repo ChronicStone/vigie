@@ -92,7 +92,7 @@ function Rest({ plan, schedule, file, now = 0 }: { plan: Plan; schedule?: Schedu
       )}
       {plan.switched > 0 && (
         <Block kind="person" title="Switch">
-          {file ? <Feed>{file.switched.slice(0, MOST_CHANGES).map((change) => <FeedItem key={change.at} at={say.at(change.at, "short", now)} by={change.who || undefined} kind="clock">{`${change.on ? "Turned on" : "Turned off"}${change.who ? ` by ${change.who}` : ""}${change.reason ? `: ${change.reason}` : ""}`}</FeedItem>)}</Feed> : <Feed waiting={plan.switched} />}
+          {file ? <Feed>{file.switched.slice(0, MOST_CHANGES).map((change) => <FeedItem key={change.at} at={say.at(change.at, "short", now)} tone={change.who ? "act" : undefined} detail={change.who || undefined}>{`${change.on ? "Turned on" : "Turned off"}${change.reason ? `: ${change.reason}` : ""}`}</FeedItem>)}</Feed> : <Feed waiting={plan.switched} />}
         </Block>
       )}
       {plan.handler && (

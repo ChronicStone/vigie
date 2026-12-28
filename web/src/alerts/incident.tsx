@@ -259,7 +259,7 @@ export function Hit({ incident, plan: { of, ...named }, span }: { incident?: Inc
   return <Block {...said} meta={found && `${num(found.total)} over the limit`}><Table {...table} columns={SLOW} rows={found?.rows} onOpen={(id) => go(traceTo(id))} /></Block>;
 }
 
-const ICON: Record<Happened["what"], Kind> = { began: "alert", ended: "clock", told: "message", public: "message", work: "person", release: "release", cause: "worker" };
+const toneOf = ({ what, says }: Happened, isOpen: boolean) => (what === "work" || what === "public" ? "act" : what === "told" ? (says ? undefined : "warn") : isOpen && (what === "began" || what === "cause") ? "bad" : undefined);
 export function TimelineWait({ plan: { told, isLong }, of = PAGE, span }: { plan: IncidentPlan; of?: string; span?: Span }) {
   return <Block span={span} kind="clock" title="Timeline" actions={isLong && <Hole w={40} as="control" />} ruled footer={<div className={css.tried}><span><Hole w="100%" as="control" /></span><Hole w={48} as="control" /></div>}><Feed label={of} waiting={told} /></Block>;
 }
@@ -292,8 +292,8 @@ export function Timeline({ incident, acts, of = PAGE, span }: { incident: Incide
       footer={<div className={css.tried}><span><Field label="What did you try?" hideLabel placeholder={to === null ? "What did you try?" : "What was it?"} value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} onEnter={add} /></span><Button working={acts.working} onClick={add}>Add</Button></div>}
     >
       <Feed label={of}>
-        {to === null && value !== null && <FeedItem at="Now" kind="alert" bad>{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : limit ? `Still ${under ? "under" : "over"}${limit}` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
-        {(all ? happened : happened.slice(0, FEW)).map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.what === "work" || one.what === "public" ? one.who : undefined} kind={ICON[one.what]} bad={to === null && (one.what === "began" || one.what === "cause")}>{say(one)}</FeedItem>)}
+        {to === null && value !== null && <FeedItem at="Now" tone="bad">{affected?.kind === "runs" ? `${num(affected.total)} ${behind?.queue.noun || "runs"} waiting` : limit ? `Still ${under ? "under" : "over"}${limit}` : `${measure}, ${shown(value, unit)}`}</FeedItem>}
+        {(all ? happened : happened.slice(0, FEW)).map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} tone={toneOf(one, to === null)}>{say(one)}</FeedItem>)}
       </Feed>
     </Block>
   );

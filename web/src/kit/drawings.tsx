@@ -14,7 +14,6 @@ import { Hidden } from "./kit.tsx";
 import { asOf, statusInk } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
-import { Avatar } from "./tag.tsx";
 import { withUnit } from "./unit.tsx";
 
 const MOST = 24;
@@ -94,8 +93,8 @@ export function BeatLine({ beats: all, bad, wrong }: { beats: readonly (number |
 }
 
 /** The height of what happened said on one line, with its air. */
-const ONE_MOMENT = 38;
-/** What happened, the newest first, on one line of time. `waiting`: how many are to come. The next wait of this page keeps the heights of its lines; `label`: by this name, whatever their number. */
+const ONE_MOMENT = 50;
+/** What happened, the newest first, one square each on one line of time. `waiting`: how many are to come. The next wait of this page keeps the heights of its lines; `label`: by this name, whatever their number. */
 export function Feed({ children, waiting = 0, label }: { label?: string } & ({ children: ReactNode; waiting?: undefined } | { waiting: number; children?: undefined })) {
   const list = useRef<HTMLOListElement>(null);
   const known = (lines: number) => (label ? `feed ${label}` : `feed ${typeof location === "undefined" ? "" : location.pathname.split("/", 3).join("/")} ${lines}`);
@@ -106,12 +105,14 @@ export function Feed({ children, waiting = 0, label }: { label?: string } & ({ c
     if (lastTime(known(lines.length)) || tall.some((height) => height > ONE_MOMENT)) keepTime(known(lines.length), tall);
   });
   const last = waiting ? lastTime<number[]>(known(waiting)) : undefined;
-  return <ol ref={list} data-piece="feed" className={css.feed}>{Array.from({ length: waiting }, (_, i) => <li key={i} aria-hidden="true" style={last && { height: last[i] }}><time><Hole w={32} /></time><i /><p><Hole w={`${64 - ((i * 13) % 27)}%`} /></p></li>)}{children}</ol>;
+  return <ol ref={list} data-piece="feed" className={css.feed}>{Array.from({ length: waiting }, (_, i) => <li key={i} aria-hidden="true" style={last && { height: last[i] }}><p><Hole w={`${72 - ((i * 13) % 27)}%`} /></p><Hole w={40} /></li>)}{children}</ol>;
 }
 
-/** `by`: a person did it. Otherwise `kind` says what it is about. */
-export function FeedItem({ at, by, kind = "clock", bad, children }: { /** "14:02", "Now" */ at: string; by?: string; kind?: Kind; bad?: boolean; children: ReactNode }) {
-  return <li><time>{at}</time>{by ? <Avatar name={by} /> : <i><PixelIcon kind={kind} size={10.8} bad={bad} /></i>}<p>{by ? children : nameIn(children)}</p></li>;
+/** `tone`: bad is what is wrong now, warn what nobody was told, act what someone did about it. `detail`: after it, quiet: who, or by how much. */
+export function FeedItem({ at, tone, detail, children }: { /** "14:02", "24 Dec 14:02", "Now" */ at: string; tone?: "bad" | "warn" | "act"; detail?: string; children: ReactNode }) {
+  // The day is quiet beside its hour.
+  const [, day, hour] = /^(.*?),? ?(\d\d:\d\d|Now)?$/.exec(at)!;
+  return <li data-tone={tone}><p>{nameIn(children)}{detail && <small>{nameIn(detail)}</small>}</p><time>{day}{day && hour && " "}{hour && <b>{hour}</b>}</time></li>;
 }
 
 /** How high it was put, in steps that go up: 2 of 3. `quiet`: the steps alone, for the head of a column. */

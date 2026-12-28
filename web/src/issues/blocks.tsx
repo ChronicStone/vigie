@@ -121,7 +121,6 @@ export function Customers({ issue, plan }: Of) {
   );
 }
 
-const ICON = { release: "release", error: "issue", message: "message", person: "person", agent: "agent" } as const;
 const SHOWN = 7;
 export const momentsOf = ({ timeline }: IssuePage) => Math.min(SHOWN, timeline.length);
 /** What happened to it, and what people wrote about it. */
@@ -143,7 +142,7 @@ export function History({ issue, plan, acts }: Of & { acts: IssueActs }) {
 }
 export function Moments({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) {
   const cells = cellsOf(of.map(({ errors = 0 }) => errors));
-  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one, cells, hot)}</FeedItem>)}</Feed>;
+  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} tone={one.who ? "act" : one.kind === "error" && hot ? "bad" : undefined}>{momentOf(one, cells, hot)}</FeedItem>)}</Feed>;
 }
 function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], cells: (n: number) => number, hot: boolean): ReactNode {
   if (errors) return <span className={css.counted}><Read>{says}</Read><Squares of={Array<"bad" | "good">(cells(errors)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;

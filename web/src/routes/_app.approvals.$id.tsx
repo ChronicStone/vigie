@@ -99,7 +99,7 @@ function Request({ id, request }: { id: string; request?: Asked }) {
   const rail = (what || plan.looked > 0 || plan.also) && (
     <>
       {what && call}
-      {plan.looked > 0 && <Block kind="clock" title="It looked at">{!request ? <Feed waiting={plan.looked} /> : <Feed>{looked.map(({ at, says: it, asked: exactly, kind: of, to }) => <FeedItem key={`${at}${it}`} at={hour(at)} kind={LOOKS[of] ?? "find"}>{to ? <Go to={to} className={css.quietLink}>{it}</Go> : it}{exactly && <>{" "}<Ident>{exactly}</Ident></>}</FeedItem>)}</Feed>}</Block>}
+      {plan.looked > 0 && <Block kind="clock" title="It looked at">{!request ? <Feed waiting={plan.looked} /> : <Feed>{looked.map(({ at, says: it, asked: exactly, to }) => <FeedItem key={`${at}${it}`} at={hour(at)}>{to ? <Go to={to} className={css.quietLink}>{it}</Go> : it}{exactly && <>{" "}<Ident>{exactly}</Ident></>}</FeedItem>)}</Feed>}</Block>}
       {plan.also && <AlsoWaiting waiting={request && waiting} />}
     </>
   );
@@ -120,7 +120,6 @@ function Request({ id, request }: { id: string; request?: Asked }) {
   );
 }
 
-const LOOKS: Record<string, Kind> = { now: "home", provider: "provider", job: "queue", run: "run", runs: "run", logs: "logs", traces: "traces", issue: "issue", issues: "issue", alert: "alert", alerts: "alert", release: "release", releases: "release", service: "service", services: "service", compare: "chart", sql: "database" };
 const pretty = (text: string) => { try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; } };
 
 const job = columnsOf<AskedJob>();

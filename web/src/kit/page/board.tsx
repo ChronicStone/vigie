@@ -62,10 +62,10 @@ export function Board() {
         </Block>
         <Block span={4} kind="clock" title="Timeline">
           <Feed>
-            <FeedItem at="Now" kind="queue" bad>14 orders waiting</FeedItem>
-            <FeedItem at="14:26" by="Tom Vidal"><b>Tom</b> restarted worker-2, still silent</FeedItem>
-            <FeedItem at="14:10" kind="message">Told #shop-ops and Tom</FeedItem>
-            <FeedItem at="13:50" kind="release">Release 8d1e07</FeedItem>
+            <FeedItem at="Now" tone="bad">14 orders waiting</FeedItem>
+            <FeedItem at="14:26" tone="act" detail="Tom Vidal">Restarted worker-2, still silent</FeedItem>
+            <FeedItem at="14:10" tone="warn">Nobody to tell</FeedItem>
+            <FeedItem at="24 Dec 13:50">Release 8d1e07</FeedItem>
           </Feed>
         </Block>
         <Block span={8} kind="clock" title="Schedules" meta={SCHEDULES.length}><Table fit tall label="Schedules" columns={HOURS} rows={SCHEDULES} rowId={(row) => row.name} selected={late} onSelect={setLate} isBad={(row) => Boolean(row.missed)} empty="No schedule yet." /></Block>

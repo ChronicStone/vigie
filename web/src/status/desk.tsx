@@ -65,7 +65,7 @@ export function ToldAlready({ span, one, trouble, now, may }: { span?: Span; one
       ruled
       footer={may && <form className={css.more} onSubmit={(event) => { event.preventDefault(); add(); }}><span className={css.write}><Field label={`Say more about ${one.parts.join(", ") || one.title}`} hideLabel placeholder="Say more" value={text} maxLength={2000} onValueChange={(next: string) => setText(next)} /></span><Button type="submit" working={post.isPending}>Publish</Button></form>}
     >
-      <Feed>{one.updates.map(({ at, author, message }) => <FeedItem key={at} at={when(at, "short", now)} by={author ?? undefined} kind="message">{message}</FeedItem>)}</Feed>
+      <Feed>{one.updates.map(({ at, author, message }, i) => <FeedItem key={at} at={when(at, "short", now)} tone={i === 0 && trouble ? "bad" : undefined} detail={author ?? undefined}>{message}</FeedItem>)}</Feed>
     </Block>
   );
 }

@@ -41,7 +41,7 @@ const MOMENTS: Moment[] = [
   { id: "jam", kind: "queue", title: "What blocks it", waits: <Jam />, there: <Jam waiting={14} kind="worker" name="worker-2" why="silent" /> },
   { id: "beats", kind: "worker", title: "Workers", waits: <Beats waiting={2} {...PERIOD} now />, there: <Beats {...PERIOD} now rows={[{ name: "worker-1", beats: BEATS, note: "64 jobs/min" }, { name: "worker-2", beats: BEATS.map((beat, i) => (i > 30 ? null : beat)), note: "silent 41 min", bad: true }]} /> },
   { id: "took", kind: "run", title: "How long it took", waits: <RunBars waiting />, there: <RunBars format={ms} from="09:00" to="Now" runs={Array.from({ length: 24 }, (_, i) => ({ id: String(i), took: 200 + 300 * random(i, 5), bad: i === 19 }))} /> },
-  { id: "feed", kind: "clock", title: "What happened", waits: <Feed waiting={3} />, there: <Feed><FeedItem at="14:02" kind="queue" bad>14 orders waiting</FeedItem><FeedItem at="13:21" kind="worker" bad>worker-2 stopped</FeedItem><FeedItem at="13:20" kind="release">Version 4.12.0</FeedItem></Feed> },
+  { id: "feed", kind: "clock", title: "What happened", waits: <Feed waiting={3} />, there: <Feed><FeedItem at="14:02" tone="bad">14 orders waiting</FeedItem><FeedItem at="13:21" tone="bad">worker-2 stopped</FeedItem><FeedItem at="13:20">Version 4.12.0</FeedItem></Feed> },
 ];
 const PLAYED = 900;
 const NEVER = { data: undefined, error: null, isFetching: true, dataUpdatedAt: 0, refetch: () => {} };
