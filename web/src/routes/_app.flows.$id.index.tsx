@@ -69,7 +69,7 @@ function Flow({ id, asked, file }: { id: string; asked: Asked<unknown>; file?: F
   const steps = <Reached label="Steps" as={plan.fan ? "fan" : "lanes"} high={plan.fan ? undefined : 16} ends={seen?.ends} steps={seen?.steps} waiting={namesOf(plan.steps)} picked={at ?? ""} onPick={(next) => step({ at: next === at ? undefined : next })} />;
   return (
     <>
-      <PageName>{plan.title || id}</PageName>
+      <PageName>{plan.title || spoken(id)}</PageName>
       <ObjectHeader
         kind="steps"
         tone={seen?.tag ? "bad" : undefined}

@@ -15,8 +15,8 @@ export type Which = "stuck" | "waiting" | "finished";
 /** One of them. `group`: why it is stuck, or the step where it waits. */
 type One = { key: string; name: string; customer: string; group: string; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
 /** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. */
-type Told = { name: number; customer: boolean; trace: boolean };
-const FIRST: Told = { name: 12, customer: true, trace: true };
+type Told = { name: number; customer: boolean; took: boolean; trace: boolean };
+const FIRST: Told = { name: 12, customer: true, took: true, trace: true };
 const longest = (all: readonly string[], most: number) => Math.min(most, Math.ceil(Math.max(0, ...all.map((one) => one.length)) / 4) * 4);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** "TEMPLATE_MISSING" as people say it. */
@@ -24,11 +24,11 @@ const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? s
 
 const SINCE = { stuck: "Last try", waiting: "Since", finished: "Finished" };
 const row = columnsOf<One>();
-const columnsFor = (which: Which, one: string, { name, customer, trace }: Told, now: number): Columns<One> => [
+const columnsFor = (which: Which, one: string, { name, customer, took, trace }: Told, now: number): Columns<One> => [
   row.accessor("name", { header: one ? upper(one) : "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: `minmax(${name * 8 + 36}px, 0.8fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.2fr)", phone: "under", waits: "name" } })] : []),
   row.accessor("since", { header: SINCE[which], cell: (cell) => `${say.day(cell.getValue(), now)} ${say.clock(cell.getValue())}`, meta: { width: "minmax(130px, 0.8fr)", phone: "118px" } }),
-  ...(which === "stuck" ? [row.accessor((it) => it.took ?? -1, { id: "took", header: "Duration", cell: ({ row: { original: { took } } }) => (took === null ? "" : say.length(took)), meta: { width: "104px", align: "end", phone: false } })] : []),
+  ...(took ? [row.accessor((it) => it.took ?? -1, { id: "took", header: "Duration", cell: ({ row: { original: { took } } }) => (took === null ? "" : say.length(took)), meta: { width: "104px", align: "end", phone: false } })] : []),
   ...(which === "waiting" ? [row.accessor((it) => now - it.since, { id: "for", header: "For", cell: ({ row: { original: { late, since } } }) => (late ? <State tone="warn">{say.since(since, now)}</State> : say.since(since, now)), meta: { width: "124px", align: "end", phone: false } })] : []),
   ...(trace ? [row.accessor("trace", { header: "Trace", enableSorting: false, cell: ({ row: { original } }) => original.trace && <Ident>{original.trace.slice(0, 8)}</Ident>, meta: { width: "minmax(120px, 0.6fr)", align: "end", phone: false } })] : []),
 ];
@@ -72,7 +72,7 @@ export function WhoWaits({ flow, asked, over, file, done, at, which, onWhich, on
   const rows = !process ? undefined : shown === "finished"
     ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
     : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
-  const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
+  const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), took: rows.some(({ took }) => took !== null), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
   const shape = JSON.stringify(told);
   const columns = useMemo(() => columnsFor(shown, one, JSON.parse(shape) as Told, now), [shown, one, shape, now]);
   const heads: Record<string, GroupHead> = shown === "stuck"
