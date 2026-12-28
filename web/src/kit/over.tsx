@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useWayBack } from "./back.ts";
+import { Hole } from "./arrive.tsx";
 import { IconButton } from "./button.tsx";
-import { nameIn } from "./ident.tsx";
+import { nameIn, Read } from "./ident.tsx";
 import { usePopups } from "./later.ts";
-import { useSlim } from "./media.ts";
+import { useOverPage } from "./media.ts";
+import { statusInk } from "./names.ts";
 import css from "./over.module.css";
 import { Page } from "./page-head.ts";
 import { Block, type BlockProps } from "./sheet.tsx";
 
-/** What is read of a row, over its list. `title`: when it was, in mono. `main`: the one white button, at the foot under a thumb. The list keeps its width and is used as before. From the right, and from the bottom where the window has no room beside it. Inside, one column of `<Section>`. `of`: which row, or null for none. Another one takes its place, and nothing slides. */
-export function Over({ label, of, onClose, title, tag, main, actions, children }: { main?: ReactNode; label: string; of: string | null; onClose: () => void; children?: ReactNode } & Pick<BlockProps, "title" | "tag" | "actions">) {
-  const slim = useSlim();
+/** What is read of a row, over its list. `title`: when it was, in mono. `main`: the one white button. The list keeps its width and is used as before. From the right, and over the page where the window has no room beside it, its button at the foot under a thumb. Inside, one column: <Happened>, <BrokeAt>, <Section>. `of`: which row, or null for none. Another one takes its place, and nothing slides. */
+export function Over({ label, of, onClose, title, tag, tone, main, actions, children }: { main?: ReactNode; label: string; of: string | null; onClose: () => void; children?: ReactNode } & Pick<BlockProps, "title" | "tag" | "tone" | "actions">) {
+  const covers = useOverPage();
   const parts = usePopups();
   const isOpen = of !== null;
   // It comes in when a row is chosen, not with the page.
@@ -18,16 +20,16 @@ export function Over({ label, of, onClose, title, tag, main, actions, children }
   if (came.isOpen !== isOpen) setCame({ isOpen, slides: true });
   const inside = useRef<HTMLDivElement>(null);
   useEffect(() => { if (inside.current) inside.current.scrollTop = 0; }, [of]);
-  useWayBack(isOpen && !slim);
+  useWayBack(isOpen && !covers);
   // As its tabs, the time stays in the header when nothing answers, and so does Close.
-  const block = { list: true, title: label, tabs: <h2 className={css.when}>{title}</h2>, tag };
+  const block = { list: true, tone, title: label, tabs: <h2 className={css.when}>{title}</h2>, tag };
   const close = <IconButton kind="quiet" icon="close" label="Close" onClick={onClose} />;
-  if (slim) return parts && <parts.Drawer label={label} open={isOpen} onClose={onClose} closes><Page value={null}>{isOpen && <Block {...block} actions={<>{actions}{close}</>} footer={main} ruled><div ref={inside} className={css.inside}>{children}</div></Block>}</Page></parts.Drawer>;
+  if (covers) return parts && <parts.Drawer label={label} open={isOpen} onClose={onClose} closes><Page value={null}>{isOpen && <Block {...block} actions={<div className={css.steps}>{actions}{close}</div>} footer={main} ruled><div ref={inside} className={css.inside}>{children}</div></Block>}</Page></parts.Drawer>;
   if (!isOpen) return null;
   return (
     <div className={css.over} data-slides={came.slides || undefined}>
       <Page value={null}>
-        <Block {...block} actions={<>{main}{actions}{close}</>}>
+        <Block {...block} actions={<>{main}<div className={css.steps}>{actions}{close}</div></>}>
           <div ref={inside} className={css.inside}>{children}</div>
         </Block>
       </Page>
@@ -35,12 +37,29 @@ export function Over({ label, of, onClose, title, tag, main, actions, children }
   );
 }
 
-/** One part of what is read there: its name on a line of its own, then what it holds, to the edges. */
-export function Section({ title, sum, actions, children }: { title: string; /** What it comes to, at the end of its line: "485 ms". */ sum?: ReactNode; /** Quiet IconButtons, or one Button. */ actions?: ReactNode; children: ReactNode }) {
+/** One thing to know of what happened: "Took", "31 s", and beside it what it is read against, "usually 1.2 s". */
+export interface Fact { label: string; value: string; /** A route, a job: read as the name it is. */ as?: "status" | "name"; note?: string; /** Far from what it usually is. */ tone?: "warn"; /** The field it is the value of: a press keeps only what has it. */ field?: readonly [name: string, value: string] }
+/** What happened, in its own words, and up to four facts under it. */
+export function Happened({ says, facts, isError, isOn, onOnly }: { says: ReactNode; isError?: boolean; facts: readonly Fact[] | /** Their labels, while they come. */ { waiting: readonly string[] }; isOn: (name: string, value: string) => boolean; onOnly: (name: string, value: string) => void }) {
   return (
-    <section data-piece="section" className={css.section} aria-label={title}>
+    <div data-piece="happened" className={css.happened}>
+      <p data-error={isError || undefined}>{says}</p>
+      <dl>
+        {"waiting" in facts ? facts.waiting.map((label) => <div key={label}><dt>{label}</dt><dd><Hole w={72} /></dd></div>) : facts.map(({ label, value, as, note, tone, field }) => {
+          const read = <b data-tone={tone} data-as={as}>{as === "status" ? <span data-ink={statusInk(value)}>{value}</span> : as ? <Read>{value}</Read> : value}</b>;
+          return <div key={label} data-long={value.length > 16 || undefined}><dt>{label}</dt><dd title={value}>{field ? <button type="button" aria-pressed={isOn(...field)} onClick={() => onOnly(...field)}>{read}</button> : read}{note && <span>{note}</span>}</dd></div>;
+        })}
+      </dl>
+    </div>
+  );
+}
+
+/** One part of what is read there: its name, how many or how long, then what it holds, to the edges. */
+export function Section({ title, sum, fills, actions, children }: { title: string; /** What it comes to, beside its name: "18 steps". */ sum?: ReactNode; /** It has the height that is left, and scrolls alone under its header. */ fills?: boolean; /** A Field, quiet IconButtons, or one Button. */ actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section data-piece="section" className={css.section} data-fills={fills || undefined} aria-label={title}>
       <header><h3>{title}</h3>{sum && <span>{nameIn(sum)}</span>}{actions && <span className={css.actions}>{actions}</span>}</header>
-      {children}
+      {fills ? <div className={css.rest}>{children}</div> : children}
     </section>
   );
 }

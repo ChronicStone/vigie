@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { Bar, BeatLine, Block, Button, Chip, Code, columnsOf, Field, Fields, Figures, Hole, IconButton, Level, LogLine, Lines, Line, MenuItem, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Reached, type ReachedStep, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -18,12 +18,17 @@ type Log = { id: string; day: string; at: string; level: string; service: string
 const SAID = ["POST /v1/orders/:id/checkout answered 500 in 409 ms", "Paynest refused the charge of order_7862: card_declined", "Cart cart_19f2 was priced again: 3 lines, 148.20 EUR", "Slow query: select from warehouse_reservation_adjustments took 1.2 s, 44 times in this request", "Job order.confirm.email started, try 2 of 5"];
 const LOGS = Array.from({ length: 10_000 }, (_, i): Log => ({ id: `${i}`, day: i < 9 ? "28 Dec" : "27 Dec", at: `14:${String(59 - (Math.floor(i / 60) % 60)).padStart(2, "0")}:${String(59 - (i % 60)).padStart(2, "0")}`, level: i % 23 === 5 ? "error" : i % 7 === 3 ? "warn" : i % 5 === 2 ? "debug" : "info", service: ["api", "orders-worker", "storefront"][i % 3]!, says: SAID[(i * 7) % SAID.length]! }));
 /** The fields of an event, as many and as long as the worst has. */
-const EVENT: readonly (readonly [string, string])[] = [
-  ["accountId", "acc_8f21"], ["reason", "declined"],
-  ["order.total", "148.20"], ["order.warehouse.reservation.adjustments", LONG],
-  ["db.queries", "47"], ["db.repeatedStatement", 'SELECT "amount" FROM "price" WHERE "product_id" = $1 AND "list_id" = $2 ORDER BY "valid_from" DESC LIMIT 1'],
-  ["note", "It was tried again and refused. ".repeat(6).trim()], ["version", "9c41f2ab"], ["requestId", "req_f56bee3a34ab"],
+const EVENT: readonly FieldGroup[] = [
+  { name: "Order", of: [["order.total", "148.20"], ["order.units", "3118"], ["order.warehouse.reservation.adjustments", LONG], ["order.isGift", "true"], ["order.note", "It was tried again and refused. ".repeat(12).trim()]] },
+  { name: "Customer", of: [["user.id", "usr_8f21"]] },
+  { name: "Database", of: [["db.queries", "47"], ["db.repeatedStatement", 'SELECT "amount" FROM "price" WHERE "product_id" = $1 AND "list_id" = $2 ORDER BY "valid_from" DESC LIMIT 1']] },
+  { name: "App", of: [["version", "9c41f2ab"], ["host", "api-1"], ["requestId", "req_f56bee3a34ab"]] },
 ];
+const nothing = () => {};
+const DEEDS: FieldDeeds = { onOnly: nothing, onWithout: nothing, onCopy: nothing, pageOf: (name) => (name === "user.id" ? nothing : undefined), isOn: (name) => name === "order.isGift" };
+const SPENT: TimePart[] = [{ name: "Database", kind: "database", ms: 36_400, what: "3,204 queries, 3,118 the same" }, { name: "Compagnie des entrepôts frigorifiques", kind: "provider", ms: 30_900, what: "1 call, failed", bad: true }, { name: "Cache", kind: "cache", ms: 12, what: "2 calls" }, { name: "Own code", kind: "code", ms: 880 }];
+const FRAMES: Frame[] = [{ fn: "request", file: "node_modules/@acme/http/client.js", line: 88, own: false }, { fn: "ApplyPartialRefundAdjustmentToWarehouseReservationService.confirm", file: "packages/warehouse/src/reservations/adjustments/apply-partial-refund-adjustment.service.ts", line: 142, own: true }, { fn: "OrdersService.confirm", file: "src/orders/orders.service.ts", line: 42, own: true }];
+const BROKE = { from: 141, hit: 142, text: "    const line = order.lines.find((one) => one.id === adjustment.lineId);\n    if (!line.reservation) throw new ReservationGone(adjustment.lineId, order.id);\n    return line.reservation.release(adjustment.units);" };
 const log = columnsOf<Log>();
 const LINES: Columns<Log> = [
   log.accessor("at", { header: "At", cell: (cell) => <Read>{cell.getValue()}</Read>, meta: { width: "96px", phone: "96px", waits: "word" } }),
@@ -88,6 +93,8 @@ export function Lanes() {
   const [on, setOn] = useState<readonly string[]>(["error"]);
   const [only, setOnly] = useState<string>();
   const [page, setPage] = useState("overview");
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set(["App"]));
+  const [line, setLine] = useState<string>();
   const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
   const waiting = shown === "waits";
   const tick = (id: string) => setOn((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
@@ -100,7 +107,7 @@ export function Lanes() {
       <Block list title="Lines found"><Bar end={<><Segmented label="Shown" options={CASES} value={shown} onChange={setShown} /><Button>Alert me</Button></>}>
         <Field label="Find a line" hideLabel icon="search" shortcut="/" placeholder="Find a line" written={FOUND} value={FOUND.map(({ text }) => text).join("")} found="139 of 2,400" readOnly />
         <Select label="Service" hideLabel options={[{ value: "all", label: "Every service" }]} value="all" onChange={() => {}} />
-        <Chip onRemove={() => {}}>4.12.0</Chip><Chip onRemove={() => {}}>checkout</Chip>
+        <Chip onRemove={() => {}}>4.12.0</Chip><Chip of="route.pattern" onRemove={() => {}}>/v1/orders/:id/checkout</Chip>
       </Bar></Block>
       <Sheet>
         <Block span={6} kind="run" title="Tries" meta="3 of 5">{waiting ? <Timeline waiting label="Tries" /> : <Timeline label="Tries" steps={TRIES} whole={30 * M} format={say.length} hours={{ from: "14:02", to: "14:32", now: { at: 21 * M } }} picked={picked} onPick={setPicked} />}</Block>
@@ -114,7 +121,8 @@ export function Lanes() {
         <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block kind="service" title="POST /v1/orders/:id/checkout">{waiting ? <TimeLanes waiting label="One request" /> : <TimeLanes label="One request" of={WAITED} format={ms} many={(n) => `${n} calls`} open={() => ({ to: "/kit" })} about={<><small>Slowest</small>22:58:17<Read as="status">200</Read></>} />}</Block>
-        <Block span={6} kind="logs" title="Fields of a line"><Fields waiting={waiting} of={EVENT} leads={(name) => name === "accountId"} menu={() => <MenuItem onSelect={() => {}}>Copy</MenuItem>} tools={() => <IconButton kind="quiet" icon="copy" label="Copy" tabIndex={-1} onClick={() => {}} />} /></Block>
+        <Block span={6} kind="steps" title="Time of a trace"><TimeSplit waiting={waiting} parts={waiting ? undefined : SPENT} /></Block>
+        <Block span={6} title="Where it broke" kind="issue"><BrokeAt frames={waiting ? undefined : FRAMES} code={waiting ? undefined : BROKE} onCopy={() => {}} /></Block>
         <Block span={4} kind="steps" title="In a rail"><Reached as="rows" label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={WAITING.map(({ label }) => label)} /></Block>
         <Block span={7} kind="issue" title="Stack of the longest names"><Stack>{TALL}</Stack></Block>
         <Block span={5} kind="agent" title="For an agent"><Code lang="text">{NOTE}</Code></Block>
@@ -125,9 +133,12 @@ export function Lanes() {
           <Ticks title="Event" {...(waiting ? { waiting: true } : { rows: [{ id: "cart", name: "cart.paid", figure: "394" }, { id: "render", name: "ssr.render", figure: "12,004" }] })} />
         </Narrow>}>
         <Block list title="Log lines">
-          <Table label="Log lines" dense columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} dayOf={(one) => one.day} isBad={(one) => one.level === "error" || (one.level === "warn" && "warn")} empty="No line" />
+          <Table label="Log lines" dense columns={LINES} rows={waiting ? undefined : LOGS} rowId={(one) => one.id} selected={line} onOpen={setLine} dayOf={(one) => one.day} isBad={(one) => one.level === "error" || (one.level === "warn" && "warn")} empty="No line" />
         </Block>
       </Narrowed></div>
+      <Sheet>
+        <Block span={6} kind="logs" title="What a line holds">{waiting ? <FieldRowsToCome groups={EVENT.map(({ name, of }) => ({ name, of: of.map(([field]) => field) }))} /> : <FieldRows groups={EVENT} folded={shut} onFold={(name) => setShut(new Set(shut.has(name) ? [] : [name]))} {...DEEDS} />}</Block>
+      </Sheet>
     </>
   );
 }

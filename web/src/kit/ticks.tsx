@@ -16,9 +16,12 @@ export interface Tick {
   bad?: boolean;
 }
 
-/** A list, and the column that narrows it: `<Narrowed by={<Narrow label="Show only">…</Narrow>}>`. Under 1180 px there is the list alone. */
+/** A list, and the column that narrows it: `<Narrowed by={<Narrow label="Show only">…</Narrow>}>`. Under 1180 px there is the list alone. When the column leaves or comes back the list slides over to its new place, and its rows keep their height on the page. */
 export function Narrowed({ by, children }: { by: ReactNode; children: ReactNode }) {
-  return <div className={css.narrowed}>{by}<div>{children}</div></div>;
+  const has = Boolean(by);
+  const [came, setCame] = useState<{ has: boolean; slides?: "out" | "in" }>({ has });
+  if (came.has !== has) setCame({ has, slides: has ? "in" : "out" });
+  return <div className={css.narrowed}>{by}<div data-slides={came.slides}>{children}</div></div>;
 }
 
 const InColumn = createContext(false);

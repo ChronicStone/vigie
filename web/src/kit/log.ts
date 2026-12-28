@@ -37,7 +37,7 @@ export function readLog(text: string): Piece[] {
 
 /** The search as it is typed, its fields and their values in the colours of a log line, and `loud` words that mean something by themselves. Nothing is added or lost: the cursor sits on it. */
 export function readSearch(text: string, loud: readonly string[] = []): Piece[] {
-  return text.split(/((?:[^\s"]+|"[^"]*"?)+)/).flatMap((piece): Piece[] => {
+  return text.split(/((?:[^\s"]+|"(?:\\"|[^"])*"?)+)/).flatMap((piece): Piece[] => {
     const term = TERM.exec(piece);
     if (!term) return piece ? [loud.includes(piece) ? { text: piece, ink: "error" } : { text: piece }] : [];
     const [, field, sign, value] = term as unknown as [string, string, string, string];

@@ -18,6 +18,11 @@ const watchSlim = watch("(max-width: 900px)");
 /** No room for a rail beside the page: a <Split> is one column here, and what it shows of a row comes up from the bottom. */
 export const useSlim = () => useSyncExternalStore(watchSlim, () => matchMedia("(max-width: 900px)").matches, () => false);
 
+const COVERED = "(max-width: 1099px)";
+const watchCovered = watch(COVERED);
+/** What is read of a row covers the page: beside it, a list would have no room for its words. */
+export const useOverPage = () => useSyncExternalStore(watchCovered, () => matchMedia(COVERED).matches, () => false);
+
 const WIDE = "(min-width: 1240px)";
 const watchWide = watch(WIDE);
 /** Room for a full list beside its rail. */

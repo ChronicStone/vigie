@@ -202,6 +202,8 @@
   /* Space: 4 8 12 16 20 24. edge: from the side of a block to its words, the same on the whole page. between: from a block to the next, and to the side of the page. around: from a control to the three sides of its header. */
   --k-edge: 20px;
   --k-between: 12px;
+  /* What is read of a row, over its list. */
+  --k-drawer: 620px;
   --k-around: 8px;
   --k-cell: 12px;
   --k-gap: 8px;

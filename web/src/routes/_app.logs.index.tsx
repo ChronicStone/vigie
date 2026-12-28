@@ -9,7 +9,7 @@ import { logBlanksFn, logFacetsFn, logLinesFn, logPatternsFn, logVolumeFn } from
 import { useAddress } from "@web/lib/address.ts";
 import { errorText, lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
-import { asText, plainWords, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
+import { asText, exactly, hasTerm, narrowed as keptTo, plainWords, saidOf, split, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
 import { count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { EventList } from "../events/list.tsx";
@@ -76,6 +76,10 @@ function LinesPage() {
   const list = useRef<TableHandle>(null);
   const [folded, setFolded] = useState(() => lastTime<boolean>(FOLDED) ?? false);
   const [text, setText] = useTyped(q);
+  // A filter is a chip, and the field holds what is being typed: `status>=5` stays in it until it is left.
+  const [typing, setTyping] = useState<string | null>(null);
+  const typed = split(text);
+  const chips = typed.filters.filter((term) => typing === null || !hasTerm(typing, term));
 
   const asked = useMemo(() => ({ ...(q.trim() && { q }), ...(level && { level }), ...(pattern && { pattern }) }), [q, level, pattern]);
   // Under a list that was scrolled nothing moves. The drawer stands over one that goes on.
@@ -113,8 +117,13 @@ function LinesPage() {
   const told = usePlan("log columns", rows?.length ? toldBy(rows) : undefined, { service: 12, status: true, took: true });
   const narrow = useNarrow();
   // The drawer takes the end of the lines: the filters leave their room to the words while it is open.
-  const drawn = rows?.find(({ id }) => id === event);
-  const beside = !useWide() && drawn !== undefined;
+  const listed = rows?.find(({ id }) => id === event);
+  // It stays open when a filter takes it out of the list, or puts it further than the first ones.
+  const [last, setLast] = useState(listed);
+  if (listed && listed.id !== last?.id) setLast(listed);
+  const drawn = listed ?? (event !== undefined && last?.id === event ? last : undefined);
+  const wide = useWide();
+  const beside = !wide && drawn !== undefined;
   const columns = useMemo(() => lineColumns({ words, narrow, beside, told }), [words, narrow, beside, told]);
   const shapes = patterns.data?.rows;
   const usual = usualIn(shapes);
@@ -122,6 +131,9 @@ function LinesPage() {
   const heads = useMemo(() => patternColumns(usual, isNews), [usual, isNews]);
   const more = useCallback(() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const only = (name: string, value: string) => (name === "service" ? step({ svc: flip(on.service, value) }) : name === "level" ? step({ level: flip(on.level, value) }) : step({ q: toggled(q, name === "route.pattern" ? "route" : name, value) || undefined }));
+
+  // Other lines came around the one that is open: it is still where one looks.
+  useEffect(() => { if (!lines.isPlaceholderData) list.current?.here(); }, [asked, lines.isPlaceholderData]);
 
   // Escape closes the line first, then leaves the shape.
   useEffect(() => {
@@ -134,8 +146,10 @@ function LinesPage() {
     return () => window.removeEventListener("keydown", back);
   }, [pattern, set, step, event]);
 
-  const deeds = { words, onOnly: only, onWithout: (name: string, value: string) => step({ q: without(q, name === "route.pattern" ? "route" : name, value) }), onAround: ({ service, t }: { service: string; t: number }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined }) };
+  const deeds = { isOn: (name: string, value: string) => hasTerm(q, exactly(name, value)), onOnly: (name: string, value: string) => step({ q: keptTo(q, name, value) || undefined }), onWithout: (name: string, value: string) => step({ q: without(q, name, value) }), onAround: ({ service, t }: { service: string; t: number }) => step({ q: undefined, level: undefined, pattern: undefined, svc: service, from: t - 60_000, to: t + 60_000, live: undefined }) };
   const narrowed = Boolean(q || level || pattern);
+  // Its ticks say it where they can be seen.
+  const levels = folded || drawn || !wide ? on.level : [];
   const empty = narrowed ? <Unmatched text={q} onClear={() => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined })} /> : <Nothing one="line" part="event" kind="logs" />;
   const alertOn = (line: LogListRow) => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: line.route ? termOf("route", line.route) : line.taskKind ? termOf("task.kind", line.taskKind) : withWord("", lineOf(line)), ...(line.level !== "info" && { level: line.level }) }, window: "10m" } });
   const alert = () => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, ...(q && { search: q }), ...(level && { level }) }, window: "10m" } });
@@ -146,7 +160,8 @@ function LinesPage() {
           <Block list title="Lines" tabs={<Tabs label="Lines or patterns" value={view ?? "lines"} onChange={(next) => step({ view: next === "lines" ? undefined : "patterns", event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }]} />}
             actions={<>
               {waits > 0 && view !== "patterns" && <Button onClick={() => list.current?.top()}>{`${count(waits)} new`}</Button>}
-              <QueryField label="Filter lines" value={text} onChange={setText} onLeave={() => list.current?.focus()} />
+              <QueryField label="Filter lines" value={typing ?? typed.words} onChange={(next) => { setTyping(next); setText([...chips, next].join(" ")); }} onDone={() => setTyping(null)} onLeave={() => list.current?.focus()} />
+              {!drawn && <>
               <span className={css.more}><IconButton icon="filter" label={folded ? "Show the filters" : "Hide the filters"} onClick={() => { keepTime(FOLDED, !folded); setFolded(!folded); }} /></span>
               <span className={css.less}>
                 <Menu align="end" trigger={<IconButton icon="filter" label="Show only" />}>
@@ -156,8 +171,13 @@ function LinesPage() {
               </span>
               <KeptSearches scope="logs" kind="logs" read={searchOf} now={[q, ...on.level.map((one) => termOf("level", one))].filter(Boolean).join(" ")} onPick={(saved) => step({ q: saved || undefined, level: undefined, pattern: undefined })} />
               <Button onClick={alert}>Alert me</Button>
+              </>}
             </>}>
-            {pattern && <Bar><Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip></Bar>}
+            {(pattern || chips.length + levels.length > 0) && <Bar>
+              {pattern && <Chip onRemove={() => step({ pattern: undefined })}>{shapeSaid(pattern)}</Chip>}
+              {levels.map((one) => <Chip key={one} onRemove={() => only("level", one)}>{one}</Chip>)}
+              {chips.map((term) => <Chip key={term} of={saidOf(term).of} onRemove={() => step({ q: wordsOf(q).filter((word) => word !== term).join(" ") || undefined })}>{saidOf(term).value}</Chip>)}
+            </Bar>}
             {view === "patterns"
               ? <Table key="patterns" label="Patterns" of={patterns} columns={heads} rows={shapes} rowId={patternId} isBad={isError} onOpen={(id) => step({ pattern: shapes?.find((one) => patternId(one) === id)?.pattern, view: undefined })} empty={empty} />
               : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={rows} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}

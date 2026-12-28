@@ -158,7 +158,7 @@ export function useSameRoom(node: HTMLElement | null, what: string | undefined, 
   useLayoutEffect(() => {
     if (!node) return;
     const known = [...(what === undefined ? [] : [`${kin} ${markOf(what)}`]), kin].map(onPage);
-    const last = known.map((one) => lastTime(one)).find(Boolean);
+    const last = lastTime(known[0]!);
     if (last) node.style.setProperty("--last", `${last}px`);
     let soon: ReturnType<typeof setTimeout> | undefined;
     const seen = new ResizeObserver(() => {

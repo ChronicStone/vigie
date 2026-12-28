@@ -74,7 +74,7 @@ test("a copy is taken where the page is served in plain http too, where a browse
   await button.click();
   await other.waitForTimeout(300);
   expect(wrong).toEqual([]);
-  expect(await other.locator("html").getAttribute("data-copied")).toContain("(");
+  expect(await other.locator("html").getAttribute("data-copied")).toContain("select id");
   expect(await other.getByRole("button", { name: "Copied" }).count()).toBe(1);
   // Nothing is left on the page, and who presses with the keys is still where they were.
   expect(await other.locator("textarea[aria-hidden]").count()).toBe(0);
@@ -242,10 +242,11 @@ describe("lanes, ticks, picked rows and dense lines", () => {
     expect(row.y + row.height).toBeLessThanOrEqual(list.y + list.height + 1);
   });
 
+  // The fields of a line stand last, and scroll alone: a value has as many lines as it needs.
   test.each([1440, 768, 375])("at %i each piece waits at the place it will have", async (width) => {
     await open(width);
     await lanes.waitForTimeout(500);
-    const boxes = () => lanes.evaluate(() => [...document.querySelectorAll<HTMLElement>("main [data-piece]")].map((one) => { const { top, height } = one.getBoundingClientRect(); return `${one.dataset.piece} ${Math.round(top)} ${Math.round(height)}`; }));
+    const boxes = () => lanes.evaluate(() => [...document.querySelectorAll<HTMLElement>("main [data-piece]")].filter((one) => !one.closest("[aria-label='What a line holds']")).map((one) => { const { top, height } = one.getBoundingClientRect(); return `${one.dataset.piece} ${Math.round(top)} ${Math.round(height)}`; }));
     const there = await boxes();
     await lanes.getByRole("radio", { name: "Waiting" }).click();
     await lanes.waitForTimeout(300);

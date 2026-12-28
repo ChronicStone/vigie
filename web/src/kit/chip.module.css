@@ -1,5 +1,6 @@
 .chip { position: relative; display: inline-flex; align-items: center; gap: var(--k-in); min-width: 0; max-width: 320px; height: var(--k-control); padding: 0 8px; border: 0; border-radius: var(--k-radius-control); background: var(--k-selected); color: var(--k-lit); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); cursor: pointer; }
 .chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip small { color: var(--k-text-2); font-size: inherit; }
 .chip > svg { color: var(--k-muted); }
 @media (hover: hover) { .chip:hover > svg { color: var(--k-lit); } }
 .chip:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }

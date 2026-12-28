@@ -41,8 +41,8 @@ export type LogQuery = ScopeInput & { q?: string; filters?: Filter[]; /** One, o
 /** Where the fields are: the columns that hold some, and the map that holds the rest. */
 export type FilterOver = { columns: Record<string, string>; numeric: ReadonlySet<string>; map: string };
 const LOGS: FilterOver = { columns: HOT, numeric: NUMERIC, map: "LogAttributes" };
-/** Names come from any app: `prénom`, `x-request-id`, `$set`. They are given as parameters, and what no name has is refused all the same. */
-const NAME = /^[\p{L}\p{N}_.\-/@$:[\]]+$/u;
+/** Names come from any app: `prénom`, `x-request-id`, `$set`, `Total (net)`. They are given as parameters, and what no name has is refused all the same. */
+const NAME = /^[^\p{C}`;'"\\]{1,300}$/u;
 const named = (field: string) => (NAME.test(field) ? field : (() => { throw new HttpError(400, `Bad field name ${field}`); })());
 
 const hidesPeople = (what = nowReading()) => typeof what !== "string" && what.people !== "shown";

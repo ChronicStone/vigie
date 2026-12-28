@@ -3,15 +3,4 @@
 .less { display: none; }
 @media (max-width: 1180px) { .less { display: contents; } .more { display: none; } }
 
-/* The line itself, larger, and under it where it comes from. */
-.message { padding: 12px var(--k-edge); }
-.message p { margin: 0; }
-.message p:first-child { color: var(--k-lit); white-space: pre-wrap; overflow-wrap: anywhere; }
-.message p:first-child code { font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
-.message p:first-child[data-bad], .message p:first-child[data-bad] * { color: var(--k-bad-ink); }
-.from { display: flex; gap: 12px; padding-top: 4px; color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); }
-.from > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.from > .took { display: flex; flex: none; gap: 12px; margin-left: auto; color: var(--k-lit); }
-.stack { background: var(--k-well); }
-.stack pre { padding-block: 12px; font-size: var(--k-text-caption); }
-.sought { width: 176px; }
+.none { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); }

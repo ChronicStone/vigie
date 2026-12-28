@@ -19,6 +19,6 @@ export interface GroupHead {
 
 /** The head of a group, in a Table or over a Lines: all of it is pressed, and what is under it folds. */
 export function GroupBand({ name, count, tone, note, act, isOpen, onPress }: Omit<GroupHead, "isFolded"> & { name: string; isOpen: boolean; onPress: () => void }) {
-  const head = <button type="button" className={css.head} data-tone={tone} aria-expanded={isOpen} onClick={onPress}><b>{name}</b>{count !== undefined && <span>{count.toLocaleString("en-GB")}</span>}{note && <small>{note}</small>}<Icon name="chevron" size={12} /></button>;
+  const head = <button type="button" className={css.head} data-tone={tone} aria-expanded={isOpen} onClick={onPress}><b>{name}</b>{count !== undefined && <span>{count.toLocaleString("en-GB")}</span>}{note && <small>{note}</small>}<Icon name="arrowDown" size={9} /></button>;
   return act ? <div className={css.acts}>{head}<span>{act}</span></div> : head;
 }

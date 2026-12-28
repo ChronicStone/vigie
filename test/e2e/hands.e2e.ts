@@ -144,6 +144,44 @@ test("a line in the logs, found and opened", async () => {
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=columnheader]")))).toBe(false);
 });
 
+test("any value of a line is pressed: only the lines that have it stay, the line stays open, and Back undoes the last one", async () => {
+  await visit("/logs?q=kind:request");
+  const line = page.getByRole("region", { name: "This line" });
+  const lines = page.locator("main [aria-label=Lines] [role=row][id]");
+  const fieldOf = (name: string) => line.locator("[data-piece=field]", { has: page.locator(`[title="${name}"]`) });
+  const valueOf = async (name: string) => (await fieldOf(name).locator("[data-press]").innerText()).trim();
+  const asked = () => new URL(page.url()).searchParams.get("q") ?? "";
+  const chips = () => page.getByRole("region", { name: "Lines" }).getByRole("button", { name: /^Stop showing only/ }).count();
+  await lines.filter({ hasText: "user=" }).first().click();
+  const [user, account, when] = [await valueOf("user.id"), await valueOf("workspace.accountId"), await line.locator("time").innerText()];
+  const before = await chips();
+
+  await fieldOf("user.id").locator("[data-press]").click();
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("q")?.includes("user.id"));
+  await page.waitForFunction((id) => [...document.querySelectorAll("main [aria-label=Lines] [role=row][id]")].every((row) => row.textContent!.includes(id)), user);
+  expect(await lines.count()).toBeGreaterThan(0);
+  expect(await line.locator("time").innerText()).toBe(when);
+  expect(await chips()).toBe(before + 1);
+
+  // One that only the app knows, with the keys.
+  await fieldOf("workspace.accountId").locator("[data-press]").focus();
+  await type("Enter");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("q")?.includes("workspace.accountId"));
+  expect(asked()).toContain(account);
+  expect(await chips()).toBe(before + 2);
+  expect(await line.locator("time").innerText()).toBe(when);
+  expect(await fieldOf("workspace.accountId").locator("[data-press]").getAttribute("aria-pressed")).toBe("true");
+
+  await page.goBack();
+  await page.waitForFunction(() => !new URL(location.href).searchParams.get("q")?.includes("workspace.accountId"));
+  expect(asked()).toContain("user.id");
+  expect(await line.locator("time").innerText()).toBe(when);
+  // The same value again: it was its own filter.
+  await fieldOf("user.id").locator("[data-press]").click();
+  await page.waitForFunction(() => !new URL(location.href).searchParams.get("q")?.includes("user.id"));
+  expect(await line.locator("time").innerText()).toBe(when);
+});
+
 test("far down a list, the row that is reached is in sight", async () => {
   await visit("/traces");
   const list = page.locator("main [role=grid][data-press]");

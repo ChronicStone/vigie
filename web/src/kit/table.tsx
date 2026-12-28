@@ -28,6 +28,8 @@ type Layout = {
   spare?: boolean;
   /** Read after the others: its words are grey, until its row is the one you are on. */
   quiet?: boolean;
+  /** It says that its row opens something: the name in the ink of a link, and at the end a chevron. */
+  opens?: boolean;
   /** What will fill it, for the row that waits. Left out: a name first, a figure where it is aligned to the end, a word elsewhere. */
   waits?: "name" | "pair" | "drawn" | "call" | "word" | "bar" | "figure" | "compared" | "nothing";
 };
@@ -50,7 +52,7 @@ const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
 
-export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void }
+export interface TableHandle { focus: () => void; /** Back to the first row. */ top: () => void; /** From the row you are on, to one further down or up. */ step: (by: number) => void; /** To the row you are on, when it is out of sight. */ here: () => void }
 
 /** What a list is made of, in order: a row by its index, the name of a group, or the day of the rows that follow. */
 type Item = number | string | { is: "day"; says: string };
@@ -59,7 +61,7 @@ type Item = number | string | { is: "day"; says: string };
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, first = 7, tall = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, first = 7, tall = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks, fresh, onEnd, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -86,6 +88,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   first?: number;
   /** Rows of 44 px, when they hold a drawing. */
   tall?: boolean;
+  /** Rows of 30 px, for a long list under a drawing that has most of the page. */
+  low?: boolean;
   /** Its first cell says two things of each row, one under the other. `drawn`: a line of words over a drawing, `<OneLine>`. */
   pair?: boolean | "drawn";
   /** Rows of one line and 24 px, in mono, without rules between them: logs. A wrong one has a mark on its edge, and no ground. */
@@ -170,7 +174,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const at = model.findIndex((row) => row.id === selected);
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
-  const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : heights.row, () => 0) || 36;
+  const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : low ? heights.dense : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
@@ -206,6 +210,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const isLastFolded = typeof lines.at(-1) === "string";
   useEffect(() => { if (lines.length > 0 && !isLastFolded && last >= lines.length - 60) onEnd?.(); }, [last, lines.length, isLastFolded, onEnd]);
 
+  const isInView = (index: number) => { const { scrollTop = 0, clientHeight = 0 } = scroller.current ?? {}; const top = index * height; return top >= scrollTop && top + height + above <= scrollTop + clientHeight; };
   const order = () => model.map(({ original }) => original);
   const move = (to: number) => {
     const index = Math.max(0, Math.min(model.length - 1, to));
@@ -214,7 +219,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
     reach(row.id);
     virtual.scrollToIndex(lines.indexOf(index));
   };
-  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; }, step: (by) => move(at + by) }));
+  useImperativeHandle(ref, () => ({ focus: () => scroller.current?.focus({ preventScroll: true }), top: () => { if (scroller.current) scroller.current.scrollTop = 0; }, step: (by) => move(at + by), here: () => { if (line >= 0) virtual.scrollToIndex(line, { align: isInView(line) ? "auto" : "center" }); } }));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     if (picks?.press(event, at < 0 ? undefined : model[at]!.original, order)) return event.preventDefault();
@@ -257,7 +262,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const isPicking = picks !== undefined && picks.picked.size > 0;
   const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={isEmpty} style={tracks}>
           {heads.map((head, column) => {
@@ -393,7 +398,7 @@ function Drawn<T extends object>({ cell }: { cell: ReturnType<Row<Features, T>["
 type Placed = Layout & { under?: "under" | "over" };
 function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>; layouts: readonly Placed[]; box?: ReactNode }) {
   return row.getAllCells().map((cell, column) => (
-    <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align} data-quiet={layoutOf(cell.column).quiet}>
+    <div key={cell.id} role="gridcell" className={css.cell} data-under={layouts[column]?.under} data-align={layoutOf(cell.column).align} data-quiet={layoutOf(cell.column).quiet} data-opens={layoutOf(cell.column).opens}>
       {column === 0 && box}
       <Drawn cell={cell} />
     </div>

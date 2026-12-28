@@ -1,16 +1,47 @@
-/* A block over the list, where the blocks of the page end, with the room of the canvas around it. */
-.over { position: fixed; top: var(--k-bar); right: var(--k-between); bottom: var(--k-between); z-index: 8; display: flex; width: clamp(480px, 41.7vw, 640px); border-radius: var(--k-radius-block); background: var(--k-canvas); box-shadow: 0 0 0 4px var(--k-canvas); }
+/* A block over the list, where the blocks of the page end, with the room of the canvas around it. What is under it reads --k-over: how much of its end cannot be seen. */
+[data-kit]:has(.over) { --k-over: calc(var(--k-drawer) + var(--k-between)); }
+.over { --k-over: 0px; position: fixed; top: var(--k-bar); right: var(--k-between); bottom: var(--k-between); z-index: 8; display: flex; width: var(--k-drawer); border-radius: var(--k-radius-block); background: var(--k-canvas); box-shadow: 0 0 0 var(--k-between) var(--k-canvas); }
 .over[data-slides] { animation: over 200ms var(--k-ease); }
 @keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
-.over:focus-visible { outline: 2px solid var(--k-focus); }
 .over > section { flex: 1; }
-.inside { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.inside { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.steps { display: flex; margin-left: 12px; }
+.when + code * { font-weight: var(--k-weight-name); }
 .when { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
-.section > header { --k-control: 28px; font-size: var(--k-text-small); display: flex; align-items: center; gap: var(--k-pad); height: 39px; padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-line); }
-/* What was over it ends with it. */
-.section:not(:first-child, [data-piece="pairs"] + *) { border-top: 1px solid var(--k-line); }
-.section h3 { flex: 1; margin: 0; color: var(--k-lit); font-size: var(--k-text-small); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
-.section:last-child > [data-piece="fields"] { border-bottom: 1px solid var(--k-hair); }
-/* The last icon ends on the edge, where the values do. */
-.actions { display: flex; align-items: center; gap: var(--k-gap); margin-right: -8px; }
+
+.happened { display: flex; flex: none; flex-direction: column; gap: 12px; padding: 16px var(--k-edge); }
+.happened p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-strong); line-height: var(--k-row-line); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.happened p code { font-size: inherit; font-weight: inherit; line-height: inherit; }
+.happened p[data-error] { font-size: var(--k-text-object); font-weight: var(--k-weight-name); }
+.happened dl { display: flex; gap: 28px; margin: 2px 0 0; }
+.happened dl > div { display: flex; flex: none; flex-direction: column; gap: 2px; }
+.happened dl > [data-long] { flex: 0 1 auto; min-width: 64px; }
+.happened dt { color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); white-space: nowrap; }
+.happened dd { display: flex; gap: 8px; margin: 0; color: var(--k-text-2); font-size: var(--k-text-body); line-height: var(--k-lead); white-space: nowrap; }
+.happened dd > span { flex: none; }
+.happened b { display: block; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-overflow: ellipsis; }
+.happened b[data-as="name"] { font-weight: var(--k-weight-strong); }
+.happened b[data-tone="warn"], .happened b[data-tone="warn"] * { color: var(--k-warn-ink); }
+.happened button { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-underline-offset: 3px; cursor: pointer; }
+.happened button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
+.happened button[aria-pressed="true"] b { text-decoration: underline; text-decoration-color: var(--k-blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+@media (hover: hover) { .happened button:hover b { text-decoration-line: underline; text-underline-offset: 3px; } }
+
+.section { flex: none; border-top: 1px solid var(--k-line); }
+.section > header { --k-control: 28px; --k-text-field: var(--k-text-small); display: flex; align-items: center; gap: var(--k-beside); height: 44px; padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text-2); font-size: var(--k-text-small); }
+.section h3 { margin: 0; color: var(--k-lit); font-size: inherit; font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.actions { display: flex; align-items: center; gap: var(--k-gap); margin-left: auto; }
+.actions > :has(input) { width: 220px; }
+/* The header stays, and what it names goes under it. On a short window the whole goes, and it keeps enough to be read. */
+.section[data-fills] { display: flex; flex: 1 0 280px; flex-direction: column; min-height: 0; }
+.rest { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+/* Over the page there is one thing to scroll with a finger. */
+@media (max-width: 1099px) {
+  .section[data-fills] { flex: 1 0 auto; }
+  .rest { flex: none; overflow: visible; }
+  .section[data-fills] > header { position: sticky; top: 0; z-index: 2; background: var(--k-ground); }
+}
+@media (max-width: 600px) { .happened dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; } .happened dl > div { min-width: 0; } .happened dd { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .actions { flex: 1; justify-content: flex-end; } .actions > :has(input) { flex: 1; width: auto; min-width: 0; } }
+/* A phone brings a page closer when what is typed in is smaller. */
+@media (pointer: coarse), (max-width: 600px) { .section > header { --k-text-field: 16px; } }
 @media (prefers-reduced-motion: reduce) { .over[data-slides] { animation: none; } }

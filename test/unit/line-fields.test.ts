@@ -1,35 +1,68 @@
-import { expect, test } from "bun:test";
-import { fieldsOf, thrownOf, wherefrom } from "../../web/src/logs/fields.ts";
+import { describe, expect, test } from "bun:test";
+import { gathered, type TimePart } from "../../web/src/kit/time-split.tsx";
+import { countOf, foldedFirst, found, groupsOf, thrownOf } from "../../web/src/logs/fields.ts";
+import { factsOf, partsOf } from "../../web/src/logs/told.ts";
 
-const line = { body: "GET /v1/cart 200 in 69ms", status: 200, duration: 69, level: "info", service: "shop-api", route: "/v1/cart", taskKind: "" };
-const none = () => false;
-const names = (attrs: Record<string, string>, row = line, hasPage: (name: string) => boolean = none) => fieldsOf(row, attrs, {}, hasPage).map(([name]) => name);
+const line = { body: "GET /v1/cart 200 in 69ms", status: 200, duration: 69, kind: "request", service: "shop-api" };
+const groups = (attrs: Record<string, string>, row = line, also: Record<string, string> = {}) => groupsOf(row, attrs, also).map(({ name, of }) => [name, of.map(([field]) => field)]);
 
-test("a field that the line says already is not said again, and one that says something else is", () => {
-  expect(names({ method: "GET", "route.pattern": "/v1/cart", status: "200", durationMs: "69", service: "shop-api", level: "info" })).toEqual([]);
-  expect(names({ status: "201", method: "POST" })).toEqual(["status", "method"]);
-  expect(names({ "exception.message": "Refused", "exception.stacktrace": "at a", "error.message": "Another" }, { ...line, body: "Refused" })).toEqual(["error.message"]);
+describe("the fields of a line", () => {
+  test("the error first, then what the app says of its work, then who, the database, the request, the visitor and the machine", () => {
+    expect(groups({ "userAgent.os.name": "iOS", method: "GET", "db.queries": "4", "user.id": "u", "export.rows": "3", "export.kind": "csv", "error.name": "Refused", why: "No room" }, line, { version: "v7" })).toEqual([
+      ["Error", ["error.name", "why"]], ["Export", ["export.rows", "export.kind"]], ["Customer", ["user.id"]], ["Database", ["db.queries"]], ["Request", ["method"]], ["Visitor", ["userAgent.os.name"]], ["App", ["service", "version"]],
+    ]);
+  });
+  test("a word of its own stands alone with the others of its sort, and how it went with what it was", () => {
+    expect(groups({ coupon: "x", "cart.items": "2", reason: "gone", operation: "cart.show" })).toEqual([["Details", ["coupon", "cart.items"]], ["Request", ["reason", "operation"]], ["App", ["service"]]]);
+    expect(groups({ reason: "gone", "task.kind": "a.b", "taskOutcome.type": "RETRY" }, { ...line, kind: "task" })[0]).toEqual(["Job", ["reason", "task.kind", "taskOutcome.type"]]);
+  });
+  test("nothing is left out but the stack, that has a place of its own, and what Vigie adds", () => {
+    expect(groups({ "error.stack": "at a", "vigie.fingerprint": "f", "error.message": "Refused" })).toEqual([["Error", ["error.message"]], ["App", ["service"]]]);
+  });
+  test("many fields: what only says how it ran is folded, and never the first group", () => {
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`http.header.${i}`, "x"]));
+    expect(foldedFirst(groupsOf(line, many, {}))).toEqual(["App"]);
+    expect(foldedFirst(groupsOf(line, { ...many, "export.rows": "3", "export.kind": "csv" }, {}))).toEqual(["Request", "App"]);
+    expect(foldedFirst(groupsOf(line, { method: "GET" }, {}))).toEqual([]);
+  });
+  test("they are found by their name and by their value", () => {
+    const all = groupsOf(line, { "export.rows": "3118", "export.kind": "csv", "user.id": "usr_1" }, {});
+    expect(found(all, "USR").flatMap(({ of }) => of)).toEqual([["user.id", "usr_1"]]);
+    expect(countOf(found(all, "export"))).toBe(2);
+    expect(found(all, " ")).toBe(all);
+  });
+  test("an error is said by its message, and without one by its line", () => {
+    expect(thrownOf({ ...line, body: "job a.b will retry" }, { "error.message": "Too many" })).toBe("Too many");
+    expect(thrownOf({ ...line, body: "TypeError: gone", status: 0, duration: 0 }, {})).toBe("TypeError: gone");
+  });
 });
 
-test("who and what first, then why, then the rest, and last the machine and what is a record of its own", () => {
-  expect(names({ breadcrumbs: "[{}]", host: "api-1", note: "a", reason: "declined", requestId: "r", "user.id": "u", outcome: "failed", "task.key": "parcel:1" }, line, (name) => name === "task.key")).toEqual(["user.id", "task.key", "reason", "outcome", "note", "host", "requestId", "breadcrumbs"]);
+describe("what to know of a line", () => {
+  const event = { kind: "request", taskKind: "", status: 404, duration: 18, t: 1000, method: "GET", route: "/v1/cart", attrs: {} } as Parameters<typeof factsOf>[0];
+  const nothing = { usual: null, same: null, who: null };
+  const said = (...of: Parameters<typeof factsOf>) => factsOf(...of).map(({ label, value, note, tone }) => [label, value, note, tone].filter(Boolean).join(" | "));
+  test("only what is known, four at most", () => {
+    expect(said(event, nothing)).toEqual(["Status | 404 | Not found", "Took | 18 ms"]);
+    expect(said(event, { usual: 16, same: { as: "answer", n: 3, hours: 168 }, who: { field: "user.id", id: "u", name: "u" } })).toEqual(["Status | 404 | Not found", "Took | 18 ms | usually 16 ms", "Person | u", "Same answer | 3 | in 7 days"]);
+  });
+  test("a long time is amber only far above the usual one, and when it can be felt", () => {
+    expect(said({ ...event, duration: 41_200 }, { ...nothing, usual: 82 })[1]).toBe("Took | 41.2 s | usually 82 ms | warn");
+    expect(said({ ...event, duration: 9 }, { ...nothing, usual: 1 })[1]).toBe("Took | 9 ms | usually 1 ms");
+  });
+  test("a job says its try and when it comes back", () => {
+    const at = new Date(2026, 11, 28, 22, 46).toISOString();
+    expect(said({ ...event, kind: "task", taskKind: "receipts.email", status: 0, attrs: { "task.attempt": "4", "task.retryAt": at } }, { ...nothing, same: { as: "error", n: 17, since: new Date(2026, 11, 23).getTime() } })).toEqual(["Job | receipts.email", "Took | 18 ms", "Try | 4 | next 22:46", "Same error | 17 | since 23 Dec"]);
+  });
 });
 
-test("fields of one first word stand together, each by its whole name", () => {
-  expect(names({ "db.queries": "4", "cache.hits": "2", "db.rows": "9", other: "1" })).toEqual(["db.queries", "db.rows", "cache.hits", "other"]);
-});
-
-test("a line says the route or the job it comes from, when its words do not", () => {
-  expect(wherefrom(line)).toBe("");
-  expect(wherefrom({ ...line, body: "Stock is low", taskKind: "" })).toBe("/v1/cart");
-  expect(wherefrom({ ...line, body: "Refused", route: "", taskKind: "receipts.email" })).toBe("receipts.email");
-});
-
-test("what an error says goes over the words of its line, and is said once", () => {
-  const job = { ...line, body: "job receipts.email will retry in 292ms", status: 0, duration: 292, level: "error", route: "", taskKind: "receipts.email" };
-  expect(thrownOf(job, { "error.message": "Maximum sending rate exceeded" })).toEqual({ says: "Maximum sending rate exceeded", words: "receipts.email will retry" });
-  expect(names({ "error.message": "Maximum sending rate exceeded", "error.code": "Throttling" }, job)).toEqual(["error.code"]);
-  const thrown = { ...line, body: "TypeError: The price is missing", status: 0, duration: 0, level: "error" };
-  expect(thrownOf(thrown, { "error.message": "The price is missing" })).toEqual({ says: "The price is missing", words: "" });
-  expect(thrownOf(thrown, {})).toEqual({ says: "TypeError: The price is missing", words: "" });
+describe("where a time went", () => {
+  const part = (name: string, ms: number): TimePart => ({ name, kind: "provider", ms });
+  test("three lines at most, and the last one has all that is left", () => {
+    expect(gathered([part("a", 1), part("b", 9), part("c", 4)]).map(({ name }) => name)).toEqual(["b", "c", "a"]);
+    expect(gathered([part("a", 1), part("b", 9), part("c", 4), part("Own code", 3), part("e", 2)])).toEqual([part("b", 9), part("c", 4), { name: "The rest", kind: "code", ms: 6, what: "own code, e and 1 more" }]);
+  });
+  test("the statement asked again and again is counted, and what failed is said", () => {
+    const parts = partsOf({ id: "t", lasted: 40, steps: 9, calls: 8, own: 2, longest: null, repeated: { kind: "database", name: "", statement: "", times: 3118, ms: 1 }, kinds: [{ kind: "database", host: "", name: "", calls: 3204, bad: 0, ms: 30 }, { kind: "provider", host: "a.example", name: "Paynest", calls: 1, bad: 1, ms: 8 }] });
+    expect(parts.map(({ name, what, bad }) => [name, what, bad])).toEqual([["Database", "3,204 queries, 3,118 the same", false], ["Paynest", "1 call, failed", true], ["Own code", undefined, undefined]]);
+  });
 });
