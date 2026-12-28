@@ -25,7 +25,7 @@ const row = columnsOf<Row>();
 const columnsFor = (most: number, isWide: boolean): Columns<Row> => [
   row.accessor("at", { header: "Out", enableSorting: false, cell: ({ row: { original: { day, at } } }) => `${day} ${clock(at)}`.trim(), meta: { width: "125px", align: "end", quiet: true, waits: "word" } }),
   row.accessor("name", { header: "Release", enableSorting: false, cell: ({ row: { original } }) => <Called of={original} />, meta: { width: "minmax(151px, 1fr)", waits: "name" } }),
-  ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(100px, 0.6fr)", waits: "bar" } })]),
+  ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(72px, 0.6fr)", waits: "bar", spare: true } })]),
   row.accessor((one) => one.release?.p95.after ?? 0, { id: "p95", header: "p95", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "84px", align: "end" } }),
 ];
 /** What it broke while it still runs, or that it is the one that runs. */
