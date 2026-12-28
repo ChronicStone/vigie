@@ -114,7 +114,7 @@ function LinesPage() {
 
   const on = { level: listOf(level), service: listOf(scope.services), version: saidIn(q, "version"), route: saidIn(q, "route") };
   const words = useMemo(() => plainWords(q), [q]);
-  const told = usePlan("log columns", rows?.length ? toldBy(rows) : undefined, { service: 12, status: true, took: true });
+  const told = usePlan("log columns", rows?.length ? toldBy(rows) : undefined, { service: 12, shared: "", status: true, took: true });
   const narrow = useNarrow();
   // The drawer takes the end of the lines: the filters leave their room to the words while it is open.
   const listed = rows?.find(({ id }) => id === event);

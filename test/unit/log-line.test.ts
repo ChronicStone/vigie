@@ -14,6 +14,10 @@ test("a line leaves out what its columns say, and only when they say the same", 
 
 test("a column is there when one line has something to say in it", () => {
   const row = { service: "api", status: 0, duration: 0 } as Parameters<typeof toldBy>[0][number];
-  expect(toldBy([row, row])).toEqual({ service: 0, status: false, took: false });
-  expect(toldBy([row, { ...row, service: "worker", status: 404, duration: 2 }])).toEqual({ service: 6, status: true, took: true });
+  expect(toldBy([row, row])).toEqual({ service: 0, shared: "", status: false, took: false });
+  expect(toldBy([row, { ...row, service: "worker", status: 404, duration: 2 }])).toEqual({ service: 6, shared: "", status: true, took: true });
+  const named = (...names: string[]) => toldBy(names.map((service) => ({ ...row, service })));
+  expect(named("shop-api", "shop-worker", "shop-web")).toMatchObject({ service: 6, shared: "shop-" });
+  expect(named("eu-shop-api", "eu-shop-api-old")).toMatchObject({ service: 7, shared: "eu-shop-" });
+  expect(named("shop", "shop-api")).toMatchObject({ service: 8, shared: "" });
 });

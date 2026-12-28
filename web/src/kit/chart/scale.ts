@@ -24,6 +24,14 @@ export function cleanTop(highest: number, whole = false) {
   return top ?? 20 * power;
 }
 
+/** Two values to read under a top that is the highest itself: 10 and 20 under 25, 40 and 80 under 82. One when it is of ones and there is only one. */
+export function ticksUnder(top: number, whole = false) {
+  const most = top / 2;
+  const power = 10 ** Math.floor(Math.log10(most));
+  const step = [5, 4, 3, 2.5, 2, 1.5, 1].map((share) => Number((share * power).toPrecision(6))).find((value) => value <= most * (1 + 1e-9) && (!whole || Number.isInteger(value)));
+  return step ? [0, step, step * 2] : [0, top];
+}
+
 /** An axis where each line is ten times the one under it, or about three times when there are few: 10, 100, 1000. */
 export function tensOf(lowest: number, highest: number) {
   const least = Math.max(lowest, highest / 1e6, Number.MIN_VALUE);

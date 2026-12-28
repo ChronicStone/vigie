@@ -1,6 +1,8 @@
 .chart { display: flex; flex-direction: column; flex: 1; min-width: 0; margin: 0; padding: 12px var(--k-edge); }
 /* With a scale, its lines touch the edges of the block. Words keep their margin. */
 .chart[data-axes] { padding-inline: 0; }
+/* Its hours stand on the edge of the block. */
+.chart[data-low] { padding-bottom: 0; }
 .chart[data-axes] > .legend { padding-inline: var(--k-edge); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
@@ -39,6 +41,7 @@
 .layer .strong { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
 .layer .name { fill: var(--k-muted); paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
 .layer .name[data-limit] { fill: var(--k-lit); }
+.layer .few { fill: var(--tone); paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
 .layer .said { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
 .said tspan { fill: var(--k-muted); font-weight: var(--k-weight-plain); }
 /* A commit has no parts, and is code all the same. */
@@ -53,6 +56,7 @@
 .series[data-dim] { opacity: var(--k-chart-dim); }
 .line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
 .solid { fill: var(--tone); }
+.wash { fill: var(--soft); }
 .series [data-part] { opacity: 0.4; }
 .peak { fill: var(--k-lit); }
 .before { fill: none; stroke: var(--k-compare); stroke-width: 1.5px; stroke-dasharray: 4 3; }

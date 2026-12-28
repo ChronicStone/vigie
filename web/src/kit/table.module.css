@@ -46,10 +46,10 @@
 .table[data-dense] { --k-text-small: var(--k-text-caption); }
 .table[data-dense] :is(.row, .waiting) { height: var(--k-row-line); border-bottom: 0; }
 .table[data-dense] :is(.row, .waiting) > .cell { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
-/* Many of them may be wrong: a mark on the edge of each, and the words stay what is read. */
+/* GET and POST: what is asked for begins at one place. */
+.table[data-dense] .cell [data-ink^="http-"]:first-child { display: inline-block; min-width: 4ch; }
+/* Many of them may be wrong: the level says it, and the words stay what is read. */
 .table[data-dense] .row[data-bad]:not([aria-selected="true"], :hover) { background-color: transparent; }
-.table[data-dense] .row[data-bad] { box-shadow: inset 2px 0 var(--k-bad); }
-.table[data-dense] .row[data-bad="warn"] { box-shadow: inset 2px 0 var(--k-warn); }
 /* Where there is no room a row can have a second line, for what needs the whole width. */
 .table[data-two] :is(.row, .waiting) { height: var(--k-row-two); row-gap: 4px; }
 .table[data-two] :is(.row, .waiting) { grid-template-rows: var(--k-lead) var(--k-lead); align-content: center; }

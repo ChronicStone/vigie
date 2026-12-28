@@ -8,7 +8,7 @@ import { useNarrow } from "../kit/media.ts";
 
 const PARTS = [{ id: "warns", label: "Warn", tone: "warn" }, { id: "errors", label: "Error", tone: "bad" }] as const;
 const ALL = { id: "all", label: "All", tone: 1 } as const;
-const CHART = { title: "Lines over the period", kind: "count", height: 88 } as const;
+const CHART = { title: "Lines over the period", kind: "count", height: 104, low: true } as const;
 const MINUTE = 60_000;
 
 /** How many lines over time, and among them those to be seen and those that failed. A part pulled out of it becomes the period of the page. */

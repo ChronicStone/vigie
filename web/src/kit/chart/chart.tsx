@@ -68,6 +68,8 @@ export interface ChartProps {
   wrong?: readonly Span[];
   /** The least height of the plot. It grows with its container, and a legend that has no room in the header takes its lines from it: how many there are is known only with the answer. */
   height?: number;
+  /** count, in a few pixels: the highest touches the top with its words beside it, its parts are blocks on the ground, and dots stand only where there is more than usual. */
+  low?: boolean;
   /** false: a bare line under a figure. */
   axes?: boolean;
   /** Its figure is already above it: the header does not say it again. */
@@ -80,7 +82,7 @@ export interface ChartProps {
 }
 
 /** What is known of a chart before its answer: enough to stand at its size, with its hours, its lines and the names of its series. */
-export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "axes" | "quiet" | "names"> {
+export interface ChartToCome extends Pick<ChartProps, "title" | "kind" | "height" | "low" | "axes" | "quiet" | "names"> {
   waiting: true;
   before?: Pick<NonNullable<ChartProps["before"]>, "name">;
   series?: readonly Pick<ChartSeries, "id" | "label" | "tone">[];
@@ -101,7 +103,7 @@ export function Chart(props: ChartProps | ChartToCome) {
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
-  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, onOpen } = props;
+  const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, limit, wrong, tens = false, parts = false, every = 0, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
   const { clock, events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
@@ -158,14 +160,14 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // Where something else is read, a limit or what went wrong, the highest says nothing more.
   const most = series[0]?.tone === 1 && (kind === "count" || series.length === 1) && !shown && !limit && !wrong?.length ? peakOf(buckets.values[0]!, touching(buckets, frame.view)) : null;
   const peakAt = buckets.origin + (most?.index ?? 0) * length;
-  const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value) };
+  const peak = most && { ...most, from: peakAt, to: peakAt + length, when: moment(peakAt, length, frame.view, false), much: format(most.value), near: (from: number, to: number) => highest([buckets.values[0]!], touching(buckets, [from, to])) };
   // Orders cannot be cut, dollars can.
   const inOnes = buckets.values.every((values) => values.every((value) => value == null || Number.isInteger(value)));
   const lowest = tens ? Math.min(...buckets.values.flatMap((values) => values.filter((value) => value != null && value > 0) as number[])) : undefined;
   // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
   const rowed = `rows ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
   const taken = axes && !waiting && layout ? layout.left - layout.edge - 8 : 0;
   // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
   useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
@@ -360,7 +362,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     </div>
   );
   return (
-    <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + 24 }} data-axes={axes || undefined} aria-label={title}>
+    <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + (low ? 12 : 24) }} data-axes={axes || undefined} data-low={low || undefined} aria-label={title}>
       {/* Over the plot when the header has no room. One line needs no name: only its figure, and only in the header. */}
       {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
       <div className={css.held}>
@@ -370,7 +372,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">
-              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak }} />
+              <Marks {...{ id, kind, series, buckets: { ...buckets, values: buckets.values.map((values, i) => (isDrawn(i) ? values : [])) }, past, layout, shown, limit, wrong, frame, format, parts, peak, low }} />
             </svg></div>
             <svg className={css.layer} aria-hidden="true">
               <rect ref={column} className={css.column} />

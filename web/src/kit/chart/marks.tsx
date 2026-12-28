@@ -10,8 +10,9 @@ import { tickLabel } from "./format.ts";
 import { Ground } from "./ground.tsx";
 import { sayEvent, type ChartEvent } from "./group.tsx";
 import { placeLabels, type Placed } from "./labels.ts";
+import { Blocks, Few, Whole } from "./low.tsx";
 import { runs, stepped, under, type Point } from "./path.ts";
-import { cleanTop, tensOf, timeTicks } from "./scale.ts";
+import { cleanTop, tensOf, ticksUnder, timeTicks } from "./scale.ts";
 import { toneStyle } from "./tone.ts";
 
 export interface Size { width: number; height: number; font: string; /** From the line of the block to its words. */ edge: number }
@@ -29,7 +30,7 @@ const [WORDS_AT, NAME_ROW] = [14, 20];
 /** The least the numbers of the scale take: most charts then begin at one place, and share their hours one over the other. */
 export const NUMBER = 32;
 
-interface Input extends Pick<ChartProps, "max"> {
+interface Input extends Pick<ChartProps, "low" | "max"> {
   size: Size;
   frame: Frame;
   axes: boolean;
@@ -53,15 +54,15 @@ interface Input extends Pick<ChartProps, "max"> {
 }
 
 /** Where everything stands: the plot inside its axes, both scales, the ticks and the event names. */
-export function layOut({ size, frame, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
+export function layOut({ size, frame, low, axes, names, room, whole, events, max, formatTick, now, highest, lowest, peak, waits, rows }: Input) {
   const { width, height, font, edge } = size;
   const { view, to, done } = frame;
   const tens = lowest === undefined ? null : tensOf(lowest, highest[1]);
-  const [was, is] = highest.map((value) => tens?.top ?? max ?? cleanTop(value, whole));
+  const [was, is] = highest.map((value) => tens?.top ?? max ?? (low ? value || 2 : cleanTop(value, whole)));
   const top = was! + (is! - was!) * done;
   // Four lines to follow, three numbers to read.
   const lines = height < 170 ? 2 : 4;
-  const ticks = axes && tens ? tens.ticks.map((value) => ({ value, label: formatTick(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? formatTick((is! * i) / lines) : null })) : [];
+  const ticks = axes && low ? ticksUnder(is!, whole).map((value) => ({ value, label: value === 0 || highest[1] > 0 || room !== undefined ? formatTick(value) : null })) : axes && tens ? tens.ticks.map((value) => ({ value, label: formatTick(value) })) : axes ? Array.from({ length: lines + 1 }, (_, i) => ({ value: (is! * i) / lines, label: i % (lines / 2) === 0 ? formatTick((is! * i) / lines) : null })) : [];
   // Two marks never say the same: half of a second is no second one.
   const ends = [ticks[0]?.label, ticks.at(-1)?.label];
   ticks.forEach((tick, i) => { if (i > 0 && i < ticks.length - 1 && ends.includes(tick.label)) tick.label = null; });
@@ -71,11 +72,12 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
   const right = width;
   const base = Math.round(height) - (axes ? 26 : 2);
   const x = (at: number) => left + ((at - view[0]) / (view[1] - view[0])) * (right - left);
+  const timeAt = (px: number) => view[0] + ((px - left) / (right - left)) * (view[1] - view[0]);
   const marks = axes && names ? events.filter((event) => event.at >= view[0] && event.at <= view[1] && (names === "all" || event.tone === "bad")).toReversed() : [];
-  const said = peak ? saidAt(peak, { x, left, end: right - edge, font }) : null;
+  const said = peak ? saidAt(peak, { x, left, end: right - edge, font, free: low ? (from, to) => peak.near(timeAt(from), timeAt(to)) / top < 1 - NAME_ROW / base : undefined }) : null;
   const placed = placeLabels(marks.map((event) => ({ x: x(event.at), width: widthOf(sayEvent(event), font) * 1.08 })), left, right - 8, { said: said ? [said] : [], first: waits ? "before" : "after" });
   const named = rows ?? Math.max(0, ...placed.map((place) => place?.row ?? 0));
-  const plotTop = axes ? 24 + named * NAME_ROW : 4;
+  const plotTop = low ? (said && !said.isBeside ? NAME_ROW : 1) : axes ? 24 + named * NAME_ROW : 4;
   const y = (value: number) => base - (tens ? Math.log(Math.max(value, tens.low) / tens.low) / Math.log(tens.top / tens.low) : value / top) * (base - plotTop);
 
   const last = now !== undefined && to[1] >= now - 1000 ? "Now" : null;
@@ -85,7 +87,7 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
   return {
     said, named, left, right, edge, base, plotTop, top, x, y, ticks, last,
     valueAt: (py: number) => { const share = (base - py) / (base - plotTop); return tens ? tens.low * (tens.top / tens.low) ** share : share * top; },
-    time: (px: number) => Math.min(view[1], Math.max(view[0], view[0] + ((px - left) / (right - left)) * (view[1] - view[0]))),
+    time: (px: number) => Math.min(view[1], Math.max(view[0], timeAt(px))),
     hours: hours.ticks.map((at) => ({ at, label: tickLabel(at, hours.step) })).filter(({ at }) => x(at) >= left && x(at) <= end),
     // A line without its name is a riddle: it is not drawn.
     events: marks.flatMap((event, i) => (placed[i] ? [{ event, place: placed[i] }] : [])),
@@ -93,7 +95,7 @@ export function layOut({ size, frame, axes, names, room, whole, events, max, for
 }
 export type Layout = ReturnType<typeof layOut>;
 
-interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts"> {
+interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts" | "low"> {
   format: (value: number) => string;
   id: string;
   kind: NonNullable<ChartProps["kind"]>;
@@ -140,19 +142,21 @@ export function peakOf(values: readonly (number | null)[], [first, last]: readon
 }
 
 /** That step, and what is said of it. */
-export interface Peak { index: number; value: number; from: number; to: number; when: string; much: string }
-/** Over it, or from its left side where there is no room before it. Never out of the block. */
-function saidAt({ from, to, when, much }: Peak, { x, left, end, font }: { x: (at: number) => number; left: number; end: number; font: string }) {
+export interface Peak { index: number; value: number; from: number; to: number; when: string; much: string; /** The highest between two moments. */ near: (from: number, to: number) => number }
+/** Over it, or from its left side where there is no room before it. Never out of the block. `free`: beside it, where nothing drawn is in their way. */
+function saidAt({ from, to, when, much }: Peak, { x, left, end, font, free }: { x: (at: number) => number; left: number; end: number; font: string; free?: (from: number, to: number) => boolean }) {
   const wide = widthOf(`${when} ${much}`, font) * 1.08;
+  const beside = [{ from: x(from) - 8 - wide, to: x(from) - 8, isFirst: false }, { from: x(to) + 8, to: x(to) + 8 + wide, isFirst: true }].find((place) => free && place.from >= left && place.to <= end && free(place.from, place.to));
+  if (beside) return { ...beside, isBeside: true };
   const last = Math.min(end, x(to));
   const isFirst = last - left < wide;
-  return isFirst ? { from: x(from), to: x(from) + wide, isFirst } : { from: last - wide, to: last, isFirst };
+  return { ...(isFirst ? { from: x(from), to: x(from) + wide } : { from: last - wide, to: last }), isFirst, isBeside: false };
 }
 
 /** The static layer: drawn when the data, the size, the zoom or the series being read change. A cursor never touches it. */
-export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak }: MarksProps) {
+export function Marks({ id, kind, series, buckets, past, layout, shown, limit, wrong = [], frame, format, parts, peak, low }: MarksProps) {
   const { said, left, right, edge, base, plotTop, x, y, events, ticks } = layout;
-  const Series = kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
+  const Series = low ? Whole : kind === "count" ? Counts : kind === "bars" ? Bars : Levels;
   const [first, end] = touching(buckets, frame.view);
   // A step still filling would make last week seem to fall at the edge. What is over the scale is closed at its top, or its two sides would be two lines.
   const beforeAt = (i: number): Point | null => (past?.values[0]![i] == null || ((kind === "count" || kind === "bars") && past.partial[i]) ? null : [x(buckets.origin + i * buckets.size), Math.max(plotTop, y(past.values[0]![i]!))]);
@@ -182,9 +186,11 @@ export function Marks({ id, kind, series, buckets, past, layout, shown, limit, w
         <Series {...{ id, series, buckets, layout, shown, parts }} range={[first, end]} />
         {kind === "bars" && series.some(({ level }) => level) && <Levels {...{ id, buckets, layout, shown }} series={series} only range={[first, end]} />}
         {peak && <rect className={css.peak} x={Math.round(x(buckets.origin + peak.index * buckets.size)) - (kind === "bars" ? 0 : 1)} y={high} width={Math.max(4, Math.round(wide) + (kind === "bars" ? -2 : 2))} height={base - high} />}
+        {low && <Blocks {...{ series, buckets, layout, shown }} range={[first, end]} />}
         {bands.length > 0 && <g clipPath={`url(#${id}wrong)`}><rect className={css.wrong} x={left} y={0} width={right - left} height={base} /><Series {...{ buckets, layout, shown }} id={`${id}red`} series={series.map((one) => ({ ...one, tone: "bad" as const }))} range={[first, end]} /></g>}
       </g></g>
       {peak && said && ticks.length > 0 && <text className={css.said} x={said.isFirst ? said.from : said.to} y={WORDS_AT} textAnchor={said.isFirst ? "start" : "end"}><tspan>{peak.when}</tspan>{` ${peak.much}`}</text>}
+      {low && shown === null && <Few {...{ series, buckets, layout, format }} range={[first, end]} />}
       {words && (shown === null || shown === level) && <text className={css.name} data-bad={series[level]!.tone === "bad" || undefined} x={right - edge} y={words.y} textAnchor="end">{`${format(words.now)} ${series[level]!.label.toLowerCase()}`}</text>}
       {limit && (
         <>
@@ -212,7 +218,7 @@ export function courseOf(values: readonly (number | null)[], buckets: Buckets, {
   return all;
 }
 
-interface SeriesProps extends Pick<MarksProps, "id" | "series" | "buckets" | "layout" | "shown" | "parts"> {
+export interface SeriesProps extends Pick<MarksProps, "id" | "series" | "buckets" | "layout" | "shown" | "parts"> {
   range: [first: number, last: number];
 }
 

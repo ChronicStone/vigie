@@ -94,9 +94,9 @@ export function LogLine({ children }: { children: string }) {
   return <code className={css.inline} data-read="" title={children}>{inked(readLog(children))}</code>;
 }
 
-/** The level of a line, written and coloured. */
-export function Level({ children }: { children: string }) {
-  return <code className={css.inline} data-read=""><span data-ink={levelInk(children)}>{children.toLowerCase()}</span></code>;
+/** The level of a line, written and coloured. `of`: something else that wears its colour, where there is no room to write it. */
+export function Level({ of, children }: { of?: string; children: string }) {
+  return <code className={css.inline} data-read=""><span data-ink={levelInk(of ?? children)}>{children.toLowerCase()}</span></code>;
 }
 
 /** The words of a line, each read in its colour, and those that were looked for marked. On one line in a row, on as many as it takes elsewhere. */
@@ -115,8 +115,8 @@ function marked(text: string, [word]: readonly string[]): ReactNode {
   return parts.length ? [...parts, text.slice(from)] : text;
 }
 
-/** After the words of a line, in what is left of it and quieter: a few of its fields, `order=order_7816`. */
-export const Beside = ({ of, also }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[] }) => (of.length + also.length > 0 ? <span className={css.beside}>{[...of.map(([name, value]) => `${name}=${/\s/.test(value) ? `"${value}"` : value}`), ...also].join("  ")}</span> : null);
+/** The words of a line, then in what is left and quieter as many of its fields as fit whole: `order=order_7816`. */
+export const Beside = ({ of, also, children }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[]; children: ReactNode }) => <span className={css.beside}>{children}{[...of.map(([name, value]) => `${name}=${/\s/.test(value) ? `"${value}"` : value}`), ...also].map((one, i) => <span key={i}>{one}</span>)}</span>;
 
 const BLANK = /(<\w+>|\{\w+\})/;
 /** The shape of many lines: what changes from one to the next stands in orange, by its name. */
