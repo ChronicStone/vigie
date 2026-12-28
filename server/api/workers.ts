@@ -70,7 +70,9 @@ export async function workerBoard(input: ScopeInput) {
 }
 
 const LANES = 120;
-/** One worker: what it did in each queue, what it said last, and its memory. */
+/** The lines of one worker. A line the app writes itself has the name of its process. */
+const SAID = "(LogAttributes['workerId'] = {worker:String} OR (InstanceId = {instance:String} AND LogAttributes['workerId'] IN ('', {instance:String})))";
+/** One worker: since when and on which release, what it did in each queue, what it said last, and its memory. */
 export async function workerFile(input: ScopeInput & { name: string }) {
   const scope = scopeOf(input, 60);
   const life = await workerLife(scope);
@@ -79,26 +81,36 @@ export async function workerFile(input: ScopeInput & { name: string }) {
   if (!one) throw new HttpError(404, "This worker said nothing in the last 24 hours, and holds nothing.");
   const from = Math.min(scope.to - HOUR, one.last - 20 * MINUTE);
   const step = Math.ceil((scope.to - from) / LANES);
-  const params = { ...scopeParams(scope), from: dt(from), start: from, step, worker: input.name, instance: one.instance };
+  const held = open.filter((run) => run.worker === input.name && hasSlot(run));
+  const day = scope.to - 24 * HOUR;
+  // The start of a run is only worth a line while it has not ended.
+  const params = { ...scopeParams(scope), from: dt(from), day: dt(day), start: from, step, worker: input.name, instance: one.instance, holds: held.map(({ id }) => id) };
   const time = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String}";
-  const [marks, logs, memory] = await Promise.all([
-    query<{ kind: string; slots: [number, number][]; runs: number }>(`SELECT TaskKind AS kind, groupArray((slot, n)) AS slots, sum(n) AS runs FROM (SELECT TaskKind, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64}) AS slot, count() AS n FROM logs WHERE ${time} AND Kind = 'task' AND LogAttributes['workerId'] = {worker:String} GROUP BY TaskKind, slot) GROUP BY kind ORDER BY runs DESC`, { params }),
-    query<{ id: string; at: number; level: string; says: string }>(`SELECT EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, lower(SeverityText) AS level, if(trim(Body) = '', trim(concat(if(Operation = '', Kind, Operation), ' ', Route)), Body) AS says FROM logs WHERE ${time} AND (LogAttributes['workerId'] = {worker:String} OR (InstanceId = {instance:String} AND LogAttributes['workerId'] IN ('', {instance:String}))) ORDER BY Timestamp DESC LIMIT 5`, { params }),
+  const [marks, logs, memory, releases] = await Promise.all([
+    query<{ kind: string; slots: [number, number][]; runs: number; failed: number }>(`SELECT TaskKind AS kind, groupArray((slot, n)) AS slots, sum(n) AS runs, sum(bad) AS failed FROM (SELECT countIf(Outcome = 'failed') AS bad, TaskKind, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64}) AS slot, count() AS n FROM logs WHERE ${time} AND Kind = 'task' AND LogAttributes['workerId'] = {worker:String} GROUP BY TaskKind, slot) GROUP BY kind ORDER BY runs DESC`, { params }),
+    query<{ id: string; at: number; level: string; says: string; kind: string; took: number }>(`SELECT TaskKind AS kind, DurationMs AS took, EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, lower(SeverityText) AS level, if(trim(Body) = '', trim(concat(if(Operation = '', Kind, Operation), ' ', Route)), Body) AS says FROM logs WHERE ${time} AND ${SAID} AND (LogAttributes['action'] != 'task.started' OR TaskId IN {holds:Array(String)}) ORDER BY Timestamp DESC LIMIT 10`, { params }),
     query<{ slot: number; mb: number }>(`SELECT intDiv(toUnixTimestamp64Milli(toDateTime64(TimeUnix, 3)) - {start:Int64}, {step:Int64}) AS slot, avg(Value * if(MetricUnit = 'By', 1 / 1048576, 1)) AS mb FROM metrics_gauge WHERE ${time.replaceAll("Timestamp", "TimeUnix")} AND MetricName = 'process.memory.usage' AND Attributes['service.instance.id'] = {instance:String} GROUP BY slot`, { params }),
+    query<{ release: string; since: number }>(`SELECT ServiceVersion AS release, toUnixTimestamp64Milli(toDateTime64(min(Timestamp), 3)) AS since FROM logs WHERE ${time.replace("{from:String}", "{day:String}")} AND ${SAID} GROUP BY release ORDER BY max(Timestamp) DESC LIMIT 1`, { params }),
   ]);
-  const mine = Map.groupBy(open.filter((run) => run.worker === input.name && hasSlot(run)), ({ kind }) => kind);
+  const mine = Map.groupBy(held, ({ kind }) => kind);
   const heard = new Map(memory.map((row) => [Number(row.slot), row.mb]));
-  const lanes = [...mine.keys()].filter((kind) => !marks.some((row) => row.kind === kind)).map((kind) => ({ kind, slots: [] as [number, number][], runs: 0 })).concat(marks);
+  const lanes = [...mine.keys()].filter((kind) => !marks.some((row) => row.kind === kind)).map((kind) => ({ kind, slots: [] as [number, number][], runs: 0, failed: 0 })).concat(marks);
   return {
     name: input.name,
     from,
     to: scope.to,
     step,
     last: one.last,
+    release: releases[0]?.release ?? "",
+    /** Its first sign on this release. null: it was there a day ago already. */
+    since: releases[0] && releases[0].since > day + 10 * MINUTE ? releases[0].since : null,
+    runs: marks.reduce((sum, { runs }) => sum + runs, 0),
+    failed: marks.reduce((sum, { failed }) => sum + failed, 0),
     lanes: lanes
       .map(({ kind, slots: did, runs }) => ({ kind, runs, bars: Array.from({ length: LANES }, (_, i) => Number(did.find(([slot]) => Number(slot) === i)?.[1] ?? 0)), taken: (mine.get(kind) ?? []).map((run: OpenRun) => ({ id: run.id, since: run.started, held: run.state === "held" })), slots: registry.catalog.tasks[kind]?.concurrency ?? null }))
       .toSorted((a, b) => Number(b.taken.some(({ held }) => held)) - Number(a.taken.some(({ held }) => held)) || b.runs - a.runs),
-    logs: logs.toReversed(),
+    /** The newest first. */
+    logs,
     memory: memory.length ? Array.from({ length: LANES }, (_, i) => heard.get(i) ?? null) : null,
   };
 }
