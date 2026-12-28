@@ -190,7 +190,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
         </div>
         <span ref={setEnds} className={css.actions}>{owner && <span className={css.owner}>{owner}</span>}{menu && (page ? <page.Menu waits={menu === "waits"}>{more}</page.Menu> : more)}{actions}</span>
       </div>
-      {name === undefined ? <Tell value={tell}>{facts}</Tell> : facts}
+      {name === undefined ? <Tell value={tell}>{facts}<Light rank={2} top="var(--k-block-head)" /></Tell> : facts}
       <QuietBand />
       {tabs}
     </header>

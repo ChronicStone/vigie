@@ -82,12 +82,13 @@ export function Hole({ w, as }: { w: number | string; as?: "figure" | "bar" | /*
   return <i data-hole={as ?? ""} data-square={as === "control" && typeof w === "number" && w <= 32 ? "" : undefined} data-wait="" style={{ width: w }} aria-hidden="true" />;
 }
 
-const isInSight = (node: HTMLElement) => { const { top, bottom } = node.getBoundingClientRect(); return top < innerHeight && bottom > 0; };
+/** Where nothing answers the light is not drawn: then its place is the one it stands in. */
+const isInSight = (node: HTMLElement) => { const { top, bottom } = (node.getClientRects().length ? node : node.parentElement!).getBoundingClientRect(); return top < innerHeight && bottom > 0; };
 /** Where the light of the wait may stand, and what each place is told. */
 const places = new Map<HTMLElement, { rank: number; tell: (isLit: boolean) => void }>();
 let lit: HTMLElement | undefined;
 let isChoosing = false;
-/** One on the whole page: the best place of those in sight, one that has something to say before the others, and of two as good the first. Chosen once for all that came in the same image. */
+/** One on the whole page: the best place of those in sight, and of two as good the first. What does not answer is said in the first one, whatever it is. Chosen once for all that came in the same image. */
 function chooseLight() {
   if (isChoosing) return;
   isChoosing = true;
@@ -112,7 +113,7 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
   useLayoutEffect(() => {
     if (rests) return;
     const node = place.current!;
-    places.set(node, { rank: isAway ? rank : rank + 10, tell: (is) => { node.style.setProperty("--steps", String(Math.max(1, Math.round((node.offsetWidth + 64) / 6)))); setLit(is); } });
+    places.set(node, { rank: isAway ? 0 : rank + 10, tell: (is) => { node.style.setProperty("--steps", String(Math.max(1, Math.round((node.offsetWidth + 64) / 6)))); setLit(is); } });
     chooseLight();
     // It gives the light back before the choice, or two places would say the same outage.
     return () => { places.delete(node); if (lit === node) { lit = undefined; setLit(false); } chooseLight(); };

@@ -126,7 +126,7 @@
 .block > [data-edge] { order: 1; }
 
 /* ---- The thing the page is about ---- */
-.object { flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.object { position: relative; flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
 .split[data-lead] .object { --k-object: var(--k-block-head); }
 .top { --k-control: var(--k-control-in); --room: calc((var(--k-object) - 1px - var(--k-control)) / 2); display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: var(--room) var(--room) var(--room) var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .top:last-child { border-bottom: 0; }
