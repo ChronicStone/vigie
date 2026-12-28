@@ -100,11 +100,12 @@ function Card({ of: { title, by, made, main, period, large, ...of }, glance, say
   const isWrong = glance?.main?.is === "curve" && glance.main.bad;
   const bad = isWrong || glance?.figures.some((one) => one.bad);
   const height = large ? 138 : 62;
+  const figures = glance?.figures.map(({ title: name, value, means, bad: isBad }) => ({ bad: isBad, value: value === null ? "–" : tickerOf(means)(value), unit: value === null ? undefined : unitOf(name, means), label: afterOf(name, value, means) })) ?? [];
   return (
     <Block span={4} kind={main ? kindOf(main) : "boards"} tone={bad ? "bad" : undefined} title={title ?? <Hole w={96} />} link={of.to ? <Go to={of.to} /> : undefined} tag={made === "draft" ? <Tag tone="quiet">Draft</Tag> : undefined} meta={title && (by ?? MADE[madeIn({ made })])} actions={period && <span>{LONG[period]}</span>}>
       <div ref={place} className={css.card} data-large={large}>
-        <div className={css.figures}>{says ? <p>{says}</p> : glance ? glance.figures.map(({ title: name, value, means, bad: isBad }) => <Measure key={name} bad={isBad} value={value === null ? "–" : tickerOf(means)(value)} unit={value === null ? undefined : unitOf(name, means)} label={afterOf(name, value, means)} />) : <Measure />}</div>
-        {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && <Sketch height={height} />}
+        <div className={css.figures}>{says ? <p>{says}</p> : !glance ? <Measure /> : figures.length > 0 && <Measure {...figures[0]!} also={figures[1]} />}</div>
+        {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && (main?.as === "top" || main?.as === "table") ? <RankedToCome many={large ? 7 : 4} /> : <Sketch of={glance && NONE} height={height} />}
       </div>
     </Block>
   );
@@ -138,6 +139,7 @@ function usualOf(values: readonly (number | null)[]) {
   const [middle, highest] = [known[known.length >> 1], known.at(-1)];
   return middle !== undefined && highest! > middle * 1.15 ? middle : undefined;
 }
+const RankedToCome = ({ many }: { many: number }) => <ul data-wait="" aria-hidden="true">{Array.from({ length: many }, (_, i) => <li key={i}><Hole w={48 + ((i * 37) % 41)} /><Hole w="100%" as="bar" /><b><Hole w={28} /></b></li>)}</ul>;
 function Ranked({ of: { rows, means }, many }: { of: Extract<Glimpse, { is: "list" }>; many: number }) {
   const most = Math.max(...rows.map(({ value }) => value ?? 0)) || 1;
   const write = (value: number | null) => (value === null ? "–" : tickerOf(means)(value));

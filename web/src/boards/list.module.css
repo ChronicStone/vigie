@@ -4,8 +4,8 @@
 section:has(> .card) h2 a::after { content: ""; position: absolute; inset: 0; }
 @media (hover: hover) { section:has(> .card):has(a):hover { border-color: var(--k-axis); } }
 /* A figure is there with its whole name, or it is not: what has no room falls under the edge. */
-.figures { display: flex; flex: 1; flex-wrap: wrap; min-height: 0; margin-right: var(--k-edge); overflow: hidden; }
-.figures > p { flex-wrap: nowrap; max-width: 100%; padding: 8px 0 12px var(--k-edge); }
+.figures { flex: 1; min-height: 0; overflow: hidden; }
+.figures > p { padding: 8px var(--k-edge) 12px; }
 .figures b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .figures > p:not([data-piece]) { margin: 0; color: var(--k-text-2); }
 .card ul { flex: none; margin: 0; padding: 0 var(--k-edge) 8px; list-style: none; }
