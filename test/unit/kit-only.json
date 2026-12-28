@@ -163,7 +163,6 @@
   "shell/finder.tsx": 2,
   "shell/mark.tsx": 1,
   "shell/side.tsx": 3,
-  "status/page.tsx": 1,
   "triggers/cells.tsx": 1,
   "triggers/past.tsx": 2
  },
@@ -177,7 +176,6 @@
   "shell/find.tsx": 1,
   "shell/finder.tsx": 2,
   "shell/kept.tsx": 1,
-  "status/parts.tsx": 1,
   "triggers/past.tsx": 5
  },
  "copy": {},

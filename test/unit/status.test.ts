@@ -84,3 +84,11 @@ test("a page defined in code wins, and the app refuses to change it", () => {
   expect(statusDesk(actor).code).toBeTruthy();
   expect(() => saveStatusConfig({ title: "x", description: "", components: null, show: { active: true, history: true, uptime: true, past: true }, days: 90 }, actor)).toThrow();
 });
+
+test("a page with no part yet offers what is looked at already, with its days", () => {
+  saveStatusConfig({ title: "", description: "", components: [], show: { active: true, history: true, uptime: false, past: true }, days: 30 }, actor);
+  const offered = () => statusDesk(actor).offered.map(({ name, days }) => [name, days.length]);
+  expect(offered()).toContainEqual(["Website", 30]);
+  saveStatusConfig({ title: "", description: "", components: [{ key: "monitor:api", name: "API" }], show: { active: true, history: true, uptime: false, past: true }, days: 30 }, actor);
+  expect(offered()).toEqual([]);
+});

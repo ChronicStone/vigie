@@ -1,74 +1,92 @@
 import { useState } from "react";
 import type { StatusComponent, StatusDesk } from "@server/api/status.ts";
-import { Block, Button, Empty, Field, FormDialog, Hole, IconButton, Menu, MenuItem, Order, Select } from "../kit/index.ts";
-import { Days, DaysScale, How } from "./page.tsx";
-import css from "./status.module.css";
 import { newId } from "@web/lib/id.ts";
 import { times } from "@web/lib/say.ts";
+import { Block, Button, Field, FormDialog, Hole, IconButton, Menu, MenuItem, MenuLine, Order, PixelIcon, Select } from "../kit/index.ts";
+import { Days, DaysScale, How } from "./page.tsx";
+import css from "./status.module.css";
 
 /** Nothing checks it: only what people write says how it is. */
 const NOTHING = "part:";
 const fresh = () => NOTHING + newId().slice(0, 8);
+const byHand = (key: string) => key.startsWith(NOTHING);
+/** The desk shows a month, whatever customers see: a day is a cell of the same size on every one. */
+const SHOWN = 30;
+const MOST = 50;
 
-/** What the page is made of, each part tied to what says it is wrong. A change is saved as it is made. */
+const Heads = ({ now = true }: { now?: boolean }) => <div className={css.heads} aria-hidden="true"><span>Name</span><span>Late when it fires</span><span>{times(SHOWN, "day")}</span><span>{now && "Now"}</span></div>;
+/** What says that it is wrong: an alert or a check by its name. */
+const Source = ({ name, bad }: { name?: string; bad?: boolean }) => (name ? <span className={css.source}><PixelIcon kind="bell" bad={bad} head /><span>{name}</span></span> : <span className={css.source}>By hand</span>);
+
+/** What the page is made of, each part tied to what says it is wrong. It is read here, and changed in a dialog. */
 export function Parts({ desk, parts, save, waiting = 0 }: { desk: StatusDesk; parts: StatusComponent[]; save: (parts: StatusComponent[]) => void; waiting?: undefined } | { desk?: undefined; parts?: undefined; save?: undefined; /** How many are to come. */ waiting: number }) {
-  const [grouped, setGrouped] = useState<string | null>(null);
-  const [added, setAdded] = useState<string | null>(null);
-  const heads = <div className={css.heads} aria-hidden="true"><span>Name</span><span>Late when it fires</span><span>{desk ? times(desk.model.daysShown, "day") : <Hole w={48} />}</span><span>Now</span></div>;
-  if (!desk) return <Block kind="service" title="Parts" actions={<Button disabled>Add a part</Button>}>{heads}<Order label="Parts" items={Array.from({ length: waiting }, (_, i) => i)} idOf={String} nameOf={String} onOrder={() => {}}>{(i) => <div className={css.row}><Hole w={96 - ((i * 29) % 40)} /><Hole w="100%" as="control" /><Hole w="100%" as="bar" /><Hole w={56} /></div>}</Order></Block>;
-  const { model, sources, may, code } = desk;
-  const from = model.components[0]?.days[0]?.at;
+  const [asks, setAsks] = useState<StatusComponent | "new" | null>(null);
+  if (!desk) return (
+    <Block kind="service" title="Parts" actions={<Button disabled>Add a part</Button>}>
+      <Heads />
+      <ul className={css.rows}>{Array.from({ length: waiting }, (_, i) => <li key={i} className={css.row}><b><Hole w={96 - ((i * 29) % 40)} /></b><Hole w={136 - ((i * 37) % 50)} /><Days waiting={SHOWN} /><Hole w={64} /></li>)}</ul>
+      <div className={css.heads} data-foot=""><DaysScale /></div>
+    </Block>
+  );
+  const { model, offered, sources, may, code } = desk;
   const states = new Map(model.components.map((one) => [one.key, one]));
-  const change = (key: string, next: Partial<StatusComponent>) => save(parts.map((one) => (one.key === key ? { ...one, ...next } : one)));
   const taken = new Set(parts.map(({ key }) => key));
-  const add = () => {
-    const key = fresh();
-    setAdded(key);
-    save([...parts, { key, name: "New part" }]);
-  };
-  const row = (one: StatusComponent) => {
-    const now = states.get(one.key);
-    const source = sources.find(({ key }) => key === one.key);
-    const byHand = one.key.startsWith(NOTHING);
-    return (
-      <div className={css.row}>
-        <span className={css.name}><Name key={one.name} value={one.name} isNew={one.key === added} disabled={!may.set} onSave={(name) => change(one.key, { name })} /></span>
-        {may.set ? (
-          <Select
-            label={`What says ${one.name} is wrong`}
-            hideLabel
-            // What said it was deleted since: that is said, until something else is picked.
-            options={[...(byHand || source ? [] : [{ value: one.key, label: "Deleted" }]), { value: byHand ? one.key : NOTHING, label: "By hand" }, ...sources.filter(({ key }) => key === one.key || !taken.has(key)).map(({ key, kind, name }) => ({ value: key, label: name, icon: kind === "monitor" ? ("open" as const) : ("bell" as const) }))]}
-            value={one.key}
-            onChange={(key) => change(one.key, { key: key === NOTHING ? fresh() : key })}
-          />
-        ) : <span data-none={source ? undefined : ""}>{source?.name ?? (byHand ? "By hand" : "Deleted")}</span>}
-        {now ? <Days part={now} now={desk.now} /> : <span />}
-        <How part={now ?? { trouble: null, checked: false }} />
-        {may.set && <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More about ${one.name}`} />}><MenuItem onSelect={() => setGrouped(one.key)}>{one.group ? "Change its group" : "Put it in a group"}</MenuItem><MenuItem onSelect={() => save(parts.filter(({ key }) => key !== one.key))}>Remove it</MenuItem></Menu>}
-      </div>
-    );
-  };
+  const move = (at: number, to: number) => { const next = parts.toSpliced(at, 1); next.splice(to, 0, parts[at]!); save(next); };
+  const from = [...model.components, ...offered][0]?.days.at(-SHOWN)?.at;
+  const add = may.set && parts.length < MOST && <Button onClick={() => setAsks("new")}>Add a part</Button>;
   return (
-    <Block kind="service" title="Parts" meta={code ? `${parts.length}, set in ${code.file}` : parts.length} actions={may.set && parts.length < 50 && <Button onClick={add}>Add a part</Button>}>
-      {!parts.length ? <Empty>Customers see an empty page</Empty> : <>{heads}<Order label="Parts" items={parts} idOf={({ key }) => key} nameOf={({ name }) => name} onOrder={may.set ? save : undefined}>{row}</Order>{from !== undefined && <div className={css.heads} data-foot=""><span /><span /><DaysScale from={from} /></div>}</>}
-      {grouped && <Group part={parts.find(({ key }) => key === grouped)} onSave={(group) => { change(grouped, { group }); setGrouped(null); }} onClose={() => setGrouped(null)} />}
+    <Block kind="service" title={parts.length ? "Parts" : "No part yet"} meta={parts.length ? (code ? `${parts.length}, set in ${code.file}` : parts.length) : sources.length > 0 && `${sources.length} in your alerts`} actions={add}>
+      {(parts.length > 0 || offered.length > 0) && <Heads now={parts.length > 0} />}
+      <Order quiet label="Parts" items={parts} idOf={({ key }) => key} nameOf={({ name }) => name} onOrder={may.set ? save : undefined}>
+        {(one, at) => {
+          const now = states.get(one.key);
+          return (
+            <div className={css.row}>
+              <b>{one.name}</b>
+              {byHand(one.key) ? <Source /> : <Source name={sources.find(({ key }) => key === one.key)?.name ?? "Deleted"} bad={Boolean(now?.trouble && now.trouble !== "maintenance")} />}
+              {now ? <Days part={{ ...now, days: now.days.slice(-SHOWN) }} now={desk.now} /> : <span />}
+              <How part={now ?? { trouble: null, checked: false }} />
+              {may.set && (
+                <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More about ${one.name}`} />}>
+                  <MenuItem onSelect={() => setAsks(one)}>Edit</MenuItem>
+                  {at > 0 && <MenuItem onSelect={() => move(at, at - 1)}>Move up</MenuItem>}
+                  {at < parts.length - 1 && <MenuItem onSelect={() => move(at, at + 1)}>Move down</MenuItem>}
+                  <MenuLine />
+                  <MenuItem onSelect={() => save(parts.filter(({ key }) => key !== one.key))}>Remove it</MenuItem>
+                </Menu>
+              )}
+            </div>
+          );
+        }}
+      </Order>
+      {/* With no part yet, those that an alert or a check speaks of already. */}
+      {offered.length > 0 && <ul className={css.rows}>{offered.map((one) => <li key={one.key} className={css.row}><b>{one.name}</b><Source name={one.name} bad={Boolean(one.trouble)} /><Days part={{ ...one, days: one.days.slice(-SHOWN) }} now={desk.now} />{may.set && <Button onClick={() => save([{ key: one.key, name: one.name }])}>Add</Button>}</li>)}</ul>}
+      {from !== undefined && <div className={css.heads} data-foot=""><DaysScale from={from} /></div>}
+      {asks && <Part part={asks === "new" ? undefined : asks} sources={sources.filter(({ key }) => !taken.has(key) || (asks !== "new" && key === asks.key))} onSave={(next) => { save(asks === "new" ? [...parts, next] : parts.map((one) => (one.key === asks.key ? next : one))); setAsks(null); }} onClose={() => setAsks(null)} />}
     </Block>
   );
 }
 
-/** Saved when it is left, or with Enter. */
-function Name({ value, isNew, disabled, onSave }: { value: string; isNew: boolean; disabled: boolean; onSave: (name: string) => void }) {
-  const [text, setText] = useState(value);
-  const save = () => (text.trim() && text.trim() !== value ? onSave(text.trim()) : setText(value));
-  return <Field label="Name customers read" hideLabel value={text} maxLength={60} disabled={disabled} autoFocus={isNew} onFocus={(event) => isNew && event.currentTarget.select()} onValueChange={(next: string) => setText(next)} onBlur={save} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
-}
-
-function Group({ part, onSave, onClose }: { part?: StatusComponent; onSave: (group: string | undefined) => void; onClose: () => void }) {
-  const [name, setName] = useState(part?.group ?? "");
+function Part({ part, sources, onSave, onClose }: { part?: StatusComponent; sources: StatusDesk["sources"]; onSave: (part: StatusComponent) => void; onClose: () => void }) {
+  const [name, setName] = useState(part?.name ?? "");
+  const [key, setKey] = useState(part && !byHand(part.key) ? part.key : NOTHING);
+  const [group, setGroup] = useState(part?.group ?? "");
+  const [error, setError] = useState<string>();
+  const save = () => {
+    if (!name.trim()) return setError("Write what customers call it");
+    onSave({ ...part, key: key !== NOTHING ? key : part && byHand(part.key) ? part.key : fresh(), name: name.trim(), group: group.trim() || undefined });
+  };
   return (
-    <FormDialog kind="service" title={part?.name ?? "Group"} onSave={() => onSave(name.trim() || undefined)} onClose={onClose}>
-      <Field label="Group" value={name} maxLength={40} onValueChange={(next: string) => setName(next)} />
+    <FormDialog kind="service" title={part?.name ?? "Add a part"} save={part ? undefined : "Add"} onSave={save} onClose={onClose}>
+      <Field label="Name" value={name} error={error} maxLength={60} autoFocus onValueChange={(next: string) => { setName(next); setError(undefined); }} />
+      <Select
+        label="Late when it fires"
+        // What said it was deleted since: that is said, until something else is picked.
+        options={[...(key === NOTHING || sources.some((one) => one.key === key) ? [] : [{ value: key, label: "Deleted" }]), { value: NOTHING, label: "By hand" }, ...sources.map((one) => ({ value: one.key, label: one.name }))]}
+        value={key}
+        onChange={(next) => { setKey(next); if (!name.trim() && next !== NOTHING) setName(sources.find((one) => one.key === next)?.name ?? ""); }}
+      />
+      <Field label="Group" value={group} maxLength={40} onValueChange={(next: string) => setGroup(next)} />
     </FormDialog>
   );
 }
