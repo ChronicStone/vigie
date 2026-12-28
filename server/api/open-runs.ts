@@ -4,6 +4,7 @@ import { appDb } from "../lib/appdb.ts";
 import { query, type Params } from "../lib/clickhouse.ts";
 import { heldBy, SILENT } from "../answers/blocked.ts";
 import { pendingFromApp } from "./app-runs.ts";
+import { type Older, olderOf } from "./older-tries.ts";
 import { dt, type Scope } from "./http.ts";
 import { keep } from "./keep.ts";
 import { standsIn } from "../state/stands.ts";
@@ -244,15 +245,15 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const passed = new Set(groups.flatMap(({ state, first }) => (state === "held" ? first : [])));
   const [over, rows, signs] = groups.length ? await Promise.all([
     overBefore(scope, [...passed]),
-    query<Row & { run: string }>(
-      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, toUInt32(countIf(${TRIED})) AS tries, toUInt32(countIf(${TRIED} AND Outcome = 'skipped')) AS putOff,
+    query<Known>(
+      `${withParts(said)}SELECT toString(Run) AS run, any(TaskId) AS id, argMax(TaskKind, Place) AS kind, max(TaskKey) AS key, max(Subject) AS subject, max(AccountId) AS accountId, intDiv(${ENTERED}, 4000) AS since, intDiv(min(Place), 4000) AS first, maxIf(Place, Settled) > 0 AS settled, toUInt32(countIf(${TRIED})) AS tries, toUInt32(countIf(${TRIED} AND Outcome = 'skipped')) AS putOff,
         argMax(Said, Place) AS did, ${NOT_YET} AS early, argMax(${DUE}, Place) AS due, intDiv(max(Place), 4000) AS started, argMax(Worker, Place) AS worker, argMaxIf(Reason, Place, Said = 'ended') AS code, argMax(TraceId, Place) AS traceId
       FROM ${from("*", " AND Run IN (SELECT toUInt64(arrayJoin({runs:Array(String)})))")} GROUP BY Run ORDER BY since, id`,
       { params: { ...paramsAt(scope), ...more, runs: groups.flatMap(({ first }) => first) } },
     ),
     life ?? workerLife(scope),
   ]) : [new Set<string>(), [], new Map<string, Life>()];
-  const open = rows.filter(({ run }) => !over.has(run));
+  const open = await sinceFirst(scope, rows.filter(({ run }) => !over.has(run)));
   if (!open.length) return behindSwitches(await fromApp(scope, which), await switchesAt(scope.env, scope.to));
   const depths = new Map<string, Depth>();
   for (const { kind: of, state, first, oldest, ...group } of groups) {
@@ -262,13 +263,39 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
     depths.set(of, state === "started" || state === "held" ? { ...depth, running: depth.running + n } : { ...depth, [state]: n, ...(state === "waiting" && { oldest: Number(oldest) }) });
   }
   await longGone(scope, signs, open.filter(({ did, run }) => did === "started" && !passed.has(run)));
-  const runs = open.map(({ run: one, did, due: next, early, ...run }): OpenRun => {
+  const runs = open.map(({ run: one, did, due: next, early, first: _, settled: __, ...run }): OpenRun => {
     const taken = did === "started";
     const stands = openAs({ did, early, due: next, worker: run.worker, stands: passed.has(one) ? "held" : "open" }, signs, scope.to);
     // A run that was asked for later only waits from then on, and one that nobody took again is held since it could have been.
     return { ...run, ...stands, heldBy: "", next, started: taken ? run.started : 0, worker: taken ? run.worker : "", since: stands.passed ? Math.max(run.started, next) : stands.state === "waiting" && (did === "recorded" || early) ? Math.max(run.since, next) : run.since };
   });
+  for (const [of, here] of Map.groupBy(runs.filter(({ state }) => state === "waiting"), (run) => run.kind)) {
+    const depth = depths.get(of)!;
+    depths.set(of, { ...depth, oldest: Math.min(depth.oldest, ...here.map((run) => run.since)) });
+  }
   return behindSwitches(corrected({ runs, depths }, scope), await switchesAt(scope.env, scope.to));
+}
+
+/**
+ * A run can be put off for longer than these days look back: its page says since when and how often, and so does each list.
+ * One that went through in these days is as they say. The others are asked of what is kept by run whether they are older, and
+ * only those that are, of the logs. When the store has no time for it, the lists say what these days do.
+ */
+const MOST_OLDER = 5000;
+const SOON = 5;
+type Known = Row & { run: string; /** When it was first heard of here, and whether a try ended it since. */ first: number; settled: number };
+async function sinceFirst({ env, to }: Scope, runs: Known[]): Promise<Known[]> {
+  const asked = runs.filter(({ tries, settled }) => tries && !settled).slice(0, MOST_OLDER);
+  if (!asked.length) return runs;
+  const older = await keep(`older ${env} ${JSON.stringify([limits(), asked.map(({ run, first }) => [run, first])])}`, KEPT, async () => {
+    const rows = await query<{ run: string }>("SELECT DISTINCT toString(Run) AS run FROM run_events WHERE Environment = {env:String} AND Timestamp < toDateTime64({week:String}, 3) AND Run IN (SELECT toUInt64(arrayJoin({runs:Array(String)})))", { params: { env, week: dt(to - LOOK_BACK), runs: asked.map(({ run }) => run) }, timeout: SOON });
+    const known = new Set(rows.map(({ run }) => run));
+    return olderOf(env, asked.filter(({ run }) => known.has(run)).map(({ id, first }) => ({ id, before: first })), SOON);
+  }).catch(() => new Map<string, Older>());
+  return runs.map((run) => {
+    const before = older.get(run.id);
+    return before ? { ...run, since: run.since > run.first ? run.since : before.began, tries: run.tries + before.tries, putOff: run.putOff + before.putOff } : run;
+  });
 }
 
 /**

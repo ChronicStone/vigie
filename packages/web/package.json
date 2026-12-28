@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/web",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "What people see of a web app, in Vigie, with one line in vite.config: page views and vitals, errors in your own files, calls joined to the trace of the server, and the steps of a server render.",
   "license": "MIT",
   "type": "module",

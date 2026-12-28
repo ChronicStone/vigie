@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, expect, spyOn, test } from "bun:test";
 import { copyFileSync, mkdtempSync } from "node:fs";
-import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { db } from "../../server/state/db.ts";
 import { upgrade } from "../../server/state/migrations/run.ts";
@@ -98,7 +98,7 @@ test("an agent does one thing at a time, and one that never answered does not bl
 
 test("a store that exists keeps its channels, and starts nothing over its past", () => {
   spyOn(console, "warn").mockImplementation(() => {});
-  const file = join(mkdtempSync(join(homedir(), "vigie-triggers-")), "vigie.db");
+  const file = join(mkdtempSync(join(tmpdir(), "vigie-triggers-")), "vigie.db");
   copyFileSync(join(import.meta.dir, "../fixtures/v1/vigie.db"), file);
   const old = new Database(file);
   const step = VIGIE_MIGRATIONS.findIndex(({ name }) => name.startsWith("triggers, agents"));

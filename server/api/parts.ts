@@ -1,6 +1,6 @@
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
-import { cacheCallOf, tableOf } from "../lib/said-calls.ts";
+import { cacheCallOf, doesOf } from "../lib/said-calls.ts";
 import { type SpanRow } from "./traces.ts";
 
 /** What a call waits for. Code is what is left once every wait is taken away. */
@@ -43,7 +43,7 @@ export const kindOfSpan = (span: Pick<SpanRow, "statement" | "peer" | "kind" | "
   /^(redis|valkey|memcached|dragonfly)$/.test(span.attrs["db.system"] ?? "") ? "cache" : span.statement ? "database" : span.peer && span.kind === "Client" ? "provider" : span.kind === "Producer" ? "queue" : "service";
 
 export function statementName(statement: string) {
-  const [table, verb = ""] = [tableOf(statement), /^\s*(?:with\b.*?\)\s*)?(\w+)/is.exec(statement)?.[1]?.toUpperCase()];
+  const { verb, table } = doesOf(statement);
   return table ? `${verb} ${table}`.trim() : statement.slice(0, 40);
 }
 const STEP_NAME: Record<StepKind, (span: SpanRow) => string> = {

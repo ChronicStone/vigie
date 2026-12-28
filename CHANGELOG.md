@@ -1,5 +1,14 @@
 # Changes
 
+## 2.2.1
+
+- **A run that is put off for longer than a week says the same everywhere.** Its page said "215 times, 54 days", and the lists "28, 7 days": they read the last week alone.
+- **A flow of more than three steps has the width of the page.** Beside another one, the names of its steps were cut.
+- **A query that begins with `with` is named by what it does.** One was "AND cart_line" in the steps of a request, and is now "select from cart_line".
+- **A script that Redis runs is `evalsha`**, without the 40 characters of its hash.
+- **A queue that others went past says how many of its runs are blocked.** It said that they run.
+- **The names of the containers that stand beside Docker Swarm are short**, as "proxy" for "proxy-" and 25 characters. Copy `deploy/server/collector.yml` again to have it.
+
 ## 2.2.0
 
 - **Elysia is followed, on Bun and on Node, from 1.2 on.** Each request has its route, what it asked of the database and what it called. A failure says its error, where Elysia answered 500 without a word. Your app answers as it did. An answer that is always the same, as `.get("/", "ok")`, is given by Bun itself and is not counted.

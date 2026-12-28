@@ -87,6 +87,8 @@ processors:
           # Swarm calls a container "web.1.<id>", with another id after each deploy. It stays "web", and the second one "web.2".
           - replace_pattern(resource.attributes["container.name"], "\\.[a-z0-9]{25}$$", "") where resource.attributes["container.label.com.docker.swarm.service.name"] != nil
           - replace_pattern(resource.attributes["container.name"], "\\.(1|[a-z0-9]{25})$$", "") where resource.attributes["container.label.com.docker.swarm.service.name"] != nil
+          # A tool that runs beside Swarm puts the id of the machine behind a dash: "proxy-<id>".
+          - replace_pattern(resource.attributes["container.name"], "-[a-z0-9]{25}$$", "")
           - delete_key(resource.attributes, "container.label.com.docker.swarm.service.name")
       - context: metric
         statements:
