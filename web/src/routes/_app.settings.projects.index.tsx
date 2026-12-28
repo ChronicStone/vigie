@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { settingsMenuFn } from "../fns/settings.ts";
+import { settingsMenuFn } from "../fns/shell.ts";
 import { Answer, Empty, EmptyToCome, Parts } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { projectHere } from "../lib/project.ts";

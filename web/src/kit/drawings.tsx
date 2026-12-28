@@ -5,32 +5,16 @@ import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
 import { block, blocksOf, stack } from "./blocks.ts";
 import blocks from "./blocks.module.css";
-import type { Tone } from "./chart/chart.tsx";
 import { clock } from "./chart/format.ts";
 import { Ground } from "./chart/ground.tsx";
-import { hueOf } from "./chart/marks.tsx";
 import css from "./drawings.module.css";
-import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
-import { asOf, statusInk } from "./names.ts";
+import { Ends, nameIn } from "./ident.tsx";
+import { Pips, Squares } from "./meter.tsx";
+import beside from "./named.module.css";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
-import { useOneStop } from "./stop.ts";
 import { withUnit } from "./unit.tsx";
 
 const TO_COME = Array.from({ length: 8 }, () => "off" as const);
-/** So many go on the next line together. */
-const LINE = 8;
-type State = "good" | "bad" | "held" | "stopped" | "off";
-/** How each is drawn: whole, or only its edge. */
-const SQUARE: Record<State, (x: number, y: number) => string> = { good: (x, y) => block(x, y, 7, 7), bad: (x, y) => block(x, y, 7, 7), held: edge, stopped: edge, off: edge };
-function edge(x: number, y: number) { return `M${x + 0.5} ${y + 0.5}h6v6h-6z`; }
-/** Squares in a row, one path for each colour. */
-function Pips({ of, goesOn }: { of: readonly State[]; /** Others follow it. */ goesOn?: boolean }) {
-  return (
-    <svg className={css.pips} width={of.length * 10 - (goesOn ? 0 : 3)} height={7} aria-hidden="true">
-      {(["good", "bad", "held", "stopped", "off"] as const).map((is) => of.includes(is) && <path key={is} data-is={is} d={of.map((one, i) => (one === is ? SQUARE[is](i * 10, 0) : "")).join("")} />)}
-    </svg>
-  );
-}
 
 /** A queue that does not move: who is in its way and why, then one square for each that waits. Without a name it is not known yet. */
 export function Jam({ waiting, kind, name, why, opens }: { waiting: number; /** What it waits for. */ kind: Kind; name: string; /** "silent", "429, too fast" */ why: string; /** Who it is, where the page is not its own. */ opens?: Subject } | { waiting?: undefined; kind?: undefined; name?: undefined; why?: undefined; opens?: undefined }) {
@@ -55,11 +39,11 @@ export function Beats({ rows = [], from, to, now, waiting }: { rows: readonly Be
   useEffect(() => { if (waiting === undefined) keepTime(known, named); }, [waiting, known, named]);
   return (
     <div ref={place} data-piece="beats" className={css.beats} style={{ "--named": `${named}px` } as CSSProperties}>
-      {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={css.named}><Hole w={96} /></span><span className={css.pulse}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
+      {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={beside.named}><Hole w={96} /></span><span className={css.pulse}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
       {rows.map((row) => {
         return (
           <div key={row.name} className={css.beat}>
-            <span className={css.named}>{<PixelIcon kind={row.kind ?? "worker"} bad={row.bad} />}<b data-line="" title={row.name}><Ends>{row.name}</Ends></b></span>
+            <span className={beside.named}>{<PixelIcon kind={row.kind ?? "worker"} bad={row.bad} />}<b data-line="" title={row.name}><Ends>{row.name}</Ends></b></span>
             <BeatLine beats={row.beats} bad={row.bad} />
             <span className={css.note} data-bad={row.bad || undefined}>{row.note}</span>
           </div>
@@ -128,7 +112,6 @@ export function DayStrip({ runs, now, missed = [] }: { runs: readonly number[]; 
   const [ran, ahead] = [runs.filter((minute) => now === undefined || minute <= now), runs.filter((minute) => now !== undefined && minute > now)];
   // From the one that did not come until one did.
   const until = (minute: number) => runs.find((one) => one > minute && (now === undefined || one <= now)) ?? now ?? DAY;
-  const [tall, setTall] = useState(height);
   return (
     <svg className={css.day} viewBox={`0 0 ${DAY} 24`} preserveAspectRatio="none" role="img" aria-label={`${runs.length} runs in the day${missed.length ? `, ${missed.length} missed` : ""}`}>
       <path data-is="foot" d={`M0 17H${DAY}`} />
@@ -145,6 +128,7 @@ export function DayHours() {
 
 /** The last runs of one thing, one bar each, as long as it took. A run that never came is an empty frame. */
 export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: { waiting?: undefined; runs: readonly { id: string; took: number | null; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string; height?: number } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined; height?: number }) {
+  const [tall, setTall] = useState(height);
   const top = Math.max(1, ...runs.map((run) => run.took ?? 0)) * 1.1;
   const id = useId();
   const share = Math.min(8, 80 / Math.max(1, runs.length));
@@ -178,68 +162,6 @@ export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: {
   );
 }
 
-/** The height of a fact on one line, with the line under it. */
-const ONE_LINE = 37;
-type Fact = readonly [name: string, value: ReactNode, /** Its page: the value opens it. */ to?: Subject];
-/** What stands beside these is what was answered: `400` alone is a status there. */
-const ANSWERS = /^(?:answer|answered|status|it says)$/i;
-/**
- * Facts in ruled rows: the name at the left, the value at the right edge. One that has no room there goes under its name, whole. `waiting`: the names of the facts to come.
- * `onPress`: a fact is pressed, to keep only what has it: one stop for Tab, then the arrows or j and k. A value that has a page still opens it.
- */
-export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fact | null | false | undefined)[]; waiting?: undefined } | { waiting: readonly string[]; rows?: undefined }) & { onPress?: (name: string) => void; /** Which one it is, where a page has several of the same facts. */ of?: string }) {
-  const list = useRef<HTMLUListElement & HTMLDListElement>(null);
-  const keys = useOneStop(list);
-  // The same facts on another page, or in its rail, are as high as what they say there.
-  const known = `pairs ${of} ${typeof location === "undefined" ? "" : location.pathname.split("/", 3).join("/")} ${(waiting ?? rows!.map((row) => row && row[0]).filter(Boolean)).join()}`;
-  // A value on several lines: the next wait keeps its height. The others are as high as a line, and nothing is written down for them.
-  useEffect(() => {
-    if (waiting) return;
-    const keep = () => {
-      const tall = [...(list.current?.children ?? [])].map((one) => (one as HTMLElement).offsetHeight);
-      if (tall.some((height) => height > ONE_LINE) || lastTime(known)) keepTime(known, tall);
-    };
-    keep();
-    // Its letters may still be those of the system, which are not as high.
-    if (document.fonts.status === "loading") void document.fonts.ready.then(keep);
-  });
-  const last = waiting && lastTime<number[]>(known);
-  const heightOf = (i: number) => (last ? { height: last[i] } : undefined);
-  const facts = waiting?.map((name, i): Fact => [name, <span key={name} data-wait=""><Hole w={112 - ((i * 37) % 64)} /></span>]) ?? rows!.filter((row) => row !== null && row !== false && row !== undefined);
-  const read = (value: ReactNode, name = "") => (typeof value === "string" ? <Read wraps as={ANSWERS.test(name) && statusInk(value) ? "status" : undefined}>{value}</Read> : value);
-  const valueOf = ([name, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value, name)}</Go> : read(value, name));
-  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <div key={fact[0]} style={heightOf(i)}><dt>{read(fact[0])}</dt><dd>{valueOf(fact)}</dd></div>)}</dl>;
-  return (
-    <ul ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined} {...keys}>
-      {facts.map((fact, i) => {
-        const [name, , to] = fact;
-        return <li key={name} style={heightOf(i)}><button type="button" data-press={waiting ? undefined : ""} disabled={waiting !== undefined} onClick={() => onPress(name)}><span>{read(name)}</span>{!to && <b>{valueOf(fact)}</b>}</button>{to && <b>{valueOf(fact)}</b>}</li>;
-      })}
-    </ul>
-  );
-}
-
-/** Where every limit of a column stands: what is over it has room to show by how much. */
-const ALIGNED = 0.77;
-/**
- * How much of what is allowed: 6 of 8 slots, 409 ms where the limit is 300. The same picture everywhere: a bar, a tick at the limit, and red once it is crossed.
- * `of`: the end of the bar. Left out, it is the furthest of the others, with a little air after it. `under`: the limit is a least, and it is crossed from above. `usual`: where it stands on other days, a fainter tick.
- * `aligned`: in a column of them, each limit stands under the one above, so that how close each one is can be compared.
- */
-export function Meter({ value, of, limit, usual, under, bad, tone, aligned, label }: { value: number; of?: number; limit?: number; usual?: number; under?: boolean; bad?: boolean; /** Of the line it stands for in a chart. */ tone?: Tone; aligned?: boolean; label: string }) {
-  const end = aligned && limit ? limit / ALIGNED : of ?? (Math.max(value, limit ?? 0, usual ?? 0) * (limit === undefined || value > limit ? 1 : 1.12) || 1);
-  const at = (one: number) => `${Math.min(100, Math.max(0, (one / (end || 1)) * 100))}%`;
-  const crossed = bad ?? (limit !== undefined && (under ? value < limit : value > limit));
-  const fill = crossed ? "var(--k-bad)" : `var(--on, ${hueOf(tone ?? 1)})`;
-  const cells = !crossed || limit === undefined ? { "--near": fill, "--far": fill, "--first": at(value), "--last": at(value) } : { "--near": value > limit ? "var(--k-bad-dim)" : fill, "--far": value > limit ? fill : "var(--k-bad-dim)", "--first": at(Math.min(value, limit)), "--last": at(Math.max(value, limit)) };
-  return (
-    <span className={css.meter} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={end} aria-valuenow={Math.min(value, end)} style={{ ...cells, "--least": value > 0 ? "var(--cell)" : "0px" } as CSSProperties}>
-      {usual !== undefined && <i data-usual="" style={{ left: `round(${at(usual)}, var(--cell))` }} />}
-      {limit !== undefined && <i style={{ left: `round(${at(limit)}, var(--cell))` }} />}
-    </span>
-  );
-}
-
 type AmongProps = { waiting?: undefined; value: number; /** What the mark is, when it is not this one: "Avg", and then its figure stands with it. */ name?: string; /** Left out: all of them are lit up to where nearly all end. */ p50?: number; p95: number; most: number; format: (value: number) => string; /** The same in words, for who cannot see it. */ label: string };
 /** This one among the others: lit up to where half of them end, dim up to where nearly all do, and a mark where this one ends. */
 export function Among(props: AmongProps | { waiting: true; name?: string }) {
@@ -267,20 +189,4 @@ export function LimitMark({ kind, isOn }: { kind: "value" | "kept" | "each" | "u
       {kind === "usual" && <><rect x="0" y="13" width="56" height="9" /><path d="M0 18.5H20V16.5H33.5V4.5H46.5V16.5H56" /></>}
     </svg>
   );
-}
-
-/** One square for one thing: eight slots, seven days, three tries of five. good: it is there or it went well. off: it is not. held: it waits. stopped: it waits, and nothing moves. Red only for what is wrong now. More than `most`: the first of them, and "+376". Where they have no room on one line they go on the next. */
-export function Squares({ of, says, isSaid, most = 48, many = of.length }: { of: readonly (boolean | State)[]; most?: number; /** How many there are, when `of` is only the first of them. */ many?: number; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
-  const all = of.map((one) => (one === true ? "good" : one === false ? "off" : one));
-  const over = Math.max(0, many - most);
-  const shown = all.slice(0, most);
-  return <span className={css.squares} role="img" aria-label={says} title={says}><span>{Array.from({ length: Math.ceil(shown.length / LINE) }, (_, i) => <Pips key={i} of={shown.slice(i * LINE, (i + 1) * LINE)} goesOn={(i + 1) * LINE < shown.length} />)}</span>{isSaid ? says : over > 0 && `+${count(over)}`}</span>;
-}
-
-/** What the icon beside a name says of it. A person, an agent or a page has a name that people wrote. */
-/** A job and a schedule are named in code, so a machine reads them. A service and a provider have a name that people say. */
-const MONO = new Set<Kind>(["queue", "clock"]);
-/** An icon and a name in a row, 10 px apart. A name in one word is cut before its end, a sentence at its end. */
-export function Named({ kind, bad, children }: { kind: Kind; bad?: boolean; children: ReactNode }) {
-  return <span className={css.named}><PixelIcon kind={kind} size={12.6} bad={bad} />{typeof children !== "string" ? <span>{children}</span> : <span data-line="" title={children}>{MONO.has(kind) && !children.includes(" ") ? <Ident>{children}</Ident> : <Line as={asOf(kind)}>{children}</Line>}</span>}</span>;
 }

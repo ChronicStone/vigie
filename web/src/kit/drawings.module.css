@@ -5,15 +5,9 @@
 @media (hover: hover) { .jam a:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
 .jam > span > span { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
 .jam em { margin-left: auto; color: var(--k-bad-ink); font-style: normal; font-weight: var(--k-weight-strong); }
-.pips { flex: none; fill: none; }
-.pips [data-is="good"] { fill: var(--k-blue); }
-.pips [data-is="bad"] { fill: var(--k-bad); }
-.pips [data-is="held"] { stroke: var(--k-blue); }
-.pips [data-is="stopped"] { stroke: var(--k-bad); }
-.pips [data-is="off"] { stroke: var(--k-unlit); }
-
 .beats { container-type: inline-size; }
 .beat { display: grid; grid-template-columns: var(--named) minmax(0, 1fr) 110px; align-items: center; gap: var(--k-pad); height: var(--k-row-tall); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
+.beat > :first-child b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .life { display: block; width: 100%; height: 19px; shape-rendering: crispEdges; fill: var(--k-blue); }
 .pulse { position: relative; height: 20px; }
 .life [data-is="none"] { fill: var(--k-track); }
@@ -62,45 +56,9 @@
 .bars [data-top] { fill: var(--c); }
 .bars [data-missed] { fill: none; stroke: var(--k-bad); stroke-dasharray: 3 3; }
 
-/* A line between them, and none at the end of the block. */
-.pairs { flex: none; margin: 0; padding: 0; font-size: var(--k-text-small); list-style: none; }
-.pairs > * { position: relative; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 var(--k-pad); min-height: 37px; padding: 8px var(--k-edge); border-bottom: 1px solid var(--k-line); }
-.pairs:last-child > :last-child { min-height: 36px; border-bottom: 0; }
-:not(header) + .pairs { border-top: 1px solid var(--k-line); }
-/* Beside its name a value is only as wide as it is, so it ends on the edge. Under it, it has the whole line. */
-.pairs :is(dt, button > span) { flex: 99999 0 auto; max-width: 100%; color: var(--k-muted); overflow-wrap: anywhere; }
-.pairs :is(dd, b) { flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
-/* A name in mono sits on its line, and does not make it one pixel taller. */
-.pairs dd > :is(span, code, a) { vertical-align: top; }
-
-.open { border-radius: var(--k-radius-chip); color: inherit; text-decoration: none; }
-.open:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
-@media (hover: hover) { .open:hover { text-decoration: underline; text-underline-offset: 3px; } }
-
-/* Facts that are pressed: the whole line is one target, but for the value that opens a page. */
-.pairs > li { padding-block: 0; }
-.pairs button { display: flex; flex: 99999 0 auto; flex-wrap: wrap; gap: 0 var(--k-pad); max-width: 100%; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
-.pairs button:only-child { flex-shrink: 1; width: 100%; }
-.pairs button[data-press] { cursor: pointer; }
-.pairs button::before { content: ""; position: absolute; inset: 0; }
-.pairs li > b { position: relative; }
-.pairs button:focus-visible { outline: 0; }
-.pairs button:focus-visible::before { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { .pairs > li:has(button[data-press]):hover { background: var(--k-hover); } }
-
-
 .rank { vertical-align: middle; fill: var(--k-chip); }
 .rank path[data-on] { fill: var(--k-blue); }
 .rank[data-quiet] path { fill: currentColor; }
-
-/* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */
-/* In the row that is read. */
-[role="row"][aria-selected="true"] .meter { --on: var(--k-lit); }
-.meter { --cell: 10px; position: relative; display: block; margin-block: 4px; min-width: 47px; height: 7px; }
-.meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / calc(max(var(--least), round(var(--first), var(--cell))) - 1px) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / calc(max(var(--least), round(var(--last), var(--cell))) - 1px) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
-/* The limit is ink and goes past the bar on both sides. What is usual is only a mark on it. */
-.meter > i { position: absolute; inset-block: -3px; width: 2px; translate: -2.5px; background: var(--k-lit); }
-.meter > i[data-usual] { inset-block: 0; background: var(--k-faint); box-shadow: 0 0 0 1px var(--k-ground); }
 
 .limit { display: block; flex: none; width: 56px; height: 26px; margin-right: 16px; fill: none; stroke: var(--k-muted); stroke-width: 2px; }
 .limit rect { fill: var(--k-unlit); stroke: none; }
@@ -110,13 +68,6 @@
 .limit[data-on] path[data-limit] { stroke: var(--k-lit); }
 .limit[data-on] rect { fill: var(--k-blue-dim); }
 .limit[data-on] rect[data-gap] { fill: var(--k-data-1); }
-
-.squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-muted); vertical-align: middle; white-space: nowrap; }
-.squares > span { display: flex; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
-
-.named { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
-.named > :last-child { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
-.beat .named b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 
 /* In a rail and on a phone the beats go under the name. */
 @container (max-width: 560px) {
@@ -133,4 +84,4 @@
 .among p > :nth-last-child(3) { margin-right: auto; }
 .among b { color: var(--k-text); font-weight: var(--k-weight-name); }
 
-@media (forced-colors: active) { .pips, .bars, .meter, .meter > i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .bars { forced-color-adjust: none; } }

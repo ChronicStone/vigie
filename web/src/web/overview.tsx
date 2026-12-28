@@ -5,14 +5,15 @@ import { Block, ButtonLink, Button, Chart, type ChartProps, Figures, IconButton,
 import { toOf } from "@web/lib/subject.ts";
 import { endsOf, stepsOf } from "@web/lib/reached.ts";
 import { Go } from "../shell/go.tsx";
+import { FIGURES } from "./search.ts";
 import { type Fact, factRead, stay } from "./words.tsx";
 
 type Periods = readonly [now: string, before: string];
 type Say = (value: number) => string;
 const many: Say = (value) => count(value);
 const part: Say = (value) => share(value, "short");
-/** Its name, and how its figure is said. The order is the one of the page. */
-const FIGURES: Record<WebFigureName, { label: string; say: Say; counts?: true }> = {
+/** Its name, and how its figure is said. */
+const SAID: Record<(typeof FIGURES)[number], { label: string; say: Say; counts?: true }> = {
   visits: { label: "Visits", say: many, counts: true },
   views: { label: "Views", say: many, counts: true },
   signedIn: { label: "Signed in", say: part },
@@ -20,32 +21,31 @@ const FIGURES: Record<WebFigureName, { label: string; say: Say; counts?: true }>
   time: { label: "Time there", say: stay },
   error: { label: "Met an error", say: part },
 };
-export const NAMES = Object.keys(FIGURES) as WebFigureName[];
 /** The one that is no part of the list until it is asked for. */
 const APART: WebFigureName = "signedIn";
 
 /** The figures of the period, one of which is drawn beside them. */
 export function WebFigures({ data, value, onChange, periods: [, before], isCompared, onCompare }: { data: WebOverview | undefined; value: WebFigureName; onChange: (value: WebFigureName) => void; periods: Periods; /** The same hours of the period before are drawn too. */ isCompared: boolean; onCompare: (is: boolean) => void }) {
   const said = { label: "Visits of this period", list: true, value, onChange: (id: string) => onChange(id as WebFigureName) };
-  const names = NAMES.filter((id) => id !== APART || value === APART);
+  const names = FIGURES.filter((id) => id !== APART || value === APART);
   const figureOf = (id: WebFigureName): Figure => {
     const { value: now, bad, line } = data!.figures[id];
-    const { label, say } = FIGURES[id];
+    const { label, say } = SAID[id];
     const at = (time: number): Reading | null => { const one = line[Math.floor((time - data!.start) / data!.step)]; return one == null ? null : apart(say(one)); };
     return { id, label, ...(now === null ? { value: "\u2013" } : apart(say(now))), tone: bad ? "bad" : undefined, at };
   };
   return (
-    <Block span={3} kind="person" title="Traffic" more={<Menu align="end" trigger={<IconButton kind="quiet" icon="more" label="More of the traffic" />}><MenuCheck on={value === APART} onChange={() => onChange(value === APART ? "views" : APART)}>{FIGURES[APART].label}</MenuCheck><MenuCheck on={isCompared} onChange={() => onCompare(!isCompared)}>{`Compare with ${lowerFirst(before)}`}</MenuCheck></Menu>}>
-      {data ? <Figures {...said} figures={names.map(figureOf)} /> : <Figures {...said} waiting figures={names.map((id) => ({ id, label: FIGURES[id].label }))} />}
+    <Block span={3} kind="person" title="Traffic" more={<Menu align="end" trigger={<IconButton kind="quiet" icon="more" label="More of the traffic" />}><MenuCheck on={value === APART} onChange={() => onChange(value === APART ? "views" : APART)}>{SAID[APART].label}</MenuCheck><MenuCheck on={isCompared} onChange={() => onCompare(!isCompared)}>{`Compare with ${lowerFirst(before)}`}</MenuCheck></Menu>}>
+      {data ? <Figures {...said} figures={names.map(figureOf)} /> : <Figures {...said} waiting figures={names.map((id) => ({ id, label: SAID[id].label }))} />}
     </Block>
   );
 }
 
-const seriesOf = (id: WebFigureName, figure?: WebFigure): Pick<ChartProps, "kind" | "series"> => ({ kind: FIGURES[id].counts ? "count" : "line", series: [{ id, label: FIGURES[id].label, tone: figure?.bad ? "bad" : 1, values: figure?.line ?? [], fill: true }] });
+const seriesOf = (id: WebFigureName, figure?: WebFigure): Pick<ChartProps, "kind" | "series"> => ({ kind: SAID[id].counts ? "count" : "line", series: [{ id, label: SAID[id].label, tone: figure?.bad ? "bad" : 1, values: figure?.line ?? [], fill: true }] });
 
 /** The figure that is chosen. The same hours of the period before are drawn under it when they are asked for. */
 export function WebChart({ data, shown, periods: [now, before], isCompared }: { data: WebOverview | undefined; shown: WebFigureName; periods: Periods; isCompared: boolean }) {
-  const { label, say } = FIGURES[shown];
+  const { label, say } = SAID[shown];
   const figure = data?.figures[shown];
   const past = isCompared && figure?.beforeLine.some((value) => value !== null) ? figure.beforeLine : undefined;
   const common = { title: label, height: 229, quiet: true, names: "all" } as const;

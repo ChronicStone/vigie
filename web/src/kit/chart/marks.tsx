@@ -12,6 +12,7 @@ import { sayEvent, type ChartEvent } from "./group.tsx";
 import { placeLabels, type Placed } from "./labels.ts";
 import { runs, stepped, under, type Point } from "./path.ts";
 import { cleanTop, tensOf, timeTicks } from "./scale.ts";
+import { toneStyle } from "./tone.ts";
 
 export interface Size { width: number; height: number; font: string; /** From the line of the block to its words. */ edge: number }
 
@@ -106,9 +107,6 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "parts"> {
   peak: Peak | null;
 }
 
-/** Its ink, and what stands under its curve: a wash, and the dots on it. */
-export const hueOf = (tone: ChartSeries["tone"]) => (tone === "bad" || tone === "warn" ? `var(--k-${tone})` : `var(--k-data-${tone})`);
-export const toneStyle = (tone: ChartSeries["tone"]) => { const of = tone === "bad" ? "bad" : "blue"; return { "--tone": hueOf(tone), "--soft": `var(--k-${of}-soft)`, "--dots": `var(--k-${of}-dots)` } as CSSProperties; };
 const crisp = (n: number) => Math.round(n) + 0.5;
 
 /** What is known before anything has come: the lines of the scale and the hours. Its numbers are known with the answer: until then their places are empty. */

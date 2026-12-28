@@ -2,22 +2,21 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { Finding } from "@server/search.ts";
-import { dashboardsFn } from "@web/fns/admin.ts";
 import { homeNeedsFn } from "@web/fns/home.ts";
 import { searchFn } from "@web/fns/explore.ts";
+import { dashboardsFn } from "@web/fns/shell.ts";
 import { errorText } from "@web/lib/api.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { useLayouts, useNames } from "@web/lib/definitions.ts";
 import { menuOf } from "../definitions/menu.ts";
 import { length } from "@web/lib/say.ts";
-import { ABOUT } from "../home/now.tsx";
 import { asOf, Hole, Icon, PixelIcon, Read } from "../kit/index.ts";
 import { useLayer } from "../kit/kit.tsx";
 import type { ShellData } from "./data.ts";
 import css from "./finder.module.css";
 import { useGo } from "./go.tsx";
 import { keep, PAGES, pastedId, rank, recents, START, type Found, type Hit } from "./hits.ts";
-import { PLACES } from "./places.ts";
+import { NEEDS, PLACES } from "./places.ts";
 import { setTheme, useTheme } from "./theme.ts";
 
 /** What the server finds, by the name it gives to each kind. */
@@ -74,7 +73,7 @@ function Search({ shell, field, onClose }: { shell: ShellData | undefined; field
   // Before a word is typed, what somebody has to look at now is the likeliest reason to be here.
   const [opened] = useState(() => Date.now());
   const needs = useQuery({ queryKey: ["find-needs", env], queryFn: () => homeNeedsFn({ data: { env, from: opened - 6 * 3_600_000, to: opened } }), staleTime: 30_000 });
-  const waiting = useMemo(() => (needs.data?.needs ?? []).slice(0, 2).map((need): Hit => ({ group: "Needs you", kind: ABOUT[need.about], isCode: need.about === "queue" || need.about === "issue", label: need.title, to: need.to, aside: need.why ?? length(opened - need.since), bad: need.about !== "approval" })), [needs.data, opened]);
+  const waiting = useMemo(() => (needs.data?.needs ?? []).slice(0, 2).map((need): Hit => ({ group: "Needs you", kind: NEEDS[need.about], isCode: need.about === "queue" || need.about === "issue", label: need.title, to: need.to, aside: need.why ?? length(opened - need.since), bad: need.about !== "approval" })), [needs.data, opened]);
   const { layouts } = useLayouts();
   const own = useMemo(() => menuOf(PLACES, layouts).flatMap(({ title, items }) => items.flatMap((item): Hit[] => ("link" in item && !item.link.out ? [{ group: "Pages", kind: item.link.kind, label: item.link.label, to: item.link.to, aside: title }] : []))), [layouts]);
 

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { dashboards, deleteDashboard } from "@server/api/dashboards.ts";
+import { deleteDashboard } from "@server/api/dashboards.ts";
 import { addToken, decideLink, dropToken, pendingLink, renewToken } from "@server/api/keys.ts";
 import { cancelInvite, dropMember, addChannel, removeChannel, resetPassword, dropTwoFactor, endSessionOf, signOutEverywhere, turnOff } from "@server/api/settings.ts";
 import { config } from "@server/config.ts";
@@ -9,7 +9,6 @@ import { may } from "./auth.ts";
 
 const idIn = z.object({ id: z.string() });
 
-export const dashboardsFn = createServerFn().middleware([may("telemetry:read")]).handler(() => dashboards());
 export const deleteDashboardFn = createServerFn({ method: "POST" }).middleware([may("dashboards:write")]).validator(idIn).handler(({ data, context }) => deleteDashboard(data.id, context.actor));
 
 export const addChannelFn = createServerFn({ method: "POST" }).middleware([may("channels:manage")]).validator(z.object({ kind: z.enum(["slack", "discord", "webhook", "email"]), name: z.string(), target: z.string().url() })).handler(async ({ data, context }) => {

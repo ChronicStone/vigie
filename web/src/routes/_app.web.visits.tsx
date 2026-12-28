@@ -12,9 +12,10 @@ import { useSlim } from "../kit/media.ts";
 import { BarServices, BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 import { Facts, NoVisit } from "../web/around.tsx";
+import { only as facts } from "../web/search.ts";
 import { useVisit, VisitAbout, VisitRead } from "../web/visit.tsx";
 import { columnsFor, wholeOf } from "../web/visits.tsx";
-import { only as facts, withFact } from "../web/words.tsx";
+import { withFact } from "../web/words.tsx";
 
 const search = z.object({
   /** A page, a person or a button. */

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { WebFigureName, WebOverview } from "@server/api/web-types.ts";
+import type { WebOverview } from "@server/api/web-types.ts";
 import { webOverviewFn } from "@web/fns/web.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
@@ -9,12 +9,13 @@ import { Answer, Block, ChartGroup, Note, Sheet, usePlan } from "../kit/index.ts
 import { BarServices } from "../shell/bar.tsx";
 import { useZoom } from "../shell/go.tsx";
 import { HereNow, NoFlow, NoVisit, Only } from "../web/around.tsx";
-import { NAMES, WebChart, WebFigures, WebFlow, WebPages, WebPeople, WebSources } from "../web/overview.tsx";
-import { only as facts, type Fact, periodsOf, withFact } from "../web/words.tsx";
+import { WebChart, WebFigures, WebFlow, WebPages, WebPeople, WebSources } from "../web/overview.tsx";
+import { FIGURES, only as facts } from "../web/search.ts";
+import { type Fact, periodsOf, withFact } from "../web/words.tsx";
 
 const search = z.object({
   /** The figure the chart draws. */
-  show: z.enum(NAMES as [WebFigureName, ...WebFigureName[]]).optional().catch(undefined),
+  show: z.enum(FIGURES).optional().catch(undefined),
   /** Drawn over the period before. */
   vs: z.boolean().optional().catch(undefined),
   /** Only the visits that have this: { country: "FR" }. */

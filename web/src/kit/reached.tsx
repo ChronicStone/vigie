@@ -1,8 +1,8 @@
 import { useRef, type CSSProperties } from "react";
 import { count, type Reading, share } from "../lib/say.ts";
 import { Hole, useArrival } from "./arrive.tsx";
-import { Squares } from "./drawings.tsx";
 import { Ident } from "./ident.tsx";
+import { Squares } from "./meter.tsx";
 import { type Kind, PixelIcon } from "./pixel.tsx";
 import css from "./reached.module.css";
 import { useOneStop } from "./stop.ts";

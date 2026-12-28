@@ -12,7 +12,8 @@ import { Answer, Block, ButtonLink, Chart, ChartGroup, Figures, Hole, ObjectHead
 import { arrow } from "../services/plan.ts";
 import { PageName } from "../shell/bar.tsx";
 import { Go, useZoom } from "../shell/go.tsx";
-import { ABOUT, failedOf, faultSaid, isVital, Load, matters, NAMES, PageTag, PartBlocks, partsOf, saidOf, toCome, type About, type PartToCome } from "../web/page.tsx";
+import { failedOf, faultSaid, isVital, Load, matters, NAMES, PageTag, PartBlocks, partsOf, saidOf, toCome, type PartToCome } from "../web/page.tsx";
+import { ABOUT, type About } from "../web/search.ts";
 
 const search = z.object({ service: z.string().catch(""), page: z.string().catch(""), about: z.enum(ABOUT).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/web/pages/one")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: One });

@@ -4,14 +4,14 @@ import { decideFn } from "@web/fns/approvals.ts";
 import { useAct } from "@web/lib/api.ts";
 import { cellsOf } from "@web/lib/cells.ts";
 import { count, figure, length } from "@web/lib/say.ts";
-import { Amount, Answer, type Asked, asOf, Block, Button, Case, Empty, Hole, type Kind, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
+import { Amount, Answer, type Asked, asOf, Block, Button, Case, Empty, Hole, Meter, PixelIcon, Read, Squares, Tag } from "../kit/index.ts";
 import { filled, LIMIT_AT, limitSaid, nowSaid } from "@web/lib/limit.ts";
 import { Go } from "../shell/go.tsx";
+import { NEEDS } from "../shell/places.ts";
 import { refused } from "../shell/refused.ts";
 import css from "./home.module.css";
 
 type Need = Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number];
-export const ABOUT: Record<Need["about"], Kind> = { queue: "queue", channel: "message", alert: "bell", approval: "agent", issue: "issue" };
 /** They share the height of the big chart. The others come when they are asked for. */
 const MOST = 5;
 /** An issue has its own list under this one, the new ones first. */
@@ -67,8 +67,8 @@ function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
     const { against, value, label, asks } = need;
     return (
       <Case key={need.id}>
-        <PixelIcon kind={ABOUT[need.about]} bad={!asks} />
-        <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(ABOUT[need.about])}>{need.title}</Read></Go>
+        <PixelIcon kind={NEEDS[need.about]} bad={!asks} />
+        <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(NEEDS[need.about])}>{need.title}</Read></Go>
         <time>{length(to - need.since)}</time>
         <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{whyOf(need)}</span>}</p>
         {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}

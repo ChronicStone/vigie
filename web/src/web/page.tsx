@@ -4,10 +4,8 @@ import { count, length, moved, share, times } from "@web/lib/say.ts";
 import { toOf, type Subject } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Hole, Ident, Line, Lines, Measure, Read, StepArea, Tag, Timeline, usePlan, type Kind, type TimelineStep } from "../kit/index.ts";
 import { Go } from "../shell/go.tsx";
+import type { About } from "./search.ts";
 
-/** How much, what failed, how long: the order of every page about one thing. */
-export const ABOUT = ["views", "errors", "press", "paint", "shift"] as const;
-export type About = (typeof ABOUT)[number];
 export const NAMES: Record<About, string> = { press: "Click response", paint: "Largest paint", shift: "Layout shift", views: "Views", errors: "Errors" };
 type Vital = "press" | "paint" | "shift";
 export const isVital = (about: About): about is Vital => about === "press" || about === "paint" || about === "shift";

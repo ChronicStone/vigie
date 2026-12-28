@@ -1,5 +1,5 @@
 import type { Permission } from "@server/access/permissions.ts";
-import { settingsMenuFn } from "@web/fns/settings.ts";
+import { settingsMenuFn } from "@web/fns/shell.ts";
 import { useFn } from "@web/lib/api.ts";
 import { usePlan } from "../kit/index.ts";
 import { GROUPS, type Section, YOU } from "./places.ts";

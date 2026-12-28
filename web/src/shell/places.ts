@@ -1,4 +1,5 @@
 import type { Permission } from "@server/access/permissions.ts";
+import type { homeNeedsFn } from "@web/fns/home.ts";
 import type { Kind } from "../kit/index.ts";
 
 /** One list of a place, a row under it in the sidebar. `holds` are the pages about one thing of that list. */
@@ -102,6 +103,9 @@ export const GROUPS = {
 } as const satisfies Record<string, readonly Section[]>;
 export const SECTIONS: readonly Section[] = [...GROUPS.organisation, ...GROUPS.connections, { label: "Projects", kind: "module", to: "/settings/projects" }, ...GROUPS.data, YOU];
 export const SETTINGS: Place = { label: "Settings", kind: "settings", to: "/settings/people", key: "," };
+
+/** What needs somebody, by what it is about. Home and the finder both draw it, and the finder is on every page. */
+export const NEEDS: Record<Awaited<ReturnType<typeof homeNeedsFn>>["needs"][number]["about"], Kind> = { queue: "queue", channel: "message", alert: "bell", approval: "agent", issue: "issue" };
 
 export const EVERY = PLACES.flatMap(({ places }) => places);
 const under = (path: string, address: string) => path === address || (address !== "/" && path.startsWith(`${address}/`));

@@ -10,8 +10,9 @@ import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type C
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { sayEvent, useChartGroup } from "./group.tsx";
-import { courseOf, layOut, Marks, NUMBER, peakOf, Scale, stacked, toneStyle, type Layout, type Size } from "./marks.tsx";
+import { courseOf, layOut, Marks, NUMBER, peakOf, Scale, stacked, type Layout, type Size } from "./marks.tsx";
 import { bucketSize, type Span } from "./scale.ts";
+import { toneStyle } from "./tone.ts";
 
 /** 1: what the chart is about. 2: beside it. 3: in the background. 4: a part of a count. 5 to 8: more lines side by side. warn: to be seen, and not a failure. bad: what went wrong. Never a colour, always a meaning. */
 export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | "warn" | "bad";

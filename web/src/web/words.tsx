@@ -1,12 +1,9 @@
 import type { ReactNode } from "react";
 import type { VisitFact, VisitOnly } from "@server/api/web-types.ts";
 import { country, language, since } from "@web/lib/say.ts";
-import { z } from "@web/lib/search.ts";
 import { Read } from "../kit/index.ts";
 
-/** What the two screens of visits are narrowed to, in their address. The words are the same, so one opens the other. */
 export type Fact = VisitFact | "page";
-export const only = z.record(z.string(), z.string()).optional().catch(undefined);
 
 export const factsOf = (said: VisitOnly = {}) => Object.entries(said).filter((one): one is [Fact, string] => one[1] !== undefined);
 /** The same without one of them, or with another. Nothing left is not said. */

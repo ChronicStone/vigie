@@ -15,7 +15,6 @@ import { projectsPage } from "@server/api/projects-page.ts";
 import { changeMyName, youPage } from "@server/api/you-page.ts";
 import { serverPage } from "@server/api/server-page.ts";
 import { securityPage } from "@server/api/security-page.ts";
-import { settingsMenu } from "@server/api/settings-menu.ts";
 import { LEAVABLE } from "@server/lib/left-out.ts";
 import { config } from "@server/config.ts";
 import { checkAddressLive, mayUsePrivateAddress } from "@server/lib/checked-url.ts";
@@ -33,7 +32,6 @@ export const changeReachFn = createServerFn({ method: "POST" }).middleware([may(
 export const rolesPageFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => rolesPage(context.actor));
 export const mySelfFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => mySelf(context.actor));
 export const securityPageFn = createServerFn().middleware([may("sign-in:manage")]).handler(({ context }) => securityPage(context.actor));
-export const settingsMenuFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => settingsMenu(context.actor));
 export const keysPageFn = createServerFn().middleware([may("keys:manage")]).handler(({ context }) => keysPage(context.actor));
 export const keyCallsFn = createServerFn().middleware([may("keys:manage")]).validator(idIn).handler(({ data, context }) => keyCalls(data.id, context.actor));
 /** Their own agents, or everyone's for whoever manages them: `agents.ts` checks it. */
