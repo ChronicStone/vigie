@@ -11,7 +11,7 @@ import { errorText, lastOf, useFn } from "@web/lib/api.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { useHeld } from "@web/lib/held.ts";
 import { asText, besideKind, exactly, hasTerm, kindIn, narrowed as keptTo, plainWords, saidOf, split, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
-import { at as sayTime, count, day } from "@web/lib/say.ts";
+import { count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { ColumnsButton } from "../logs/columns.tsx";
 import { Groups } from "../logs/groups.tsx";
@@ -33,7 +33,7 @@ import { Volume } from "../logs/volume.tsx";
 import { useShellData } from "../shell/data.ts";
 import { useBefore } from "../shell/before.ts";
 import { KeptSearches } from "../shell/kept.tsx";
-import { Nothing } from "../shell/nothing.tsx";
+import { Nothing, since } from "../shell/nothing.tsx";
 import { useTyped } from "../shell/typed.ts";
 
 const search = z
@@ -60,6 +60,7 @@ const search = z
   .transform(({ filters, kind, level, ...rest }) => ({ ...rest, filters: undefined, kind: undefined, level: level === "all" ? undefined : level, q: [kind && !["log", "all", "operation"].includes(kind) && !kindIn(rest.q ?? "") && termOf("kind", kind), rest.q, filters && asText(filters as Filter[])].filter(Boolean).join(" ") || undefined }));
 export const Route = createFileRoute("/_app/logs/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: LogsPage });
 
+const HALF = 30 * 60_000;
 const FOLDED = "log filters folded";
 const dayOf = ({ t }: LogListRow) => day(t);
 const listOf = (text: string | undefined) => (text ? text.split(",").filter(Boolean) : []);
@@ -110,10 +111,10 @@ function LogsPage() {
   const dated = before !== undefined;
   const rows = before?.rows ?? found;
   const on = { kind: kind ? [kind] : [], level: listOf(level), service: listOf(scope.services), version: saidIn(q, "version"), route: saidIn(q, "route") };
-  // Around a search of one kind stand the others of that kind, and all the lines when it has none.
+  // Around a search of one kind stand the others of that kind. When it has none, the lists have all the lines, to choose another.
   const isBare = kind !== undefined && !besideKind(q) && !level && !pattern && !on.service.length;
-  const about = isEmpty && isBare ? undefined : kind;
-  const around = !isEmpty ? asked : about ? { q: termOf("kind", about) } : {};
+  const around = !isEmpty ? asked : kind ? { q: termOf("kind", kind) } : {};
+  const beyond = isEmpty && isBare ? {} : around;
   // A link to a line that is not among the first ones: the list goes to where it was written.
   const [sought, setSought] = useState(event);
   const isHere = rows?.some(({ id }) => id === sought);
@@ -126,8 +127,8 @@ function LogsPage() {
     else toast(errorText(lost.error));
   }, [sought, isHere, lost.data, lost.error, set]);
   const volume = useFn(logVolumeFn, { ...seen, ...around }, { refetchInterval: false });
-  const facets = useFn(logFacetsFn, { ...seen, ...around }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
-  const kinds = useFn(eventKindsFn, { ...seen, ...around }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });
+  const facets = useFn(logFacetsFn, { ...seen, ...beyond }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
+  const kinds = useFn(eventKindsFn, { ...seen, ...beyond }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });
   const patterns = useFn(logPatternsFn, { ...seen, ...asked, pattern: undefined }, { refetchInterval: false });
   const blanks = useFn(logBlanksFn, { ...seen, ...(level && { level }), pattern: pattern ?? "" }, { refetchInterval: false, enabled: pattern !== undefined });
 
@@ -170,9 +171,10 @@ function LogsPage() {
   const narrowed = Boolean(q || level || pattern);
   // Its ticks say it where they can be seen.
   const levels = folded || drawn || !wide ? on.level : [];
-  const last = before && sayTime(before.rows[0]!.t, "full");
+  const lastAt = before?.rows[0]!.t;
+  const last = lastAt !== undefined ? since(lastAt) : undefined;
   const showAll = () => step({ q: undefined, level: undefined, pattern: undefined, svc: undefined });
-  const empty = isBare ? <Empty note={last && `Last one ${last}`} action={<Button onClick={showAll}>Show all</Button>}>{noneOf(kind)}</Empty>
+  const empty = isBare ? <Empty note={last && `Last one ${last}`} action={lastAt === undefined ? <Button onClick={showAll}>Show all</Button> : <Button onClick={() => step({ range: undefined, from: lastAt - HALF, to: lastAt + HALF })}>{`Go to ${last}`}</Button>}>{noneOf(kind)}</Empty>
     : narrowed ? <Unmatched text={q} last={last} onClear={showAll} /> : <Nothing one="line" part="event" kind="logs" />;
   const alertOn = (line: LogListRow) => go("/alerts/new", { rule: { when: { source: "log-count", where: {}, search: line.route ? termOf("route", line.route) : line.taskKind ? termOf("task.kind", line.taskKind) : withWord("", lineOf(line)), ...(line.level !== "info" && { level: line.level }) }, window: "10m" } });
   const name = kind && kindName(kind, kinds.data?.map((one) => one.kind));
@@ -182,7 +184,7 @@ function LogsPage() {
   return (
     <>
       {kind && <BarTools>{narrow ? <BarMenu><MenuItem onSelect={compare}>Compare</MenuItem></BarMenu> : <Button onClick={compare}>Compare</Button>}</BarTools>}
-      {!(volume.data?.never) && <Volume of={volume} what={about && name} facts={kind && its.of?.main !== null && <Spread of={its.figures} field={its.of?.main ?? undefined} />} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
+      {!(volume.data?.never) && <Volume of={volume} what={name} facts={kind && its.of?.main !== null && <Spread of={its.figures} field={its.of?.main ?? undefined} />} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
         <Narrowed by={!folded && !drawn && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} partings={its.partings} on={on} isOn={deeds.isOn} onPress={only} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
           <Block list title="Lines" tabs={<Tabs label="What is listed" value={view} onChange={(next) => step({ view: next === "patterns" ? next : undefined, by: next === "groups" ? (splits[0] ?? "service") : undefined, event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }, ...(kind ? [{ value: "groups" as const, label: "Groups" }] : [])]} />}
             actions={<>

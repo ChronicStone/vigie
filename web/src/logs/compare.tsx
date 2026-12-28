@@ -120,7 +120,7 @@ const cell = columnsOf<Row>();
 /** One bar for both sides: how many of the first ones have it, and a tick where the others stand. */
 function columnsFor(name: string, others: string): Columns<Row> {
   return [
-    cell.accessor("field", { header: "Field", enableSorting: false, meta: { width: "minmax(150px, 250px)", phone: "under", waits: "name", quiet: true }, cell: ({ row: { original: row } }) => <span title={[row.field, ...row.with.map(({ field }) => field)].join("\n")}><Ident as="text">{row.field}</Ident></span> }),
+    cell.accessor("field", { header: "Field", enableSorting: false, meta: { width: "minmax(150px, 250px)", phone: "under", waits: "name", quiet: true }, cell: ({ row: { original: row } }) => <span title={[row.field, ...row.with.map(({ field }) => field)].join("\n")}><Ident>{row.field}</Ident></span> }),
     cell.accessor("value", { header: "Value", enableSorting: false, meta: { width: "minmax(150px, 1fr)", phone: "minmax(0, 1fr)" }, cell: ({ row: { original: row } }) => <Recorded name={row.field}>{traitSaid(row)}</Recorded> }),
     cell.accessor((row) => row.inside - row.others, { id: "gap", header: "", enableSorting: false, meta: { width: "minmax(160px, 398px)", phone: false, waits: "bar" }, cell: ({ row: { original: row } }) => <Meter value={row.inside} of={1} limit={row.others} bad={false} label={`${say.share(row.inside)} of ${name}, ${say.share(row.others)} of ${others}`} /> }),
     cell.accessor("inside", { header: name, enableSorting: false, meta: { width: "110px", align: "end", phone: "72px" }, cell: (share) => <Percent main>{say.share(share.getValue(), "short")}</Percent> }),

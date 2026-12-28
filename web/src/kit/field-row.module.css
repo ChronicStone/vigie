@@ -18,9 +18,9 @@
 @media (hover: hover) { .value button:hover { text-decoration-line: underline; } }
 /* The line under the pointer goes before the one that has the focus. */
 @media (hover: hover) { .fields:has(.row:hover) .row:not(:hover) { background: none; } .fields:has(.row:hover) .row:not(:hover) > .deeds { display: none; } }
-/* Over the end of the line, on its own ground: the value under it does not move. */
+/* Over the end of the line, on its own ground: the value under it does not move. Under a finger it has its own line, and no letter is under it. */
 .deeds { --k-control: 20px; position: absolute; top: 4px; right: calc(var(--k-edge) - 4px); display: flex; align-items: center; gap: var(--k-in); padding-left: var(--k-gap); background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-ground); }
 .deeds > button:not([data-kind]) { height: 20px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--k-radius-chip); background: var(--k-chip); color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-caption) / var(--k-lead) var(--k-sans); letter-spacing: 0; cursor: pointer; }
 @media (hover: hover) { .deeds > button:not([data-kind]):hover { background: var(--k-selected); } }
 @media (max-width: 600px) { .fields { --name: 124px; } .name { overflow-wrap: anywhere; white-space: normal; } }
-@media (pointer: coarse) { .row { padding-block: 8px; } .deeds { --k-control: 28px; top: 4px; } .deeds > button:not([data-kind]) { height: 28px; } }
+@media (pointer: coarse) { .row { flex-wrap: wrap; padding-block: 8px; } .deeds { --k-control: 28px; position: static; flex: 1 0 100%; padding-left: calc(var(--name) + 12px); background: none; } .deeds > button:not([data-kind]) { height: 28px; } }

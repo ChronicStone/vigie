@@ -227,3 +227,8 @@ test("a release that is a commit is said in seven letters, and any other as it i
   expect([commit.toUpperCase(), `2.4.0-${commit}`, `main@${commit.slice(0, 12)}`].map(shortRelease)).toEqual(["9F3C2A7", "2.4.0-9f3c2a7", "main@9f3c2a7"]);
   for (const kept of ["2.4.0", "1ed5c2dc", "202612251430", "2026.12.25-a41c7de", "v11", "release-candidate"]) expect(shortRelease(kept)).toBe(kept);
 });
+
+test("what Vigie fills in a statement is read as a function, in one piece", () => {
+  const inks = readStatement("select a from requests where $__timeFilter(at) and env = $__env and id = $1")[0]!.filter(({ text }) => text.includes("$")).map(({ text, ink }) => [text, ink]);
+  expect(inks).toEqual([["$__timeFilter", "sql-function"], ["$__env", "sql-function"], ["$1", "sql-param"]]);
+});
