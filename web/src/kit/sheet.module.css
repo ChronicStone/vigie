@@ -40,8 +40,9 @@
 .head > [role="tablist"] { align-self: stretch; height: auto; margin-left: calc(-1 * var(--k-edge)); }
 .head > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
 .head > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
-.head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 200px; }
-.head > [role="tablist"] ~ .actions > :has(input) { flex: 1; }
+/* The words of its tabs are whole before a search is long. */
+.head > [role="tablist"] ~ .actions:has(input) { flex: 1 1000 320px; min-width: 0; }
+.head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 0; min-width: 120px; }
 
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
 .measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
@@ -133,7 +134,11 @@
   .head:has(> [role="tablist"]):not(:has(input)) { flex-wrap: nowrap; height: var(--k-block-head); }
   .head > [role="tablist"] { min-height: var(--k-row-item); }
   .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin-right: calc(-1 * var(--k-around)); }
-  .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
+  .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 100%; flex-wrap: wrap; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
+  /* The search has a line, and what is chosen beside it the next. */
+  .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 100%; }
+  .head > [role="tablist"] ~ .actions > [role="radiogroup"] { flex: 1 1 0; }
+  .head > [role="tablist"] ~ .actions [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .head > .actions { flex: 0 1 auto; margin-left: auto; }
   .top { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
   .top > svg { align-self: flex-start; margin-top: 4px; }

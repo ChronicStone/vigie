@@ -8,12 +8,12 @@
 .fits[data-fits="no"] .legend { position: absolute; visibility: hidden; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: var(--k-text-2); font-size: var(--k-text-small); }
 .legend > * { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); }
-.legend i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--shade); }
+.legend > * > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--shade); }
 .legend span > span, .legend button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend b { color: var(--k-lit); font-weight: var(--k-weight-strong); white-space: nowrap; }
 .legend button { cursor: pointer; }
 .legend button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
 .legend button[aria-pressed="false"] { color: var(--k-muted); }
-.legend button[aria-pressed="false"] i { background: none; box-shadow: inset 0 0 0 1px var(--shade); }
+.legend button[aria-pressed="false"] > i { background: none; box-shadow: inset 0 0 0 1px var(--shade); }
 @media (hover: hover) { .legend button:hover { color: var(--k-lit); } }
 @media (forced-colors: active) { .legend i { forced-color-adjust: none; } }

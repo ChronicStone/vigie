@@ -1,14 +1,14 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Read, Recorded } from "./ident.tsx";
 import blocks from "./blocks.module.css";
 import { blocksOf } from "./blocks.ts";
 import css from "./shares.module.css";
 
 /** One part of a whole. `as`: what time is spent on has its own shade, the same in a bar, in a chart and in a trace. Left out: the shades of the data, in their order. */
-export type Part = { id: string; label: string; value: number; as?: "code" | "database" | "provider" | "queue" | "cache" | /** The same at another time, behind the curve of a chart. */ "before"; bad?: boolean };
+export type Part = { id: string; label: string; value: number; as?: "code" | "database" | "provider" | "queue" | "cache" | /** To be seen, and not a failure. */ "warn" | /** The same at another time, behind the curve of a chart. */ "before"; bad?: boolean };
 /** Shades that stay apart side by side, for parts that have none of their own. */
 const DATA = [1, 2, 4, 7, 6, 5, 8, 3];
-const shadeOf = ({ as, bad }: Pick<Part, "as" | "bad">, nth: number) => (bad ? "var(--k-bad)" : as === "before" ? "var(--k-muted)" : as ? `var(--k-step-${as})` : `var(--k-data-${DATA[nth % DATA.length]})`);
+const shadeOf = ({ as, bad }: Pick<Part, "as" | "bad">, nth: number) => (bad ? "var(--k-bad)" : as === "before" ? "var(--k-muted)" : as === "warn" ? "var(--k-warn)" : as ? `var(--k-step-${as})` : `var(--k-data-${DATA[nth % DATA.length]})`);
 
 /**
  * What a whole is made of: where the time went, what the runs were. One bar, or one bar per row on the same scale: `of` is then the longest of them.
@@ -35,7 +35,7 @@ export function longestOf(all: readonly number[]) {
 }
 
 /** What each shade is. With `onPick` each one can be taken off the drawing, and put back. Where there is no room it leaves: each mark says its own name. In the head of a column it has one line: when the names do not fit, `else` stands there, whole. */
-export function Legend({ of, off, onPick, else: word }: { /** One word for all of them: "Time". */ else?: string; of: readonly (Pick<Part, "id" | "label" | "as" | "bad"> & { /** How much of it. */ says?: string; /** The field whose value it is. */ field?: string })[]; off?: ReadonlySet<string>; onPick?: (id: string) => void }) {
+export function Legend({ of, off, onPick, else: word }: { /** One word for all of them: "Time". */ else?: string; of: readonly (Pick<Part, "id" | "label" | "as" | "bad"> & { /** How much of it. */ says?: ReactNode; /** The field whose value it is. */ field?: string })[]; off?: ReadonlySet<string>; onPick?: (id: string) => void }) {
   const place = useRef<HTMLSpanElement>(null);
   const [short, setShort] = useState(false);
   useLayoutEffect(() => {

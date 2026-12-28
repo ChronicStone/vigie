@@ -58,7 +58,7 @@ export interface BlockProps {
   names?: boolean;
   /** Its title is a sentence somebody wrote, to be answered: it takes a second line before it is cut. */
   asks?: boolean;
-  /** A list that takes the height there is and scrolls inside: a <Bar> or its <Tabs> open it, a <Table> fills it. Its title is then only said. */
+  /** A list that takes the height there is and scrolls inside: a <Bar>, its <Tabs> or a header with something at its end open it, a <Table> fills it. Without such a header its title is only said. */
   list?: boolean;
   children?: ReactNode;
 }
@@ -79,7 +79,7 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
     <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      {(!list || tabs) && <header className={css.head} hidden={trouble !== null && !tabs}>
+      {(!list || tabs || actions) && <header className={css.head} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
