@@ -234,7 +234,7 @@ export function Hands({ doc, marks, chosen, onChoose, onDo, onSay, take }: { doc
         {!lifted && drawn.lines.map((line) => <div key={line.id} className={css.line} data-line={line.id} data-dir={line.dir} data-pulled={live?.pulled === line.id || undefined} style={line.dir === "v" ? at(line, { height: line.h }) : at(line, { width: line.w })} onPointerDown={(event) => drag(event, line.id, line.dir === "v" ? [line] : [], line.dir === "h" ? [line] : [])} onDoubleClick={() => equal(line)} />)}
         {drawn.crosses.map((cross) => <span key={cross.id} className={css.cross} data-cross={cross.id} data-pulls={lifted ? undefined : ""} style={at(cross)} onPointerDown={(event) => dragCross(event, cross)} />)}
         {live?.guides?.map((guide) => <span key={`${guide.x}.${guide.y}`} className={css.guide} style={at(guide, { height: guide.h })} />)}
-        {!lifted && chosen.map((id) => { const box = drawn.rects.get(id); return box && <span key={id} className={css.on} style={around(box)} />; })}
+        {!lifted && chosen.map((id) => { const box = drawn.rects.get(id); return box && <span key={id} className={css.on} style={boxOf(box)} />; })}
         {handles && (
           <>
             {(handles.right ?? handles.left) && <span className={css.handle} data-pulls="width" style={at({ x: handles.right ? handles.right.x : handles.left!.x, y: handles.box.y + handles.box.h / 2 })} onPointerDown={(event) => { const line = handles.from.right ?? handles.from.left; if (line) drag(event, line.id, [line], []); }} />}
@@ -251,23 +251,22 @@ export function Hands({ doc, marks, chosen, onChoose, onDo, onSay, take }: { doc
 }
 
 const SIDES: Record<string, Side> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" };
-/** Its outline lies on the four lines around it. */
-const around = ({ x, y, w, h }: Rect) => { const [left, top] = [Math.max(0, x - 1), Math.max(0, y - 1)]; return boxOf({ x: left, y: top, w: x + w + 1 - left, h: y + h + 1 - top }); };
-
 /** The line on each side of a chart. At the edge of the board there is none. */
 function linesOf({ rects, lines }: Placed, id: string): Partial<Record<Side, Line>> {
   const box = rects.get(id);
   if (!box) return {};
   const beside = lines.filter(({ dir, y, h }) => dir === "v" && y <= box.y && y + h >= box.y + box.h);
   const over = lines.filter(({ dir, x, w }) => dir === "h" && x <= box.x && x + w >= box.x + box.w);
-  return { left: beside.find(({ x }) => x === box.x - 1), right: beside.find(({ x }) => x === box.x + box.w), top: over.find(({ y }) => y === box.y - 1), bottom: over.find(({ y }) => y === box.y + box.h) };
+  return { left: beside.find(({ x, w }) => x + w === box.x), right: beside.find(({ x }) => x === box.x + box.w), top: over.find(({ y, h }) => y + h === box.y), bottom: over.find(({ y }) => y === box.y + box.h) };
 }
 
 /** A line catches on the others and on 24ths of the board, when it comes near. */
 function caught(wanted: { x: number; y: number }, { lines, bands }: Placed, W: number, v: readonly Line[], h: readonly Line[]) {
   if (v.length) {
     const met = lines.find(({ dir, x, id }) => dir === "v" && Math.abs(x - wanted.x) <= MAGNET && !v.some((one) => one.id === id));
-    const step = Math.round(wanted.x / (W / 24)) * (W / 24);
+    // The middle of the air stands on them.
+    const half = v[0]!.w / 2;
+    const step = Math.round((wanted.x + half) / (W / 24)) * (W / 24) - half;
     if (met) wanted.x = met.x;
     else if (Math.abs(step - wanted.x) <= MAGNET) wanted.x = Math.round(step);
   }

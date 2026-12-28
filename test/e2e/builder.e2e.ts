@@ -1,6 +1,7 @@
 /** A dashboard made with the hands: from the metrics, on the board, with the keys, by an agent, and on a phone. Needs what places.e2e.ts needs. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { type Page } from "playwright-core";
+import { GAP } from "../../server/boards/sheet.ts";
 import { complaintsOf, createOwner, ENVIRONMENT, type Running, start } from "./running.ts";
 
 setDefaultTimeout(60_000);
@@ -47,8 +48,8 @@ test("metrics are dragged onto an empty board, and the others make room", async 
   await drag(await from("all:queries"), [requests.x + 200, requests.y + requests.height + 4]);
   const now = await charts();
   expect(now.Requests!.y).toBe(now.Jobs!.y);
-  expect(now.Requests!.w + now.Jobs!.w + 1).toBe(now["SQL queries"]!.w);
-  expect(now["SQL queries"]!.y).toBe(now.Requests!.h + 1);
+  expect(now.Requests!.w + now.Jobs!.w + GAP).toBe(now["SQL queries"]!.w);
+  expect(now["SQL queries"]!.y).toBe(now.Requests!.h + GAP);
 });
 
 test("a line is pulled, the corner too, and each gesture is one step back", async () => {

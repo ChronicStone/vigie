@@ -1,7 +1,7 @@
 /**
  * The sheet of a dashboard: always full, whatever is done to it.
  * A band is as wide as the board and as high as someone made it. Inside, a node is one chart, or a row or a column of
- * nodes that fills its place. A gap or an overlap has no way to be written down, and every rule of the sheet is the line
+ * nodes that fills its place. A hole or an overlap has no way to be written down, and every line of the sheet is the air
  * between two nodes. Nothing here asks for anything: the page, the server and the agents share this file.
  */
 export type Node = string | { dir: "row" | "col"; kids: { /** Its share of the whole. */ size: number; node: Node }[] };
@@ -29,6 +29,10 @@ export type Target =
 export const [LEAST_W, LEAST_H, MOST_H] = [112, 84, 1200];
 export const HIGH = { number: 132, chart: 272, /** On a phone, with the names of its lines. */ named: 352, /** Two, one over the other. */ two: 400 } as const;
 
+/** The air between two charts: `--k-between`, which is less on a phone. */
+export const [GAP, PHONE] = [12, 600];
+export const gapIn = (W: number) => (W <= PHONE ? 8 : GAP);
+
 export const row = (...kids: [number, Node][]): Node => ({ dir: "row", kids: kids.map(([size, node]) => ({ size, node })) });
 export const col = (...kids: [number, Node][]): Node => ({ dir: "col", kids: kids.map(([size, node]) => ({ size, node })) });
 /** Side by side, each as wide as the others. */
@@ -41,7 +45,7 @@ export const order = (sheet: Sheet) => sheet.flatMap(({ node }) => leaves(node))
 const least = (node: Node, side: "w" | "h"): number => {
   if (typeof node === "string") return side === "w" ? LEAST_W : LEAST_H;
   const each = node.kids.map((kid) => least(kid.node, side));
-  return (node.dir === "row") === (side === "w") ? each.reduce((sum, one) => sum + one, 0) + each.length - 1 : Math.max(...each);
+  return (node.dir === "row") === (side === "w") ? each.reduce((sum, one) => sum + one, 0) + (each.length - 1) * GAP : Math.max(...each);
 };
 
 /** One in another of the same direction is one, alone is itself, and the shares add up to one. */
@@ -66,29 +70,30 @@ const settled = (sheet: Sheet, hold = false): Sheet =>
 
 // ── Where everything is ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Whole pixels, with one of them between two neighbours. */
-function lengths(kids: Split["kids"], length: number): { from: number; long: number }[] {
-  const room = length - (kids.length - 1);
+/** Whole pixels, with the air between two neighbours. */
+function lengths(kids: Split["kids"], length: number, gap: number): { from: number; long: number }[] {
+  const room = length - (kids.length - 1) * gap;
   const whole = kids.reduce((all, { size }) => all + size, 0);
   let sum = 0;
   return kids.map(({ size }, i) => {
-    const from = Math.round((sum / whole) * room) + i;
+    const from = Math.round((sum / whole) * room) + i * gap;
     sum += size;
-    return { from, long: Math.round((sum / whole) * room) + i - from };
+    return { from, long: Math.round((sum / whole) * room) + i * gap - from };
   });
 }
 const partOf = (box: Rect, dir: Split["dir"], { from, long }: { from: number; long: number }): Rect => (dir === "row" ? { ...box, x: box.x + from, w: long } : { ...box, y: box.y + from, h: long });
 
 export function draw(sheet: Sheet, W: number): Placed {
+  const gap = gapIn(W);
   const placed: Omit<Placed, "crosses" | "height"> = { rects: new Map(), holes: [], lines: [], bands: [] };
   const visit = (node: Node, box: Rect, band: string, path: number[]) => {
     if (typeof node === "string") return void placed.rects.set(node, box);
-    const parts = lengths(node.kids, node.dir === "row" ? box.w : box.h);
+    const parts = lengths(node.kids, node.dir === "row" ? box.w : box.h, gap);
     for (const [i, part] of parts.entries()) {
       const own = partOf(box, node.dir, part);
       visit(node.kids[i]!.node, own, band, [...path, i]);
       if (i === parts.length - 1) continue;
-      const line = node.dir === "row" ? { ...own, x: own.x + own.w, w: 1, dir: "v" as const } : { ...own, y: own.y + own.h, h: 1, dir: "h" as const };
+      const line = node.dir === "row" ? { ...own, x: own.x + own.w, w: gap, dir: "v" as const } : { ...own, y: own.y + own.h, h: gap, dir: "h" as const };
       placed.lines.push({ ...line, id: `${band}.${path.join("-")}.${i}`, at: { band, path, at: i } });
     }
   };
@@ -99,20 +104,20 @@ export function draw(sheet: Sheet, W: number): Placed {
     if (node) visit(node, box, id, []);
     else placed.holes.push(box);
     y += h;
-    placed.lines.push({ x: 0, y, w: W, h: 1, dir: "h", id: `${id}.bottom`, at: { band: id, bottom: true } });
-    y += 1;
+    placed.lines.push({ x: 0, y, w: W, h: gap, dir: "h", id: `${id}.bottom`, at: { band: id, bottom: true } });
+    y += gap;
   }
   return { ...placed, crosses: crossesOf(placed.lines, W), height: y };
 }
 
-/** Where rules meet. A cross takes hold of all of them. */
+/** Where lines meet. A cross takes hold of all of them. */
 function crossesOf(lines: readonly Line[], W: number): Cross[] {
   const all = new Map<string, Cross>();
   const level = lines.filter(({ dir }) => dir === "h");
   for (const v of lines) {
     if (v.dir !== "v" || v.x <= 0 || v.x >= W) continue;
     for (const h of level) {
-      if (h.y < v.y - 1 || h.y > v.y + v.h || v.x < h.x - 1 || v.x > h.x + h.w) continue;
+      if (h.y < v.y - h.h || h.y > v.y + v.h || v.x < h.x - v.w || v.x > h.x + h.w) continue;
       const id = `${v.x}.${h.y}`;
       const cross = all.get(id) ?? { id, x: v.x, y: h.y, v: [], h: [] };
       if (!cross.v.includes(v)) cross.v.push(v);
@@ -133,19 +138,19 @@ function boxAt({ node, h }: Band, W: number, path: readonly number[]): Rect {
   let [here, box] = [node!, { x: 0, y: 0, w: W, h }];
   for (const i of path) {
     const { dir, kids } = here as Split;
-    box = partOf(box, dir, lengths(kids, dir === "row" ? box.w : box.h)[i]!);
+    box = partOf(box, dir, lengths(kids, dir === "row" ? box.w : box.h, gapIn(W))[i]!);
     here = kids[i]!.node;
   }
   return box;
 }
 
-/** Moves one rule by so many pixels. What is squeezed to its least pushes the next one. */
+/** Moves one line by so many pixels. What is squeezed to its least pushes the next one. */
 export function pull(sheet: Sheet, W: number, where: LineAt, by: number): Sheet {
   if ("bottom" in where) return onBand(sheet, where.band, (band) => ({ ...band, h: Math.max(band.node ? least(band.node, "h") : LEAST_H, Math.min(MOST_H, Math.round(band.h + by))) }));
   return onBand(sheet, where.band, (band) => {
     const split = within(band.node!, where.path) as Split;
     const side = split.dir === "row" ? "w" : "h";
-    const long = lengths(split.kids, boxAt(band, W, where.path)[side]).map((one) => one.long);
+    const long = lengths(split.kids, boxAt(band, W, where.path)[side], gapIn(W)).map((one) => one.long);
     const each = split.kids.map((kid) => least(kid.node, side));
     const before = long.map((_, i) => i).slice(0, where.at + 1).toReversed();
     const after = long.map((_, i) => i).slice(where.at + 1);
@@ -269,12 +274,12 @@ export const letGo = (sheet: Sheet) => settled(sheet);
 const [NEAR, EDGE] = [13, 18];
 const inside = ({ x, y, w, h }: Rect, at: { x: number; y: number }) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h;
 
-/** On a rule: between its two sides. At the end of a band: last in it. On a side of a chart: beside it. In the middle: they change places. */
+/** On a line: between its two sides. At the end of a band: last in it. On a side of a chart: beside it. In the middle: they change places. */
 export function aim({ rects, lines, bands }: Placed, sheet: Sheet, W: number, at: { x: number; y: number }, lifted: readonly string[]): Target | null {
   const { x, y } = at;
   if (lifted.some((id) => { const box = rects.get(id); return box && inside(box, at); })) return null;
   if (y <= NEAR) return { under: null };
-  const far = (line: Line) => Math.abs(line.dir === "v" ? x - line.x : y - line.y);
+  const far = (line: Line) => Math.abs(line.dir === "v" ? x - line.x - line.w / 2 : y - line.y - line.h / 2);
   const line = lines.filter((one) => far(one) <= NEAR && (one.dir === "v" ? y >= one.y && y < one.y + one.h : x >= one.x && x < one.x + one.w)).toSorted((a, b) => far(a) - far(b))[0];
   if (line) {
     if ("bottom" in line.at) return { under: line.at.band };
@@ -293,7 +298,7 @@ export function aim({ rects, lines, bands }: Placed, sheet: Sheet, W: number, at
   if (lifted.length === 1 && rects.has(lifted[0]!) && Math.abs(across - 0.5) < 0.17 && Math.abs(down - 0.5) < 0.2) return { swap: of };
   const sides: [number, Side][] = [[across, "left"], [1 - across, "right"], [down, "top"], [1 - down, "bottom"]];
   // Too narrow for two: one goes over the other.
-  const room = sides.filter(([, side]) => side === "top" || side === "bottom" || box.w >= 2 * LEAST_W + 1);
+  const room = sides.filter(([, side]) => side === "top" || side === "bottom" || box.w >= 2 * LEAST_W + GAP);
   return { beside: [of], side: room.toSorted((a, b) => a[0] - b[0])[0]![1] };
 }
 

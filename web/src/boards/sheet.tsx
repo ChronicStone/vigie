@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Drawn } from "@server/boards/draw.ts";
 import type { Board, Tile } from "../../../server/boards/board.ts";
-import { draw, equally, fitTo, HIGH, type Rect, type Sheet, stacked } from "../../../server/boards/sheet.ts";
+import { draw, equally, fitTo, gapIn, HIGH, PHONE, type Rect, type Sheet, stacked } from "../../../server/boards/sheet.ts";
 import { ChartGroup, type Kind } from "../kit/index.ts";
 import css from "./board.module.css";
 import { kindOf } from "./body.tsx";
@@ -32,7 +32,6 @@ export type Plan = { sheet: Sheet; shapes: Record<string, Shape>; phone?: readon
 export const planOf = ({ sheet, tiles }: Board, phone?: readonly string[]): Plan => ({ sheet, shapes: shapesOf(tiles), ...(phone && { phone }) });
 
 /** A sheet that is read: its charts in their places. */
-const PHONE = 600;
 function Read({ plan: { sheet, shapes, phone }, children }: { plan: Plan; children: (id: string, box: Rect) => ReactNode }) {
   const surface = useRef<HTMLDivElement>(null);
   const width = useWidth(surface);
@@ -42,7 +41,7 @@ function Read({ plan: { sheet, shapes, phone }, children }: { plan: Plan; childr
     return draw(width <= PHONE ? stacked(sheet, phone, isSmall, is("isLong"), is("isSplit")) : fitTo(sheet, width, isSmall), width);
   }, [sheet, shapes, phone, width]);
   return (
-    <div ref={surface} className={css.sheet} style={{ height }}>
+    <div ref={surface} className={css.sheet} style={{ height: Math.max(0, height - gapIn(width)) }}>
       {width > 0 && [...rects].map(([id, box]) => <div key={id} className={css.tile} style={boxOf(box)}>{children(id, box)}</div>)}
     </div>
   );

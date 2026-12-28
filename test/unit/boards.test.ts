@@ -2,7 +2,7 @@ import { asBefore, inKeys } from "../../server/boards/names.ts";
 import { describe, expect, test } from "bun:test";
 import { hasRisen, limitsFor } from "../../server/boards/draw.ts";
 import { type AskTile, boardOf, boardOfBlocks, type InRow, panelOf, readDefinition, type Tile, tileOfPanel, tilesOf } from "../../server/boards/board.ts";
-import { aim, draw, equally, even, fitTo, LEAST_H, LEAST_W, leaves, letGo, neighbour, order, place, pull, remove, row, type Sheet, type Target } from "../../server/boards/sheet.ts";
+import { aim, draw, equally, even, fitTo, gapIn, LEAST_H, LEAST_W, leaves, letGo, neighbour, order, place, pull, remove, row, type Sheet, type Target } from "../../server/boards/sheet.ts";
 import { apply, type Doc, lastDone, type Op, play, redo, type Step, taken, undo } from "../../server/boards/steps.ts";
 import type { Metric } from "../../server/boards/catalog.ts";
 import { ofRows } from "../../server/boards/table.ts";
@@ -21,8 +21,8 @@ describe("a dashboard kept in rows", () => {
   test("is a sheet with the same charts, as wide and as high", () => {
     const { sheet, tiles } = boardOf([{ height: 300, tiles: [inRow("a", 8), inRow("b", 4, "top")] }, { tiles: [inRow("n", 3, "number"), inRow("m", 9, "number")] }, { tiles: [inRow("c", 12)] }]);
     expect(shown(sheet)).toEqual(["300: a b", "132: n m", "272: c"]);
-    const { rects } = draw(sheet, 1201);
-    expect([rects.get("a")!.w, rects.get("b")!.w, rects.get("n")!.w, rects.get("c")!.w]).toEqual([800, 400, 300, 1201]);
+    const { rects } = draw(sheet, 1212);
+    expect([rects.get("a")!.w, rects.get("b")!.w, rects.get("n")!.w, rects.get("c")!.w]).toEqual([800, 400, 300, 1212]);
     expect(tiles.a).toEqual(tile("a"));
   });
 
@@ -56,7 +56,7 @@ const START = (): Sheet => [
   { id: "4", h: 240, node: equally(["h", "i"]) },
 ];
 const W = 1208;
-/** Each pixel of the sheet is in one chart, or on one line. */
+/** Each pixel of the sheet is in one chart, or in the air between two. */
 function expectWhole(sheet: Sheet) {
   const { rects, holes, height, lines } = draw(sheet, W);
   const boxes = [...rects.values(), ...holes, ...lines];
@@ -68,6 +68,10 @@ function expectWhole(sheet: Sheet) {
 }
 
 describe("the sheet", () => {
+  test("the air between two charts is the one between two blocks of any page", async () => {
+    const tokens = await Bun.file(new URL("../../web/src/kit/tokens.css", import.meta.url)).text();
+    expect([...tokens.matchAll(/--k-between: (\d+)px/g)].map(([, wide]) => Number(wide))).toEqual([gapIn(1200), gapIn(375)]);
+  });
   test("has no gap, no overlap and every chart after thousands of gestures, and each one played again gives the same", () => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -106,7 +110,7 @@ describe("the sheet", () => {
     expect(draw(pull(START(), W, low.at, -5000), W).rects.get("e")!.h).toBeGreaterThanOrEqual(LEAST_H);
   });
   test("along its own row a chart keeps its width, and equal is equal", () => {
-    const wide = (sheet: Sheet, id: string) => draw(sheet, 1202).rects.get(id)!.w;
+    const wide = (sheet: Sheet, id: string) => draw(sheet, 1224).rects.get(id)!.w;
     const moved = place(START(), ["c"], { beside: ["a"], side: "left" }, { band: "n" })!;
     expect(order(moved).slice(0, 3)).toEqual(["c", "a", "b"]);
     expect(wide(moved, "c")).toBe(wide(START(), "c"));
