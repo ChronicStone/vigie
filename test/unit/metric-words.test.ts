@@ -34,5 +34,5 @@ test("the newest release is the blue line, whatever its rank, and those before i
   expect(sorted.map(({ id }) => id)).toEqual(["b2", "c3", "a1"]);
   expect(sorted.map(({ values }) => values)).toEqual([[null, null, 2], [null, 1, null], [3, 4, 5]]);
   const shades = () => { throw new Error("not asked"); };
-  expect(tonesOf([{ label: "b2" }, { label: "c3", old: true }, { label: "a1", old: true }], shades)).toEqual([1, 3, 7]);
+  expect(tonesOf([{ label: "b2" }, { label: "c3", old: true }, { label: "a1", old: true }], shades)).toEqual([1, 7, 8]);
 });

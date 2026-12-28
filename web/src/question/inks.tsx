@@ -1,9 +1,7 @@
 import { createContext, use, useCallback, useState, type ReactNode } from "react";
-import { QUIET } from "./figures.ts";
+import { QUIET, TONES } from "./figures.ts";
 import type { Tone } from "../kit/chart/chart.tsx";
 
-/** One shade for each line, in order: strong, pale, slate, deep. The first four are apart in both themes. */
-const TONES = [1, 4, 5, 2, 6, 7, 8, 3] as const satisfies readonly Tone[];
 const Kept = createContext<Map<string, Tone> | null>(null);
 
 /** Inside, a name keeps its shade: the same machine is the same line on every chart, and stays it when the ranks change. */
@@ -22,7 +20,7 @@ export function useShades() {
 export function tonesOf(lines: readonly { label: string; old?: true }[], shades: ReturnType<typeof useShades>, taken?: Tone): Tone[] {
   if (!lines.some(({ old }) => old)) return shades(lines.map(({ label }) => label), taken);
   let before = 0;
-  const newest: Tone = taken !== 1 ? 1 : 4;
+  const newest: Tone = taken !== 1 ? 1 : 2;
   return lines.map(({ old }) => (old ? QUIET[before++ % QUIET.length]! : newest));
 }
 
