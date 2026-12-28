@@ -11,7 +11,7 @@ import { pace } from "@web/lib/rate.ts";
 import { count, rate, share, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { Block, columnsOf, Field, Figures, Meter, Name, Segmented, Split, Table, Tabs, Unmatched, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
+import { useNarrow, useOverPage } from "../kit/media.ts";
 import { toCome } from "../services/plan.ts";
 import { shortSql } from "../services/sql.ts";
 import { QueryBeside } from "../services/statement-read.tsx";
@@ -71,6 +71,7 @@ function DatabasePage() {
   const { at: { what, by = "trouble", q = "", at }, step, set } = useAddress(Route);
   const show = useOpen();
   const narrow = useNarrow();
+  const isTight = useOverPage();
   const [open, setOpen] = useState(false);
   const { env, from, to } = useScope();
   const asked = useScoped(statementListFn, {});
@@ -106,7 +107,7 @@ function DatabasePage() {
           tabs={<Tabs label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} tabs={[{ value: "queries", label: "Queries", count: data?.rows.length }, { value: "tables", label: "Tables" }]} />}
           actions={<>
             <Field label={find} hideLabel icon="search" type="search" placeholder={find} shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
-            {!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: "Most time" }, { value: "slow", label: "Slowest" }]} />}
+            {!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: isTight ? "Time" : "Most time" }, { value: "slow", label: "Slowest" }]} />}
           </>}
         >
           {what ? (

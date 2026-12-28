@@ -30,6 +30,6 @@ export const statementColumns = (top: number, narrow = false, faults: boolean | 
   ...(narrow && faults === "under" ? [one.display({ id: "under", header: "", cell: ({ row: { original: { fault, perMinute } } }) => <>{fault && <><StatementTag fault={fault} /> </>}{`${rate(perMinute)} /min`}</>, meta: { width: "1fr", phone: "under", quiet: true, waits: "word" } })] : []),
   ...(narrow && faults === true ? [one.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, each } } }) => (fault ? <StatementTag fault={fault} /> : ran(each)), meta: { align: "end", phone: "128px" } })] : []),
   one.accessor("each", { header: "Avg", cell: (cell) => ran(cell.getValue()), meta: { width: "80px", align: "end", phone: faults === true ? false : "84px" } }),
-  one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "104px", phone: false, waits: "bar" } }),
+  one.accessor((each) => each.share, { id: "part", header: "", enableSorting: false, cell: (cell) => <Meter value={cell.getValue()} of={top || 1} label="Share of the time of the database" />, meta: { width: "104px", phone: false, spare: true, waits: "bar" } }),
   one.accessor("share", { header: "DB time", cell: (cell) => <strong>{share(cell.getValue())}</strong>, meta: { width: "76px", align: "end", phone: false } }),
 ];
