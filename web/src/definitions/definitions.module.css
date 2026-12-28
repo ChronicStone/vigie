@@ -4,3 +4,7 @@
 .wide { grid-column: 1 / -1; min-width: 0; }
 .note { margin-left: 8px; color: var(--k-muted); }
 /* A cell of a list whose row is there and whose value the app has not said yet. */
+/* In a list: what is read first, then what is known of it. */
+.name { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.lit { color: var(--k-lit); }
+.quiet { color: var(--k-text-2); }

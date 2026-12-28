@@ -95,6 +95,15 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(seen.get("8002")).toMatchObject({ events: 2, failed: 1 });
     expect(seen.get("8003")).toMatchObject({ events: 1, failed: 0 });
   });
+  test("page by page they are the same ones in the same order, and a page after the last one is the first", async () => {
+    const all = (await seenLately({ ids: ["orderId"] }, moment)).map(({ id }) => id);
+    const paged = await Promise.all([0, 2, 4].map((after) => seenLately({ ids: ["orderId"] }, moment, 2, "", after)));
+    expect(paged.flat().map(({ id }) => id)).toEqual(all.slice(0, 6));
+    expect(paged.flat().every(({ of }) => of === all.length)).toBe(true);
+    const [first, beyond] = await Promise.all([0, 9].map((page) => thingList({ entity: "order", ...moment, page })));
+    expect(first!.rows.length).toBeGreaterThan(0);
+    expect(beyond).toEqual(first!);
+  });
   test("one that is looked for is found by the number people say, whenever it was", async () => {
     const at = { env: "PRD", from: now - 60_000, to: now };
     const ids = async (q?: string) => (await thingList({ entity: "order", ...at, ...(q && { q }) })).rows.map(({ id }) => id).toSorted();

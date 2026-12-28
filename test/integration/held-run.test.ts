@@ -81,7 +81,7 @@ test.skipIf(!CH)("an agent that opens them reads what the pages say", async () =
 
 test.skipIf(!CH)("the list of orders names the one that is held, and not those that only wait", async () => {
   const { rows } = await forVigie(() => thingList({ entity: "order", env: "PRD", from: NOW - 60 * MINUTE, to: NOW }));
-  expect(rows).toMatchObject([{ id: "2", held: true, failed: 0, of: 1 }]);
+  expect(rows).toMatchObject([{ id: "2", held: true, at: "Label", failed: 0, of: 1 }]);
 });
 
 test.skipIf(!CH)("the worker that holds a queue is drawn however long it has been silent", async () => {

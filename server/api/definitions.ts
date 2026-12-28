@@ -2,6 +2,7 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { act, offered } from "../definitions/act.ts";
 import { flowNow } from "../definitions/flows.ts";
 import { type At, askAt, filled, type Subject } from "../definitions/show.ts";
+import { stepNames } from "../definitions/followed.ts";
 import { type Moment, seenLately, type Told } from "../definitions/one.ts";
 import { withShipped } from "../definitions/shipped.ts";
 import { definitionsOf, EDITING } from "../definitions/store.ts";
@@ -74,11 +75,23 @@ export type ThingPage = Awaited<ReturnType<typeof thingPage>>;
 
 /** In "Order 7781" the number is what an id has too. */
 const idIn = (typed: string) => typed.trim().split(/\s+/).toSorted((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)) || b.length - a.length)[0]!;
-/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. */
-export async function thingList({ q, ...input }: { entity: string; q?: string } & Moment) {
+const PAGE = 50;
+/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. `page`: so many at a time, from 0; without it the 200 newest. */
+export async function thingList({ q, page, ...input }: { entity: string; q?: string; page?: number } & Moment) {
   const project = here();
   const entity = entityOf(project, input.entity);
   const now = Date.now();
-  const [rows, held] = await Promise.all([q ? seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q)) : seenLately(entity, input), heldOf(entity, input.env)]);
-  return { title: entity.title ?? null, rows: rows.map((one) => ({ ...one, held: held.has(one.id) })) };
+  const read = async () => {
+    if (q) return seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q));
+    if (page === undefined) return seenLately(entity, input);
+    const rows = await seenLately(entity, input, PAGE, "", page * PAGE);
+    // An old address, when fewer are left.
+    return rows.length || !page ? rows : ((page = 0), seenLately(entity, input, PAGE));
+  };
+  const [rows, held] = await Promise.all([read(), heldOf(entity, input.env)]);
+  const names = stepNames(input.entity);
+  return {
+    title: entity.title ?? null, of: rows[0]?.of ?? 0, failing: rows[0]?.failing ?? 0, from: (page ?? 0) * PAGE,
+    rows: rows.map(({ broke, failing: _, ...one }) => ({ ...one, held: held.has(one.id), /** The step it did not pass, when the project says its steps. */ at: names.get(held.get(one.id) ?? "") ?? broke.flatMap((work) => names.get(work) ?? [])[0] ?? null })),
+  };
 }
