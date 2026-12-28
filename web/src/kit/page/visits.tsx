@@ -55,7 +55,7 @@ export function Visits() {
       <Block list title="Shown"><Bar end={<Segmented label="Shown" options={CASES} value={shown} onChange={setShown} />} /></Block>
       <Sheet>
         <Block span={8} kind="browser" title="Pages"><Ranks label="Pages of the kit" title="Page" heads={HEADS} rows={of(PAGES)} on={on} onPress={press} onMore={() => {}} /></Block>
-        <Block span={4} kind="provider" title="Came from" tabs={<Tabs label="Came from" tabs={TABS} value={tab} onChange={setTab} />}><Ranks label="Came from, of the kit" heads={RAIL} rows={of(FROM)} on={on} onPress={press} under={{ name: "Bots, not counted", figure: "3,228" }} /></Block>
+        <Block span={4} kind="provider" title="Came from" tabs={<Tabs label="Came from" tabs={TABS} value={tab} onChange={setTab} />}><Ranks label="Came from, of the kit" heads={RAIL} rows={of(FROM)} on={on} onPress={press} /></Block>
         <Block span={8} kind="steps" tone="bad" title="Buying" tag={<Tag>Drop at Pay</Tag>}><Reached label="Buying" steps={shown === "waits" ? undefined : shown === "none" ? BUYING.map((one) => ({ ...one, reached: 0, share: null, drop: false })) : BUYING} /></Block>
         <Block span={4} kind="steps" title="In a rail"><Reached label="In a rail" steps={shown === "waits" ? undefined : BUYING} /></Block>
         <Block span={12} kind="steps" title="Nine steps"><Reached label="Nine steps" steps={shown === "waits" ? undefined : LONGEST} waiting={9} /></Block>

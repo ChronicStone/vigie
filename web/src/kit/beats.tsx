@@ -37,19 +37,17 @@ export function Beats({ rows = [], from, to, now, low, waiting }: { rows: readon
 
 const LANE = 90;
 /** The signs of life of one of them, alone: in the lane of a Timeline, on the hours of what it did. One stack of blocks for each moment, the more it did the higher. null: none came. */
-export function BeatLine({ beats: all, bad, wrong }: { beats: readonly (number | null)[]; bad?: boolean; /** Those in which it answered, and mostly to refuse. */ wrong?: readonly boolean[] }) {
+export function BeatLine({ beats: all, bad }: { beats: readonly (number | null)[]; bad?: boolean }) {
   // So many that each can be seen where it is narrow: the most of those it stands for.
   const size = Math.max(1, Math.ceil(all.length / LANE));
   const count = Math.ceil(all.length / size);
   const beats = Array.from({ length: count }, (_, i) => { const some = all.slice(i * size, (i + 1) * size).filter((beat) => beat !== null); return some.length ? Math.max(...some) : null; });
   const stopped = bad ? beats.findLastIndex((beat) => beat !== null) + 1 : count;
-  const draw = (isWrong: boolean) => beats.map((beat, i) => (beat && Boolean(wrong?.slice(i * size, (i + 1) * size).includes(true)) === isWrong ? stack(i * 10, 19, Math.max(2, Math.round(beat * 5)), 7) : "")).join("");
   return (
     <svg data-comes="curve" className={css.life} viewBox={`0 0 ${count * 10 - 3} 19`} preserveAspectRatio="none" aria-hidden="true">
       <path data-is="none" d={beats.map((beat, i) => (beat === null && i < stopped ? block(i * 10, 17, 7, 2) : "")).join("")} />
       <path data-is="quiet" d={beats.map((beat, i) => (beat === 0 ? block(i * 10, 17, 7, 2) : "")).join("")} />
-      <path d={draw(false)} />
-      {wrong && <path data-is="bad" d={draw(true)} />}
+      <path d={beats.map((beat, i) => (beat ? stack(i * 10, 19, Math.max(2, Math.round(beat * 5)), 7) : "")).join("")} />
       {stopped < count && <><path data-is="bad" d={stack(stopped * 10, 19, 5, 7)} /><path data-is="gone" d={`M${stopped * 10 + 10} 17.5H${count * 10}`} /></>}
     </svg>
   );

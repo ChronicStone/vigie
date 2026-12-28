@@ -7,7 +7,7 @@ import { useAddress } from "@web/lib/address.ts";
 import { lastOf } from "@web/lib/api.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
-import { Bar, Block, None, Split, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Bar, Block, Empty, Split, Table, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { BarServices, BarTools } from "../shell/bar.tsx";
 import { useBefore } from "../shell/before.ts";
@@ -68,7 +68,7 @@ function Visits() {
   const visit = useVisit(here, flow);
   const kinds: { value: VisitWhich | "all"; label: string; count?: number }[] = [{ value: "all", label: "All", count: first?.counts.all }, { value: "error", label: "Met an error", count: first?.counts.error }, ...(end === null ? [] : [{ value: "done" as const, label: end || "Paid", count: first?.counts.done ?? undefined }]), { value: "here", label: "Here now", count: first?.here }];
   const all = () => { step({ q: undefined, which: undefined, only: undefined }); };
-  const empty = q ? <Unmatched text={q} onClear={all} /> : which ? <None why={{ is: "calm", says: NOBODY[which] }} kind="person" /> : first && <NoVisit of={first} only={only} onAll={all} />;
+  const empty = q ? <Unmatched text={q} onClear={all} /> : which ? <Empty kind="person">{NOBODY[which]}</Empty> : first && <NoVisit of={first} only={only} onAll={all} />;
   const about = <VisitAbout key={here?.id} of={here} asked={visit} />;
   const list = (
     <>

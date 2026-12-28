@@ -4,7 +4,6 @@
 .line { fill: none; stroke: var(--c, var(--k-blue)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
 /* At zero nothing happened: the line goes on, and is not lit. */
 .rest { fill: none; stroke: var(--dim, var(--k-blue-dim)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
-.step [data-behind] { --c: var(--k-blue-dim); --dim: var(--k-unlit); --soft: var(--k-blue-soft); }
 .trend, .mini, .bars { display: block; }
 .bars { fill: var(--k-blue); }
 .bars[data-bad] { fill: var(--k-bad); }

@@ -1,5 +1,4 @@
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
-import { type ReactElement } from "react";
 import type { Widget } from "@sdk";
 import { runWidgetFn } from "@web/fns/explore.ts";
 import { lastOf } from "@web/lib/api.ts";
@@ -41,11 +40,11 @@ function seriesOf(rows: readonly Row[], columns: readonly string[], [from, to]: 
 }
 
 /** One widget of a dashboard written in SQL. */
-export function SqlPanel({ widget, span = 6, tools }: { widget: Widget; span?: Span; /** Beside its title. */ tools?: ReactElement }) {
+export function SqlPanel({ widget, span = 6 }: { widget: Widget; span?: Span }) {
   const asked = useSql(widget.sql);
   const chart = widget.type === "series" || widget.type === "bars" || widget.type === "lines" || widget.type === "sparkline";
   return (
-    <Block span={span} kind="chart" title={widget.title} link={tools}>
+    <Block span={span} kind="chart" title={widget.title}>
       <Answer of={asked} waiting={<ToCome title={widget.title} isChart={chart} />}>{(answer) => <Drawing widget={widget} isChart={chart} {...answer} />}</Answer>
     </Block>
   );

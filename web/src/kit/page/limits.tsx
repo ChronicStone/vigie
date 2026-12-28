@@ -11,7 +11,7 @@ const COLUMNS: Columns<One> = [
   row.accessor("name", { header: "Alert", cell: ({ row: { original: { name, value, limit } } }) => <Named kind="bell" bad={value > limit}>{name}</Named>, meta: { width: "minmax(180px, 1fr)", phone: "minmax(130px, 1fr)" } }),
   row.accessor("limit", { header: "Limit", cell: ({ getValue }) => say.count(getValue()), meta: { width: "76px", align: "end", phone: false } }),
   row.accessor("value", { header: "Now", cell: ({ getValue }) => say.count(getValue()), meta: { width: "76px", align: "end" } }),
-  row.display({ id: "how", header: "", cell: ({ row: { original } }) => <Meter aligned label={original.name} value={original.value} limit={original.limit} />, meta: { width: "160px", phone: "104px", waits: "bar" } }),
+  row.display({ id: "how", header: "", cell: ({ row: { original } }) => <Meter label={original.name} value={original.value} limit={original.limit} />, meta: { width: "160px", phone: "104px", waits: "bar" } }),
 ];
 const KINDS = [["value", "Over or under a value"], ["kept", "Kept over time"], ["each", "In each request"], ["usual", "Unlike usual"]] as const;
 const FAILS = Array.from({ length: 120 }, (_, i) => (i > 34 && i < 40 ? 11 + (i % 3) : i > 68 && i < 73 ? 9.4 : i > 114 ? 13.6 : 1 + ((i * 7) % 5) / 4));

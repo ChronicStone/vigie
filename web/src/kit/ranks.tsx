@@ -39,13 +39,13 @@ function Opens({ link, children }: { link: ReactElement; children: ReactNode }) 
  * `heads`: the first is what the figures count. With `title` they are a row of the list, without it they stand in the header of its block. One alone is only said: the name of the block tells what is counted.
  * `menu`: what else can be done with it, right after its name, for the row under the pointer and the one that is on.
  */
-export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, menu, under, whole, awaits = 7, empty = "None in this period" }: { /** Said, not drawn. */ label: string; /** The head of the names. */ title?: string; heads: readonly RankHead[]; /** Undefined while loading. */ rows: readonly Ranked[] | undefined; on?: string; onPress?: (id: string) => void; /** `<Go to="/page" />` */ linkOf?: (id: string) => ReactElement; onMore?: () => void; menu?: (id: string) => ReactNode; /** One line more, of what is not in the list: "Bots, not counted". */ under?: { name: string; figure?: string }; /** The bars say a part of the whole, and not of the longest. */ whole?: boolean; /** How many are to come, the first time. */ awaits?: number; /** What to say when there is none. */ empty?: string }) {
+export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, menu, whole, awaits = 7, empty = "None in this period" }: { /** Said, not drawn. */ label: string; /** The head of the names. */ title?: string; heads: readonly RankHead[]; /** Undefined while loading. */ rows: readonly Ranked[] | undefined; on?: string; onPress?: (id: string) => void; /** `<Go to="/page" />` */ linkOf?: (id: string) => ReactElement; onMore?: () => void; menu?: (id: string) => ReactNode; /** The bars say a part of the whole, and not of the longest. */ whole?: boolean; /** How many are to come, the first time. */ awaits?: number; /** What to say when there is none. */ empty?: string }) {
   const aside = useBlockAside();
   const list = useRef<HTMLDivElement>(null);
   const waiting = rows === undefined;
   const most = whole ? 1 : Math.max(0, ...(rows ?? []).map(({ share }) => share)) || 1;
   useArrival(list, { waiting });
-  useLastTime(`ranks ${label}`, rows && Math.max(1, rows.length) + (under ? 1 : 0));
+  useLastTime(`ranks ${label}`, rows && Math.max(1, rows.length));
   const tracks = { "--all": ["minmax(0, 1fr)", ...heads.map(({ width }) => `${width}px`)].join(" "), "--least": ["minmax(0, 1fr)", ...heads.filter(({ roomy }) => !roomy).map(({ width }) => `${width}px`)].join(" ") } as CSSProperties;
   const names = heads.map((head, i) => <span key={head.label} data-roomy={head.roomy || undefined} style={title === undefined ? { width: head.width } : undefined}>{title !== undefined && i === 0 ? "" : head.label}</span>);
   // One stop for Tab, then the arrows or j and k, as in any list.
@@ -88,7 +88,6 @@ export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, 
         </div>
       ))}
       {rows?.length === 0 && <div className={css.row} data-quiet=""><span className={css.name}><span>{empty}</span></span></div>}
-      {under && !waiting && <div className={css.row} role="row" data-rest="" data-quiet=""><span className={css.name} role="cell"><span>{under.name}</span></span>{heads.map((head, i) => <span key={head.label} className={css.figure} role="cell" data-roomy={head.roomy || undefined}>{i ? "\u2013" : under.figure}</span>)}</div>}
     </div>
   );
 }

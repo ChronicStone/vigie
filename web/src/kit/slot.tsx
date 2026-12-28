@@ -20,8 +20,8 @@ export const useAddedLinks = () => use(Added);
  *
  * The names are what people write in `screen("issue", (page) => [page.cause, …])`: a name never changes once it is out. They are listed in `sdk/screens.ts`.
  */
-export function Screen({ of, blocks, rail, links, label }: Drawn & { of: On; /** Names what is beside the page, when there is something. */ label?: string }) {
-  const { main, beside } = useScreen(of, { blocks, rail, links });
+export function Screen({ of, blocks, rail, label }: Omit<Drawn, "links"> & { of: On; /** Names what is beside the page, when there is something. */ label?: string }) {
+  const { main, beside } = useScreen(of, { blocks, rail });
   if (!rail) return <Sheet>{main}</Sheet>;
   return <Split label={label ?? "Around it"} rail={beside.length ? beside : null}><Sheet>{main}</Sheet></Split>;
 }

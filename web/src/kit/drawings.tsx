@@ -29,10 +29,10 @@ export function FeedItem({ at, tone, kind, detail, under, children }: { kind?: K
   return <li data-tone={tone} data-kind={kind}>{kind && <PixelIcon kind={kind} size={12.6} plain />}<p>{nameIn(children)}{detail && <small>{nameIn(detail)}</small>}{under && <span data-under title={under}>{nameIn(under)}</span>}</p><time>{day}{day && hour && " "}{hour && <b>{hour}</b>}</time></li>;
 }
 
-/** How high it was put, in steps that go up: 2 of 3. `quiet`: the steps alone, for the head of a column. */
-export function Rank({ value, of = 3, quiet }: { value: number; of?: number; quiet?: boolean }) {
-  const draw = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => block((from + i) * 4, (of - 1 - from - i) * 3, 3, (from + i + 1) * 3)).join("");
-  return <svg className={css.rank} data-quiet={quiet || undefined} width={of * 5.6 - 1.4} height={of * 4.2} viewBox={`0 0 ${of * 4 - 1} ${of * 3}`} aria-hidden="true"><path d={draw(value, of)} /><path data-on="" d={draw(0, value)} /></svg>;
+/** How high it was put, in three steps that go up. `quiet`: the steps alone, for the head of a column. */
+export function Rank({ value, quiet }: { value: number; quiet?: boolean }) {
+  const draw = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => block((from + i) * 4, (2 - from - i) * 3, 3, (from + i + 1) * 3)).join("");
+  return <svg className={css.rank} data-quiet={quiet || undefined} width={15.4} height={12.6} viewBox="0 0 11 9" aria-hidden="true"><path d={draw(value, 3)} /><path data-on="" d={draw(0, value)} /></svg>;
 }
 
 const DAY = 24 * 60;
@@ -63,8 +63,9 @@ export function DayHours() {
 }
 
 /** The last runs of one thing, one bar each, as long as it took. A run that never came is an empty frame. */
-export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: { waiting?: undefined; runs: readonly { id: string; took: number | null; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string; height?: number } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined; height?: number }) {
-  const [tall, setTall] = useState(height);
+const LOW = 92;
+export function RunBars({ waiting, runs = [], format, from, to }: { waiting?: undefined; runs: readonly { id: string; took: number | null; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined }) {
+  const [tall, setTall] = useState(LOW);
   const top = Math.max(1, ...runs.map((run) => run.took ?? 0)) * 1.1;
   const id = useId();
   const share = Math.min(8, 80 / Math.max(1, runs.length));
@@ -76,10 +77,10 @@ export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: {
     watch.observe(place.current!.firstElementChild!);
     return () => watch.disconnect();
   }, [waiting]);
-  if (format === undefined) return <div ref={place} data-piece="runs" className={css.runs} aria-hidden="true"><div className={css.bars} style={{ minHeight: height }}><Wire /></div><p key="waiting"><span><Hole w={40} /></span><span><Hole w={40} /></span></p></div>;
+  if (format === undefined) return <div ref={place} data-piece="runs" className={css.runs} aria-hidden="true"><div className={css.bars} style={{ minHeight: LOW }}><Wire /></div><p key="waiting"><span><Hole w={40} /></span><span><Hole w={40} /></span></p></div>;
   return (
     <div ref={place} data-piece="runs" className={css.runs}>
-      <div className={css.bars} style={{ minHeight: height }}><svg data-comes="up" role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
+      <div className={css.bars} style={{ minHeight: LOW }}><svg data-comes="up" role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
         {[false, true].map((bad) => <g key={String(bad)} style={tinted(bad)}><Ground id={`${id}${bad}`} base={tall} /></g>)}
         {runs.map((run, i) => {
           const high = run.took === null ? tall - 1 : Math.max(2, Math.round((run.took / top) * tall));

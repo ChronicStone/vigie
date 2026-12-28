@@ -90,7 +90,7 @@ function Opening({ run }: { run: RunFile }) {
 const OpeningWaits = ({ plan: { lines, tries } }: { plan: Plan }) => <><Figures waiting label="This run" figures={[{ id: "0", label: "" }, { id: "1", label: "", note: true }]} />{lines && <Lines label="In its way" waiting={1} />}{tries && <Within title="Tries"><Tried /></Within>}</>;
 
 /** The way back to what the rail showed before. Where it comes over the page it has a cross of its own. */
-const Back = ({ label = "Back to the queue", onClose }: { label?: string; onClose?: () => void }) => (useSlim() || !onClose ? null : <IconButton kind="quiet" icon="close" label={label} onClick={onClose} />);
+const Back = ({ onClose }: { onClose?: () => void }) => (useSlim() || !onClose ? null : <IconButton kind="quiet" icon="close" label="Back to the queue" onClick={onClose} />);
 
 /** What the rail of a run is made of: how it opens, and how long its texts are. */
 type Plan = { /** Somebody is in its way. */ lines: boolean; tries: boolean; steps: boolean; error: number; asked: number; result: number };

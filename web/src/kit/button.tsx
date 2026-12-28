@@ -49,9 +49,9 @@ export function ButtonLink({ kind = "secondary", icon, render, children }: { kin
 }
 
 /** Something that stays on until you press it again: on, it stays down. For a setting, use Switch. */
-export function Toggle({ on, onChange, disabled, children }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; children: ReactNode }) {
+export function Toggle({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
   return (
-    <BaseToggle className={css.button} data-kind="secondary" pressed={on} onPressedChange={onChange} disabled={disabled}>
+    <BaseToggle className={css.button} data-kind="secondary" pressed={on} onPressedChange={onChange}>
       <span className={css.label}>{children}</span>
     </BaseToggle>
   );

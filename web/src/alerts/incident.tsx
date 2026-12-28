@@ -140,9 +140,9 @@ const FAULTS: Columns<Fault> = [
   fault.accessor("n", { header: "Times", cell: (cell) => num(cell.getValue()), meta: { width: "80px", align: "end" } }),
   fault.accessor("last", { header: "Last", cell: (cell) => hourOf(cell.getValue()), meta: { width: "80px", align: "end" } }),
 ];
-export function Errors({ errors, span }: { /** Undefined while it waits. */ errors: Fault[] | undefined; span?: Span }) {
+export function Errors({ errors }: { /** Undefined while it waits. */ errors: Fault[] | undefined }) {
   const go = useGo();
-  return <Block span={span} kind="issue" title="Errors" meta={errors?.length}><Table fit label="Errors behind it" columns={FAULTS} rows={errors} rowId={(one) => one.fp} onOpen={(fp) => go(issueTo(fp))} empty="" /></Block>;
+  return <Block kind="issue" title="Errors" meta={errors?.length}><Table fit label="Errors behind it" columns={FAULTS} rows={errors} rowId={(one) => one.fp} onOpen={(fp) => go(issueTo(fp))} empty="" /></Block>;
 }
 
 type Past = NonNullable<IncidentPage["past"]>["rows"][number];
@@ -195,8 +195,7 @@ function hitSaid({ kind }: Affected, behind: IncidentPage["behind"]): { kind: Ki
   return kind === "customers" ? { kind: "person", title: "Customers hit" } : { kind: "clock", title: "Slowest requests" };
 }
 /** Who it hits: what waits, customers whose work failed, or the slowest answers. */
-export function Hit({ incident, plan: { of, ...named }, span }: { incident?: IncidentPage; plan: NonNullable<IncidentPlan["hit"]>; span?: Span }) {
-  const said = { ...named, span };
+export function Hit({ incident, plan: { of, ...said } }: { incident?: IncidentPage; plan: NonNullable<IncidentPlan["hit"]> }) {
   const go = useGo();
   const { affected, now = 0 } = incident ?? {};
   const table = { fit: true, label: said.title, most: 50, rowId: (one: { id: string }) => one.id, empty: "" } as const;

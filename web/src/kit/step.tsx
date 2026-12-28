@@ -8,18 +8,17 @@ type Values = readonly (number | null)[];
 
 /**
  * The live curve of a block, stepped, from edge to edge under its figure. It has no axis: the figure says how much. It takes the colour of its block.
- * `behind` is drawn first, blue: finished work behind what failed. `waiting`: its values are not here yet. Give all the values there are: it draws as many steps as can be told apart.
+ * `waiting`: its values are not here yet. Give all the values there are: it draws as many steps as can be told apart.
  */
-export function StepArea({ values: given = NONE, behind: behindGiven, height = 56, max, waiting = false }: { values?: Values; behind?: Values; height?: number; /** The top of the scale, to compare two blocks or to leave air above a calm one. */ max?: number; waiting?: boolean }) {
+export function StepArea({ values: given = NONE, height = 56, max, waiting = false }: { values?: Values; height?: number; /** The top of the scale, to compare two blocks or to leave air above a calm one. */ max?: number; waiting?: boolean }) {
   const place = useRef<HTMLSpanElement>(null);
-  const [values, behind] = [thin(given, STEPS), behindGiven && thin(behindGiven, STEPS)];
-  const top = max ?? (Math.max(0, ...[...values, ...(behind ?? [])].filter((value) => value !== null)) * 1.12 || 1);
+  const values = thin(given, STEPS);
+  const top = max ?? (Math.max(0, ...values.filter((value) => value !== null)) * 1.12 || 1);
   useArrival(place, { waiting, course: () => courseOf(values, top) });
   return (
     <span ref={place} data-piece="area" className={css.step} data-edge="" style={{ "--tall": `${height}px` } as CSSProperties} aria-hidden="true">
       {waiting ? <Wire /> : (
         <svg data-comes="curve" viewBox={`0 0 600 ${height}`} preserveAspectRatio="none">
-          {behind && <Area values={behind} top={top} height={height} isBehind />}
           <Area values={values} top={top} height={height} />
         </svg>
       )}
@@ -32,9 +31,9 @@ const STEPS = 60;
 /** Its corners, as shares of its box. */
 const courseOf = (values: Values, top: number): Course => values.flatMap((value, i) => { const y = 1 - Math.min(1, Math.max(0, value ?? 0) / top); return [[i / values.length, y], [(i + 1) / values.length, y]] as const; });
 
-function Area({ values, top, height, isBehind }: { values: Values; top: number; height: number; isBehind?: boolean }) {
+function Area({ values, top, height }: { values: Values; top: number; height: number }) {
   const { line, rest, area } = stepPath(values, 600, height, top);
-  return <g data-behind={isBehind || undefined}>{line && <path className={css.area} d={area} />}<path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
+  return <g>{line && <path className={css.area} d={area} />}<path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
 }
 
 /** How a level moved, in a row of a table: as many steps as so little room can show. */
@@ -54,11 +53,11 @@ interface MiniProps {
   whole?: boolean;
   height?: number;
 }
-/** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. `waiting`: how many moments are to come. */
-export function MiniBars({ values, waiting, height = 18, ...drawn }: MiniProps & ({ values: readonly number[]; waiting?: false } | { waiting: number; values?: undefined })) {
+/** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. */
+export function MiniBars({ values, height = 18, ...drawn }: MiniProps & { values: readonly number[] }) {
   const place = useRef<HTMLSpanElement>(null);
-  useArrival(place, { waiting: Boolean(waiting) });
-  return <span ref={place} className={css.mini} data-wait={values ? undefined : ""} style={{ height }} aria-hidden="true"><Bars values={values ?? Array.from({ length: waiting || 0 }, () => 0)} height={height} {...drawn} /></span>;
+  useArrival(place);
+  return <span ref={place} className={css.mini} style={{ height }} aria-hidden="true"><Bars values={values} height={height} {...drawn} /></span>;
 }
 
 function Bars({ values, bad, warn, quiet, counts, whole, height }: MiniProps & { values: readonly number[]; height: number }) {

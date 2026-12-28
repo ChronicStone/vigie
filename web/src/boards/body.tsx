@@ -27,20 +27,20 @@ function joined(lines: readonly Line[], step: number): { lines: readonly Line[];
   return by === 1 ? { lines, step } : { step: step * by, lines: lines.map((line) => ({ ...line, values: Array.from({ length: Math.ceil(line.values.length / by) }, (_, i) => mean(line.values.slice(i * by, (i + 1) * by))) })) };
 }
 
-type Room = { /** How wide it is. */ w: number; /** Without its figures in the header: something else is there. */ quiet?: boolean };
+type Room = { /** How wide it is. */ w: number };
 /** What one chart draws, whatever asked for it. It fills the height it is given. */
-export function Body({ tile, drawn: { drawing, means: all, by }, w, quiet = false, still = false }: Room & { tile: Tile; drawn: Drawn; /** A copy: nothing in it leads elsewhere. */ still?: boolean }) {
+export function Body({ tile, drawn: { drawing, means: all, by }, w, still = false }: Room & { tile: Tile; drawn: Drawn; /** A copy: nothing in it leads elsewhere. */ still?: boolean }) {
   const means = saidOf(tile.title, all);
   const isWrong = drawing.is === "wrong";
   useEffect(() => { if (wasWrong(tile) !== isWrong) keepTime(wrongOf(tile), isWrong); }, [tile, isWrong]);
   switch (drawing.is) {
-    case "lines": return <Lines {...{ tile, drawing, means, quiet }} />;
+    case "lines": return <Lines {...{ tile, drawing, means }} />;
     case "list": return <Ranked {...{ tile, rows: drawing.rows, means, by, w, still }} />;
-    case "spread": return <Heat {...drawing} title={tile.title} quiet={quiet} format={writerOf(means)} formatTick={tickerOf(means)} />;
+    case "spread": return <Heat {...drawing} title={tile.title} format={writerOf(means)} formatTick={tickerOf(means)} />;
     case "rows": return <Found {...{ tile, drawing, still }} />;
     case "number": return null;
     case "wrong": return <Empty>{drawing.says}</Empty>;
-    default: return <AtRest says={NOTHING[drawing.because]}><Shape {...{ tile, w, quiet }} /></AtRest>;
+    default: return <AtRest says={NOTHING[drawing.because]}><Shape {...{ tile, w }} /></AtRest>;
   }
 }
 
@@ -49,18 +49,18 @@ const wasWrong = (tile: Tile) => lastTime<boolean>(wrongOf(tile)) ?? false;
 /** Its wait: the same drawing without what it says, or a line of words where its question was refused the last time. */
 export const BodyToCome = (of: Room & { tile: Tile }) => (wasWrong(of.tile) ? <EmptyToCome /> : <Shape {...of} />);
 /** The lines it had the last time are known by its id. With nothing in the period it stays so, at rest. */
-function Shape({ tile, w, quiet }: Room & { tile: Tile }) {
+function Shape({ tile, w }: Room & { tile: Tile }) {
   const last = lastTime<LineToCome[]>(linesOf(tile));
   const lines = last?.length ? last : [{ label: "", tone: 1 as const }];
   if (tile.as === "top" || tile.as === "table") return <Ranked tile={tile} w={w} />;
-  if (tile.as === "spread") return <Heat waiting title={tile.title} quiet={quiet} />;
-  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((line, i) => ({ ...line, id: String(i) }))} /></div>;
+  if (tile.as === "spread") return <Heat waiting title={tile.title} />;
+  return <div className={css.fill}><Chart waiting title={tile.title} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((line, i) => ({ ...line, id: String(i) }))} /></div>;
 }
 /** A line keeps the colour it was drawn in, from its wait to its answer. */
 type LineToCome = Pick<ChartSeries, "label" | "tone" | "sum">;
 const linesOf = ({ id }: Tile) => `chart lines ${id}`;
 
-function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, before }, means, quiet }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning; quiet: boolean }) {
+function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, before }, means }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning }) {
   const { lines, step } = useMemo(() => (!adds && told.length > 1 ? joined(told, each) : { lines: told, step: each }), [adds, told, each]);
   const { to } = useChartGroup().clock.frame;
   const [begin, end] = to;
@@ -89,7 +89,7 @@ function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, b
   return (
     <div className={css.fill}>
       <Chart
-        title={tile.title} quiet={quiet} kind={kind} combine={adds ? "sum" : "mean"} start={start} step={step} series={series} height={60}
+        title={tile.title} kind={kind} combine={adds ? "sum" : "mean"} start={start} step={step} series={series} height={60}
         format={write} formatTick={tick}
         max={wholeOf(means, Math.max(...peaks, highest(before ?? []), limit ?? 0))}
         tens={means.kind === "duration" && limit === undefined && peaks.length > 1 && Math.max(...peaks) > 12 * Math.min(...peaks)}

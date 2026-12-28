@@ -62,7 +62,7 @@ export { Legend, longestOf, Shares, type Part as SharePart } from "./shares.tsx"
 export { AtRest, Bar, Block, Measure, ObjectHeader, Pad, Parts, Sheet, Within, type BlockProps, type Span } from "./sheet.tsx";
 export { Split } from "./split.tsx";
 export { refuse } from "./refusal.ts";
-export { Answer, Empty, EmptyToCome, Idle, InTrouble, None, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked } from "./states.tsx";
+export { Answer, Empty, EmptyToCome, Idle, InTrouble, Note, QuietBand, Room, saidOf, StateBand, statusOf, Unmatched, type Asked } from "./states.tsx";
 export { type Stage, Stages } from "./stages.tsx";
 export { MiniBars, StepArea, Trend } from "./step.tsx";
 export { Checkbox, Switch } from "./switch.tsx";

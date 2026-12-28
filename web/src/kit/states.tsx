@@ -157,33 +157,5 @@ export function Unmatched({ text, last, onClear }: { /** What was typed. Left ou
   return <Empty note={last && `Last one ${last}`} action={<Button onClick={onClear}>Show all</Button>}>{text ? `Nothing matches "${text}"` : "Nothing matches"}</Empty>;
 }
 
-/** Which nothing it is. Each has its words and its one way out, the same on every list. */
-type Why =
-  /** There are some, and none is what was typed or chosen. */
-  | { is: "narrowed"; text?: string; onClear: () => void }
-  /** None from the services that are chosen. */
-  | { is: "services"; names: readonly string[]; onClear: () => void }
-  /** None in this period: when the last one was, as it is said, and the way there. */
-  | { is: "period"; last?: string; onGo?: () => void }
-  /** Things came, and none is one of these: that is good news. */
-  | { is: "calm"; says: string; note?: string }
-  /** It never had one. `how`: the button, or the line of code that sends it. */
-  | { is: "never"; how?: ReactNode }
-  /** Not for this person: who can give it. */
-  | { is: "closed"; ask?: string };
-
-/** Nothing in a list, and why. `one`: what there is none of, "customer". Left out, there is nothing at all. */
-export function None({ one, why, kind }: { one?: string; why: Why; kind?: Kind }) {
-  const none = one ? `No ${one}` : "Nothing";
-  switch (why.is) {
-    case "narrowed": return <Unmatched text={why.text} onClear={why.onClear} />;
-    case "services": return <Empty kind={kind} action={<Button onClick={why.onClear}>All services</Button>}>{`${none} from ${why.names.length === 1 ? why.names[0]! : `these ${why.names.length} services`}`}</Empty>;
-    case "period": return <Empty kind={kind} note={why.last && `Last one ${why.last}`} action={why.last && why.onGo && <Button onClick={why.onGo}>{`Go to ${why.last}`}</Button>}>{`${none} in this period`}</Empty>;
-    case "calm": return <Empty kind={kind} note={why.note}>{why.says}</Empty>;
-    case "never": return <Empty kind={kind} action={why.how}>{`${none} yet`}</Empty>;
-    case "closed": return <Empty kind="lock" note={why.ask && `Ask ${why.ask}`}>{one ? `Your role cannot see this ${one}` : "Your role cannot see this"}</Empty>;
-  }
-}
-
 /** Under a list that is only the first of many: "The latest 200 of 1,340". */
 export const Note = ({ children }: { /** Left out while it is not known. */ children?: string }) => <div className={css.note}><p>{children === undefined ? <Hole w={148} /> : nameIn(children)}</p></div>;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Block, Button, ChartGroup, Code, columnsOf, CopyLine, Field, Figures, FormDialog, Legend, Line, Lines, Meter, Name, None, Pad, Place, Scatter, Shares, type SharePart, Sheet, Squares, Switch, Table, Tag, ThingMenu, type Columns, type Dotted, Within } from "../index.ts";
+import { Block, Button, ChartGroup, Code, columnsOf, CopyLine, Empty, Field, Figures, FormDialog, Legend, Line, Lines, Meter, Name, Pad, Place, Scatter, Shares, type SharePart, Sheet, Squares, Switch, Table, Tag, ThingMenu, Unmatched, type Columns, type Dotted, Within } from "../index.ts";
 import * as say from "../../lib/say.ts";
 import type { Subject } from "../../lib/subject.ts";
 import css from "./page.module.css";
@@ -52,18 +52,18 @@ export function Things() {
       </Block>
       <Block span={12} kind="chart" title="Groups"><ChartGroup period={[0, 86_400_000]} events={[{ at: 60_000_000, label: "f60fa664" }]}><Within title="Took" actions={<Legend of={[{ id: "with", label: "POST", says: "192" }, { id: "other", label: "Other slow", as: "other", says: "48" }, { id: "rest", label: "Others", as: "rest", says: "960" }]} />}><Scatter title="Took" dots={DOTS} limit={900} format={say.length} /></Within></ChartGroup></Block>
       <Block span={6} kind="chart" title="Shares"><Pad><div className={css.stack} data-wide=""><Shares parts={PARTS.filter(({ id }) => !off.has(id))} format={say.length} /><Legend of={PARTS.map((part) => ({ ...part, says: say.length(part.value) }))} off={off} onPick={take} /><Shares parts={Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, label: `Kind ${i + 1}`, value: 40 - i * 3 }))} format={String} /><Squares of={Array.from({ length: 40 }, (_, i) => i % 13 !== 4)} says="37 of 40 checks" /></div></Pad></Block>
-      <Block span={6} kind="clock" title="Limits"><Pad><div className={css.stack} data-wide=""><Meter label="Far under" value={12} limit={300} /><Meter label="At its limit" value={300} limit={300} /><Meter label="Over" value={409} limit={300} usual={210} /><Meter label="Fifty times over" value={15_000} limit={300} usual={210} /><Meter label="Under a least" value={97.2} of={100} limit={99.5} under /><Meter label="Slots" value={6} of={8} /><Meter label="Nothing" value={0} of={0} /></div></Pad></Block>
+      <Block span={6} kind="clock" title="Limits"><Pad><div className={css.stack} data-wide=""><Meter label="Far under" value={12} limit={300} /><Meter label="At its limit" value={300} limit={300} /><Meter label="Over" value={409} limit={300} usual={210} /><Meter label="Fifty times over" value={15_000} limit={300} usual={210} /><Meter label="Slots" value={6} of={8} /><Meter label="Nothing" value={0} of={0} /></div></Pad></Block>
     </Sheet>
   );
 }
 
 const WHY = [
-  { title: "Nothing matches", node: <None one="customer" why={{ is: "narrowed", text: "manufacture d'instruments de précision", onClear: () => {} }} /> },
-  { title: "Not from these services", node: <None one="run" why={{ is: "services", names: ["orders-worker"], onClear: () => {} }} /> },
-  { title: "Not in this period", node: <None one="run" why={{ is: "period", last: "24 Dec, 09:07", onGo: () => {} }} /> },
-  { title: "All is well", node: <None why={{ is: "calm", says: "No open issue" }} /> },
-  { title: "Never", node: <None one="order" why={{ is: "never", how: <CopyLine lang="ts">{"log.set({ order: { id: order.id } })"}</CopyLine> }} /> },
-  { title: "Not for me", node: <None one="customer" why={{ is: "closed", ask: "Inès Rochebrune" }} /> },
+  { title: "Nothing matches", node: <Unmatched text="manufacture d'instruments de précision" onClear={() => {}} /> },
+  { title: "Not from these services", node: <Empty action={<Button>All services</Button>}>No run from orders-worker</Empty> },
+  { title: "Not in this period", node: <Empty note="Last one 24 Dec, 09:07" action={<Button>Go to 24 Dec, 09:07</Button>}>No run in this period</Empty> },
+  { title: "All is well", node: <Empty>No open issue</Empty> },
+  { title: "Never", node: <Empty action={<CopyLine lang="ts">{"log.set({ order: { id: order.id } })"}</CopyLine>}>No order yet</Empty> },
+  { title: "Not for me", node: <Empty kind="lock" note="Ask Inès Rochebrune">Your role cannot see this customer</Empty> },
 ];
 /** Why there is nothing, and a form: empty, refused, working. */
 export function Nothings() {
