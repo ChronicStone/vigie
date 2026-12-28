@@ -35,7 +35,7 @@
 .feed li[data-kind]::before { content: none; }
 .feed li[data-kind] > svg { position: absolute; top: calc((var(--k-lead) - 13px) / 2); left: 0; color: var(--c); }
 .feed li[data-kind]:not(:last-child)::after { top: calc(var(--k-lead) + 4px); bottom: 4px; left: 6px; }
-.feed p > span { display: -webkit-box; overflow: hidden; color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.feed [data-under] { display: -webkit-box; overflow: hidden; color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .feed p { min-width: 0; margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
 .feed li[aria-hidden] p { flex: 1; }
 .feed small { margin-left: var(--k-gap); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }

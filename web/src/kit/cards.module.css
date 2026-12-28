@@ -131,6 +131,7 @@
   .value[data-wide] .control { width: 164px; }
   /* What it says gives way to what is done about it. */
   .control:not(:has([aria-haspopup], [data-hole="control"])) { flex: 0 1 auto; min-width: 0; text-align: right; }
+  .value:not([data-fill]):not(:has([aria-haspopup], [data-hole="control"])) > .words { min-width: 25%; }
   /* A line of what happened: when, what, and under it to whom. */
   .opens:has(> .time) { flex-wrap: wrap; row-gap: 0; }
   .opens:has(> .time) > .words { flex: 1 1 40%; padding-bottom: 0; }
@@ -138,7 +139,7 @@
   .time { padding-top: 8px; }
 }
 @media (max-width: 600px) {
-  .face > i { display: none; }
+  .row .face > i { display: none; }
 }
 
 .dots { display: grid; flex: none; place-items: center; width: var(--k-control); height: var(--k-control); margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-muted); cursor: pointer; }

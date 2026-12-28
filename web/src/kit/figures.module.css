@@ -87,6 +87,16 @@ button.figure { cursor: pointer; }
   /* One alone before one that takes the whole width does too: no cell is left empty. */
   .figures > .figure:nth-child(odd):not([data-wide], [data-wide] ~ *):has(+ [data-wide]) { grid-column: 1 / -1; }
 }
+/* In the header of a thing on a phone, what has a line for itself is said on that line: its name, and what it is at the end. */
+@media (max-width: 600px) {
+  [data-piece="object"] .figures:not([data-cards]) > :is([data-wide], .figure:last-child:nth-child(odd):not([data-wide] ~ *), [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even), .figure:nth-child(odd):not([data-wide], [data-wide] ~ *):has(+ [data-wide])) {
+    flex-wrap: nowrap; align-items: center; align-content: center; min-height: var(--k-row);
+    padding-block: 0;
+    .label { flex: 1 1 0; color: var(--k-text); font-size: var(--k-text-body); line-height: var(--k-lead); }
+    b { font-size: var(--k-text-body); line-height: var(--k-lead); letter-spacing: 0; }
+    .beside { flex: none; }
+  }
+}
 /* One amount and two hours have room beside each other in a rail. */
 @container figures (340px < width <= 560px) {
   .figures[data-figures="3"]:has(> [data-word] + [data-word]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
