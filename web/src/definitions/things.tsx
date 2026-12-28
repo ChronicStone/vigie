@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from "react";
+import { type ReactNode, useDeferredValue, useMemo } from "react";
 import type { Seen } from "@server/definitions/one.ts";
 import type { ShownFact } from "@server/definitions/shown.ts";
 import { thingListFn } from "@web/fns/definitions.ts";
@@ -12,10 +12,11 @@ import { useBefore } from "@web/shell/before.ts";
 import { PageName } from "@web/shell/bar.tsx";
 import { Find } from "@web/shell/find.tsx";
 import { Nothing, setting } from "@web/shell/nothing.tsx";
-import { Block, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
+import { Block, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, TwoLines, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Thing } from "./named.tsx";
-import { shortOf, spoken } from "./order.ts";
+import { isWho, shortOf, spoken } from "./order.ts";
+import { kindBy } from "../../../server/lib/kind-by.ts";
 import css from "./definitions.module.css";
 
 const NONE: { entity: string; id: string }[] = [];
@@ -25,55 +26,59 @@ type Fact = Layouts["entities"][string]["facts"][number];
 /** A number needs little room and a name needs all it can get. What nothing says the kind of is a word. */
 const ROOM: Partial<Record<NonNullable<Fact["kind"]>, string>> = { money: "120px", number: "110px", duration: "110px", flag: "90px" };
 const WORD = "130px";
-const NUMBERS = new Set<Fact["kind"]>(["money", "number", "duration"]);
+const NUMBERS = new Set<Fact["kind"]>(["number", "duration"]);
 
 /** With little room they go: without a word beside them they say little, and they are on its page. */
 const BARE = new Set<Fact["kind"]>(["number", "flag"]);
-/** The longest word first, it is a name. Then the other words, what is counted, and yes or no. An hour is on its page: the list says when it was last there. */
-const rankOf = (kind: Fact["kind"]) => (kind === "flag" ? 3 : kind === "money" ? 1 : NUMBERS.has(kind) ? 2 : 0);
-const kindBy = (values: readonly (string | number | boolean)[]): Fact["kind"] => (!values.length ? undefined : values.every((value) => typeof value === "number") ? "number" : values.every((value) => typeof value === "boolean") ? "flag" : values.every((value) => /^\d{4}-\d\d-\d\dT/.test(String(value))) ? "time" : undefined);
+/** Who it is for, then the other words, what is paid, what is counted, and yes or no: each in the order the project says them. An hour is on its page: the list says when it was last there. */
+const rankOf = ({ label, kind }: Fact) => (isWho(label) ? 0 : kind === "flag" ? 4 : kind === "money" ? 2 : NUMBERS.has(kind) ? 3 : 1);
 
-/** What the wait keeps of a list: how many letters each fact takes at most, whether something went wrong with one of them, and whether something is said under it. */
-type Plan = { title: string; letters: number[]; /** Of what kind each is, by its values when the project does not say. */ kinds: Fact["kind"][]; wrong: boolean; foot: boolean };
-const lettersOf = (rows: readonly Row[], i: number) => Math.max(0, ...rows.flatMap(({ facts }) => facts?.[i] ?? []).map(({ value }) => (typeof value === "string" ? value.length : 0)));
+/** What the wait keeps of a list: its name, its columns with the kind of each, by its values when the project does not say, and whether something is said under it. */
+type Plan = { title: string; facts: Fact[]; foot: boolean };
 
 const saysOf = (fact: ShownFact) => (fact.hidden ? "Hidden" : written(fact.value, fact));
 const isWrong = ({ failed, held }: Row) => held || failed > 0;
 const wrongOf = ({ failed, held, at }: Row) => at ?? (held ? "Blocked" : failed ? `${say.count(failed)} failed` : "");
 /** Without a column over it a bare number, an hour or a yes is of nothing. */
 const speaks = ({ value, kind, unit, hidden }: ShownFact) => !hidden && value !== null && value !== "" && kind !== "flag" && kind !== "time" && typeof value !== "boolean" && (kind === "money" || kind === "duration" || unit !== undefined || typeof value !== "number") && !/^\d{4}-\d\d-\d\dT/.test(String(value));
-/** One line for a phone: "Failed at Receipt, €412.60, Packed". */
-const lineOf = (one: Row, order: readonly number[]) => [one.at ? `${one.held ? "Blocked" : "Failed"} at ${one.at}` : wrongOf(one), ...((one.facts && order.flatMap((i) => one.facts?.[i] ?? []).filter(speaks).map(saysOf)) ?? [say.times(one.events, "event")])].filter(Boolean).join(", ");
-
+/** On a phone, under its name: "Hôtel des Trois Écluses, Packed". Of one that failed, where it did and whose it is. */
+const lineOf = (one: Row, order: readonly number[]) => (one.facts && order.flatMap((i) => one.facts?.[i] ?? []).filter((fact) => fact.kind !== "money" && speaks(fact)).slice(0, isWrong(one) ? 1 : 2).map(saysOf).join(", ")) ?? say.times(one.events, "event");
+const amountOf = ({ facts }: Row) => { const paid = facts?.find((fact) => fact.kind === "money" && speaks(fact)); return paid && saysOf(paid); };
+function OnPhone({ of, called, order }: { of: Row; called: ReactNode; order: readonly number[] }) {
+  const line = of.waiting ? <Hole w={140} /> : <span className={css.line}>{lineOf(of, order)}</span>;
+  return <TwoLines name={called} figure={amountOf(of)} under={isWrong(of) ? <span className={css.under}><State tone="bad">{wrongOf(of)}</State>{line}</span> : line} aside={say.ago(of.last).replace(" ago", "")} />;
+}
 
 /** What the code says to know of one at a glance, then what Vigie knows: where it stopped, and when it was last spoken of. `sorts`: all of them are here. */
-function columnsFor(one: string, facts: readonly Fact[], { letters, kinds, wrong }: Plan, sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
+function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
   const enableSorting = sorts;
   const shown = facts
-    .map(({ label, kind }, i) => ({ label, kind: kind ?? kinds[i], i }))
+    .map((fact, i) => ({ ...fact, i }))
     .filter(({ kind }) => kind !== "time" && !(slim && BARE.has(kind)))
-    .toSorted((a, b) => rankOf(a.kind) - rankOf(b.kind) || (letters[b.i] ?? 0) - (letters[a.i] ?? 0));
-  const name = row.accessor("name", { header: one, enableSorting, cell: ({ row: { original } }) => { const called = original.name === original.id ? <Ident>{original.name}</Ident> : <b className={css.name}>{shortOf(original.name, one)}</b>; return narrow && isWrong(original) ? <State tone="bad">{called}</State> : called; }, meta: { width: !narrow && shown.some(({ kind }) => !rankOf(kind)) ? (slim ? "112px" : WORD) : "minmax(140px, 1fr)", waits: "name" } });
-  const last = row.accessor("last", { header: "Last", cell: (cell) => <span className={css.quiet}>{say.ago(cell.getValue()).replace(" ago", "")}</span>, meta: { width: "100px", align: "end", phone: "100px" } });
+    .toSorted((a, b) => rankOf(a) - rankOf(b) || a.i - b.i);
+  const calledOf = (one_: Row) => (one_.name === one_.id ? <Ident>{one_.name}</Ident> : <b className={css.name}>{shortOf(one_.name, one)}</b>);
   const order = shown.map(({ i }) => i);
-  if (narrow) return [name, row.accessor((one) => lineOf(one, order), { id: "line", header: "Line", cell: ({ row: { original } }) => (original.waiting ? <Hole w={140} /> : lineOf(original, order)), meta: { width: "1fr", phone: "under", waits: "name" } }), last];
+  // One column, and still the one it is sorted by.
+  if (narrow) return [row.accessor("last", { header: one, enableSorting: false, cell: ({ row: { original } }) => <OnPhone of={original} called={calledOf(original)} order={order} />, meta: { width: "minmax(0, 1fr)", waits: "pair" } })];
+  const isWord = ({ label, kind }: Fact) => rankOf({ label, kind }) < 2;
+  const name = row.accessor("name", { header: one, enableSorting, cell: ({ row: { original } }) => calledOf(original), meta: { width: shown.some(isWord) ? (slim ? "112px" : WORD) : "minmax(140px, 1fr)", waits: "name" } });
+  const last = row.accessor("last", { header: "Last", cell: (cell) => <span className={css.quiet}>{say.ago(cell.getValue()).replace(" ago", "")}</span>, meta: { width: "100px", align: "end" } });
   return [
     name,
     ...shown.map(({ label, kind, i }, nth) => row.accessor(({ facts: said }) => said?.[i]?.value ?? "", { id: `fact ${label}`, header: label, enableSorting, cell: ({ row: { original: { facts: said, waiting }, index } }) => {
       const fact = said?.[i];
       if (!fact) return waiting ? <Hole w={`${40 + ((index * 23 + i * 31) % 37)}%`} /> : "–";
       return <span className={nth === 0 ? css.lit : kind === "money" ? css.name : css.quiet}>{fact.thing && !fact.hidden ? <Thing {...fact.thing} /> : saysOf(fact)}</span>;
-    }, meta: { width: nth === 0 && !rankOf(kind) ? "minmax(160px, 1fr)" : (kind && ROOM[kind]) || WORD, ...(kind && NUMBERS.has(kind) && { align: "end" as const }) } })),
+    }, meta: { width: nth === 0 && isWord({ label, kind }) ? "minmax(160px, 1fr)" : (kind && ROOM[kind]) || WORD, ...((kind === "money" || NUMBERS.has(kind)) && { align: "end" as const }) } })),
     ...(facts.length ? [] : [row.accessor("events", { header: "Events", enableSorting, cell: (cell) => <span className={css.quiet}>{say.count(cell.getValue())}</span>, meta: { width: "110px", align: "end" } })]),
-    // Only when something did: a column where nothing is written takes the room of a name.
-    ...(wrong ? [row.accessor(wrongOf, { id: "failed", header: "Failed at", enableSorting, cell: ({ row: { original } }) => isWrong(original) && <State tone="bad">{wrongOf(original)}</State>, meta: { width: slim ? "140px" : "200px" } })] : []),
+    row.accessor(wrongOf, { id: "failed", header: "Failed at", enableSorting, cell: ({ row: { original } }) => isWrong(original) && <State tone="bad">{wrongOf(original)}</State>, meta: { width: slim ? "140px" : "200px" } }),
     last,
   ];
 }
 
 /** Every one of these that the app spoke of in the period, or the ones that are looked for, whenever that was. */
 export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entity: string; q?: string; page?: number; onPage: (page: number) => void; onClear: () => void }) {
-  const { layouts } = useLayouts();
+  const { layouts, known: isTold } = useLayouts();
   const open = useOpen();
   const [narrow, slim] = [useNarrow(), useSlim()];
   const { params } = useScope();
@@ -92,23 +97,25 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
   const words = wanted.toLowerCase();
   const all = useMemo(() => (words && settled ? [...new Map([...found.data.rows, ...(lately.data?.rows ?? [])].map((one) => [one.id, one])).values()] : lately.data?.rows), [words, settled, found.data, lately.data]);
   const ofThese = useMemo(() => new Set(settled ? found.data.rows.map(({ id }) => id) : []), [settled, found.data]);
-  const briefs = useBriefs(all?.map(({ id }) => ({ entity, id })) ?? NONE, Boolean(known?.load && known.facts.length));
+  const before = useBefore(thingListFn, { entity, page: 0 }, { part: "thing", entity, isEmpty: !wanted && listed.data?.rows.length === 0 });
+  const briefs = useBriefs((all?.length ? all : before?.data.rows)?.map(({ id }) => ({ entity, id })) ?? NONE, Boolean(known?.load && known.facts.length));
   // The list does not wait for the app: names take the place of ids when it answers.
-  const every = all?.map((one): Row => ({ ...one, name: one.id, waiting: briefs.waitsFor({ entity, id: one.id }), ...briefs.of({ entity, id: one.id }) }));
+  const asRow = (one: Omit<Row, "name" | "facts" | "waiting">): Row => ({ ...one, name: one.id, waiting: briefs.waitsFor({ entity, id: one.id }), ...briefs.of({ entity, id: one.id }) });
+  const every = all?.map(asRow);
+  const earlier = before?.data.rows.map(asRow);
+  const named = every?.length ? every : earlier;
   const rows = words ? every?.filter((one) => ofThese.has(one.id) || `${one.id} ${one.name} ${(one.facts ?? []).filter(({ hidden }) => !hidden).map(saysOf).join(" ")}`.toLowerCase().includes(words)) : every;
   // When it does not, a column of dashes says nothing.
-  const isSilent = Boolean(known?.load) && every !== undefined && every.length > 0 && every.every(({ facts, waiting }) => !facts && !waiting);
+  const isSilent = Boolean(known?.load) && named !== undefined && named.length > 0 && named.every(({ facts, waiting }) => !facts && !waiting);
   const facts = known?.load && !isSilent ? known.facts : undefined;
   const answer = (wanted ? found : listed).data;
   const total = answer?.of ?? 0;
-  // On every page of the list, or its columns would move from one to the next.
-  const isBroken = (listed.data?.failing ?? 0) > 0 || Boolean(every?.some(isWrong));
-  const before = useBefore(thingListFn, { entity, page: 0 }, { part: "thing", entity, isEmpty: !wanted && listed.data?.rows.length === 0 });
-  const plan = usePlan<Plan>(`list of ${entity}`, every?.length && (!known?.load || every.some(({ facts, waiting }) => facts || !waiting)) ? { title, letters: (facts ?? []).map((_, i) => lettersOf(every, i)), kinds: (facts ?? []).map(({ kind }, i) => kind ?? kindBy(every.flatMap(({ facts }) => facts?.[i]?.value ?? []))), wrong: isBroken, foot: total > 0 } : undefined, { title, letters: [], kinds: [], wrong: false, foot: false });
+  const plan = usePlan<Plan>(`list of ${entity}`, named?.length && (!known?.load || named.some(({ facts, waiting }) => facts || !waiting)) ? { title, facts: (facts ?? []).map(({ label, kind }, i) => ({ label, kind: kind ?? kindBy(named.flatMap(({ facts }) => facts?.[i]?.value ?? [])) })), foot: total > 0 } : undefined, { title, facts: [], foot: false });
   const called = known?.title ?? plan.title;
-  const shape = JSON.stringify({ ...plan, wrong: answer ? isBroken : plan.wrong });
+  // Until the project has said its columns they are those of the last time, and so are the kinds it leaves out.
+  const shape = JSON.stringify(isTold ? (facts ?? []).map((fact) => ({ ...fact, kind: fact.kind ?? plan.facts.find(({ label }) => label === fact.label)?.kind })) : plan.facts);
   const sorts = !answer || answer.rows.length >= total;
-  const columns = useMemo(() => columnsFor(spoken(entity), facts ?? [], JSON.parse(shape) as Plan, sorts, narrow, slim), [entity, facts, shape, sorts, narrow, slim]);
+  const columns = useMemo(() => columnsFor(spoken(entity), JSON.parse(shape) as Fact[], sorts, narrow, slim), [entity, shape, sorts, narrow, slim]);
   /** Enter opens the one it can only be, however fast it was pressed. */
   const enter = async (typed: string) => {
     const { rows: found } = await thingListFn({ data: { ...params, entity, q: typed } });
@@ -127,12 +134,13 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
         footer={answer ? rows && rows.length > 0 && (wanted ? <span className={css.quiet}>{say.count(rows.length)} {rows.every(({ id }) => ofThese.has(id)) ? "found" : `in the latest ${say.count(lately.data?.rows.length ?? 0)}`}</span> : <Pages from={answer.from} shown={answer.rows.length} of={total} onGo={(by) => onPage(page + by)} />) : plan.foot && <PagesToCome />}
       >
         <Table
-          bars
+          bars={!narrow}
+          pair={narrow}
           of={wanted ? found : listed}
           label={title}
           columns={columns}
           rows={rows?.length || !wanted || settled ? rows : undefined}
-          before={before && { rows: before.data.rows.map((one): Row => ({ ...one, name: one.id, waiting: false })), says: before.says }}
+          before={before && earlier && { rows: earlier, says: before.says }}
           rowId={({ id }) => id}
           onOpen={openOne}
           defaultSort={{ column: "last", desc: true }}

@@ -8,3 +8,6 @@
 .name { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .lit { color: var(--k-lit); }
 .quiet { color: var(--k-text-2); }
+/* On a phone, the second line of one that failed: where, then whose. */
+.under { display: flex; gap: var(--k-gap); min-width: 0; }
+.line { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }

@@ -54,3 +54,5 @@ export function piecesOf(order: readonly Placed[]): Piece[] {
 export { measureName, spoken } from "@web/lib/spoken.ts";
 /** "Order 7788" under Order is 7788. */
 export const shortOf = (name: string, one: string) => (name.startsWith(`${one} `) && name.length > one.length + 1 ? name.slice(one.length + 1) : name);
+/** Whose it is, by the name the project gives it: read before the rest, in a list and on its page. */
+export const isWho = (label: string) => /^(?:customer|client|account|buyer)$/i.test(label);

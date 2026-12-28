@@ -16,7 +16,7 @@ import { useNarrow, useSlim } from "../kit/media.ts";
 import { useScreen } from "../kit/slot.tsx";
 import css from "./definitions.module.css";
 import { Thing } from "./named.tsx";
-import { shortOf, spoken } from "./order.ts";
+import { isWho, shortOf, spoken } from "./order.ts";
 import { written } from "@web/lib/write.ts";
 
 type File = { thing: ThingPage | null; road: RoadFile | null };
@@ -34,7 +34,7 @@ function rankOf(fact: ShownFact, whose: string | undefined) {
   if (timeOf(fact)) return 4;
   if (fact.kind === "money") return 1;
   if (typeof fact.value === "number") return 2;
-  return fact.thing || (whose && fact.value === whose) || /^(?:customer|client|account|buyer)$/i.test(fact.label) ? 0 : 3;
+  return fact.thing || (whose && fact.value === whose) || isWho(fact.label) ? 0 : 3;
 }
 
 /** What the app says of it, each fact said once: five short ones are the figures, the others stand in a block. */
