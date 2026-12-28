@@ -52,8 +52,8 @@ export function ProviderRead({ host, isChosen, at: { show }, step }: { /** Left 
           </Parts>
           {!isStill && <Block kind="chart" title="Call time" meta={one?.previous ? `was ${length(one.previous.p95)}` : undefined}><Took of={one} /></Block>}
           <About one={known} plan={plan} />
-          {!isStill && <Block kind="provider" title="Calls" tabs={<Tabs label="Calls" waiting={!one} value={show ?? "slow"} onChange={(next) => step({ show: next === "slow" ? undefined : (next as ProviderSearch["show"]) })} tabs={[...(["slow", "latest", ...(failed ? ["failed" as const] : [])] as const).map((value) => ({ value, label: LISTED[value] })), { value: "kinds", label: "By kind", count: one?.kinds.length }, ...(held ? [{ value: "callers", label: "Called by", count: one?.callers.length }] : [])]} />}>
-            {show === "kinds" ? <Kinds one={one} /> : show === "callers" ? <Callers one={one} /> : <Calls one={one} list={list} />}
+          {!isStill && <Block kind="provider" title="Calls" actions={!isChosen && host && <ButtonLink render={<Go {...toOf(providerOf(host))} />}>All</ButtonLink>} tabs={<Tabs label="Calls" waiting={!one} value={show ?? "slow"} onChange={(next) => step({ show: next === "slow" ? undefined : (next as ProviderSearch["show"]) })} tabs={[...(["slow", "latest", ...(failed ? ["failed" as const] : [])] as const).map((value) => ({ value, label: LISTED[value] })), { value: "kinds", label: "By kind", count: one?.kinds.length }, ...(held ? [{ value: "callers", label: "Called by", count: one?.callers.length }] : [])]} />}>
+            {show === "kinds" ? <Kinds one={one} /> : show === "callers" ? <Callers one={one} /> : <Calls one={one} list={list} most={isChosen ? undefined : BESIDE} />}
           </Block>}
         </Sheet>
       </ChartGroup>
@@ -109,10 +109,12 @@ const callsOf = (narrow: boolean): Columns<Call> => [
 type CallKey = Pick<Call, "trace" | "at" | "took">;
 const idOf = ({ trace, at, took }: CallKey) => `${trace} ${at} ${took}`;
 const traceOf = (id: string) => ({ is: "trace", id: id.split(" ")[0]! }) as const;
-function Calls({ one, list }: { one: ProviderPage | undefined; list: List }) {
+/** Beside the list of all providers, the first ones. All of them are on its own page. */
+const BESIDE = 12;
+function Calls({ one, list, most }: { one: ProviderPage | undefined; list: List; most?: number }) {
   const open = useOpen();
   const narrow = useNarrow();
-  return <Table label={`${LISTED[list]} calls`} fit columns={callsOf(narrow)} rows={one?.listed === list ? one.list : undefined} rowId={idOf} onOpen={(id) => open(traceOf(id))} empty={<Empty>No call failed</Empty>} />;
+  return <Table label={`${LISTED[list]} calls`} fit most={most} columns={callsOf(narrow)} rows={one?.listed === list ? one.list : undefined} rowId={idOf} onOpen={(id) => open(traceOf(id))} empty={<Empty>No call failed</Empty>} />;
 }
 
 type FirstCall = ProviderPage["first"][number];
