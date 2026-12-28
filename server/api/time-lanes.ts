@@ -17,8 +17,10 @@ export async function traceLanes(trace: string): Promise<TimeLanes | null> {
      FROM spans WHERE TraceId = {trace:String} ORDER BY Timestamp LIMIT ${MOST}`,
     { params: { trace, told: TOLD } },
   );
-  return lanesOf(spans, NAMES);
+  return lanesIn(spans);
 }
+/** The same, of spans that were read already. */
+export const lanesIn = (spans: readonly LaneSpan[]) => lanesOf(spans, NAMES);
 
 /** Those of these traces that are still there: a store keeps some of them only, and not as long as the calls. */
 export async function keptOf(calls: readonly { trace: string }[]) {

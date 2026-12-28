@@ -1,105 +1,151 @@
-import { Fragment, useEffect, useMemo } from "react";
+import { isValidElement, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Event, ThingPage } from "@server/api/definitions.ts";
 import type { RoadFile } from "@server/api/thing-file.ts";
 import type { ShownFact } from "@server/definitions/shown.ts";
 import { thingFileFn } from "@web/fns/processes.ts";
-import { keyOf } from "@web/lib/api.ts";
-import { useOpen } from "@web/lib/go.tsx";
+import { type Extra, keyOf, useScoped } from "@web/lib/api.ts";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import type { Subject } from "@web/lib/subject.ts";
+import { useScope } from "@web/lib/scope.ts";
+import { type Subject, toOf } from "@web/lib/subject.ts";
 import { PageName } from "@web/shell/bar.tsx";
-import { isBad, linesOfSource, RanBlock, RoadBlock, roadFigures, RoadTag, SourceBlock, StepBlock, StepLogs } from "../flows/road.tsx";
-import { Block, ButtonLink, columnsOf, type Figure, Figures, type FigureToCome, Hole, type Kind, Name, Named, ObjectHeader, Pairs, Read, State, Table, Tag, type Columns, usePlan } from "../kit/index.ts";
+import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, useStepFacts } from "../flows/road.tsx";
+import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { Screen } from "../kit/slot.tsx";
+import { useScreen } from "../kit/slot.tsx";
+import css from "./definitions.module.css";
 import { Thing } from "./named.tsx";
+import { shortOf, spoken } from "./order.ts";
 import { written } from "@web/lib/write.ts";
 
-export type File = { thing: ThingPage | null; road: RoadFile | null };
+type File = { thing: ThingPage | null; road: RoadFile | null };
 /** What the wait keeps of such things: which blocks they have, and how long each is. */
-type Plan = { kind: Kind; tag: boolean; link: boolean; figures: FigureToCome[]; flow: string; title: string; at: string; source: number; facts: string[]; described: boolean; says: boolean };
-const FIRST: Plan = { kind: "steps", tag: true, link: true, figures: ["", "", ""].map((label, i) => ({ id: String(i), label })), flow: "", title: "", at: "", source: 0, facts: [], described: true, says: false };
+type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
+const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: ["", "", "", "", ""].map((label, i) => ({ id: String(i), label })), flow: "", at: "", error: false, facts: [], described: true, says: false };
+const MOST = 5;
+/** Longer than that it is read among the facts. */
+const LONG = 28;
 
 const shown = (fact: ShownFact) => (fact.hidden ? "Hidden" : written(fact.value, fact));
-const isMeasured = ({ kind, value }: ShownFact) => kind === "money" || kind === "number" || kind === "duration" || kind === "reading" || kind === "time" || typeof value === "number" || (typeof value === "string" && /^\d{4}-\d\d-\d\dT/.test(value));
+const timeOf = ({ kind, value, hidden }: ShownFact) => (hidden || !(kind === "time" || (typeof value === "string" && /^\d{4}-\d\d-\d\dT/.test(value))) ? 0 : new Date(value as string | number).getTime() || 0);
+/** Who it is for, how much, how many, how it stands, then when. */
+function rankOf(fact: ShownFact, whose: string | undefined) {
+  if (timeOf(fact)) return 4;
+  if (fact.kind === "money") return 1;
+  if (typeof fact.value === "number") return 2;
+  return fact.thing || (whose && fact.value === whose) || /^(?:customer|client|account|buyer)$/i.test(fact.label) ? 0 : 3;
+}
 
-/** What the app says of it, each fact said once: amounts and moments are figures, a few words go in the header, and the rest is a block. */
+/** What the app says of it, each fact said once: five short ones are the figures, the others stand in a block. */
 function saidOf({ thing, road }: File) {
   // One without a value says nothing.
   const facts = (thing?.facts ?? []).filter(({ hidden, value }) => hidden || (value !== null && value !== ""));
-  // Beside a road the words go in the header. Without one, three to six short facts make the row.
-  const inRow = facts.length >= 3 && facts.length <= 6 && facts.every((fact) => shown(fact).length <= 32);
-  const [measured, words] = road ? [facts.filter(isMeasured).slice(0, 3), facts.filter((fact) => !isMeasured(fact)).slice(0, 3)] : [inRow ? facts : [], []];
-  const figures: Figure[] = [...measured.map((fact) => ({ id: fact.label, label: fact.label, value: shown(fact) })), ...(road ? roadFigures(road, !measured.length) : [])];
+  const row = facts.filter((fact) => shown(fact).length <= LONG).map((fact, i) => ({ fact, i, rank: rankOf(fact, road?.customer) })).toSorted((a, b) => a.rank - b.rank || a.i - b.i).slice(0, MOST).map(({ fact }) => fact);
+  const figures: Figure[] = row.map((fact) => { const time = timeOf(fact); return { id: fact.label, label: fact.label, ...(time ? { value: say.at(time), note: say.ago(time) } : fact.kind === "duration" ? say.read(shown(fact)) : { value: shown(fact) }) }; });
+  if (road && figures.length < MOST) figures.push(...roadFigures(road, !figures.length).slice(0, MOST - figures.length));
   // One figure alone makes no row.
   const few = figures.length < 2;
-  return { figures: few ? [] : figures, words, rest: facts.filter((fact) => (few || !measured.includes(fact)) && !words.includes(fact)) };
+  return { figures: few ? [] : figures, rest: facts.filter((fact) => few || !row.includes(fact)) };
 }
 
 const stepOf = (road: RoadFile | null | undefined, picked: string | undefined) => road?.steps.find(({ kind }) => kind === picked) ?? road?.steps[road.at];
+/** The error to open first, while something is wrong with it. */
+const issueOf = ({ thing, road }: File) => (road ? (road.steps[road.at]?.state === "failed" && !road.ended ? thing?.issues[0] : undefined) : thing?.issues[0]);
 function planOf(file: File, picked: string | undefined): Plan {
   const { thing, road } = file;
   const { figures, rest } = saidOf(file);
   const step = stepOf(road, picked);
   return {
-    kind: road ? "steps" : "file", tag: road ? !road.ended : thing!.held !== null || thing!.issues.length > 0, link: Boolean(thing?.link),
-    figures: figures.map(({ id, label, note }) => ({ id, label, ...(note && { note: true as const }) })), flow: road?.process.id ?? "", title: road?.process.title ?? "", at: step?.kind ?? "", source: linesOfSource(step),
-    facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
+    kind: "file", tag: road ? !road.ended : thing!.held !== null || thing!.issues.length > 0, acts: Number(Boolean(thing?.link)) + Number(Boolean(issueOf(file))), figures: toCome(figures),
+    flow: road?.process.id ?? "", at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
   };
 }
+/** How many times each of its runs failed. */
+const triesOf = (thing: ThingPage | null | undefined) => new Map([...Map.groupBy((thing?.events ?? []).filter(({ task, outcome }) => task && outcome === "failed"), ({ task }) => task)].map(([run, all]) => [run, all.length]));
 
 /**
  * The page of one of your things, waiting or there: how far it got, what holds it, and all that happened to it, across requests, jobs and errors.
  * Without a definition of it, its road alone. `of`: what things of its kind share, "order", for the wait of the next one. `id`: how it is asked for, until its name is known.
  */
-export function ThingFile({ file, of, id: asked, up, picked, onPick }: { file?: File; of: string; id: string; up: { label: string; to: string }; picked?: string; onPick: (step: string) => void }) {
+function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: File }) {
   const { thing, road } = file ?? {};
   const slim = useSlim();
   const open = useOpen();
   const plan = usePlan(`one ${of}`, file && planOf(file, picked), FIRST);
   useAskAgain(Boolean(thing?.problem));
   const name = thing?.name ?? road?.name;
-  const { figures, words, rest } = file ? saidOf(file) : { figures: [], words: [], rest: [] };
+  const { figures, rest } = file ? saidOf(file) : { figures: [], rest: [] };
   const { held = null, issues = [], link = null, id = road?.key ?? asked } = thing ?? {};
-  const bad = road ? isBad(road) : held !== null;
+  const issue = file && issueOf(file);
   const step = stepOf(road, picked);
-  // The app says their name, Vigie knows their page.
-  const whose = road?.account && road.customer ? <Name bare of={{ is: "account", id: road.account, name: road.customer }} /> : null;
   const at = { flow: plan.flow, kind: plan.at, road: road ?? undefined, step };
-  // Beside the road, what there is to say of one step of it. Under a thumb it comes right after the road.
-  const ofStep = plan.flow !== "" && {
-    step: <StepBlock key={plan.at} {...at} />,
-    ran: <RanBlock key={plan.at} {...at} />,
-    ...(plan.source > 0 && { source: <SourceBlock step={step} flow={plan.flow} waiting={plan.source} /> }),
-  };
-  const facts = plan.facts.length > 0 && { facts: <Block kind="file" title="Facts">{file ? <Pairs rows={rest.map((fact) => [fact.label, fact.hidden ? "Hidden" : fact.thing && fact.thing.id !== id ? <Thing {...fact.thing} /> : written(fact.value, fact)])} /> : <Pairs waiting={plan.facts} />}</Block> };
-  const rail = { ...(!slim && ofStep), ...facts };
+  const hasSteps = plan.flow !== "";
+  const error = hasSteps && plan.error && { step: <StepError key={plan.at} {...at} /> };
+  const { main, beside } = useScreen({ screen: "entity", id, name: thing?.entity }, {
+    blocks: {
+      ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
+      // Under a thumb what broke comes right after the steps.
+      ...(slim && error),
+      ...(hasSteps && { ran: <StepRun key={plan.at} {...at} calm={issue !== undefined} /> }),
+      ...(!plan.described && hasSteps && { logs: <StepLogs key={plan.at} {...at} onOpen={(event) => open({ is: "event", id: event })} /> }),
+      ...(plan.described && { story: <Story events={thing?.events} problem={thing?.problem} says={plan.says} /> }),
+    },
+    rail: { ...(!slim && error), facts: <Facts key={plan.at} at={at} id={id} label={plan.described ? up.label : ""} events={thing?.events} rest={file && rest} waiting={plan.facts} /> },
+  });
+  const isStrip = (node: ReactNode) => isValidElement(node) && node.key === "steps";
   return (
     <>
-      <PageName up={up}>{name === undefined ? asked : name.startsWith(`${up.label} `) ? name.slice(up.label.length + 1) : name}</PageName>
       <ObjectHeader
         kind={plan.kind}
-        tone={bad ? "bad" : undefined}
+        tone={(road ? isBad(road) : held !== null) ? "bad" : undefined}
         name={name}
         mono={file && (!thing || name === id)}
         tag={!file ? plan.tag && <Hole w={104} as="tag" /> : road ? <RoadTag road={road} /> : held ? <Tag>{held.state === "held" ? `Blocked${held.worker ? ` by ${held.worker}` : ""}, ${say.since(0, held.for)}` : `Waiting ${say.since(0, held.for)}`}</Tag> : issues.length ? <Tag>{say.times(issues.length, "issue")}</Tag> : undefined}
-        actions={!file ? plan.link && <Hole w={128} as="control" /> : link && <ButtonLink render={<a href={link} target="_blank" rel="noreferrer" />}>Open in your app</ButtonLink>}
+        menu={file ? <ThingMenu of={{ is: "entity", of: thing?.entity ?? of, id }} isOpen kind="secondary">
+          {road?.account && <MenuItem icon="open" onSelect={() => open({ is: "account", id: road.account, name: road.customer })}>Open customer</MenuItem>}
+          {road && <MenuItem icon="open" onSelect={() => open({ is: "flow", id: road.process.id })}>Open flow</MenuItem>}
+          <MenuItem icon="copy" onSelect={() => copyText(id)}>Copy id</MenuItem>
+        </ThingMenu> : "waits"}
+        actions={!file ? Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={i ? 90 : 128} as="control" />) : <>
+          {link && <ButtonLink render={<a href={link} target="_blank" rel="noreferrer" />}>Open in your app</ButtonLink>}
+          {issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink>}
+        </>}
         facts={plan.figures.length > 0 && (file ? <Figures label={of} figures={figures} /> : <Figures waiting label={of} figures={plan.figures} />)}
-      >
-        {!file ? <Hole w={180} /> : words.length ? words.map((fact, i) => <Fragment key={fact.label}>{i > 0 && ", "}<span title={fact.label}>{fact.thing && !fact.hidden ? <Thing {...fact.thing} /> : whose && !fact.hidden && fact.value === road?.customer ? whose : shown(fact)}</span></Fragment>) : whose || road?.customer || (thing && name !== id && id)}
-      </ObjectHeader>
-      <Screen
-        of={{ screen: "entity", id, name: thing?.entity }}
-        label="Around it"
-        blocks={{
-          ...(plan.flow && { steps: <RoadBlock road={road ?? undefined} title={plan.title} picked={plan.at} onPick={onPick} /> }),
-          ...(slim && ofStep),
-          ...(!plan.described && plan.flow && { logs: <StepLogs key={plan.at} {...at} onOpen={(event) => open({ is: "event", id: event })} /> }),
-          ...(plan.described && { story: <Story events={thing?.events} problem={thing?.problem} says={plan.says} /> }),
-        }}
-        rail={Object.keys(rail).length ? rail : undefined}
       />
+      {main.filter(isStrip)}
+      <Split label="Around it" rail={beside.length ? <Sheet fills><Parts>{beside}</Parts></Sheet> : null}><Sheet fills><Parts>{main.filter((node) => !isStrip(node))}</Parts></Sheet></Split>
+    </>
+  );
+}
+
+/** Of one that goes through no flow: when it was first spoken of, and last. */
+const lastOf = (events: readonly Event[]) => (events.length ? [["First", say.at(events.at(-1)!.t, "full")] as const, ["Last", say.ago(events[0]!.t)] as const] : []);
+/** Its id, what the app says of it that is no figure, then what is known of the step that is chosen. */
+function Facts({ at, id, label, events = [], rest, waiting }: { events?: readonly Event[]; at: Parameters<typeof useStepFacts>[0]; id: string; label: string; rest?: readonly ShownFact[]; waiting: readonly string[] }) {
+  const ofStep = useStepFacts(at);
+  return (
+    <Block kind="file" title="Facts">
+      {rest && (ofStep || !at.road) ? <Pairs rows={[[label ? "Id" : "Key", <Ident key="id">{id}</Ident>], ...rest.map((fact) => [fact.label, fact.hidden ? "Hidden" : fact.thing && fact.thing.id !== id ? <Thing {...fact.thing} /> : written(fact.value, fact)] as const), ...(ofStep ?? lastOf(events))]} /> : <Pairs waiting={["Id", ...waiting, ...(at.flow ? ["Started", "Took", "Release"] : [])]} />}
+    </Block>
+  );
+}
+type Way = { of: string; id: string; up: { label: string; to: string }; picked?: string; onPick: (step: string) => void };
+/**
+ * The page of one of your things, asked for by what it is or by the flow it goes through. It is always read up to now, whatever period was chosen
+ * on the page before: nothing here says a period, so its last steps would be missing without a word. `upOf`: the list it is one of, once it is known.
+ */
+export function ThingAt({ asks, upOf, ...way }: Way & { asks: Extra<typeof thingFileFn>["of"]; upOf?: (file: File) => string | undefined }) {
+  const { custom } = useScope();
+  const [now] = useState(() => Date.now());
+  const asked = useScoped(thingFileFn, { of: asks, ...(custom && { from: now - 86_400_000, to: now }) });
+  const up = { ...way.up, label: (asked.data && upOf?.(asked.data)) ?? way.up.label };
+  const page = (file?: File) => <ThingFile {...way} up={up} file={file} />;
+  const name = asked.data?.thing?.name ?? asked.data?.road?.name;
+  return (
+    <>
+      <PageName up={up}>{name === undefined ? way.id : shortOf(shortOf(name, up.label), spoken(way.of))}</PageName>
+      <Answer of={asked} waiting={page()}>{page}</Answer>
     </>
   );
 }
@@ -113,7 +159,6 @@ function useAskAgain(unsaid: boolean) {
   }, [unsaid, client]);
 }
 
-const WHAT: Record<string, Kind> = { request: "service", task: "queue" };
 /** What one line is about, in the words of the app: a route, a job, or the line itself. */
 const nameOf = ({ kind, route, job, name, says }: Event) => route || job || (kind === "log" ? says || name : name || says);
 const subjectOf = ({ issue, task, trace, id }: Event): Subject => (issue ? { is: "issue", id: issue } : task ? { is: "run", id: task } : trace ? { is: "trace", id: trace } : { is: "event", id });
@@ -121,18 +166,23 @@ const subjectOf = ({ issue, task, trace, id }: Event): Subject => (issue ? { is:
 const event = columnsOf<Event>();
 /** To the second today, since that is what tells one line from the next. */
 const momentOf = ({ t }: Event) => (say.day(t) === say.day(Date.now()) ? say.clock(t, "second") : say.at(t, "full"));
+function What({ of }: { of: Event }) {
+  const [, method, path] = /^([A-Z]+) (\/.*)$/.exec(of.route) ?? [];
+  if (path) return <Ident lead={method}>{path}</Ident>;
+  return of.route || of.job ? <Ident>{of.route || of.job}</Ident> : <Read>{nameOf(of)}</Read>;
+}
 /** On a phone when it was and why it failed are one line under its name. */
-const columnsFor = (says: boolean, narrow: boolean): Columns<Event> => [
-  ...(narrow ? [] : [event.accessor("t", { header: "When", cell: (cell) => <Read>{momentOf(cell.row.original)}</Read>, meta: { width: "132px", waits: "word" } })]),
-  event.accessor(nameOf, { id: "what", header: "What", cell: (cell) => <Named kind={cell.row.original.issue ? "issue" : (WHAT[cell.row.original.kind] ?? "logs")} bad={cell.row.original.outcome === "failed" || cell.row.original.late}>{cell.getValue()}</Named>, meta: { width: "minmax(232px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
+const columnsFor = (says: boolean, narrow: boolean, today: boolean): Columns<Event> => [
+  ...(narrow ? [] : [event.accessor("t", { header: "At", cell: (cell) => <span className={css.quiet}>{momentOf(cell.row.original)}</span>, meta: { width: today ? "104px" : "132px", waits: "word" } })]),
+  event.accessor(nameOf, { id: "what", header: "What", cell: (cell) => <What of={cell.row.original} />, meta: { width: "minmax(200px, 1.1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
   // Only when one of them says why it did not work.
-  ...(says || narrow ? [event.accessor("why", { header: "Said", ...(narrow && { cell: ({ row: { original } }) => [momentOf(original), original.why].filter(Boolean).join(", ") }), meta: { width: "minmax(132px, 2.4fr)", phone: "under" } })] : []),
-  event.accessor("outcome", { header: "Ended", cell: (cell) => <End event={cell.row.original} />, meta: { width: "100px", phone: "92px" } }),
-  event.accessor("ms", { header: "Took", cell: (cell) => (cell.getValue() && !cell.row.original.open ? say.length(cell.getValue()) : ""), meta: { width: "100px", align: "end", phone: false } }),
+  ...(says || narrow ? [event.accessor("why", { header: "Said", cell: ({ row: { original } }) => <span className={css.quiet}>{narrow ? [momentOf(original), original.why].filter(Boolean).join(", ") : original.why}</span>, meta: { width: "minmax(132px, 1fr)", phone: "under", waits: "name" } })] : []),
+  event.accessor("outcome", { header: "Ended", cell: (cell) => <End event={cell.row.original} />, meta: { width: "104px", phone: "92px", waits: "word" } }),
+  event.accessor("ms", { header: "Took", cell: (cell) => (cell.getValue() && !cell.row.original.open ? say.length(cell.getValue()) : ""), meta: { width: "88px", align: "end", phone: false } }),
 ];
-function End({ event: { outcome, open, late } }: { event: Event }) {
+function End({ event: { outcome, open, late, status } }: { event: Event }) {
   if (open) return <State tone={late ? "bad" : "quiet"}>{OPEN[open]}</State>;
-  return outcome ? <State tone={outcome === "failed" ? "bad" : outcome === "succeeded" ? "good" : "quiet"}>{ENDED[outcome] ?? outcome}</State> : null;
+  return outcome ? <State tone={outcome === "failed" ? "bad" : outcome === "succeeded" ? "good" : "quiet"}>{status > 0 ? String(status) : (ENDED[outcome] ?? outcome)}</State> : null;
 }
 const OPEN = { held: "Blocked", waiting: "Waiting", running: "Running", scheduled: "Planned" };
 const ENDED: Record<string, string> = { succeeded: "Worked", failed: "Failed", skipped: "Skipped", denied: "Refused", aborted: "Stopped" };
@@ -140,7 +190,8 @@ const ENDED: Record<string, string> = { succeeded: "Worked", failed: "Failed", s
 function Story({ events, problem, says }: { events?: Event[]; problem?: string; says: boolean }) {
   const open = useOpen();
   const narrow = useNarrow();
-  const columns = useMemo(() => columnsFor(says, narrow), [says, narrow]);
+  const today = !events?.length || events.every(({ t }) => say.day(t) === say.day(Date.now()));
+  const columns = useMemo(() => columnsFor(says, narrow, today), [says, narrow, today]);
   return (
     <Block kind="clock" title="Story" meta={problem ?? (events?.length ? say.count(events.length) : undefined)}>
       <Table label="Story" fit columns={columns} rows={events} rowId={(row) => row.id} onOpen={(id) => { const row = events?.find((each) => each.id === id); if (row) open(subjectOf(row)); }} empty="Nothing was sent about it in the last 30 days" />

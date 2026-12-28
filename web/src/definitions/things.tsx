@@ -15,7 +15,7 @@ import { Nothing, setting } from "@web/shell/nothing.tsx";
 import { Block, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Thing } from "./named.tsx";
-import { spoken } from "./order.ts";
+import { shortOf, spoken } from "./order.ts";
 import css from "./definitions.module.css";
 
 const NONE: { entity: string; id: string }[] = [];
@@ -45,8 +45,6 @@ const speaks = ({ value, kind, unit, hidden }: ShownFact) => !hidden && value !=
 /** One line for a phone: "Failed at Receipt, €412.60, Packed". */
 const lineOf = (one: Row, order: readonly number[]) => [one.at ? `${one.held ? "Blocked" : "Failed"} at ${one.at}` : wrongOf(one), ...((one.facts && order.flatMap((i) => one.facts?.[i] ?? []).filter(speaks).map(saysOf)) ?? [say.times(one.events, "event")])].filter(Boolean).join(", ");
 
-/** "Order 7788" under Order is 7788. */
-const shortOf = (name: string, one: string) => (name.startsWith(`${one} `) && name.length > one.length + 1 ? name.slice(one.length + 1) : name);
 
 /** What the code says to know of one at a glance, then what Vigie knows: where it stopped, and when it was last spoken of. `sorts`: all of them are here. */
 function columnsFor(one: string, facts: readonly Fact[], { letters, kinds, wrong }: Plan, sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
