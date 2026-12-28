@@ -17,7 +17,9 @@
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 
 .head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.block[data-more-in] > .head { position: relative; padding-right: 40px; }
+/* Its menu comes over the end of it, and what is there ends where every header does. A finger has no pointer to bring it: it keeps its place. */
+.block[data-more-in] > .head { position: relative; padding-right: var(--k-edge); }
+@media (hover: none) { .block[data-more-in] > .head { padding-right: 40px; } }
 /* What is wrong washes its header, and what is pressed on it is an edge alone. */
 .block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
 .head[hidden] { display: none; }

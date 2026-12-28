@@ -60,7 +60,7 @@ const GLIMPSE = 240;
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. With `under` Enter and the arrow to the right unfold it, the one to the left folds it, Escape folds them all. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, under, dayOf, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, acts = 1, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows, rowId, selected: shownRow = null, onSelect, onOpen, isBad, share, group, heads: said, most, tall = false, pair = false, dense = false, under, dayOf, fit = false, bare = false, picks, isNew, onEnd, onLeaveTop, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -107,8 +107,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   onLeaveTop?: () => void;
   /** For the row under the pointer and the one you are on: two quiet IconButtons at most, the second being More. */
   actions?: (row: T) => ReactNode;
-  /** How many of them. */
-  acts?: 1 | 2;
   /** The question its rows are the answer of: when none comes, it says so in their place. */
   of?: Asked<unknown>;
   /** What to say when there is nothing: "No run in this period", or an <Empty> with its button. */
@@ -131,9 +129,8 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const open = onOpen && ((id: string) => { leave(label, id); onOpen(id); });
   const selected = onSelect ? shownRow : (reached ?? shownRow);
   const reach = onSelect ?? ((onOpen || under) && setReached);
-  const acting = actions !== undefined;
   const [phone, wide, room] = [useNarrow(), useWide(), useRoom(scroller)];
-  const { shown, tight } = useMemo(() => (phone ? { shown: columns.filter(({ meta }) => meta?.phone !== false), tight: true } : fitting(columns.filter(({ meta }) => wide || !meta?.roomy), room - (acting ? 76 : 0))), [columns, phone, wide, room, acting]);
+  const { shown, tight } = useMemo(() => (phone ? { shown: columns.filter(({ meta }) => meta?.phone !== false), tight: true } : fitting(columns.filter(({ meta }) => wide || !meta?.roomy), room)), [columns, phone, wide, room]);
   const table = useTable({ features, columns: shown, data: rows ?? NOTHING, getRowId: rowId, manualSorting: onSort !== undefined, state: { sorting: onSort ? asked : sorting }, onSortingChange: (next) => {
     if (!onSort) return setSorting(next);
     const [first] = typeof next === "function" ? next(asked) : next;
@@ -287,11 +284,10 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   });
   // The widths of a phone are said for its margins: those of a block are 4 px wider.
   if (tight && !phone) for (const end of new Set([0, widths.length - 1])) widths[end] = widths[end]!.replace(/^(\d+)px$/, (_, px: string) => `${Number(px) + 4}px`);
-  // Room for the actions is kept on every row: the row you are on must not hide one of its own facts.
-  const tracks = { gridTemplateColumns: [...widths, ...(actions ? [`${8 + acts * 34}px`] : [])].join(" ") };
+  const tracks = { gridTemplateColumns: widths.join(" ") };
   const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
   const isPicking = picks !== undefined && picks.picked.size > 0;
-  const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} acting={acting} />);
+  const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
   return (
     <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen || under ? "" : undefined} data-unfolds={under && ""} role={under ? "treegrid" : "grid"} aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
       <div className={css.sheet} role="presentation">
@@ -320,7 +316,6 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
               </div>
             );
           })}
-          {acting && <span aria-hidden="true" />}
         </div>
         {of ? <Answer of={of} waiting={toCome}>{() => toCome}</Answer> : toCome}
         <div className={css.body} role="rowgroup" data-slides={slides ? "" : undefined} style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
@@ -361,7 +356,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
                 onDoubleClick={() => onSelect && open?.(row.id)}
               >
                 <Cells row={row} layouts={layouts} box={under ? <span className={css.turn} aria-hidden="true"><Icon name="chevron" size={14} /></span> : picks && <PickBox of={picks} row={row.original} order={order} />} />
-                {/* Its cell is there before them: nothing moves when they come. */}
+                {/* Over the end of the row that is pointed at or reached: every row ends where its header does. */}
                 {actions && <div role="gridcell" className={css.actions} onClick={(event) => event.stopPropagation()}>{(here || row.id === hovered) && actions(row.original)}</div>}
               </div>
             );
@@ -434,13 +429,12 @@ function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>;
 }
 
 /** The rows to come, in the real columns, as many as last time. Never one figure or one name that is not true: only their places. */
-function Loading({ lines, groups = [], columns, tracks, acting = false }: { acting?: boolean; lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string } }) {
+function Loading({ lines, groups = [], columns, tracks }: { lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string } }) {
   return (
     <div className={css.toCome} aria-hidden="true" data-wait="">
       {Array.from({ length: lines + groups.filter((at) => at < lines + groups.length).length }, (_, row) => groups.includes(row) ? <div key={row} className={css.group} data-to-come=""><Hole w={72} /></div> : (
         <div key={row} className={css.waiting} style={tracks}>
           {columns.map(({ align, waits, under }, column) => <span key={column} className={css.cell} data-under={under} data-align={align}>{placeOf(waits ?? (align === "end" ? "figure" : column === 0 ? "name" : "word"), row * 23 + column * 31)}</span>)}
-          {acting && <span />}
         </div>
       ))}
       <Light rank={1} />

@@ -173,7 +173,7 @@ export function Rows() {
   return (
     <div className={css.rows}><Block list title="Runs">
       <Bar end={<Segmented label="Rows shown" options={CASES} value={shown} onChange={setShown} />}><Field label="Find a run" hideLabel icon="search" placeholder="Find a run" /></Bar>
-      <Table acts={2} label="Runs" columns={COLUMNS} rows={shown === "loading" ? undefined : shown === "none" ? [] : RUNS} rowId={(row) => row.id} selected={selected} onSelect={setSelected} group={shown === "days" ? dayOf : shown === "states" ? stateOf : undefined} heads={HEADS} share={shown === "many" ? (row) => row.seconds / 180 : undefined} actions={(row) => <><IconButton kind="quiet" icon="retry" label={`Retry ${row.id}`} /><IconButton kind="quiet" icon="more" label={`More for ${row.id}`} /></>} empty="No run in this period." />
+      <Table label="Runs" columns={COLUMNS} rows={shown === "loading" ? undefined : shown === "none" ? [] : RUNS} rowId={(row) => row.id} selected={selected} onSelect={setSelected} group={shown === "days" ? dayOf : shown === "states" ? stateOf : undefined} heads={HEADS} share={shown === "many" ? (row) => row.seconds / 180 : undefined} actions={(row) => <><IconButton kind="quiet" icon="retry" label={`Retry ${row.id}`} /><IconButton kind="quiet" icon="more" label={`More for ${row.id}`} /></>} empty="No run in this period." />
     </Block></div>
   );
 }
