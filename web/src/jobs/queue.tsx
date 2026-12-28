@@ -7,7 +7,7 @@ import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
-import { Block, ButtonLink, Chart, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, Pairs, Tag, ThingMenu, usePlan } from "../kit/index.ts";
+import { Block, ButtonLink, Chart, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, ObjectHeader, Pairs, Tag, ThingMenu, usePlan } from "../kit/index.ts";
 import { RunButton, useCanAct } from "../shell/act.tsx";
 import { Team } from "../shell/team.tsx";
 import { RunsOfQueue } from "./list.tsx";
@@ -17,9 +17,10 @@ import { endedAt, isStuck, stateOf } from "./words.ts";
 const opens = (of: Subject, label = "Open") => <ButtonLink render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
 const sum = (values: readonly (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
-type Plan = { state: number; acts: number; facts: number; waits: boolean };
-const FIRST: Plan = { state: 0, acts: 0, facts: 1, waits: false };
-const TRIES = 168;
+type Plan = { state: number; acts: number; facts: number };
+const FIRST: Plan = { state: 0, acts: 0, facts: 1 };
+/** What waits is drawn over the runs, or the runs have all the room: which of the two is only known with its file, and nothing under them moves. */
+const [WAITS, TRIES, BOTH] = [88, 168, 280];
 /** How wide a letter of a tag is, more or less. */
 const LETTER = 6.6;
 
@@ -32,26 +33,27 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
   const stuck = file !== undefined && isStuck(file.queue);
   // Runs that come and go in a second are no queue: it is drawn when they do not go.
   const waits = file !== undefined && (stuck || file.queue.late);
-  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: Number(isStuck(file.queue)), facts: facts.length, waits }, FIRST);
+  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: Number(isStuck(file.queue)), facts: facts.length }, FIRST);
   const series = useMemo(() => file && seriesOf(file), [file]);
   const { queue, start = 0, step = 60_000 } = file ?? {};
   const waiting = queue ? queue.waiting + (queue.held?.runs ?? 0) : 0;
   return (
     <>
-      <Block
+      <ObjectHeader
         kind="queue"
         tone={stuck ? "bad" : undefined}
-        title={kind ?? <Hole w={148} />}
+        name={kind}
         tag={<>{said ? <Tag tone={stuck ? "bad" : "quiet"}>{said}</Tag> : !file && plan.state > 0 && <Hole w={Math.round(plan.state * LETTER) + 16} as="tag" />}{kind && <Team job={kind} />}</>}
-        meta={queue && (waiting ? `${say.count(waiting)} ${queue.noun || "waiting"}, oldest ${say.since(0, queue.held?.oldest ?? queue.oldest)}` : file?.every)}
-        actions={<>{kind && <ThingMenu of={{ is: "job", name: kind }} isOpen kind="secondary" />}{file ? <Acts file={file} /> : Array.from({ length: plan.acts }, (_, nth) => <Hole key={nth} w={92} as="control" />)}</>}
+        menu={kind && <ThingMenu of={{ is: "job", name: kind }} isOpen kind="secondary" />}
+        actions={file ? <Acts file={file} /> : Array.from({ length: plan.acts }, (_, nth) => <Hole key={nth} w={92} as="control" />)}
+        facts={(facts ? facts.length > 0 : plan.facts > 0) && <Lines label="Around this queue" waiting={facts ? false : plan.facts}>{facts?.map((fact, nth) => <Line key={fact.id} nth={nth} {...fact} />)}</Lines>}
       >
-        {(facts ? facts.length > 0 : plan.facts > 0) && <Lines label="Around this queue" waiting={facts ? false : plan.facts}>{facts?.map((fact, nth) => <Line key={fact.id} nth={nth} {...fact} />)}</Lines>}
-      </Block>
+        {queue && (waiting ? `${say.count(waiting)} ${queue.noun || "waiting"}, oldest ${say.since(0, queue.held?.oldest ?? queue.oldest)}` : file?.every)}
+      </ObjectHeader>
       <Block kind="chart" title="Runs">
         <ChartGroup period={file ? [start, start + file.again.length * step] : [params.from, params.to]} now={live ? to : undefined} events={file && waits ? [{ at: start + file.again.length * step - 1, label: `${say.count(waiting)} waiting`, tone: "bad" }] : undefined}>
-          {file ? waits && <Chart title="Waiting" kind="steps" quiet names start={start} step={step} height={88} series={[{ id: "waiting", label: "Waiting", tone: "bad", fill: true, values: file.queue.trend.waiting }]} /> : plan.waits && <Chart waiting quiet title="Waiting" height={88} />}
-          {series ? <Chart title="Runs" kind="bars" start={start} step={step} height={TRIES} series={series} /> : <Chart waiting title="Runs" kind="bars" height={TRIES} series={SERIES} />}
+          {waits && file && <Chart title="Waiting" kind="steps" quiet names start={start} step={step} height={WAITS} series={[{ id: "waiting", label: "Waiting", tone: "bad", fill: true, values: file.queue.trend.waiting }]} />}
+          {series ? <Chart key="runs" title="Runs" kind="bars" start={start} step={step} height={waits ? TRIES : BOTH} series={series} /> : <Chart key="to come" waiting title="Runs" kind="bars" height={BOTH} series={SERIES} />}
         </ChartGroup>
       </Block>
       <RunsOfQueue kind={kind} isChosen={isChosen} asked={totals} state={state} onState={onState} />
