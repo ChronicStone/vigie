@@ -11,6 +11,7 @@ import { PROJECT_HEADER, whatTheyRead } from "./caller.ts";
 import { cuts, HOT, KINDS, levelsOf, parseSearch, type Filter } from "./log-search.ts";
 export { HOT, levelsOf, parseSearch, type Filter, type LogOp } from "./log-search.ts";
 import { JOB_LINE, wantedOfJob } from "../lib/job-word.ts";
+import { framesOf } from "../lib/error-signature.ts";
 import { saysOf } from "../lib/line-says.ts";
 import { tellsOf } from "../lib/line-tells.ts";
 import { type Kinds, LISTS, numberSql } from "../lib/field-kinds.ts";
@@ -202,7 +203,8 @@ export async function readEvent(id: string) {
 
 export async function logEvent(id: string) {
   const event = await readEvent(id);
-  return { ...event, body: saysOf(event), view: renderEvent(event.attrs), summary: eventAsText(event.attrs) };
+  const view = renderEvent(event.attrs);
+  return { ...event, body: saysOf(event), view, frames: framesOf(view.error?.stack), summary: eventAsText(event.attrs) };
 }
 
 /** Live tail over SSE. It never buffers without limit: a slow client is told that rows were left out, and asks the store for them. With each beat it asks again who is there: someone signed out, or whose rights changed, is sent no more. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ownFrames, signatureOf, stableFile, stem } from "../../server/lib/error-signature.ts";
+import { framesOf, ownFrames, signatureOf, stableFile, stem } from "../../server/lib/error-signature.ts";
 
 const thrown = (name: string, message: string, ...frames: string[]) => signatureOf(name, message, [`${name}: ${message}`, ...frames.map((frame) => `    at ${frame}`)].join("\n"));
 
@@ -79,3 +79,22 @@ test.each([
   ["PHP", "#0 /app/Orders.php(12): Orders->ship('x')\n#1 /app/vendor/slim/App.php(3): Slim\\App->run()", [{ fn: "Orders->ship", file: "/app/Orders.php" }]],
   ["Firefox", "ship@https://acme.example/src/orders.js:12:9\npay@https://acme.example/src/cart.js:4:1", [{ fn: "ship", file: "/src/orders.js" }, { fn: "pay", file: "/src/cart.js" }]],
 ])("%s", (_, stack, frames) => expect(ownFrames(stack)).toEqual(frames));
+
+describe("the frames as they are read", () => {
+  test("each with its file, its line and whose code it is, the nearest first", () => {
+    expect(framesOf("TypeError: x\n    at Payment.charge (/app/src/payment.ts:41:9)\n    at async Object.handler (/app/node_modules/fastify/lib/handleRequest.js:137:22)\n    at https://shop.example/assets/cart.js:12:3")).toEqual([
+      { fn: "Payment.charge", file: "/app/src/payment.ts", line: 41, own: true },
+      { fn: "handler", file: "/app/node_modules/fastify/lib/handleRequest.js", line: 137, own: false },
+      { fn: "", file: "/assets/cart.js", line: 12, own: true },
+    ]);
+  });
+  test("Python turns the newest call to the top, .NET and PHP write the line their own way", () => {
+    expect(framesOf('Traceback (most recent call last):\n  File "/app/main.py", line 42, in <module>\n  File "/app/orders.py", line 9, in ship').map(({ fn, file, line }) => `${fn} ${file} ${line}`)).toEqual(["ship /app/orders.py 9", " /app/main.py 42"]);
+    expect(framesOf("Acme.NoLabel: none\n   at Acme.Orders.Ship(String id) in /src/Orders.cs:line 42")).toEqual([{ fn: "Acme.Orders.Ship", file: "/src/Orders.cs", line: 42, own: true }]);
+    expect(framesOf("#0 /app/Orders.php(12): Orders->ship('x')")).toEqual([{ fn: "Orders->ship", file: "/app/Orders.php", line: 12, own: true }]);
+  });
+  test("nothing without a stack, and no more than sixty of a very long one", () => {
+    expect(framesOf(undefined)).toEqual([]);
+    expect(framesOf(`E: x\n${"    at a (/app/a.ts:1:1)\n".repeat(400)}`)).toHaveLength(60);
+  });
+});

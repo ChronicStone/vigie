@@ -58,7 +58,7 @@ function frameOf(line: string, above: string): Omit<Frame, "library"> | null {
     if ((found = /^at ([\w$.<>/]+)\(([^()]*)\)$/.exec(text))) return { fn: found[1]!, file: found[2]! };
     return { fn: "", file: text.slice(3).replace(/^async /, "") };
   }
-  if ((found = /^File "([^"]+)", line \d+(?:, in (.+))?$/.exec(text))) return { fn: found[2] ?? "", file: found[1]! };
+  if ((found = /^File "([^"]+)", line (\d+)(?:, in (.+))?$/.exec(text))) return { fn: found[3] ?? "", file: `${found[1]!}:${found[2]!}` };
   if ((found = /^#\d+ (.+?\(\d+\)|\[internal function\]): (.+?)\(/.exec(text))) return { fn: found[2]!, file: found[1]! };
   if ((found = /^(?:from )?(\S+\.rb):\d+:in ['`](?:.*? in )?(.+)'$/.exec(text))) return { fn: found[2]!, file: found[1]! };
   if ((found = /^(\S+\.(?:go|rs):\d+)(?::\d+)?(?: \+0x[0-9a-f]+)?$/.exec(text.replace(/^at /, "")))) return { fn: above.trim().replace(/^\d+: /, "").replace(/\([^()]*\)$/, ""), file: found[1]! };
@@ -67,25 +67,39 @@ function frameOf(line: string, above: string): Omit<Frame, "library"> | null {
   return null;
 }
 
-/** The app's own frames nearest to the error, the nearest first. */
-export function ownFrames(stack: string | undefined): Omit<Frame, "library">[] {
-  if (!stack) return [];
+/** The frames nearest to the error, the nearest first. */
+function* framesIn(stack: string): Generator<Frame> {
   let lines = stack.slice(0, 16_000).split("\n");
   // Python writes the newest call last.
   if (lines.some((line) => line.startsWith("Traceback ("))) lines = lines.toReversed();
-  const own: Omit<Frame, "library">[] = [];
-  for (let i = 0, seen = 0; i < lines.length && seen < SCANNED && own.length < FRAMES; i++) {
+  for (let i = 0, seen = 0; i < lines.length && seen < SCANNED; i++) {
     const frame = frameOf(lines[i]!.slice(0, MOST_LINE), (lines[i - 1] ?? "").slice(0, MOST_LINE));
     if (!frame) continue;
     seen++;
-    if (LIBRARY.test(frame.file) || LIBRARY_FN.test(frame.fn)) continue;
+    yield { ...frame, library: LIBRARY.test(frame.file) || LIBRARY_FN.test(frame.fn) };
+  }
+}
+
+/** The app's own frames nearest to the error. */
+export function ownFrames(stack: string | undefined): Omit<Frame, "library">[] {
+  const own: Omit<Frame, "library">[] = [];
+  for (const frame of framesIn(stack ?? "")) {
+    if (frame.library) continue;
     const file = stableFile(frame.file);
     const fn = plainName(frame.fn);
     // A minifier gives functions other names at each build.
     own.push({ fn: file.includes("*") && fn.split(/[. ]/).at(-1)!.length <= 3 ? "" : fn, file });
+    if (own.length === FRAMES) break;
   }
   return own;
 }
+
+/** All of them, to be read: what ran, in which file and at which line, and whether it is the app's own code. */
+export const framesOf = (stack: string | undefined) =>
+  [...framesIn(stack ?? "")].map(({ fn, file, library }) => {
+    const [, path = file, ...at] = /^(.+?)(?::line (\d+)|:(\d+)(?::\d+)?|\((\d+)\))$/.exec(file) ?? [];
+    return { fn: plainName(fn), file: path.replace(/^(?:async )?[a-z][a-z0-9+.-]*:\/\/+[^/\s)]*(?=\/)/i, ""), line: Number(at.find(Boolean) ?? 0), own: !library };
+  });
 
 /** The message without what changes from one time to the next. */
 export function stem(message: string) {

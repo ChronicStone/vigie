@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { traceBrief } from "@server/api/trace-brief.ts";
 import { traceApart, traceField, traceLines, traceNear } from "@server/api/trace-list.ts";
 import { sourceOf, tracePage } from "@server/api/trace-page.ts";
 import { may, scoped } from "./auth.ts";
 
 export const tracePageFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ id: z.string(), env: z.string() })).handler(({ data }) => tracePage(data));
+export const traceBriefFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ id: z.string() })).handler(({ data }) => traceBrief(data));
 export const stepSourceFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ id: z.string(), env: z.string(), step: z.string() })).handler(({ data }) => sourceOf(data));
 
 const asked = { q: z.string().optional(), failed: z.boolean().optional(), is: z.enum(["request", "job"]).optional() };
