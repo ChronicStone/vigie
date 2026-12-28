@@ -98,6 +98,7 @@
   .reached[data-as="fan"] > li:not(:first-child) :is(.figure, .half) { margin-left: 24px; }
   .reached[data-as="fan"] > li:not(:first-child) .ends { display: none; }
   .reached[data-as="fan"] > li:not(:first-child) .stands { align-self: center; margin: 0 0 0 16px; }
+  .reached[data-as="fan"] > li:not(:first-child) .stands > span:first-child:not([role]) { flex-wrap: nowrap; }
 
   /* The line from the first to each of the others: out of its middle, down along them, and into each one with a square, whole where runs gave up and an edge where they wait. */
   .reached[data-as="fan"] > li::before, .reached[data-as="fan"] > li::after { position: absolute; background: var(--k-event); content: ""; }
@@ -111,4 +112,6 @@
   .reached[data-as="fan"][aria-busy] > li:not(:first-child)::after { --hue: var(--k-event); }
   .reached[data-as="fan"] > li[data-is="waits"]:not(:first-child)::after { background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--k-canvas), var(--k-canvas)) calc(100% - 1px) 1px / 5px 5px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
 }
+/* The cause before how long. */
+@container (min-width: 820px) and (max-width: 1060px) { .reached[data-as="fan"] > li:not(:first-child) .stands em { display: none; } }
 @media (forced-colors: active) { .days > i, .stands > [data-square] { forced-color-adjust: none; } }

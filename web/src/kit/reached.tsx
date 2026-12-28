@@ -100,9 +100,9 @@ export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[a
         <li key={i} aria-hidden="true"><div className={css.step} data-wait="">
           <span className={css.thread} />
           <span className={css.name}><strong>{name || <Hole w={64 + ((i * 29) % 31)} />}</strong><span><Hole w={104} /></span></span>
-          <span className={css.figure}><Hole w={56} /></span>
+          <span className={css.figure}><b><Hole w={56} /></b></span>
           <Days values={TO_COME} />
-          <span className={css.ends} />
+          <span className={css.ends}>{i === 0 && <Hole w={36} />}</span>
           <span className={css.stands} data-calm=""><Hole w={64} /></span>
         </div></li>
       ))}

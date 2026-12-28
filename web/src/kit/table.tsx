@@ -292,7 +292,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
             const place = `translateY(${item.start - above}px)`;
             if (typeof one === "string") return (
               <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
-                <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
+                <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={said?.[one]?.tone} note={said?.[one]?.note} act={said?.[one]?.act} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
             if (typeof one === "object") return <div key={item.key} className={css.day} role="row" style={{ transform: place }}><span role="gridcell">{one.says}</span></div>;

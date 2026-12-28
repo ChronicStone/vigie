@@ -1,6 +1,7 @@
 import { useRender } from "@base-ui/react/use-render";
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Hushed } from "./hushed.tsx";
+import { Icon } from "./icon.tsx";
 import { Line, nameIn, Read } from "./ident.tsx";
 import { asOf, type NameOf } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
@@ -44,6 +45,8 @@ export interface BlockProps {
   tabs?: ReactNode;
   /** The page of the thing it names: `<Link to="/queue">`. */
   link?: ReactElement;
+  /** All of its header is pressed, and goes there: a chevron ends it. It has no button. */
+  opens?: boolean;
   /** `<Tag>Blocked 41 min</Tag>` */
   tag?: ReactNode;
   /** A count or a short fact, muted. */
@@ -70,7 +73,7 @@ export interface BlockProps {
 }
 
 /** One part of the sheet, of a column or of a rail: a header that names it, then its content, tables and drawings to its edges. */
-export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, children }: BlockProps) {
+export function Block({ span, kind, tone, title, tabs, link, opens, tag, meta, under, actions, more, footer, ruled, first, names, asks, list, children }: BlockProps) {
   const [aside, setAside] = useState<HTMLElement | null>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   const named = typeof title === "string" ? title : undefined;
@@ -85,13 +88,14 @@ export function Block({ span, kind, tone, title, tabs, link, tag, meta, under, a
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
     <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
-      {(!list || kind || tabs || actions) && <header className={css.head} hidden={trouble !== null && !tabs}>
+      {(!list || kind || tabs || actions) && <header className={css.head} data-opens={opens || undefined} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
         {tag}
         {meta !== undefined && <span className={css.meta}>{nameIn(meta)}</span>}
         <span ref={setAside} className={css.aside} data-aside="" />
         {actions && <span ref={setEnds} className={css.actions}>{actions}</span>}
+        {opens && <Icon name="chevron" size={12} />}
         {more && <Hushed>{more}</Hushed>}
       </header>}
       {trouble && <Place value="block"><InTrouble of={trouble} title={named} /></Place>}
@@ -142,7 +146,7 @@ export function Pad({ of, children }: { /** What its words are, when their lengt
 }
 
 /** The top of a page about one thing, in one block: what it is, its state, who has it, what can be done, then its facts, then the pages it has. Its name is never cut: it takes a second line, and what is said of it goes under. */
-export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, owner, menu, actions, facts, tabs, children }: { kind: Kind; /** How its name is read, when its icon says something else: "text" for words. */ as?: NameOf; tone?: "bad"; /** Left out while it is not known. What waits with it is given as a <Hole>: `tag={<Hole w={90} />}`, `actions={<Hole w={96} as="control" />}`. */ name?: string; /** The name is an id, a route, a path. */ mono?: boolean; tag?: ReactNode; /** An Avatar and a name. */ owner?: ReactNode; /** Its More menu: "waits" while what it offers is not known. On a small screen it stands at the end of the top bar, never alone under the name. */ menu?: ReactNode; /** What is done with it, as buttons with words. */ actions?: ReactNode; /** `<Figures>`: what is known of it, side by side. */ facts?: ReactNode; /** `<Tabs>`: its overview, its activity, its record. */ tabs?: ReactNode; /** After the tag, muted: "worker-2, since 14:02". */ children?: ReactNode }) {
+export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, owner, menu, actions, facts, over, tabs, children }: { kind: Kind; /** How its name is read, when its icon says something else: "text" for words. */ as?: NameOf; tone?: "bad"; /** Left out while it is not known. What waits with it is given as a <Hole>: `tag={<Hole w={90} />}`, `actions={<Hole w={96} as="control" />}`. */ name?: string; /** The name is an id, a route, a path. */ mono?: boolean; tag?: ReactNode; /** An Avatar and a name. */ owner?: ReactNode; /** Its More menu: "waits" while what it offers is not known. On a small screen it stands at the end of the top bar, never alone under the name. */ menu?: ReactNode; /** What is done with it, as buttons with words. */ actions?: ReactNode; /** `<Figures>`: what is known of it, side by side. */ facts?: ReactNode; /** Over it, `<Tabs>` of those like it, and the way to all of them. */ over?: ReactNode; /** `<Tabs>`: its overview, its activity, its record. */ tabs?: ReactNode; /** After the tag, muted: "worker-2, since 14:02". */ children?: ReactNode }) {
   const called = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState<HTMLElement | null>(null);
   useSameRoom(ends, name, `actions of the ${kind}`);
@@ -168,6 +172,7 @@ export function ObjectHeader({ kind, as = asOf(kind), tone, name, mono, tag, own
   });
   return (
     <header ref={place} data-piece="object" className={css.object} data-tone={tone} style={tinted(tone === "bad")}>
+      {over && <div className={css.over}>{over}</div>}
       {refusal && <Place value="block"><InTrouble of={refusal} /></Place>}
       <div className={css.top}>
         <PixelIcon kind={kind} head size={18} bad={tone === "bad"} />

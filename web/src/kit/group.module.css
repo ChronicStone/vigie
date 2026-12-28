@@ -17,3 +17,6 @@
 .head[data-tone="warn"]::before { background: var(--k-warn); }
 .head[data-tone="new"]::before { background: var(--k-blue); }
 .head[data-tone="good"]::before { background: var(--k-ok); }
+/* What is done about them stands over the head, which is pressed around it. */
+.acts { --k-control: var(--k-row-dense); position: relative; flex: 1; min-width: 0; }
+.acts > span { position: absolute; inset-block: 0; right: calc(var(--k-edge) + 12px); display: flex; align-items: center; }

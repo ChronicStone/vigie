@@ -29,6 +29,12 @@
 .block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
 .head[hidden] { display: none; }
 /* A header alone: its block, its rail or the next block draws the line. */
+.head[data-opens] { position: relative; padding-right: var(--k-edge); }
+.head[data-opens] .link::after { content: ""; position: absolute; inset: 0; }
+.head[data-opens] > svg:last-child { flex: none; rotate: -90deg; color: var(--k-muted); }
+.head[data-opens] > .actions { margin-right: 4px; }
+.head[data-opens] > .actions > span:last-child { padding-right: 0; }
+@media (hover: hover) { .head[data-opens]:hover > svg:last-child { color: var(--k-lit); } }
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
 .link { color: inherit; text-decoration: none; }
@@ -114,6 +120,12 @@
 .object > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
 .object > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
 .top + * + [role="tablist"] { border-top: 1px solid var(--k-line); }
+/* Those like it, over it: the way to all of them ends the line. */
+.over { display: flex; align-items: center; height: var(--k-block-head); padding-right: var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.over > [role="tablist"] { flex: 0 1 auto; align-self: stretch; height: auto; }
+.over > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.over > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+.over > [role="tablist"] + * { flex: none; margin-left: auto; }
 .owner { display: flex; align-items: center; min-height: 24px; gap: var(--k-gap); padding-right: 8px; color: var(--k-text-2); }
 
 .bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
@@ -159,6 +171,7 @@
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + *) { grid-column: span 6; }
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + :has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names]) + *) { grid-column: span 4; }
 }
+@media (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"] { grid-column: span 4; } }
 @media (max-width: 900px) {
   .split:not([data-drawer]) { display: flex; flex: none; flex-direction: column; }
   .split:not([data-drawer]) > .column { overflow: visible; }
