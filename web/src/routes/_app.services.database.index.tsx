@@ -11,7 +11,7 @@ import { pace } from "@web/lib/rate.ts";
 import { count, rate, share, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Answer, Bar, Block, ButtonLink, columnsOf, Compared, Field, Figures, Hole, Ident, Measure, Name, Segmented, Split, Table, Unmatched, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, columnsOf, Compared, Field, Figures, Hole, Ident, Measure, Name, Segmented, Split, Table, Tabs, Unmatched, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { toCome } from "../services/plan.ts";
 import { shortSql, titleOfStatement } from "../services/sql.ts";
@@ -55,7 +55,7 @@ const tableColumns = (top: number, sized: boolean): Columns<TableRow> => [
   ] : []),
   table.accessor("reads", { header: "Reads/min", cell: ({ row: { original: { queries, reads } } }) => queries.length > 0 && rate(reads), meta: { width: "96px", align: "end" } }),
   table.accessor("writes", { header: "Writes/min", cell: ({ row: { original: { queries, writes } } }) => queries.length > 0 && rate(writes), meta: { width: "98px", align: "end", phone: false } }),
-  table.accessor("share", { header: "Of the time", cell: ({ row: { original } }) => original.queries.length > 0 && <Compared share={original.share / (top || 1)}>{share(original.share)}</Compared>, meta: { width: "142px", phone: false, waits: "compared" } }),
+  table.accessor("share", { header: "Of the time", cell: ({ row: { original } }) => original.queries.length > 0 && <Compared share={original.share / (top || 1)}>{share(original.share)}</Compared>, meta: { width: "minmax(142px, 1.2fr)", phone: false, waits: "compared" } }),
 ];
 const topOf = (rows: readonly { share: number }[] | undefined) => Math.max(0, ...(rows ?? []).map(({ share }) => share));
 
@@ -90,15 +90,19 @@ function DatabasePage() {
     of: asked,
     empty: q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Nothing one="query" part="query" kind="database" />,
   };
+  const find = what ? "Find a table" : "Find a query, a table";
   return (
     <>
       {figures ? figures.length > 0 && <Figures label="The database" figures={shown(figures)} /> : !asked.error && awaited.length > 0 && <Figures label="The database" waiting figures={shown(awaited)} />}
       <Split label={what ? "This table" : "This query"} open={open && !none} onClose={() => setOpen(false)} rail={none ? null : what ? <OneTable table={there} called={there?.name ?? at} /> : <Rail row={here} />}>
-        <Block list title={what ? "Tables" : "Queries"}>
-          <Bar end={!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: "Most time" }, { value: "slow", label: "Slowest" }]} />}>
-            <Field label={what ? "Find a table" : "Find a query, a table"} hideLabel icon="search" type="search" placeholder={what ? "Find a table" : "Find a query, a table"} shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
-            <Segmented label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} options={[{ value: "queries", label: "Queries" }, { value: "tables", label: "Tables" }]} />
-          </Bar>
+        <Block
+          list title={list.label}
+          tabs={<Tabs label="What to list" value={what ?? "queries"} onChange={(next) => step({ what: next === "tables" ? next : undefined, at: undefined, by: undefined })} tabs={[{ value: "queries", label: "Queries" }, { value: "tables", label: "Tables" }]} />}
+          actions={<>
+            <Field label={find} hideLabel icon="search" type="search" placeholder={find} shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
+            {!what && <Segmented label="Order" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "time", label: "Most time" }, { value: "slow", label: "Slowest" }]} />}
+          </>}
+        >
           {what ? (
             <Table key="tables" {...list} columns={heads} rows={tables} rowId={({ name }) => name} selected={there?.name} onOpen={(name) => show(tableOf(name))} />
           ) : (
