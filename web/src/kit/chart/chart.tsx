@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { use, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Read } from "../ident.tsx";
 import { writeAmount } from "../unit.tsx";
 import { Hole, keepTime, lastTime, markOf, onPage, useArrival, whenNear, Wire } from "../arrive.tsx";
 import { Hidden } from "../kit.tsx";
 import { readName } from "../names.ts";
+import { Quiet } from "../answer.ts";
 import { useBlockAside } from "../sheet.tsx";
 import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
@@ -116,6 +117,8 @@ export function Chart(props: ChartProps | ChartToCome) {
 }
 
 function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: boolean }) {
+  // The thing did nothing in the period: its axis stands with its hours and its zero, and no dots say that more comes.
+  const isComing = use(Quiet) === null && waiting;
   const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, inset = false, limit, wrong, tens = false, parts = false, every = 0, lead, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
   const { clock, events, now, zoomed, zoom } = useChartGroup();
@@ -185,7 +188,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // Its wait keeps as much room for the numbers as they had the last time.
   const numbered = `numbers ${title}`;
   const rowed = `rows ${title}`;
-  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, inset, frame, low, axes, names, room: waiting ? (lastTime(numbered) ?? NUMBER) : undefined, rows: waiting ? (lastTime(rowed) ?? 0) : undefined, peak: waiting || isLed ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
+  const layout = size && layOut({ lowest: lowest !== undefined && Number.isFinite(lowest) ? lowest : undefined, size, inset, frame, low, axes, names, room: isComing ? (lastTime(numbered) ?? NUMBER) : undefined, rows: isComing ? (lastTime(rowed) ?? 0) : undefined, peak: waiting || isLed ? null : peak, waits: series.some(({ level }) => level), whole: kind !== "line" && inOnes, events, max, formatTick, now, highest: [top(frame.from), top(frame.to)] });
   const taken = axes && !waiting && layout ? layout.left - size.edge - 8 : 0;
   // Until the font is here its letters have another width: that one is not kept. It comes without anything else changing, so each image is looked at.
   useEffect(() => { if (document.fonts.status === "loaded" && (taken > NUMBER || (taken && lastTime(numbered)))) keepTime(numbered, taken); });
@@ -379,11 +382,11 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
     <div ref={legendRef} inert={waiting} className={css.legend} data-one={series.length === 1 || undefined} onPointerLeave={() => setHovered(null)}>
       {(isAll ? series.toReversed() : series).map((one) => {
         const i = series.indexOf(one);
-        return !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b> : (
+        return !told[i] ? null : series.length === 1 ? <b key={`${one.id}${waiting}`} ref={(node) => void (figures.current[i] = node)}>{isComing && <Empty w={last?.[i]} />}</b> : (
           <button key={one.id} type="button" style={toneStyle(one.tone)} aria-pressed={pinned === one.id} onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(one.id)} onClick={() => setPinned(pinned === one.id ? null : one.id)}>
             <i data-level={one.level || undefined} />
             <span><Read>{one.label}</Read></span>
-            {!isAll && <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{waiting && <Empty w={last?.[i]} />}</b>}
+            {!isAll && <b key={String(waiting)} ref={(node) => void (figures.current[i] = node)}>{isComing && <Empty w={last?.[i]} />}</b>}
           </button>
         );
       })}
@@ -394,9 +397,9 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       {/* Over the plot when the header has no room. One line needs no name: only its figure, and only in the header. */}
       {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
       <div className={css.held}>
-      <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": true } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
-        {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={waiting} /></svg>}
-        {layout && waiting && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
+      <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": isComing || undefined } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
+        {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={isComing} /></svg>}
+        {layout && isComing && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} data-lead={isLed ? "" : undefined} aria-hidden="true">
