@@ -69,6 +69,7 @@
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
 .link { color: inherit; text-decoration: none; }
+button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; font: inherit; text-overflow: ellipsis; cursor: pointer; }
 @media (hover: hover) { .link:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
 .link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 /* The name of a block is the last thing to be cut. */

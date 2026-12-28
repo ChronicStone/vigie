@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createContext, use, useMemo, useState } from "react";
 import type { ChannelRow } from "@server/api/channels-page.ts";
 import { channelsPageFn, tellWithFn } from "../fns/settings.ts";
-import { Answer, Block, Button, Checkbox, columnsOf, Hidden, Hole, IconButton, type Kind, Noted, NothingYet, Pad, Select, Sheet, type Span, Table, usePlan, Week } from "../kit/index.ts";
+import { Answer, Block, type BlockProps, Button, Checkbox, columnsOf, Hidden, Hole, type Kind, Noted, NothingYet, Pad, Select, Sheet, type Span, Table, usePlan, Week } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { useFn } from "../lib/api.ts";
-import { Go, useGo } from "../lib/go.tsx";
+import { Go } from "../lib/go.tsx";
 import { useDo } from "../settings/again.tsx";
 import { ChannelDialog, iconOf, kindOf, NewChannel } from "../settings/channel-dialog.tsx";
 import { UNREADABLE } from "../settings/company.ts";
@@ -24,7 +24,7 @@ function ChannelsPage() {
 }
 
 /** Where a message goes. While it waits, only what it is. */
-type Way = { id: string; name: string; kind: Kind; side: string; fails?: boolean; week?: Parameters<typeof Week>[0]; open?: () => void };
+type Way = { id: string; name: string; kind: Kind; side: string; fails?: boolean; week?: Parameters<typeof Week>[0]; open?: BlockProps["link"] };
 
 /** A reason longer than this is read in its window. */
 const SHORT = 24;
@@ -34,9 +34,9 @@ function weekOf({ kind, sent, days, refused, unreadable }: ChannelRow, canMail: 
   const said = why.replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase());
   return refused?.waiting ? { value: refused.waiting, says: `not sent, ${said}`, days, missed: refused.days, bad: true } : { value: sent, says: `sent, ${said}`, days, bad: true };
 }
-const agentWay = ({ id, name, trouble, heard, days }: Started, go: ReturnType<typeof useGo>): Way => {
+const agentWay = ({ id, name, trouble, heard, days }: Started): Way => {
   const isBad = failsNow({ trouble, heard });
-  return { id, name, kind: "agent", side: "Agent", fails: isBad, week: { value: sum(days), says: trouble ? `sessions, ${trouble.toLowerCase()}` : "sessions this week", days, bad: isBad }, open: () => go("/alerts/triggers/connect", { id }) };
+  return { id, name, kind: "agent", side: "Agent", fails: isBad, week: { value: sum(days), says: trouble ? `sessions, ${trouble.toLowerCase()}` : "sessions this week", days, bad: isBad }, open: <Go to="/alerts/triggers/connect" search={{ id }} /> };
 };
 /** Lines of four at most, each of them full. */
 function spans(many: number): Span[] {
@@ -48,11 +48,10 @@ function Page({ data }: { data: Channels | undefined }) {
   const { channels, alerts, canMail = false } = data ?? {};
   /** The id of the one that is open. "" is a new one: no channel has it. */
   const [open, setOpen] = useState<string | null>(null);
-  const go = useGo();
   // An agent that Vigie starts is told like any other channel. Its rules are in Triggers, not in the table below.
   const { started, isComing } = useStarted();
   const told = channels?.map((one): Way => ({ id: one.id, name: one.name, kind: iconOf(one), side: kindOf(one), fails: !works(one), week: weekOf(one, canMail), open: () => setOpen(one.id) }));
-  const agents = started?.map((one) => agentWay(one, go));
+  const agents = started?.map(agentWay);
   const shape = (ways: Way[]) => ways.map(({ id, name, kind, side }): Way => ({ id, name, kind, side }));
   const plan = usePlan("channels", told && shape(told), [{ id: "", name: "", kind: "message", side: "" }]);
   const planned = usePlan("agents that Vigie starts", agents && shape(agents), []);
@@ -64,7 +63,7 @@ function Page({ data }: { data: Channels | undefined }) {
     <Sheet>
       {ways.length > 0 && <BarNew whole onPress={add}>Add a channel</BarNew>}
       {ways.map(({ id, name, kind, side, fails: isBad, week, open: press }, i) => (
-        <Block key={id} span={wide[i]} kind={kind} tone={isBad ? "bad" : undefined} title={name || <Hole w={96} />} called={name || "Channel"} meta={side} actions={<IconButton kind="quiet" icon="more" label={`More about ${name}`} disabled={!press} onClick={press} />}><Week {...week} says={week?.says} /></Block>
+        <Block key={id} span={wide[i]} kind={kind} tone={isBad ? "bad" : undefined} title={name || <Hole w={96} />} called={name || "Channel"} meta={side} opens={Boolean(press)} link={press}><Week {...week} says={week?.says} /></Block>
       ))}
       {!ways.length && <Block kind="message" title="Channels"><NothingYet icon="message" action={<Button kind="primary" onClick={add}>Add a channel</Button>}>Alerts go nowhere yet</NothingYet></Block>}
       {(told ?? plan).length > 0 && alerts?.length !== 0 && <WhoHears channels={channels ?? plan.map(({ name }) => ({ name }))} alerts={alerts} />}

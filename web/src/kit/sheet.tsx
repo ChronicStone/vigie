@@ -55,8 +55,8 @@ export interface BlockProps {
   title: ReactNode;
   /** `<Tabs>` drawn in place of the name, for two to five lists in one block. The title is then only said. */
   tabs?: ReactNode;
-  /** The page of the thing it names: `<Link to="/queue">`. */
-  link?: ReactElement;
+  /** The page of the thing it names, `<Link to="/queue">`, or what opens it here. */
+  link?: ReactElement | (() => void);
   /** Its name when `title` is not words, or still waits: what is read out, and what did not load. */
   called?: string;
   /** All of its header is pressed, and goes there: a chevron ends it. It has no button. */
@@ -137,8 +137,8 @@ export function Within({ title, meta, actions, children }: { title: string; /** 
   );
 }
 
-function Named({ link, children }: { link: ReactElement; children: ReactNode }) {
-  return useRender({ render: link, props: { className: css.link, children } });
+function Named({ link, children }: { link: ReactElement | (() => void); children: ReactNode }) {
+  return useRender({ render: typeof link === "function" ? <button type="button" onClick={link} /> : link, props: { className: css.link, children } });
 }
 
 /** The figure a block opens on: how much, of what, and since when or against what. Without a value it waits for it, and says no more: its words stand after a figure whose length is not known. */
