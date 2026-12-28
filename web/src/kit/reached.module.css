@@ -20,12 +20,10 @@
 .half b { color: var(--k-text); font-weight: var(--k-weight-strong); }
 
 /* A column for each day, of squares of 4 px every 5: as many side by side as fit, a whole number of them. */
-.days { --apart: 6px; display: flex; grid-area: days; align-items: flex-end; justify-content: space-between; height: calc(var(--high) * 5px - 1px); margin-top: 12px; }
-.days > i { position: relative; flex: none; width: calc(max(5px, round(down, (100% - (var(--many) - 1) * var(--apart)) / var(--many) + 1px, 5px)) - 1px); height: calc(max(5px, round(var(--part) * var(--high) * 5px, 5px)) - 1px); background: conic-gradient(at 4px 4px, transparent 75%, var(--k-blue) 0) 0 0 / 5px 5px; }
-.days > i[data-none] { background-image: conic-gradient(at 4px 4px, transparent 75%, var(--k-unlit) 0); }
+.days { --apart: 6px; --wide: calc(max(5px, round(down, (100% - (var(--many) - 1) * var(--apart)) / var(--many) + 1px, 5px)) - 1px); position: relative; grid-area: days; height: calc(var(--high) * 5px - 1px); margin-top: 12px; }
+.days > i { --some: repeating-linear-gradient(90deg, var(--k-blue) 0 4px, transparent 0 5px); --none: repeating-linear-gradient(90deg, var(--k-unlit) 0 4px, transparent 0 5px); display: block; height: 100%; background-repeat: no-repeat; mask: repeating-linear-gradient(0deg, #000 0 4px, transparent 0 5px); }
 /* The highest says how many it is. */
-.days b { display: none; position: absolute; bottom: 100%; left: 0; padding-bottom: 4px; color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); font-style: normal; line-height: var(--k-lead); }
-.days b[data-end] { right: 0; left: auto; }
+.days b { display: none; position: absolute; bottom: 100%; padding-bottom: 4px; color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
 .ends { display: flex; grid-area: ends; justify-content: space-between; padding-top: 4px; color: var(--k-muted); font-size: var(--k-text-small); }
 .ends:empty { display: none; }
 

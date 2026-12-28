@@ -51,12 +51,19 @@ const HIGH = { lanes: 28, rows: 5, fan: 7 };
 /** One line of squares under a lane. Where it is narrower fewer are seen: how many there are is said over them. */
 const FITS = 20;
 
+/** One drawing for all of them: there may be ten at each of ten steps. */
 function Days({ values }: { values: readonly number[] }) {
   const top = Math.max(...values);
   const best = values.indexOf(top);
+  const along = (i: number) => i / Math.max(1, values.length - 1);
   return (
     <span className={css.days} style={{ "--many": values.length } as CSSProperties} aria-hidden="true">
-      {values.map((n, i) => <i key={i} data-comes="up" data-none={n ? undefined : ""} style={{ "--part": top ? n / top : 0 } as CSSProperties}>{top > 0 && i === best && <b data-end={i >= values.length / 2 || undefined}>{count(n)}</b>}</i>)}
+      <i data-comes="up" style={{
+        backgroundImage: values.map((n) => (n ? "var(--some)" : "var(--none)")).join(),
+        backgroundPosition: values.map((_, i) => `${along(i) * 100}% 100%`).join(),
+        backgroundSize: values.map((n) => `var(--wide) calc(max(5px, round(${top ? n / top : 0} * var(--high) * 5px, 5px)) - 1px)`).join(),
+      }} />
+      {top > 0 && <b style={best >= values.length / 2 ? { right: `calc((100% - var(--wide)) * ${1 - along(best)})` } : { left: `calc((100% - var(--wide)) * ${along(best)})` }}>{count(top)}</b>}
     </span>
   );
 }
