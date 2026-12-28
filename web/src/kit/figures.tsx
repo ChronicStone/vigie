@@ -68,7 +68,7 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
     const inside = (
       <>
         <span className={css.label}>{figure.mark && <i style={{ background: figure.mark }} />}{figure.label ? <Read>{figure.label}</Read> : <Hole w={88} />}{known?.says && <small>{known.says}</small>}</span>
-        <b data-comes={known ? "" : undefined} data-wait={known ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : isQuiet ? "–" : <Hole w={72} as="figure" />}</b>
+        <b data-comes={known ? "" : undefined} data-wait={known || isQuiet ? undefined : ""}>{known ? known.as && typeof shown === "string" ? <Read as={known.as}>{shown}</Read> : withUnit(shown, unit) : isQuiet ? "–" : <Hole w={72} as="figure" />}</b>
         <em data-comes="">{read ? moment(cursor!, 60_000, [cursor!, cursor!], false) : known?.note}</em>
         {known?.beside && <span className={css.beside}>{known.beside}</span>}
         {figure.trend && <span className={css.trend}>{figure.trend === true ? <StepArea waiting={!isQuiet} height={TALL} /> : <StepArea values={figure.trend} height={TALL} />}</span>}
