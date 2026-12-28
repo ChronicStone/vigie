@@ -77,6 +77,9 @@
 .measure b + i { margin-left: auto; }
 .pad { padding: 16px var(--k-edge); }
 .pad p { margin: 0; }
+/* A name, its figure and its drawing are read as one. */
+:is(.pad:has(+ .measure), .measure:has(+ .pad)) { padding-bottom: 4px; }
+.pad + .measure, .measure + .pad { padding-top: 0; }
 
 .footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); padding: 0 var(--k-edge) 16px; }
 /* Nothing but buttons. */
