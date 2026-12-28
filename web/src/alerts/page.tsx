@@ -5,9 +5,9 @@ import type { Around } from "@server/api/alert-times.ts";
 import { at, count, day, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
-import { Amount, Block, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, Failed, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
-import { useSlim } from "../kit/media.ts";
-import { useGo } from "../shell/go.tsx";
+import { Amount, Block, ButtonLink, ByHour, Chart, ChartGroup, type Columns, columnsOf, Empty, Failed, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Split, Switch, Table, usePlan } from "../kit/index.ts";
+import { useNarrow, useSlim } from "../kit/media.ts";
+import { Go, useGo } from "../shell/go.tsx";
 import { Good } from "./address.tsx";
 import css from "./alerts.module.css";
 import { choiceIn, fits, isUnder, type Limit, LIMITS, limited, limitOf, at as limitAt, sayer } from "./limit.ts";
@@ -27,6 +27,7 @@ const HEIGHT = { slim: 240, wide: 300 };
 /** What is under the line of an alert: thirty days with its limit, each time it fires, and beside them the kinds of limit and who hears of it. `rule`: undefined while it is not known. */
 export function AlertBody({ rule, change, trial, saved, name, metrics, tells, setQuiet }: { rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; saved?: AlertPage; name: string; metrics: readonly Metric[] | undefined; tells: Then; setQuiet: (quiet: AlertRule["quiet"]) => void }) {
   const go = useGo();
+  const narrow = useNarrow();
   // What happened is the truth, until the rule is another one. Then those it would share keep what was done about them.
   const isReal = saved !== undefined && rule !== undefined && isMeasured(saved.asks ?? saved.rule, rule);
   const fires = useMemo(() => (isReal ? saved.caught.map((one) => ({ ...one, id: String(one.id), top: failedAt(rule, one.top) })) : trial.fired.map((one) => sharedWith(one, saved?.caught ?? []))), [isReal, rule, saved, trial.fired]);
@@ -45,7 +46,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   const shown = all.length ? rows : nearest;
   const has = (is: (one: Around) => boolean, before: "around" | "who") => (shown.every(({ around }) => around === undefined) ? was[before] : shown.some(({ around }) => around && is(around)));
   const plan = usePlan<Plan>("one alert", isKnown ? { fires: Math.min(Math.max(1, all.length), 8), did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
-  const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who }), [rule?.unit, under, plan.did, plan.around, plan.who]);
+  const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who, narrow }), [rule?.unit, under, plan.did, plan.around, plan.who, narrow]);
   const hasFires = isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0;
   const good = rule?.when.source === "address" ? <Good rule={rule} when={rule.when} change={change} saved={saved} /> : null;
   return (
@@ -56,7 +57,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
     </>}>
       {!saved && good}
       {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
-      {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}><Table fit={!isKnown || all.length > 0} before={{ rows: nearest, says: "Closest" }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
+      {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={narrow && saved?.open ? <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(saved.open.id) })} />}>Open incident</ButtonLink> : saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}><Table fit={!isKnown || all.length > 0} before={{ rows: nearest, says: "Closest" }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
       {saved && good}
     </Split>
   );
@@ -76,13 +77,13 @@ function sharedWith(one: Trial["fired"][number], caught: readonly Caught[]): Omi
 
 const row = columnsOf<Fire>();
 const later = (value: string | null | undefined) => (value === undefined ? <span data-wait=""><Hole w={72} /></span> : value ? <span className={css.wrote} title={value}>{value}</span> : "");
-function columnsFor({ unit, under, did, near, who }: { unit: string | undefined; under: boolean; did: boolean; near: boolean; who: boolean }): Columns<Fire> {
+function columnsFor({ unit, under, did, near, who, narrow }: { unit: string | undefined; under: boolean; did: boolean; near: boolean; who: boolean; /** What stood around is then said with what was done. */ narrow: boolean }): Columns<Fire> {
   const say = sayer(unit);
   return [
-    row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{at(getValue(), "full")}</span>, meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near ? "120px" : "minmax(0, 1fr)", waits: "word" } }),
-    ...(near ? [row.display({ id: "at", header: "At that time", cell: ({ row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{later(original.around && original.around.at)}</span>, meta: { width: who ? "minmax(152px, 1fr)" : "minmax(201px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } })] : []),
-    ...(did ? [row.accessor("did", { header: "What was done", enableSorting: false, cell: ({ getValue }) => <span className={css.wrote} title={getValue()}>{getValue() || "Nobody acted"}</span>, meta: { width: "minmax(180px, 1fr)", phone: "under", waits: "name" } })] : []),
-    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null || original.isOff ? "" : <b className={original.isNear ? undefined : css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: "88px", align: "end" } }),
+    row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{at(getValue(), "full")}</span>, meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near && !did ? "120px" : "minmax(0, 1fr)", waits: "word" } }),
+    ...(near ? [row.display({ id: "at", header: "At that time", cell: ({ row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{later(original.around && original.around.at)}</span>, meta: { width: who ? "minmax(152px, 1fr)" : "minmax(201px, 1fr)", phone: did ? false : "minmax(0, 1fr)", waits: "name" } })] : []),
+    ...(did ? [row.accessor("did", { header: "What was done", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={css.wrote} title={getValue()}>{[getValue() || "Nobody acted", narrow && original.around?.at].filter(Boolean).join(", ")}</span>, meta: { width: "minmax(180px, 1fr)", phone: "under", waits: "name" } })] : []),
+    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null || original.isOff ? "" : <b className={original.isNear ? undefined : css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: unit === "s" ? "100px" : "88px", align: "end" } }),
     row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue, row: { original } }) => (original.isNear ? "" : original.isOff ? <span className={css.nobody}>Would not fire</span> : length(Math.max(60_000, getValue()))), meta: { width: "132px", phone: false, align: "end" } }),
     ...(who ? [row.accessor((one) => one.around?.customers ?? 0, { id: "customers", header: "Customers", cell: ({ row: { original: { around } } }) => (around?.customers ? count(around.customers) : later(around && null)), meta: { width: "102px", phone: false, align: "end" } })] : []),
   ];

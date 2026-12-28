@@ -18,7 +18,7 @@ import { useTelling } from "../alerts/then.tsx";
 import { NOT_YET } from "../alerts/trial.ts";
 import { Watches } from "../alerts/watches.tsx";
 import { Answer, Button, ButtonLink, CopyButton, usePlan } from "../kit/index.ts";
-import { useSlim } from "../kit/media.ts";
+import { useNarrow, useSlim } from "../kit/media.ts";
 import { BarTools, PageName } from "../shell/bar.tsx";
 import { Go } from "../shell/go.tsx";
 import { Team } from "../shell/team.tsx";
@@ -50,7 +50,7 @@ function Alert({ alert }: { alert: AlertPage }) {
   };
   const { trial, choice, ...editing } = useEditing({ rule, saved: alert, tell: (notify) => aside({ notify }) });
   const isMoved = draft !== null && (alert.inCode ? JSON.stringify(draft) !== JSON.stringify(kept) : !isMeasured(kept, draft));
-  const [slim, { open }] = [useSlim(), alert];
+  const [slim, narrow, { open }] = [useSlim(), useNarrow(), alert];
   const code = () => codeOf(alert.id, alert.name, settled(rule, trial.line));
   const save = () => acts.update.mutate({ id: alert.id, rule: finished(rule, trial.line, choice, alert.name) }, { onSuccess: () => setDraft(null), onError: refused });
   const watched = watchedBy(alert);
@@ -66,7 +66,7 @@ function Alert({ alert }: { alert: AlertPage }) {
         {isMoved && <Button onClick={() => setDraft(null)}>Cancel</Button>}
         {isMoved ? (alert.inCode ? <CopyButton kind="primary" text={code()}>Copy the code</CopyButton> : <Button kind="primary" working={acts.saving} onClick={save}>Save</Button>)
           : alert.paused ? <Button kind="primary" working={acts.pausing} onClick={() => acts.pause(false)}>Start again</Button>
-          : open && <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>{slim ? "Incident" : "Open incident"}</ButtonLink>}
+          : open && !narrow && <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>{slim ? "Incident" : "Open incident"}</ButtonLink>}
       </BarTools>
       <Cells rule={rule} change={setDraft} line={trial.line} saved={alert} name={alert.name} {...editing} />
       {alert.error !== null && alert.silent === null && <Unread why={alert.error} isKnownLater={!alert.unchecked} />}
