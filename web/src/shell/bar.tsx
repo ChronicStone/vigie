@@ -19,6 +19,8 @@ declare module "@tanstack/react-router" {
 const NONE: readonly Tool[] = [];
 /** Under this the bar keeps the search and the period, and the rest goes to its More menu. Its own room, not the window: Ask Vigie takes a part of it. */
 const SHORT = 950;
+/** On a phone some pages have no room for the name of the environment: then none says it, and the bar has one shape. */
+const PHONE = 600;
 /** More than --k-bar, less than two. */
 const ONE_LINE = 72;
 
@@ -190,7 +192,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
     const over = is("folds", small || isOver());
     setFolds?.(over);
     setShort?.(is("short", small || isOver()));
-    is("bare", isOver());
+    is("bare", row.clientWidth <= PHONE || isOver());
   }, [setFolds, setShort]);
   useLayoutEffect(() => {
     if (!bar.current) return;
@@ -207,7 +209,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
   useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
   const { env, custom, from, to, services: chosen } = useScope();
   useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, env, custom, from, to, chosen]);
-  // What the figures are read in ends the bar, at the same place on every page. Without a period the buttons of the page do.
+  // What the figures are read in ends the bar, at the same place on every page. Without a period the buttons of the page do, where there is room for them.
   const ends = [
     <span key="own" className={css.own}>{hasLink && !copies && <span className={css.wide}><CopyLink /></span>}<span className={css.own} ref={setTools} /></span>,
     <span key="read in" className={css.own}><EnvironmentHere /><Tools tools={alone ? NONE : tools} services={services} merged={menus > 0} /></span>,
@@ -220,7 +222,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
       {at?.one && tag && <Tag tone="quiet">{tag}</Tag>}
       <span className={css.page} ref={setTabs} />
       <span className={css.space} />
-      {tools.includes("period") ? ends : ends.toReversed()}
+      {folds || tools.includes("period") ? ends : ends.toReversed()}
       <span className={css.own} ref={setEnd} />
     </header>
   );

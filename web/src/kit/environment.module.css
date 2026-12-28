@@ -7,4 +7,5 @@
 
 /* No room for its name in the bar: the square says it, and the menu. */
 [data-bare] .name { display: none; }
-@media (max-width: 600px) { .name { max-width: 72px; } }
+/* As wide as it is high, with the 12 px of a button on both sides. */
+[data-bare] .here { justify-content: center; min-width: calc(var(--k-control) - 24px); }
