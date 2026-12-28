@@ -6,11 +6,11 @@ import { alertListFn } from "@web/fns/alerts.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { END, GROUPS, HEADS, limitSaid, nowSaid } from "../alerts/against.ts";
+import { GROUPS, HEADS } from "../alerts/against.ts";
 import { alertFor, Rail, RailWaits } from "../alerts/rail.tsx";
+import { STANDING } from "../alerts/standing.tsx";
 import { Watches } from "../alerts/watches.tsx";
-import { titleOver } from "../alerts/words.ts";
-import { Amount, Block, ButtonLink, type Columns, columnsOf, Empty, Field, Hole, Ident, Meter, Read, Split, Table, Tabs, Titled, Unmatched } from "../kit/index.ts";
+import { Block, ButtonLink, Empty, Field, Split, Table, Tabs, Unmatched } from "../kit/index.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useTyped } from "../shell/typed.ts";
@@ -29,26 +29,6 @@ const search = z.object({
 export const Route = createFileRoute("/_app/alerts/")({ validateSearch: search, staticData: { tools: [] }, component: AlertsPage });
 
 const groupOf = ({ stands }: AlertRow) => GROUPS[stands];
-const row = columnsOf<AlertRow>();
-/** It fires or would: its bar and its figure say so. */
-const isPast = ({ stands }: AlertRow) => stands === "firing" || stands === "untold";
-const COLUMNS: Columns<AlertRow> = [
-  row.accessor("name", { header: "Alert", enableSorting: false, cell: ({ row: { original } }) => <Titled kind={original.kind} bad={isPast(original)} title={<span title={original.name}><Read>{titleOver(original.name, original.only)}</Read></span>}>{original.mono ? <Ident>{original.only}</Ident> : <span>{original.only}</span>}</Titled>, meta: { width: "minmax(226px, 1fr)", phone: "minmax(0, 1fr)", waits: "pair" } }),
-  row.display({ id: "limit", header: "Limit", cell: ({ row: { original } }) => limitSaid(original.against), meta: { width: "98px", align: "end", phone: false } }),
-  row.display({ id: "now", header: "Now", cell: ({ row: { original } }) => <NowIs of={original} />, meta: { width: "104px", phone: "88px", align: "end" } }),
-  row.display({ id: "against", header: "", cell: ({ row: { original } }) => <Against of={original} />, meta: { width: "minmax(66px, 0.3fr)", phone: "72px", waits: "bar" } }),
-];
-
-/** One that was just written is looked at within seconds: its place waits, and nothing says that there is none. */
-function NowIs({ of }: { of: AlertRow }) {
-  if (of.against.why === "waiting") return <Hole w={40} />;
-  return <Amount>{nowSaid(of.against)}</Amount>;
-}
-function Against({ of: { against, stands, name } }: { of: AlertRow }) {
-  if (against.why === "waiting") return <Hole w="100%" as="bar" />;
-  const limit = limitSaid(against);
-  return <Meter value={against.spent ?? 0} of={END} limit={1} bad={stands === "firing" || stands === "untold"} label={`${name}: ${nowSaid(against)}${limit && `, limit ${limit}`}`} />;
-}
 
 function AlertsPage() {
   const { at: { q = "", of, at }, step, set } = useAddress(Route);
@@ -72,7 +52,7 @@ function AlertsPage() {
             of={asked}
             pair
             label="Alerts"
-            columns={COLUMNS}
+            columns={STANDING}
             rows={rows}
             rowId={(one) => one.id}
             selected={here?.id}

@@ -10,9 +10,11 @@ import { limitSaid, nowSaid } from "./against.ts";
 import { isNoisy, past } from "./caught.ts";
 import { clockOf, minuteOf, ZONE } from "./quiet.ts";
 import { watchedBy } from "./watched.ts";
+import css from "./alerts.module.css";
+import { secondsOf } from "./rule.ts";
 import { useWatched } from "./watches.tsx";
 import { quietSuggestion } from "./would-fire.ts";
-import { Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Line, Lines, Measure, Pad, Pairs, State, Table, Tag, toast, type Columns, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Ident, Line, Lines, Measure, Pad, Pairs, State, Table, Tag, toast, type Columns, usePlan } from "../kit/index.ts";
 import { Go, useGo } from "../shell/go.tsx";
 
 const DAY = 86_400_000;
@@ -50,7 +52,7 @@ function Watched({ row }: { row: AlertRow }) {
   return <Answer of={asked} waiting={<Parts row={row} />}>{(alert) => <Parts row={{ ...row, ...alert }} alert={alert} />}</Answer>;
 }
 
-const Now = ({ of: { against, after } }: { of: Pick<AlertRow, "against" | "after"> }) => (against.why === "waiting" ? <Measure /> : <Measure value={nowSaid(against) || "–"} label={against.now === null ? undefined : after} aside={against.goal === null ? undefined : `Limit ${limitSaid(against)}`} />);
+const Now = ({ bad, of: { against, after } }: { bad: boolean; of: Pick<AlertRow, "against" | "after"> }) => (against.why === "waiting" ? <Measure /> : <Measure value={bad ? <strong className={css.now}><Amount>{nowSaid(against)}</Amount></strong> : nowSaid(against) || "–"} label={against.now === null ? undefined : after} aside={against.goal === null ? undefined : `Limit ${limitSaid(against)}`} />);
 
 /** The blocks of one alert. `alert`: what its row does not say, once it is here. Each block has its place before. */
 function Parts({ row, alert, unread = row.error === null ? null : unreadOf(row) }: { row: AlertRow; alert?: AlertPage; unread?: string | null }) {
@@ -61,12 +63,12 @@ function Parts({ row, alert, unread = row.error === null ? null : unreadOf(row) 
   return (
     <>
       <Block kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} footer={<Foot row={row} acts={acts} />}>
-        <Now of={row} />
+        <Now of={row} bad={open !== null} />
         {alert ? <Drawn alert={alert} /> : <DrawnWaits row={row} />}
       </Block>
       {unread && <Block kind={stands === "unchecked" ? "issue" : "clock"} tone={stands === "unchecked" ? "bad" : undefined} title={unread}><Pad of="why, in the rail">{error && <p>{error}</p>}</Pad></Block>}
       {!open && stands !== "paused" && isNoisy(row) && <Noisy row={row} alert={alert} acts={acts} />}
-      <ThenBlock tells={row.tells} isKnown={isKnown} then={alert?.does} edit={isKnown ? toOf({ is: "alert", id: row.id }) : undefined} />
+      <AlertBlock row={row} over={alert?.rule.window} then={alert?.does} />
       <Before n={row.over} isKnown={isKnown} caught={alert && past(alert.caught)} />
     </>
   );
@@ -125,11 +127,13 @@ function Foot({ row, acts }: { row: AlertRow; acts: AlertActs }) {
   return <><Button kind="primary" disabled={id === ""} working={acts.taking} onClick={acts.take}>Take it</Button>{isQuietOffered(row) && <Button disabled={id === ""} working={acts.quieting} onClick={() => acts.quiet(30)}>Quiet 30 min</Button>}{around}</>;
 }
 
-/** Whom it tells and what it starts, with what came of it. `tells`: how many, which is known before their names. */
-function ThenBlock({ tells, isKnown = true, then, edit, add }: { tells: number; /** Not yet: it says nothing, and only holds the place. */ isKnown?: boolean; then?: readonly Then[]; edit?: Address; /** The alert to write, so that somebody is told. */ add?: Address }) {
+/** What it watches, over how long, then whom it tells and what it starts, with what came of it. How many are told is known before their names. */
+function AlertBlock({ row: { id, only, mono, measure, tells, untold }, over, then }: { row: AlertRow; over?: string; then?: readonly Then[] }) {
+  const isKnown = id !== "";
   const n = then?.length ?? tells;
   return (
-    <Block kind="message" title="Then" meta={n || !isKnown ? undefined : "nobody is told"} actions={edit ? <ButtonLink render={<Go {...edit} />}>{n ? "Change" : "Add"}</ButtonLink> : add && <ButtonLink render={<Go {...add} />}>Add</ButtonLink>}>
+    <Block kind="settings" title="Alert" actions={isKnown && !untold && <ButtonLink render={linkTo(id)}>Change</ButtonLink>}>
+      {isKnown ? <Pairs of="the alert" rows={[["Show", mono ? <Ident key="only">{only}</Ident> : only], measure !== "" && ["Metric", measure], over !== undefined && ["For", length(secondsOf(over) * 1000)], n === 0 && ["Then", <State key="then" tone="warn">Not notified</State>]]} /> : <Pairs of="the alert" waiting={["Show", "Metric", "For"]} />}
       {n > 0 && (
         <Lines label="Then">
           {then?.map((one, i) => <Line key={`${one.is} ${one.name}`} nth={i} name={one.name} note={one.why} to={one.trigger ? toOf({ is: "trigger", id: one.trigger }) : { to: "/settings/channels" }} {...cameOf(one)} />)
@@ -194,11 +198,11 @@ function Untold({ row, of }: { row: AlertRow; of?: Objective }) {
   return (
     <>
       <Block kind={isKnown ? row.kind : "bell"} tone={bad ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} actions={of?.sort === "rule" && of.added && <Remove of={of} />} footer={isKnown ? <ButtonLink kind="primary" render={<Go {...add} />}>Alert me</ButtonLink> : <Hole w={78} as="control" />}>
-        <Now of={row} />
+        <Now of={row} bad={bad} />
         {!of ? (row.sort === "kept" ? <DrawnWaits row={row} /> : <Pairs waiting={["Last 24 h"]} />)
           : of.sort === "budget" ? <Kept days={of.days} start={startOf(of)} goal={of.goal} now={of.now} speed={of.speed} bad={bad} /> : <Pairs rows={[["Last 24 h", of.checked ? `${often(of.broken)} in ${times(of.checked, of.of)}` : `No ${of.of}`]]} />}
       </Block>
-      <ThenBlock tells={0} isKnown={isKnown} add={isKnown ? add : undefined} />
+      <AlertBlock row={row} then={[]} />
       {row.over > 0 && <Broke n={row.over} of={of?.sort === "rule" ? of : undefined} />}
     </>
   );

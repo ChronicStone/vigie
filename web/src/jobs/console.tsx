@@ -20,7 +20,7 @@ export function QueuesConsole({ kind, at, step, set }: { kind?: string; at: Queu
   const read = kind ?? (slim ? undefined : first);
   const file = useScoped(queueFileFn, { kind: read ?? "" }, { enabled: read !== undefined });
   const list = <QueueList asked={board} board={board.data} selected={read} find={at.find ?? ""} onFind={(find) => set({ find: find || undefined })} onOpen={(id) => go(queueTo(id), { find: at.find })} />;
-  const one = <Answer of={file} waiting={<QueueRead kind={read} state={at.s} onState={(s) => step({ s })} />}>{(its) => <QueueRead kind={read} file={its} state={at.s} onState={(s) => step({ s })} />}</Answer>;
+  const one = <Answer of={file} waiting={<QueueRead kind={read} isChosen={kind !== undefined} state={at.s} onState={(s) => step({ s })} />}>{(its) => <QueueRead kind={read} isChosen={kind !== undefined} file={its} state={at.s} onState={(s) => step({ s })} />}</Answer>;
   const page = <Split label="Queues" lead={list} open={kind !== undefined}>{one}</Split>;
   return board.data?.queues.length === 0 && !kind ? <Nothing one="run" part="run" kind="queue" waiting={page} /> : page;
 }

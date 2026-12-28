@@ -14,7 +14,7 @@ const WHY = { waiting: "", few: "Too few", none: "Nothing", failed: "Failed", un
 export const nowSaid = ({ now, unit, why }: Against) => (now === null ? WHY[why ?? "none"] : said(now, unit, 3));
 
 /** The names of the groups, in the order of the list. */
-export const GROUPS: Record<Stands, string> = { firing: "Firing", untold: "Nobody told", close: "Close", unchecked: "Not checked", quiet: "Quiet", paused: "Paused" };
+export const GROUPS: Record<Stands, string> = { firing: "Firing", untold: "Not notified", close: "Close", unchecked: "Not checked", quiet: "Quiet", paused: "Paused" };
 export const HEADS: Record<string, GroupHead> = { [GROUPS.firing]: { tone: "bad" }, [GROUPS.untold]: { tone: "bad" }, [GROUPS.close]: { tone: "warn" }, [GROUPS.unchecked]: { tone: "quiet" }, [GROUPS.quiet]: { tone: "good" }, [GROUPS.paused]: { tone: "quiet" } };
 /** The end of every bar is a third past the limit, so that its mark is at the same place on all of them. */
 export const END = 1 / 0.76;

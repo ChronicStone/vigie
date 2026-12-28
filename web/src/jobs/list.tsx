@@ -109,9 +109,9 @@ function useRuns({ state, kind, q = "", cause, by }: Asking, of: number) {
 const Without = ({ state }: { state: RunState }) => <Empty kind="run">{NONE[state]}</Empty>;
 
 /** The runs of one queue, under it: a tab for each state, and each run opens its page. All of them, to search, sort or act on, are a page away. */
-export function RunsOfQueue({ kind, asked, state: chosen, onState }: { kind?: string; asked: Asked<Totals>; state?: RunState; onState: (state: RunState) => void }) {
+export function RunsOfQueue({ kind, isChosen, asked, state: chosen, onState }: { kind?: string; isChosen: boolean; asked: Asked<Totals>; state?: RunState; onState: (state: RunState) => void }) {
   const totals = asked.data;
-  const plan = usePlan(`runs of ${kind ?? ""}`, totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
+  const plan = usePlan(isChosen ? `runs of ${kind}` : "runs of the first queue", totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
   const state = chosen ?? plan.state;
   const counts = totals && { waiting: totals.waiting, running: totals.running, failed: totals.gaveUp, done: totals.finished };
   const all = (search?: RunSearch) => ({ to: "/jobs/runs", search: { kind, s: state, ...search } });

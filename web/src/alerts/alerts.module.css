@@ -30,7 +30,7 @@
 .deed { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; }
 .deed > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Since when it fires, for the one that is not over. */
-.now { color: var(--k-bad-ink); }
+.now { color: var(--k-bad-ink); font-weight: inherit; }
 /* What was tried and its button, on one line at any width. */
 .tried { display: flex; flex: 1; gap: var(--k-gap); min-width: 0; }
 .tried > span { flex: 1; min-width: 0; }

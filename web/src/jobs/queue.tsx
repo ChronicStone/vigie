@@ -24,7 +24,7 @@ const TRIES = 168;
 const LETTER = 6.6;
 
 /** One queue: how it stands, who is in its way, how its runs went, and the runs themselves. Its name is known at once, the rest comes with its file. */
-export function QueueRead({ kind, file, state, onState }: { kind?: string; file?: QueueFile; state?: RunState; onState: (state: RunState) => void }) {
+export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: string; /** Somebody asked for it. The first of the list waits by its own plan: which one it will be is not known yet. */ isChosen: boolean; file?: QueueFile; state?: RunState; onState: (state: RunState) => void }) {
   const { live, to, params } = useScope();
   const totals = useScoped(runTotalsFn, { kind: kind ?? "" }, { enabled: kind !== undefined });
   const said = file && stateOf(file.queue, file.now);
@@ -32,7 +32,7 @@ export function QueueRead({ kind, file, state, onState }: { kind?: string; file?
   const stuck = file !== undefined && isStuck(file.queue);
   // Runs that come and go in a second are no queue: it is drawn when they do not go.
   const waits = file !== undefined && (stuck || file.queue.late);
-  const plan = usePlan(`queue ${kind ?? ""}`, file && facts && { state: said?.length ?? 0, acts: Number(isStuck(file.queue)), facts: facts.length, waits }, FIRST);
+  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, acts: Number(isStuck(file.queue)), facts: facts.length, waits }, FIRST);
   const series = useMemo(() => file && seriesOf(file), [file]);
   const { queue, start = 0, step = 60_000 } = file ?? {};
   const waiting = queue ? queue.waiting + (queue.held?.runs ?? 0) : 0;
@@ -54,7 +54,7 @@ export function QueueRead({ kind, file, state, onState }: { kind?: string; file?
           {series ? <Chart title="Runs" kind="bars" start={start} step={step} height={TRIES} series={series} /> : <Chart waiting title="Runs" kind="bars" height={TRIES} series={SERIES} />}
         </ChartGroup>
       </Block>
-      <RunsOfQueue kind={kind} asked={totals} state={state} onState={onState} />
+      <RunsOfQueue kind={kind} isChosen={isChosen} asked={totals} state={state} onState={onState} />
     </>
   );
 }

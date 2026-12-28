@@ -5,7 +5,7 @@ import type { Around } from "@server/api/alert-times.ts";
 import { at, count, day, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
-import { Amount, Block, Button, Chart, ChartGroup, type Columns, columnsOf, Empty, Failed, Field, Hole, Icon, Legend, LimitMark, Line, Lines, Row, Split, Switch, Table, usePlan } from "../kit/index.ts";
+import { Amount, Block, Button, Chart, ChartGroup, type Columns, columnsOf, Empty, Failed, Field, Hole, Icon, Legend, LimitMark, Line, Lines, MiniBars, Pairs, Row, Split, Switch, Table, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { useGo } from "../shell/go.tsx";
 import { Good } from "./address.tsx";
@@ -29,7 +29,7 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
   const go = useGo();
   // What happened is the truth, until the rule is another one. Then those it would share keep what was done about them.
   const isReal = saved !== undefined && rule !== undefined && isMeasured(saved.asks ?? saved.rule, rule);
-  const fires = useMemo(() => (isReal ? saved.caught.map((one) => ({ ...one, id: String(one.id) })) : trial.fired.map((one) => sharedWith(one, saved?.caught ?? []))), [isReal, saved, trial.fired]);
+  const fires = useMemo(() => (isReal ? saved.caught.map((one) => ({ ...one, id: String(one.id), top: failedAt(rule, one.top) })) : trial.fired.map((one) => sharedWith(one, saved?.caught ?? []))), [isReal, rule, saved, trial.fired]);
   const times = useTimes(rule, fires);
   const rows = useMemo(() => fires.map((one): Fire => ({ ...one, around: times?.get(one.from) })).toReversed(), [fires, times]);
   const { beats } = usePlan("an alert on a beat", rule && { beats: isBeat(rule) }, { beats: false });
@@ -49,11 +49,13 @@ export function AlertBody({ rule, change, trial, saved, name, metrics, tells, se
     </>}>
       {!saved && good}
       {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} name={name} />}
-      {(isKnown ? rows.length : plan.fires) > 0 && <Table fit tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? rows : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="" />}
+      {(isKnown ? rows.length : plan.fires) > 0 && <Block kind="bell" title="Times" meta={isReal && rows.every(({ right }) => !right) ? "Nobody acted" : undefined}><Table fit tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? rows : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="" /></Block>}
       {saved && good}
     </Split>
   );
 }
+/** What a share to keep was at its worst is written as how much of its budget was used. Here it stands under the curve of what failed. */
+const failedAt = ({ when }: AlertRule, top: number | null) => (top !== null && when.source === "budget" ? (top / 100) * (100 - when.keep) : top);
 /** The same thing measured, against the same limit: who hears of it and when changes nothing of what it did. */
 export const isMeasured = (was: AlertRule, now: AlertRule) => same(apart(was), apart(now));
 const apart = ({ notify: _notify, quiet: _quiet, condition: _condition, ...rule }: AlertRule) => Object.fromEntries(Object.entries(rule).toSorted(([a], [b]) => a.localeCompare(b)));
@@ -71,7 +73,7 @@ function columnsFor({ unit, under, did, near, who }: { unit: string | undefined;
     row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue }) => at(getValue(), "full"), meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near ? "136px" : "minmax(0, 1fr)", waits: "word" } }),
     ...(near ? [row.display({ id: "at", header: "At that time", cell: ({ row: { original } }) => later(original.around && original.around.at), meta: { width: who ? "minmax(152px, 1fr)" : "minmax(201px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } })] : []),
     ...(did ? [row.accessor("did", { header: "What was done", enableSorting: false, cell: ({ getValue }) => <span className={css.wrote} title={getValue()}>{getValue() || "Nobody acted"}</span>, meta: { width: "minmax(180px, 1fr)", phone: "under", waits: "name" } })] : []),
-    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null ? "" : <b><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: "88px", align: "end" } }),
+    row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null ? "" : <b className={css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: "88px", align: "end" } }),
     row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue }) => length(Math.max(60_000, getValue())), meta: { width: "108px", phone: false, align: "end" } }),
     ...(who ? [row.accessor((one) => one.around?.customers ?? 0, { id: "customers", header: "Customers", cell: ({ row: { original: { around } } }) => (around?.customers ? count(around.customers) : later(around && null)), meta: { width: "102px", phone: false, align: "end" } })] : []),
   ];
@@ -143,13 +145,14 @@ function Quiet({ rule, set, fired }: { rule: AlertRule | undefined; set: (quiet:
   const now = quiet ?? { from: hours ? clockOf(hours.from) : "22:00", to: hours ? clockOf(hours.to) : "07:00" };
   const use = (next: { from: string; to: string }) => set({ ...next, timezone: quiet?.timezone ?? ZONE });
   const [from, to] = [minutesOf(now.from) ?? 0, minutesOf(now.to) ?? 0];
+  const byHour = Array.from({ length: 24 }, (_, hour) => fired.filter((one) => new Date(one.from).getHours() === hour).length);
   const inside = fired.filter((one) => within(minuteOf(one.from), from, to)).length;
   const isOffered = !quiet && hours !== null;
   const { under } = usePlan<{ under: "hours" | "offer" | null }>("quiet hours", rule && { under: quiet ? "hours" : isOffered ? "offer" : null }, { under: null });
   return (
-    <Block kind="clock" title="Quiet hours" meta={quiet && fired.length ? `${count(inside)} of ${count(fired.length)} fired then` : undefined} actions={<span><Switch hideLabel on={quiet !== undefined} disabled={!rule} onChange={(on) => (on ? use(now) : set(undefined))}>Quiet hours</Switch></span>} ruled footer={under === "offer" ? (rule ? <Button onClick={() => use(now)}>{`Quiet ${now.from} to ${now.to}`}</Button> : <Hole w={164} as="control" />) : undefined}>
+    <Block kind="clock" title="Quiet hours" actions={<span><Switch hideLabel on={quiet !== undefined} disabled={!rule} onChange={(on) => (on ? use(now) : set(undefined))}>Quiet hours</Switch></span>} ruled footer={under === "offer" ? (rule ? <Button onClick={() => use(now)}>{`Quiet ${now.from} to ${now.to}`}</Button> : <Hole w={164} as="control" />) : undefined}>
       {!rule && under === "hours" && ["From", "To"].map((label) => <Row key={label} label={label}><Hole w="100%" as="control" /></Row>)}
-      {quiet && <><HourRow label="From" value={now.from} onChange={(next) => use({ ...now, from: next })} /><HourRow label="To" value={now.to} onChange={(next) => use({ ...now, to: next })} /></>}
+      {quiet && <><HourRow label="From" value={now.from} onChange={(next) => use({ ...now, from: next })} /><HourRow label="To" value={now.to} onChange={(next) => use({ ...now, to: next })} />{fired.length > 0 && <Pairs of="quiet hours" rows={[["Fires by hour", <MiniBars key="hours" values={byHour} bad height={22} />], ["Fired then", `${count(inside)} of ${count(fired.length)}`]]} />}</>}
     </Block>
   );
 }
