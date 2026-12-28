@@ -58,7 +58,7 @@ const nothing = () => {};
 /** The page before its trace: the blocks, the shares and the rows of the last one. */
 function ToCome({ id, plan }: { id: string; plan: Plan }) {
   const slim = useSlim();
-  const top = <Header id={id} plan={plan} facts={plan.figures.length > 0 && <Figures label="Where the time went" waiting figures={plan.figures} value="all" />} />;
+  const top = <><Header id={id} plan={plan} />{plan.figures.length > 0 && <Figures label="Where the time went" waiting figures={plan.figures} value="all" />}</>;
   return (
     <>
       {!slim && top}
@@ -119,7 +119,12 @@ function Trace({ trace }: { trace: TracePage }) {
     return () => window.removeEventListener("keydown", back);
   }, [text, at.part, chosen, slim, onSelect, onZoom]);
 
-  const top = <Header id={trace.id} trace={trace} facts={figures.length > 0 && <Figures label="Where the time went" figures={figures} value={kind ?? "all"} onChange={(id) => step({ kind: id === "all" || id === kind ? undefined : (id as Family) })} />} />;
+  const top = (
+    <>
+      <Header id={trace.id} trace={trace} />
+      {figures.length > 0 && <Figures label="Where the time went" figures={figures} value={kind ?? "all"} onChange={(id) => step({ kind: id === "all" || id === kind ? undefined : (id as Family) })} />}
+    </>
+  );
   const tools = (
     <Above only={at.only ?? "all"} broken={isBroken(trace)} onOnly={(next) => step({ only: next === "all" ? undefined : "path" })} strip={<Overview steps={steps} whole={whole} zoom={zoom} onZoom={onZoom} />}
       find={<Field label="Find a step" hideLabel icon="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} onLeave={() => lane.current?.focus()} />} />
@@ -143,13 +148,13 @@ function tagOf({ failed, status, open }: TracePage) {
 /** What is said of it under its name, in words, to know how long the next will be. */
 const factsOf = ({ says, at, steps, took, customer, user, open, service, version }: TracePage) => [says, say.at(at, "full"), !steps.length && took > 0 && say.length(took), (customer ?? user)?.name, open?.worker, service, version.slice(0, 8)].filter((fact): fact is string => Boolean(fact));
 
-function Header({ id, trace, plan, facts }: { id: string; facts?: ReactNode } & ({ trace: TracePage; plan?: undefined } | { trace?: undefined; plan: Plan })) {
-  if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={76} as="tag" />} menu={<More id={id} />} actions={plan.acts.length > 0 && plan.acts.map((act) => <Hole key={act} w={92} as="control" />)} facts={facts}><Hole w={plan.facts} /></ObjectHeader>;
+function Header({ id, trace, plan }: { id: string } & ({ trace: TracePage; plan?: undefined } | { trace?: undefined; plan: Plan })) {
+  if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={76} as="tag" />} menu={<More id={id} />} actions={plan.acts.length > 0 && plan.acts.map((act) => <Hole key={act} w={92} as="control" />)}><Hole w={plan.facts} /></ObjectHeader>;
   const { failed, job, says, customer, user, open, service, version } = trace;
   return (
     <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)}
       menu={<More id={id} trace={trace} />}
-      actions={<>{trace.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}{trace.task && <ButtonLink render={<Go {...toOf({ is: "run", id: trace.task, trace: trace.id })} />}>Open run</ButtonLink>}</>} facts={facts}>
+      actions={<>{trace.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: trace.issue })} />}>Open issue</ButtonLink>}{trace.task && <ButtonLink render={<Go {...toOf({ is: "run", id: trace.task, trace: trace.id })} />}>Open run</ButtonLink>}</>}>
       <span className={css.facts}>
         {says && <span>{says}</span>}
         <time>{Date.now() - trace.at < 86_400_000 ? say.clock(trace.at, "second") : say.at(trace.at, "full")}</time>
