@@ -4,8 +4,8 @@ import type { SessionRow, TriggerRow, triggersPage } from "@server/api/triggers.
 import { decideFn } from "@web/fns/approvals.ts";
 import { triggersFn, turnTriggerFn } from "@web/fns/triggers.ts";
 import { useAct, useFn } from "@web/lib/api.ts";
-import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
-import { date, left } from "../settings/words.ts";
+import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, MonthDates, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
+import { left } from "../settings/words.ts";
 import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useNarrow } from "../kit/media.ts";
@@ -22,6 +22,8 @@ function TriggersPage() {
   const asked = useFn(triggersFn, undefined as never, { refetchInterval: 5_000 });
   const narrow = useNarrow();
   const { isAsked } = usePlan("what agents ask", asked.data && { isAsked: asked.data.waiting.length > 0 }, { isAsked: false });
+  // How many triggers there are is only known once: until then nothing stands under them, to be pushed down.
+  const { isKnown } = usePlan("the triggers", asked.data && { isKnown: true }, { isKnown: false });
   const page = (data?: Page) => {
     const [first, ...others] = data?.waiting ?? [];
     const asks = data ? first && <Waiting key={first.id} one={first} others={others} /> : isAsked && <Waiting others={[]} />;
@@ -30,10 +32,10 @@ function TriggersPage() {
         <Parts span={12}>
           {narrow && asks}
           <Triggers rows={data?.triggers} may={data?.mayChange} />
-          <Sheet>
+          {(data || isKnown) && <Sheet>
             <Sessions span={isAsked ? 8 : 12} rows={data?.sessions} total={data?.total ?? 0} hasAgent={Boolean(data && (data.agents || data.triggers.some(({ limits }) => limits)))} mayConnect={Boolean(data?.mayChange.agents)} />
             {!narrow && asks}
-          </Sheet>
+          </Sheet>}
         </Parts>
       </Sheet>
     );
@@ -82,8 +84,6 @@ function Days({ of, isAgent }: { of: TriggerRow["days"]; isAgent: boolean }) {
   const on = (what: NonNullable<TriggerRow["days"][number]>) => of.filter((day) => day === what).length;
   return <Cells month cells={of.map((day, nth) => ({ at: daysAgo(of.length - 1 - nth), is: day ? DID[day] : "off" }))} says={isAgent ? `A fix on ${on("fix")} of 30 days, a session without one on ${on("done")}, refused on ${on("bad")}` : `Told on ${on("fix")} of 30 days`} />;
 }
-/** The first day of each week over its cell, and today over the last. */
-const Month = () => <span className={css.month}>{[29, 22, 15, 8].map((back) => <span key={back}>{date(daysAgo(back))}</span>)}<b>Today</b></span>;
 
 /** Whom it tells, and how many others. In the red, the one it did not reach. */
 function Then({ of: { tells, lost, on, agent } }: { of: TriggerRow }) {
@@ -101,7 +101,7 @@ function Triggers({ rows, may }: { rows: TriggerRow[] | undefined; may: Page["ma
     row.accessor(({ when }) => WHEN[when], { id: "when", header: "When", cell: ({ getValue }) => quiet(getValue()), meta: { width: "minmax(108px, 120px)", phone: false } }),
     row.accessor("says", { header: "Only", cell: ({ row: { original: { says, mono } } }) => (mono ? <Ident>{says}</Ident> : quiet(says)), meta: { width: `minmax(140px, ${widthFor((rows ?? []).map(({ says }) => says), 200, 340)}px)`, phone: false } }),
     row.accessor((one) => thenOf(one.tells), { id: "then", header: "Then", cell: ({ row: { original } }) => <Then of={original} />, meta: { width: `minmax(108px, ${widthFor((rows ?? []).map(({ tells }) => thenOf(tells?.slice(0, 1) ?? null)), 180, 260, 28)}px)`, phone: false } }),
-    row.accessor((one) => one.days.filter(Boolean).length, { id: "days", header: () => <Month />, enableSorting: false, cell: ({ row: { original } }) => <Days of={original.days} isAgent={original.limits !== null} />, meta: { width: "minmax(220px, 1fr)", phone: false } }),
+    row.accessor((one) => one.days.filter(Boolean).length, { id: "days", header: () => <MonthDates />, enableSorting: false, cell: ({ row: { original } }) => <Days of={original.days} isAgent={original.limits !== null} />, meta: { width: "minmax(220px, 1fr)", phone: false } }),
     row.accessor((one) => (one.on ? 1 : 0), { id: "on", header: "", enableSorting: false, cell: ({ row: { original } }) => {
       if (original.from === "alert" || original.from === "code") return <span className={css.away} title={HELD_IN[original.from]}><Icon name="chevron" size={12} /></span>;
       const held = turn.isPending && turn.variables?.id === original.id;

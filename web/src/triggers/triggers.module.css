@@ -12,13 +12,6 @@
 .did { display: flex; gap: var(--k-pad); }
 .did b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 @media (max-width: 600px) { .did > span { display: none; } }
-/* Over the cells of a month, as wide as they are: a week is seven of thirty. */
-.month { position: relative; display: block; width: 100%; max-width: 388px; height: var(--k-lead); }
-.month > * { position: absolute; font-weight: var(--k-weight-plain); }
-.month > :nth-child(2) { left: 23.4%; }
-.month > :nth-child(3) { left: 46.9%; }
-.month > :nth-child(4) { left: 70.3%; }
-.month > b { right: 0; color: var(--k-lit); }
 .then { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; }
 .then b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
 .then small { color: var(--k-muted); font-size: inherit; }

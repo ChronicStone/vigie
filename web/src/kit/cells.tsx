@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { count } from "../lib/say.ts";
+import { count, day } from "../lib/say.ts";
 import { useArrival } from "./arrive.tsx";
 import { block } from "./blocks.ts";
 import css from "./cells.module.css";
@@ -17,6 +17,15 @@ export function Cells({ cells, says, waiting = 0, month }: { month?: boolean } &
       {(["off", "dim", "on", "bad"] as const).map((is) => { const d = drawn(is); return d && <path key={is} data-is={is} d={d} />; })}
     </svg>
   );
+}
+
+const WEEKS = [29, 22, 15, 8];
+/** The head of a column of `<Cells month />`: the first day of each week over its cell, and today over the last. Where the column is short every other date goes, and Today never does. */
+export function MonthDates() {
+  const [now] = useState(() => Date.now());
+  // Each is said as of its own day: no year in a month, not even in January.
+  const said = (back: number) => day(now - back * 86_400_000, now - back * 86_400_000);
+  return <span data-piece="month-dates" className={css.dates}><span>{WEEKS.map((back) => <i key={back}>{said(back)}</i>)}<b>Today</b></span></span>;
 }
 
 export interface DayOf { name: string; /** The twenty-four of it: how many there were, and of those how many were refused and how many failed. */ hours: readonly { n: number; refused: number; bad: number }[] }
