@@ -55,7 +55,7 @@
 @media (forced-colors: active) { :is(.held, .part) i { forced-color-adjust: none; } }
 @media (max-width: 600px) { .total p > span { flex: 1 0 100%; margin: 0; } }
 
-.table { display: grid; }
+.table { position: relative; display: grid; }
 .heads, .row { display: grid; grid-template-columns: var(--wide); align-items: center; padding: 0 var(--k-pad); }
 .heads { min-height: var(--k-row); color: var(--k-muted); font-size: var(--k-text-small); }
 .heads[data-bare] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

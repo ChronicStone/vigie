@@ -13,7 +13,7 @@ import { Icon } from "./icon.tsx";
 import { Hidden } from "./kit.tsx";
 import { useNarrow, useWide, watchTouch } from "./media.ts";
 import { PickAll, PickBox, type Picks } from "./picks.tsx";
-import { Place } from "./place.ts";
+import { Apart, Place } from "./place.ts";
 import { Answer, Empty, EmptyToCome, type Asked } from "./states.tsx";
 import css from "./table.module.css";
 import { ComparedToCome, Amount } from "./unit.tsx";
@@ -49,7 +49,7 @@ function heightOf(token: string) {
   const kit = document.querySelector("[data-kit]");
   return kit ? Number.parseFloat(getComputedStyle(kit).getPropertyValue(token)) : 0;
 }
-const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), bar: () => heightOf("--k-row-bar"), snug: () => heightOf("--k-row-snug"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), drawn: () => heightOf("--k-row-drawn"), head: () => heightOf("--k-row-head") };
+const heights = { row: () => heightOf("--k-row"), tall: () => heightOf("--k-row-tall"), bar: () => heightOf("--k-row-bar"), snug: () => heightOf("--k-row-snug"), dense: () => heightOf("--k-row-dense"), line: () => heightOf("--k-row-line"), two: () => heightOf("--k-row-two"), drawn: () => heightOf("--k-row-drawn"), head: () => heightOf("--k-row-head"), between: () => heightOf("--k-between") };
 
 /** A tint tells rows apart: on a screen full of them it says nothing. */
 const tells = (bad: readonly boolean[]) => { const n = bad.filter(Boolean).length; return n <= 8 && (n < bad.length || n < 3); };
@@ -66,7 +66,7 @@ type Item = number | string | { is: "day"; says: string };
  * Rows, from none to a hundred thousand, one height for all. The heads stay in view. The row you are on is blue.
  * The rows are one stop for the Tab key: arrows, J and K, Page, Home and End move it, Enter opens it, Space picks it. Tab goes on to the sorts, then to that row's actions.
  */
-export function Table<T extends object>({ ref, label, columns, rows: found, before, rowId, selected: chosen = null, onSelect: select, onPoint, onOpen: enter, isBad: wrong, share, group: groupOf, heads: said, most, first = 7, tall = false, bars = false, snug = false, low = false, pair = false, dense = false, dayOf, fit = false, bare = false, picks: picking, fresh, onEnd: more, onAway, actions, of, empty, defaultSort, sort, onSort }: {
+export function Table<T extends object>({ ref, label, columns, rows: found, before, rowId, selected: chosen = null, onSelect: select, onPoint, onOpen: enter, isBad: wrong, share, group: groupOf, heads: said, most, first = 7, tall = false, bars = false, snug = false, low = false, pair = false, dense = false, dayOf, fit = false, bare: isBare = false, picks: picking, fresh, onEnd: more, onAway, actions, of, empty, defaultSort, sort, onSort }: {
   ref?: Ref<TableHandle>;
   /** Said, not drawn. */
   label: string;
@@ -197,6 +197,10 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : bars ? heights.bar : snug ? heights.snug : low ? heights.dense : heights.row, () => 0) || 36;
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
   const named = useSyncExternalStore(watchTouch, heights.dense, () => 0) || 30;
+  const isCards = use(Apart) && Boolean(group);
+  // The names of the columns would stand alone over the first group.
+  const bare = isBare || isCards;
+  const between = useSyncExternalStore(watchTouch, isCards ? heights.between : () => 0, () => 0);
   // The heads are inside what scrolls, above the first row: a row that is brought into view must count them.
   const above = bare ? 0 : headed;
   // Where the names of the groups stand among the rows: the next wait keeps their places.
@@ -205,7 +209,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named : height; },
+    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named + (index ? between : 0) : height; },
     getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? `day ${one.says}` : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,
@@ -234,6 +238,8 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   }, [lines, line, fit, toMiddle, shownRow, above, height]);
 
   const items = virtual.getVirtualItems();
+  /** The last of its group. */
+  const endsAt = (index: number) => typeof lines[index + 1] === "string" || index === lines.length - 1 || undefined;
   const last = items.findLast(({ index }) => index !== line)?.index ?? 0;
   // More of a group that is folded would change nothing, and be asked for without end.
   const isLastFolded = typeof lines.at(-1) === "string";
@@ -296,7 +302,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
     <>
     {/* A short list is as high as what it says. A long one keeps the height of the page, under it. */}
     {!fit && none}
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-snug={snug || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows && !rests} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-bars={bars || undefined} data-snug={snug || undefined} data-low={low || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-cards={isCards || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows && !rests} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={({ currentTarget, relatedTarget }) => { if (!currentTarget.contains(relatedTarget)) setReached(null); }} onScroll={onAway && (({ currentTarget }) => { const now = currentTarget.scrollTop > 4; if (now !== isAway.current) { isAway.current = now; onAway(now); } })}>
       <div className={css.sheet} role="presentation">
         <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={fit && (isEmpty || (!rows && known === 0))} style={tracks}>
           {heads.map((head, column) => {
@@ -330,7 +336,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
             const one = lines[item.index];
             const place = `translateY(${item.start - above}px)`;
             if (typeof one === "string") return (
-              <div key={item.key} className={css.group} role="row" data-comes="" style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
+              <div key={item.key} className={css.group} role="row" data-comes="" data-first={item.index === 0 || undefined} data-ends={endsAt(item.index)} style={{ "--turn": Math.min(nth, 10), transform: place } as CSSProperties}>
                 <span role="gridcell"><GroupBand name={one} count={countOf(one)} tone={past ? "quiet" : said?.[one]?.tone} note={said?.[one]?.note} act={said?.[one]?.act} isOpen={!isFolded(one)} onPress={() => setTurned((now) => (now.includes(one) ? now.filter((name) => name !== one) : [...now, one]))} /></span>
               </div>
             );
@@ -351,6 +357,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
                 aria-rowindex={(one ?? 0) + 2}
                 aria-selected={here}
                 data-last={item.index === lines.length - 1 || undefined}
+                data-ends={endsAt(item.index)}
                 data-bad={(tints && bad) || undefined}
                 data-fresh={isLit ? (bad === true ? "bad" : bad || "") : undefined}
                 style={{ ...tracks, "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
@@ -449,8 +456,8 @@ function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>;
 function Loading({ lines, groups = [], columns, tracks }: { lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string } }) {
   return (
     <div className={css.toCome} aria-hidden="true" data-wait="">
-      {Array.from({ length: lines + groups.filter((at) => at < lines + groups.length).length }, (_, row) => groups.includes(row) ? <div key={row} className={css.group} data-to-come=""><Hole w={72} /></div> : (
-        <div key={row} className={css.waiting} style={tracks}>
+      {Array.from({ length: lines + groups.filter((at) => at < lines + groups.length).length }, (_, row) => groups.includes(row) ? <div key={row} className={css.group} data-to-come="" data-first={row === 0 || undefined}><Hole w={72} /></div> : (
+        <div key={row} className={css.waiting} data-ends={groups.includes(row + 1) || undefined} style={tracks}>
           {columns.map(({ align, waits, under }, column) => <span key={column} className={css.cell} data-under={under} data-align={align}>{placeOf(waits ?? (align === "end" ? "figure" : column === 0 ? "name" : "word"), row * 23 + column * 31)}</span>)}
         </div>
       ))}

@@ -44,6 +44,9 @@
 
 .body { position: relative; }
 .row { position: absolute; inset: 0 0 auto; height: var(--k-row); border-bottom: 1px solid var(--k-hair); background: linear-gradient(var(--k-selected), var(--k-selected)) 0 0 / var(--share, 0) 100% no-repeat; color: var(--k-text); }
+/* Each group is a block of its own, where the list is one no more. */
+:where(.table[data-cards]) :is(.row, .waiting) { border-inline: 1px solid var(--k-line); background-color: var(--k-ground); }
+.table[data-cards] [data-ends] { border-bottom-color: var(--k-line); border-radius: 0 0 var(--k-radius-block) var(--k-radius-block); }
 .table[data-tall] :is(.row, .waiting) { height: var(--k-row-tall); }
 .table[data-bars] :is(.row, .waiting) { height: var(--k-row-bar); }
 .table[data-snug] :is(.row, .waiting) { height: var(--k-row-snug); }
@@ -95,6 +98,9 @@
 .group { position: absolute; inset: 0 0 auto; height: var(--k-row-dense); }
 .group[data-to-come] { position: static; display: flex; align-items: center; padding: 0 var(--k-edge); background: var(--k-band); }
 .group > [role="gridcell"] { display: contents; }
+.table[data-cards] .group { overflow: clip; border: 1px solid var(--k-line); border-bottom: 0; border-radius: var(--k-radius-block) var(--k-radius-block) 0 0; }
+.table[data-cards] .group:not([data-first]) { margin-top: var(--k-between); }
+.table[data-cards] .group[data-ends] { border-bottom: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
 
 /* Over the end of a row, on its ground, while the pointer or the keys are on it: at rest every row ends where its header does. */
 .actions { --k-control: var(--k-control-in); --under: var(--k-ground); position: absolute; inset: 0 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 40px; background: linear-gradient(90deg, transparent, var(--under) 12px); }

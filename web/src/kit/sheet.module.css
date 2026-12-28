@@ -85,6 +85,15 @@
 /* A search with nothing beside it stands at the end, as wide as what is typed in it. */
 @media (min-width: 601px) { .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])):only-child { flex: 0 1 240px; margin-left: auto; } }
 
+/* On a phone a list is not one block: its tabs, what is searched and its rows are as far apart as any two. */
+.block[data-apart] { gap: var(--k-between); overflow: visible; border: 0; border-radius: 0; background: none; }
+.block[data-apart] > :is(.bar, .head:has(input)) { flex-wrap: wrap; gap: var(--k-between); height: auto; min-height: 0; padding: 0; border: 0; background: none; }
+.block[data-apart] > .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin: 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ * { flex: none; margin: 0; padding: 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ :has(input) { flex: 1 1 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ :empty { display: none; }
+.block[data-apart] > .head:has(input) > [role="tablist"], .block[data-apart] > :not(.bar, .head:has(input), .footer, [data-cards], [data-light]) { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+
 /* A part of a block: a line over it, and no ground of its own. */
 .within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
 :is(.top, .head) + .within, .head + * > .within:first-child { border-top: 0; }

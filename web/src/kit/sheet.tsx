@@ -8,7 +8,7 @@ import { asOf, type NameOf } from "./names.ts";
 import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useNarrow } from "./media.ts";
 import { Page } from "./page-head.ts";
-import { Place } from "./place.ts";
+import { Apart, Place } from "./place.ts";
 import { useRefusal } from "./refusal.ts";
 import { Awaited, Quiet, Tell, type Trouble } from "./answer.ts";
 import { Hole, keepTime, lastTime, Light, onPage, useSameRoom } from "./arrive.tsx";
@@ -98,9 +98,10 @@ export function Block({ span, kind, tone, title, tabs, link, called, opens, tag,
   const trouble = missing ?? refusal;
   const { isPage } = use(Awaited);
   const bad = tone === "bad";
+  const isApart = useNarrow() && Boolean(list && !kind && (tabs || !actions));
   const read = typeof title === "string" ? <Line as={asOf(kind)}>{title}</Line> : title;
   return (
-    <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-fills={fills || undefined} data-plain={plain || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
+    <section ref={place} data-piece="block" className={css.block} data-span={span} data-tone={tone} data-first={first || undefined} data-names={names || undefined} data-asks={asks || undefined} data-list={list || undefined} data-apart={isApart || undefined} data-fills={fills || undefined} data-plain={plain || undefined} data-under={under || undefined} data-more-in={more ? "" : undefined} aria-label={named} style={tinted(bad)}>
       {(!list || kind || tabs || actions) && <header className={css.head} data-opens={opens || undefined} hidden={trouble !== null && !tabs}>
         {kind && !tabs && <PixelIcon kind={kind} head bad={bad} />}
         {tabs ?? <h2 title={named}>{link ? <Named link={link}>{read}</Named> : read}</h2>}
@@ -112,7 +113,7 @@ export function Block({ span, kind, tone, title, tabs, link, called, opens, tag,
         {more && <Hushed>{more}</Hushed>}
       </header>}
       {trouble && <Place value="block"><InTrouble of={trouble} title={named} /></Place>}
-      <Tell value={tell}><Place value="block"><Aside value={aside}>{children}</Aside>{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
+      <Tell value={tell}><Place value="block"><Apart value={isApart}><Aside value={aside}>{children}</Aside></Apart>{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
       {footer && <footer className={css.footer} data-ruled={ruled || undefined}>{footer}</footer>}
     </section>
   );

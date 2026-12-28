@@ -61,6 +61,7 @@ A dark canvas, and on it separate blocks: one flat ground, an edge of 1 px, corn
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
 | **Separate blocks, 12 px apart**, and as far from the side of the page. On a phone 8 | Each thing is seen whole at once, and the eye finds where it ends | `Sheet`, `Split`, `Parts`: `--k-between` | `kit-tokens`: a radius, a space. The rest by eye |
+| **On a phone a list is not one block**: its tabs, its search and its rows are blocks of their own, and so is each group of rows, without the names of the columns | Under one frame the tabs, the search and five groups were one long box, and nothing said where a group ends | `Block list`, `Table group`: they do it themselves | By eye, `page-waits` at 375 |
 | **No box in a box.** A chart, a table, a piece of code goes to the edges of its block, and the block cuts its corners | A second frame costs 40 px and says nothing | `Block`, and `Pad` for words alone | By eye |
 | **A header of 44 px, its buttons of 27 at 8 px of three sides**, 6 between two of them | The button is part of the header, not a thing put on it. An uneven edge is seen before the words | `Block actions`, `Bar`: `--k-around` | `kit-tokens`: only the steps |
 | **Tabs are cells of the header**, from its first pixel to its line, in the place of the icon and the name | They cut the block they are in, and nothing else | `Block tabs`, `Tabs` | By eye |

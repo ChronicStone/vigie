@@ -76,7 +76,7 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
     );
     // A button keeps its place, and the focus, when another figure comes in it.
     const key = value === null ? i : figure.id;
-    const common = { className: css.figure, style: tinted(figure.tone === "bad"), "data-tone": figure.tone, "data-on": figure.id === value || undefined, "data-word": figure.as && "", "data-wide": figure.beside ? "" : undefined };
+    const common = { className: css.figure, style: tinted(figure.tone === "bad"), "data-tone": figure.tone, "data-on": figure.id === value || undefined, "data-word": figure.as && "", "data-wide": figure.beside || figure.as === "operation" ? "" : undefined };
     return onChange && known ? <button key={key} {...common} id={`${id}${figure.id}`} type="button" {...(value !== null && { role: "tab", "aria-selected": figure.id === value, tabIndex: i === at ? 0 : -1 })} onClick={() => onChange(figure.id)}>{inside}</button> : <div key={key} {...common} role="group" aria-label={figure.label}>{inside}</div>;
   });
   return <div className={css.room}><div ref={row} data-piece="figures" className={css.figures} data-cards={cards || undefined} data-figures={figures.length} data-noted={noted || undefined} data-list={list || undefined} role={onChange && value !== null ? "tablist" : "group"} aria-label={label} style={last?.tall ? { minHeight: last.tall } : undefined} onKeyDown={onKeyDown}>{cells}</div></div>;
