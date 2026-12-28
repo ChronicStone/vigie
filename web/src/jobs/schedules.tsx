@@ -54,7 +54,7 @@ const columnsFor = ({ name, when, next }: Widths, now: number, day: number, week
 /** What starts on a clock, what is late first: its day, or its two weeks. Without rows, as many wait as last time, in the same columns. */
 export function Schedules({ asked, rows, now, day, weeks, selected, onSelect, empty, children }: { /** What stands over the list. */ children: ReactNode; asked: Asked<unknown>; rows?: Schedule[]; now: number; day: number; weeks: boolean; selected?: string; onSelect: (id: string) => void; empty: ReactNode }) {
   const open = useOpen();
-  const { name, when, next } = usePlan("schedules", rows?.length ? { name: widthOf(rows.map((one) => one.name), 7.9, 34, 390), when: widthOf(rows.map(whenOf), 7.1, 34, 220), next: widthOf(rows.map((one) => nextOf(one, day)), 7.1, 44, 180) } : undefined, FIRST);
+  const { name, when, next } = usePlan("schedules", rows?.length ? { name: widthOf(rows.map((one) => one.name), 7.9, 34, 390), when: widthOf(rows.map(whenOf), 7.1, 34, 220), next: widthOf(rows.map((one) => nextOf(one, day)), 7.3, 36, 180) } : undefined, FIRST);
   const columns = useMemo(() => columnsFor({ name, when, next }, now, day, weeks), [name, when, next, now, day, weeks]);
   return <Block list title="Schedules">{children}<Table tall label="Schedules" of={asked} columns={columns} rows={rows} rowId={({ id }) => id} selected={selected} onSelect={onSelect} onOpen={(id) => { if (!id.startsWith("beat:")) open({ is: "job", name: id }); }} group={groupOf} heads={HEADS} empty={empty} /></Block>;
 }

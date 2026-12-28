@@ -263,7 +263,7 @@ export function definitionIn({ path, text }: { path: string; text: string }, id:
   const to = lines.findIndex((line, i) => i >= from && (i === from ? /\);?\s*$/ : /^[)\]}]/).test(line));
   return { path, from: from + 1, lines: lines.slice(from, to < 0 ? undefined : to + 1) };
 }
-const releaseNow = async (env: string) => (await query<{ version: string }>("SELECT toString(argMax(ServiceVersion, Timestamp)) AS version FROM logs WHERE Environment = {env:String} AND Timestamp >= now() - INTERVAL 7 DAY AND match(ServiceVersion, '^[0-9a-f]{7,40}$')", { params: { env } }))[0]?.version;
+export const releaseNow = async (env: string) => (await query<{ version: string }>("SELECT toString(argMax(ServiceVersion, Timestamp)) AS version FROM logs WHERE Environment = {env:String} AND Timestamp >= now() - INTERVAL 7 DAY AND match(ServiceVersion, '^[0-9a-f]{7,40}$')", { params: { env } }))[0]?.version;
 
 // ── Flows: the same, followed by signals and applied with `vigie apply` ──────────────────────────────────────────────
 

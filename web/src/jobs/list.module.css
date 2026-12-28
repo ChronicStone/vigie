@@ -3,6 +3,7 @@
 .next b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .slow { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
 .late { color: var(--k-bad-ink); font-weight: inherit; }
+.usual { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .lit { color: var(--k-lit); }
 .whole { flex: none; }
 /* The hours over a column, from one edge of it to the other. */
