@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
-import { Hole, useCounts } from "./arrive.tsx";
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { glide, Hole, useCounts } from "./arrive.tsx";
 import { Read } from "./ident.tsx";
 import css from "./tabs.module.css";
 
@@ -11,6 +11,13 @@ export function Tabs<Value extends string>({ label, tabs, value, onChange, waiti
     const tab = document.getElementById(id + value);
     const strip = tab?.parentElement;
     if (strip) strip.scrollLeft += tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.offsetWidth) / 2;
+  }, [id, value]);
+  // The filled cell goes from the tab one leaves to the one that is pressed.
+  const left = useRef(value);
+  useLayoutEffect(() => {
+    const [was, tab] = [document.getElementById(id + left.current), document.getElementById(id + value)];
+    left.current = value;
+    if (was && tab && was !== tab) glide(tab.firstElementChild, `translateX(${was.offsetLeft - tab.offsetLeft}px) scaleX(${was.offsetWidth / tab.offsetWidth})`);
   }, [id, value]);
   // The next wait leaves each of them the room it takes now.
   const strip = useRef<HTMLSpanElement>(null);
@@ -28,6 +35,7 @@ export function Tabs<Value extends string>({ label, tabs, value, onChange, waiti
     <span ref={strip} className={css.tabs} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map((tab, i) => (
         <button key={tab.value} id={id + tab.value} type="button" role="tab" className={css.tab} aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} onClick={() => onChange(tab.value)}>
+          {tab.value === value && <i aria-hidden="true" />}
           <Read>{tab.label}</Read>
           {!waiting && tab.count !== undefined ? <small>{tab.count.toLocaleString("en-GB")}</small> : last[i] ? <small data-wait=""><Hole w={last[i]} /></small> : null}
         </button>

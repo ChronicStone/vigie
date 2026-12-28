@@ -1,5 +1,5 @@
 export { AGAINST, type Against } from "./against.ts";
-export { ARRIVE, forgetTimes, Hole, keepTime, lastTime, usePlan, Wire } from "./arrive.tsx";
+export { ARRIVE, forgetTimes, glide, Hole, keepTime, lastTime, usePlan, Wire } from "./arrive.tsx";
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Card, Dots, Face, Head, Nothing, Opens, Part, Parts, Rows, Tools, Value, type Column } from "./cards.tsx";
 export { Chart, ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Shade, type Span as TimeSpan, type Values } from "./chart/index.ts";

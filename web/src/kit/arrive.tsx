@@ -6,6 +6,11 @@ import "./arrive.css";
 export const ARRIVE = 320;
 export const DRAW = "cubic-bezier(0.3, 0, 0.5, 1)";
 
+/** What has another place now goes there from where it stood: `from` is that place, as a transform. Nothing on the page is placed twice, so nothing around it moves. */
+export function glide(node: Element | null | undefined, from: string) {
+  if (node && !matchMedia("(prefers-reduced-motion: reduce)").matches) node.animate([{ transform: from }, { transform: "none" }], { duration: 160, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+}
+
 /** True for the short time in which the answer above has just come: what is drawn now for the first time arrives. */
 export const Coming = createContext<RefObject<boolean>>({ current: false });
 

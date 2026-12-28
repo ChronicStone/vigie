@@ -184,10 +184,16 @@ On light: the same hue, dark enough for 4.5 to 1.
 | **The main button always answers**: it says what is missing, it is never asleep | A grey button does not say why | `FormDialog`, `Button working` | `kit-only`: asleep. `kit-things.e2e` |
 | Controls side by side have one height: 32 in the top bar, 30 in the header of a block | A bar of three heights looks unfinished before one has read it | `--k-control`, `--k-control-in` | By eye |
 | Everything can be done from the keyboard; a list is one stop for Tab | Twenty rows are not twenty stops | `Table`, `Lines`, `Ticks`, `useOneStop` | `kit-things.e2e` |
+| **Every place has its key after `g`, and it says so**: the sidebar, the search and the list on `?` are drawn from one list | A key that is written in two places is wrong in one of them | `places.ts`, `keys.tsx` | `hands.e2e` |
 | What is copied says "Copied" where it was pressed | A toast at the other end of the screen is not seen | `CopyButton`, `useCopied`; `copyText` from a menu, which is gone | `kit-only`: copy |
+| **What was pressed and refused is said in its block**, with `Try again` when that can help and a way to put it away. Never at the other end of the screen, never over the page | A message in a corner is of nothing one can point at, and it is gone before one has read it | `onError: refused`, `refuse`, `useRefusal` in `Block`, `ObjectHeader`, `Dialog` | `little-to-say.e2e` |
+| **A button at work keeps its width**: three squares take the place of its icon, or lie over its word | What stood beside it moved under the pointer | `Button working` | `little-to-say.e2e` |
 | **A phone gets the same things, never fewer**, in one column. A second line takes what had no room, a rail comes up from the bottom | What was hidden is what one needed at 3 in the morning | `Table` `phone: "under"`, `Split`, `Bar` | `looks`, `places` and `little-to-say.e2e` at 375 |
-| **The environment is the first word of the bar**, before the name of the page: a square that is full where a mistake is felt, half full for the next one, empty for the rest. With only one there is none | One reads a page knowing where it is from, and it is two centimetres from the numbers. Under the name of the project it was read as a part of that name | `EnvironmentSwitch`; short of room its name goes and its square stays | `places` at 375 |
-| **One More menu on a page, at the end of the top bar where that bar folds.** It never stands alone under a title | Two "…" are two places to look, and a row for one button is a hole in the page | `ObjectHeader menu`, `BarMenu`: the bar puts what it has no room for at the end of the same menu | `places` at 375, the header of a thing |
+| **The top bar says where one is, then in what the page is read**: the path at the left, and at the right the environment, the services, `Live` and the period, at the same place on every page. It lies on the ground, without a fill or a line | One looks for the period where it was on the page before | `TopBar`, `Crumbs` | `places` at 375, `little-to-say.e2e`: the longest period |
+| **The environment is a square and its name**: green where a mistake is felt, amber for the others. With only one there is none | One reads a page knowing where it is from | `EnvironmentSwitch`; short of room its name goes and its square stays | `places` at 375 |
+| **The pages of a place are in the sidebar**, on a rail under the place that is open. Settings puts its rows in the same sidebar, with the way back at their top | Two menus on one screen are two places to look | `Side`, `places.ts`; on a phone and beside icons they are a row under the bar | `places`, `page-waits`: the menu stands where it stood |
+| **A list is searched from its own header** | In the bar it looks like the search of everything, which is one line away in the sidebar | `Find` in the `Bar` of its block | By eye |
+| **One More menu on a page, at the end of the top bar where that bar folds.** It never stands alone under a title, and takes what the bar has no room for: `Copy link`, `Live`, the services | Two "…" are two places to look, a row for one button is a hole in the page, and a button over the name of the page is worse | `ObjectHeader menu`, `BarMenu`, `OwnLink` | `places` at 375, the header of a thing |
 | **The buttons of a block stay beside its name on a phone.** A second name, a file or an error, goes under the first: `Block under` | Alone on a line a button looks lost, and three blocks of one kind had three headers | `Block under`, `Broken` | `page-waits` on the page of a release, to its end |
 | **A name is said once on a phone**: the page has it, the bar says where back leads. Slid out of sight, it comes back in the bar | The same words twice, one under the other, are a line lost on the smallest screen | `ObjectHeader`, `Crumbs named` | `places` at 375, the header of a thing |
 | **Another page opens at its top, Back finds a page where it was left**, and a filter, a row or a period moves nothing | One presses a row far down a list and lands in the middle of a page one has never seen | `router.tsx`: what slides is `#main`, `data-scrolls` and a long `Table` | `places`: what slides |
@@ -204,23 +210,37 @@ A rail needs 900 px. Below, a `<Split>` is one column: the blocks about one thin
 - **An empty place has the shape of its content**: a verb then a path, a bar at the right, a figure under its name, the steps of a trace on their lanes. As many rows as last time.
 - **Block for block.** A page writes its blocks once, and gives each piece `waiting` until its answer is here: it never has a second drawing for the wait.
 - **What cannot be known is remembered.** How many rows a list had, which blocks the page had: `Lines`, `Table`, `Rows`, `Timeline`, the counts of `Tabs`, the end of a header keep it by themselves, a page with `usePlan("home", data && planOf(data), first)`. Counts, shapes and names, on this machine only, never a figure; they are gone when one signs out.
-- **Nothing is invented.** No false curve, no false number. A curve that waits is a dotted baseline with one lit pixel running along it: the answer is on its way.
+- **Nothing is invented.** No false curve, no false number. What is asked for is a row of dots, as long as what will be there.
+- **One light on the whole page**: a column of dots goes from left to right over the best place in sight, a chart before a list, a list before anything else. Three that run at three speeds are a machine that is lost. Out of sight it goes to another place, or stands still.
 - **What was shown stays shown** while the next answer comes: a new period, a filter, a page seen before.
+
+**When nothing answers the same drawing stands still.** Nothing is laid over it and nothing moves: the dots go down to half, the light stops in the red, and a header says it. Which header is a matter of how much is lost:
+
+| What did not come | What says it |
+| --- | --- |
+| Everything on the page, or nothing answers at all | `Vigie does not answer` in the header of the block that has the light, once, and its button asks for all of it. The others only stand still |
+| One question | The block it is for, by its own name: `Routes did not load`. It keeps its size, and the others are read |
+| The newest figures, when older ones are there | `Live` alone: `No answer` and the time they are from. No figure is hidden, dimmed or covered |
+| What somebody pressed | The block it was pressed in |
+| Not there, or not for this person | One line: asking again would change nothing |
 
 **Arriving is one short movement, once.** The curve is drawn from left to right behind its lit pixel, bars grow from their base, the steps of a trace from their start, rows appear one after the other from the top, ten at most. A refresh moves the line by one step and changes the figure; nothing plays again.
 
-**Going somewhere keeps what one was looking at.** The row one opens becomes the title of the page; a rail slides in 8 px; a dialog grows from 98%. 160 ms to come, nothing to leave: what a person closes is gone at once.
+**Going somewhere is 160 ms to come, and nothing to leave.** What one closes is gone at once. A rail slides in 8 px, and so do the rows of Settings in the sidebar, which come from the other side on the way back; a place that opens pushes the ones under it to where they go; the filled cell of the tabs goes to the tab that is pressed; a dialog grows from 98%. The page itself is simply there: a title that travels from its row to its page would hold the page back while it is drawn twice.
 
-**The bar belongs to the page.** The press says the new name at once. What the page before had put there leaves with it, and what both pages have stays in its place: the period is last, on every page.
+**The bar belongs to the page.** The press says the new name at once. What the page before had put there leaves with it, and what the figures are read in stays in its place, at the right, on every page.
 
 **It must cost nothing.** A size or a place never moves, and a press never waits for an animation. Out of sight, nothing runs. With reduced motion everything is simply there.
 
 | Rule | Why | Piece | Check |
 | --- | --- | --- | --- |
-| The wait is the drawing of the page, block for block | A grey skeleton says "something". This says what, and where to look | `waiting` on each piece, `usePlan`, `Hole`, `Wire` | `page-waits`: 8 px, at 1440 and 375. `kit-only`: every answer has its wait |
+| The wait is the drawing of the page, block for block | A grey skeleton says "something". This says what, and where to look | `waiting` on each piece, `usePlan`, `Hole`, `Wire`, `Light` | `page-waits`: 8 px, at 1440 and 375. `kit-only`: every answer has its wait |
 | Nothing moves when the answer comes | One was already reading | The same piece draws both | `waits`: not one pixel |
 | A press is answered in 100 ms, pushes nothing, and nothing goes and comes back | The eye follows what moves, and loses what it was reading | `useSameRoom`, `useCounts`, `Answer` | `movement.e2e`: every page, with a processor four times slower |
 | Under 120 ms no wait, over 2 s it says so, over 10 s it says what does not answer and offers a new try | A flash is worse than a short nothing | `Answer` | `waits`, `kit-answer` |
+| One light on a page, and only where it is seen | Two things that move are two places to look, and what nobody sees costs as much | `Light` | `waits`: one, in sight |
+| Nothing that failed is said twice | Five red headers for one server that is down are five things to read | `Answer`, `Live` | `little-to-say.e2e`: all of a page, then each question alone |
+| What goes to another place is placed once, then drawn from where it was | A size that changes at each image places the whole page again | `glide` | `movement.e2e`: nothing pushed |
 | Arriving once, in 320 ms, with `transform`, `opacity`, `clip-path` | Motion says "here it is". Twice, it says "wait for me" | `useArrival`, `--k-arrive`, `--k-appear`, `--k-ease` | `waits`, `smooth.e2e`: 60 images a second on 100 charts |
 | A figure never counts up | A wrong number for 100 ms is a wrong number | `Figures`, `Measure` | By eye |
 
@@ -233,13 +253,13 @@ One word per thing, the same in the menu, the address, the code, the command lin
 | One word per thing | Process, flow and funnel were one thing with three names, and three pages | `test/unit/words.ts` | `words.test` reads every string |
 | Figures, lengths, dates and "one or many" are written one way | "41.3%" and "41 %" on one screen are two sources | `lib/say.ts` | `say.test`. `kit-only`: format, plural |
 | An empty place says what would be there, and gives the line to copy | A bare "No data" is the first thing a newcomer sees | `Empty`, `Nothing`, `None` | `little-to-say.e2e` |
-| **What is empty, or did not come, is one line**: the state in two or three words, one fact that is still true, the way out at the end. Alone on a page it is a block of its own, in a block it is its header | A sentence in the middle of nothing is a hole in the page, and three of them side by side are three holes | `StateBand`, `Empty`, `None`, `InTrouble` | By eye, in `/kit#waiting` |
+| **What is empty, or did not come, is one line**: the state in two or three words, one fact that is still true, the way out at the end. Alone on a page it is a block of its own, in a block it is its header | A sentence in the middle of nothing is a hole in the page, and three of them side by side are three holes | `StateBand`, `Empty`, `None`, `InTrouble` | `little-to-say.e2e`: at the top of the page, one line, nothing over it |
 | What is said is what is missing first: "No site connected", never "No visit yet" when there is no site | Counting the visits of a site that was never connected means nothing | `notConnected` | `little-to-say.e2e` |
-| A search that finds nothing keeps the page lit, and draws nothing | It comes and goes while somebody types | `Unmatched`, `quiet` | `little-to-say.e2e` |
+| A search that finds nothing says it in the list, and all around it stays | It comes and goes while somebody types | `Unmatched` | `little-to-say.e2e` |
 | A line of an issue says what broke, then under it where, and at its end when it was last there | "Tasks.run, 0" said none of the three, and every row looked like the next | `IssueLine`, `titleOf` | `issues.test`, `issue-columns.test` |
 | Nothing happened in this period: no bars and no 0 | Thirty empty charts with thirty zeros hid the four that count | `IssueLine` | By eye |
 | A page is about one thing, and says which. Its neighbours stand beside it, and one of them is lit | 200 runs shown as 200 tries: nobody knew if they were in a run or over all of them | `RoundsBlock`, `roundsOf` | `rounds.test` |
-| An error says what failed and offers the next try | "Something went wrong" helps nobody | `Failed`, `Answer`, `shell/failed.tsx` | `little-to-say.e2e` |
+| An error says what failed and offers the next try | "Something went wrong" helps nobody | `Answer`, `Failed`, `shell/failed.tsx` | `little-to-say.e2e` |
 | A copy given to somebody has the page as it was, and nothing that leads nowhere | They have no account here | `StillIssue`, `StillTrace`, `StillSheet` | `snapshots.test`: without what is ours |
 
 ## 10. What keeps it
@@ -257,7 +277,8 @@ A rule that only lives in a document is forgotten. These look at every page or e
 | `test/e2e/looks.e2e.ts` | On every page, at 1440, 1100, 768 and 375, dark and light: a fifth size, a third face, a hue that means nothing, a faint word, a name broken in two, rows of different heights, two white buttons, code that runs off its block, a word of code in the ink of words, a page that slides sideways |
 | `test/e2e/code.e2e.ts` | A word of code in the ink of words, in that of another kind or not in mono: on every address, in every tab, menu, panel and dialog it opens, with the demo and with the hardest data. `PLACES=/logs CODE=/tmp/logs.md` says what is off on one page |
 | `test/e2e/movement.e2e.ts` | A page that takes 100 ms to answer a press, pushes something, or shows something that goes and comes back. `PLACES=/web MOVES=/tmp/web.md` writes the times of one place |
-| `test/e2e/waits.e2e.ts` | A page that moves by one pixel between waiting and there, a wait shown under 120 ms, an animation of a size or a place |
+| `test/e2e/waits.e2e.ts` | A page that moves by one pixel between waiting and there, a wait shown under 120 ms, an animation of a size or a place, two lights on a page, one that runs where nobody sees it |
+| `test/e2e/little-to-say.e2e.ts` | A failure said twice, or not by the block it is of; what is empty said in the middle of the page or over it; a bar that breaks with the longest period |
 | `test/e2e/page-waits.e2e.ts` | A page whose wait has not the same blocks at the same places as the page, at 1440 and 375. `PLACES=/issues WAITS=say SHOTS=/tmp/waits` says what is off on one page and keeps both pictures. `page-waits.json` counts what is left, and only goes down |
 | `test/e2e/kit-things.e2e.ts` | A piece that no longer answers to the keyboard, a form that is sent twice, a piece that waits at another place than its own |
 | `/kit` | It shows each piece with its worst content: the longest name, none, 10,000, waiting, an error, not for this person |

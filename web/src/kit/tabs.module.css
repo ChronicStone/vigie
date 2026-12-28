@@ -1,9 +1,10 @@
 /* The one that is on is a filled cell. In the header of a block it goes from its top to its line. */
 .tabs { display: flex; flex: 0 1 auto; min-width: 0; height: var(--k-control); overflow: auto hidden; scrollbar-width: none; }
-.tab { display: flex; flex: none; align-items: center; gap: var(--k-in); margin: 0; padding: 0 12px; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-text-2); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+.tab { position: relative; isolation: isolate; display: flex; flex: none; align-items: center; gap: var(--k-in); margin: 0; padding: 0 12px; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-text-2); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
 .tab small { color: var(--k-muted); font-size: inherit; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .tab:hover { color: var(--k-lit); } }
-.tab[aria-selected="true"] { background: var(--k-selected); color: var(--k-lit); font-weight: var(--k-weight-name); }
+.tab > i { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--k-selected); transform-origin: 0 0; }
+.tab[aria-selected="true"] { color: var(--k-lit); font-weight: var(--k-weight-name); }
 .tab[aria-selected="true"] small { color: var(--k-blue-ink); }
 .tab:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (forced-colors: active) { .tab[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
+@media (forced-colors: active) { .tab[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; } .tab > i { display: none; } }
