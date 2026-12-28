@@ -22,7 +22,7 @@ type Layout = {
   /** A CSS grid track: "120px", "minmax(160px, 2fr)". Below its minimum the table scrolls sideways. Never sized from the content: rows come and go. */
   width?: string;
   align?: "end";
-  /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "below": the same from the second column on, where the first one is a time, and a row that has nothing to say there keeps one line. "over": on the first one, for the name that everything else in the row is about. */
+  /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "below": the same from the second column on, where the first one is a time, and a row that has nothing to say there is as high, its words in the middle. "over": on the first one, for the name that everything else in the row is about. */
   phone?: string | false;
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
@@ -195,7 +195,6 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   // Too narrow for its columns, a rail beside it or a small window: laid as on a phone, the second line too.
   const two = !dense && tight && shown.some(({ meta }) => isAcross(meta?.phone));
   const height = useSyncExternalStore(watchTouch, dense ? heights.line : pair === "drawn" ? heights.drawn : two || (pair && !tall) ? heights.two : tall ? heights.tall : bars ? heights.bar : snug ? heights.snug : low ? heights.dense : heights.row, () => 0) || 36;
-  const single = useSyncExternalStore(watchTouch, heights.row, () => 0) || 36;
   /** Its second line would be empty. */
   const isSingle = (row: Row<Features, T>) => two && row.getAllCells().every((cell) => { const { phone: place } = layoutOf(cell.column); return !isAcross(place) || (place === "below" && !cell.getValue()); });
   const headed = useSyncExternalStore(watchTouch, heights.head, () => 0) || 32;
@@ -212,7 +211,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named + (index ? between : 0) : typeof one === "number" && isSingle(model[one]!) ? single : height; },
+    estimateSize: (index) => { const one = lines[index]; return typeof one === "string" ? named + (index ? between : 0) : height; },
     getItemKey: (index) => { const one = lines[index]; return typeof one === "number" ? (model[one]?.id ?? index) : typeof one === "object" ? `day ${one.says}` : `group ${one}`; },
     overscan: 12,
     scrollMargin: above,

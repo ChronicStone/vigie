@@ -74,7 +74,7 @@
 .table[data-two] :is(.row, .waiting) { grid-template-rows: var(--k-lead) var(--k-lead); align-content: center; }
 .cell[data-under] { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); }
 .cell[data-under="below"] { grid-column: 2 / -1; padding-left: var(--k-cell); }
-.table[data-two] .row[data-single] { height: var(--k-row); grid-template-rows: var(--k-lead); }
+.table[data-two] .row[data-single] { grid-template-rows: var(--k-lead); }
 .row[data-single] > [data-under] { display: none; }
 /* The next one is then the first of its line. */
 .cell[data-under]:nth-child(1 of .cell) + .cell { padding-left: var(--k-edge); }
