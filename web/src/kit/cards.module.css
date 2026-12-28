@@ -1,5 +1,5 @@
 .parts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
-.part { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.part { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
 
 .title { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-in) var(--k-beside); min-width: 0; height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .title h2 { margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
@@ -36,7 +36,7 @@
 
 .nothing { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--k-row-tall); padding: 8px var(--k-beside) 8px var(--k-edge); color: var(--k-muted); }
 
-.table { display: grid; }
+.table { position: relative; display: grid; }
 .heads, .row { display: grid; grid-template-columns: var(--wide); align-items: center; padding: 0 var(--k-edge); }
 .heads { min-height: var(--k-row-head); color: var(--k-muted); font-size: var(--k-text-small); }
 .heads[data-bare] { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

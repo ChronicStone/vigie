@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { questionOf } from "@web/lib/api.ts";
+import { lastGood, questionOf } from "@web/lib/api.ts";
 
 type Asked = { data: Record<string, unknown> };
 /** What a page draws the moment its question changes, before the server has said anything. */
@@ -41,4 +41,21 @@ test("the same page stays while its period moves, while a word is typed, and whi
   expect(await drawnAfter(HERE, { ...HERE, q: "order" })).toBeDefined();
   expect(await drawnAfter({ ...HERE, most: 20 }, { ...HERE, most: 200 })).toBeDefined();
   expect(await drawnAfter({ ...HERE, level: "warn" }, { ...HERE, level: "error" }, ["level"])).toBeDefined();
+});
+
+test("when the next minute does not come, the last one stays; a period somebody chose is never drawn from another", () => {
+  const ask = ({ data }: Asked) => Promise.resolve({ of: data });
+  const keyOf = (data: Record<string, unknown>) => questionOf(ask, data).queryKey;
+  const client = new QueryClient();
+  const good = { ...HERE, fp: "A", from: 1_000, to: 4_000 };
+  client.setQueryData(keyOf(good), { of: good }, { updatedAt: 4_000 });
+  client.setQueryData(keyOf({ ...good, from: 500, to: 3_500 }), { of: "older" }, { updatedAt: 3_500 });
+  const drawnFor = (data: Record<string, unknown>) => lastGood(client, keyOf(data))?.data;
+  expect(drawnFor({ ...good, from: 1_500, to: 4_500 })).toEqual({ of: good });
+  // An app younger than its period begins where it began.
+  expect(drawnFor({ ...good, to: 4_500 })).toEqual({ of: good });
+  expect(drawnFor({ ...good, from: 0, to: 9_000 })).toBeUndefined();
+  expect(drawnFor({ ...good, fp: "B", from: 1_500, to: 4_500 })).toBeUndefined();
+  expect(drawnFor({ ...good, q: "order", from: 1_500, to: 4_500 })).toBeUndefined();
+  client.clear();
 });

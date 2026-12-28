@@ -1,7 +1,7 @@
 import { type ComponentProps, Fragment, useState } from "react";
-import { Answer, Bar, Block, Button, Checkbox, Chip, Code, CodeLine, columnsOf, Compared, Confirm, Dialog, Empty, Facts, Failed, Field, IconButton, Ident, Kbd, Level, Loading, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, sqlLines, Stack, Stale, State, Switch, Table, Tag, Toggle, Tooltip, Avatar, type Asked, type ButtonKind, type Columns, type GroupHead, type Kind, type Option } from "../index.ts";
+import { Answer, Avatar, Bar, Block, Button, Chart, ChartGroup, Checkbox, Chip, Code, CodeLine, Compared, Confirm, Dialog, Facts, Field, IconButton, Ident, Kbd, Level, Lines, LogLine, Menu, MenuItem, MenuLine, Pad, PixelIcon, Range, Read, Segmented, Select, Sheet, Stack, State, StateBand, Switch, Table, Tag, Toggle, Tooltip, columnsOf, sqlLines, type Asked, type ButtonKind, type Columns, type GroupHead, type Kind, type Option } from "../index.ts";
 import css from "./page.module.css";
-import { NOW } from "./world.ts";
+import { HOUR, NOW } from "./world.ts";
 
 const KINDS: Kind[] = ["service", "worker", "release", "queue", "run", "database", "provider", "person", "clock", "alert", "message", "file", "issue", "home", "bell", "logs", "traces", "chart", "boards", "steps", "key", "find"];
 const BUTTONS: ButtonKind[] = ["primary", "secondary", "quiet"];
@@ -131,20 +131,19 @@ export function Reading() {
   );
 }
 
-const asked = (part: Partial<Asked<string>>): Asked<string> => ({ data: undefined, error: null, isFetching: false, dataUpdatedAt: NOW, refetch: () => {}, ...part });
+const NEVER: Asked<string> = { data: undefined, error: null, isFetching: true, dataUpdatedAt: 0, refetch: () => {} };
+const refused = (words: string): Asked<string> => ({ ...NEVER, isFetching: false, error: new Error(words) });
 export function Waiting() {
   const [asking, setAsking] = useState(false);
+  const chart = <ChartGroup period={[NOW - 6 * HOUR, NOW]}><Chart waiting title="Requests" height={180} /></ChartGroup>;
   return (
     <Sheet>
-      <Block span={4} kind="chart" title="Chart to come"><Loading shape="chart" /></Block>
-      <Block span={4} kind="run" title="Rows to come"><Loading shape="rows" /></Block>
-      <Block span={4} kind="queue" title="After 2 s"><Loading shape="measure" slow /></Block>
-      <Block span={3} kind="issue" title="Nothing"><Empty>No issue is open.</Empty></Block>
-      <Block span={3} kind="service" title="Nothing yet"><Empty action={<Button>Connect a service</Button>}>No service has sent anything.</Empty></Block>
-      <Block span={3} kind="database" title="Refused"><Failed title="Your role cannot read statements." onRetry={() => {}} /></Block>
-      <Block span={3} kind="provider" title="Unreachable"><Failed title="Vigie does not answer" onRetry={() => {}} /></Block>
-      <Block span={6} kind="clock" title="The last good data"><Stale since={NOW} onRetry={() => {}} /><Empty>The figures stay, with their hour.</Empty></Block>
-      <Block span={6} kind="clock" title="From one to the next" actions={<Button onClick={() => setAsking(!asking)}>{asking ? "Stop" : "Ask, and wait 10 s"}</Button>}><Answer of={asked({ isFetching: asking, data: asking ? undefined : "Answered." })} shape="chart" height={120}>{(text) => <Empty>{text}</Empty>}</Answer></Block>
+      <Block span={6} kind="chart" title="Requests"><Answer of={asking ? NEVER : { ...NEVER, isFetching: false, error: new TypeError("Failed to fetch") }} waiting={chart}>{() => null}</Answer></Block>
+      <Block span={6} kind="alert" title="Needs attention"><Answer of={refused("Internal")} waiting={<Lines label="Needs attention" waiting />}>{() => null}</Answer></Block>
+      <Block span={6} kind="database" title="Statements"><Answer of={refused("403|Your role cannot read statements.")}>{() => null}</Answer></Block>
+      <Block span={6} kind="clock" title="From one to the next" actions={<Button onClick={() => setAsking(!asking)}>{asking ? "Stop" : "Ask, and wait 10 s"}</Button>} />
+      <Block span={6} kind="issue" title="Issues"><StateBand>No issue is open</StateBand></Block>
+      <Block span={6} kind="release" title="Releases"><StateBand detail="Last one 24 Dec, 09:07" action={<Button>Go to 24 Dec</Button>}>No release in this period</StateBand></Block>
     </Sheet>
   );
 }

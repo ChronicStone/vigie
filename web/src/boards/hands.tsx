@@ -218,7 +218,7 @@ export function Hands({ doc, marks, chosen, onChoose, onDo, onSay, take }: { doc
   return (
     <div ref={scroll} className={css.scroller} tabIndex={0} role="application" aria-label="Charts" data-board="" onKeyDown={onKeyDown} onContextMenu={(event) => { if (holding.current) event.preventDefault(); }} onPointerDown={(event) => { if (event.target === event.currentTarget || event.target === surface.current) onChoose([]); }}>
       <div ref={surface} className={`${read.sheet} ${css.hands}`} style={{ height: drawn.height }} data-moves={(!live || lifted) ? "" : undefined} data-holding={lifted ? "" : undefined}>
-        {!live?.lifted && order(sheet).length === 0 && <div className={css.none}><Empty kind="boards" shape="chart">No chart yet</Empty></div>}
+        {!live?.lifted && order(sheet).length === 0 && <div className={css.none}><Empty kind="boards">No chart yet</Empty></div>}
         {W > 0 && drawn.holes.map((hole) => <div key={`${hole.x}.${hole.y}`} className={`${read.tile} ${css.tile}`} data-place="" style={boxOf(hole)} />)}
         {/* Always in the same order: an element that changes its place in the page loses its movement. */}
         {W > 0 && [...drawn.rects].toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([id, box]) => {

@@ -344,7 +344,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       <div className={css.held}>
       <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": true } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
         {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={waiting} /></svg>}
-        {layout && waiting && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 2} />}
+        {layout && waiting && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
         {layout && !waiting && (
           <>
             <div ref={drawn} className={css.drawn}><svg className={css.layer} data-comes={kind === "bars" ? undefined : "curve"} aria-hidden="true">

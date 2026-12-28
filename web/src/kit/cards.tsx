@@ -1,12 +1,15 @@
 import { useRender } from "@base-ui/react/use-render";
-import { useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { Hole, lastTime, useArrival, useLastTime } from "./arrive.tsx";
+import { use, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Awaited, Tell, type Trouble } from "./answer.ts";
+import { Hole, lastTime, Light, useArrival, useLastTime } from "./arrive.tsx";
 import { Button } from "./button.tsx";
 import css from "./cards.module.css";
 import { nameIn } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { Menu } from "./menu.tsx";
 import { PixelArrow, PixelMore } from "./pixel.tsx";
+import { Place } from "./place.ts";
+import { InTrouble } from "./states.tsx";
 
 /** The parts of a page of Settings, one under the other. */
 export function Parts({ children }: { children: ReactNode }) {
@@ -15,10 +18,13 @@ export function Parts({ children }: { children: ReactNode }) {
 
 /** One part, a block: its title, how many are wrong, the way to add one, and its card. */
 export function Part({ title, count, side, wrong, act, tools, children }: { /** A Hole while it waits, like its count and its side. */ title: string | ReactElement; count?: number | ReactElement; /** One fact beside the title. */ side?: string | ReactElement; /** A Button of the kind "wrong". */ wrong?: ReactNode; /** A Button. */ act?: ReactNode; /** <Tools> in place of the header, for a list that is searched. The title is then only said. */ tools?: ReactNode; children: ReactNode }) {
+  const [trouble, tell] = useState<Trouble | null>(null);
+  const { isPage } = use(Awaited);
   return (
     <section data-piece="part" className={css.part} aria-label={typeof title === "string" ? title : undefined}>
-      {tools ?? <header className={css.title}><h2>{title}</h2>{count !== undefined && <span>{typeof count === "number" ? count.toLocaleString("en-GB") : count}</span>}{side && <span>{side}</span>}<i />{wrong}{act}</header>}
-      {children}
+      {tools}
+      {trouble ? <Place value="block"><InTrouble of={trouble} title={title} /></Place> : !tools && <header className={css.title}><h2>{title}</h2>{count !== undefined && <span>{typeof count === "number" ? count.toLocaleString("en-GB") : count}</span>}{side && <span>{side}</span>}<i />{wrong}{act}</header>}
+      <Tell value={tell}><Place value="block">{children}{isPage && <Light rank={2} top="var(--k-block-head)" />}</Place></Tell>
     </section>
   );
 }
@@ -85,6 +91,7 @@ export function Rows<T>({ label, columns, rows, waiting, rowId, open, asks, stoo
     <div data-piece="card" className={css.card}>
       <div ref={table} role="table" aria-label={label} aria-busy={!rows || undefined} className={css.table} data-size={size} style={style}>
         <div role="row" className={css.heads} data-bare={bare || undefined}>{columns.map((column) => <span key={column.head} role="columnheader" {...hides(column)}>{column.title ?? (column.isBare ? <Hidden>{column.head}</Hidden> : column.head)}</span>)}</div>
+        {!shown && <Light rank={1} top={bare ? 0 : "var(--k-row-head)"} />}
         {!shown && Array.from({ length: Math.max(1, waiting ?? lastTime(`card ${label}`) ?? 3) }, (_, row) => (
           <div key={row} className={css.row} data-wait="" data-opens={open && ""} aria-hidden="true">
             {columns.map((column, index) => <span key={column.head} {...hides(column)}>{column.waits !== undefined ? column.waits : column.isBare ? null : <Hole w={index ? 48 + ((row * 23 + index * 31) % 25) : 120 + ((row * 37) % 61)} />}</span>)}

@@ -1,4 +1,5 @@
-import { createContext, use, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Awaited, Tell } from "./answer.ts";
 import "./arrive.css";
 
 /** The same as --k-arrive and --k-draw: a pixel that follows a curve is moved from here. */
@@ -76,11 +77,51 @@ export function Hole({ w, as }: { w: number | string; as?: "figure" | "bar" | /*
   return <i data-hole={as ?? ""} data-square={as === "control" && typeof w === "number" && w <= 32 ? "" : undefined} data-wait="" style={{ width: w }} aria-hidden="true" />;
 }
 
-/** The baseline of a curve that has not come, along the bottom of its place. */
-export function Wire({ left = 0, right = 0, bottom = 0 }: { left?: number; right?: number; bottom?: number }) {
-  const wire = useRef<HTMLSpanElement>(null);
-  useEffect(() => { const node = wire.current!; return watch(node, (seen) => node.toggleAttribute("data-seen", seen)); }, []);
-  return <span ref={wire} data-wire="" data-wait="" style={{ left, right, bottom }} aria-hidden="true"><i /></span>;
+/** Where the light of the wait may stand, and what each place is told. */
+const places = new Map<HTMLElement, { rank: number; tell: (isLit: boolean) => void }>();
+let lit: HTMLElement | undefined;
+let isChoosing = false;
+/** One on the whole page: the best place of those in sight, one that has something to say before the others, and of two as good the first. Chosen once for all that came in the same image. */
+function chooseLight() {
+  if (isChoosing) return;
+  isChoosing = true;
+  queueMicrotask(() => {
+    isChoosing = false;
+    const all = [...places].map(([node, { rank }]) => ({ node, rank: rank + (node.getBoundingClientRect().top < innerHeight ? 0 : 20) }));
+    const best = all.toSorted((a, b) => a.rank - b.rank || (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1))[0]?.node;
+    if (best === lit) return;
+    if (lit) places.get(lit)?.tell(false);
+    lit = best;
+    if (best) places.get(best)!.tell(true);
+  });
+}
+
+/** Over the place of what comes: the light of the wait, when it is this one's turn. It says when the wait is long, and its block when nothing answers. `rank`: a chart before a list, a list before anything else. */
+export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank: 0 | 1 | 2; top?: number | string; bottom?: number; left?: number; right?: number }) {
+  const place = useRef<HTMLSpanElement>(null);
+  const [isLit, setLit] = useState(false);
+  const { isSlow, isPage, trouble, rests } = use(Awaited);
+  const tell = use(Tell);
+  const isAway = trouble !== null && trouble !== undefined;
+  useLayoutEffect(() => {
+    if (rests) return;
+    const node = place.current!;
+    places.set(node, { rank: isAway ? rank : rank + 10, tell: (is) => { node.style.setProperty("--steps", String(Math.max(1, Math.round((node.offsetWidth + 64) / 6)))); setLit(is); } });
+    chooseLight();
+    return () => { places.delete(node); if (lit === node) lit = undefined; chooseLight(); };
+  }, [rank, isAway, rests]);
+  useLayoutEffect(() => {
+    // What is of one block alone is said by it, lit or not.
+    if (!isLit || !tell || !trouble || !(trouble.away || isPage)) return;
+    tell(trouble);
+    return () => tell(null);
+  }, [isLit, isPage, trouble, tell]);
+  return <span ref={place} data-light="" data-wait="" style={{ top, bottom, left, right }} aria-hidden="true">{isLit && <><i />{isSlow && !trouble && <b data-comes="">Still loading</b>}</>}</span>;
+}
+
+/** The baseline of a curve that has not come, along the bottom of its place. `tall`: the height of the chart over it, where the light of the wait may stand. */
+export function Wire({ left = 0, right = 0, bottom = 0, tall }: { left?: number; right?: number; bottom?: number; tall?: number }) {
+  return <><span data-wire="" data-wait="" style={{ left, right, bottom }} aria-hidden="true" />{tall !== undefined && <Light rank={0} left={left} right={right} bottom={bottom} top={`calc(100% - ${bottom + tall}px)`} />}</>;
 }
 
 const KEPT = "vigie-last";

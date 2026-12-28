@@ -78,20 +78,19 @@ function drawing(data: FiguresData, id: Shown, route: RouteData | null): Drawing
   }
 }
 
-/** The figure that is chosen, over time, over the same hours of another day. `late`: what it waits for. */
-export function HomeChart({ data, shown, route, late, chip, against, onAgainst }: { data: FiguresData | undefined; shown: Shown; route: RouteData | null; late: Asked<unknown> | null; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
+/** The figure that is chosen, over time, over the same hours of another day. `of`: what it is drawn from. */
+export function HomeChart({ data, shown, route, of, chip, against, onAgainst }: { data: FiguresData | undefined; shown: Shown; route: RouteData | null; of: Asked<unknown>; chip?: ReactNode; against: Against; onAgainst: (day: Against) => void }) {
   const title = shown === "took" ? "Response time" : shown === "own" ? (data?.totals.own?.name ?? "") : LABELS[shown];
   const past = (route ? route.past?.[shown as "requests"] : data?.past?.[shown]) ?? undefined;
-  const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || late || !data ? `vs ${DAY_NAMES[against].toLowerCase()}` : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
+  const choice = <Menu align="end" trigger={<Button kind="quiet" caret>{past || !of.data || !data ? `vs ${DAY_NAMES[against].toLowerCase()}` : `Nothing ${DAY_NAMES[against].toLowerCase()}`}</Button>}>{AGAINST.map((day) => <MenuItem key={day} icon={day === against ? "check" : undefined} onSelect={() => onAgainst(day)}>{DAY_NAMES[day]}</MenuItem>)}</Menu>;
   return (
     <Block span={8} kind="chart" title={title || <Hole w={120} />} tag={chip} actions={<>{route && <ButtonLink render={<Go {...toOf({ is: "route", method: route.method, route: route.route })} />}>Open route</ButtonLink>}{choice}</>}>
-      <Answer of={late ? { ...late, data: undefined } : HERE} waiting={<Chart waiting title={title} height={336} {...named(shown)} />}>
+      <Answer of={of} waiting={<Chart waiting title={title} height={336} {...named(shown)} />}>
         {() => data && <Chart key={shown} title={title} start={(route ?? data).start} step={(route ?? data).step} height={336} before={past && { name: DAY_NAMES[against], values: past }} {...drawing(data, shown, route)} />}
       </Answer>
     </Block>
   );
 }
-const HERE: Asked<true> = { data: true, error: null, isFetching: false, dataUpdatedAt: 0, refetch: () => {} };
 const named = (id: Shown) => { const { kind, series } = drawing(EMPTY, id, null); return { kind, series }; };
 
 /** Runs, on their own: work goes on or not, whatever the big chart shows. */

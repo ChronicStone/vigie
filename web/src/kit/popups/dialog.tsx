@@ -1,6 +1,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { useRef, type ReactNode } from "react";
+import { Tell } from "../answer.ts";
 import { Button, IconButton } from "../button.tsx";
 import { useWayBack } from "../back.ts";
 import css from "../dialog.module.css";
@@ -27,7 +28,7 @@ export function Dialog({ open, onOpenChange, kind, mark, title, more, descriptio
             <Base.Close render={<IconButton kind="quiet" icon="close" label="Close" />} />
           </header>
           {description && <Base.Description className={css.text}>{description}</Base.Description>}
-          <div className={css.body}><Place value="block">{children}</Place></div>
+          <div className={css.body}><Tell value={null}><Place value="block">{children}</Place></Tell></div>
           {actions && <footer className={css.actions}>{actions}</footer>}
         </Base.Popup>
       </Base.Portal>

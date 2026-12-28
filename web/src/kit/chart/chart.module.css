@@ -38,7 +38,8 @@
 /* A commit has no parts, and is code all the same. */
 .layer .name[data-code] { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
 .layer .name tspan[data-ink] { fill: currentColor; }
-.hole { fill: var(--k-track); }
+.hole { fill: var(--k-unlit); }
+[data-still] .hole { opacity: 0.5; }
 .grid { stroke: var(--k-grid); }
 .axis { stroke: var(--k-axis); }
 

@@ -18,6 +18,7 @@
 .cell > svg { display: inline-block; vertical-align: middle; }
 
 .head { position: sticky; top: 0; z-index: 2; height: var(--k-row-head); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-muted); font-size: var(--k-text-small); }
+.head[hidden] { display: none; }
 .head[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .head[data-bare] .cell { text-overflow: clip; }
 
@@ -92,18 +93,10 @@
 /* More rows than there is room for say nothing: they do not scroll. */
 .table[aria-busy="true"]:not([data-fit]) { overflow: hidden; }
 
-/* The page is empty: its rows to come, still, and the reason on their rules. */
-.none { position: absolute; inset: var(--k-row-head) 0 0; overflow: hidden; container-type: inline-size; }
-.none > :first-child { mask-image: linear-gradient(#000, transparent 92%); }
-/* Without a head there is none to leave room for. */
-.sheet:has(> [data-bare]) + .none { top: 0; }
-.table[data-tall] .none { --k-row: var(--k-row-tall); }
-.table:has(> .none) { min-height: calc(var(--k-row) * 8); }
-
-.empty { padding: 16px var(--k-edge) 20px; color: var(--k-text-2); }
-/* An <Empty> with its button brings its own margins. */
-.empty:has(> div, > span > div) { padding: 0; }
-:is(.empty, .none) > [role="gridcell"] { display: contents; }
+/* Nothing in it: the reason is all there is, and the block ends under it. */
+.none { display: contents; }
+/* The light of the wait goes over its rows. */
+.toCome { position: relative; }
 
 @media (forced-colors: active) {
   .row[aria-selected="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }

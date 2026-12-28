@@ -1,3 +1,4 @@
+import { useLost } from "../kit/answer.ts";
 import { errorStatus, errorText } from "@web/lib/api.ts";
 import { count, since } from "@web/lib/say.ts";
 import { Button, ButtonLink, PixelIcon } from "../kit/index.ts";
@@ -10,9 +11,11 @@ const isQuiet = (last: number | null) => Boolean(last) && Date.now() - Number(la
 
 /** What is wrong with Vigie itself, on every page: without it, an empty chart looks like a calm app. */
 export function Notices({ shell, error, retry }: { shell: ShellData | undefined; error: Error | null; retry: () => void }) {
+  // The figures of the page are still there: `Live` says it, and it is said once.
+  const isSaid = useLost() !== null;
   if (error && errorStatus(error) === 401) return null;
   const why = error ? errorText(error) : shell?.unread;
-  if (why) return <Notice down title={why} action={<Button kind="quiet" icon="retry" onClick={retry}>Try again</Button>}>Vigie cannot read its data</Notice>;
+  if (why) return isSaid ? null : <Notice down title={why} action={<Button kind="quiet" icon="retry" onClick={retry}>Try again</Button>}>Vigie cannot read its data</Notice>;
   const ingest = shell?.ingest;
   if (!ingest) return null;
   if (ingest.flushErrors > 0 && ingest.spooled > 0) return <Notice title={ingest.lastError ?? undefined} action={shell.me.may.includes("system:read") && <ButtonLink kind="quiet" render={<Go to="/settings/server" />}>Open</ButtonLink>}>{/memory.limit/i.test(ingest.lastError ?? "") ? "ClickHouse is out of memory" : "ClickHouse refuses writes"}, {count(ingest.spooled)} rows wait on disk</Notice>;

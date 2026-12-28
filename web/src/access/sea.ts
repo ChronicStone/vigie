@@ -119,3 +119,30 @@ export function fit(canvas: HTMLCanvasElement, to: CanvasRenderingContext2D, wid
   canvas.height = height * density;
   to.setTransform(density, 0, 0, density, 0, 0);
 }
+
+/** The first night: no boat yet, and the lamp shines on both sides of an empty sea. `light`: the colour of its beams. */
+export function paintFirst(to: CanvasRenderingContext2D, { width, height, level }: Shore, { ink, isLight }: Inks, light: string) {
+  const shade = isLight ? LIGHT : DARK;
+  const pixel = isPhone({ width } as Shore) ? 4 : 6;
+  const [x, y] = [Math.round(width / 2 - 13.5 * pixel), level - TOWER.length * pixel];
+  const lamp = y + 7 * pixel;
+  to.clearRect(0, 0, width, height);
+  to.fillStyle = light;
+  for (let away = 3 * pixel; away < width / 2; away += GRID) {
+    const open = pixel * 2 + away * 0.17;
+    const near = 1 - away / (width / 2);
+    // Every second dot goes out as the light spreads, so it thins before it ends.
+    for (let row = Math.ceil(-open / GRID); row * GRID <= open; row++) for (const side of [-1, 1]) {
+      if (near < 0.75 && (row + Math.round(away / GRID)) % 2) continue;
+      to.globalAlpha = near * (1 - (Math.abs(row) * GRID) / (open * 1.6));
+      to.fillRect(width / 2 + side * (away + pixel * 1.5) - 2, lamp + row * GRID - 2, 4, 4);
+    }
+  }
+  // What the water gives back of it.
+  for (let row = 0; row < 5; row++) for (let at = row - 5; at <= 5 - row; at += 2) { to.globalAlpha = 0.5 - row * 0.09; to.fillRect(width / 2 + at * GRID - 2, level + 14 + row * GRID, 4, 4); }
+  to.fillStyle = ink;
+  to.globalAlpha = shade.r;
+  for (let at = 0; at < width; at += 6) to.fillRect(at, level, 3, 3);
+  TOWER.forEach((line, row) => [...line].forEach((one, column) => { if (one === ".") return; to.globalAlpha = shade[one as "#" | "o" | "r" | "O"]; to.fillRect(x + column * pixel, y + row * pixel, pixel, pixel); }));
+  to.globalAlpha = 1;
+}

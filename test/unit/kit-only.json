@@ -154,9 +154,7 @@
   "settings/github-dialogs.tsx": 1,
   "settings/started.tsx": 1
  },
- "shape": {
-  "boards/hands.tsx": 1
- },
+ "shape": {},
  "style": {
   "customers/day.tsx": 1,
   "definitions/frame.tsx": 1,

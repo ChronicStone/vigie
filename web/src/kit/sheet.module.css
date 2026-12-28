@@ -12,6 +12,7 @@
 .block[data-span="9"] { grid-column: span 9; }
 /* A list: its bar opens it, its rows scroll under their names, and it takes the height there is. */
 .block[data-list] { flex: 1; min-height: 0; }
+.block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
 
@@ -19,6 +20,7 @@
 .block[data-more-in] > .head { position: relative; padding-right: 40px; }
 /* What is wrong washes its header, and what is pressed on it is an edge alone. */
 .block[data-tone="bad"] > .head, .object[data-tone="bad"] { --tag: var(--k-bad-tag); --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
+.head[hidden] { display: none; }
 /* A header alone: its block, its rail or the next block draws the line. */
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }

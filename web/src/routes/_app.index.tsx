@@ -66,15 +66,15 @@ function Home() {
     const waiting = <Block span={4} names kind="queue" title="Waiting now"><Room label="Queues" most={5} /></Block>;
     const slowest = <Block span={7} title="Routes"><Room label="Routes" most={7} /></Block>;
     const issues = <Block span={5} title="Issues"><Room label="Open issues" most={7} /></Block>;
-    const [its, asked] = still ? [] : [data, needs.data?.needs];
+    const its = still ? undefined : data;
     return (
       <ChartGroup period={[from, to]} events={events} now={custom ? undefined : to} onZoom={zoom}>
         <HomeFigures data={its} ids={ids} value={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />
         <Screen
           of={{ screen: "home", id: "home" }}
           blocks={{
-            chart: <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} route={narrowed ? (routeData ?? null) : null} late={still ? STILL : !its ? figures : narrowed && !routeData ? one : null} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />,
-            now: <div className={css.now}>{needs.error && !asked && !still ? <Block kind="alert" title="Needs you"><Answer of={needs}>{() => null}</Answer></Block> : <Now needs={asked} plan={urgent} to={to} />}</div>,
+            chart: <HomeChart against={against} onAgainst={(day) => step({ vs: day === "week" ? undefined : day })} data={its} shown={shown} route={narrowed ? (routeData ?? null) : null} of={still ? STILL : its && narrowed ? { ...one, data: routeData } : figures} chip={narrowed && <Chip onRemove={() => step({ route: undefined })}>{route!}</Chip>} />,
+            now: <div className={css.now}>{still ? <Now needs={undefined} plan={urgent} to={to} /> : <Answer of={needs} waiting={<Now needs={undefined} plan={urgent} to={to} />}>{(found) => <Now needs={found.needs} plan={urgent} to={to} />}</Answer>}</div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
             issues: still ? issues : <Suspense fallback={issues}><Issues key={env} /></Suspense>,
             jobs: works && (
@@ -84,14 +84,12 @@ function Home() {
                 <Block span={4} kind="run" title="Jobs finished"><JobsChart data={its} /></Block>
               </>
             ),
-            machines: machines.error && !machines.data && !still ? <Block span={12} kind="worker" title="Machines"><Answer of={machines}>{() => null}</Answer></Block> : <MachineCharts data={still ? undefined : machines.data} parts={parts} />,
+            machines: still ? <MachineCharts data={undefined} parts={parts} /> : <Answer of={machines} waiting={<MachineCharts data={undefined} parts={parts} />}>{(found) => <MachineCharts data={found} parts={parts} />}</Answer>,
           }}
         />
       </ChartGroup>
     );
   };
   if (isEmpty) return <Suspense fallback={page(true)}><Nothing {...(data.works ? { one: "request or job", part: "work" } : { part: "event" })} kind="home" waiting={page(true)} /></Suspense>;
-  // Nothing answers: it is said once, not in every block.
-  if (figures.error && !data) return <Answer of={figures} waiting={page(true)}>{() => null}</Answer>;
   return page(false);
 }

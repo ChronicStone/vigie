@@ -1,4 +1,4 @@
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { createContext, useEffect, useId, useSyncExternalStore } from "react";
 
 /** Two seconds without an answer deserve a word. Ten mean that something is down. */
 export const SLOW = 2_000;
@@ -47,3 +47,18 @@ export function useTellLost(isLost: boolean, { since, asks, retry }: Lost) {
 }
 /** What the top bar says of the page: null while every answer is good. */
 export const useLost = () => useSyncExternalStore((read) => { readers.add(read); return () => void readers.delete(read); }, () => one, () => null);
+
+/** Why a block has nothing to show, and the way to ask again. */
+export interface Trouble { /** Nothing answers, whatever is asked: one place says it for the whole page. Otherwise it is of this block alone. */ away: boolean; /** What the server wrote for a person. */ says?: string; working: boolean; retry: () => void }
+/** What stands here is still to come. Left empty, nothing is known of its answer. */
+export interface Wait { /** Over two seconds. */ isSlow?: boolean; trouble?: Trouble | null; /** The whole page waits, not one block of it. */ isPage?: boolean; /** Nothing will come: it is only what the page would be. */ rests?: boolean }
+export const Awaited = createContext<Wait>({});
+/** How a block is told that it has nothing to show: its header says so. null outside a block. */
+export const Tell = createContext<((trouble: Trouble | null) => void) | null>(null);
+
+/** Everything that did not come. One press asks for all of it. */
+const missing = new Set<() => unknown>();
+export const askAll = () => { for (const ask of missing) ask(); };
+export function useMissing(isMissing: boolean, ask: () => unknown) {
+  useEffect(() => { if (!isMissing) return; missing.add(ask); return () => void missing.delete(ask); }, [isMissing, ask]);
+}

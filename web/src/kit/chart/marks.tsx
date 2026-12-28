@@ -108,7 +108,7 @@ export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean })
         return (
           <Fragment key={value}>
             {!(waiting && isBase) && <path className={isBase ? css.axis : css.grid} d={`M${left} ${crisp(at)}H${right}`} />}
-            {label !== null && (waiting ? <rect className={css.hole} data-wait="" x={left - 8 - NUMBER} y={at - 4} width={NUMBER} height={8} /> : <text x={left - 8} y={at + 4} textAnchor="end">{label}</text>)}
+            {label !== null && (waiting ? <path className={css.hole} data-wait="" d={Array.from({ length: 4 }, (_, i) => `M${left - 11 - i * 6} ${Math.round(at) - 1}h3v3h-3z`).join("")} /> : <text x={left - 8} y={at + 4} textAnchor="end">{label}</text>)}
           </Fragment>
         );
       })}

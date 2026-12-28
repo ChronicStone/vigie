@@ -33,13 +33,27 @@ export const questionOf = <F extends AnyFn>(fn: F, data: Input<F>, moves?: reado
   return { queryKey, queryFn: ({ signal }: { signal: AbortSignal }): Promise<Output<F>> => fn({ data, signal }), placeholderData: lastOf(queryKey, moves) };
 };
 
-/** Calls a server function. The answer stays on screen while the period moves, so the page never blinks. */
+/** The newest answer of the same question, a moment ago: the same length of time, or the same beginning. A period somebody chose since then has none. */
+export function lastGood(client: QueryClient, key: QueryKey) {
+  const timeOf = (one: QueryKey) => (one[1] ?? {}) as { from?: number; to?: number };
+  const about = aboutOf(key, ["from", "to"]);
+  const { from = 0, to = 0 } = timeOf(key);
+  const same = (one: QueryKey) => { const at = timeOf(one); return aboutOf(one, ["from", "to"]) === about && (at.from === from || (at.to ?? 0) - (at.from ?? 0) === to - from); };
+  return client.getQueryCache().findAll({ queryKey: key.slice(0, 1), predicate: ({ state, queryKey }) => state.data !== undefined && same(queryKey) }).toSorted((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0]?.state;
+}
+
 /** Alerts are checked twice a minute. Every page that says how one stands asks again as often, or two of them would say two figures. */
 export const CHECKED = 30_000;
 
+/** Calls a server function. The answer stays on screen while the period moves, and when the next one does not come, so the page never blinks. */
 export function useFn<F extends AnyFn>(fn: F, data: Input<F>, { moves, ...options }: Options<F> = {}) {
-  const { live } = useScope();
-  return useQuery<Output<F>, Error>({ ...questionOf(fn, data, moves), refetchInterval: live ? 5000 : false, ...options });
+  const { live, custom } = useScope();
+  const client = useQueryClient();
+  const question = questionOf(fn, data, moves);
+  const asked = useQuery<Output<F>, Error>({ ...question, refetchInterval: live ? 5000 : false, ...options });
+  if (custom || !asked.isError || asked.data !== undefined) return asked;
+  const last = lastGood(client, question.queryKey);
+  return last ? ({ ...asked, data: last.data, dataUpdatedAt: last.dataUpdatedAt } as unknown as typeof asked) : asked;
 }
 
 /** The same, under the global time, environment and service scope. */

@@ -1,5 +1,5 @@
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, use, useEffect, useLayoutEffect, useState } from "react";
 import type { Part } from "@server/api/last.ts";
 import { lastOfFn } from "@web/fns/last.ts";
 import { askAgain, useFn } from "@web/lib/api.ts";
@@ -7,7 +7,9 @@ import { clock } from "@web/lib/clock.ts";
 import { Go, useStep } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { notConnected, useScope } from "@web/lib/scope.ts";
-import { Button, ButtonLink, CopyLine, Empty, type Kind, type Shape } from "../kit/index.ts";
+import { Button, ButtonLink, CopyLine, Empty, type Kind, Place } from "../kit/index.ts";
+
+const FirstDay = lazy(() => import("./first-day.tsx"));
 
 const [HALF, DAY] = [30 * 60_000, 86_400_000];
 const since = (at: number, now = Date.now()) => (now - at > DAY && now - at < 6 * DAY ? `${say.weekday(at)} ${say.clock(at)}` : say.at(at, "full", now));
@@ -43,14 +45,15 @@ function useCameMeanwhile(page: string, came: boolean, custom: boolean) {
  * A page with nothing on it says which nothing it is, and has the one button for it: they never came, so here is how to have some;
  * they came before this period, so here is when; none from the services that are chosen. A filter of the page's own is the page's to clear.
  */
-export function Nothing({ one, part, entity, kind, code, calm, shape, waiting = null }: { /** What there is none of: "query". Left out, there is nothing at all. */ one?: string; part: Part; /** Which kind of thing. */ entity?: string; kind: Kind; /** The line that sends them, for an app that is connected already. */ code?: string; /** Things came and none is one of these: "No open issue". */ calm?: string; /** The page to come, when no table draws it. */ shape?: Shape; /** The page as it waited: it stays until it is known which nothing it is, then still, behind what is said. */ waiting?: ReactNode }) {
+export function Nothing({ one, part, entity, kind, code, calm, waiting = null }: { /** What there is none of: "query". Left out, there is nothing at all. */ one?: string; part: Part; /** Which kind of thing. */ entity?: string; kind: Kind; /** The line that sends them, for an app that is connected already. */ code?: string; /** Things came and none is one of these: "No open issue". */ calm?: string; /** The page as it waited: it stays until it is known which nothing it is, then still, under what is said. */ waiting?: ReactNode }) {
   const { env, services, from, to, custom, params } = useScope();
   const step = useStep();
   const asked = useFn(lastOfFn, { ...params, part, entity }, { enabled: !services, refetchInterval: false });
+  const isPage = use(Place) === "page";
   const last = asked.data?.last ?? 0;
   const isHere = last >= from && (!custom || last <= to);
   const asksAgain = useCameMeanwhile(`${env} ${part} ${entity ?? ""}`, isHere && !calm && !services, custom);
-  const said = { kind, shape, behind: waiting };
+  const said = { kind, behind: waiting };
   const none = one ? `No ${one}` : "Nothing";
   if (services) {
     const chosen = services.split(",");
@@ -64,6 +67,7 @@ export function Nothing({ one, part, entity, kind, code, calm, shape, waiting = 
   if (isHere) return <Empty {...said}>{`${none} in this period`}</Empty>;
   if (last) return <Empty {...said} note={`Last one ${since(last)}`} action={<Button onClick={() => step({ range: undefined, from: last - HALF, to: last + HALF })}>{`Go to ${since(last)}`}</Button>}>{`${none} in this period`}</Empty>;
   // Nothing at all comes from here: what is missing is the app, not its first visit or its first line.
+  if (!sends && isPage) return <Suspense fallback={null}><FirstDay of={env} /></Suspense>;
   if (!sends) return <Empty {...said} action={<ButtonLink kind="primary" render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{notConnected("app", env)}</Empty>;
   return <Empty {...said} action={code ? <CopyLine lang="ts">{code}</CopyLine> : <ButtonLink render={<Go to="/services/connect" />}>Connect an app</ButtonLink>}>{`${none} yet`}</Empty>;
 }

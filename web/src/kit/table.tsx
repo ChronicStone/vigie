@@ -1,7 +1,7 @@
 import { createColumnHelper, createSortedRowModel, metaHelper, rowSortingFeature, tableFeatures, useTable, type Column, type ColumnDef, type Row, type SortingState } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useImperativeHandle, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
-import { Hole, keepTime, lastTime, onPage, useArrival, useLastTime } from "./arrive.tsx";
+import { Hole, keepTime, lastTime, Light, onPage, useArrival, useLastTime } from "./arrive.tsx";
 import { Line } from "./ident.tsx";
 import { Icon } from "./icon.tsx";
 import { Hidden } from "./kit.tsx";
@@ -236,7 +236,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const before = lastTime(onPage(`rows ${label}`)) ?? 7;
   const awaited = Math.max(1, Math.min(most ?? 40, before));
 
-  const away = of !== undefined && of.data === undefined && of.error !== null;
+  const isEmpty = rows?.length === 0;
   const heads = table.getHeaderGroups()[0]?.headers ?? [];
   const isUnder = (layout: Layout) => (tight && isAcross(layout.phone) ? layout.phone : undefined);
   const widths = heads.filter((head) => !isUnder(layoutOf(head.column))).map((head) => {
@@ -249,10 +249,11 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
   const tracks = { gridTemplateColumns: [...widths, ...(actions ? [`${8 + acts * 34}px`] : [])].join(" ") };
   const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
   const isPicking = picks !== undefined && picks.picked.size > 0;
+  const toCome = !rows && (fit && before === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} acting={acting} />);
   return (
-    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setReached(null)} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
+    <div ref={scroller} data-piece="table" className={css.table} data-fit={fit || isEmpty || undefined} data-tall={tall || undefined} data-pair={pair || undefined} data-dense={dense || undefined} data-two={two || undefined} data-tight={tight || undefined} data-picks={picks?.on ? (isPicking ? "some" : "") : undefined} data-press={onSelect || onOpen ? "" : undefined} role="grid" aria-label={label} aria-rowcount={rows ? model.length + 1 : -1} aria-busy={!rows} aria-activedescendant={at < 0 ? undefined : `${base}${selected}`} tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setReached(null)} onScroll={onLeaveTop && ((event) => { if (event.currentTarget.scrollTop > 4) onLeaveTop(); })}>
       <div className={css.sheet} role="presentation">
-        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} style={tracks}>
+        <div className={css.head} role="row" aria-rowindex={1} data-bare={bare || undefined} hidden={isEmpty} style={tracks}>
           {heads.map((head, column) => {
             const sorted = head.column.getIsSorted();
             const { header } = head.column.columnDef;
@@ -279,8 +280,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           })}
           {acting && <span aria-hidden="true" />}
         </div>
-        {!rows && !away && (fit && before === 0 ? <div className={css.empty}><EmptyToCome /></div> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} acting={acting} />)}
-        {fit && rows?.length === 0 && <div className={css.empty} role="row"><span role="gridcell"><Place value="block">{empty}</Place></span></div>}
+        {of ? <Answer of={of} waiting={toCome}>{() => toCome}</Answer> : toCome}
         <div className={css.body} role="rowgroup" style={{ height: virtual.getTotalSize() }} onPointerLeave={() => setHovered(null)}>
           {items.map((item, nth) => {
             const one = lines[item.index];
@@ -319,12 +319,7 @@ export function Table<T extends object>({ ref, label, columns, rows, rowId, sele
           })}
         </div>
       </div>
-      {(away || (!fit && rows?.length === 0)) && (
-        <div className={css.none} role="row">
-          <Loading still lines={24} columns={layouts} tracks={tracks} acting={acting} />
-          <span role="gridcell"><Place value="drawn">{away ? <Answer of={of} shape="rows">{() => null}</Answer> : typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span>
-        </div>
-      )}
+      {isEmpty && <div role="row"><span className={css.none} role="gridcell"><Place value="block">{typeof empty === "string" ? <Empty>{empty}</Empty> : empty}</Place></span></div>}
     </div>
   );
 }
@@ -395,15 +390,16 @@ function Cells<T extends object>({ row, layouts, box }: { row: Row<Features, T>;
 }
 
 /** The rows to come, in the real columns, as many as last time. Never one figure or one name that is not true: only their places. */
-function Loading({ lines, groups = [], columns, tracks, still = false, acting = false }: { acting?: boolean; lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string }; still?: boolean }) {
+function Loading({ lines, groups = [], columns, tracks, acting = false }: { acting?: boolean; lines: number; /** Which of the lines are the names of groups. */ groups?: readonly number[]; columns: readonly Placed[]; tracks: { gridTemplateColumns: string } }) {
   return (
-    <div aria-hidden="true" data-wait={still ? undefined : ""}>
+    <div className={css.toCome} aria-hidden="true" data-wait="">
       {Array.from({ length: lines + groups.filter((at) => at < lines + groups.length).length }, (_, row) => groups.includes(row) ? <div key={row} className={css.group} data-to-come=""><Hole w={72} /></div> : (
         <div key={row} className={css.waiting} style={tracks}>
           {columns.map(({ align, waits, under }, column) => <span key={column} className={css.cell} data-under={under} data-align={align}>{placeOf(waits ?? (align === "end" ? "figure" : column === 0 ? "name" : "word"), row * 23 + column * 31)}</span>)}
           {acting && <span />}
         </div>
       ))}
+      <Light rank={1} />
     </div>
   );
 }
