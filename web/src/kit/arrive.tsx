@@ -114,7 +114,8 @@ export function Light({ rank, top = 0, bottom = 0, left = 0, right = 0 }: { rank
     const node = place.current!;
     places.set(node, { rank: isAway ? rank : rank + 10, tell: (is) => { node.style.setProperty("--steps", String(Math.max(1, Math.round((node.offsetWidth + 64) / 6)))); setLit(is); } });
     chooseLight();
-    return () => { places.delete(node); if (lit === node) lit = undefined; chooseLight(); };
+    // It gives the light back before the choice, or two places would say the same outage.
+    return () => { places.delete(node); if (lit === node) { lit = undefined; setLit(false); } chooseLight(); };
   }, [rank, isAway, rests]);
   // Slid away, another place that is in sight has it. When none is, it stands still.
   useEffect(() => (isLit ? watch(place.current!, (seen) => { place.current?.toggleAttribute("data-seen", seen); if (!seen) chooseLight(); }) : undefined), [isLit]);

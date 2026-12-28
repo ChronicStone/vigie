@@ -367,7 +367,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   // What has no figure in the whole period is not named: its name would say "No data".
   const told = series.map((one) => !one.told && (waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null)));
   // One line beside another day: which is which, and no figure, that stands over the drawing.
-  const legend = before && series.length === 1 ? (
+  const legend = series.every(({ told }) => told) ? null : before && series.length === 1 ? (
     <div ref={legendRef} className={css.legend} style={toneStyle(series[0]!.tone)}><span><i /><Read>{series[0]!.label}</Read></span><Past>{before.name}</Past></div>
   ) : (
     <div ref={legendRef} inert={waiting} className={css.legend} data-one={series.length === 1 || undefined} onPointerLeave={() => setHovered(null)}>
