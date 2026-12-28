@@ -242,7 +242,7 @@
   .top > svg { align-self: flex-start; margin-top: 4px; }
   .head > .actions:has(> [data-in-block]) { flex: 1 1 100%; padding-bottom: 4px; }
   /* The same room over the name, between it and its buttons, and under them. A line of text has 5 px of its own over its letters. */
-  .top:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; }
+  .top:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; padding-right: var(--k-edge); }
   .object .actions { flex: 1 0 100%; margin: 0; }
   .object .actions > :is(button, a, [data-hole="control"]):not([data-square]) { flex: 1 1 0; }
   .object .actions:has(> .owner) { flex-wrap: wrap; row-gap: 12px; }
