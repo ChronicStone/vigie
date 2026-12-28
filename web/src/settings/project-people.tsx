@@ -26,11 +26,11 @@ export function PeopleHere() {
   const page = (all?: Data) => (!all || all.people.length ? (
     <Things label="People of this project" rows={all?.people} rowId={({ id }) => id} lanes={LANES} thing={({ id, name, email, held, isOff }) => {
       const role = isOff ? "Turned off" : held[0]!.role.name;
-      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role">{role}</b>], ["Where", placeOf(held[0]!, all!)]], phone: { end: role }, open: () => setOpened(id) };
+      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", <b key="role" title={role}>{role}</b>], ["Where", placeOf(held[0]!, all!)]], phone: { end: role }, open: () => setOpened(id) };
     }} />
   ) : <NothingYet icon="people" action={mayAdd && add}>Nobody can open this project yet</NothingYet>);
   return (
-    <Block kind="people" title="People" meta={data?.people.length || undefined} actions={mayAdd && data?.people.length !== 0 && add}>
+    <Block fills kind="people" title="People" meta={data?.people.length || undefined} actions={mayAdd && data?.people.length !== 0 && add}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
       {data && opened === "new" && <Add data={data} onClose={() => setOpened(null)} />}
       {data && person && <One key={person.id} person={person} data={data} onClose={() => setOpened(null)} />}

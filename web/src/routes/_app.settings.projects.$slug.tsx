@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "@web/lib/search.ts";
 import type { ProjectRow } from "@server/api/projects-page.ts";
-import { editProjectFn, setProjectArchivedFn } from "../fns/people.ts";
+import { editProjectFn, projectPeopleFn, setProjectArchivedFn } from "../fns/people.ts";
 import { projectsPageFn, readDefinitionsAgainFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, Chart, ChartGroup, Code, Confirm, Counts, Hole, Measure, MenuItem, NothingYet, Pad, Parts, Read, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
@@ -54,7 +54,12 @@ const MAY = [{ value: "off", label: "Nothing" }, { value: "read", label: "Read" 
 const DAY = 86_400_000;
 const LAST_DAY: [number, number] = [Date.now() - DAY, Date.now()];
 const EVENTS = { id: "events", label: "Events", tone: 1 } as const;
-const SPANS: Record<number, 3 | 4 | 6 | 12> = { 1: 12, 2: 6, 4: 3 };
+/** Three on a line, and the last lines are full: two halves, or four in the place of three and one. */
+function spanOf(nth: number, many: number): 3 | 4 | 6 | 12 {
+  if (many === 1) return 12;
+  const left = many - nth;
+  return many % 3 === 2 && left <= 2 ? 6 : many % 3 === 1 && left <= 4 ? 3 : 4;
+}
 /** Green where a mistake is felt, as in the bar. The others each have a colour of their own. */
 const TONES = [1, 7, 6, 8] as const;
 /** One environment: how much it sends, from how many services, and when in the last day. */
@@ -79,6 +84,8 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
   const [opened, setOpened] = useState<"rename" | "add" | "archive" | "code" | null>(null);
   const { environment: key } = Route.useSearch();
   const step = useStep();
+  const people = useFn(projectPeopleFn, undefined, { enabled: mayGive, refetchInterval: false }).data?.people.length;
+  const { fills } = usePlan(`people of ${slug}`, people === undefined ? undefined : { fills: people <= FEW }, { fills: true });
   const change = useDo(editProjectFn);
   const archive = useDo(setProjectArchivedFn);
   const close = () => setOpened(null);
@@ -97,11 +104,11 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
   const others = plan.environments.map((isMain, nth) => (isMain ? "main" : TONES[plan.environments.slice(0, nth).filter((one) => !one).length % TONES.length]!));
   const rest = (
     <>
-      <Block kind="agent" title="Agents" meta={connected ?? undefined}>
+      <Block fills={fills && !plan.code} kind="agent" title="Agents" meta={connected ?? undefined}>
         <Setting quiet name="May at most">{!agents ? <Hole w={176} as="control" /> : <Select label={`Agents may at most, in ${name}`} hideLabel options={MAY} value={agents} onChange={(next) => change.run({ id, agents: next })} disabled={change.working} />}</Setting>
         {change.wrong && <Pad><p className={form.refused} role="alert">{change.wrong}</p></Pad>}
       </Block>
-      {plan.code && <InCode code={code} onOpen={() => setOpened("code")} />}
+      {plan.code && <InCode fills={fills} code={code} onOpen={() => setOpened("code")} />}
     </>
   );
   return (
@@ -110,7 +117,7 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
       <BarTools><Button onClick={() => setOpened("rename")}>Rename</Button>{plan.archives && <BarMenu><MenuItem onSelect={() => setOpened("archive")}>Archive</MenuItem></BarMenu>}</BarTools>
       <BarNew kind="secondary" onPress={() => setOpened("add")}>Add an environment</BarNew>
       <Sheet>
-        {plan.environments.map((_, nth) => <One key={nth} environment={environments?.[nth]} span={SPANS[many] ?? 4} mark={others[nth]!} />)}
+        {plan.environments.map((_, nth) => <One key={nth} environment={environments?.[nth]} span={spanOf(nth, many)} mark={others[nth]!} />)}
         {!many && <Block kind="antenna" title="Environments"><NothingYet icon="antenna" action={<Button kind="primary" onClick={() => setOpened("add")}>Add an environment</Button>}>No environment yet</NothingYet></Block>}
       </Sheet>
       {mayGive ? <Sheet beside><Parts><PeopleHere key={slug} /></Parts><Parts>{rest}</Parts></Sheet> : <Sheet>{rest}</Sheet>}
@@ -126,12 +133,14 @@ function Page({ slug, project, canCreate, code, mayGive }: { slug: string; mayGi
   );
 }
 
+/** With more people than this, what stands beside them would be a tall empty block. */
+const FEW = 7;
 /** As many as stand beside the people. The others are behind Open. */
 const FILES = 8;
 const rowsOf = ({ read, failed }: Files) => [...failed.map(({ file }) => ({ id: file, name: file, code: true, kind: "Did not load", bad: true })), ...read.map(({ file, holds }) => ({ id: file, name: file, code: true, kind: holds }))];
-function InCode({ code, onOpen }: { code: Files | undefined; onOpen: () => void }) {
+function InCode({ fills, code, onOpen }: { fills: boolean; code: Files | undefined; onOpen: () => void }) {
   return (
-    <Block kind="file" tone={code?.failed.length ? "bad" : undefined} title="In code" meta={code && times(code.files, "file")} actions={<Button onClick={onOpen}>Open</Button>}>
+    <Block fills={fills} kind="file" tone={code?.failed.length ? "bad" : undefined} title="In code" meta={code && times(code.files, "file")} actions={<Button onClick={onOpen}>Open</Button>}>
       <Counts fine label="Files of definitions" rows={code && rowsOf(code).slice(0, FILES)} />
     </Block>
   );

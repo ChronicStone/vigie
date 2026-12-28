@@ -55,7 +55,7 @@ export function Thing({ icon, sign, who, tone, name, tag, under, lanes, end, men
       </span>
       {lanes?.map(([called, says]) => <span key={called} className={css.lane}>{says ? <><Hidden>{`${called}: `}</Hidden>{typeof says === "string" ? <span className={css.words} title={says}>{says}</span> : says}</> : null}</span>)}
       <span className={css.end}>
-        {phone?.end !== undefined && <span data-phone="">{phone.end}</span>}
+        {phone?.end !== undefined && <span data-phone="">{typeof phone.end === "string" ? <span className={css.words}>{phone.end}</span> : phone.end}</span>}
         {end}
         {menu ? <Menu align="end" trigger={<button type="button" className={css.dots} aria-label={`More about ${name}`}><PixelMore /></button>}>{menu}</Menu> : open && !end && <span className={css.more} aria-hidden="true"><PixelMore /></span>}
       </span>

@@ -35,7 +35,7 @@
 
 .lane { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .words { overflow: hidden; text-overflow: ellipsis; }
-.lane b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.lane b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
 .lane [data-soon], .end [data-soon] { color: var(--k-warn-ink); }
 /* A choice in a lane is its words and a caret, and its words stand on the line of the lane. */
 .lane button:global([data-kind="quiet"]) { gap: 8px; max-width: calc(100% + 16px); margin: 0 -8px; padding: 0 8px; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
@@ -96,6 +96,8 @@
   .lane, .thing [data-wide] { display: none; }
   .name > small[data-phone] { display: block; }
   .end > [data-phone] { display: grid; }
+  /* A long role leaves the name its room. */
+  .end > [data-phone]:has(> .words) { max-width: 136px; }
   .thing[data-main] { padding-block: 16px; }
   .thing[data-main] > .name > :first-child { white-space: normal; }
   .end:has(> [data-phone]) > :not([data-phone], .dots, .more) { display: none; }
