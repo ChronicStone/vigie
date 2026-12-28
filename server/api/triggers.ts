@@ -11,6 +11,7 @@ import { approvalsOver, approvalsWaiting } from "../state/approvals.ts";
 import { audit } from "../state/audit.ts";
 import { authDb } from "../state/auth-db.ts";
 import { db } from "../state/db.ts";
+import { unreached } from "../sending.ts";
 import { issueOf } from "../state/grouping.ts";
 import { readable } from "../state/readable.ts";
 import { customersHit } from "../triggers/customers.ts";
@@ -53,15 +54,26 @@ const rowOf = (one: Session, names: Names, triggers: readonly Trigger[], now: nu
   };
 };
 
-export type TriggerRow = Trigger & { /** Where a trigger that is kept elsewhere is changed. */ at: string | null; agent: { name: string; kind: AgentKind; heard: boolean } | null; /** What it is about, in a few words. */ says: string; days: ("fix" | "done" | "bad" | null)[] };
-function saysOnly({ only, when }: Pick<Trigger, "only" | "when">, { alerts }: Names) {
+export type TriggerRow = Trigger & { /** Where a trigger that is kept elsewhere is changed. */ at: string | null; agent: { name: string; kind: AgentKind; heard: boolean } | null; /** What it is about, in a few words. */ says: string; /** Those words are a name of the code. */ mono?: true; days: ("fix" | "done" | "bad" | null)[]; /** Of those it tells, the one that did not get the last message. */ lost: string | null };
+function saysOnly({ only, when }: Pick<Trigger, "only" | "when">, { alerts }: Names): Pick<TriggerRow, "says" | "mono"> {
   if (only.alert !== undefined) {
     const alert = alerts.get(only.alert);
-    return alert ? subjectOf((JSON.parse(alert.rule) as AlertRule).when).watches : only.alert;
+    if (!alert) return { says: only.alert };
+    const { watches, mono } = subjectOf((JSON.parse(alert.rule) as AlertRule).when);
+    return { says: watches, mono };
   }
-  if (only.error) return only.error;
+  if (only.error) return { says: only.error, mono: true };
   const everything = when.startsWith("alert.") ? "All alerts" : "All services";
-  return [only.service ?? everything, only.over !== undefined && `${only.over} ${only.over === 1 ? "customer" : "customers"}`].filter(Boolean).join(", ");
+  return { says: [only.service ?? everything, only.over !== undefined && `${only.over} ${only.over === 1 ? "customer" : "customers"}`].filter(Boolean).join(", ") };
+}
+
+/** "Requeue 14 parcels.book jobs: they stopped on a limit" in its parts: the kind of job is shown as code. */
+function spoken({ says, items = [] }: { says: string; items?: string[] }) {
+  const [head = says, ...why] = says.split(": ");
+  const kinds = new Set(items.map((item) => item.split(" ")[0]!));
+  const [kind] = kinds;
+  const isJobs = kinds.size === 1 && head.includes(` ${kind} `);
+  return { says: isJobs ? head.replace(` ${kind} `, " ") : head, kind: isJobs ? kind! : null, why: why.join(": ") };
 }
 
 const SESSIONS = 200;
@@ -70,6 +82,7 @@ export function triggersPage(actor: Actor, now = Date.now()) {
   const names = { issues: issuesNamed(), alerts: alertsNamed() };
   const triggers = triggersOf(project);
   const agents = agentsOf(project);
+  const missed = unreached();
   const from = now - DAYS * DAY;
   const looks = readable().query<{ trigger_id: string; happening_id: number; at: number }, [number]>("SELECT trigger_id, happening_id, at FROM trigger_look WHERE held IS NULL AND at > ?").all(from);
   const sessions = readable().query<Session, [number]>("SELECT * FROM agent_session WHERE about_kind != 'test' ORDER BY created_at DESC LIMIT ?").all(SESSIONS);
@@ -84,10 +97,10 @@ export function triggersPage(actor: Actor, now = Date.now()) {
     return all;
   };
   return {
-    waiting: approvalsWaiting(actor, now).filter((one) => one.session && one.place.project === project).map((one) => ({ id: one.id, says: one.change.says, by: one.agent.name, about: one.session && { id: issueOf(one.session.about), title: aboutName({ about_kind: "issue", about: one.session.about }, names) }, after: one.after && (one.session?.pull ? `#${one.session.pull}` : "the fix"), expires: one.expires })),
+    waiting: approvalsWaiting(actor, now).filter((one) => one.session && one.place.project === project).map((one) => ({ id: one.id, ...spoken(one.change), by: one.agent.name, about: one.session && { id: issueOf(one.session.about), title: aboutName({ about_kind: "issue", about: one.session.about }, names) }, after: one.after && (one.session?.pull ? `Fix #${one.session.pull}` : "Its fix"), expires: one.expires })),
     triggers: triggers.map((trigger): TriggerRow => {
       const agent = agentIn(trigger, agents);
-      return { ...trigger, agent: agent ? { name: agent.name, kind: agent.kind, heard: agent.heard_at !== null } : null, says: saysOnly(trigger, names), days: days(trigger), at: trigger.only.alert && trigger.from !== "app" ? `/alerts/${encodeURIComponent(trigger.only.alert)}` : null };
+      return { ...trigger, agent: agent ? { name: agent.name, kind: agent.kind, heard: agent.heard_at !== null } : null, ...saysOnly(trigger, names), days: days(trigger), lost: missed.find(({ channel, alerts }) => trigger.tells?.includes(channel) && (!trigger.only.alert || alerts.includes(trigger.only.alert)))?.channel ?? null, at: trigger.only.alert && trigger.from !== "app" ? `/alerts/${encodeURIComponent(trigger.only.alert)}` : null };
     }),
     sessions: sessions.map((one) => rowOf(one, names, triggers, now)),
     total,

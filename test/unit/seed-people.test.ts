@@ -24,7 +24,7 @@ test("the shop has its people, once however often the demo is filled again, and 
   expect(invited).toHaveLength(1);
   expect(authDb.query("SELECT g.role_id AS role FROM access_grant g JOIN user u ON u.id = g.user_id WHERE u.name = 'Inès Roche'").all()).toEqual([{ role: "owner" }]);
   expect(authDb.query("SELECT DISTINCT environments FROM token WHERE environments IS NOT NULL").all()).toEqual([{ environments: '["PRD"]' }]);
-  expect(db.query("SELECT name FROM channels WHERE id LIKE 'demo-%' ORDER BY name").all()).toEqual([{ name: "#shop-ops" }, { name: "On call" }, { name: "Tom Vidal" }]);
+  expect(db.query("SELECT name FROM channels WHERE id LIKE 'demo-%' ORDER BY name").all()).toEqual([{ name: "#shop-ops" }, { name: "On call" }, { name: "T3 Code" }, { name: "Tom Vidal" }]);
 });
 
 test("a Vigie where someone works is left as it is", async () => {

@@ -8,6 +8,7 @@ import { authDb } from "./state/auth-db.ts";
 import { query } from "./lib/clickhouse.ts";
 import { type Stand, standing } from "./api/standing.ts";
 import { sealChannel } from "./lib/seal.ts";
+import { FIXED, seedAgent } from "./seed-agent.ts";
 import { db } from "./state/db.ts";
 
 /** Who works on the demo shop: people, teams, keys, agents, and what they did for a month. Invented, like the shop. */
@@ -95,7 +96,7 @@ function channels(now: number, vigie: string) {
 }
 
 /** What agents want to do now, and have to wait for. The jobs are real ones of the demo, so the page can open them. */
-type Wish = { tool: string; permission: Right; agent: string; left: number; says: string; items?: string[]; arguments: Record<string, unknown> };
+type Wish = { tool: string; permission: Right; agent: string; left: number; says: string; items?: string[]; arguments: Record<string, unknown>; /** An agent that started by itself asks for a day. */ session?: string };
 async function wishes(now: number): Promise<Wish[]> {
   const why = "Parcelo answers, and worker-1 is free";
   const lately = await query<{ id: string; key: string }>(
@@ -105,8 +106,11 @@ async function wishes(now: number): Promise<Wish[]> {
   // Nobody should be asked to ship a parcel that left.
   const stands = await standing({ env: demo.env, to: now }, lately.map(({ id }) => id)).catch(() => new Map<string, Stand>());
   const jobs = lately.filter(({ id }) => ["held", "failed"].includes(stands.get(id)?.state ?? "")).slice(0, 14);
+  // Those the fix of the agent is about, then the others.
+  const again = (some: typeof jobs, by: Pick<Wish, "agent" | "left" | "session">): Wish[] => (some.length ? [{ tool: "jobs.requeue", permission: "tasks:act", ...by, says: `Requeue ${some.length === 1 ? `parcelo.ship ${some[0]!.key}` : `${some.length} parcelo.ship jobs`}: ${why}`, items: some.map(({ key }) => `parcelo.ship ${key}`), arguments: { ids: some.map(({ id }) => `run:${id}`), why } }] : []);
   return [
-    ...(jobs.length ? [{ tool: "jobs.requeue", permission: "tasks:act" as const, agent: "Claude Code", left: 8.9, says: `Requeue ${jobs.length === 1 ? `parcelo.ship ${jobs[0]!.key}` : `${jobs.length} parcelo.ship jobs`}: ${why}`, items: jobs.map(({ key }) => `parcelo.ship ${key}`), arguments: { ids: jobs.map(({ id }) => `run:${id}`), why } }] : []),
+    ...again(jobs.slice(0, 2), { agent: "Claude Code", left: 21 * 60, session: FIXED }),
+    ...again(jobs.slice(2), { agent: "Claude Code", left: 8.9 }),
     { tool: "issues.update", permission: "issues:write", agent: "Claude Code", left: 6.2, says: 'Resolve the issue "Coupon used twice"', arguments: { id: "issue:5d1f0c9ab2", status: "resolved" } },
     { tool: "issues.mute", permission: "issues:write", agent: "nightly-triage", left: 1.4, says: 'Mute the issues named "Search took more than 5 s": Known, the index is rebuilt on Sunday', arguments: { id: "issue:c81e44d07b", why: "Known, the index is rebuilt on Sunday" } },
   ];
@@ -173,6 +177,7 @@ export async function seedPeople({ environment = "DEV", now = Date.now(), vigie 
   })();
   db.transaction(() => seedDeeds(person, now))();
   channels(now, vigie);
+  db.transaction(() => seedAgent({ environment, now, vigie, actsFor: person.get("Inès Roche")! }))();
   await askAgain(now);
 }
 
@@ -230,10 +235,10 @@ function seedDeeds(person: Map<string, string>, now: number) {
 /** A question of an agent lives ten minutes. The live demo asks again, so there is always one to answer. */
 export async function askAgain(now = Date.now()) {
   db.query("DELETE FROM approval WHERE id LIKE 'demo-%' AND (status != 'waiting' OR expires_at < ?)").run(now);
-  for (const { tool, permission, agent, left, says, items, arguments: args } of await wishes(now)) {
+  for (const { tool, permission, agent, left, says, items, arguments: args, session } of await wishes(now)) {
     const id = idOf("approval", says);
     const user = authDb.query<{ user: string }, [string]>("SELECT user_id AS user FROM agent_grant WHERE id = ?").get(idOf("agent", agent))?.user;
-    if (user) db.query("INSERT OR IGNORE INTO approval (id, agent_grant_id, user_id, tool, arguments, digest, permission, project_id, environment, summary, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, idOf("agent", agent), user, tool, JSON.stringify(args), id, permission, DEFAULT_PROJECT, demo.env, JSON.stringify({ says, ...(items && { items }) }), Math.round(now - (10 - left) * MINUTE), Math.round(now + left * MINUTE));
+    if (user) db.query("INSERT OR IGNORE INTO approval (id, agent_grant_id, user_id, tool, arguments, digest, permission, project_id, environment, summary, created_at, expires_at, session_id, after_issue) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT about FROM agent_session WHERE id = ?))").run(id, idOf("agent", agent), user, tool, JSON.stringify(args), id, permission, DEFAULT_PROJECT, demo.env, JSON.stringify({ says, ...(items && { items }) }), Math.round(now - ((session ? 24 * 60 : 10) - left) * MINUTE), Math.round(now + left * MINUTE), session ?? null, session ?? null);
   }
 }
 

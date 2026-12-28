@@ -4,11 +4,11 @@ import { checkout, parcels, payments, receipting, receipts } from "./shop.ts";
 // ── What must not happen ─────────────────────────────────────────────────────────────────────────────────────────────
 
 vigie.alert("without-receipt", { label: "Paid without a receipt", on: receipting, where: { state: "stuck" }, above: 10, over: "1h" });
-vigie.alert("receipts-refused", { label: "Receipts are refused", on: receipts, share: { outcome: "failed" }, above: "25%", over: "15m", atLeast: 20 });
+vigie.alert("receipts-refused", { label: "Receipts are refused", on: receipts, share: { outcome: "failed" }, above: "25%", over: "15m", atLeast: 20, notify: "#shop-ops" });
 /** One alert for all customers. It lists those who are past the limit. */
 vigie.alert("customers-without-mail", { label: "Mail does not arrive", on: receipts, share: { outcome: "failed" }, by: "workspace.accountId", above: "50%", over: "1h", atLeast: 5 });
-vigie.alert("checkout-fails", { label: "Checkout fails", on: checkout, share: { status: { above: 499 } }, above: "5%", over: "10m", atLeast: 2 });
-vigie.alert("payments-fail", { label: "Payments fail", on: payments, share: { outcome: "failed" }, above: "5%", over: "15m", atLeast: 3 });
+vigie.alert("checkout-fails", { label: "Checkout fails", on: checkout, share: { status: { above: 499 } }, above: "5%", over: "10m", atLeast: 2, notify: ["#shop-ops", "On call"] });
+vigie.alert("payments-fail", { label: "Payments fail", on: payments, share: { outcome: "failed" }, above: "5%", over: "15m", atLeast: 3, notify: "On call" });
 vigie.alert("no-payments", { label: "No order is paid", on: payments, below: 1, over: "30m" });
 
 // ── Addresses, asked every minute ────────────────────────────────────────────────────────────────────────────────────
