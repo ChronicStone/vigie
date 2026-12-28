@@ -64,6 +64,8 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
   const parts: Part[] = isKnown || !stood ? said.map((part) => ({ ...part, toCome: 0 })) : standing(stood);
   // What the project put here is nearer to the page than the place that would hold it.
   const own = parts.flatMap(({ items }) => items).find((item) => "link" in item && (path === item.link.to || path.startsWith(`${item.link.to}/`)));
+  // The page of an entity is in its own row or under Flows, and only the definitions say which: until they are here no row is lit for another.
+  const isOpen = known || !path.startsWith("/entities/");
   // The definitions may move every group, and a menu never moves under the pointer: until they are here it stands as it did the last time, and the first time of all it is not drawn.
   const rows = useRows(path, isKnown);
   useUnfolds(rows, at?.place.to);
@@ -76,7 +78,7 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
             if ("link" in item) return <Row key={item.link.to} {...item.link} isHere={item === own} onLeave={onLeave} />;
             const { place } = item;
             const n = place.count ? (shell?.badges[place.count.of] ?? 0) : 0;
-            return <Row key={place.label} label={place.label} to={place.to} kind={place.kind} views={place.views} isHere={place === at?.place && !own} view={at?.view} count={n > 0 && <b className={css.count} data-wrong={place.count?.wrong}>{say.count(n)}<Hidden>{` ${place.count!.says}`}</Hidden></b>} onLeave={onLeave} />;
+            return <Row key={place.label} label={place.label} to={place.to} kind={place.kind} views={place.views} isHere={isOpen && place === at?.place && !own} view={at?.view} count={n > 0 && <b className={css.count} data-wrong={place.count?.wrong}>{say.count(n)}<Hidden>{` ${place.count!.says}`}</Hidden></b>} onLeave={onLeave} />;
           })}
         </Group>
       ))}
