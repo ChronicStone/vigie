@@ -210,7 +210,6 @@
   "flows/road.tsx": 1,
   "jobs/causes.tsx": 1,
   "jobs/heartbeat.tsx": 1,
-  "jobs/queue.tsx": 1,
   "routes/_app.flows.index.tsx": 1,
   "routes/_app.settings.agents.tsx": 1,
   "routes/_app.settings.github.tsx": 2,

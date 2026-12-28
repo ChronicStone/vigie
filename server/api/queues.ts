@@ -59,6 +59,8 @@ export type Queue = {
   /** Half of its runs take less, in ms. */
   usual: number;
   lastRun: number;
+  /** When one last went through, in this period. 0 when none did. */
+  lastFinished: number;
   late: boolean;
   blocker: Blocker | null;
   /** Runs are due, nobody takes them, and nobody is in the way: since the last run. */
@@ -130,6 +132,7 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
       gaveUp: sum(done.map((row) => row.gaveUp)),
       usual: total?.usual ?? 0,
       lastRun: total?.last ?? 0,
+      lastFinished: total?.lastFinished ?? 0,
       late: oldest >= lateAfter(),
       blocker: blockers.get(id) ?? null,
       stopped: still.get(id) ?? null,

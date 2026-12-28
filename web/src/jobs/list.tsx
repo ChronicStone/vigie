@@ -2,10 +2,10 @@ import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "
 import type { Cause, RunLine, runTotals, RunState } from "@server/api/runs.ts";
 import { runListFn } from "@web/fns/jobs.ts";
 import { useScoped } from "@web/lib/api.ts";
-import { useOpen } from "@web/lib/go.tsx";
+import { Go, useGo, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { Bar, Block, Button, Chip, type Columns, columnsOf, Empty, Field, type Figure, Figures, type FigureToCome, Ident, Meter, Name, nameWidth, Segmented, Split, Squares, Table, Unmatched, usePicks, usePlan } from "../kit/index.ts";
+import { type Asked, Bar, Block, Button, ButtonLink, Chip, type Columns, columnsOf, Empty, Field, type Figure, Figures, type FigureToCome, Ident, Meter, Name, nameWidth, Segmented, Split, Squares, Table, Tabs, Unmatched, usePicks, usePlan } from "../kit/index.ts";
 import { useSlim } from "../kit/media.ts";
 import { useWithinOf } from "@web/lib/known.ts";
 import { written } from "@web/lib/write.ts";
@@ -23,12 +23,12 @@ type Totals = Awaited<ReturnType<typeof runTotals>>;
 const LABELS = [["waiting", "Waiting"], ["running", "Running"], ["failed", "Failed for good"], ["done", "Finished"]] as const;
 const TO_COME = LABELS.map(([id, label]): FigureToCome => ({ id, label, trend: true }));
 /** The four lists of runs, by how many are in each. Without totals the same four wait. */
-export function RunFigures({ label, totals, slots, value, onChange }: { label: string; totals?: Totals; slots?: number; value: RunState; onChange: (state: RunState) => void }) {
+function RunFigures({ label, totals, value, onChange }: { label: string; totals?: Totals; value: RunState; onChange: (state: RunState) => void }) {
   if (!totals) return <Figures waiting label={label} figures={TO_COME} value={value} />;
   const { waiting, running, gaveUp, finished, oldest, late, held, behind, trend } = totals;
   const facts: Record<RunState, Omit<Figure, "id" | "label">> = {
     waiting: { value: say.count(waiting, "short"), note: oldest ? `oldest ${say.since(0, oldest)}` : behind.runs ? `${say.count(behind.runs)} switched off` : undefined, tone: late ? "bad" : undefined, trend: trend.waiting },
-    running: { value: say.count(running, "short"), note: held ? `${say.count(held)} blocked` : slots ? `of ${say.times(slots, "slot")}` : undefined, trend: trend.running },
+    running: { value: say.count(running, "short"), note: held ? `${say.count(held)} blocked` : undefined, trend: trend.running },
     failed: { value: say.count(gaveUp), tone: gaveUp ? "bad" : undefined, trend: trend.gaveUp },
     done: { value: say.count(finished), trend: trend.finished },
   };
@@ -93,11 +93,52 @@ function columnsFor(state: RunState, { name, of, today, said, customer, tries, n
   return [...who, TOOK(within), ...(worker && !own.length ? [WORKER] : []), ENDED(today)];
 }
 
+type Asking = { state: RunState; /** Only the runs of this queue. */ kind?: string; q?: string; cause?: string; by: string };
+/** The runs in one state, and the columns they have something to say in. */
+function useRuns({ state, kind, q = "", cause, by }: Asking, of: number) {
+  const grouped = by === "grouped";
+  const asked = useScoped(runListFn, { state, ...(kind && { kind }), ...(q && { q }), ...(by === "slowest" && { order: "slowest" as const }), ...(!grouped && cause && { cause }) });
+  const rows = asked.data?.rows;
+  const told = usePlan(`runs ${state} ${kind ?? ""}`, rows?.length ? toldBy(rows, of, kind) : undefined, TOLD);
+  const within = useWithinOf();
+  const [now, columns] = [useScope().params.to, JSON.stringify(told)];
+  const shown = useMemo(() => columnsFor(state, JSON.parse(columns) as Told, { now, queue: !kind, byNext: by === "next", within }), [state, columns, now, kind, by, within]);
+  const isBad = state === "running" ? (one: RunLine) => one.held || (within(one.kind) > 0 && now - one.at > within(one.kind)) : undefined;
+  return { asked, rows, causes: asked.data?.causes, all: asked.data?.all ?? 0, columns: shown, isBad };
+}
+const Without = ({ state }: { state: RunState }) => <Empty kind="run">{NONE[state]}</Empty>;
+
+/** The runs of one queue, under it: a tab for each state, and each run opens its page. All of them, to search, sort or act on, are a page away. */
+export function RunsOfQueue({ kind, asked, state: chosen, onState }: { kind?: string; asked: Asked<Totals>; state?: RunState; onState: (state: RunState) => void }) {
+  const totals = asked.data;
+  const plan = usePlan(`runs of ${kind ?? ""}`, totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
+  const state = chosen ?? plan.state;
+  const counts = totals && { waiting: totals.waiting, running: totals.running, failed: totals.gaveUp, done: totals.finished };
+  const all = (search?: RunSearch) => ({ to: "/jobs/runs", search: { kind, s: state, ...search } });
+  return (
+    <Block
+      list
+      title="Runs"
+      tabs={<Tabs label="Runs" waiting={!totals} tabs={LABELS.map(([value, label]) => ({ value, label, count: counts?.[value] }))} value={state} onChange={onState} />}
+      actions={kind && <ButtonLink render={<Go {...all()} />}>{counts ? `All ${say.count(counts[state], "short")}` : "All"}</ButtonLink>}
+    >
+      {kind ? <Few key={`${kind} ${state}`} kind={kind} state={state} of={plan.of} onCause={all} /> : <Table label="Runs" columns={columnsFor(state, TOLD, { now: 0, queue: false, byNext: false, within: () => 0 })} rows={undefined} rowId={keyOf} empty="" />}
+    </Block>
+  );
+}
+
+function Few({ kind, state, of, onCause }: { kind: string; state: RunState; of: number; onCause: (search: RunSearch) => { to: string; search: object } }) {
+  const [open, go] = [useOpen(), useGo()];
+  const { asked, rows, causes, columns, isBad } = useRuns({ state, kind, by: ORDERS[state][0].value }, of);
+  if (state !== "failed") return <Table label="Runs" of={asked} columns={columns} rows={rows} rowId={keyOf} onOpen={(key) => open(runOf(key))} isBad={isBad} empty={<Without state={state} />} />;
+  return <Causes asked={asked} causes={causes} whole={false} onOpen={(cause) => { const { to, search } = onCause({ cause }); go(to, { ...search }); }} empty={<Without state={state} />} />;
+}
+
 type Address = { at: RunSearch; step: (patch: RunSearch) => void; set: (patch: RunSearch) => void };
-type Props = Address & { /** undefined while they are counted. */ totals?: Totals; /** Only the runs of this queue. */ kind?: string; slots?: number; /** To choose one. Left out on the page of a queue. */ which?: ReactNode; /** The rail while no run is chosen, null for none. Left out, it is the first run. */ around?: ReactNode; /** Where there is no rail it comes over the page, when it is asked for. */ isAround?: boolean; onAround?: (open: boolean) => void };
+type Props = Address & { /** undefined while they are counted. */ totals?: Totals; /** Only the runs of this queue. */ kind?: string; /** To choose one. */ which: ReactNode };
 
 /** Every run of the period, or of a queue: how many are in each state, those of one, and the one that is read beside them. */
-export function Runs({ at, step, set, totals, kind, slots, which, around, isAround = false, onAround }: Props) {
+export function Runs({ at, step, set, totals, kind, which }: Props) {
   const plan = usePlan(`runs of ${kind ?? "every queue"}`, totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
   const state = at.s ?? plan.state;
   const [open, setOpen] = useState(false);
@@ -106,54 +147,44 @@ export function Runs({ at, step, set, totals, kind, slots, which, around, isArou
   const slim = useSlim();
   const isCause = by === "grouped";
   const chosen = isCause ? at.cause : at.at;
-  const [alone, showsAround] = [around === undefined, around !== undefined && !chosen];
-  const back = !alone ? () => { set({ at: undefined, cause: undefined }); setOpen(false); } : undefined;
-  // Nobody chose: what is around the queue, or the first of the list once it is known. null: there is none.
+  // Nobody chose: the first of the list, once it is known. null: there is none.
   const read = chosen ?? first?.id ?? undefined;
-  const rail = showsAround ? around
-    : first !== undefined && !(isCause ? first.cause : (chosen ?? first.id)) ? null
-    : isCause ? <CauseRail key={first?.cause?.id} cause={first?.cause} kind={kind} q={at.q} onAll={() => step({ by: "newest", cause: first?.cause?.id })} onClose={back} />
-    : <RunRail key={read} {...(read ? runOf(read) : undefined)} onClose={back} />;
+  const rail = first !== undefined && !(isCause ? first.cause : (chosen ?? first.id)) ? null
+    : isCause ? <CauseRail key={first?.cause?.id} cause={first?.cause} kind={kind} q={at.q} onAll={() => step({ by: "newest", cause: first?.cause?.id })} />
+    : <RunRail key={read} {...(read ? runOf(read) : undefined)} />;
   return (
     <>
-      <RunFigures label={kind ?? "Runs"} totals={totals} slots={slots} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />
-      <Split label={showsAround ? "Around this queue" : isCause ? "This error" : "This run"} open={showsAround ? isAround : open && chosen !== undefined} onClose={() => (showsAround ? onAround?.(false) : setOpen(false))} rail={rail}>
-        <RunsList key={state} state={state} at={at} step={step} of={plan.of} silent={totals && isSilent(totals)} kind={kind} which={which} selected={slim ? undefined : (at.at ?? (alone ? (first?.id ?? undefined) : undefined))} chooses={alone} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
+      <RunFigures label={kind ?? "Runs"} totals={totals} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />
+      <Split label={isCause ? "This error" : "This run"} open={open && chosen !== undefined} onClose={() => setOpen(false)} rail={rail}>
+        <RunsList key={state} state={state} at={at} step={step} of={plan.of} silent={totals && isSilent(totals)} kind={kind} which={which} selected={slim ? undefined : (at.at ?? first?.id ?? undefined)} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
       </Split>
     </>
   );
 }
 const byOf = (state: RunState, { by }: RunSearch) => ORDERS[state].find(({ value }) => value === by)?.value ?? ORDERS[state][0].value;
 
-type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; kind?: string; which?: ReactNode; onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; /** Without a choice, the first one is read. */ chooses: boolean; onSelect: (id: string) => void };
+type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
 /** The runs in one state, found, ordered, and grouped by what went wrong when they gave up. */
-function RunsList({ state, at: search, step, of, silent, kind, which: chooser, onFirst, selected, chooses, onSelect }: ListProps) {
+function RunsList({ state, at: search, step, of, silent, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
   const [open, slim] = [useOpen(), useSlim()];
-  const { params } = useScope();
   const { q = "", cause } = search;
   const by = byOf(state, search);
   const [text, setText] = useTyped(q, "at");
   const wanted = useDeferredValue(text.trim());
   const grouped = by === "grouped";
-  const asked = useScoped(runListFn, { state, ...(kind && { kind }), ...(wanted && { q: wanted }), ...(by === "slowest" && { order: "slowest" as const }), ...(!grouped && cause && { cause }) });
-  const { data } = asked;
-  const rows = data?.rows;
-  const here = grouped ? (data?.causes.find(({ id }) => id === cause) ?? (chooses ? data?.causes[0] : undefined)) : undefined;
-  const first = grouped ? (data && null) : data && (rows?.[0] ? keyOf(rows[0]) : null);
+  const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by }, of);
+  const here = grouped ? (causes?.find(({ id }) => id === cause) ?? causes?.[0]) : undefined;
+  const first = grouped ? (causes && null) : rows && (rows[0] ? keyOf(rows[0]) : null);
   useEffect(() => onFirst(first === undefined ? undefined : { id: first, cause: here }), [first, here, onFirst]);
-  const told = usePlan(`runs ${state} ${kind ?? ""}`, rows?.length ? toldBy(rows, of, kind) : undefined, TOLD);
-  const within = useWithinOf();
-  const [now, columns] = [params.to, JSON.stringify(told)];
-  const shown = useMemo(() => columnsFor(state, JSON.parse(columns) as Told, { now, queue: !kind, byNext: by === "next", within }), [state, columns, now, kind, by, within]);
   const acts = useCanAct();
   const asks = acts && !grouped ? ASKS[state] : null;
   const picks = usePicks({ rows, rowId: keyOf, able: asks?.able ?? null, named: nameOfRun });
   const { clear } = picks;
   // Another list: what was picked in the last one is not in it.
   useEffect(clear, [clear, wanted, kind, by]);
-  const [count, all] = [picks.whole ? (data?.all ?? 0) : picks.picked.size, data?.all ?? 0];
+  const count = picks.whole ? all : picks.picked.size;
   const which = picks.whole ? { filter: { state: state as "waiting", ...(kind && { kind }), ...(wanted && { q: wanted }), ...(cause && { cause }) } } : { ids: [...picks.picked] };
-  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Empty kind="run">{NONE[state]}</Empty>;
+  const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" kind="run" /> : <Without state={state} />;
   return (
     <Block list title="Runs">
       {asks && picks.picked.size > 0 ? (
@@ -168,19 +199,19 @@ function RunsList({ state, at: search, step, of, silent, kind, which: chooser, o
           {!grouped && cause && <Chip onRemove={() => step({ cause: undefined, at: undefined })}>{codeOf(cause)}</Chip>}
         </Bar>
       )}
-      {grouped ? <Causes asked={asked} causes={data?.causes} whole={!kind} selected={slim ? undefined : here?.id} onSelect={onSelect} onOpen={(id) => { const issue = data?.causes.find((one) => one.id === id)?.issue; if (issue) open({ is: "issue", id: issue }); }} empty={empty} /> : (
+      {grouped ? <Causes asked={asked} causes={causes} whole={!kind} selected={slim ? undefined : here?.id} onSelect={onSelect} onOpen={(id) => { const issue = causes?.find((one) => one.id === id)?.issue; if (issue) open({ is: "issue", id: issue }); }} empty={empty} /> : (
         <Table
           key={`${state} ${by}`}
           label="Runs"
           of={asked}
-          columns={shown}
+          columns={columns}
           rows={rows}
           rowId={keyOf}
           picks={picks}
           selected={selected}
           onSelect={onSelect}
           onOpen={(key) => open(runOf(key))}
-          isBad={state === "running" ? (one) => one.held || (within(one.kind) > 0 && now - one.at > within(one.kind)) : undefined}
+          isBad={isBad}
           defaultSort={by === "next" ? { column: "next", desc: false } : state === "running" && by === "newest" ? { column: "ran", desc: false } : undefined}
           empty={empty}
         />
