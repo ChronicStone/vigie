@@ -20,6 +20,7 @@ export function State({ tone = "quiet", children }: { /** "open": it has not com
 }
 
 /** Who has it, in two letters. Beside the name, or alone when the name is one tap away. */
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, kind }: { name: string; /** It is no person: an agent, a key. */ kind?: Kind }) {
+  if (kind) return <i className={css.avatar} data-kind="" title={name} aria-hidden="true"><PixelIcon kind={kind} size={12.6} plain /></i>;
   return <i className={css.avatar} title={name} aria-hidden="true">{name.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase()}</i>;
 }

@@ -27,3 +27,5 @@ h2 ~ .tag:has(time) > span { overflow: hidden; text-overflow: ellipsis; }
 .state[data-tone="open"]::before { background: none; box-shadow: inset 0 0 0 1px var(--k-muted); }
 
 .avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }
+.avatar[data-kind] { background: var(--k-blue-tag); }
+.avatar[data-kind] > svg { color: var(--k-blue); }
