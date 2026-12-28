@@ -9,7 +9,7 @@ import { envLabel, useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Amount, Block, CopyLine, columnsOf, Empty, Hole, Ident, Named, Sides, Split, Table, Tag, Unmatched, usePlan, type Columns } from "../kit/index.ts";
 import { shortRelease } from "../../../server/lib/short-release.ts";
-import { useSlim, useWide } from "../kit/media.ts";
+import { useNarrow, useSlim, useWide } from "../kit/media.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 import { AddMarker, MARKER } from "./marker.tsx";
@@ -24,12 +24,12 @@ export type ReleaseSearch = { q?: string; at?: string };
 type Row = { id: string; at: number; /** The first of its day says which day. */ day: string; by: string; name: string; release?: ReleaseRow; marker?: Marker & { id: string } };
 
 const row = columnsOf<Row>();
-/** `most`: how long the bars are, against the slowest of the list. In a narrow list they leave their room to the figure. */
-const columnsFor = (most: number, isWide: boolean): Columns<Row> => [
-  row.accessor("at", { header: "Out", enableSorting: false, cell: ({ row: { original: { day, at } } }) => `${day} ${clock(at)}`.trim(), meta: { width: "125px", align: "end", quiet: true, waits: "word" } }),
-  row.accessor("name", { header: "Release", enableSorting: false, cell: ({ row: { original } }) => <Called of={original} />, meta: { width: "minmax(151px, 1fr)", waits: "name" } }),
+/** `most`: how long the bars are, against the slowest of the list. In a narrow list they leave their room to the figure. On a phone of 360 px the others are as wide as what they say. */
+const columnsFor = (most: number, isWide: boolean, isPhone: boolean): Columns<Row> => [
+  row.accessor("at", { header: "Out", enableSorting: false, cell: ({ row: { original: { day, at } } }) => `${day} ${clock(at)}`.trim(), meta: { width: isPhone ? "116px" : "125px", align: "end", quiet: true, waits: "word" } }),
+  row.accessor("name", { header: "Release", enableSorting: false, cell: ({ row: { original } }) => <Called of={original} />, meta: { width: isPhone ? "minmax(0, 1fr)" : "minmax(151px, 1fr)", waits: "name" } }),
   ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(72px, 0.6fr)", waits: "bar", spare: true } })]),
-  row.accessor((one) => one.release?.p95.after ?? 0, { id: "p95", header: "p95", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "84px", align: "end" } }),
+  row.accessor((one) => one.release?.p95.after ?? 0, { id: "p95", header: "p95", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: isPhone ? "76px" : "84px", align: "end" } }),
 ];
 /** What it broke while it still runs, or that it is the one that runs. */
 function Called({ of: { id, name, release, marker } }: { of: Row }) {
@@ -46,6 +46,7 @@ export function ReleasesConsole({ version, at: { q = "", at }, set }: { version?
   const go = useGo();
   const slim = useSlim();
   const isWide = useWide();
+  const isPhone = useNarrow();
   const asked = useFn(releaseListFn, { env, services: params.services });
   const { data } = asked;
   const all = useMemo(() => data && [
@@ -56,7 +57,7 @@ export function ReleasesConsole({ version, at: { q = "", at }, set }: { version?
   const wanted = q.trim().toLowerCase();
   const rows = useMemo(() => all?.filter(({ id, name, by }) => `${id} ${name} ${by}`.toLowerCase().includes(wanted)).map((one, i, shown): Row => ({ ...one, day: i > 0 && day(shown[i - 1]!.at) === day(one.at) ? "" : day(one.at) })), [all, wanted]);
   const most = Math.max(1, ...(data?.releases ?? []).flatMap(({ p95 }) => [p95.before, p95.after]));
-  const columns = useMemo(() => columnsFor(most, isWide), [most, isWide]);
+  const columns = useMemo(() => columnsFor(most, isWide, isPhone), [most, isWide, isPhone]);
   const marker = version === undefined ? all?.find(({ id }) => id === at)?.marker : undefined;
   const read = version ?? marker?.id ?? (slim ? undefined : data?.releases[0]?.version);
   const list = (

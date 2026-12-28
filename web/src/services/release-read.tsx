@@ -1,12 +1,13 @@
 import type { ReleasePage } from "@server/api/releases.ts";
 import type { ReactNode } from "react";
 import { releasePageFn } from "@web/fns/releases.ts";
-import { useFn } from "@web/lib/api.ts";
+import { errorStatus, useFn } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import { ago, clock, count, length, rate, share, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Address, deedsOf, filterOf, type Subject, toOf } from "@web/lib/subject.ts";
-import { Amount, Answer, Block, ButtonLink, Chart, ChartGroup, columnsOf, DeedMenu, Figures, Hole, Ident, MenuItem, Name, Named, ObjectHeader, Pairs, Sheet, Sides, Table, Tag, TwoLines, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, Chart, ChartGroup, columnsOf, DeedMenu, Empty, Figures, Hole, Ident, MenuItem, Name, Named, ObjectHeader, Pairs, Sheet, Sides, Table, Tag, TwoLines, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { useSlim } from "../kit/media.ts";
 import { PageName } from "../shell/bar.tsx";
 import { toCome } from "./plan.ts";
 import { providerOf } from "./provider.tsx";
@@ -21,6 +22,7 @@ const HOUR = 3_600_000;
 /** One release: the hour since it went out against the hour before, what it made worse, the issues that came with it and who made it. Under them the proof of each thing it broke. */
 export function ReleaseRead({ version, isChosen }: { /** Left out while the list is on its way. */ version: string | undefined; /** Somebody asked for it: its name is in the bar. */ isChosen: boolean }) {
   const { env } = useScope();
+  const slim = useSlim();
   const asked = useFn(releasePageFn, { env, version: version ?? "" }, { enabled: version !== undefined });
   const plan = usePlan("release", asked.data && planOf(asked.data), FIRST);
   const file = (page?: ReleasePage) => {
@@ -45,6 +47,8 @@ export function ReleaseRead({ version, isChosen }: { /** Left out while the list
       </>
     );
   };
+  // On a phone the list is not beside it.
+  if (slim && asked.error && errorStatus(asked.error) === 404) return <Empty action={<ButtonLink render={<Go to="/services/releases" />}>All releases</ButtonLink>}>This release does not exist here</Empty>;
   return <Answer of={asked} waiting={file()}>{(page) => <>{isChosen && <PageName>{page.version}</PageName>}{file(page)}</>}</Answer>;
 }
 
