@@ -41,7 +41,7 @@ function IncidentsPage() {
   const asked = useFn(incidentListFn, undefined, { refetchInterval: CHECKED });
   // Those that held come after all the others: the list does not wait for them.
   const alerts = useFn(alertListFn, undefined, { refetchInterval: CHECKED }).data;
-  const all = useMemo(() => { const fired = asked.data && firedOf(asked.data, Date.now()); return fired && [...fired, ...heldOf(alerts ?? [], fired)]; }, [asked.data, alerts]);
+  const all = useMemo(() => { const fired = asked.data && firedOf(asked.data, asked.dataUpdatedAt); return fired && [...fired, ...heldOf(alerts ?? [], fired)]; }, [asked.data, asked.dataUpdatedAt, alerts]);
   const rows = useMemo(() => all?.filter((one) => (view === "nobody" ? isAlone : VIEWS[view][1])(one) && words(one).includes(wanted)), [all, wanted, view]);
   // One is read whatever the list is narrowed to.
   const isRead = ({ all }: Fired) => all.length > 0;
