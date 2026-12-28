@@ -104,8 +104,8 @@ export function StepBlock({ stuck, calm, ...of }: Of & { /** On another page tha
 }
 
 /** One that is stuck, on the page of whom it belongs to: the step it is at, who is in the way, and the button. Without `at` it waits. */
-export function StuckBlock({ at, nth }: { at?: { flow: string; key: string; name: string; to: string }; /** Only the first one has the white button. */ nth: number }) {
-  const { data } = useScoped(thingFileFn, { of: { process: at?.flow ?? "", key: at?.key ?? "" } }, { enabled: at !== undefined });
+export function StuckBlock({ at, nth }: { at?: { flow: string; key: string; name: string; to: string; /** When it was seen to be stuck: the period of the page may be another. */ in: { from: number; to: number } }; /** Only the first one has the white button. */ nth: number }) {
+  const { data } = useScoped(thingFileFn, { of: { process: at?.flow ?? "", key: at?.key ?? "" }, ...at?.in }, { enabled: at !== undefined });
   const road = data?.road ?? undefined;
   const worth = data?.thing?.facts.find(({ kind, hidden }) => kind === "money" && !hidden);
   return <StepBlock flow={`a customer, ${nth}`} kind="stuck" road={road} step={road && (road.steps.find(isWrongAt) ?? road.steps[road.at])} stuck={at && { name: at.name, link: <Go to={at.to} />, meta: worth && written(worth.value, worth) }} calm={nth > 0} />;

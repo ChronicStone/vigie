@@ -56,7 +56,7 @@ function Customer({ of, id, one, known: file }: { of: Of; id: string; /** What t
   const only = at.only === "trouble";
   const wrong = plan.stuck.map((kind, i) => {
     const their = stuck[i];
-    return kind === "road" ? <StuckBlock key={their?.id ?? i} nth={i} at={their?.road && { flow: their.road.process, key: their.road.key, name: their.name, to: their.to }} /> : <RunRail key={their?.id ?? i} nth={i} id={their?.run} />;
+    return kind === "road" ? <StuckBlock key={their?.id ?? i} nth={i} at={their?.road && { flow: their.road.process, key: their.road.key, name: their.name, to: their.to, in: { from: file!.start, to: file!.now } }} /> : <RunRail key={their?.id ?? i} nth={i} id={their?.run} />;
   });
   const isStuck = wrong.length > 0;
   return (
