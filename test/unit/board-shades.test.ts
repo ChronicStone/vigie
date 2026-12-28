@@ -27,3 +27,9 @@ test("a share is drawn against the whole, and what passes the whole is not cut a
   const top = (highest: number, unit = "%") => wholeOf({ kind: "number", unit }, highest);
   expect([top(99.5), top(100), top(8), top(1500), top(99.5, "ms")]).toEqual([100, 100, undefined, undefined, undefined]);
 });
+
+test("a line comes back in the shade it had last time, also when the ranks changed since", () => {
+  const last = [{ label: "gpt", tone: 1 }, { label: "claude", tone: 2 }] as const;
+  expect(shadesOf(["claude", "gpt", "bge"], new Map(), undefined, last)).toEqual([2, 1, 3]);
+  expect(shadesOf(["gpt", "claude"], new Map(), 1, last)).toEqual([3, 2]);
+});

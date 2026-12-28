@@ -401,8 +401,9 @@ function Bars({ series, buckets, layout, shown, parts, range: [first, last] }: S
   const { base, x, y } = layout;
   const wide = x(buckets.size) - x(0);
   const drawn = series.map(() => ["", ""]);
-  const stood = [...series.keys()].filter((i) => !series[i]!.level);
-  const order = parts ? stood : stood.slice(1).concat(0);
+  // Where the parts are all of it, what a sum of theirs leaves is a rounding, and no bar.
+  const stood = [...series.keys()].filter((i) => !series[i]!.level && !series[i]!.sum);
+  const order = parts || series[0]!.sum ? stood : stood.slice(1).concat(0);
   for (let index = first; index <= last; index++) {
     const whole = parts ? Infinity : buckets.values[0]![index];
     if (whole == null) continue;

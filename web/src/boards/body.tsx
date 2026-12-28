@@ -3,10 +3,10 @@ import type { Drawing, Drawn, Line, Meaning } from "@server/boards/draw.ts";
 import type { Tile } from "../../../server/boards/board.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { SqlRows } from "../shell/sql-rows.tsx";
-import { AGAINST, AtRest, Chart, Empty, Heat, keepTime, lastTime } from "../kit/index.ts";
+import { AGAINST, AtRest, Chart, type ChartSeries, Empty, Heat, keepTime, lastTime } from "../kit/index.ts";
 import { useChartGroup } from "../kit/chart/group.tsx";
 import { saidOf } from "../question/drawn.tsx";
-import { NOTHING, tickerOf, TONES, wholeOf, writerOf } from "../question/figures.ts";
+import { NOTHING, tickerOf, wholeOf, writerOf } from "../question/figures.ts";
 import { tonesOf, useShades } from "../question/inks.tsx";
 import css from "./board.module.css";
 import { Ranked } from "./ranked.tsx";
@@ -44,21 +44,21 @@ export function Body({ tile, drawn: { drawing, means: all, by }, w, quiet = fals
 
 /** Its wait: the same drawing without what it says. The lines it had the last time are known by its id. With nothing in the period it stays so, at rest. */
 export function BodyToCome({ tile, w, quiet }: Room & { tile: Tile }) {
-  const last = lastTime<string[]>(linesOf(tile));
-  const lines = last?.length ? last : [""];
+  const last = lastTime<LineToCome[]>(linesOf(tile));
+  const lines = last?.length ? last : [{ label: "", tone: 1 as const }];
   if (tile.as === "top" || tile.as === "table") return <Ranked tile={tile} w={w} />;
   if (tile.as === "spread") return <Heat waiting title={tile.title} quiet={quiet} />;
-  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((label, i) => ({ id: String(i), label, tone: TONES[i % TONES.length]! }))} /></div>;
+  return <div className={css.fill}><Chart waiting title={tile.title} quiet={quiet} height={60} kind={tile.as === "lines" || tile.as === "number" ? "line" : lines.length > 1 ? "bars" : "count"} series={lines.map((line, i) => ({ ...line, id: String(i) }))} /></div>;
 }
-const linesOf = ({ id }: Tile) => `chart names ${id}`;
+/** A line keeps the colour it was drawn in, from its wait to its answer. */
+type LineToCome = Pick<ChartSeries, "label" | "tone" | "sum">;
+const linesOf = ({ id }: Tile) => `chart lines ${id}`;
 
 function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, before }, means, quiet }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning; quiet: boolean }) {
   const { lines, step } = useMemo(() => (!adds && told.length > 1 ? joined(told, each) : { lines: told, step: each }), [adds, told, each]);
   const { to } = useChartGroup().clock.frame;
   const [begin, end] = to;
   const shades = useShades();
-  const names = JSON.stringify(lines.map(({ label }) => label));
-  useEffect(() => keepTime(linesOf(tile), JSON.parse(names)), [tile, names]);
   const series = useMemo(() => {
     // A step that is not whole, at either end, would look like a fall.
     const cut = adds && !whole && lines.length > 1 && tile.as !== "bars" && tile.as !== "area";
@@ -66,13 +66,15 @@ function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, b
     const [all, ...parts] = lines;
     const covered = whole && all!.values.every((value, i) => Math.abs((value ?? 0) - parts.reduce((sum, { values }) => sum + (values[i] ?? 0), 0)) < 1e-6 * Math.abs(value ?? 0) + 1e-9);
     const own = lines.filter(({ bad }, i) => !bad && !(whole && i === 0));
-    const tones = lines.length === 1 ? [1 as const] : tonesOf(own, shades, whole && !covered ? 1 : undefined);
+    const tones = lines.length === 1 ? [1 as const] : tonesOf(own, shades, whole && !covered ? 1 : undefined, lastTime<LineToCome[]>(linesOf(tile)));
     return lines.map((line, i) => {
       const { id, label, values, bad, old, whole: level } = line;
       const newest = !whole && !old && lines.some((one) => one.old);
       return { id, label: label || tile.title, values: full(values), whole: level ?? (adds ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : undefined), fill: lines.length === 1 || tile.as === "area" || newest, ...(covered && i === 0 && { sum: true }), tone: bad ? ("bad" as const) : whole && i === 0 ? 1 : tones[own.indexOf(line)]! };
     });
-  }, [lines, whole, tile.title, tile.as, adds, start, step, begin, end, shades]);
+  }, [lines, whole, tile, adds, start, step, begin, end, shades]);
+  const drawn = JSON.stringify(series.map(({ label, tone, sum }): LineToCome => ({ label, tone, ...(sum && { sum }) })));
+  useEffect(() => keepTime(linesOf(tile), JSON.parse(drawn)), [tile, drawn]);
   const [write, tick] = useMemo(() => [writerOf(means), tickerOf(means)], [means]);
   const peaks = lines.map(({ values }) => highest(values)).filter(Boolean);
   const limit = "limit" in tile && tile.limit !== undefined ? tile.limit : undefined;

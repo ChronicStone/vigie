@@ -29,7 +29,7 @@ export interface ChartSeries {
   whole?: number | null;
   /** Only its figure, until its legend is pointed at or pressed: one p99 of thirty seconds would flatten the other lines. */
   aside?: boolean;
-  /** The parts are all of it: they are drawn in dots under its line, the last of them on the ground, and the legend names them from there, without their figures. */
+  /** The parts are all of it: they are drawn in dots under its line, the last of them on the ground, and the legend names them from there, without their figures and without the whole. */
   sum?: boolean;
   /** Its figure is the one its block opens on: the legend does not say it again. */
   told?: boolean;
@@ -376,7 +376,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   };
 
   // What has no figure in the whole period is not named: its name would say "No data".
-  const told = series.map((one) => !one.told && (waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null)));
+  const told = series.map((one) => !one.told && !one.sum && (waiting || series.length === 1 || one.whole != null || one.values.some((value) => value != null)));
   const isAll = series[0]?.sum === true;
   // One line beside another day: which is which, and no figure, that stands over the drawing.
   const legend = series.every(({ told }) => told) ? null : before && series.length === 1 ? (
@@ -417,7 +417,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
             </svg>
             <div ref={tooltip} className={css.tip} aria-hidden="true">
               <p><b data-part="time" /><span data-part="event" /></p>
-              {series.toReversed().map((one) => <p key={one.id} data-lead={one.id === lead?.id || undefined} style={toneStyle(one.tone)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
+              {series.toReversed().map((one) => <p key={one.id} data-lead={one.id === lead?.id || undefined} style={one.sum ? undefined : toneStyle(one.tone)}>{series.length > 1 && <i />}<Read>{one.label}</Read><b data-part={one.id} /></p>)}
               {past && <p className={css.faint}>{before!.name}<b data-part="before" /></p>}
             </div>
           </>
@@ -474,7 +474,8 @@ function write(tip: HTMLElement, part: string, text: string) {
 }
 
 function put(tip: HTMLElement, part: string, text: string, seen = true) {
-  const node = tip.querySelector<HTMLElement>(`[data-part="${CSS.escape(part)}"]`);
+  // Compared as they are: a selector cannot say every id an app may give.
+  const node = [...tip.querySelectorAll<HTMLElement>("[data-part]")].find(({ dataset }) => dataset.part === part);
   if (!node) return;
   if (part === "time") node.textContent = text;
   else writeAmount(node, text);
