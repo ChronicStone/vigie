@@ -98,7 +98,7 @@ export function stepsOf(way: Way, where: Where, build: Build = "vite"): Step[] {
             "Then start the app, open a page, call a route that works and one that fails, run a job, and look for each of them in Vigie.",
           ].join("\n"),
         },
-        { kind: "run", title: "It reads Vigie too", lang: "bash", text: `claude mcp add --transport http vigie ${where.url}/mcp` },
+        { kind: "agent", title: "It reads Vigie too", lang: "bash", text: `claude mcp add --transport http vigie ${where.url}/mcp` },
       ];
     case "web":
       return [
