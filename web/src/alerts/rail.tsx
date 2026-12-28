@@ -6,7 +6,7 @@ import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
 import { ahead, at, count, figure, length, often, times } from "@web/lib/say.ts";
 import { type Address, toOf } from "@web/lib/subject.ts";
 import { type AlertActs, MoreActs, useAlertActs } from "./act.tsx";
-import { limitSaid, nowSaid } from "./against.ts";
+import { limitSaid, nowSaid } from "../lib/limit.ts";
 import { isNoisy, past } from "./caught.ts";
 import { clockOf, minuteOf, ZONE } from "./quiet.ts";
 import { watchedBy } from "./watched.ts";

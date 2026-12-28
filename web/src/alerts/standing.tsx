@@ -1,6 +1,6 @@
 import type { AlertRow } from "@server/api/alerts.ts";
 import { Amount, type Columns, columnsOf, Hole, Ident, Meter, Read, Titled } from "../kit/index.ts";
-import { filled, LIMIT_AT, limitSaid, nowSaid } from "./against.ts";
+import { filled, LIMIT_AT, limitSaid, nowSaid } from "../lib/limit.ts";
 import css from "./alerts.module.css";
 import { titleOver } from "./words.ts";
 

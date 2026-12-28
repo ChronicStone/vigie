@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AlertRule } from "../../sdk/v1.ts";
 import { againstOf, type Checked, saidAfter, sortOf, spentBy, standsOf } from "../../server/api/alert-standing.ts";
 import { aboutAsked } from "../../server/lib/asked.ts";
-import { filled, limitSaid, nowSaid } from "../../web/src/alerts/against.ts";
+import { filled, limitSaid, nowSaid } from "../../web/src/lib/limit.ts";
 
 /** How far each kind of alert is from its limit, all on one measure: 1 is on it. */
 const now = Date.UTC(2026, 11, 26, 12);
