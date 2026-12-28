@@ -68,7 +68,7 @@ export async function incidentPage({ id }: { id: number }, now = Date.now()) {
     standing(alert, now, all),
     measured,
     to ? null : queueBehind(rule.when, env, now),
-    since.then((first) => errorsBehind(rule.when, env, first, until)),
+    since.then((first) => errorsBehind(rule.when, env, { first, from: wrong, to: until })),
     since.then((first) => affectedBy(rule, env, first, until, to === null)),
     markers({ env, from: from - 60 * MINUTE, to: until }).catch(() => []),
     // An alert that is over lists who was past its line when it fired: at the end nobody was.
@@ -205,15 +205,15 @@ async function stripOf({ when, above }: AlertRule, { start, step, many }: { star
 }
 
 const [FEW, BARS] = [6, 24];
-/** The errors in that work while it fired, the most frequent first. An alert on time has none to show. */
-async function errorsBehind(when: AlertWhen, env: string, from: number, to: number) {
+/** The errors in that work while it fired, the most frequent first. An alert on time has none to show. They are counted since `first`, and drawn from where it went wrong to its end: the hours before would press all of it into the last bar. */
+async function errorsBehind(when: AlertWhen, env: string, { first, from, to }: { first: number; from: number; to: number }) {
   const work = when.source === "route-p95" ? null : workOf(when);
   if (!work) return [];
   const rows = await query<{ fp: string; name: string; message: string; n: number; last: number; slots: [slots: number[], times: number[]] }>(
-    `SELECT ${issueSql(env)} AS fp, any(LogAttributes['error.name']) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, sumMap([toUInt8(least(${BARS - 1}, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64})))], [toUInt32(1)]) AS slots FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
-    { params: { ...work.params, env, from: dt(from), to: dt(to), start: from, step: Math.max(1, Math.ceil((to - from) / BARS)) } },
+    `SELECT ${issueSql(env)} AS fp, any(LogAttributes['error.name']) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, sumMapIf([toUInt8(least(${BARS - 1}, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64})))], [toUInt32(1)], toDateTime64(Timestamp, 3) >= toDateTime64({drawn:String}, 3)) AS slots FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
+    { params: { ...work.params, env, from: dt(first), to: dt(to), drawn: dt(from), start: from, step: Math.max(1, Math.ceil((to - from) / BARS)) } },
   );
-  return rows.map(({ name, message, slots: [slots, times], ...row }) => ({ ...row, /** How often, from the start of what is looked at to its end. */ bars: Array.from({ length: BARS }, (_, i) => Number(times[slots.indexOf(i)] ?? 0)), title: titleOf({ name, message }) }));
+  return rows.map(({ name, message, slots: [slots, times], ...row }) => ({ ...row, /** How often, from where it went wrong to its end. */ bars: Array.from({ length: BARS }, (_, i) => Number(times[slots.indexOf(i)] ?? 0)), title: titleOf({ name, message }) }));
 }
 
 const ROWS = 200;
