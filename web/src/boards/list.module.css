@@ -17,13 +17,13 @@
 .picture > div > div:not([data-left]) { border-left: 1px solid var(--k-line); }
 .picture > div > div:not([data-top]) { border-top: 1px solid var(--k-line); }
 .picture > div svg { display: block; width: 100%; height: 100%; }
-.bar { fill: var(--fill, var(--k-blue)); fill-opacity: 0.85; }
+.bar { fill: var(--c, var(--k-blue)); fill-opacity: 0.85; }
 .bar[data-quiet] { fill-opacity: 0.35; }
 .broken { fill: var(--k-bad); }
 .cell { fill: var(--k-blue); }
-.area { fill: var(--c); fill-opacity: 0.2; }
+.area { fill: var(--soft); }
 .line { fill: none; stroke: var(--c); vector-effect: non-scaling-stroke; }
-.rest path, path.rest { fill: none; stroke: var(--k-line); vector-effect: non-scaling-stroke; }
+.rest path, path.rest { fill: none; stroke: var(--dim, var(--k-line)); vector-effect: non-scaling-stroke; }
 .zero path { fill: none; stroke: var(--k-faint); stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
 /* A chart without its figures: the marks that wait. */
 .picture[data-waits] svg { animation: waits 1.6s ease-in-out infinite alternate; }

@@ -43,7 +43,7 @@ const PATHS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => 
 
 const CALM = new Set<Kind>(["person", "browser", "clock", "file", "settings", "lock", "country", "device"]);
 /** Sets --c, the colour that the icon and the curve of one thing share: blue, or the red when it is wrong. In a header every icon is blue. */
-export const tinted = (bad = false) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-blue)", "--fill": bad ? "var(--k-bad)" : "var(--k-blue)" }) as CSSProperties;
+export const tinted = (bad = false) => { const hue = bad ? "bad" : "blue"; return { "--c": `var(--k-${hue})`, "--dim": `var(--k-${hue}-dim)`, "--soft": `var(--k-${hue}-soft)` } as CSSProperties; };
 const inkOf = (kind: Kind | undefined, bad: boolean) => (bad ? "var(--k-bad)" : kind && CALM.has(kind) ? "var(--k-faint)" : "var(--k-blue)");
 
 /** What a thing is, at a glance. Drawn with soft edges: asked for crisp ones, Safari fills every pixel a square touches and the drawing closes up. The shape says the kind, never a hue. Always beside a name. */

@@ -1,31 +1,43 @@
 /* How they stand follows the room they have, beside a list or across a page, and not the window. */
 .room { flex: none; container: figures / inline-size; }
-/* The gaps are the lines, so they hold however the figures wrap. */
-.figures { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
-/* At the end of a block, the line is the block's. */
-header + .room:last-child > .figures { border-bottom: 0; }
-/* Names may be long: a cell with one takes the room it needs, and is never cut. */
-.figures:not(:has(> [data-trend])) { grid-auto-columns: minmax(min-content, 1fr); }
-/* Seven leave little room each: one with a note takes some from those without. */
-.figures[data-figures="7"] { grid-auto-columns: auto; }
-.figures[data-figures="7"] .trend { contain: inline-size; }
-.figure { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--k-gap); align-items: baseline; align-content: start; min-width: 0; margin: 0; padding: 16px var(--k-edge); border: 0; border-radius: 0; background: var(--k-ground); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
-.figure[data-trend] { padding-bottom: 0; }
+.figures { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-content: start; min-width: 0; margin: 0; border: 0; background: var(--k-ground); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
 button.figure { cursor: pointer; }
-@media (hover: hover) { button.figure:hover { background: color-mix(in srgb, var(--k-lit) 3%, var(--k-ground)); } }
-.figure[data-on] { background: color-mix(in srgb, var(--k-lit) 6%, var(--k-ground)); }
+@media (hover: hover) { button.figure:hover { background: linear-gradient(var(--k-hover), var(--k-hover)) var(--k-ground); } }
+.figure[data-on], button.figure[data-on]:hover { background: var(--k-selected); }
 .figure:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
-.label { grid-column: 1 / -1; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
-/* The one that is wrong, when it is what is drawn below. */
-.figure[aria-selected="true"][data-tone="bad"] .label { color: var(--k-bad-ink); }
+.label { overflow: hidden; font-size: var(--k-text-small); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; }
-.figure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
-.figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); font-style: normal; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.trend { grid-column: 1 / -1; margin: 8px calc(-1 * var(--k-edge)) 0; }
-button.figure .trend { opacity: 0.55; }
-button.figure:is([aria-selected="true"], :hover) .trend { opacity: 1; }
-:where([data-kit="light"]) button.figure[aria-selected="true"] .trend { opacity: 0.75; }
+.figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); letter-spacing: var(--k-track-figure); white-space: nowrap; }
+/* Its unit is a word after it, small. */
+.figure b span { color: var(--k-muted); font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
+.figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-caption); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+/* The one that is wrong says so beside its name. Its figure stays in ink. */
+.figure[data-tone="bad"] em { color: var(--k-bad-ink); }
+
+/* ---- With a curve: a block for each, and the curve on its bottom edge ---- */
+.figures[data-cards] { gap: var(--k-between); }
+.figures[data-cards] > .figure { position: relative; container-type: inline-size; padding: 8px 0 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
+.figures[data-cards] > .figure[data-on] { border-color: var(--k-axis); }
+.figures[data-cards] .label { padding-left: 12px; }
+.figures[data-cards] em { padding-right: 12px; text-align: right; }
+.figures[data-cards] b { grid-row: 2; grid-column: 1 / -1; padding: 0 12px; font-size: var(--k-text-figure); line-height: var(--k-lead-figure); }
+.trend { grid-row: 4; grid-column: 1 / -1; margin-top: 8px; }
+
+/* ---- Without: facts, side by side in one block. The gaps are the lines, so they hold however the figures wrap ---- */
+/* Names may be long: a cell with one takes the room it needs, and is never cut. */
+.figures:not([data-cards]) { grid-auto-columns: minmax(min-content, 1fr); gap: 1px; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-line); }
+.figures:not([data-cards]) > .figure { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 8px; min-height: 72px; padding: 12px 12px 12px var(--k-edge); }
+.figures:not([data-cards]) .label { flex: 1 0 100%; color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
+.figures:not([data-cards]) b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
+.figures:not([data-cards]) em:empty { display: none; }
+
+/* In a block already, only the lines between them are left. */
+[data-piece="block"] .figures[data-figures] { gap: 1px; border: 0; border-radius: 0; background: var(--k-line); }
+[data-piece="block"] .figures > .figure { border: 0; border-radius: 0; }
+[data-piece="block"] .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
+[data-piece="block"] .figures[data-cards] em { padding-right: var(--k-edge); }
 
 @container figures (max-width: 948px) {
   .figures:is([data-figures="5"], [data-figures="6"]) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -35,28 +47,14 @@ button.figure:is([aria-selected="true"], :hover) .trend { opacity: 1; }
   .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .figures[data-figures="7"] .figure:last-child { grid-column: span 2; }
 }
-/* "347 ms" and "usually 271 ms" take 226 px: with less for each, the note goes under its figure, whole. */
-@container figures (948px < width <= 1150px) {
-  .figures[data-figures="5"] em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted][data-figures="5"] em:empty::before { content: "\00a0"; }
-}
-@container figures (948px < width <= 1200px) {
-  .figures[data-figures="6"] em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted][data-figures="6"] em:empty::before { content: "\00a0"; }
-}
-@container figures (max-width: 920px) {
-  .figures:is([data-figures="4"], [data-figures="7"]) em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted]:is([data-figures="4"], [data-figures="7"]) em:empty::before { content: "\00a0"; }
-}
-@container figures (max-width: 600px) {
-  .figures em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted] em:empty::before { content: "\00a0"; }
-}
 @container figures (max-width: 560px) {
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .figure b { white-space: normal; }
+  .figures .figure b { white-space: normal; }
   .figures .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* A narrow card: the note goes under its figure, whole, and the others keep the same line empty. */
+@container (max-width: 182px) { .figures[data-cards][data-noted] em { grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; } }
+@container (max-width: 260px) { .figures[data-cards][data-noted="long"] em { grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; } }
 @media (forced-colors: active) {
   .figure[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

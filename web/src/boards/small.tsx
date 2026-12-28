@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 import type { Listed, Picture, Place, SmallTile } from "@server/api/boards.ts";
 import type { Look } from "@server/boards/board.ts";
+import { tinted } from "../kit/pixel.tsx";
 import { stepPath } from "../kit/step.ts";
 import css from "./list.module.css";
 
 const [WIDE, HIGH] = [100, 100];
-const inked = (bad: boolean) => ({ "--c": bad ? "var(--k-bad)" : "var(--k-data-1)", "--fill": bad ? "var(--k-bad)" : "var(--k-blue)" }) as CSSProperties;
 const LINES = ["var(--k-data-1)", "var(--k-data-4)", "var(--k-data-5)", "var(--k-data-2)", "var(--k-data-6)"];
 type Values = SmallTile["lines"][number]["values"];
 
@@ -40,7 +40,7 @@ function Marks({ tile: { as, lines, moments } }: { tile: SmallTile }) {
   }
   if (lines.length === 1) {
     const { line, rest, area } = stepPath(lines[0]!.values, WIDE, HIGH, top * 1.08);
-    return <g style={inked(lines[0]!.bad)}><path className={css.area} d={area} /><path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
+    return <g style={tinted(lines[0]!.bad)}><path className={css.area} d={area} /><path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
   }
   return lines.map(({ values, bad }, i) => <path key={i} className={css.line} style={{ "--c": bad ? "var(--k-bad)" : LINES[i % LINES.length] } as CSSProperties} d={stepPath(values, WIDE, HIGH, top * 1.08).line} />);
 }

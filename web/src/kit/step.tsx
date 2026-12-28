@@ -16,9 +16,9 @@ export function StepArea({ values: given = NONE, behind: behindGiven, height = 5
   useArrival(place, { waiting, course: () => courseOf(values, top) });
   return (
     <span ref={place} data-piece="area" className={css.step} data-edge="" style={{ "--tall": `${height}px` } as CSSProperties} aria-hidden="true">
-      {waiting ? <Wire /> : (
+      {waiting ? <Wire /> : values.length > 0 && values.every((value) => value === 0) ? <span className={css.none} /> : (
         <svg data-comes="curve" viewBox={`0 0 600 ${height}`} preserveAspectRatio="none">
-          {behind && <Area values={behind} top={top} height={height} colour="var(--k-blue-dim)" />}
+          {behind && <Area values={behind} top={top} height={height} isBehind />}
           <Area values={values} top={top} height={height} />
         </svg>
       )}
@@ -31,17 +31,20 @@ const STEPS = 60;
 /** Its corners, as shares of its box. */
 const courseOf = (values: Values, top: number): Course => values.flatMap((value, i) => { const y = 1 - Math.min(1, Math.max(0, value ?? 0) / top); return [[i / values.length, y], [(i + 1) / values.length, y]] as const; });
 
-function Area({ values, top, height, colour }: { values: Values; top: number; height: number; colour?: string }) {
+function Area({ values, top, height, isBehind }: { values: Values; top: number; height: number; isBehind?: boolean }) {
   const { line, rest, area } = stepPath(values, 600, height, top);
-  return <g style={colour ? ({ "--c": colour, "--fill": colour } as CSSProperties) : undefined}>{line && <path className={css.area} d={area} />}<path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
+  return <g data-behind={isBehind || undefined}>{line && <path className={css.area} d={area} />}<path className={css.rest} d={rest} /><path className={css.line} d={line} /></g>;
 }
 
-/** How a level moved, in a row of a table. */
+/** How a level moved, in a row of a table: as many steps as so little room can show. */
 export function Trend({ values }: { values: Values }) {
-  return <span className={css.trend}><StepArea values={values} height={22} /></span>;
+  return <span className={css.trend}><StepArea values={thin(values, 16)} height={22} /></span>;
 }
 
-/** How often, in a row of a table: one bar per moment. A moment without any keeps a mark, so the bars can be placed in time. */
+/** So many blocks on one another, from the foot up: 4 wide, 3 high, 1 apart. */
+export const stack = (x: number, foot: number, blocks: number, wide = 4) => Array.from({ length: blocks }, (_, i) => `M${x} ${foot - i * 4 - 3}h${wide}v3h-${wide}z`).join("");
+
+/** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. */
 export function MiniBars({ values, bad = false, height = 18, waiting }: { values: readonly number[]; bad?: boolean; height?: number; waiting?: false } | { /** How many moments are to come. */ waiting: number; values?: undefined; bad?: boolean; height?: number }) {
   const place = useRef<HTMLSpanElement>(null);
   useArrival(place, { waiting: Boolean(waiting) });
@@ -52,11 +55,9 @@ export function MiniBars({ values, bad = false, height = 18, waiting }: { values
 function Bars({ values, bad, height }: { values: readonly number[]; bad?: boolean; height: number }) {
   const top = Math.max(...values) || 1;
   return (
-    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} width={values.length * 5 - 1.5} height={height}>
-      {values.map((value, i) => {
-        const tall = value === 0 ? 1 : Math.max(2, Math.round((value / top) * (height - 2)));
-        return <rect key={i} data-none={value === 0 || undefined} x={i * 5} y={height - tall} width={3.5} height={tall} />;
-      })}
+    <svg className={css.bars} data-comes="up" data-bad={bad || undefined} width={values.length * 5 - 1} height={height}>
+      <path data-none="" d={values.map((value, i) => (value === 0 ? `M${i * 5} ${height - 2}h4v2h-4z` : "")).join("")} />
+      <path d={values.map((value, i) => stack(i * 5, height, value === 0 ? 0 : Math.max(1, Math.round((value / top) * Math.floor((height + 1) / 4))))).join("")} />
     </svg>
   );
 }
