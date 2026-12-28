@@ -2,7 +2,7 @@ import type { Shared } from "@server/api/snapshot-pages.ts";
 import { Block, Feed, Figures, Hole, ObjectHeader, Parts, Sheet, toCome, usePlan } from "../kit/index.ts";
 import { Common, Moments, type Of as IssueOf, Place } from "./blocks.tsx";
 import { factsOf, stateOf } from "./facts.tsx";
-import { metaOf, TOLD, Told, toldOf } from "./occurrence.tsx";
+import { metaOf, Told, toldOf } from "./occurrence.tsx";
 import { ErrorsOver } from "./over-time.tsx";
 import { FIRST, planOf } from "./plan.ts";
 
@@ -27,10 +27,11 @@ export function StillIssue({ content: { issue, occurrence } = {}, period }: { co
         </Parts>
         <Parts span={4}>
           <Common {...of} />
-          {issue ? moments!.length > 0 && <Block kind="clock" title="Timeline"><Moments of={moments!.slice(0, 20)} hot={issue.state !== null} /></Block> : <Block kind="clock" title="Timeline"><Feed waiting={plan.moments} /></Block>}
+          {issue ? moments!.length > 0 && <Block kind="clock" title="Timeline"><Moments of={moments!.slice(0, 20)} hot={issue.state !== null} /></Block> : plan.moments > 0 && <Block kind="clock" title="Timeline"><Feed waiting={plan.moments} /></Block>}
         </Parts>
       </Sheet>
     </>
   );
 }
-const AT_FIRST = { ...FIRST, figures: FIRST.figures.filter(({ id }) => id !== "first" && id !== "last"), told: TOLD, kind: "queue" as const };
+/** Most open one copy, once: only what every copy has waits, and the rest comes after it without moving it. */
+const AT_FIRST = { ...FIRST, figures: FIRST.figures.filter(({ id }) => id !== "first" && id !== "last"), cause: [], place: { source: false, lines: 0, frames: 0 }, common: false, moments: 0, told: null as ReturnType<typeof toldOf> | null, kind: "queue" as const };
