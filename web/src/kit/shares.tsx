@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Read, Recorded } from "./ident.tsx";
+import blocks from "./blocks.module.css";
+import { blocksOf } from "./blocks.ts";
 import css from "./shares.module.css";
 
 /** One part of a whole. `as`: what time is spent on has its own shade, the same in a bar, in a chart and in a trace. Left out: the shades of the data, in their order. */
@@ -10,19 +12,17 @@ const shadeOf = ({ as, bad }: Pick<Part, "as" | "bad">, nth: number) => (bad ? "
 
 /**
  * What a whole is made of: where the time went, what the runs were. One bar, or one bar per row on the same scale: `of` is then the longest of them.
- * A part under a hair is not drawn. `format` says each one, for a screen reader and on hover.
+ * In blocks, and each part has at least one: under a hair it is not drawn. `format` says each one, for a screen reader and on hover.
  */
 export function Shares({ parts, of, format, label }: { parts: readonly Part[]; /** The length of the whole column. Left out: this bar fills it. */ of?: number; format: (value: number) => string; label?: string }) {
   const whole = parts.reduce((sum, { value }) => sum + value, 0);
   if (whole <= 0) return <span className={css.shares} data-none="" />;
   const length = of === undefined ? 1 : whole / (of || 1);
+  const upTo = (nth: number) => parts.slice(0, nth + 1).reduce((sum, { value }) => sum + value, 0) / whole;
+  const drawn = parts.flatMap((part, nth) => (part.value / whole > 0.004 ? [{ to: upTo(nth) * Math.min(1, length), hue: shadeOf(part, nth) }] : []));
   const said = parts.filter(({ value }) => value > 0).map(({ label: name, value }) => `${name} ${format(value)}`).join(", ");
   return (
-    <span className={css.shares} role="img" aria-label={label ? `${label}: ${said}` : said} title={said}>
-      <span data-comes="along" data-cut={length > 1 || undefined} style={{ width: `${Math.min(1, Math.max(0.01, length)) * 100}%` }}>
-        {parts.map((part, nth) => part.value / whole > 0.004 && <i key={part.id} style={{ flexGrow: part.value, background: shadeOf(part, nth) }} />)}
-      </span>
-    </span>
+    <span className={`${css.shares} ${blocks.blocks}`} role="img" aria-label={label ? `${label}: ${said}` : said} title={said} data-comes="" data-cut={length > 1 || undefined} style={blocksOf(drawn)} />
   );
 }
 

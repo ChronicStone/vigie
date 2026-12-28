@@ -48,8 +48,8 @@ const path = (squares: string) => squares.split(" ").flatMap((row, y) => [...row
 const PATHS = Object.fromEntries(Object.entries(DRAWN).map(([kind, squares]) => [kind, path(squares)])) as Record<Kind, string>;
 
 const CALM = new Set<Kind>(["person", "browser", "clock", "file", "settings", "lock", "country", "device"]);
-/** Sets --c, the colour that the icon and the curve of one thing share: blue, or the red when it is wrong. In a header every icon is blue. */
-export const tinted = (bad = false) => { const hue = bad ? "bad" : "blue"; return { "--c": `var(--k-${hue})`, "--dim": `var(--k-${hue}-dim)`, "--soft": `var(--k-${hue}-soft)` } as CSSProperties; };
+/** Sets --c, the colour that the icon and the curve of one thing share: blue, or the red when it is wrong. With its shades: --dim, --soft under a curve, --dots in it. In a header every icon is blue. */
+export const tinted = (bad = false) => { const hue = bad ? "bad" : "blue"; return { "--c": `var(--k-${hue})`, "--dim": `var(--k-${hue}-dim)`, "--soft": `var(--k-${hue}-soft)`, "--dots": `var(--k-${hue}-dots)` } as CSSProperties; };
 const inkOf = (kind: Kind | undefined, bad: boolean) => (bad ? "var(--k-bad)" : kind && CALM.has(kind) ? "var(--k-faint)" : "var(--k-blue)");
 
 /** What a thing is, at a glance. Drawn with soft edges: asked for crisp ones, Safari fills every pixel a square touches and the drawing closes up. The shape says the kind, never a hue. Always beside a name. */

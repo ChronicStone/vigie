@@ -4,6 +4,7 @@
 .scale i { font-style: normal; }
 .days { display: flex; gap: 1px; height: 191px; }
 .days > svg { flex: 1; min-width: 0; height: 100%; }
-.days rect { fill: var(--k-hover); }
-.days rect[data-on] { fill: var(--k-blue); }
+.days path { fill: var(--k-track); }
+.days path[data-on] { fill: var(--k-blue); }
 .hours > p { display: flex; grid-column: 2; justify-content: space-between; margin: 0; }
+.hours [data-now] { color: var(--k-lit); }

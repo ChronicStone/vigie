@@ -7,6 +7,7 @@ import type { ChartProps, ChartSeries } from "./chart.tsx";
 import css from "./chart.module.css";
 import type { Frame } from "./clock.ts";
 import { moment, tickLabel } from "./format.ts";
+import { Ground } from "./ground.tsx";
 import type { ChartEvent } from "./group.tsx";
 import { placeLabels } from "./labels.ts";
 import { runs, stepped, under, type Point } from "./path.ts";
@@ -117,15 +118,6 @@ export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean })
   );
 }
 
-/** Which dots of a square of four by four go out first, so that a thinner ground stays an even one. */
-const ORDER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-const [PITCH, ROWS] = [5, 160];
-/** Thin at the foot, whole from 125 px up. */
-const DOTS = Array.from({ length: ROWS }, (_, row) => ORDER[row % 4]!.map((nth, column) => (nth / 16 < 0.3 + row * 0.028 ? `M${column * PITCH + 1} ${(ROWS - row) * PITCH - 4}h3v3h-3z` : "")).join("")).join("");
-const [WIDE, TALL] = [ORDER.length * PITCH, ROWS * PITCH];
-/** What stands under a curve: one tile, the same for all the charts, hung from the baseline. The curve moves over it, the dots stay where they are. */
-const Ground = ({ id, layout: { left, base } }: { id: string; layout: Layout }) => <pattern id={id} patternUnits="userSpaceOnUse" x={left} y={base - TALL} width={WIDE} height={TALL}><path className={css.wash} d={`M0 0h${WIDE}v${TALL}h-${WIDE}z`} /><path className={css.dots} d={DOTS} /></pattern>;
-
 /** The highest step, when it stands out from the others: white, and said. */
 export function peakOf(values: readonly (number | null)[], [first, last]: readonly [number, number]) {
   const seen = values.slice(first, last + 1).filter((value) => value !== null);
@@ -217,7 +209,7 @@ function Levels({ id, series, buckets, layout, shown, range: [first, last] }: Se
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
         {one.fill && (
           <>
-            <Ground id={`${id}ground${i}`} layout={layout} />
+            <Ground id={`${id}ground${i}`} left={layout.left} base={layout.base} />
             <path fill={`url(#${id}ground${i})`} d={parts.map(({ run, path }) => under(path, run[0]![0], run.at(-1)![0] + width, base)).join("")} />
           </>
         )}
@@ -242,7 +234,7 @@ function Counts({ id, series, buckets, layout, shown, range: [first, last] }: Se
     })).map((run) => { const path = stepped(run, width); return { path, area: under(path, run[0]![0], run.at(-1)![0] + width, base) }; });
     return (
       <g key={one.id} style={toneStyle(one.tone)} className={css.series} data-dim={shown !== null && shown !== i ? "" : undefined}>
-        {i === 0 && <Ground id={`${id}ground`} layout={layout} />}
+        {i === 0 && <Ground id={`${id}ground`} left={layout.left} base={layout.base} />}
         {[false, true].map((part) => {
           const drawn = draw(part);
           return drawn.length === 0 ? null : (

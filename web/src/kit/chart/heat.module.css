@@ -2,8 +2,9 @@
 .plot { position: relative; flex: 1; min-height: 0; font-size: var(--k-text-small); cursor: crosshair; touch-action: pan-y; }
 .plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot text { fill: var(--k-muted); font-size: var(--k-text-small); }
-.plot text[data-now] { fill: var(--k-text-2); }
-.plot rect { fill: var(--k-blue); }
+.plot text[data-now] { fill: var(--k-lit); }
+.plot .cell { fill: var(--k-blue); stroke: none; }
+.plot .cell[data-none] { fill: var(--k-track); }
 .plot path { stroke: var(--k-line); }
 .plot line { stroke: var(--k-text-2); visibility: hidden; }
 .facts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--k-pad); height: var(--k-lead); overflow: hidden; color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }

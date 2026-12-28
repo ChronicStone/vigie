@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bar, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Field, Figures, IconButton, Ident, Measure, ObjectHeader, Segmented, Split, Table, Tag, Tries, type Columns, type Figure } from "../index.ts";
+import { Bar, Block, Button, ButtonLink, Chart, ChartGroup, Code, columnsOf, Field, Figures, IconButton, Ident, Measure, ObjectHeader, Segmented, Split, Squares, Table, Tag, type Columns, type Figure } from "../index.ts";
 import css from "./page.module.css";
 import { DATA, MINUTE, NOW, random, REFUSED, START, tail } from "./world.ts";
 
@@ -11,7 +11,7 @@ const mail = columnsOf<Mail>();
 const COLUMNS: Columns<Mail> = [
   mail.accessor("id", { header: "Run", enableSorting: false, cell: (cell) => <Ident>{cell.getValue().replace(/_\d+$/, "")}</Ident>, meta: { width: "116px" } }),
   mail.accessor("who", { header: "Customer", enableSorting: false, meta: { width: "minmax(150px, 1fr)" } }),
-  mail.accessor("tries", { header: "Tries", enableSorting: false, cell: (cell) => <Tries used={cell.getValue()} of={5} />, meta: { width: "140px", phone: false } }),
+  mail.accessor("tries", { header: "Tries", enableSorting: false, cell: (cell) => <Squares isSaid of={Array.from({ length: 5 }, (_, i) => (i < cell.getValue() ? "bad" : "off"))} says={`${cell.getValue()} of 5`} />, meta: { width: "140px", phone: false } }),
   mail.accessor("next", { header: "Next try", cell: (cell) => `in ${cell.getValue()} s`, meta: { width: "110px", align: "end", phone: false } }),
   mail.accessor("waited", { header: "Waiting", cell: (cell) => `${cell.getValue().toFixed(1)} min`, meta: { width: "110px", align: "end" } }),
 ];

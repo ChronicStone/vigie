@@ -1,30 +1,43 @@
-import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Go } from "../lib/go.tsx";
 import { type Subject, toOf } from "../lib/subject.ts";
 import { Hole, keepTime, lastTime, onPage, useArrival, Wire } from "./arrive.tsx";
+import { block, stack } from "./blocks.ts";
 import { clock } from "./chart/format.ts";
+import { Ground } from "./chart/ground.tsx";
 import css from "./drawings.module.css";
 import { Ends, Ident, Line, nameIn, Read } from "./ident.tsx";
 import { Hidden } from "./kit.tsx";
 import { asOf, statusInk } from "./names.ts";
-import { PixelIcon, type Kind } from "./pixel.tsx";
+import { PixelIcon, tinted, type Kind } from "./pixel.tsx";
 import { useOneStop } from "./stop.ts";
 import { Avatar } from "./tag.tsx";
 
 const MOST = 24;
+type State = "good" | "bad" | "held" | "off";
+/** How each is drawn: whole, or only its edge. */
+const SQUARE: Record<State, (x: number, y: number) => string> = { good: (x, y) => block(x, y, 7, 7), bad: (x, y) => block(x, y, 7, 7), held: edge, off: edge };
+function edge(x: number, y: number) { return `M${x + 0.5} ${y + 0.5}h6v6h-6z`; }
+/** Squares in a row, one path for each colour. */
+function Pips({ of }: { of: readonly State[] }) {
+  return (
+    <svg className={css.pips} width={of.length * 10 - 3} height={7} aria-hidden="true">
+      {(["good", "bad", "held", "off"] as const).map((is) => of.includes(is) && <path key={is} data-is={is} d={of.map((one, i) => (one === is ? SQUARE[is](i * 10, 0) : "")).join("")} />)}
+    </svg>
+  );
+}
 
 /** A queue that does not move: what waits, one square each, and who blocks its end. Without a name it is not known yet: its channel, and an empty end. */
 export function Jam({ waiting, kind, name, why, opens }: { waiting: number; /** What it waits for. */ kind: Kind; name: string; /** "silent", "429, too fast" */ why: string; /** Who it is, where the page is not its own. */ opens?: Subject } | { waiting?: undefined; kind?: undefined; name?: undefined; why?: undefined; opens?: undefined }) {
   const place = useRef<HTMLDivElement>(null);
   const known = onPage("jam");
   useEffect(() => { if (name !== undefined) keepTime(known, (place.current!.lastElementChild as HTMLElement).offsetWidth); }, [known, name, why]);
-  if (name === undefined) return <div key="waiting" data-piece="jam" className={css.jam} data-calm="" aria-hidden="true"><i className={css.start} /><span className={css.channel} /><span className={css.end}><Hole w={(lastTime(known) ?? 156) - 24} /></span></div>;
+  if (name === undefined) return <div key="waiting" data-piece="jam" className={css.jam} data-calm="" aria-hidden="true"><span className={css.lane} /><span className={css.end}><Hole w={(lastTime(known) ?? 156) - 24} /></span></div>;
   const who = <><PixelIcon kind={kind} bad /><b>{nameIn(name)}</b><small>{why}</small></>;
   return (
     <div ref={place} data-piece="jam" className={css.jam}>
       <Hidden>{`${waiting} waiting for ${name}: ${why}`}</Hidden>
-      <i className={css.start} />
-      <span className={css.channel} aria-hidden="true">{Array.from({ length: Math.min(waiting, MOST) }, (_, i) => <i key={i} />)}</span>
+      <span className={css.lane} aria-hidden="true"><Pips of={Array.from({ length: Math.min(waiting, MOST) }, () => "bad")} /></span>
       {opens ? <Go {...toOf(opens)} className={css.end}>{who}</Go> : <span className={css.end} aria-hidden="true">{who}</span>}
     </div>
   );
@@ -41,7 +54,7 @@ export function Beats({ rows = [], from, to, now, waiting }: { rows: readonly Be
   useEffect(() => { if (waiting === undefined) keepTime(known, named); }, [waiting, known, named]);
   return (
     <div ref={place} data-piece="beats" className={css.beats} style={{ "--named": `${named}px` } as CSSProperties}>
-      {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={css.named}><Hole w={96} /></span><span className={css.lane}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
+      {Array.from({ length: waiting ?? 0 }, (_, i) => <div key={i} className={css.beat}><span className={css.named}><Hole w={96} /></span><span className={css.pulse}><Wire bottom={8} /></span><span className={css.note}><Hole w={64} /></span></div>)}
       {rows.map((row) => {
         return (
           <div key={row.name} className={css.beat}>
@@ -51,19 +64,27 @@ export function Beats({ rows = [], from, to, now, waiting }: { rows: readonly Be
           </div>
         );
       })}
-      <div className={css.hours} aria-hidden="true"><span>{clock.format(from)}</span><span>{clock.format((from + to) / 2)}</span><span>{now ? "Now" : clock.format(to)}</span></div>
+      <div className={css.hours} aria-hidden="true"><span>{clock.format(from)}</span><span>{clock.format((from + to) / 2)}</span><span data-now={now || undefined}>{now ? "Now" : clock.format(to)}</span></div>
     </div>
   );
 }
 
-/** The signs of life of one of them, alone: in the lane of a Timeline, on the hours of what it did. null: none came. */
-export function BeatLine({ beats, bad, wrong }: { beats: readonly (number | null)[]; bad?: boolean; /** Those in which it answered, and mostly to refuse. */ wrong?: readonly boolean[] }) {
-  const count = beats.length;
+const LANE = 90;
+/** The signs of life of one of them, alone: in the lane of a Timeline, on the hours of what it did. One stack of blocks for each moment, the more it did the higher. null: none came. */
+export function BeatLine({ beats: all, bad, wrong }: { beats: readonly (number | null)[]; bad?: boolean; /** Those in which it answered, and mostly to refuse. */ wrong?: readonly boolean[] }) {
+  // So many that each can be seen where it is narrow: the most of those it stands for.
+  const size = Math.max(1, Math.ceil(all.length / LANE));
+  const count = Math.ceil(all.length / size);
+  const beats = Array.from({ length: count }, (_, i) => { const some = all.slice(i * size, (i + 1) * size).filter((beat) => beat !== null); return some.length ? Math.max(...some) : null; });
   const stopped = bad ? beats.findLastIndex((beat) => beat !== null) + 1 : count;
+  const draw = (isWrong: boolean) => beats.map((beat, i) => (beat && Boolean(wrong?.slice(i * size, (i + 1) * size).includes(true)) === isWrong ? stack(i * 10, 19, Math.max(2, Math.round(beat * 5)), 7) : "")).join("");
   return (
-    <svg data-comes="curve" className={css.life} viewBox={`0 0 ${count * 10} 20`} preserveAspectRatio="none" aria-hidden="true">
-      {beats.map((beat, i) => (beat === null ? null : <rect key={i} data-bad={wrong?.[i] || undefined} x={i * 10} y={10 - (3 + beat * 6)} width={4} height={(3 + beat * 6) * 2} />))}
-      {stopped < count && <g className={css.gone}><rect x={stopped * 10} y={9} width={(count - stopped) * 10} height={2} /><rect x={stopped * 10 - 2} y={1} width={4} height={18} /></g>}
+    <svg data-comes="curve" className={css.life} viewBox={`0 0 ${count * 10 - 3} 19`} preserveAspectRatio="none" aria-hidden="true">
+      <path data-is="none" d={beats.map((beat, i) => (beat === null && i < stopped ? block(i * 10, 17, 7, 2) : "")).join("")} />
+      <path data-is="quiet" d={beats.map((beat, i) => (beat === 0 ? block(i * 10, 17, 7, 2) : "")).join("")} />
+      <path d={draw(false)} />
+      {wrong && <path data-is="bad" d={draw(true)} />}
+      {stopped < count && <><path data-is="bad" d={stack(stopped * 10, 19, 5, 7)} /><path data-is="gone" d={`M${stopped * 10 + 10} 17.5H${count * 10}`} /></>}
     </svg>
   );
 }
@@ -89,28 +110,27 @@ export function FeedItem({ at, by, kind = "clock", bad, children }: { /** "14:02
   return <li><time>{at}</time>{by ? <Avatar name={by} /> : <i><PixelIcon kind={kind} size={10.8} bad={bad} /></i>}<p>{by ? children : nameIn(children)}</p></li>;
 }
 
-/** Tries used, out of those allowed. */
-export function Tries({ used, of }: { used: number; of: number }) {
-  return <span className={css.tries}><span aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} data-used={i < used || undefined} />)}</span>{`${used} of ${of}`}</span>;
-}
-
 /** How high it was put, in steps that go up: 2 of 3. `quiet`: the steps alone, for the head of a column. */
 export function Rank({ value, of = 3, quiet }: { value: number; of?: number; quiet?: boolean }) {
-  return <svg className={css.rank} data-quiet={quiet || undefined} width={of * 5.6 - 1.4} height={of * 4.2} viewBox={`0 0 ${of * 4 - 1} ${of * 3}`} aria-hidden="true">{Array.from({ length: of }, (_, i) => <path key={i} data-on={i < value || undefined} d={`M${i * 4} ${(of - 1 - i) * 3}h3v${(i + 1) * 3}h-3z`} />)}</svg>;
+  const draw = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => block((from + i) * 4, (of - 1 - from - i) * 3, 3, (from + i + 1) * 3)).join("");
+  return <svg className={css.rank} data-quiet={quiet || undefined} width={of * 5.6 - 1.4} height={of * 4.2} viewBox={`0 0 ${of * 4 - 1} ${of * 3}`} aria-hidden="true"><path d={draw(value, of)} /><path data-on="" d={draw(0, value)} /></svg>;
 }
 
 const DAY = 24 * 60;
 /** One day of a schedule: when it ran, when it will, and what it missed. In a column whose head is <DayHours />. Moments are minutes since midnight. */
 export function DayStrip({ runs, now, missed = [] }: { runs: readonly number[]; /** Left out for another day than today. */ now?: number; missed?: readonly number[] }) {
-  const x = (minute: number) => (minute / DAY) * 1000;
   // More than one run every ten minutes is a band, not marks.
   const dense = runs.length > 144;
+  const marks = (minutes: readonly number[]) => minutes.map((minute) => `M${minute} 6V18`).join("");
+  const [ran, ahead] = [runs.filter((minute) => now === undefined || minute <= now), runs.filter((minute) => now !== undefined && minute > now)];
+  // From the one that did not come until one did.
+  const until = (minute: number) => runs.find((one) => one > minute && (now === undefined || one <= now)) ?? now ?? DAY;
   return (
-    <svg className={css.day} viewBox="0 0 1000 24" preserveAspectRatio="none" role="img" aria-label={`${runs.length} runs in the day${missed.length ? `, ${missed.length} missed` : ""}`}>
-      {[6, 12, 18].map((hour) => <path key={hour} d={`M${x(hour * 60)} 0V24`} />)}
-      {dense ? <><rect x={x(runs[0]!)} y={6} width={Math.max(0, x(now ?? DAY) - x(runs[0]!))} height={12} data-dense="" />{now !== undefined && <rect x={x(now)} y={6} width={1000 - x(now)} height={12} data-ahead="" />}</> : runs.map((minute) => <rect key={minute} x={x(minute)} y={6} width={4.5} height={12} data-ahead={(now !== undefined && minute > now) || undefined} />)}
-      {missed.map((minute) => <rect key={`missed ${minute}`} x={x(minute) - 2} y={2} width={8} height={20} data-missed="" />)}
-      {now !== undefined && <path data-now="" d={`M${x(now)} 0V24`} />}
+    <svg className={css.day} viewBox={`0 0 ${DAY} 24`} preserveAspectRatio="none" role="img" aria-label={`${runs.length} runs in the day${missed.length ? `, ${missed.length} missed` : ""}`}>
+      <path data-is="foot" d={`M0 17H${DAY}`} />
+      {dense ? <path data-is="band" d={`M${runs[0]!} 12H${now ?? DAY}`} /> : <><path d={marks(ran)} /><path data-ahead="" d={marks(ahead)} /></>}
+      {missed.length > 0 && <><path data-is="late" d={missed.map((minute) => `M${minute} 12H${until(minute)}`).join("")} /><path data-is="missed" d={missed.map((minute) => `M${minute} 4V20`).join("")} /></>}
+      {now !== undefined && <path data-is="now" d={`M${now} 0V24`} />}
     </svg>
   );
 }
@@ -122,14 +142,27 @@ export function DayHours() {
 /** The last runs of one thing, one bar each, as long as it took. A run that never came is an empty frame. */
 export function RunBars({ waiting, runs = [], format, from, to, height = 92 }: { waiting?: undefined; runs: readonly { id: string; took: number | null; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string; height?: number } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined; height?: number }) {
   const top = Math.max(1, ...runs.map((run) => run.took ?? 0)) * 1.1;
+  const id = useId();
+  const share = Math.min(8, 80 / Math.max(1, runs.length));
   const place = useRef<HTMLDivElement>(null);
   useArrival(place, { waiting });
   if (format === undefined) return <div ref={place} data-piece="runs" className={css.runs} aria-hidden="true"><div className={css.bars} style={{ height }}><Wire /></div><p key="waiting"><span><Hole w={40} /></span><span><Hole w={40} /></span></p></div>;
   return (
     <div ref={place} data-piece="runs" className={css.runs}>
-      <div className={css.bars} data-comes="up" style={{ height }} role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
-        {runs.map((run) => <i key={run.id} title={run.took === null ? "Did not run" : format(run.took)} data-missed={run.took === null || undefined} data-bad={run.bad || undefined} style={{ height: run.took === null ? "100%" : `${Math.max(2, (run.took / top) * 100)}%` }} />)}
-      </div>
+      <svg className={css.bars} data-comes="up" style={{ height }} role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
+        {[false, true].map((bad) => <g key={String(bad)} style={tinted(bad)}><Ground id={`${id}${bad}`} base={height} /></g>)}
+        {runs.map((run, i) => {
+          const tall = run.took === null ? height - 1 : Math.max(2, Math.round((run.took / top) * height));
+          const x = `${i * Math.min(10, (100 - share) / Math.max(1, runs.length - 1))}%`;
+          const wide = `${share}%`;
+          return (
+            <g key={run.id} style={tinted(run.bad)}>
+              <title>{run.took === null ? "Did not run" : format(run.took)}</title>
+              {run.took === null ? <rect data-missed="" x={x} y={1} width={wide} height={tall} /> : <><rect x={x} y={height - tall} width={wide} height={tall} fill={`url(#${id}${run.bad ?? false})`} /><rect data-top="" x={x} y={height - tall} width={wide} height={2} /></>}
+            </g>
+          );
+        })}
+      </svg>
       <p><span>{from}</span><span>{to}</span></p>
     </div>
   );
@@ -204,25 +237,11 @@ export function LimitMark({ kind, isOn }: { kind: "value" | "kept" | "each" | "u
   );
 }
 
-/**
- * What one visit was made of, in its order: a block for each page, as wide as the time on it. Two blues in turn, so that two that touch are told apart.
- * `bad`: something went wrong there. `end`: what it was for is done. More than there is room for: the last ones fold into "+12". `after`: the word that says how it ended.
- */
-export function Strip({ parts, says, after, most = 12 }: { parts: readonly { id: string; size: number; is?: "bad" | "end" }[]; /** The same in words. */ says: string; after?: ReactNode; most?: number }) {
-  const over = parts.length > most ? parts.length - most + 1 : 0;
-  const shown = over ? parts.slice(0, most - 1) : parts;
-  return (
-    <span data-strip="" className={css.strip} role="img" aria-label={says} title={says}>
-      {shown.map(({ id, size, is }, i) => <i key={id} data-is={is ?? (i % 2 ? "even" : undefined)} style={{ width: Math.max(6, size) }} />)}
-      {over > 0 && <small>{`+${over}`}</small>}
-      {after}
-    </span>
-  );
-}
-
-/** One square for one thing: eight slots, seven days, forty checks. good: it is there or it went well. off: it is not. held: it waits. Red only for what fails now. */
-export function Squares({ of, says }: { of: readonly (boolean | "good" | "bad" | "held" | "off")[]; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string }) {
-  return <span className={css.squares} data-many={of.length > 11 || undefined} role="img" aria-label={says} title={says}>{of.map((one, i) => <i key={i} data-is={one === true ? "good" : one === false ? "off" : one} />)}</span>;
+/** One square for one thing: eight slots, seven days, three tries of five. good: it is there or it went well. off: it is not. held: it waits. Red only for what fails now. More than there is room for: the first of them, and "+376". */
+export function Squares({ of, says, isSaid }: { of: readonly (boolean | State)[]; /** The same in words, for who cannot see it and on hover: "6 of 8 slots". */ says: string; /** The words stand beside it. */ isSaid?: boolean }) {
+  const all = of.map((one) => (one === true ? "good" : one === false ? "off" : one));
+  const over = all.length > MOST * 2 ? all.length - MOST * 2 : 0;
+  return <span className={css.squares} role="img" aria-label={says} title={says}><Pips of={over ? all.slice(0, MOST * 2) : all} />{isSaid ? says : over > 0 && `+${over}`}</span>;
 }
 
 /** What the icon beside a name says of it. A person, an agent or a page has a name that people wrote. */

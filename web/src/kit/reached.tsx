@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from "react";
 import { count, share } from "../lib/say.ts";
 import { Hole, useArrival } from "./arrive.tsx";
+import { tinted } from "./pixel.tsx";
 import css from "./reached.module.css";
 import { useOneStop } from "./stop.ts";
 
@@ -35,7 +36,7 @@ export function Reached({ label, steps, waiting = 5, tall = 84, picked, onPick }
             <span className={css.label} title={name}>{name}</span>
             <b data-comes="">{count(reached)}</b>
             <em data-comes="" data-bad={drop || there?.bad || undefined}>{there?.says ?? (of === null ? "" : share(of, "short"))}</em>
-            <span className={css.drawing} data-comes="" aria-hidden="true"><i data-bad={drop || undefined} />{there && <i data-there="" data-bad={there.bad || undefined} />}</span>
+            <span className={css.drawing} data-comes="" aria-hidden="true"><i style={tinted(drop)} />{there && <i data-there="" data-bad={there.bad || undefined} style={there.bad ? tinted(true) : undefined} />}</span>
           </>
         );
         const common = { className: css.step, "data-on": picked === id || undefined, style: { "--came": part(reached), "--there": part(there?.count ?? 0) } as CSSProperties };

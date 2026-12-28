@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties } from "react";
 import { useArrival, Wire, type Course } from "./arrive.tsx";
+import { block, stack } from "./blocks.ts";
 import css from "./step.module.css";
 import { stepPath, thin } from "./step.ts";
 
@@ -41,9 +42,6 @@ export function Trend({ values }: { values: Values }) {
   return <span className={css.trend}><StepArea values={thin(values, 16)} height={22} /></span>;
 }
 
-/** So many blocks on one another, from the foot up: 4 wide, 3 high, 1 apart. */
-export const stack = (x: number, foot: number, blocks: number, wide = 4) => Array.from({ length: blocks }, (_, i) => `M${x} ${foot - i * 4 - 3}h${wide}v3h-${wide}z`).join("");
-
 /** How often, in a row of a table: a stack of blocks per moment. A moment without any keeps a mark, so the bars can be placed in time. */
 export function MiniBars({ values, bad = false, height = 18, waiting }: { values: readonly number[]; bad?: boolean; height?: number; waiting?: false } | { /** How many moments are to come. */ waiting: number; values?: undefined; bad?: boolean; height?: number }) {
   const place = useRef<HTMLSpanElement>(null);
@@ -56,7 +54,7 @@ function Bars({ values, bad, height }: { values: readonly number[]; bad?: boolea
   const top = Math.max(...values) || 1;
   return (
     <svg className={css.bars} data-comes="up" data-bad={bad || undefined} width={values.length * 5 - 1} height={height}>
-      <path data-none="" d={values.map((value, i) => (value === 0 ? `M${i * 5} ${height - 2}h4v2h-4z` : "")).join("")} />
+      <path data-none="" d={values.map((value, i) => (value === 0 ? block(i * 5, height - 2, 4, 2) : "")).join("")} />
       <path d={values.map((value, i) => stack(i * 5, height, value === 0 ? 0 : Math.max(1, Math.round((value / top) * Math.floor((height + 1) / 4))))).join("")} />
     </svg>
   );

@@ -1,0 +1,4 @@
+/* As many whole blocks as there is room for. What draws them is in blocks.ts. */
+.blocks { display: block; min-width: 0; height: 8px; }
+.blocks::before { content: ""; display: block; width: round(down, 100% + 2px, 8px); height: 100%; background: var(--blocks); mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 8px 100%; }
+@media (forced-colors: active) { .blocks::before { forced-color-adjust: none; } }

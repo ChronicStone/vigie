@@ -9,12 +9,10 @@
 
 .drawing { position: relative; grid-column: 1 / -1; align-self: end; height: var(--tall); margin-top: 12px; overflow: hidden; }
 /* Drawn as a curve is: a soft fill under a bright line, so that the figure leads. */
-.drawing i { --c: var(--k-data-1); position: absolute; inset: auto 0 0; height: var(--came); box-shadow: inset 0 2px var(--c); }
-.drawing i::before { content: ""; position: absolute; inset: 0; background: var(--k-blue); opacity: var(--k-step-area); }
+.drawing i { position: absolute; inset: auto 0 0; height: var(--came); background: var(--soft); box-shadow: inset 0 2px var(--c); }
 /* Those who are there stand on those who are through. */
-.drawing i[data-there] { --c: var(--k-blue-dim); bottom: var(--came); height: var(--there); }
-.drawing i[data-bad] { --c: var(--k-bad); }
-.drawing i[data-bad]::before { background: var(--k-bad); }
+.drawing i[data-there] { bottom: var(--came); height: var(--there); }
+.drawing i[data-there]:not([data-bad]) { background: var(--k-hover); box-shadow: inset 0 2px var(--k-blue-dim); }
 
 .step[data-press] { cursor: pointer; }
 .step[data-on] { background: var(--k-selected); }
@@ -30,9 +28,10 @@
   .reached > li, .step { grid-column: 1 / -1; grid-template-columns: subgrid; }
   .step { grid-template-rows: none; align-items: center; height: var(--k-row-item); padding: 0 var(--k-edge); }
   .label { grid-column: 1; padding: 0; }
-  .drawing { grid-row: 1; grid-column: 2; align-self: center; height: 12px; margin: 0; }
-  .drawing i { inset: 0 auto 0 0; width: var(--came); height: auto; box-shadow: inset -2px 0 var(--c); }
-  .drawing i[data-there] { bottom: 0; left: var(--came); width: var(--there); height: auto; }
+  .drawing { grid-row: 1; grid-column: 2; align-self: center; width: round(down, 100% + 2px, 8px); height: 8px; margin: 0; background: var(--k-track); mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 8px 100%; }
+  .drawing i { inset: 0 auto 0 0; width: calc(round(up, var(--came), 8px) - 1px); height: auto; background: var(--c); box-shadow: none; }
+  .drawing i[data-there] { bottom: 0; left: round(up, var(--came), 8px); width: calc(round(up, var(--there), 8px) - 1px); height: auto; }
+  .drawing i[data-there]:not([data-bad]) { background: var(--k-blue-dim); box-shadow: none; }
   .step b, .step em { padding: 0; text-align: end; }
 }
 @media (forced-colors: active) { .drawing i { forced-color-adjust: none; } }

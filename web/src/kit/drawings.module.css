@@ -1,7 +1,13 @@
 .jam { display: flex; align-items: center; min-width: 0; padding: 0 var(--k-edge) 16px; }
-.start { flex: none; width: 4px; height: 22px; background: var(--k-bad); }
-.channel { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--k-in); min-width: 0; height: 22px; padding: 0 8px 0 12px; overflow: hidden; border: 1px solid var(--k-line); border-width: 1px 0; background: var(--k-hover); }
-.channel i { flex: none; width: 7px; height: 7px; background: var(--k-bad); }
+/* The way to who blocks it, and what stands in it. */
+.lane { display: flex; flex: 1; align-items: center; justify-content: flex-end; min-width: 0; height: 22px; margin-right: 12px; overflow: hidden; background: repeating-linear-gradient(90deg, var(--k-unlit) 0 3px, transparent 3px 10px) 0 50% / 100% 3px no-repeat; }
+.lane > svg { padding-left: 8px; background: var(--k-ground); }
+.pips { flex: none; fill: none; }
+.pips [data-is="good"] { fill: var(--k-blue); }
+.pips [data-is="bad"] { fill: var(--k-bad); }
+.pips [data-is="held"] { stroke: var(--k-blue); }
+.pips [data-is="off"] { stroke: var(--k-unlit); }
+
 .end { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 36px; padding: 0 12px; border-radius: var(--k-radius-chip); background: var(--k-bad-head); box-shadow: 0 0 0 1px var(--k-bad-line); white-space: nowrap; }
 a.end { color: inherit; text-decoration: none; }
 a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
@@ -9,18 +15,21 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .end b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; }
 .end small { color: var(--k-bad-ink); font-size: var(--k-text-small); }
 
-.jam[data-calm] .start { background: var(--k-unlit); }
 .jam[data-calm] .end { background: var(--k-band); box-shadow: 0 0 0 1px var(--k-line); }
 
 .beats { container-type: inline-size; }
 .beat { display: grid; grid-template-columns: var(--named) minmax(0, 1fr) 110px; align-items: center; gap: var(--k-pad); height: var(--k-row-tall); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
-.life { display: block; width: 100%; height: 20px; }
-.lane { position: relative; height: 20px; }
-.life rect { fill: var(--k-blue); }
-.life :is(.gone rect, [data-bad]) { fill: var(--k-bad); }
+.life { display: block; width: 100%; height: 19px; shape-rendering: crispEdges; fill: var(--k-blue); }
+.pulse { position: relative; height: 20px; }
+.life [data-is="none"] { fill: var(--k-track); }
+.life [data-is="quiet"] { fill: var(--k-unlit); }
+.life [data-is="bad"] { fill: var(--k-bad); }
+.life [data-is="gone"], .day [data-is="late"] { stroke: var(--k-bad-dim); stroke-width: 3px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .note { overflow: hidden; color: var(--k-text-2); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .note[data-bad] { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .hours { display: flex; align-items: center; justify-content: space-between; height: var(--k-row-head); padding: 0 calc(var(--k-edge) + 110px + var(--k-pad)) 0 calc(var(--k-edge) + var(--named) + var(--k-pad)); color: var(--k-muted); font-size: var(--k-text-small); }
+
+.hours [data-now] { color: var(--k-lit); }
 
 .feed { display: grid; margin: 0; padding: 16px var(--k-edge) 0; list-style: none; }
 .feed li { position: relative; display: grid; grid-template-columns: 44px 22px minmax(0, 1fr); gap: 0 var(--k-gap); padding-bottom: 16px; }
@@ -30,20 +39,13 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .feed p { margin: 1px 0 0; line-height: var(--k-lead); overflow-wrap: anywhere; }
 .feed b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 
-.tries { display: inline-flex; align-items: center; gap: var(--k-beside); color: var(--k-muted); white-space: nowrap; }
-.tries > span { display: inline-flex; gap: 2px; }
-.tries i { width: var(--k-mark); height: var(--k-mark); box-shadow: inset 0 0 0 1px var(--k-faint); }
-.tries i[data-used] { background: var(--k-bad); box-shadow: none; }
-
-.day { display: block; width: 100%; height: 24px; }
-.day path { stroke: var(--k-line); vector-effect: non-scaling-stroke; }
-.day path[data-now] { stroke: var(--k-lit); }
-/* One alone is a line, and keeps the ink. */
-.day rect { fill: var(--k-blue); }
-.day rect[data-dense] { fill: var(--k-blue); opacity: 0.55; }
-:where([data-kit="light"]) .day rect[data-dense] { opacity: 0.8; }
-.day rect[data-ahead] { fill: var(--k-unlit); }
-.day rect[data-missed] { fill: var(--k-bad); }
+.day { display: block; width: 100%; height: 24px; fill: none; stroke: var(--k-blue); stroke-width: 3px; }
+.day path { vector-effect: non-scaling-stroke; }
+.day [data-is="foot"] { stroke: var(--k-unlit); stroke-width: 2px; stroke-dasharray: 3 3; }
+.day [data-is="band"] { stroke-width: 12px; }
+.day [data-ahead] { stroke: var(--k-unlit); }
+.day [data-is="missed"] { stroke: var(--k-bad); }
+.day [data-is="now"] { stroke: var(--k-axis); stroke-width: 1px; }
 .scale { display: flex; justify-content: space-between; }
 .scale i { display: flex; justify-content: center; width: 0; font-style: normal; }
 .scale i:first-child { justify-content: flex-start; }
@@ -51,10 +53,9 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 
 .runs { padding: 16px var(--k-edge); }
 .runs p { display: flex; justify-content: space-between; margin: 8px 0 0; color: var(--k-muted); font-size: var(--k-text-small); }
-.bars { position: relative; display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--k-axis); }
-.bars i { flex: 1; min-width: 2px; max-width: 24px; background: var(--k-blue); }
-.bars i[data-bad] { background: var(--k-bad); }
-.bars i[data-missed] { border: 1px dashed var(--k-bad); border-bottom: 0; background: var(--k-bad-ground); }
+.bars { position: relative; display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--k-axis); }
+.bars [data-top] { fill: var(--c); }
+.bars [data-missed] { fill: none; stroke: var(--k-bad); stroke-dasharray: 3 3; }
 
 /* The names stand under one another from block to block, unless one is longer. */
 .pairs { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 8px var(--k-pad); margin: 0; padding: 16px var(--k-edge); }
@@ -87,7 +88,7 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 
 /* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */
 .meter { --cell: 10px; position: relative; display: block; margin-block: 4px; min-width: 47px; height: 7px; }
-.meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / max(var(--least), round(var(--first), var(--cell))) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / max(var(--least), round(var(--last), var(--cell))) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
+.meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / calc(max(var(--least), round(var(--first), var(--cell))) - 1px) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / calc(max(var(--least), round(var(--last), var(--cell))) - 1px) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
 /* The limit is ink and goes past the bar on both sides. What is usual is only a mark on it. */
 .meter > i { position: absolute; inset-block: -3px; width: 2px; translate: -2.5px; background: var(--k-lit); }
 .meter > i[data-usual] { inset-block: 0; background: var(--k-faint); box-shadow: 0 0 0 1px var(--k-ground); }
@@ -101,21 +102,7 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .limit[data-on] rect { fill: var(--k-blue-dim); }
 .limit[data-on] rect[data-gap] { fill: var(--k-data-1); }
 
-.strip { display: flex; align-items: center; gap: 2px; min-width: 0; height: 100%; overflow: hidden; color: var(--k-text); }
-.strip > i { flex: 0 1 auto; min-width: 4px; height: 14px; background: var(--k-blue-dim); }
-.strip > i[data-is="even"] { background: var(--k-data-1); }
-.strip > i[data-is="bad"] { background: var(--k-bad); }
-.strip > i[data-is="end"] { background: var(--k-data-6); }
-.strip > :not(i) { flex: none; margin-left: 8px; }
-.strip > small { color: var(--k-muted); font-size: var(--k-text-small); }
-
-.squares { display: inline-flex; gap: 2px; vertical-align: middle; }
-.squares i { width: 8px; height: 8px; box-shadow: inset 0 0 0 1px var(--k-faint); }
-.squares i[data-is="good"] { background: var(--k-blue-dim); box-shadow: none; }
-.squares i[data-is="bad"] { background: var(--k-bad); box-shadow: none; }
-.squares i[data-is="held"] { background: repeating-linear-gradient(135deg, var(--k-blue-dim) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 0 1px var(--k-blue-dim); }
-.squares[data-many] { flex-wrap: wrap; }
-.squares[data-many] i { width: 6px; height: 6px; }
+.squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-muted); vertical-align: middle; white-space: nowrap; }
 
 .named { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
 .named > :last-child { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
@@ -124,7 +111,7 @@ a.end:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 /* In a rail and on a phone the beats go under the name. */
 @container (max-width: 560px) {
   .beat { grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--k-gap); height: auto; padding-block: 8px; }
-  .beat > :is(svg, .lane) { grid-row: 2; grid-column: 1 / -1; }
+  .beat > :is(svg, .pulse) { grid-row: 2; grid-column: 1 / -1; }
   .hours { padding-inline: var(--k-edge); }
 }
-@media (forced-colors: active) { .channel i, .tries i[data-used], .bars i, .meter, .meter > i, .squares i, .strip > i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .pips, .bars, .meter, .meter > i { forced-color-adjust: none; } }

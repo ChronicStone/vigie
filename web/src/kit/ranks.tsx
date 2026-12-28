@@ -3,6 +3,8 @@ import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactEl
 import { createPortal } from "react-dom";
 import { Hole, lastTime, useArrival, useLastTime } from "./arrive.tsx";
 import { nameIn } from "./ident.tsx";
+import blocks from "./blocks.module.css";
+import { blocksOf } from "./blocks.ts";
 import css from "./ranks.module.css";
 import { useBlockAside } from "./sheet.tsx";
 import { Amount } from "./unit.tsx";
@@ -17,7 +19,7 @@ export interface RankHead {
 export interface Ranked {
   id: string;
   name: ReactNode;
-  /** Its part of the whole, from 0 to 1: the pale bar behind it. */
+  /** Its part of the whole, from 0 to 1: its bar, against the longest of the list. */
   share: number;
   figures: readonly string[];
   /** The figure that is far from what it was, by its place. */
@@ -31,7 +33,7 @@ function Opens({ link, children }: { link: ReactElement; children: ReactNode }) 
 }
 
 /**
- * A list from the most to the least, each row over the bar of its share. A press keeps only that one, another gives the others back. With `linkOf` each has a page of its own, and a press opens it.
+ * A list from the most to the least, each row with the bar of its share, the first in white. A press keeps only that one, another gives the others back. With `linkOf` each has a page of its own, and a press opens it.
  * `onMore`: the others can be read too, so their row is pressed for them.
  * `heads`: the first is what the figures count. With `title` they are a row of the list, without it they stand in the header of its block.
  * `menu`: what else can be done with it, right after its name, for the row under the pointer and the one that is on.
@@ -40,6 +42,7 @@ export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, 
   const aside = useBlockAside();
   const list = useRef<HTMLDivElement>(null);
   const waiting = rows === undefined;
+  const most = Math.max(0, ...(rows ?? []).map(({ share }) => share)) || 1;
   useArrival(list, { waiting });
   useLastTime(`ranks ${label}`, rows && Math.max(1, rows.length) + (under ? 1 : 0));
   const tracks = { "--all": ["minmax(0, 1fr)", ...heads.map(({ width }) => `${width}px`)].join(" "), "--least": ["minmax(0, 1fr)", ...heads.filter(({ roomy }) => !roomy).map(({ width }) => `${width}px`)].join(" ") } as CSSProperties;
@@ -74,10 +77,11 @@ export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, 
       {waiting ? Array.from({ length: Math.max(1, Math.min(12, lastTime(`ranks ${label}`) ?? 5)) }, (_, i) => (
         <div key={i} className={css.row} data-wait="" aria-hidden="true"><span className={css.name}><Hole w={`${52 - ((i * 17) % 23)}%`} /></span>{heads.map((head) => <span key={head.label} className={css.figure} data-roomy={head.roomy || undefined}><Hole w={36} /></span>)}</div>
       )) : rows.map((row, nth) => (
-        <div key={row.id} className={css.row} role="row" data-comes="" data-on={row.id === on || undefined} data-rest={row.isRest || undefined} style={{ "--share": `${Math.min(1, row.share) * 100}%`, "--turn": Math.min(nth, 10) } as CSSProperties}>
+        <div key={row.id} className={css.row} role="row" data-comes="" data-on={row.id === on || undefined} data-rest={row.isRest || undefined} style={{ "--turn": Math.min(nth, 10) } as CSSProperties}>
           <span className={css.name} role="cell">
             {pressOf(row)}
             {menu && !row.isRest && <span className={css.menu}>{menu(row.id)}</span>}
+            {!(row.isRest && !row.share) && <i className={`${css.bar} ${blocks.blocks}`} style={blocksOf(row.share > 0 ? [{ to: row.share / most, hue: row.isRest ? "var(--k-data-7)" : nth === 0 ? "var(--k-lit)" : "var(--k-blue)" }] : [])} aria-hidden="true" />}
           </span>
           {heads.map((head, i) => <span key={head.label} className={css.figure} role="cell" data-roomy={head.roomy || undefined} data-bad={row.bad === i || undefined}><Amount>{row.figures[i] ?? ""}</Amount></span>)}
         </div>

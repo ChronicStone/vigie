@@ -29,7 +29,6 @@
 /* Where something stands before it, the two make columns. Alone it leaves its room to the name. */
 :is(.state, .note) + .figure { min-width: 56px; }
 /* A drawing whose length says something keeps it while the name is whole. */
-.state:has(> [data-strip]) { flex: 0 1 auto; max-width: 62%; }
 .figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
 .state + .figure { margin-left: 0; }
 .control { --k-control: var(--k-control-in); display: flex; flex: none; gap: 4px; margin-left: auto; }

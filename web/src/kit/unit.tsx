@@ -1,5 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Hole } from "./arrive.tsx";
+import blocks from "./blocks.module.css";
+import { blocksOf } from "./blocks.ts";
 import css from "./unit.module.css";
 
 /** A percent and a multiple belong to the number: 4.8%, 30.7K. */
@@ -23,9 +25,9 @@ export function writeAmount(node: HTMLElement, text: string) {
   node.replaceChildren(...(partsOf(text) ?? [text]).filter(Boolean).map((part, i) => (i % 2 ? Object.assign(document.createElement("span"), { className: css.unit, textContent: part }) : part)));
 }
 
-/** A figure that is read against those above and under it, with its bar. `share`: of the largest, from 0 to 1. Red: it is wrong, not only the largest. */
+/** A figure that is read against those above and under it, with its bar. `share`: of the largest, from 0 to 1, and the largest is white. Red: it is wrong, not only the largest. */
 export function Compared({ share, bad, children }: { share: number; bad?: boolean; children: string }) {
-  return <span className={css.compared} data-red={bad || undefined} style={{ "--share": `${Math.min(1, Math.max(0, share)) * 100}%` } as CSSProperties}><i aria-hidden="true">{share > 0 && <s />}</i><b><Amount>{children}</Amount></b></span>;
+  return <span className={css.compared} data-red={bad || undefined}><i className={blocks.blocks} style={blocksOf(share > 0 ? [{ to: share, hue: bad ? "var(--k-bad)" : share >= 1 ? "var(--k-lit)" : "var(--k-blue)" }] : [])} aria-hidden="true" /><b><Amount>{children}</Amount></b></span>;
 }
 /** The same before it comes. */
 export const ComparedToCome = () => <span className={css.compared}><i><Hole w="100%" as="bar" /></i><b><Hole w={40} /></b></span>;
