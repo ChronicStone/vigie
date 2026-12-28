@@ -2,17 +2,18 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import type { CustomerFile } from "@server/api/customer.ts";
 import { customerFileFn } from "@web/fns/customers.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { errorStatus, useScoped } from "@web/lib/api.ts";
-import { Go, useGo } from "@web/lib/go.tsx";
+import { useScoped } from "@web/lib/api.ts";
+import { useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { z } from "@web/lib/search.ts";
-import { Facts, factsOf, type FactsPlan, StoryBlock } from "../customers/blocks.tsx";
+import { Facts, factsOf, type FactsPlan, Stakes, StoryBlock } from "../customers/blocks.tsx";
 import { Asked, Habits } from "../customers/read.tsx";
 import { customerOf } from "../customers/words.ts";
 import { StuckBlock } from "../flows/road.tsx";
 import { RunRail } from "../jobs/run.tsx";
-import { Answer, ButtonLink, Empty, Hole, MenuItem, ObjectHeader, Parts, Sheet, Tag, ThingMenu, usePlan, copyText } from "../kit/index.ts";
+import { ButtonLink, Hole, MenuItem, ObjectHeader, Parts, Sheet, Tag, ThingMenu, usePlan, copyText } from "../kit/index.ts";
 import { PageName } from "../shell/bar.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 
 type Of = "accounts" | "people";
 const kindOf = (of: string) => (["accounts", "people"] as const).find((kind) => kind === of);
@@ -27,9 +28,7 @@ function CustomerRoute() {
   const { id, ...params } = Route.useParams();
   const of = kindOf(params.of)!;
   const asked = useScoped(customerFileFn, { of, id });
-  if (asked.error && errorStatus(asked.error) === 404) return <Empty kind="person" action={<ButtonLink render={<Go to="/customers" />}>All customers</ButtonLink>}>Nobody by this id in 30 days</Empty>;
-  const page = (file?: CustomerFile) => <Customer key={id} of={of} id={id} file={file} />;
-  return <Answer of={asked} waiting={page()}>{page}</Answer>;
+  return <OneThing of={asked} fn={customerFileFn} asks={{ of, id }} last={({ seen }) => seen ?? undefined}>{(one, known) => <Customer key={id} of={of} id={id} one={one} known={known} />}</OneThing>;
 }
 
 /** What waits or gave up is wrong now. An error they met is over: the figure says it. */
@@ -50,26 +49,29 @@ const planOf = (file: CustomerFile): Plan => {
 };
 
 /** One customer, waiting or there: what is wrong for them now and the button for it, where they were, and all that was done for them. */
-function Customer({ of, id, file }: { of: Of; id: string; file?: CustomerFile }) {
+function Customer({ of, id, one, known: file }: { of: Of; id: string; /** What the period says of them. */ one?: CustomerFile; known?: CustomerFile }) {
   const { at, step } = useAddress(Route);
   const plan = usePlan(`one of the ${of}`, file && planOf(file), FIRST);
   const stuck = file ? stuckOf(file) : [];
   const only = at.only === "trouble";
   const wrong = plan.stuck.map((kind, i) => {
-    const one = stuck[i];
-    return kind === "road" ? <StuckBlock key={one?.id ?? i} nth={i} at={one?.road && { flow: one.road.process, key: one.road.key, name: one.name, to: one.to }} /> : <RunRail key={one?.id ?? i} nth={i} id={one?.run} />;
+    const their = stuck[i];
+    return kind === "road" ? <StuckBlock key={their?.id ?? i} nth={i} at={their?.road && { flow: their.road.process, key: their.road.key, name: their.name, to: their.to }} /> : <RunRail key={their?.id ?? i} nth={i} id={their?.run} />;
   });
+  const isStuck = wrong.length > 0;
   return (
     <>
       <PageName>{file?.name ?? id}</PageName>
       <ObjectHeader kind="person" tone={plan.tag && file ? "bad" : undefined} name={file?.name} mono={file && file.name === file.id} tag={plan.tag && (file ? <Tag>{saysOf(stuck)}</Tag> : <Hole w={96} as="tag" />)} menu={<More of={of} id={id} file={file} />} actions={plan.mail && (file ? <ButtonLink render={<a href={`mailto:${file.email}`} />}>Write</ButtonLink> : <Hole w={56} as="control" />)}
-        facts={<Habits of={file} />}>
+        facts={<Habits of={one} />}>
         {plan.under && (file ? underOf(file) : <Hole w={150} />)}
       </ObjectHeader>
-      <Asked of={file} />
-      <Sheet>
-        <Parts span={8}>{wrong}<StoryBlock of={of} id={id} wrong={plan.wrong || only} only={only} most={at.most} onOnly={(next) => step({ only: next ? "trouble" : undefined, most: undefined })} onMore={(most) => step({ most })} /></Parts>
-        <Parts span={4}><Facts of={file} title={of === "accounts" ? "Account" : "Person"} plan={plan} /></Parts>
+      {isStuck && <Sheet fills><Parts span={8}>{wrong}</Parts><Parts span={4}><Stakes of={file} plan={plan} /></Parts></Sheet>}
+      {/* The first time, nothing says before the answer that something is stuck: what stands under it comes there, and is not pushed down. */}
+      <Asked key={String(isStuck)} of={one} />
+      <Sheet key={`story ${isStuck}`}>
+        <Parts span={8}><StoryBlock of={of} id={id} wrong={plan.wrong || only} only={only} most={at.most} onOnly={(next) => step({ only: next ? "trouble" : undefined, most: undefined })} onMore={(most) => step({ most })} /></Parts>
+        <Parts span={4}>{!isStuck && <Stakes of={file} plan={plan} />}<Facts of={file} title={of === "accounts" ? "Account" : "Person"} plan={plan} /></Parts>
       </Sheet>
     </>
   );

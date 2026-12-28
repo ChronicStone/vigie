@@ -31,7 +31,7 @@ export function StoryBlock({ of, id, wrong, only, most = PAGE, onOnly, onMore }:
   const columns = useMemo(() => didFor(narrow), [narrow]);
   const open = (row: string) => { const to = rows?.find((one) => one.id === row)?.to; if (to) go(to); };
   return (
-    <Block kind="logs" title="Story" tabs={wrong && <Tabs label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} tabs={[{ value: "all", label: "Story" }, { value: "trouble", label: "Trouble" }]} />} footer={story.data?.more && <Button onClick={() => onMore(most + PAGE)}>Show more</Button>}>
+    <Block kind="logs" title="Story" tabs={wrong ? <Tabs label="What is listed" value={only ? "trouble" : "all"} onChange={(next) => onOnly(next === "trouble")} tabs={[{ value: "all", label: "Story" }, { value: "trouble", label: "Trouble" }]} /> : undefined} footer={story.data?.more && <Button onClick={() => onMore(most + PAGE)}>Show more</Button>}>
       <Table label={only ? "Their trouble" : "Their story"} of={story} fit columns={columns} rows={rows} rowId={(row) => row.id} onOpen={open} empty={only ? "Nothing went wrong in this period" : "Nothing in this period"} />
     </Block>
   );
@@ -73,14 +73,23 @@ const accountOf = (of: CustomerFile) => {
 };
 export const factsOf = (of: CustomerFile): FactsPlan => ({ account: accountOf(of).map(([name]) => name), people: of.people.length > 1, keys: of.keys.length > 0, spent: of.worth !== null, same: of.same.length > 0, issues: of.issues.length > 0 });
 
-/** What they are worth, who else has their trouble, who they are, their keys and what they ran into. */
-export function Facts({ of, title, plan }: { of?: CustomerFile; title: string; plan: FactsPlan }) {
-  const [go, open] = [useGo(), useOpen()];
+/** What they are worth, and who else has their trouble: beside it when there is one. */
+export function Stakes({ of, plan }: { of?: CustomerFile; plan: FactsPlan }) {
+  const open = useOpen();
   const months = of?.worth?.months ?? [];
   return (
     <>
       {plan.spent && <Block kind="person" title={of?.worth?.label ?? <Hole w={56} />}><Measure value={of?.worth && worthOf(of.worth.value, of.worth.currency)} label={of?.worth?.note} aside={of?.since && `since ${of.since.slice(0, 4)}`} />{(!of || months.length > 1) && (of ? <StepArea values={months} max={Math.max(...months) * 1.2} /> : <StepArea waiting />)}</Block>}
       {plan.same && <Block kind="alert" title="Same trouble" meta={of && say.count(of.same.length)} actions={of?.troubles[0]?.causeTo && <ButtonLink render={<Go to={of.troubles[0].causeTo.to} />}>{of.troubles[0].causeTo.label}</ButtonLink>}><Table label="Same trouble" fit bare columns={SAME} rows={of?.same.slice(0, FEW)} rowId={({ id }) => id} onOpen={(id) => open(customerOf(of!.same.find((one) => one.id === id)!))} empty="" /></Block>}
+    </>
+  );
+}
+
+/** Who they are, their keys and what they ran into. */
+export function Facts({ of, title, plan }: { of?: CustomerFile; title: string; plan: FactsPlan }) {
+  const [go, open] = [useGo(), useOpen()];
+  return (
+    <>
       <Block kind="file" title={title}>{of ? <Pairs rows={accountOf(of)} /> : <Pairs waiting={plan.account} />}</Block>
       {plan.people && <Block kind="person" title="People" meta={of && say.count(of.people.length)}><Table label="People" fit bare columns={PEOPLE} rows={of?.people} rowId={({ id }) => id} onOpen={(id) => open({ is: "person", id })} empty="" /></Block>}
       {plan.keys && <Block kind="key" title="API keys" meta={of && say.count(of.keys.length)}><Table label="API keys" fit columns={KEYS} rows={of?.keys} rowId={(one) => one.key} onOpen={(id) => go("/logs", { q: `apiKey.id:${id}` })} empty="" /></Block>}

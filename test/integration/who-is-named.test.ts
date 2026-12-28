@@ -32,7 +32,7 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("a customer's page", () => {
 
   test("opened by its real id, says nothing to someone who sees aliases, not even that it exists", async () => {
     for (const [of, id] of [["accounts", "acc_1"], ["people", "user_81"]] as const) {
-      expect(await open(viewer, of, id).then((file) => JSON.stringify(file), (error: Error) => error.message)).toEndWith("Nobody by this id was here in the last 30 days.");
+      expect(await open(viewer, of, id).then((file) => JSON.stringify(file), (error: Error) => error.message)).toEndWith("Nobody by this id was here in this period.");
       expect(await open(support, of, id)).toMatchObject({ name: of === "accounts" ? "North Hotel" : "Lea Martin", email: expect.stringContaining("@north.example") });
     }
   });

@@ -5,9 +5,10 @@ import { useScoped } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useState } from "react";
-import { Answer, asOf, Block, Button, ButtonLink, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, HourMap, Ident, type Kind, Parts, Ranks, Read, Sheet, Table, Tabs, Tag } from "../kit/index.ts";
+import { asOf, Block, Button, ButtonLink, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, HourMap, Ident, type Kind, Parts, QuietBand, Ranks, Read, Sheet, Table, Tabs, Tag } from "../kit/index.ts";
 import css from "./customers.module.css";
 import { daysOf, WEEK } from "./day.tsx";
+import { OneThing } from "../shell/one-thing.tsx";
 import { agoOf, customerTo, troubleOf } from "./words.ts";
 
 const FIGURES: FigureToCome[] = [{ id: "requests", label: "Requests" }, { id: "refused", label: "Refused" }, { id: "answers", label: "Answers p95" }, { id: "people", label: "People" }];
@@ -33,12 +34,13 @@ export function CustomerRead({ row, now }: { row?: CustomerRow; now: number }) {
   const page = (file?: CustomerFile) => (
     <>
       <Block kind="person" tone={row?.trouble ? "bad" : undefined} title={row?.name ?? <Hole w={120} />} link={to} tag={row?.trouble && <Tag link={<Go to={row.trouble.to} />}>{troubleOf(row.trouble, now)}</Tag>} actions={to ? <ButtonLink render={to}>Open</ButtonLink> : <Hole w={48} as="control" />}>
+        <QuietBand />
         <Habits of={file} />
       </Block>
       <Asked key={row?.id} of={file} few />
     </>
   );
-  return <Answer key={row?.id} of={asked} waiting={page()}>{page}</Answer>;
+  return <OneThing key={row?.id} of={asked} fn={customerFileFn} asks={{ of: row?.of ?? "accounts", id: row?.id ?? "" }} last={({ seen }) => seen ?? undefined}>{page}</OneThing>;
 }
 
 const call = columnsOf<Call>();
@@ -66,12 +68,12 @@ export function Asked({ of: file, few }: { of?: CustomerFile; few?: boolean }) {
   const tabs = (["writes", "reads", "refused"] as const).map((value) => ({ value, label: NAMES[value], count: file?.calls[value] }));
   return (
     <Sheet fills>
-      <Block span={8} kind="service" title="What they asked" footer={!few && more > 0 && <Button kind="act" onClick={() => setMost(most + PAGE)}>{`${say.count(more)} more`}</Button>} ruled tabs={<Tabs label="What they asked" waiting={!file} value={which} onChange={choose} tabs={tabs} />}>
+      <Block span={8} kind="service" title="What they asked" footer={!few && more > 0 && <Button onClick={() => setMost(most + PAGE)}>{`${say.count(more)} more`}</Button>} tabs={<Tabs label="What they asked" waiting={!file} value={which} onChange={choose} tabs={tabs} />}>
         <Table label="What they asked" of={calls} fit columns={CALLS} rows={calls.data?.slice(0, most)} rowId={({ id }) => id} onOpen={(id) => { const one = calls.data?.find((each) => each.id === id); if (one) go(one.to); }} empty={NOTHING[which]} />
       </Block>
       <Parts span={4}>
         <Most title="Comes with" kind="browser" awaits={3} rows={file?.comes} />
-        <Most title="Asks for" kind="traces" awaits={5} rows={file?.asks.slice(0, FEW - Math.max(1, file.comes.length))} />
+        <Most title="Asks for" kind="traces" awaits={5} rows={file?.asks.slice(0, (few ? FEW : FEW + 2) - Math.max(1, file.comes.length))} />
       </Parts>
     </Sheet>
   );

@@ -81,7 +81,10 @@ export async function customerFile({ of, id, ...input }: Asked) {
   const account = of === "accounts" ? id : head?.account || ((await households(input)).accountOf(id) ?? "");
   const facts = of === "accounts" ? accountFacts(id) : undefined;
   const person = of === "people" ? personFacts(id) : undefined;
-  if (!head?.events && !facts && !person && !issues.length) throw new HttpError(404, "Nobody by this id was here in the last 30 days.");
+  const isKnown = facts !== undefined || person !== undefined || issues.length > 0;
+  const isLong = input.to - input.from >= 30 * DAY;
+  // Over a month, whoever is known has a page, even when they did nothing.
+  if (!head?.events && !(isKnown && isLong)) throw new HttpError(404, isKnown ? "Not here in this period." : `Nobody by this id was here in ${isLong ? "30 days" : "this period"}.`);
   const points = (kind: string): Point[] => slots.filter((row) => row.kind === kind).map(({ slot, n, bad }) => ({ at: clock.start + Number(slot) * clock.step, n, bad }));
   const [requests, jobs] = [points("request"), points("task")];
   const asked = head?.asked ?? 0;
