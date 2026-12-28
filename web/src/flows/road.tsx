@@ -128,6 +128,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
       called={run?.kind ?? step?.label}
       link={run && <Go {...toOf({ is: "job", name: run.kind })} />}
       meta={last?.worker}
+      under
       {...(step ? head : plan.run && { actions: <Hole w={84} as="control" /> })}
     >
       {plan.jam && (blocker ? <Jam waiting={(road?.behind ?? 0) + (step?.state === "held" ? 0 : 1)} kind={blocker.kind} name={blocker.name} why={blocker.why} opens={whoIs(blocker)} /> : <Jam />)}
@@ -146,7 +147,7 @@ export function StepError(of: Of) {
   const { run, isKnown } = useStepRun(of);
   const last = run?.state === "DONE" ? undefined : run?.tries.findLast(({ failed }) => failed);
   if (isKnown && !last) return null;
-  if (!run || !last) return <Block kind="issue" tone="bad" title={<Hole w={160} />}><Lines label="Broke at" waiting={1} /><Pairs waiting={["Same error", "Why"]} /></Block>;
+  if (!run || !last) return <Block kind="issue" title={<Hole w={160} />}><Lines label="Broke at" waiting={1} /><Pairs waiting={["Same error", "Why"]} /></Block>;
   const { source, broke, same } = run;
   const times = run.tries.filter(({ failed }) => failed).length;
   const at = source ?? (broke && { path: broke.file, line: broke.line });
