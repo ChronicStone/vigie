@@ -96,9 +96,9 @@ function OneLane({ lane: { kind, name, times, took, bars }, whole, format, many,
   const said = times ? many(times, kind) : "";
   const { to, search } = open((under ?? longest).step);
   return (
-    <Go className={css.lane} to={to} search={search} data-press="" data-kind={kind} style={{ "--hue": `var(--k-step-${HUE[kind]})` } as CSSProperties} aria-label={[name, said, format(took)].filter(Boolean).join(", ")} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setUnder(undefined)}>
+    <Go className={css.lane} to={to} search={search} data-press="" data-kind={kind} style={{ "--hue": `var(--k-step-${HUE[kind]})` } as CSSProperties} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setUnder(undefined)}>
       <span className={css.name}><PixelIcon kind={ICON[kind]} size={14.4} plain /><b>{nameIn(name)}</b>{said && <small>{said}</small>}</span>
-      <span className={css.track}>
+      <span className={css.track} aria-hidden="true">
         {thin.length > 0 && (
           <svg viewBox="0 0 1000 1" preserveAspectRatio="none" data-comes="" aria-hidden="true">
             {[...Map.groupBy(thin, looks)].map(([look, all]) => <path key={look} data-look={look} style={fullOf(all[0]!)} d={drawn(all)} />)}

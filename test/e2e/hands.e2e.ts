@@ -184,7 +184,7 @@ test("any value of a line is pressed: only the lines that have it stay, the line
 
 test("far down a list, the row that is reached is in sight", async () => {
   await visit("/traces");
-  const list = page.locator("main [role=grid][data-press]");
+  const list = page.getByRole("grid", { name: "Traces", exact: true });
   await list.locator("[role=row][id]").first().waitFor();
   await list.focus();
   for (let i = 0; i < 30; i++) await type("j");
