@@ -17,7 +17,7 @@ const tokenIn = (id: string) => ({ type: "token", id, name: listTokens().find((t
 export function addToken(input: { kind: TokenKind; name: string; scope: TokenScope; project?: string; environment?: string; days?: number | null; sites?: string[]; perMinute?: number }, actor: Actor) {
   if (!input.name.trim()) throw new HttpError(400, "A token needs a name.");
   const token = createToken(input, actor);
-  audit(actor, "Made a key", { target: { type: "token", id: token.id, name: input.name }, permission: "keys:manage", at: { project: input.project ?? DEFAULT_PROJECT, environment: input.environment }, changes: changed({}, { kind: input.kind, scope: input.scope, expires: token.expires ?? undefined, sites: input.sites, perMinute: input.perMinute }) });
+  audit(actor, "Made a key", { target: { type: "token", id: token.id, name: input.name }, permission: "keys:manage", at: { project: input.project ?? DEFAULT_PROJECT, environment: token.environment }, changes: changed({}, { kind: input.kind, scope: input.scope, expires: token.expires ?? undefined, sites: input.sites, perMinute: input.perMinute }) });
   return token;
 }
 
@@ -53,6 +53,6 @@ export function decideLink(input: { code: string; allow: boolean; environment?: 
   visit(actor.access, "keys:manage", DEFAULT_PROJECT);
   const result = answerLink(input, actor);
   if (!result) throw new HttpError(404, "This code has expired or was already used. Run the installer again.");
-  audit(actor, result.allowed ? "Linked an app" : "Refused to link an app", { target: { type: "app", name: result.service }, permission: "keys:manage", at: { project: DEFAULT_PROJECT, environment: input.environment } });
+  audit(actor, result.allowed ? "Linked an app" : "Refused to link an app", { target: { type: "app", name: result.service }, permission: "keys:manage", at: { project: DEFAULT_PROJECT, environment: result.environment ?? input.environment } });
   return result;
 }

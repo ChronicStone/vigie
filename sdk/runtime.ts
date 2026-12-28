@@ -41,6 +41,8 @@ export type Ambient = {
   run?: { kind: string; id?: string; attempt?: number; queue?: string };
   context?: Wire;
 };
+/** What an adapter says: with it, which request or which job this is, once it knows. */
+export type Around = Ambient & { unit?: unknown };
 
 /** The store itself, for a library that says its work on a channel of Node: `channel.start.bindStore(store, …)`. Undefined in a page. */
 export const store = around.storage;
@@ -68,7 +70,7 @@ type Shared = {
   carried: Map<string, () => Wire>;
   /** What the values of the contexts are. */
   around: Map<string, Fields>;
-  surrounds: (() => Ambient | undefined)[];
+  surrounds: (() => Around | undefined)[];
   /** What `vigie.job`, `vigie.alert` and the others said, in order. */
   defined: object[];
   /** While definitions are read: hears each one, with the stack that says at which line. */
@@ -127,14 +129,17 @@ export function given(): Wire {
   for (const read of shared().contexts.values()) quietly(() => { all = { ...all, ...read() }; });
   return { ...all, ...ambient().context };
 }
-export function ambient(): Ambient {
-  const mine = around.get() as Ambient | undefined;
-  let all: Ambient = {};
+/** What the adapters say of it. */
+function surroundings(): Around {
+  let all: Around = {};
   for (const read of shared().surrounds) quietly(() => { all = { ...all, ...read() }; });
-  return { ...all, ...mine };
+  return all;
 }
+export const ambient = (): Ambient => around.over(surroundings()) as Ambient;
+/** A job has what the `run` around it said: a copy, so that what is learned in one is not on the next. */
+export const brought = (unit?: unknown): Wire => ({ ...(around as { given?: (unit: unknown) => object | undefined }).given?.(unit) });
 /** For the adapter of a framework that keeps its own store: says what is around the code that runs, each time it is asked. */
-export const surround = (read: () => Ambient | undefined) => void shared().surrounds.push(read);
+export const surround = (read: () => Around | undefined) => void shared().surrounds.push(read);
 /** What goes with a job into its queue, and what comes out of it in another process: its trace, and what was said of the customer. */
 export const pack = (): string => { const { trace, root = trace, span, user, context } = ambient(); return JSON.stringify({ trace, root, span, user, context }); };
 export function unpack(text: unknown): Ambient {
@@ -146,12 +151,11 @@ export function unpack(text: unknown): Ambient {
   }
 }
 /** The first one around some work also opens its context: one object, so what is learned on the way is known until the end, and by nobody else. */
-export const within = <T>(more: Ambient, work: () => T): T => around.run({ context: {}, ...(around.get() as Ambient | undefined), ...more }, work);
-/** On a server, inside a request or a job: for it alone. Anywhere else, for the whole process. */
-export function learn(name: string, read: () => Wire) {
-  const here = typeof document === "undefined" ? ambient().context : undefined;
-  if (here) Object.assign(here, read());
-  else shared().contexts.set(name, read);
+export const within = <T>(more: Ambient, work: () => T): T => around.run(more, work, surroundings);
+/** Inside a request or a job: for it alone. Anywhere else a server may refuse. In a page there is one person, so it is for all of it. */
+export function learn(name: string, said: Wire | (() => Wire)) {
+  const read = () => (typeof said === "function" ? said() : said);
+  if (!around.kept(name, said, read, surroundings)) shared().contexts.set(name, read);
 }
 
 /** What makes two definitions of one name disagree: a package that is read twice, in ESM and in CJS, agrees with itself. */

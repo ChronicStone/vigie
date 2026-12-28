@@ -161,7 +161,8 @@ test("a dashboard, changed without a mouse", async () => {
 async function tabTo(name: RegExp, most = 60) {
   const seen: string[] = [];
   do { await type(ENGINE === "webkit" ? "Alt+Tab" : "Tab"); seen.push(await here()); } while (!name.test(seen.at(-1)!) && seen.length < most);
-  expect(seen.at(-1)).toMatch(name);
+  // All of them are said when it is not there: which it was on tells why.
+  expect(name.test(seen.at(-1)!) ? "" : `${page.url()}: ${seen.join(" | ")}`).toBe("");
 }
 
 test("from a blocked queue to the run that blocks it", async () => {

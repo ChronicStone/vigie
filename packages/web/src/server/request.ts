@@ -156,9 +156,11 @@ const isAnswer = (thrown: unknown) => thrown instanceof Response || Boolean(thro
 /** Of a server that is one file while someone writes the app: how to read a stack as its own files. */
 let read = (stack: string) => stack;
 export const readStacks = (by: typeof read) => void (read = by);
+/** SvelteKit gives an error as an object with the same words. */
+const isLikeError = (thrown: unknown): thrown is Error => typeof (thrown as Error | null)?.message === "string" && typeof (thrown as Error).name === "string";
 /** What was thrown, without what was in its addresses. */
 export const errorOf = (thrown: unknown) => {
-  const { name, message, stack } = thrown instanceof Error ? thrown : { name: "Error", message: String(thrown), stack: undefined };
+  const { name, message, stack } = isLikeError(thrown) ? thrown : { name: "Error", message: String(thrown), stack: undefined };
   return { name, message: cleaned(message).slice(0, 500), stack: stack && cleanedStack(read(stack), message).slice(0, 8_000) };
 };
 export function failed(one: Answering, thrown: unknown, extra: Fields = {}) {

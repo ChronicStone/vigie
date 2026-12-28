@@ -20,7 +20,8 @@ let vigie: Running;
 let page: Page;
 
 beforeAll(async () => {
-  vigie = await start({ hours: 6 });
+  // With a second environment, the bar has one thing more on every page.
+  vigie = await start({ hours: 6, also: "STG" });
   // Where midnight has just passed: what happened an hour ago has its day before it, the longest that a time gets.
   const hour = new Date().getUTCHours();
   page = await vigie.open({ colorScheme: "dark", timezoneId: `Etc/GMT${hour > 12 ? `-${24 - hour}` : `+${hour}`}` });
@@ -61,6 +62,24 @@ for (const [what, project] of [["with data", "default"], ["with nothing yet", "a
         expect(wrong).toEqual({});
       });
   });
+
+test("the environment is before the name of the page, and another one is a step that Back undoes", async () => {
+  const is = (name: string) => page.getByRole("button", { name: `${name}, change the environment` });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await visit("/logs");
+    await is("Prod").click();
+    expect(await page.getByRole("menuitemradio").allInnerTexts()).toEqual(["Prod", "Test"]);
+    await page.getByRole("menuitemradio", { name: "Test" }).click();
+    await is("Test").waitFor();
+    expect(new URL(page.url()).searchParams.get("env")).toBe("STG");
+    await page.goBack();
+    await is("Prod").waitFor();
+  }
+  // Settings are of every environment.
+  await visit("/settings/people");
+  expect(await page.getByRole("button", { name: /change the environment/ }).count()).toBe(0);
+});
 
 /** Letters are not steps: Back leaves the list, and the field says what the address says. */
 describe("a search", () => {

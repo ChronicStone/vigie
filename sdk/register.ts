@@ -164,7 +164,7 @@ function follow(url: string, resource: object): Provider | undefined {
   lettingThrough(instrumentations, () => !isOurs());
   surround(() => {
     const span = api.trace.getActiveSpan()?.spanContext();
-    return span && { trace: span.traceId, span: span.spanId, context: saidIn(api.context.active() as Around) };
+    return span && { trace: span.traceId, span: span.spanId, ...saidIn(api.context.active() as Around) };
   });
   if (followed) {
     if (chosen === undefined) delete env.OTEL_NODE_ENABLED_INSTRUMENTATIONS;

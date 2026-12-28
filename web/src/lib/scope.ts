@@ -8,7 +8,7 @@ export type Range = keyof typeof RANGES;
 /** A name the project's telemetry carries, such as PRD. */
 export type Env = string;
 /** `first`: when its first event came. */
-export type Environment = { key: Env; label: string; first?: number | null };
+export type Environment = { key: Env; label: string; /** A mistake is felt there: the main one. */ protected?: boolean; first?: number | null };
 
 /** Those of the project on screen that this person may read. Known before the first query. */
 let known: Environment[] = [{ key: "PRD", label: "Prod" }];

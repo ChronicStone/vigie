@@ -3,8 +3,9 @@ import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { createPortal } from "react-dom";
 import { Button, copyText, Crumbs, IconButton, type Kind, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied } from "../kit/index.ts";
 import { clock, day, days, times } from "@web/lib/say.ts";
-import { rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
+import { environments, rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
 import css from "./bar.module.css";
+import { EnvironmentHere } from "./env.tsx";
 import { Go, useStep } from "./go.tsx";
 import { nameOf, whereIs, type Place, type View } from "./places.ts";
 
@@ -170,17 +171,21 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
   const { tag, setTabs, setEnd, own = 0, alone = false, menus = 0, setRest, short, setShort, folds, setFolds, only } = use(Bar) ?? {};
   const services = only ?? all;
   const bar = useRef<HTMLElement>(null);
-  /** A long period or many lists take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the lists to a line of their own. */
+  /** A long period or many lists take the room of the others. Nothing in the bar is cut: tools go to the More menu, then the lists to a line of their own, then the name of the environment, whose square stays. */
   const fold = useCallback(() => {
     const row = bar.current;
     if (!row) return;
-    const is = (name: "short" | "folds", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
+    const is = (name: "short" | "folds" | "bare" | "least", on: boolean) => { row.toggleAttribute(`data-${name}`, on); return on; };
     const { paddingLeft, paddingRight } = getComputedStyle(row);
+    is("bare", false);
+    is("least", false);
     const small = is("short", row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) <= SHORT);
     is("folds", small);
     const over = is("folds", small || row.scrollWidth > row.clientWidth);
     setFolds?.(over);
     setShort?.(is("short", small || row.scrollWidth > row.clientWidth));
+    is("bare", row.scrollWidth > row.clientWidth);
+    is("least", row.scrollWidth > row.clientWidth);
   }, [setFolds, setShort]);
   useLayoutEffect(() => {
     if (!bar.current) return;
@@ -195,11 +200,12 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
   const tools = page?.tools ?? NONE;
   const tabs = at && !at.one && at.place.views ? at.place : null;
   useEffect(() => setRest?.({ tools, services }), [setRest, tools, services]);
-  const { custom, from, to, services: chosen } = useScope();
-  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, custom, from, to, chosen]);
+  const { env, custom, from, to, services: chosen } = useScope();
+  useLayoutEffect(fold, [fold, short, path, tools, services, own, hasLink, alone, menus, tag, env, custom, from, to, chosen]);
   return (
     <header ref={bar} className={css.bar} data-short={short ? "" : undefined} data-folds={folds ? "" : undefined} data-tabs={tabs ? "" : undefined} data-list={at && !at.one ? "" : undefined}>
       <span className={css.menu}><IconButton icon="menu" label="Menu" onClick={onMenu} /></span>
+      <EnvironmentHere />
       <Title at={at} />
       {at?.one && tag && <Tag tone="quiet">{tag}</Tag>}
       {tabs && <Tabs key={tabs.to} place={tabs} view={at?.view} short={short} />}
@@ -207,7 +213,7 @@ export function TopBar({ services: all, setTools, onMenu }: { services: readonly
       <span className={css.space} />
       {hasLink && <span className={css.wide}><CopyLink /></span>}
       <span className={css.own} ref={setTools} />
-      <Tools tools={alone ? NONE : tools} services={services} tight={Boolean(at?.one) || own > 0} merged={menus > 0} />
+      <Tools tools={alone ? NONE : tools} services={services} tight={Boolean(at?.one) || own > 0 || environments().length > 1} merged={menus > 0} />
       <span className={css.own} ref={setEnd} />
     </header>
   );

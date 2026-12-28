@@ -37,7 +37,7 @@ beforeEach(() => {
           return spanOf(one);
         },
       }),
-      setSpan: (context, span) => ({ ...context, span }),
+      setSpan: (context, span) => ({ ...context, span, setValue(_: symbol, value: unknown) { return { ...this, http: value }; } }),
       getActiveSpan: () => current.getStore()?.span as never,
     },
   };
