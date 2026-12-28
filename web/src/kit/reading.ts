@@ -83,7 +83,7 @@ export function sqlLines(statement: string): string {
     .join("");
 }
 
-const PLAIN_SQL = /(?<parameter>\$\d+|\{\w+:\w+\}|(?<!:):\w+|\?)|(?<word>[A-Za-z_][\w.]*)(?=(?<call>\s*\()?)|(?<mark>[^\s\w]+)/g;
+const PLAIN_SQL = /(?<ours>\$__\w+)|(?<parameter>\$\d+|\{\w+:\w+\}|(?<!:):\w+|\?)|(?<word>[A-Za-z_][\w.]*)(?=(?<call>\s*\()?)|(?<mark>[^\s\w]+)/g;
 
 /** The words of the language itself. The grammar knows hundreds more, and people call their columns by them: status, name, type, date. */
 const KEYWORDS = new Set("select insert into update delete from where and or not null is in as on using join left right inner outer full cross natural group order by having limit offset union all intersect except distinct case when then else end exists between like ilike asc desc nulls with recursive values set returning conflict do nothing create alter drop truncate table index view materialized concurrently unique primary foreign references constraint default check cascade begin commit rollback savepoint release transaction explain analyze vacuum grant revoke for skip locked nowait window partition over rows range preceding following unbounded filter within lateral interval final prewhere settings cast collate escape true false if column add rename replace temporary trigger function procedure execute returns merge matched call lock listen notify show copy".split(" "));
@@ -130,7 +130,7 @@ export function readSql(lines: Piece[][]): Piece[][] {
       if (piece.ink) return [piece];
       const dollar = piece.text.endsWith("$") && line[index + 1]?.ink === "sql-number";
       const text = dollar ? piece.text.slice(0, -1) : piece.text;
-      const pieces = cut(text, PLAIN_SQL, ({ 0: all, groups = {} }) => [{ text: all, ink: groups.parameter ? "sql-param" : groups.mark ? "sql-operator" : word(all, Boolean(groups.call) || /^\s*\(/.test(next) && text.trimEnd().endsWith(all)) }]);
+      const pieces = cut(text, PLAIN_SQL, ({ 0: all, groups = {} }) => [{ text: all, ink: groups.ours ? "sql-function" : groups.parameter ? "sql-param" : groups.mark ? "sql-operator" : word(all, Boolean(groups.call) || /^\s*\(/.test(next) && text.trimEnd().endsWith(all)) }]);
       return dollar ? [...pieces, { text: "$", ink: "sql-param" }] : pieces;
     }),
   );
@@ -143,10 +143,10 @@ export const readJson = (text: string): Piece[] => cut(text, JSON_WORD, ({ 0: al
 /** What is written of a piece. A statement and a command of a cache are in small letters everywhere, however an app or a person typed them. */
 export const written = ({ text, ink }: Piece): string => (ink === "sql-keyword" || ink === "cache-command" || (ink === "sql-function" && text === text.toUpperCase()) ? text.toLowerCase() : text);
 
-/** What an app declared, a name and its value on each line: `every: "15m",`. It needs no grammar, which would weigh more than the page it is on. */
-export const readDeclared = (code: string): Piece[][] => code.split("\n").map((line) => {
-  const [, space, name, value, end] = /^(\s*)("[^"]*"|[\w.-]+): (.*?)(,?)$/.exec(line) ?? [];
-  if (name === undefined) return [{ text: line, ink: "code-mark" }];
-  const ink = value === "{" ? "code-mark" : value!.startsWith('"') ? "code-string" : /^-?[\d.]+$/.test(value!) ? "code-number" : "code-keyword";
-  return [{ text: `${space}${name}`, ink: name.startsWith('"') ? "code-string" : "code-variable" }, { text: ": ", ink: "code-mark" }, { text: value!, ink }, ...(end ? [{ text: end, ink: "code-mark" as const }] : [])];
-});
+const DECLARED = /(?<string>"[^"]*")|(?<number>-?\d+(?:\.\d+)?)|\s*(?<called>[A-Za-z_$][\w$]*(?=\())|\s*(?<word>[A-Za-z_$][\w$]*)|\s*[^\s\w"$]+\s*/g;
+const KEYWORD = /^(?:import|from|true|false|null)$/;
+/** What an app declared, and the few lines that declare it: `every: "15m",`. It needs no grammar, which would weigh more than the page it is on. */
+export const readDeclared = (code: string): Piece[][] => code.split("\n").map((line) => cut(line, DECLARED, ({ 0: text, groups = {} }) => {
+  const { string, number, called, word } = groups;
+  return [{ text, ink: string ? "code-string" : number ? "code-number" : called ? "code-function" : !word ? "code-mark" : KEYWORD.test(word) ? "code-keyword" : "code-variable" }];
+}));

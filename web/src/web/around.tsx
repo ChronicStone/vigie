@@ -47,4 +47,4 @@ vigie.flow("buying", {
   },
 });`;
 /** No flow follows a visit: the lines that make one. */
-export const NoFlow = () => <Block span={7} kind="steps" title="No flow" actions={<CopyButton kind="quiet" text={FLOW} />}><Code lang="ts">{FLOW}</Code></Block>;
+export const NoFlow = () => <Block span={7} kind="steps" title="No flow" actions={<CopyButton kind="quiet" text={FLOW} />}><Code lang="declared">{FLOW}</Code></Block>;
