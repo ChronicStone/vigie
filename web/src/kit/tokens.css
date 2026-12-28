@@ -38,6 +38,8 @@
   /* The ground of a tag. */
   --k-chip: light-dark(#e9ebf0, #282a31);
   --k-blue-tag: light-dark(#e3effc, #14263b);
+  /* The free squares of a disk: on white they are squares, not a tint. */
+  --k-blue-room: light-dark(#cbe0f9, var(--k-blue-tag));
   --k-bad-tag: light-dark(#fbe1e5, #4a2230);
   --k-ok-tag: light-dark(#ddf3e7, #12291f);
   --k-warn-tag: light-dark(#fcf1da, #30240f);

@@ -123,7 +123,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const isComing = use(Quiet) === null && waiting;
   const { title, kind = "line", series, start, step, before, format = compact, formatTick = props.format ?? compactTick, height = 200, low = false, axes = true, names = false, quiet = false, inset = false, limit, wrong, framed, tens = false, parts = false, every = 0, lead, onOpen } = props;
   const combine = props.combine ?? COMBINE[kind];
-  const { clock, period: [asked, until], events, now, zoomed, zoom } = useChartGroup();
+  const { clock, period: [asked, until], guessed, events, now, zoomed, zoom } = useChartGroup();
   const frame = useSyncExternalStore(clock.onFrame, () => clock.frame, () => clock.frame);
   const aside = useBlockAside();
   const adds = kind === "count" || kind === "bars";
@@ -408,7 +408,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
       <div className={css.held}>
       <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": isComing || undefined } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
-        {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={isComing} /></svg>}
+        {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={isComing} guessed={guessed} /></svg>}
         {layout && isComing && <Wire left={layout.left} right={size.width - layout.right} bottom={size.height - layout.base - 1} tall={layout.base - layout.plotTop} />}
         {layout && !waiting && (
           <>

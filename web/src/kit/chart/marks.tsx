@@ -136,7 +136,7 @@ interface MarksProps extends Pick<ChartProps, "limit" | "wrong" | "framed" | "pa
 const crisp = (n: number) => Math.round(n) + 0.5;
 
 /** What is known before anything has come: the lines of the scale and the hours. Its numbers are known with the answer: until then their places are empty. */
-export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean }) {
+export function Scale({ layout, waiting, guessed }: { layout: Layout; waiting: boolean; /** Its hours are not known either. */ guessed?: boolean }) {
   const { left, right, edge, base, plotTop, x, y, ticks, hours, last } = layout;
   return (
     <>
@@ -151,7 +151,7 @@ export function Scale({ layout, waiting }: { layout: Layout; waiting: boolean })
           </Fragment>
         );
       })}
-      {hours.map(({ at, label }) => <text key={at} x={x(at)} y={base + 21} textAnchor={x(at) - left < 16 ? "start" : "middle"}>{label}</text>)}
+      {hours.map(({ at, label }) => guessed ? <path key={at} className={css.hole} data-wait="" d={Array.from({ length: 6 }, (_, i) => `M${Math.round(x(at)) + (x(at) - left < 16 ? 0 : -16) + i * 6} ${base + 15}h3v3h-3z`).join("")} /> : <text key={at} x={x(at)} y={base + 21} textAnchor={x(at) - left < 16 ? "start" : "middle"}>{label}</text>)}
       {last && <text className={css.strong} x={right - edge} y={base + 21} textAnchor="end">{last}</text>}
     </>
   );

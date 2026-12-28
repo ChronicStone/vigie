@@ -47,7 +47,7 @@ function Kept({ disk }: { disk: Data["disk"] | undefined }) {
   return (
     <Block kind="database" title="Kept">
       <Measure main value={disk && size(disk.bytes)} label={disk && disk.whenFull > 0 ? `${size(Math.max(disk.whenFull, disk.bytes))} when full` : undefined} bad={disk && disk.whenFull > disk.bytes + disk.free} />
-      <ChartGroup period={disk ? [start, now] : TWO_MONTHS} now={now}>
+      <ChartGroup period={disk ? [start, now] : TWO_MONTHS} guessed={!disk} now={now}>
         {kinds ? <Chart {...chart} start={start} step={step} format={(value) => size(value * unit)} formatTick={String} series={[{ ...ALL, values: inUnits(all!) }, ...PARTS.map((one) => ({ ...one, values: inUnits(kinds[one.id]) }))]} /> : <Chart waiting {...chart} series={[ALL, ...PARTS]} />}
       </ChartGroup>
     </Block>

@@ -15,7 +15,7 @@
 .disk p b { color: var(--k-lit); font-weight: var(--k-weight-name); }
 .disk [data-is="own"] { fill: var(--k-lit); background: var(--k-lit); }
 .disk [data-is="other"] { fill: var(--k-data-7); background: var(--k-data-7); }
-.disk [data-is="free"] { fill: var(--k-blue-tag); }
+.disk [data-is="free"] { fill: var(--k-blue-room); }
 .disk [data-is="waits"] { fill: var(--k-track); }
 
 .filled { display: grid; grid-template-rows: 44px 26px auto; align-content: start; padding: 16px var(--k-edge) 27px; }
