@@ -1,6 +1,8 @@
+import type { AlertRow } from "@server/api/alerts.ts";
 import type { IncidentRow } from "@server/api/incidents.ts";
+import { limitSaid } from "@web/lib/limit.ts";
 
-/** An alert that fired: how many times, when, how long in all, and what was done about it. */
+/** An alert, and what it did in thirty days: how many times it fired, when, how long in all, and what was done about it. */
 export interface Fired {
   alert: string;
   name: string;
@@ -8,7 +10,7 @@ export interface Fired {
   /** What it watches. */
   watches: string;
   mono: boolean;
-  /** Every time, the latest first. */
+  /** Every time, the latest first. None: it held. */
   all: IncidentRow[];
   /** The one that is not over. */
   open: IncidentRow | null;
@@ -17,6 +19,8 @@ export interface Fired {
   /** How long in all, in ms. */
   lasted: number;
   last: number;
+  /** What it may not pass, of one that held. */
+  limit?: string;
 }
 
 /** One line for each alert, those that fire now first, then the last to fire. */
@@ -30,6 +34,12 @@ export function firedOf(rows: readonly IncidentRow[], now: number): Fired[] {
     .toSorted((a, b) => Number(b.open !== null) - Number(a.open !== null) || b.last - a.last);
 }
 
+/** Those that are watched and never fired, by name. What only the code says is no alert yet. */
+export const heldOf = (alerts: readonly AlertRow[], fired: readonly Fired[]): Fired[] => {
+  const known = new Set(fired.map(({ alert }) => alert));
+  return alerts.filter(({ id, stands, untold }) => !untold && !known.has(id) && (stands === "quiet" || stands === "close")).map(({ id, name, kind, only, mono, against }): Fired => ({ alert: id, name, kind, watches: only, mono: mono === true, all: [], open: null, acted: 0, lasted: 0, last: 0, limit: limitSaid(against) })).toSorted((a, b) => a.name.localeCompare(b.name));
+};
+
 /** The first hour of each of the last days, the oldest first, and of tomorrow. A day has 23 or 25 hours twice a year: each is asked for by its date. */
 function daysTo(now: number, many: number): number[] {
   const today = new Date(now);
@@ -40,16 +50,4 @@ type Time = Pick<IncidentRow, "from" | "to">;
 export function daysOf(all: readonly Time[], now: number, many: number): number[] {
   const starts = daysTo(now, many);
   return starts.slice(0, -1).map((start, i) => all.filter(({ from, to }) => from < starts[i + 1]! && (to ?? now) >= start).length);
-}
-/** For each of the last days, the hours in which it fired: one that lasts from 07:55 to 08:20 fired at 7 and at 8. */
-export function hoursOf(all: readonly Time[], now: number, many: number): { start: number; hours: boolean[] }[] {
-  const starts = daysTo(now, many);
-  return starts.slice(0, -1).map((start, i) => {
-    const hours = Array<boolean>(24).fill(false);
-    for (const { from, to } of all) {
-      const [first, last] = [Math.max(from, start), Math.min(to ?? now, starts[i + 1]! - 1)];
-      if (first <= last) for (let hour = new Date(first).getHours(), end = new Date(last).getHours(); hour <= end; hour++) hours[hour] = true;
-    }
-    return { start, hours };
-  });
 }

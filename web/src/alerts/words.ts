@@ -25,10 +25,6 @@ export function shown(value: number, unit: string): string {
   }
 }
 
-/** The top of an axis of waiting, in seconds: a length people say, and so is its half. "2 h" and "1 h", never "2 h 13 min". */
-const LENGTHS = [1, 2, 4, 10, 20, 60, 120, 240, 600, 1200, 3600, 7200, 4 * 3600, 8 * 3600, 12 * 3600, 86_400, 2 * 86_400, 4 * 86_400, 8 * 86_400, 14 * 86_400, 28 * 86_400];
-export const topOf = (unit: string, highest: number) => (unit === "s" ? LENGTHS.find((length) => length >= highest * 1.06) : undefined);
-
 /** A length as everywhere else, and never under a minute: alerts are looked at each minute. */
 export const lasts = (ms: number) => span(Math.max(60_000, ms));
 export { count, lowerFirst, often as times } from "../lib/say.ts";

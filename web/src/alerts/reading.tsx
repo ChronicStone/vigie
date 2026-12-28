@@ -1,87 +1,70 @@
 import type { IncidentPage } from "@server/api/incidents.ts";
 import { incidentPageFn } from "@web/fns/alerts.ts";
 import { CHECKED, useFn } from "@web/lib/api.ts";
-import * as say from "@web/lib/say.ts";
-import { Answer, Avatar, Button, ButtonLink, Figures, Hole, Ident, ObjectHeader, Sheet, Tag, usePlan } from "../kit/index.ts";
+import { ago } from "@web/lib/say.ts";
+import { Answer, Avatar, Button, ButtonLink, Figures, Hole, ObjectHeader, Sheet, Tag, usePlan, Within } from "../kit/index.ts";
 import { Go } from "../shell/go.tsx";
-import { Team } from "../shell/team.tsx";
+import { BehindBlock, type BehindPlan, behindPlan, Course, COURSE_FIGURES, courseLasts, type CoursePlan, coursePlan, standing } from "./behind.tsx";
 import type { Fired } from "./fired.ts";
-import { Times, When } from "./fired.tsx";
-import { Cause, Errors, figuresOf, Hit, type IncidentPlan, incidentTag, MoreIncident, Timeline, TimelineWait, useIncidentActs, useIncidentPlan } from "./incident.tsx";
-import { count, lasts } from "./words.ts";
+import { incidentTag, MoreIncident, Timeline, TimelineWait, useIncidentActs } from "./incident.tsx";
 
-/** Its plan is not the one of the page of an incident: the two are seldom opened on the same one. */
-const HERE = "the incident that is read";
-/** An alert that fired, read beside the list: the time that is not over, or else what all of them were. Without it, the last kind of the two waits. */
+type Plan = { course: CoursePlan | null; behind: BehindPlan; told: number; isLong: boolean; isMine: boolean };
+const FIRST: Plan = { course: { title: "", strip: true }, behind: { title: "Linked issue", rows: 1, hit: true, parts: "Errors by issue", list: null, acts: 0 }, told: 4, isLong: false, isMine: false };
+/** As many moments as stand beside what is behind it. */
+const FEW = 4;
+/** With the strip under it, and without. */
+const [TALL, LOW] = [354, 300];
+
+/** An alert that fired, read beside the list: the time that is not over, or else the last one. */
 export function Reading({ of }: { of: Fired | undefined }) {
-  const isOpen = usePlan("reading an incident", of && of.open !== null, true);
-  if (!of) return isOpen ? <Waits of={of} /> : <Over of={of} />;
-  return of.open ? <Firing key={of.open.id} of={of} id={of.open.id} /> : <Over key={of.alert} of={of} />;
+  const id = of && (of.open ?? of.all[0]!).id;
+  return id === undefined ? <Waits of={of} /> : <Read key={id} of={of!} id={id} />;
 }
-
-function Firing({ of, id }: { of: Fired; id: number }) {
+function Read({ of, id }: { of: Fired; id: number }) {
   const asked = useFn(incidentPageFn, { id }, { refetchInterval: CHECKED });
-  return <Answer of={asked} waiting={<Waits of={of} />}>{(incident) => <Now of={of} incident={incident} />}</Answer>;
+  return <Answer of={asked} waiting={<Waits of={of} />}>{(incident) => <Now incident={incident} />}</Answer>;
 }
+/** Its plan is not the one of the page of an incident: the two are seldom opened on the same one. */
+const useReading = (incident?: IncidentPage) => usePlan<Plan>("the incident that is read", incident && { course: coursePlan(incident), behind: behindPlan(incident), told: Math.min(FEW, incident.happened.length) + Number(incident.to === null), isLong: incident.happened.length > FEW, isMine: incident.to !== null || incident.owner !== null }, FIRST);
 
 function Waits({ of }: { of: Fired | undefined }) {
-  const plan = useIncidentPlan(undefined, HERE);
+  const plan = useReading();
   return (
     <>
-      <ObjectHeader kind={of?.kind ?? plan.kind} tone={of && "bad"} name={of?.name} tag={<Hole w={88} as="tag" />} menu="waits" actions={Array.from({ length: plan.acts }, (_, nth) => <Hole key={nth} w={56} as="control" />)} facts={<Figures waiting label="This incident" figures={plan.figures} />} />
-      <Around of={of} plan={plan} />
+      <ObjectHeader kind={of?.kind ?? "alert"} tone={of?.open ? "bad" : undefined} name={of?.name} tag={<Hole w={88} as="tag" />} menu="waits" actions={<><Hole w={88} as="control" />{!plan.isMine && <Hole w={64} as="control" />}</>} facts={<><Figures waiting label="This incident" figures={COURSE_FIGURES} /><Measured plan={plan.course} /></>} />
+      <Around plan={plan} />
     </>
   );
 }
 
-function Now({ of, incident }: { of: Fired; incident: IncidentPage }) {
+function Now({ incident }: { incident: IncidentPage }) {
   const acts = useIncidentActs(incident);
-  const plan = useIncidentPlan(incident, HERE);
-  const { owner } = incident;
+  const plan = useReading(incident);
+  const { owner, to } = incident;
   return (
     <>
       <ObjectHeader
         kind={incident.kind}
-        tone="bad"
+        tone={to === null ? "bad" : undefined}
         name={incident.name}
-        tag={<><Tag>{incidentTag(incident)}</Tag><Team team={incident.team} /></>}
+        tag={<Tag tone={to === null ? undefined : "quiet"}>{to === null ? incidentTag(incident) : `Resolved ${ago(to)}`}</Tag>}
         owner={owner ? <><Avatar name={owner} />{owner}</> : undefined}
-        menu={<MoreIncident incident={incident} acts={acts} />}
-        actions={<><ButtonLink render={<Go to={`/alerts/incidents/${incident.id}`} />}>Open</ButtonLink>{!owner && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}</>}
-        facts={<Figures label="This incident" figures={figuresOf(incident)} />}
+        menu={<MoreIncident incident={incident} acts={acts} isBeside />}
+        actions={<><ButtonLink render={<Go to={`/alerts/${incident.alert}`} />}>Open alert</ButtonLink>{to === null && !owner && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}</>}
+        facts={<><Figures label="This incident" figures={standing(incident)} /><Measured plan={plan.course} incident={incident} /></>}
       />
-      <Around of={of} plan={plan} incident={incident} acts={acts} />
+      <Around plan={plan} incident={incident} acts={acts} />
     </>
   );
 }
 
-/** What it measures, then what is behind it beside what was done, then every other time. */
-function Around({ of, plan, incident, acts }: { of: Fired | undefined; plan: IncidentPlan; incident?: IncidentPage; acts?: ReturnType<typeof useIncidentActs> }) {
-  const behind = plan.errors ? <Errors span={7} errors={incident?.errors} /> : plan.hit && <Hit span={7} incident={incident} plan={plan.hit} />;
+const Measured = ({ plan, incident }: { plan: CoursePlan | null; incident?: IncidentPage }) => plan && <Within title={plan.title || "Measured"} meta={incident ? courseLasts(incident) : <Hole w={24} />}><Course incident={incident} plan={plan} height={plan.strip ? TALL : LOW} /></Within>;
+
+function Around({ plan, incident, acts }: { plan: Plan; incident?: IncidentPage; acts?: ReturnType<typeof useIncidentActs> }) {
   return (
-    <Sheet>
-      <Cause incident={incident} plan={plan} />
-      {behind || <When span={7} of={of} />}
-      {incident && acts ? <Timeline span={5} incident={incident} acts={acts} of={HERE} /> : <TimelineWait span={5} plan={plan} of={HERE} />}
-      {behind && <When of={of} />}
-      <Times of={of} />
+    <Sheet fills>
+      <BehindBlock span={7} incident={incident} plan={plan.behind} />
+      {incident && acts ? <Timeline span={5} incident={incident} acts={acts} few={FEW} /> : <TimelineWait span={5} plan={plan} isShort />}
     </Sheet>
-  );
-}
-
-const FACTS = [["last", "Last"], ["longest", "Longest"], ["lasted", "In all"], ["acted", "Acted on"]] as const;
-/** It does not fire any more: when it did, how long, and whether anybody did something about it. */
-function Over({ of }: { of: Fired | undefined }) {
-  const said = of && { last: say.read(say.ago(of.last)), longest: say.read(lasts(Math.max(...of.all.map(({ from, to }) => (to ?? from) - from)))), lasted: say.read(lasts(of.lasted)), acted: { value: count(of.acted), note: `of ${say.times(of.all.length, "time")}` } };
-  return (
-    <>
-      <ObjectHeader kind={of?.kind ?? "alert"} name={of?.name} tag={<Tag tone="quiet">Resolved</Tag>} actions={of ? <ButtonLink render={<Go to={`/alerts/${of.alert}`} />}>Open alert</ButtonLink> : <Hole w={88} as="control" />} facts={said ? <Figures label="This alert" figures={FACTS.map(([id, label]) => ({ id, label, ...said[id] }))} /> : <Figures waiting label="This alert" figures={FACTS.map(([id, label]) => ({ id, label }))} />}>
-        {of && (of.mono ? <Ident>{of.watches}</Ident> : of.watches)}
-      </ObjectHeader>
-      <Sheet>
-        <When of={of} />
-        <Times of={of} />
-      </Sheet>
-    </>
   );
 }
