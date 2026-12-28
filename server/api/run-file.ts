@@ -146,8 +146,8 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     switch: state === "WAITING" ? (holding(await switchesAt(env, to)).get(kind) ?? null) : null,
     /** The worker that has the slot it waits for. */
     waitsFor: state === "WAITING" && !tries.length ? heldSlots({ runs: others, slots: registry.catalog.tasks[kind]?.concurrency, lastFinished: 0, life }) : null,
-    /** Those behind it while it has the slot, or those before it while it waits for its first turn. */
-    others: (state === "HELD" ? (passed ? [] : waiting) : state === "WAITING" && !tries.length ? waiting.filter(({ since }) => since < (recorded ? Math.max(recorded.at, recorded.runAt) : 0)) : []).slice(0, 8).map((other) => ({ id: other.id, about: aboutOf(other.key), customer: accountName(other.accountId), since: other.since })),
+    /** Those behind it while it has the slot, those that wait as it does once it was tried, or those before it while it waits for its first turn. */
+    others: (state === "HELD" ? (passed ? [] : waiting) : state !== "WAITING" ? [] : tries.length ? waiting : waiting.filter(({ since }) => since < (recorded ? Math.max(recorded.at, recorded.runAt) : 0))).slice(0, 8).map((other) => ({ id: other.id, about: aboutOf(other.key), customer: accountName(other.accountId), since: other.since })),
     source,
   };
 }

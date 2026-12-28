@@ -23,8 +23,9 @@ const nameOf = (run: RunFile, one: Try) => (run.putOff && isPutOff(one) ? endedA
 const nextOf = (run: RunFile) => { const last = run.tries.at(-1); return last && !isOver(run) && last.ended && last.retryAt > run.now ? last.retryAt : 0; };
 
 /** Whoever the run needed, on the hours of its tries: the worker that went silent, the provider that refuses. */
-function laneOf({ lane, now }: RunFile): TimelineStep[] {
-  if (!lane) return [];
+function laneOf({ lane, now, clock }: RunFile): TimelineStep[] {
+  // On the clock of a run of some seconds, what came to others each second says nothing.
+  if (!lane || (clock && clock.to - clock.from < 5 * MINUTE)) return [];
   const { bars, kind, name, host, bad, share, since } = lane;
   const most = Math.max(1, ...bars.map((bar) => bar?.n ?? 0));
   const isWorker = kind === "worker";
@@ -167,11 +168,13 @@ export function LogsBlock({ run, onOpen }: { run?: RunFile; onOpen: (id: string)
   );
 }
 
-/** Its neighbours in the queue: those behind it while it has the slot, those before it while it waits. */
-export function OthersBlock({ run, held }: { run?: RunFile; held: boolean }) {
+/** Its neighbours in the queue: those behind it while it has the slot, those that wait to be tried again as it does, or those before it while it waits for its turn. */
+export const othersOf = (run: RunFile) => (!run.others.length ? "" : run.state === "HELD" ? "behind" : run.tries.length ? "also" : "before");
+const OTHERS = { behind: "Behind it", also: "Also waiting", before: "Before it" };
+export function OthersBlock({ run, as }: { run?: RunFile; as: keyof typeof OTHERS }) {
   if (run && !run.others.length) return null;
   return (
-    <Block kind="queue" title={held ? "Behind it" : "Before it"} meta={run && held ? say.count(run.waiting) : undefined} actions={run && <ButtonLink render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open queue</ButtonLink>}>
+    <Block kind="queue" title={OTHERS[as]} meta={run && as !== "before" ? say.count(run.waiting) : undefined} actions={run && <ButtonLink render={<Go {...toOf({ is: "job", name: run.kind })} />}>Open queue</ButtonLink>}>
       <Lines label="Its neighbours" waiting={!run}>{run?.others.map((one, nth) => <Line key={one.id} nth={nth} to={{ is: "run", id: one.id }} name={<Ident>{one.about || one.id}</Ident>} note={one.customer} figure={say.since(one.since, run.now)} />)}</Lines>
     </Block>
   );

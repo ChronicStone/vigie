@@ -28,18 +28,18 @@ export const lastTry = (run: RunFile) => run.tries[run.told];
 export const isWrong = (run: RunFile) => run.state === "HELD" || run.state === "FAILED" || refused(run) !== "";
 export const nameOfRun = ({ about, id }: { about: string; id: string }) => about || id;
 
-/** One word for where it stands. A run that went well carries none. */
+/** One word for where it stands. A run that went well carries none. `whole`: its page says by whom and since when in its figures. */
 export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean }) {
   const last = lastTry(run);
   const within = useWithin({ job: run.kind });
   const slow = within > 0 && last !== undefined && (last.ended || run.now) - last.start > within;
-  if (run.held) return <Tag>{`Blocked${whole ? (run.held.by ? ` by ${run.held.by},` : ", nobody took it,") : ""} ${say.since(run.held.since, run.now)}`}</Tag>;
+  if (run.held) return <Tag>{whole ? "Blocked" : `Blocked ${say.since(run.held.since, run.now)}`}</Tag>;
   if (run.state === "FAILED") return <Tag>{whole && run.rounds.length ? "Gave up" : `Gave up ${say.clock(last!.ended)}`}</Tag>;
   if (run.state === "RUNNING") return <Tag tone={slow ? "bad" : "quiet"}>{slow ? `Slow, ${say.since(last!.start, run.now)} so far` : `Running ${say.since(last!.start, run.now)}`}</Tag>;
   if (run.state === "SKIPPED") return <Tag tone="quiet">Nothing to do</Tag>;
   if (run.state === "CANCELLED") return <Tag tone="quiet">Cancelled</Tag>;
   if (run.state === "DONE") return slow ? <Tag tone="quiet">Slow</Tag> : null;
-  if (refused(run)) return <Tag>{whole ? `Refused by ${refused(run)}` : "Refused"}</Tag>;
+  if (refused(run)) return <Tag>Refused</Tag>;
   if (last?.retryAt) return <Tag tone="quiet">{last.retryAt > run.now ? `${last.type === "WAIT" ? "Planned" : "Next try"} ${say.at(last.retryAt, "full")}` : "Next try soon"}</Tag>;
   return run.recorded && run.recorded.later > run.now ? <Tag tone="quiet">{`Planned ${say.at(run.recorded.later, "full")}`}</Tag> : <Tag tone="quiet">Waiting</Tag>;
 }
