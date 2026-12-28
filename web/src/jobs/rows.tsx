@@ -6,7 +6,7 @@ import { useWithinOf } from "@web/lib/known.ts";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { written } from "@web/lib/write.ts";
-import { type Columns, columnsOf, Empty, Ident, Meter, Name, nameWidth, usePlan } from "../kit/index.ts";
+import { type Columns, columnsOf, Empty, Ident, Meter, Name, nameWidth, Read, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import css from "./list.module.css";
 import { endedAt, isToday } from "./words.ts";
@@ -50,7 +50,7 @@ const OWN = (label: string, kind?: string) => row.accessor((one) => { const fact
 const QUEUE = row.accessor("kind", { header: "Queue", cell: (cell) => <Name plain of={{ is: "job", name: cell.getValue() }} />, meta: { width: "minmax(190px, 0.8fr)", phone: false, waits: "name" } });
 const CUSTOMER = row.accessor("customer", { header: "Customer", cell: (cell) => cell.getValue(), meta: { width: "minmax(144px, 1fr)", phone: false, waits: "name" } });
 /** On a phone, both on the line under the run. */
-const UNDER = (queue: boolean) => row.accessor(({ kind, customer }) => [queue && kind, customer].filter(Boolean).join(", "), { id: "under", header: "Queue and customer", cell: (cell) => <span className={css.quiet}>{cell.getValue()}</span>, meta: { width: "1fr", phone: "under", waits: "name" } });
+const UNDER = (queue: boolean) => row.accessor(({ kind, customer }) => [queue && kind, customer].filter(Boolean).join(", "), { id: "under", header: "Queue and customer", cell: ({ row: { original: { kind, customer } } }) => <span className={css.quiet}>{queue && <Read>{kind}</Read>}{queue && customer && ", "}{customer}</span>, meta: { width: "1fr", phone: "under", waits: "name" } });
 const TRIES = (of: number) => row.accessor("tries", { header: "Tries", cell: (cell) => <span className={css.quiet}>{cell.getValue() ? `${Math.min(cell.getValue(), of)} of ${of}` : cell.row.original.putOff ? `Put off ${say.count(cell.row.original.putOff)}` : "Not yet"}</span>, meta: { width: "88px", align: "end", phone: false } });
 const NEXT = (now: number, asked: boolean) => row.accessor((one) => one.next || Number.MAX_SAFE_INTEGER, { id: "next", header: "Next retry", cell: ({ row: { original: { next } } }) => (next ? <span className={css.next}><b>{say.at(next)}</b> <span>{say.ahead(next, now)}</span></span> : ""), meta: { width: "168px", phone: asked ? "88px" : false } });
 const WAITED = (now: number) => row.accessor((one) => (one.later ? -1 : now - one.at), { id: "waited", header: "Age", cell: ({ row: { original } }) => (original.later ? <span className={css.none}>Not yet</span> : say.since(original.at, now)), meta: { width: "112px", align: "end" } });
