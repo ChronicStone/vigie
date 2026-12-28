@@ -97,6 +97,8 @@
 .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .who > svg { flex: none; color: var(--k-muted); }
 .who[data-lit] > svg { color: var(--k-blue); }
+/* On a phone a name starts where the line under it does. */
+@container card (max-width: 480px) { .who > svg { display: none; } }
 /* What it is now, and what is done to it. */
 .ends { display: inline-flex; align-items: center; gap: 12px; color: var(--k-text); }
 
@@ -109,5 +111,4 @@
 .found p { margin: 0; padding: 8px 0; color: var(--k-muted); }
 /* The forms of the sign-in page bring their own margins. */
 .asked { margin: -4px calc(-1 * var(--k-edge)) -24px; }
-.asked > * { border-top: 0; }
 .chosen { display: inline-flex; align-items: center; height: var(--k-control); vertical-align: middle; }
