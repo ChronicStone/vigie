@@ -109,7 +109,7 @@ function OneLane({ lane: { kind, name, times, took, bars }, whole, format, many,
           // The code itself is one step, in as many bars as there were calls between.
           <i key={`${one.step} ${one.at}`} data-comes="along" data-look={looks(one)} style={{ ...fullOf(one), left: left(one), width: `${(one.took / whole) * 100}%` }}>
             {/* What has no room goes on a second line, which nobody sees: first the name, then the time. */}
-            {(kind !== "code" || bars.length === 1) && <><s /><b>{format(one.spent)}</b>{one.name && <em>{nameIn(one.name)}</em>}</>}
+            {(kind !== "code" || bars.length === 1) && <><s /><b>{withUnit(format(one.spent))}</b>{one.name && <em>{nameIn(one.name)}</em>}</>}
           </i>
         ))}
         {under && isRead && <u ref={setSpot} key={under.step} className={css.spot} style={{ left: left(under), width: `${(under.took / whole) * 100}%` }} />}
