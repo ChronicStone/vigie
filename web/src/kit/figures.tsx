@@ -28,11 +28,9 @@ export interface Figure extends Reading {
 /** What is known of a figure before it comes: its name, or an empty one, and whether it will have a curve. */
 export type FigureToCome = Pick<Figure, "id" | "label" | "mark" | "tone"> & { value?: undefined; trend?: true; /** Something will be said under it. Left out: as last time. */ note?: true };
 
-/** A name and a note longer than this do not stand side by side in a narrow card. */
-const LONG = 22;
 const TALL = 30;
 /** What the next wait keeps of this one. A strip is taller where a note went under its figure. */
-type Room = { noted?: "short" | "long" | null; tall: number | null };
+type Room = { noted?: boolean; tall: number | null };
 
 /** One to eight figures, on lines that are always full. With a curve each is a block of its own, that ends on it. Without, they are facts in one ruled strip. With `onChange` they are tabs: each one changes what is under them. In a narrow column beside a chart they stand under each other. `waiting`: their names are here, their values are not. */
 export function Figures({ label, figures, value, onChange, waiting = false }: { /** Said, not drawn. */ label: string; /** null: none of them is shown, and the one that is pressed takes a place elsewhere. */ value?: string | null; onChange?: (id: string) => void } & ({ waiting?: false; /** One that has no value yet waits alone. */ figures: readonly (Figure | FigureToCome)[] } | { waiting: true; figures: readonly FigureToCome[] })) {
@@ -40,10 +38,9 @@ export function Figures({ label, figures, value, onChange, waiting = false }: { 
   const row = useRef<HTMLDivElement>(null);
   useArrival(row, { waiting });
   const cards = figures.some(({ trend }) => trend);
-  // Whether something is said beside them, which a narrow card gives a line to.
-  const longest = Math.max(0, ...figures.map(({ label: name, note }: Figure | FigureToCome) => (typeof note === "string" ? name.length + note.length : 0)));
   const last = waiting ? lastTime<Room>(`figures ${label}`) : undefined;
-  const noted = waiting ? last?.noted : longest === 0 ? null : longest > LONG ? "long" : "short";
+  // Whether something is said beside them: the narrowest cards give it a line. Until that is known the line is kept, so that nothing moves when it comes.
+  const noted = waiting ? last?.noted ?? true : figures.some(({ note }: Figure | FigureToCome) => note);
   useEffect(() => { if (!waiting) keepTime(`figures ${label}`, { noted, tall: cards ? null : row.current!.offsetHeight }); }, [waiting, label, noted, cards]);
   const cursor = useCursor();
   const at = Math.max(0, figures.findIndex((figure) => figure.id === value));

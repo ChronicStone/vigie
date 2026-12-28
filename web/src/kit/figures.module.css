@@ -65,9 +65,17 @@ button.figure { cursor: pointer; }
   .figures[data-cards] > .figure { grid-template-rows: auto auto auto 1fr; }
   .figures[data-cards] .trend { display: flex; flex-direction: column; justify-content: flex-end; }
 }
-/* A narrow card: the note goes under its figure, whole, and the others keep the same line empty. */
-@container (max-width: 182px) { .figures[data-cards][data-noted] em { grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; } }
-@container (max-width: 260px) { .figures[data-cards][data-noted="long"] em { grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; } }
+/* A narrow card: the note stands at the end of the line of its figure. In the narrowest it has the line under it, whole, and the others keep the same line empty. */
+@container (max-width: 260px) {
+  .figures[data-cards] :is(.label, b) { grid-column: 1; }
+  .figures[data-cards] .label { grid-column-end: -1; padding-right: 12px; }
+  .figures[data-cards] em { grid-row: 2; grid-column: 2; align-self: baseline; }
+}
+@container (max-width: 182px) {
+  .figures[data-cards] b { grid-column-end: -1; }
+  .figures[data-cards] em { display: none; }
+  .figures[data-cards][data-noted] em { display: block; grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; }
+}
 @media (forced-colors: active) {
   .figure[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

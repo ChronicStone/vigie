@@ -60,7 +60,7 @@ const tableColumns = (top: number, sized: boolean): Columns<TableRow> => [
 const topOf = (rows: readonly { share: number }[] | undefined) => Math.max(0, ...(rows ?? []).map(({ share }) => share));
 
 /** The first time, before it is known what the database tells of itself. */
-const FIRST: FigureToCome[] = [{ id: "calls", label: "Queries a minute", trend: true }, { id: "each", label: "Each", trend: true }, { id: "failed", label: "Failed", trend: true }, { id: "connections", label: "Connections in use", trend: true }];
+const FIRST: FigureToCome[] = [{ id: "calls", label: "Queries a minute", trend: true }, { id: "each", label: "Each", trend: true }, { id: "failed", label: "Failed", trend: true }, { id: "connections", label: "Connections in use", trend: true }, { id: "cached", label: "Read from cache", trend: true }, { id: "size", label: "Size", trend: true }];
 
 function DatabasePage() {
   const { at: { what, by = "trouble", q = "", at }, step, set } = useAddress(Route);
