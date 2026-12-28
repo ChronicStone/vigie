@@ -24,6 +24,7 @@ import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { type Address, foundOf, hostOf, monitorOf, watchedIn } from "../state/addresses.ts";
 import { DOWN_METRIC, type Heartbeat, planOf } from "../state/heartbeats.ts";
+import { runsWatched } from "./heartbeats.ts";
 import { inFull } from "./made-metrics.ts";
 import { type Against, againstOf, type Checked, isClocked, isHeartbeat, planWords, saidAfter, sortOf, spentBy, type Stands, standsOf } from "./alert-standing.ts";
 import { type Objective, unwatched } from "./objectives.ts";
@@ -303,8 +304,8 @@ export async function alertPage({ id }: { id: string }, now = Date.now()) {
   const incident = open && readable().query<{ owner: string | null; notified: number }, [number]>("SELECT owner, notified FROM incidents WHERE id = ?").get(open.id);
   return {
     ...words, rule, /** The same, as questions. */ asks, weeks, /** A share to keep, by the hour. */ hourly, recent, now, failed: days,
-    /** When a job that has a clock ran last, and by when it must run again. */
-    clock: words.clocked && words.against.now !== null ? { last: now - words.against.now, due: words.against.goal === null ? null : now - words.against.now + words.against.goal } : null,
+    /** When a job that has a clock ran last, by when it must run again, and its last runs when Vigie holds them. */
+    clock: words.clocked && words.against.now !== null ? { last: now - words.against.now, due: words.against.goal === null ? null : now - words.against.now + words.against.goal, runs: runsWatched(alert.id) } : null,
     does: thenOf(alert, rule, open?.from ?? null, now),
     inCode: alert.managed_in === "code", file: registry.alerts.find((one) => one.id === id)?.file ?? "",
     open: open && incident ? { ...open, owner: incident.owner, told: incident.notified === 1 } : null,

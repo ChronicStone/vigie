@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AlertPage, AlertRow, Caught, Then } from "@server/api/alerts.ts";
+import type { AlertPage, AlertRow, Then } from "@server/api/alerts.ts";
 import type { Budget, Objective, Rule } from "@server/api/objectives.ts";
 import { alertPageFn, deleteRuleFn, objectivePageFn, updateAlertFn } from "@web/fns/alerts.ts";
 import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
@@ -14,14 +14,14 @@ import css from "./alerts.module.css";
 import { secondsOf } from "./rule.ts";
 import { useWatched } from "./watches.tsx";
 import { quietSuggestion } from "./would-fire.ts";
-import { Amount, Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Ident, Line, Lines, Measure, Pad, Pairs, State, Table, Tag, type Columns, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Avatar, Block, Button, ButtonLink, Chart, ChartGroup, columnsOf, Confirm, Hole, Ident, Measure, Pad, Pairs, RunBars, State, Table, Tag, type Columns, usePlan, Within } from "../kit/index.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import { refused } from "../shell/refused.ts";
 
 const DAY = 86_400_000;
-const CHART = 150;
-/** Of the times before, the last ones. */
-const MOST = 8;
+/** The least of it: it takes the height that the facts leave. */
+const CHART = 180;
+const [DAYS, MONTH, RUNS] = ["Failed each day", "28 days", "Last runs"];
 /** An alert is looked at each minute: nothing it says is shorter. */
 const lasted = (ms: number) => length(Math.max(60_000, ms));
 const linkTo = (id: string) => <Go {...toOf({ is: "alert", id })} />;
@@ -53,7 +53,7 @@ function Watched({ row }: { row: AlertRow }) {
   return <Answer of={asked} waiting={<Parts row={row} />}>{(alert) => <Parts row={{ ...row, ...alert }} alert={alert} />}</Answer>;
 }
 
-const Now = ({ bad, of: { against, after } }: { bad: boolean; of: Pick<AlertRow, "against" | "after"> }) => (against.why === "waiting" ? <Measure /> : <Measure value={bad ? <strong className={css.now}><Amount>{nowSaid(against)}</Amount></strong> : nowSaid(against) || "–"} label={against.now === null ? undefined : after} aside={against.goal === null ? undefined : `Limit ${limitSaid(against)}`} />);
+const Now = ({ bad, of: { against, after } }: { bad: boolean; of: Pick<AlertRow, "against" | "after"> }) => (against.why === "waiting" ? <Measure /> : <Measure value={bad ? <strong className={css.now}><Amount>{nowSaid(against)}</Amount></strong> : nowSaid(against) || "–"} label={against.now === null ? undefined : after} aside={against.goal === null ? undefined : <>Limit <strong><Amount>{limitSaid(against)}</Amount></strong></>} />);
 
 /** The blocks of one alert. `alert`: what its row does not say, once it is here. Each block has its place before. */
 function Parts({ row, alert, unread = unreadOf(row) }: { row: AlertRow; alert?: AlertPage; unread?: string | null }) {
@@ -63,7 +63,7 @@ function Parts({ row, alert, unread = unreadOf(row) }: { row: AlertRow; alert?: 
   const tag = !isKnown ? undefined : silent !== null ? <Tag>Not known</Tag> : open ? <Tag>{lasted(Date.now() - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
   return (
     <>
-      <Block kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} footer={<Foot row={row} acts={acts} />}>
+      <Block fills kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} ruled footer={hasFoot(row) && <Foot row={row} acts={acts} />}>
         <Now of={row} bad={open !== null} />
         {alert ? <Drawn alert={alert} /> : <DrawnWaits row={row} />}
         {silent !== null && (isKnown ? <Pairs rows={[["Last measured", at(silent, "full")], open && ["Firing", lasted(Date.now() - open.from)]]} /> : <Pairs waiting={["Last measured", "Firing"]} />)}
@@ -71,16 +71,16 @@ function Parts({ row, alert, unread = unreadOf(row) }: { row: AlertRow; alert?: 
       {unread && <Block kind={stands === "unchecked" ? "issue" : "clock"} tone={stands === "unchecked" ? "bad" : undefined} title={unread}><Pad of="why, in the rail">{error && <p>{error}</p>}</Pad></Block>}
       {!open && stands !== "paused" && isNoisy(row) && <Noisy row={row} alert={alert} acts={acts} />}
       <AlertBlock row={row} over={alert?.rule.window} then={alert?.does} />
-      <Before n={row.over} isKnown={isKnown} caught={alert && past(alert.caught)} />
     </>
   );
 }
-function DrawnWaits({ row: { clocked, sort } }: { row: AlertRow }) {
-  if (clocked) return <Pairs waiting={["Ran last", "Runs again by"]} />;
+/** A count says nothing without what is counted: "Queries in one request". */
+const measured = ({ measure, after }: Pick<AlertRow, "measure" | "after">) => (measure === "Count" && after ? after[0]!.toUpperCase() + after.slice(1) : measure);
+function DrawnWaits({ row: { clocked, sort, measure, after, open } }: { row: AlertRow }) {
+  if (clocked) return <><Pairs waiting={["Ran last", "Runs again by"]} /><Within title={RUNS}><RunBars waiting /></Within></>;
   return (
     <>
-      <ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={CHART} /></ChartGroup>
-      {sort === "kept" && <Pairs waiting={["May fail", "Failed"]} />}
+      <Within title={sort === "kept" ? DAYS : measured({ measure, after }) || "Measured"} meta={sort === "kept" ? undefined : open ? undefined : MONTH}><ChartGroup period={[0, 1]}><Chart waiting quiet={sort !== "kept"} title={sort === "kept" ? "Failed" : ""} kind={sort === "kept" ? "bars" : "line"} height={CHART} /></ChartGroup></Within>
     </>
   );
 }
@@ -88,16 +88,21 @@ function DrawnWaits({ row: { clocked, sort } }: { row: AlertRow }) {
 /** What it measured, with its limit. Close to now while it fires, and four weeks of it, by their peaks, while it does not. */
 function Drawn({ alert }: { alert: AlertPage }) {
   const { open, recent, weeks, failed, line, unit, now, against, clock } = alert;
-  if (clock) return <Pairs rows={[["Ran last", at(clock.last, "full", now)], clock.due !== null && ["Runs again by", clock.due < now ? at(clock.due, "full", now) : `${at(clock.due, "full", now)}, ${ahead(clock.due, now)}`]]} />;
+  if (clock) return (
+    <>
+      <Pairs rows={[["Ran last", at(clock.last, "full", now)], clock.due !== null && ["Runs again by", clock.due < now ? at(clock.due, "full", now) : `${at(clock.due, "full", now)}, ${ahead(clock.due, now)}`]]} />
+      {clock.runs.length > 0 && <Within title={RUNS}><RunBars runs={clock.runs.map((run) => ({ ...run, id: String(run.at) }))} format={length} from={at(clock.runs[0]!.at, "short", now)} to={at(clock.runs.at(-1)!.at, "short", now)} /></Within>}
+    </>
+  );
   if (failed) return <Kept days={failed.values} start={failed.start} goal={against.goal ?? 100} now={against.now} speed={alert.speed} bad={open !== null} />;
   const of = open ? recent : weeks;
   if (!of.values.some((value) => value !== null)) return null;
   const end = of.start + of.values.length * of.step;
   const say = (value: number) => figure(value, unit);
   return (
-    <ChartGroup period={[of.start, end]} now={end}>
+    <Within title={measured(alert)} meta={open ? undefined : MONTH}><ChartGroup period={[of.start, end]} now={end}>
       <Chart title={alert.measure} quiet kind="line" combine="max" start={of.start} step={of.step} height={CHART} format={say} formatTick={say} series={[{ id: "value", label: alert.measure, tone: 1, values: of.values, fill: true }]} limit={line === null ? undefined : { value: line, label: "" }} wrong={alert.caught.map(({ from, to }) => [from, to ?? end] as const)} />
-    </ChartGroup>
+    </ChartGroup></Within>
   );
 }
 
@@ -105,68 +110,43 @@ function Drawn({ alert }: { alert: AlertPage }) {
 function Kept({ days, start, goal, now, speed, bad }: { days: readonly (number | null)[]; start: number; goal: number; now: number | null; speed: number | null; /** It is past its limit: the days that brought it there are said. */ bad: boolean }) {
   const may = 100 - goal;
   const say = (value: number) => figure(value, "%");
+  if (!days.some((value) => value !== null)) return null;
   return (
-    <>
-      {days.some((value) => value !== null) && (
-        <ChartGroup period={[start, start + days.length * DAY]} now={start + days.length * DAY}>
-          <Chart title="Failed each day" quiet kind="bars" combine="max" start={start} step={DAY} height={CHART} format={say} formatTick={say} series={[{ id: "failed", label: "Failed", tone: 1, values: days }]} limit={{ value: may, label: "" }} wrong={bad ? days.flatMap((value, i) => (value !== null && value > may ? [[start + i * DAY, start + (i + 1) * DAY] as const] : [])) : undefined} />
-        </ChartGroup>
-      )}
-      <Pairs rows={[["May fail", say(may)], now !== null && ["Failed", say(Math.round((100 - now) * 100) / 100)], speed !== null && speed >= 1 && ["Last hour", `${count(speed)} times too fast`]]} />
-    </>
+    <Within title={DAYS} meta={speed !== null && speed >= 1 ? `${count(speed)} times too fast in the last hour` : undefined}>
+      <ChartGroup period={[start, start + days.length * DAY]} now={start + days.length * DAY}>
+        <Chart title="Failed" kind="bars" combine="max" start={start} step={DAY} height={CHART} format={say} formatTick={say} series={[{ id: "failed", label: "Failed", tone: 1, values: days, ...(now !== null && { whole: Math.round((100 - now) * 100) / 100 }) }]} limit={{ value: may, label: say(may) }} wrong={bad ? days.flatMap((value, i) => (value !== null && value > may ? [[start + i * DAY, start + (i + 1) * DAY] as const] : [])) : undefined} />
+      </ChartGroup>
+    </Within>
   );
 }
 
 /** Nobody has it yet: whoever looks takes it, or has it keep quiet for a while. */
 const isQuietOffered = ({ open, quietUntil, stands }: AlertRow) => open !== null && !open.owner && !quietUntil && stands !== "paused";
+const hasFoot = ({ open, stands }: AlertRow) => open !== null || stands === "paused";
 function Foot({ row, acts }: { row: AlertRow; acts: AlertActs }) {
   const { id, open, stands } = row;
   const watched = watchedBy(row);
   if (stands === "paused") return <Button kind="primary" working={acts.pausing} onClick={() => acts.pause(false)}>Start again</Button>;
-  if (!open) return null;
-  const around = watched && <ButtonLink render={<Go {...toOf(watched.of)} />}>{watched.says}</ButtonLink>;
-  if (open.owner) return <><ButtonLink render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>Open incident</ButtonLink>{around}<Avatar name={open.owner} />{open.owner}</>;
+  const around = watched && <span className={css.last}><ButtonLink render={<Go {...toOf(watched.of)} />}>{watched.says}</ButtonLink></span>;
+  if (open?.owner) return <><ButtonLink render={<Go {...toOf({ is: "incident", id: String(open.id) })} />}>Open incident</ButtonLink><Avatar name={open.owner} />{open.owner}{around}</>;
   return <><Button kind="primary" disabled={id === ""} working={acts.taking} onClick={acts.take}>Take it</Button>{isQuietOffered(row) && <Button disabled={id === ""} working={acts.quieting} onClick={() => acts.quiet(30)}>Quiet 30 min</Button>}{around}</>;
 }
 
-/** What it watches, over how long, then whom it tells and what it starts, with what came of it. How many are told is known before their names. */
-function AlertBlock({ row: { id, only, mono, measure, tells, untold }, over, then }: { row: AlertRow; over?: string; then?: readonly Then[] }) {
+/** What it watches, over how long, and whom it tells. What came of each is on the page of its incident. */
+function AlertBlock({ row: { id, only, mono, measure, after, untold }, over, then }: { row: AlertRow; over?: string; then?: readonly Then[] }) {
   const isKnown = id !== "";
-  const n = then?.length ?? tells;
   return (
     <Block kind="settings" title="Alert" actions={isKnown && !untold && <ButtonLink render={linkTo(id)}>Change</ButtonLink>}>
-      {isKnown ? <Pairs of="the alert" rows={[["Show", mono ? <Ident key="only">{only}</Ident> : only], measure !== "" && ["Metric", measure], over !== undefined && ["For", length(secondsOf(over) * 1000)], n === 0 && ["Then", <State key="then" tone="warn">Not notified</State>]]} /> : <Pairs of="the alert" waiting={["Show", "Metric", "For"]} />}
-      {n > 0 && (
-        <Lines label="Then">
-          {then?.map((one, i) => <Line key={`${one.is} ${one.name}`} nth={i} name={one.name} note={one.why} to={one.trigger ? toOf({ is: "trigger", id: one.trigger }) : { to: "/settings/channels" }} {...cameOf(one)} />)
-            ?? Array.from({ length: n }, (_, i) => <Line key={i} name={<span data-wait=""><Hole w={64 + ((i * 47) % 40)} /></span>} />)}
-        </Lines>
-      )}
+      {isKnown ? <Pairs of="the alert" rows={[["Show", mono ? <Ident key="only">{only}</Ident> : only], measure !== "" && ["Metric", measured({ measure, after })], !untold && ["Over", over === undefined ? <Hole key="over" w={40} /> : length(secondsOf(over) * 1000)], ["Then", <Told key="then" then={then} />]]} /> : <Pairs of="the alert" waiting={["Show", "Metric", "Over", "Then"]} />}
     </Block>
   );
 }
-function cameOf({ word, at: when, bad, good }: Then) {
-  if (!word) return {};
-  if (bad || good) return { state: <State tone={bad ? "bad" : "good"}>{word}</State> };
-  return { figure: when === undefined ? word : `${word} ${at(when)}` };
-}
-
-const row = columnsOf<Caught>();
-const BEFORE: Columns<Caught> = [
-  row.accessor("from", { header: "When", cell: ({ getValue }) => at(getValue()), meta: { width: "84px", waits: "word" } }),
-  row.accessor("did", { header: "What was done", cell: ({ getValue }) => getValue() || "Nobody acted", meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  row.accessor((one) => (one.to ?? 0) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue }) => lasted(getValue()), meta: { width: "104px", align: "end" } }),
-];
-/** `n`: how many times, which is known before what was done. */
-function Before({ n, isKnown, caught }: { n: number; isKnown: boolean; caught?: readonly Caught[] }) {
-  const go = useGo();
-  const open = (id: string) => go(toOf({ is: "incident", id }).to);
-  const many = caught?.length ?? n;
-  return (
-    <Block kind="clock" title="Before" meta={!isKnown ? undefined : many ? count(many) : "never"}>
-      {many > 0 && <Table fit bare label={`Before, ${times(many, "time")}`} columns={BEFORE} rows={caught?.toReversed()} most={caught ? MOST : Math.min(n, MOST)} rowId={(one) => String(one.id)} onOpen={open} empty="" />}
-    </Block>
-  );
+/** Those it tells, and the one it could not reach before them all. */
+function Told({ then }: { then?: readonly Then[] }) {
+  if (!then) return <Hole w={88} />;
+  if (then.length === 0) return <State tone="warn">Not notified</State>;
+  const lost = then.find(({ bad }) => bad);
+  return lost ? <State tone="bad">{`${lost.name}, ${lost.word!.toLowerCase()}`}</State> : then.map(({ name }) => name).join(", ");
 }
 
 /** Nobody acts on it: quiet when it always fires at the same hour, else its limit is wrong, else it is of no use. */

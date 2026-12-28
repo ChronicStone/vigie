@@ -27,6 +27,8 @@
 .nobody { color: var(--k-muted); }
 /* Since when it fires, for the one that is not over. */
 .now { color: var(--k-bad-ink); font-weight: inherit; }
+/* At the other end of the buttons: it leaves for another page. */
+.last { display: flex; margin-left: auto; }
 /* How far past its limit, beside the two of them. */
 .way { flex: 0 1 44%; }
 /* What was tried and its button, on one line at any width. */
