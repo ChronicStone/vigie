@@ -88,7 +88,10 @@ describe.skipIf(!CH)("many rows", () => {
   }, 120_000);
 
   test("the picture still holds every trace once", async () => {
-    expect(await traceField(day)).toMatchObject({ traces: TRACES + 500, failed: TRACES / 10 });
+    const { cells, sums } = await traceField(day);
+    expect(sums.all).toMatchObject({ traces: TRACES + 500, failed: TRACES / 10 });
+    const drawn = Object.values(cells).flat();
+    expect([2, 3].map((nth) => drawn.reduce((sum, cell) => sum + cell[nth]!, 0))).toEqual([TRACES + 500, TRACES / 10]);
   }, 30_000);
 
   test("the newest and the longest come first, a page after the other, each trace once", async () => {
