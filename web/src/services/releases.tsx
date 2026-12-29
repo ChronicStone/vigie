@@ -27,8 +27,8 @@ const row = columnsOf<Row>();
 /** `most`: how long the bars are, against the slowest of the list. In a narrow list they leave their room to the figure. On a phone of 360 px the others are as wide as what they say. */
 const columnsFor = (most: number, isWide: boolean, isPhone: boolean): Columns<Row> => [
   row.accessor("at", { header: "Out", enableSorting: false, cell: ({ row: { original: { day, at } } }) => `${day} ${clock(at)}`.trim(), meta: { width: isPhone ? "116px" : "125px", align: "end", quiet: true, waits: "word" } }),
-  row.accessor("name", { header: "Release", enableSorting: false, cell: ({ row: { original } }) => <Called of={original} />, meta: { width: isPhone ? "minmax(0, 1fr)" : "minmax(160px, 1fr)", waits: "name" } }),
-  ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(72px, 0.6fr)", waits: "bar", spare: true } })]),
+  row.accessor("name", { header: "Release", enableSorting: false, cell: ({ row: { original } }) => <Called of={original} />, meta: { width: isPhone ? "minmax(0, 1fr)" : "minmax(172px, 5fr)", waits: "name" } }),
+  ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(72px, 3fr)", waits: "bar", spare: true } })]),
   row.accessor((one) => one.release?.p95.after ?? 0, { id: "p95", header: "p95", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: isPhone ? "76px" : "84px", align: "end" } }),
 ];
 /** Which one it is, and what it broke. */
