@@ -117,6 +117,8 @@ function LogsPage() {
   const beyond = isEmpty && isBare ? {} : around;
   // A link to a line that is not among the first ones: the list goes to where it was written.
   const [sought, setSought] = useState(event);
+  const [was, setWas] = useState(event);
+  if (event !== was) { setWas(event); setSought(event); }
   const isHere = rows?.some(({ id }) => id === sought);
   const lost = useFn(logEventFn, { id: sought ?? "" }, { enabled: sought !== undefined && isHere === false, staleTime: Infinity, refetchInterval: false });
   useEffect(() => {

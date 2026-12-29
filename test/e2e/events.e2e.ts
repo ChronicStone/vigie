@@ -84,6 +84,23 @@ test("a limit narrows it", async () => {
   nothingWrong();
 });
 
+test("another line in the address opens it, also from inside the lines", async () => {
+  const [from, to] = [String(NOW - 3_660_000), String(NOW)];
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from, to })}`);
+  await lines().getByRole("row").nth(1).click();
+  const drawer = page.getByRole("button", { name: "Next line" });
+  await drawer.waitFor();
+  const old = search().get("event")!;
+  // A period of its own, far from that line.
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, from: String(NOW - 7_200_000), to: String(NOW - 7_100_000) })}`);
+  await page.getByRole("tab", { name: "Lines" }).waitFor();
+  await page.evaluate((id) => { const to = new URL(location.href); to.searchParams.set("event", id); history.pushState(history.state, "", to); }, old);
+  await drawer.waitFor();
+  expect(search().get("event")).toBe(old);
+  nothingWrong();
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from, to })}`);
+});
+
 test("in groups, each with how many and how long, and a press leads to its lines", async () => {
   await page.getByRole("tab", { name: "Groups" }).click();
   await page.getByRole("button", { name: /^By / }).click();
