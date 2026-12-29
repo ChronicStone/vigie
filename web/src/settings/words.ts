@@ -36,14 +36,7 @@ export function seen(at: number | null, now = Date.now()) {
 /** "now", "12 min ago", "yesterday". */
 export const seenInWords = (at: number | null, now = Date.now()) => said(seen(at, now));
 
-/** What is left before an end: "8 min", "5 h", "78 days". */
-export function left(until: number, now = Date.now()) {
-  const ms = until - now;
-  if (ms <= 0) return "Ended";
-  if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))} min`;
-  if (ms < 2 * DAY) return `${Math.round(ms / HOUR)} h`;
-  return `${Math.round(ms / DAY)} days`;
-}
+export { left } from "@web/lib/moment.ts";
 
 /** Time to do something about it: less than two weeks are left. */
 export const isSoon = (until: number, now = Date.now()) => until - now < 14 * DAY;

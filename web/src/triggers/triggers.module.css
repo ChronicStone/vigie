@@ -8,6 +8,7 @@
 .result a { overflow: hidden; border-radius: var(--k-radius-chip); color: var(--k-blue-ink); text-decoration: none; text-overflow: ellipsis; }
 @media (hover: hover) { .result a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .result a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+.answers { display: flex; gap: var(--k-gap); }
 /* What a square of the month says. A phone has no room for the month. */
 .did { display: flex; gap: var(--k-pad); }
 .did b { color: var(--k-lit); font-weight: var(--k-weight-strong); }

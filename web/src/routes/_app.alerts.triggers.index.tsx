@@ -1,18 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import type { SessionRow, TriggerRow, triggersPage } from "@server/api/triggers.ts";
-import { decideFn } from "@web/fns/approvals.ts";
 import { triggersFn, turnTriggerFn } from "@web/fns/triggers.ts";
 import { useAct, useFn } from "@web/lib/api.ts";
 import { useNow } from "@web/lib/clock.ts";
-import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, MonthDates, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
-import { left } from "../settings/words.ts";
+import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, MonthDates, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
 import { BarNew } from "../shell/bar.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { useNarrow } from "../kit/media.ts";
 import { refused } from "../shell/refused.ts";
 import { pageOf, quiet, sessionColumns } from "../triggers/sessions.tsx";
 import css from "../triggers/triggers.module.css";
+import { Waiting } from "../triggers/waiting.tsx";
 import { kindOf, thenOf, WHEN, widthFor } from "../triggers/words.ts";
 
 export const Route = createFileRoute("/_app/alerts/triggers/")({ staticData: { tools: [] }, component: TriggersPage });
@@ -46,23 +45,6 @@ function TriggersPage() {
       {asked.data && (asked.data.mayChange.people || asked.data.mayChange.agents) && <BarNew kind="secondary" to="/alerts/triggers/new">New trigger</BarNew>}
       <Answer of={asked} waiting={page()}>{page}</Answer>
     </>
-  );
-}
-
-type Asks = Page["waiting"][number];
-/** What agents ask, the oldest first: that one is answered here, each of the others on its page. */
-function Waiting({ one, others }: { one?: Asks; others: Asks[] }) {
-  const decide = useAct(decideFn);
-  if (!one) return <Block span={4} kind="person" title="Waiting for you" first ruled footer={<><Hole w={84} as="control" /><Hole w={72} as="control" /></>}><Measure /><Pairs waiting={["Asked by", "After", "Left"]} /></Block>;
-  const { id, says, kind, why, by, about, after, expires } = one;
-  const answer = (yes: boolean) => decide.mutate({ id, yes }, { onError: refused });
-  const working = (yes: boolean) => decide.isPending && decide.variables.yes === yes;
-  return (
-    <Block span={4} kind="person" title="Waiting for you" actions={<span className={css.did}><b>{others.length + 1}</b></span>} first ruled footer={<><Button kind="primary" disabled={decide.isPending} working={working(true)} onClick={() => answer(true)}>Approve</Button><Button disabled={decide.isPending} working={working(false)} onClick={() => answer(false)}>Refuse</Button></>}>
-      <Measure value={says} label={kind ? <Ident>{kind}</Ident> : why} />
-      <Pairs of="what an agent asks" rows={[by !== null && ["Asked by", by], about && [after ? "After" : "Issue", <Go key="issue" to={`/issues/${about.id}`}>{after || about.title}</Go>], ["Left", left(expires)]]} />
-      {others.length > 0 && <Lines label="Then" headed={{ count: others.length }}>{others.map((other, nth) => <Line key={other.id} nth={nth} to={{ to: `/approvals/${other.id}` }} name={other.kind ? `${other.says}, ${other.kind}` : other.says} figure={left(other.expires)} />)}</Lines>}
-    </Block>
   );
 }
 
