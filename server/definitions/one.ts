@@ -112,8 +112,8 @@ export async function storyOf(entity: Pick<EntityJson, "ids">, id: string, { env
 }
 
 export type Seen = { id: string; last: number; events: number; /** Jobs and calls about it whose last word is a failure. One that worked when it was tried again, or will be tried again, is not counted. */ failed: number; /** Those jobs and calls. */ broke: string[]; /** How many of all of them have one. */ failing: number; /** How many there are, shown or not. */ of: number };
-/** The ones the app spoke of lately, the newest first. `holds`: only those whose id has this in it. `after`: past so many of them. */
-export async function seenLately(entity: Pick<EntityJson, "ids">, { env, from, to }: Moment, limit = 200, holds = "", after = 0): Promise<Seen[]> {
+/** The ones the app spoke of lately, the newest first. `holds`: only those whose id has this in it. `after`: past so many of them. `broken`: only those with a failure that stands. */
+export async function seenLately(entity: Pick<EntityJson, "ids">, { env, from, to }: Moment, limit = 200, holds = "", after = 0, broken = false): Promise<Seen[]> {
   const places = placesOf(entity);
   const bytes = (text: string) => Buffer.byteLength(text);
   const each = places.map(({ before, after }, i) => `if(LogAttributes[{a${i}:String}] LIKE {l${i}:String}, substring(LogAttributes[{a${i}:String}], ${bytes(before) + 1}, length(LogAttributes[{a${i}:String}]) - ${bytes(before + after)}), '')`);
@@ -121,7 +121,7 @@ export async function seenLately(entity: Pick<EntityJson, "ids">, { env, from, t
   const params = Object.fromEntries(places.flatMap(({ attribute, before, after }, i) => [[`a${i}`, attribute], [`l${i}`, `${like(before)}_%${like(after)}`]])) as Record<string, string>;
   return query<Seen>(
     `SELECT which AS id, max(latest) AS last, sum(many) AS events, countIf(ended = 'failed') AS failed, groupArrayIf(20)(work, ended = 'failed') AS broke, countIf(failed > 0) OVER () AS failing, count() OVER () AS of
-     FROM (SELECT which, work, max(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3))) AS latest, count() AS many, argMax(result, Timestamp) AS ended FROM (SELECT Timestamp, if(LogAttributes['task.retryAt'] != '' OR LogAttributes['taskOutcome.type'] = 'RETRY', 'again', Outcome) AS result, if(TaskKind != '', TaskKind, Operation) AS work, arrayFirst(x -> x != '', [${each.join(", ")}]) AS which FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3)) WHERE which != '' AND ({holds:String} = '' OR positionCaseInsensitive(which, {holds:String}) > 0) GROUP BY which, work) GROUP BY which ORDER BY last DESC, id LIMIT {limit:UInt32} OFFSET {after:UInt32}`,
-    { params: { ...params, env, from: dt(from), to: dt(to), limit, holds, after }, timeout: 10 },
+     FROM (SELECT which, work, max(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3))) AS latest, count() AS many, argMax(result, Timestamp) AS ended FROM (SELECT Timestamp, if(LogAttributes['task.retryAt'] != '' OR LogAttributes['taskOutcome.type'] = 'RETRY', 'again', Outcome) AS result, if(TaskKind != '', TaskKind, Operation) AS work, arrayFirst(x -> x != '', [${each.join(", ")}]) AS which FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3)) WHERE which != '' AND ({holds:String} = '' OR positionCaseInsensitive(which, {holds:String}) > 0) GROUP BY which, work) GROUP BY which HAVING {broken:Bool} = false OR failed > 0 ORDER BY last DESC, id LIMIT {limit:UInt32} OFFSET {after:UInt32}`,
+    { params: { ...params, env, from: dt(from), to: dt(to), limit, holds, after, broken }, timeout: 10 },
   );
 }

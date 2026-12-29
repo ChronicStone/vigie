@@ -80,17 +80,17 @@ export type ThingPage = Awaited<ReturnType<typeof thingPage>>;
 /** In "Order 7781" the number is what an id has too. */
 const idIn = (typed: string) => typed.trim().split(/\s+/).toSorted((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)) || b.length - a.length)[0]!;
 const PAGE = 50;
-/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. `page`: so many at a time, from 0; without it the 200 newest. */
-export async function thingList({ q, page, ...input }: { entity: string; q?: string; page?: number } & Moment, by: Actor) {
+/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. `page`: so many at a time, from 0; without it the 200 newest. `failed`: only those the red figure of the list counts. */
+export async function thingList({ q, page, failed, ...input }: { entity: string; q?: string; page?: number; failed?: boolean } & Moment, by: Actor) {
   const project = here();
   const entity = entityOf(project, input.entity);
   const now = Date.now();
   const read = async () => {
-    if (q) return seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q));
-    if (page === undefined) return seenLately(entity, input);
-    const rows = await seenLately(entity, input, PAGE, "", page * PAGE);
+    if (q) return seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q), 0, failed);
+    if (page === undefined) return seenLately(entity, input, 200, "", 0, failed);
+    const rows = await seenLately(entity, input, PAGE, "", page * PAGE, failed);
     // An old address, when fewer are left.
-    return rows.length || !page ? rows : ((page = 0), seenLately(entity, input, PAGE));
+    return rows.length || !page ? rows : ((page = 0), seenLately(entity, input, PAGE, "", 0, failed));
   };
   const [rows, held, kinds] = await Promise.all([read(), heldOf(entity, input.env), kindsOf(project, input.entity, input.env, by)]);
   const names = stepNames(input.entity);

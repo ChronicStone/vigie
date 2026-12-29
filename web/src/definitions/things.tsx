@@ -4,7 +4,7 @@ import type { ShownFact } from "@server/definitions/shown.ts";
 import { thingListFn } from "@web/fns/definitions.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { type Layouts, useBriefs, useLayouts } from "@web/lib/definitions.ts";
-import { useOpen } from "@web/lib/go.tsx";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { written } from "@web/lib/write.ts";
@@ -13,7 +13,7 @@ import { PageName } from "@web/shell/bar.tsx";
 import { Find } from "@web/shell/find.tsx";
 import { OrGone } from "@web/shell/gone.tsx";
 import { Nothing, setting } from "@web/shell/nothing.tsx";
-import { Block, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, TwoLines, Unmatched, usePlan } from "../kit/index.ts";
+import { Block, Chip, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, TwoLines, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { Thing } from "./named.tsx";
 import { isWho, shortOf, spoken } from "./order.ts";
@@ -78,17 +78,18 @@ function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow:
 }
 
 /** Every one of these that the app spoke of in the period, or the ones that are looked for, whenever that was. */
-export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entity: string; q?: string; page?: number; onPage: (page: number) => void; onClear: () => void }) {
+export function ThingList({ entity, q = "", page = 1, failed = false, onPage, onClear }: { entity: string; q?: string; page?: number; /** Only the ones that failed. */ failed?: boolean; onPage: (page: number) => void; onClear: (what: "q" | "only") => void }) {
   const { layouts, known: isTold } = useLayouts();
   const open = useOpen();
   const [narrow, slim] = [useNarrow(), useSlim()];
   const { params } = useScope();
   const wanted = useDeferredValue(q.trim());
-  const listed = useScoped(thingListFn, { entity, page: page - 1 });
+  const only = failed ? { failed } : {};
+  const listed = useScoped(thingListFn, { entity, page: page - 1, ...only });
   // The app says their names, so those are looked for here, in more of them than one page has.
-  const latest = useScoped(thingListFn, { entity }, { enabled: wanted !== "" });
+  const latest = useScoped(thingListFn, { entity, ...only }, { enabled: wanted !== "" });
   const lately = latest.data && wanted ? latest : listed;
-  const found = useScoped(thingListFn, { entity, q: wanted }, { enabled: wanted !== "" });
+  const found = useScoped(thingListFn, { entity, q: wanted, ...only }, { enabled: wanted !== "" });
   const settled = found.isSuccess && !found.isPlaceholderData && wanted === q.trim();
   const known = layouts.entities[entity];
   const title = known?.title ?? spoken(entity);
@@ -98,7 +99,7 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
   const words = wanted.toLowerCase();
   const all = useMemo(() => (words && settled ? [...new Map([...found.data.rows, ...(lately.data?.rows ?? [])].map((one) => [one.id, one])).values()] : lately.data?.rows), [words, settled, found.data, lately.data]);
   const ofThese = useMemo(() => new Set(settled ? found.data.rows.map(({ id }) => id) : []), [settled, found.data]);
-  const before = useBefore(thingListFn, { entity, page: 0 }, { part: "thing", entity, isEmpty: !wanted && listed.data?.rows.length === 0 });
+  const before = useBefore(thingListFn, { entity, page: 0 }, { part: "thing", entity, isEmpty: !wanted && !failed && listed.data?.rows.length === 0 });
   const briefs = useBriefs((all?.length ? all : before?.data.rows)?.map(({ id }) => ({ entity, id })) ?? NONE, Boolean(known?.load && known.facts.length));
   // The list does not wait for the app: names take the place of ids when it answers.
   const asRow = (one: Omit<Row, "name" | "facts" | "waiting">): Row => ({ ...one, name: one.id, waiting: briefs.waitsFor({ entity, id: one.id }), ...briefs.of({ entity, id: one.id }) });
@@ -130,8 +131,8 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
       <PageName up={null}>{called}</PageName>
       <Block
         list kind="file" title={called} ruled
-        tag={listed.data && listed.data.of > 0 && <><span className={css.quiet}>{say.count(listed.data.of)}</span>{listed.data.failing > 0 && <Tag tone="bad">{`${say.count(listed.data.failing)} failed`}</Tag>}</>}
-        actions={<Find inBlock what={`Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}`} q={q} clears={["page"]} onEnter={(text) => void enter(text)} />}
+        tag={listed.data && listed.data.of > 0 && <><span className={css.quiet}>{say.count(listed.data.of)}</span>{!failed && listed.data.failing > 0 && <Tag tone="bad" link={<Go to="." search={{ only: "failed" }} />}>{`${say.count(listed.data.failing)} failed`}</Tag>}</>}
+        actions={<>{failed && <Chip onRemove={() => onClear("only")}>Failed</Chip>}<Find inBlock what={`Find ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}`} q={q} clears={["page"]} onEnter={(text) => void enter(text)} /></>}
         footer={answer ? rows && rows.length > 0 && (wanted ? <span className={css.quiet}>{say.count(rows.length)} {rows.every(({ id }) => ofThese.has(id)) ? "found" : `in the latest ${say.count(lately.data?.rows.length ?? 0)}`}</span> : <Pages from={answer.from} shown={answer.rows.length} of={total} onGo={(by) => onPage(page + by)} />) : plan.foot && <PagesToCome />}
       >
         <Table
@@ -145,7 +146,7 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
           rowId={({ id }) => id}
           onOpen={openOne}
           defaultSort={{ column: "last", desc: true }}
-          empty={wanted ? <Unmatched text={wanted} onClear={onClear} /> : <Nothing one={one} part="thing" entity={entity} kind="file" code={sentAs && setting(sentAs)} />}
+          empty={wanted ? <Unmatched text={wanted} onClear={() => onClear("q")} /> : failed ? <Unmatched onClear={() => onClear("only")} /> : <Nothing one={one} part="thing" entity={entity} kind="file" code={sentAs && setting(sentAs)} />}
         />
         {isSilent && <Note>Their names do not come from the app</Note>}
       </Block>

@@ -96,6 +96,15 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(seen.get("8002")).toMatchObject({ events: 2, failed: 1 });
     expect(seen.get("8003")).toMatchObject({ events: 1, failed: 0 });
   });
+  test("only the ones that failed are as many as the figure says, on each page and when one is looked for", async () => {
+    const list = (more = {}) => thingList({ entity: "order", ...moment, page: 0, ...more }, ada);
+    const [every, failed, found, worked] = await Promise.all([list(), list({ failed: true }), list({ failed: true, page: undefined, q: "Order 8002" }), list({ failed: true, page: undefined, q: "8001" })]);
+    expect(failed).toMatchObject({ of: every.failing, failing: every.failing });
+    expect(failed.rows.map(({ id }) => id)).toEqual(every.rows.filter((one) => one.failed > 0).map(({ id }) => id));
+    expect(failed.rows.map(({ id }) => id).toSorted()).toEqual(["8002", "9002"]);
+    expect(found.rows.map(({ id }) => id)).toEqual(["8002"]);
+    expect(worked.rows).toEqual([]);
+  });
   test("page by page they are the same ones in the same order, and a page after the last one is the first", async () => {
     const all = (await seenLately({ ids: ["orderId"] }, moment)).map(({ id }) => id);
     const paged = await Promise.all([0, 2, 4].map((after) => seenLately({ ids: ["orderId"] }, moment, 2, "", after)));
