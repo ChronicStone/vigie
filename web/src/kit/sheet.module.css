@@ -206,6 +206,9 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 /* ---- Two columns, each with its blocks ---- */
 .split { position: relative; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
+/* None of its blocks had anything to say. */
+.split:has(> .rail:empty) { grid-template-columns: minmax(0, 1fr); }
+.split:has(> .rail:empty) > :is(.rail, .handle) { display: none; }
 .split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
 .split[data-lead="third"] { grid-template-columns: minmax(var(--k-list), 1fr) minmax(0, 2fr); }
 .split[data-lead="days"] { grid-template-columns: minmax(var(--k-list), 5fr) minmax(0, 8fr); }

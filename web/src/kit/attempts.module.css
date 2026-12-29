@@ -1,6 +1,6 @@
 /* A few, side by side, each with its words. */
 .few { container-type: inline-size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.try { --hue: var(--k-blue); display: flex; flex-direction: column; gap: 8px; min-width: 0; height: 168px; margin: 0; padding: 12px var(--k-pad) 12px; border: 0; border-radius: 0; background: none; color: var(--k-text-2); font: inherit; text-align: start; }
+.try { --hue: var(--k-blue); container-type: inline-size; display: flex; flex-direction: column; gap: 8px; min-width: 0; height: 168px; margin: 0; padding: 12px var(--k-pad) 12px; border: 0; border-radius: 0; background: none; color: var(--k-text-2); font: inherit; text-align: start; }
 .try:first-child { padding-left: var(--k-edge); }
 .try:last-child { padding-right: var(--k-edge); }
 .try + .try { border-left: 1px solid var(--k-line); }
@@ -33,5 +33,8 @@
 .days { position: relative; margin: 8px 0 0; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
 .days time { grid-row: 1; width: 0; white-space: nowrap; }
 .days em { position: absolute; right: 0; padding-left: 8px; background: var(--k-ground); color: var(--k-lit); font-style: normal; font-weight: var(--k-weight-strong); }
-@container (max-width: 560px) { .try { padding-inline: 8px; } .try > span:not(.room) > :is(small, time + b) { display: none; } }
+/* What no longer fits beside the name and the hour is told when the column is pointed at. */
+@container (max-width: 112px) { .try > span:not(.room) > :is(small, time + b) { display: none; } }
+@container (max-width: 40px) { .try > .room + span { display: none; } }
+@container (max-width: 560px) { .try { padding-inline: 8px; } }
 @media (forced-colors: active) { .room > i, .hour i { forced-color-adjust: none; } }
