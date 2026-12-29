@@ -3,7 +3,7 @@ import { more } from '../lib/kit.ts'
 
 const ASKED = [
   ['How much does Vigie cost?', 'The MIT license lets you run Vigie for free. You pay for your server and storage, plus any paid services you connect, such as a model provider.', 'Review deployment requirements', 'self-host/deploy'],
-  ['What do I need to run the demo?', 'Use Node.js 22 with npm or Bun 1.5. The CLI looks for ClickHouse. It can start a Docker container or download a binary if needed. Open the local address it prints.', 'Run the demo', 'start/quickstart'],
+  ['What do I need to run the demo?', 'Use Node.js 22 with npm or Bun 1.5. The CLI looks for ClickHouse. It can start a Docker container or download a binary if needed. Open the local address it prints.', 'Run the demo', 'start/demo'],
   ['Can I keep my existing tracer?', 'Yes. Configure a second exporter to send spans to Vigie over OTLP/HTTP. If you use a Sentry SDK, you can point its DSN at Vigie for errors. Vigie skips replays and profiles.', 'Configure your exporter', 'start/beside'],
   ['How does Vigie detect a missing job?', 'Define a required step with a deadline and send the same order ID on related events. If no matching event arrives in time, the step is overdue. An optional job can also run late once queued. Check for gaps in reporting before retrying.', 'Set step deadlines', 'guides/flows'],
   ['Can my coding agent requeue jobs?', 'Read access alone cannot requeue jobs. Your app must support the action and the agent needs permission. With browser sign-in, the agent waits for you to allow it. Local mode and service tokens skip this prompt.', 'Review agent permissions', 'agents/mcp'],

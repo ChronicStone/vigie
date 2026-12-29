@@ -6,7 +6,7 @@ import { block } from './code.ts'
 export const GITHUB = 'https://github.com/ChronicStone/vigie'
 const INSTALL = 'npx @vigiejs/cli --seed'
 export const COPY = '<svg class="copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.500 5.500h8v8h-8zM3 11V3h8"/></svg>'
-export const actions = async () => `<div class="acts"><a class="b first tall" data-dark href="/docs">Try the demo</a><button class="b tall command" data-dark type="button" data-copy="${INSTALL}" aria-label="Copy the local demo command ${INSTALL}"><code>${await block(INSTALL, 'bash')}</code>${COPY}</button></div>`
+export const actions = async () => `<div class="acts"><a class="b first tall" data-dark href="/docs/start/demo">Try the demo</a><button class="b tall command" data-dark type="button" data-copy="${INSTALL}" aria-label="Copy the local demo command ${INSTALL}"><code>${await block(INSTALL, 'bash')}</code>${COPY}</button></div>`
 export const more = (words: string, to: string) => `<a class="more" href="${to}">${words} <span aria-hidden="true">→</span></a>`
 
 /* Marked pure: the browser starts the page from the same files, and must not draw this again. */

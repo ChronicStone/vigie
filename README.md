@@ -8,15 +8,17 @@
 
 [![CI](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40vigiejs%2Fcli?label=npm&color=0a72ef)](https://www.npmjs.com/package/@vigiejs/cli) [![MIT](https://img.shields.io/badge/licence-MIT-0a72ef)](LICENSE)
 
-[Documentation](https://vigie.chronicstone.dev/docs/start/quickstart) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/self-host/upgrade) · [Changes](CHANGELOG.md)
+[Introduction](https://vigie.chronicstone.dev/docs/start/introduction) · [Quickstart](https://vigie.chronicstone.dev/docs/start/quickstart) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/self-host/upgrade) · [Changes](CHANGELOG.md)
 
 ## Try it
+
+[Try the demo](https://vigie.chronicstone.dev/docs/start/demo) with a day of orders from a fictional shop. If you already use Vigie locally, [keep the demo apart](https://vigie.chronicstone.dev/docs/start/demo#keep-the-demo-apart).
 
 ```sh
 npx @vigiejs/cli --seed
 ```
 
-You need Node.js 22 or [Bun](https://bun.sh) 1.5. It opens with a day of a made-up shop, on your machine only.
+Use Node.js 22 with npm or [Bun](https://bun.sh) 1.5. Open the local address the CLI prints.
 
 <p><picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="site/public/screens/process-phone-light.webp">
