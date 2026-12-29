@@ -39,10 +39,13 @@
 .head[data-bare] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .head[data-bare] .cell { text-overflow: clip; }
 
-.sort { display: inline-flex; vertical-align: top; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); cursor: pointer; }
+.sort { position: relative; display: inline-flex; vertical-align: top; align-items: center; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; line-height: var(--k-lead); cursor: pointer; }
 /* What each shade is, when it names a column: it may take all of it. */
 .sort:has([data-fits]) { width: 100%; }
 .sort[data-sorted] { color: var(--k-lit); }
+/* Between its column and the next one: the word keeps the room it has, and stays over its figures. */
+.sort > svg { position: absolute; left: calc(100% + 2px); }
+.cell:has(> .sort[data-sorted]) { overflow: visible; }
 .sort[data-sorted="asc"] > svg { rotate: 180deg; }
 @media (hover: hover) {
   .sort:hover { color: var(--k-lit); }

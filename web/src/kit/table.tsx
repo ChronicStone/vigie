@@ -24,6 +24,8 @@ type Layout = {
   align?: "end";
   /** On a phone, and wherever the columns have no room: another width, or false to leave the room to the columns that matter more. "under": on a second line of its own, and every row then has two. "below": the same from the second column on, where the first one is a time, and a row that has nothing to say there is as high, its words in the middle. "over": on the first one, for the name that everything else in the row is about. */
   phone?: string | false;
+  /** Its width in a row that has no value there, so no bar either: the rest goes to the name. For the last column. */
+  without?: string;
   /** Only where the window has room for a full list beside its rail: what the rail says too. */
   roomy?: boolean;
   /** The first to leave where the columns have no room: the row says it once it is unfolded. */
@@ -296,6 +298,8 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
   // The widths of a phone are said for its margins: those of a block are 4 px wider.
   if (tight && !phone) for (const end of new Set([0, widths.length - 1])) widths[end] = widths[end]!.replace(/^(\d+)px$/, (_, px: string) => `${Number(px) + 4}px`);
   const tracks = { gridTemplateColumns: widths.join(" ") };
+  /** On a phone no bar is drawn, and there is nothing to give. */
+  const tracksOf = (row: Row<Features, T>) => (tight || !heads.some((head) => layoutOf(head.column).without) ? tracks : { gridTemplateColumns: heads.map((head, column) => (row.getValue(head.column.id) == null && layoutOf(head.column).without) || widths[column]).join(" ") });
   const layouts = heads.map((head) => ({ ...layoutOf(head.column), under: isUnder(layoutOf(head.column)) }));
   const isPicking = picks !== undefined && picks.picked.size > 0;
   const toCome = !rows && (fit && known === 0 ? <EmptyToCome /> : <Loading lines={awaited} groups={lastTime<number[]>(onPage(`groups ${label}`)) ?? (group ? [0] : [])} columns={layouts} tracks={tracks} />);
@@ -364,7 +368,7 @@ export function Table<T extends object>({ ref, label, columns, rows: found, befo
                 data-ends={endsAt(item.index)}
                 data-bad={(tints && bad) || undefined}
                 data-fresh={isLit ? (bad === true ? "bad" : bad || "") : undefined}
-                style={{ ...tracks, "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
+                style={{ ...tracksOf(row), "--share": share && `${share(row.original, sorting[0]?.id) * 100}%`, "--turn": Math.min(nth, 10), transform: place } as CSSProperties}
                 onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(row.id)}
                 // Words that were just selected in it are to be copied.
                 onClick={() => { if (!getSelection()?.toString()) (onSelect ?? open)?.(row.id); }}

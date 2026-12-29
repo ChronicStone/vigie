@@ -28,7 +28,7 @@ function seenOf({ pages, began }: OneVisit): Seen[] {
 const row = columnsOf<Seen>();
 const COLUMNS: Columns<Seen> = [
   row.accessor("page", { header: "Page", enableSorting: false, cell: ({ row: { original: { page, says, isBad } } }) => (says ? <TwoLines name={<Ident>{page}</Ident>} under={says} bad={isBad} /> : <Ident>{page}</Ident>), meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  row.accessor("ms", { header: "Time", enableSorting: false, cell: ({ row: { original: { ms, share, at: time, isBad, isHere } } }) => (isBad ? clock(time, "second") : isHere ? <span className={css.here}>Here now</span> : <span className={css.took}><Compared share={share}>{stay(ms!)}</Compared></span>), meta: { width: "272px", phone: "96px", align: "end", waits: "compared" } }),
+  row.accessor("ms", { header: "Time", enableSorting: false, cell: ({ row: { original: { ms, share, at: time, isBad, isHere } } }) => (isBad ? clock(time, "second") : isHere ? <span className={css.here}>Here now</span> : <span className={css.took}><Compared share={share}>{stay(ms!)}</Compared></span>), meta: { width: "272px", without: "116px", phone: "96px", align: "end", waits: "compared" } }),
 ];
 
 /** Every page of the visit that is chosen, one under the other. `onClose`: it has the place of the list. */
