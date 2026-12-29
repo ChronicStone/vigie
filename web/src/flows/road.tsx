@@ -9,7 +9,7 @@ import { toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
 import { linesOfError, RunError, useRun, useRunHead } from "../jobs/run.tsx";
 import { LogsBlock } from "../jobs/tries.tsx";
-import { Block, Code, Empty, type Figure, Hole, Ident, Jam, lettersOf, Line, Lines, Name, Pairs, type Stage, Stages, stagesOf, type StageToCome, State, Tag, TimeLanes, usePlan, Words } from "../kit/index.ts";
+import { Block, Code, Empty, EmptyToCome, type Figure, Hole, Ident, Jam, lettersOf, Line, Lines, Name, Pairs, type Stage, Stages, stagesOf, type StageToCome, State, Tag, TimeLanes, usePlan, Words } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { kindOf } from "./seen.ts";
 
@@ -126,7 +126,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
   const wrong = step !== undefined && isWrongAt(step) && !road?.ended;
   const blocker = road && step && step.state !== "failed" && isKnown ? blockerOf(road, step, run) : null;
   const last = run?.tries[run.told];
-  const plan = usePlan(`${name}, its run`, step && isKnown ? { jam: blocker !== null, worker: last?.worker?.length ?? 0, run: Boolean(step.run), acts: wrong && Boolean(step.run) } : undefined, { jam: false, worker: 8, run: true, acts: false });
+  const plan = usePlan(`${name}, its run`, step && isKnown ? { jam: blocker !== null, worker: last?.worker?.length ?? 0, run: Boolean(step.run), none: !last, acts: wrong && Boolean(step.run) } : undefined, { jam: false, worker: 8, run: true, none: false, acts: false });
   const head = useRunHead({ id: step?.run || undefined, run, acts: plan.acts, calm });
   const failed = Boolean(last?.failed) || (run?.state === "HELD" && last !== undefined);
   return (
@@ -140,7 +140,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
       {...(step ? head : plan.run && { actions: <Hole w={84} as="control" /> })}
     >
       {plan.jam && (blocker ? <Jam waiting={(road?.behind ?? 0) + (step?.state === "held" ? 0 : 1)} kind={blocker.kind} name={blocker.name} why={blocker.why} opens={whoIs(blocker)} /> : <Jam />)}
-      {!isKnown ? <TimeLanes waiting label={ONE} />
+      {!isKnown ? <>{plan.none && <EmptyToCome />}<TimeLanes waiting label={ONE} /></>
         : run && last ? <TimeLanes label={ONE} of={run.lanes && (failed ? blamed(run.lanes) : run.lanes)} format={say.length} many={say.asked} open={(span) => ({ to: toOf({ is: "trace", id: last.trace }).to, search: { span } })} about={<><small>{`Try ${last.n}`}</small>{say.at(last.start).includes(":") ? say.clock(last.start, "second") : say.at(last.start, "full")}</>} />
         : <Empty kind="run" behind={<TimeLanes waiting label={ONE} />}>{run ? "Not taken yet" : NO_RUN[step!.state] ?? "No run is known"}</Empty>}
     </Block>
