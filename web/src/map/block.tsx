@@ -34,7 +34,7 @@ function Course({ values, wide }: { values: readonly number[]; wide: number }) {
   );
 }
 
-const Facts = ({ of, children }: { of: Block["facts"]; children?: ReactNode }) => <dl className={css.facts}>{of.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd data-bad={fact.bad || undefined}>{fact.value}{fact.unit && <> <small>{fact.unit}</small></>}</dd></div>)}{children}</dl>;
+const Facts = ({ of, children }: { of: Block["facts"]; children?: ReactNode }) => <dl className={css.facts}>{of.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd data-tone={fact.tone}>{fact.value}{fact.unit && <> <small>{fact.unit}</small></>}</dd></div>)}{children}</dl>;
 
 const Line = ({ row: { id, name, figure, unit, bad, waits = 0 }, code, squares }: { row: Row; code: boolean; squares: boolean }) => (
   <button type="button" className={css.line} data-pick={id} data-bad={bad || undefined} tabIndex={-1}>

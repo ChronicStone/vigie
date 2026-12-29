@@ -114,6 +114,7 @@ function Queue(about: Told) {
   const { trouble, waiting = 0, oldest = 0 } = place;
   const by = seen.places.get(trouble?.by ?? "");
   const run = data?.queue.blocker?.run;
+  const isWorked = seen.map.ribbons.some(({ from, to }) => from === place.id && seen.places.get(to)?.kind === "worker");
   return (
     <Beside place={place} title={<Ident>{place.name}</Ident>} onClose={onClose} actions={<ButtonLink render={<Go {...toOf({ is: "job", name: place.name })} />}>Open</ButtonLink>} figures={[
       { id: "waiting", label: "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
@@ -126,7 +127,7 @@ function Queue(about: Told) {
         </About>
       )}
       <Neighbours {...about} title="Queued by" side="from" />
-      <Neighbours {...about} title="Worked on by" side="to" />
+      {isWorked ? <Neighbours {...about} title="Worked on by" side="to" /> : <About title="Worked on by"><Empty>Nobody in this period</Empty></About>}
     </Beside>
   );
 }

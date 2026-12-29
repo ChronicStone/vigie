@@ -8,7 +8,7 @@ import { shapeOf, total } from "./words.ts";
  * Those that work on the queues of several services have a street of their own.
  */
 export interface Row { id: string; name: string; figure: string; unit?: string; bad: boolean; /** How many wait there, one square each. */ waits?: number }
-interface Fact { label: string; value: string; unit?: string; bad?: boolean }
+interface Fact { label: string; value: string; unit?: string; /** Wrong now, or late. */ tone?: "bad" | "warn" }
 export interface Block {
   id: string;
   icon: Kind;
@@ -145,7 +145,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const failed = total(place.failed) / Math.max(1, total(place.calls));
     return {
       ...plain(place), course: place.calls, holds: [place.id, ...modules.map(({ id }) => id)], ...linesOf(place.id, modules, many ? HOUSE : LINES),
-      facts: [p95(place), { label: "Failed", value: say.share(failed).replace("%", ""), unit: "%", bad: failed > 0.01 }, ...(place.machines ? [{ label: "Machines", value: say.count(place.machines) }] : [])],
+      facts: [p95(place), { label: "Failed", value: say.share(failed).replace("%", ""), unit: "%", tone: failed > 0.01 ? "bad" : undefined }, ...(place.machines ? [{ label: "Machines", value: say.count(place.machines) }] : [])],
     };
   };
   const storeBlock = (place: Place): Block => {
@@ -161,13 +161,15 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     return { ...plain(place), slots: all ? { taken: trouble ? 0 : taken, all } : undefined, facts: trouble ? [{ label: "Last seen", value: say.clock(trouble.at) }] : all ? [{ label: "Running", value: say.count(taken), unit: `of ${say.count(all)}` }] : [] };
   };
   const waitingOf = (those: readonly Place[]) => those.reduce((sum, { waiting = 0 }) => sum + waiting, 0);
-  const queuesBlock = (id: string, those: readonly Place[], hands: readonly Place[]): Block => {
+  const queuesBlock = (id: string, those: readonly Place[], all: readonly Place[], hands: readonly Place[]): Block => {
     const one = those[0]!;
+    const tone: Fact["tone"] = one.trouble && "bad";
     if (those.length > 1) return { id: `queues:${id}`, icon: "queue", name: "Queues", figure: say.count(waitingOf(those)), unit: "waiting", bad: false, facts: [], code: true, holds: [`queues:${id}`, ...those.map((queue) => queue.id)], ...linesOf(`queues:${id}`, those, QUEUES, (queue) => (queue.waiting ?? 0) + rate(queue)) };
-    // One queue and those that do nothing else are one block.
-    const worker = workerBlock({ ...hands[0]!, processes: hands.flatMap(({ processes = [] }) => processes) });
+    // One queue and those that do nothing else are one block. More of them have their own, and nobody at all is said.
+    const worker = hands[0] && workerBlock({ ...hands[0], processes: hands.flatMap(({ processes = [] }) => processes) });
+    const by: readonly Fact[] = worker?.facts ?? (all.length ? [] : [{ label: "Worked on by", value: "Nobody", tone: tone ?? "warn" }]);
     const [called = one.name] = one.name.split(".").slice(-1);
-    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker.slots, facts: [...worker.facts, ...(one.oldest ? [{ label: "Oldest", ...unitOf(Math.max(60_000, one.oldest)), bad: Boolean(one.trouble) }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
+    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker?.slots, facts: [...by, ...(one.oldest ? [{ label: "Oldest", ...unitOf(Math.max(60_000, one.oldest)), tone }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
   };
   const foldedOf = (id: string, icon: Kind, all: readonly Place[], most: number): Block[] => {
     const sorted = all.toSorted(byTraffic(rate));
@@ -182,7 +184,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const street = streets.get(id)!;
     const [waits, hands] = [those.filter(({ kind }) => kind === "queue"), those.filter(({ kind }) => kind === "worker")];
     const own = waits.length === 1 && hands.length > 0 && hands.length <= 4;
-    if (waits.length) street.queues = put(queuesBlock(id, waits, own ? hands : []));
+    if (waits.length) street.queues = put(queuesBlock(id, waits, hands, own ? hands : []));
     if (!own) street.workers = hands.toSorted((a, b) => Number(stopped.has(a.id)) - Number(stopped.has(b.id)) || rate(b) - rate(a) || a.name.localeCompare(b.name)).map((one) => put(workerBlock(one)));
   }
 

@@ -29,7 +29,8 @@
 .head > b, .line > b, .part b { flex: none; margin-left: auto; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
 .block small, .column small { color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
 .block[data-bad] > .head, .head[data-bad] { background: var(--k-bad-head); }
-.block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-bad], .part[data-bad] > p > b { color: var(--k-bad-ink); }
+.block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-tone="bad"], .part[data-bad] > p > b { color: var(--k-bad-ink); }
+.facts [data-tone="warn"] { color: var(--k-warn-ink); }
 .course { flex: none; display: block; height: 52px; }
 .course [data-is="area"] { fill: var(--k-blue-soft); }
 .course [data-is="dots"] { fill: var(--k-blue-dots); mask: conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 5px 5px, conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 10px 10px; mask-composite: intersect; }

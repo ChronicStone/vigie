@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { TrafficMap } from "../../server/api/map.ts";
+import type { Place, TrafficMap } from "../../server/api/map.ts";
 import { cityOf } from "../../web/src/map/city.ts";
 import { type Box, planOf, tallOf } from "../../web/src/map/plan.ts";
 import { lasts, titleOf } from "../../web/src/map/words.ts";
@@ -81,6 +81,28 @@ test("each service has its street, and what all of them use runs along the stree
 
 test("a city is no higher than twice its width, whatever its size", () => {
   for (const many of [3, 10, 40, 120, 200]) { const { plan } = planned(manyMap(many)); expect(plan.height).toBeLessThanOrEqual(plan.width * 2); }
+});
+
+/** One service, one queue, and so many workers on it. */
+const oneQueue = (workers: number, queue: Partial<Place> = {}): TrafficMap => {
+  const of = (id: string, kind: Place["kind"], more: Partial<Place> = {}): Place => ({ id, kind, name: id.split(/[:/]/).at(-1)!, calls: [10], failed: [0], p95: 40, ...more });
+  const hands = Array.from({ length: workers }, (_, i) => of(`worker:shop/w${i}`, "worker", { in: "service:shop", processes: [{ name: `w${i}`, last: 0, calls: [10], stopped: false, running: 1, slots: 2 }] }));
+  return {
+    ...none,
+    places: [of("service:shop", "service"), of("module:shop/orders", "module", { in: "service:shop" }), of("queue:mail.send", "queue", { name: "mail.send", waiting: 7, oldest: 600_000, ...queue }), ...hands],
+    ribbons: [{ from: "module:shop/orders", to: "queue:mail.send", calls: 10, failed: 0 }, ...hands.map(({ id }) => ({ from: "queue:mail.send", to: id, calls: 10, failed: 0 }))],
+  };
+};
+
+test("a queue says that nobody works on it, and every worker that does", () => {
+  const read = (map: TrafficMap) => { const { city } = planned(map); const [street] = city.streets.filter(({ queues }) => queues); return { facts: street!.queues!.facts.map(({ label, value, tone }) => [label, value, tone]), workers: street!.workers.length, holds: street!.queues!.holds.length }; };
+  const oldest = ["Oldest", "10", undefined];
+  // Late, until the server says that it is in trouble.
+  expect(read(oneQueue(0))).toEqual({ facts: [["Worked on by", "Nobody", "warn"], oldest], workers: 0, holds: 1 });
+  expect(read(oneQueue(0, { trouble: { at: 0, says: "Blocked" } })).facts[0]).toEqual(["Worked on by", "Nobody", "bad"]);
+  expect(read(oneQueue(4))).toEqual({ facts: [["Running", "4", undefined], oldest], workers: 0, holds: 5 });
+  // More than one block can say: each has its own.
+  expect(read(oneQueue(6))).toEqual({ facts: [oldest], workers: 6, holds: 1 });
 });
 
 test("a block is as tall as what it says", () => {
