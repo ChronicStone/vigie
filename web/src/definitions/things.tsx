@@ -27,6 +27,8 @@ type Fact = Layouts["entities"][string]["facts"][number];
 /** A number needs little room and a name needs all it can get. What nothing says the kind of is a word. */
 const ROOM: Partial<Record<NonNullable<Fact["kind"]>, string>> = { money: "120px", number: "110px", duration: "110px", flag: "90px" };
 const WORD = "130px";
+/** Beside each other on a tablet. */
+const SLIM = { name: "104px", word: "100px", money: "108px", failed: "112px" };
 const NUMBERS = new Set<Fact["kind"]>(["number", "duration"]);
 
 /** With little room they go: without a word beside them they say little, and they are on its page. */
@@ -61,8 +63,10 @@ function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow:
   const order = shown.map(({ i }) => i);
   // One column, and still the one it is sorted by.
   if (narrow) return [row.accessor("last", { header: one, enableSorting: false, cell: ({ row: { original } }) => <OnPhone of={original} called={calledOf(original)} order={order} />, meta: { width: "minmax(0, 1fr)", waits: "pair" } })];
+  const paid = shown.findIndex(({ kind }) => kind === "money");
+  const roomOf = ({ kind }: Fact) => (slim && (kind === "money" ? SLIM.money : !kind || !ROOM[kind] ? SLIM.word : undefined)) || (kind && ROOM[kind]) || WORD;
   const isWord = ({ label, kind }: Fact) => rankOf({ label, kind }) < 2;
-  const name = row.accessor("name", { header: one, enableSorting, cell: ({ row: { original } }) => calledOf(original), meta: { width: shown.some(isWord) ? (slim ? "112px" : WORD) : "minmax(140px, 1fr)", waits: "name" } });
+  const name = row.accessor("name", { header: one, enableSorting, cell: ({ row: { original } }) => calledOf(original), meta: { width: shown.some(isWord) ? (slim ? SLIM.name : WORD) : "minmax(140px, 1fr)", waits: "name" } });
   const last = row.accessor("last", { header: "Last", cell: (cell) => <span className={css.quiet}>{say.ago(cell.getValue()).replace(" ago", "")}</span>, meta: { width: "100px", align: "end" } });
   return [
     name,
@@ -70,9 +74,10 @@ function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow:
       const fact = said?.[i];
       if (!fact) return waiting ? <Hole w={`${40 + ((index * 23 + i * 31) % 37)}%`} /> : "–";
       return <span className={nth === 0 ? css.lit : kind === "money" ? css.name : css.quiet}>{fact.thing && !fact.hidden ? <Thing {...fact.thing} /> : saysOf(fact)}</span>;
-    }, meta: { width: nth === 0 && isWord({ label, kind }) ? "minmax(160px, 1fr)" : (kind && ROOM[kind]) || WORD, ...((kind === "money" || NUMBERS.has(kind)) && { align: "end" as const }) } })),
+    }, // Where there is no room the others leave one by one: who it is for and what is paid stay, as on a phone.
+    meta: { ...(nth === 0 && isWord({ label, kind }) ? { width: "minmax(168px, 1fr)", phone: "minmax(90px, 1fr)" } : { width: roomOf({ label, kind }), ...(nth > 0 && nth !== paid && { phone: false as const }) }), ...((kind === "money" || NUMBERS.has(kind)) && { align: "end" as const }) } })),
     ...(facts.length ? [] : [row.accessor("events", { header: "Events", enableSorting, cell: (cell) => <span className={css.quiet}>{say.count(cell.getValue())}</span>, meta: { width: "110px", align: "end" } })]),
-    row.accessor(wrongOf, { id: "failed", header: "Failed at", enableSorting, cell: ({ row: { original } }) => isWrong(original) && <State tone="bad">{wrongOf(original)}</State>, meta: { width: slim ? "140px" : "200px" } }),
+    row.accessor(wrongOf, { id: "failed", header: "Failed at", enableSorting, cell: ({ row: { original } }) => isWrong(original) && <State tone="bad">{wrongOf(original)}</State>, meta: { width: slim ? SLIM.failed : "160px" } }),
     last,
   ];
 }
