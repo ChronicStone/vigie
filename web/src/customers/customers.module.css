@@ -2,3 +2,5 @@
 .pair { display: flex; gap: var(--k-beside); min-width: 0; }
 .pair > :first-child { min-width: 0; }
 .pair > :last-child { flex: none; color: var(--k-muted); }
+/* On a phone a long name goes on under itself: a row has room for two lines. */
+@media (max-width: 600px) { .who { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }

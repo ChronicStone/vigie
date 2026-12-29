@@ -122,7 +122,7 @@ function changedOf({ others: { fewer, born, changed } }: ReleasePage): Move[] {
 const move = columnsOf<Move>();
 const MOVES: Columns<Move> = [
   move.accessor("name", { header: "Name", enableSorting: false, cell: (cell) => cell.getValue(), meta: { width: "minmax(180px, 1fr)", phone: "minmax(120px, 1fr)", waits: "call" } }),
-  move.accessor("id", { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { sides: [before, after], bad } } }) => <Sides before={before} after={after} of={Math.max(before, after)} bad={bad} />, meta: { width: "minmax(96px, 184px)", phone: false, waits: "bar" } }),
+  move.accessor("id", { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { sides: [before, after], bad } } }) => <Sides before={before} after={after} of={Math.max(before, after)} bad={bad} />, meta: { width: "minmax(96px, min(184px, 18%))", phone: false, waits: "bar" } }),
   move.accessor("was", { header: "Was", enableSorting: false, cell: (cell) => cell.getValue() && `was ${cell.getValue()}`, meta: { width: "116px", align: "end", quiet: true, phone: false } }),
   move.accessor("is", { header: "Is", enableSorting: false, cell: ({ row: { original: { is, label } } }) => <><strong><Amount>{is}</Amount></strong>{label && ` ${label}`}</>, meta: { width: "152px", phone: "under", align: "end" } }),
 ];

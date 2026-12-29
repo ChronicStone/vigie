@@ -82,7 +82,7 @@ const widthOf = (text: string) => [...text].reduce((sum, one) => sum + (/[ijl.:,
 /** How wide a name of code is on a line of a list: every letter of its face is as wide, 0.6 of 13 px, a little closer. Nothing when it is read as words. */
 export const nameWidth = (text: string, as?: NameOf) => (readName(said(text, as), as) || langOf(said(text, as), as) ? Math.ceil(said(text, as).length * 13 * 0.59) : undefined);
 /**
- * The end of a long name is what tells it from its neighbours: where a line is cut, in a row or a header, it is cut before its last letters. Elsewhere it wraps as any text.
+ * The end of a long name is what tells it from its neighbours: where a line is cut, in a row or a header, it is cut before its last letters, and whole on hover. Elsewhere it wraps as any text.
  * What is written in a language is told by how it begins, `select orders`: it is cut where the row ends.
  */
 export function Ends({ as, children: recorded }: { as?: NameOf; children: string }) {
@@ -96,7 +96,7 @@ export function Ends({ as, children: recorded }: { as?: NameOf; children: string
   const [mark, last] = rest ? cutAt(rest, between.length) : [];
   // Words that end on a name end in its face, whose letters are all as wide.
   const tail = rest?.every(({ text, ink }) => ink || text === " ") ? (end.length + 0.5) * 0.6 : widthOf(end);
-  return <span className={css.whole} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length, "--least": least, "--between": between.length } as CSSProperties}><span className={css.start}>{first ? inked(first) : start}</span>{between && <span className={css.mark}>{mark ? inked(mark) : between}</span>}<span className={css.end}>{last ? inked(last) : word}</span></span>;
+  return <span className={css.whole} title={recorded} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length, "--least": least, "--between": between.length } as CSSProperties}><span className={css.start}>{first ? inked(first) : start}</span>{between && <span className={css.mark}>{mark ? inked(mark) : between}</span>}<span className={css.end}>{last ? inked(last) : word}</span></span>;
 }
 
 /** On one line: a name is cut before its last letters, and words at their end. `GET /v1/cart`, `load /cart` and `postwing.example /v2/mails` are names. */
