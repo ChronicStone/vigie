@@ -4,7 +4,7 @@ import { actions, night } from '../lib/kit.ts'
 import { startLight } from '../world/light.ts'
 
 export const hero = async () => `<section class="scene" id="hero">
-${night({ tower: [900, 312], ship: [150, 500], quiet: (x, y) => x > 300 && x < 1140 && y < 440, caption: '<p class="caption"><b>Order 7781</b><br>Paid at 14:02. Awaiting shipment.</p>', others: [{ number: '7780', at: [1150, 76], says: 'Order 7780 shipped at 14:06' }, { number: '7776', at: [40, 300], says: 'Order 7776 shipped at 13:51' }] }, true)}
+${night({ tower: [900, 78], ship: [636, 530], quiet: (x, y) => x < 700 && y > 220 && y < 660, caption: '<p class="caption"><b>Order 7781</b><br>Paid at 14:02. Awaiting shipment.</p>', others: [{ number: '7780', at: [104, 700], says: 'Order 7780 shipped at 14:06' }, { number: '7776', at: [540, 96], says: 'Order 7776 shipped at 13:51' }] }, true)}
 <div class="wrap"><div class="words"><h1 data-dark>Self-hosted <br>observability</h1>
 <p data-dark>Vigie collects logs, traces and metrics from JavaScript and TypeScript apps using OpenTelemetry. <b>Follow a request into the background jobs it starts.</b></p>
 ${await actions()}</div></div></section>`
