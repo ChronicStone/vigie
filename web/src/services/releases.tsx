@@ -13,7 +13,7 @@ import { useNarrow, useSlim, useWide } from "../kit/media.ts";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 import { AddMarker, MARKER } from "./marker.tsx";
-import { releaseOf } from "./release.tsx";
+import { inListOf, releaseOf } from "./release.tsx";
 import { ReleaseRead } from "./release-read.tsx";
 
 /** Few releases have a marker among them that somebody reads. */
@@ -31,13 +31,14 @@ const columnsFor = (most: number, isWide: boolean, isPhone: boolean): Columns<Ro
   ...(!isWide ? [] : [row.accessor((one) => one.id, { id: "sides", header: "Before, since", enableSorting: false, cell: ({ row: { original: { release } } }) => release && release.p95.after > 0 && <Sides {...release.p95} of={most} />, meta: { width: "minmax(72px, 0.6fr)", waits: "bar", spare: true } })]),
   row.accessor((one) => one.release?.p95.after ?? 0, { id: "p95", header: "p95", enableSorting: false, cell: (cell) => cell.getValue() > 0 && <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: isPhone ? "76px" : "84px", align: "end" } }),
 ];
-/** What it broke while it still runs, or that it is the one that runs. */
+/** Which one it is, and what it broke. */
 function Called({ of: { id, name, release, marker } }: { of: Row }) {
   // Its name is a sentence: the list says what it was, and the name is read whole beside it.
   if (marker) return <span title={name}><Named kind={MARKER[marker.kind].kind}>{MARKER[marker.kind].label}</Named></span>;
   if (!release) return name;
+  const verdict = inListOf(release);
   // A space with nothing after it would run into the next figure when the row is read aloud.
-  return <><span title={name}><Ident>{shortRelease(id)}</Ident></span>{release.now && <> {release.broke > 0 ? <Tag tone="bad">{`Broke ${release.broke}`}</Tag> : <Tag tone="good">Live</Tag>}</>}</>;
+  return <><span title={name}><Ident>{shortRelease(id)}</Ident></span>{verdict && <> <Tag tone={verdict.tone}>{verdict.says}</Tag></>}</>;
 }
 
 /** Every release on the left with how long a request took before it and since, and one of them read on the right: the one that is asked for, or else the last. What people marked stands among them. */

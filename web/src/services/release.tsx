@@ -25,6 +25,8 @@ function verdictOf({ broke, silent, unsure }: Judged): string | null {
 export function VerdictTag({ of }: { of: Judged }) {
   return <Tag tone={of.broke && of.now ? "bad" : "quiet"}>{verdictOf(of) ?? "Broke nothing"}</Tag>;
 }
+/** The same on its row of the list, where only what it broke is said, or that it is the one that runs. */
+export const inListOf = ({ broke, now }: Pick<Judged, "broke" | "now">) => (broke ? { tone: now ? "bad" : "quiet", says: `Broke ${count(broke)}` } as const : now ? { tone: "good", says: "Live" } as const : null);
 
 const shareOf = ({ failed, calls }: { failed: number; calls: number }) => (calls ? failed / calls : 0);
 export const subjectOf = ({ kind, name, method }: Pick<BrokenPage, "kind" | "name" | "method">): Subject => (kind === "provider" ? providerOf(name) : kind === "job" ? { is: "job", name } : { is: "route", method, route: name });
