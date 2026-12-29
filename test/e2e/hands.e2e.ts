@@ -103,6 +103,22 @@ test("a dialog gives the focus back: to its button, also in Safari, where a poin
   expect(await here()).toBe("More");
 });
 
+test("on a phone, the menu of the app and what comes over a list say their name", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await visit("/logs");
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("dialog", { name: "Menu", exact: true }).waitFor();
+    await type("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    expect(await here()).toBe("Menu");
+    await page.getByRole("grid", { name: "Lines" }).getByRole("row").nth(2).click();
+    await page.getByRole("dialog", { name: "This line", exact: true }).waitFor();
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 test("from an issue to what broke, with the keys alone", async () => {
   await visit("/");
   await type("g", "i");

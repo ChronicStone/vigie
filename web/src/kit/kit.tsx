@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import css from "./kit.module.css";
 import { listenForShortcuts } from "./shortcut.ts";
 import { Toaster } from "./toast.tsx";
@@ -25,7 +25,7 @@ export function Kit({ theme, children }: { theme: Theme; children: ReactNode }) 
   );
 }
 
-/** Text for a screen reader only. */
-export function Hidden({ children }: { children: ReactNode }) {
-  return <span className={css.hidden}>{children}</span>;
+/** Text for a screen reader only. It keeps what it is given: a dialog is named by the id its title gets. */
+export function Hidden(props: Omit<ComponentProps<"span">, "className">) {
+  return <span {...props} className={css.hidden} />;
 }
