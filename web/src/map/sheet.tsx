@@ -112,14 +112,14 @@ function Provider(about: Told) {
 function Queue(about: Told) {
   const { place, seen, onClose, now } = about;
   const asked = useScoped(queueFileFn, { kind: place.name }, { enabled: place.trouble !== undefined });
-  const { trouble, waiting = 0, oldest = 0 } = place;
+  const { trouble, waiting = 0, oldest = 0, putOff } = place;
   const by = seen.places.get(trouble?.by ?? "");
   const heldBy = (why = "") => by && <Lines label="Held up by"><Line name={<Named kind={shapeOf(by)} bad>{by.name}</Named>} figure={why} bad onPress={() => about.onPick(by.id)} /></Lines>;
   const run = asked.data?.queue.blocker?.run;
   const isWorked = seen.map.ribbons.some(({ from, to }) => from === place.id && seen.places.get(to)?.kind === "worker");
   return (
     <Beside place={place} title={<Ident>{place.name}</Ident>} onClose={onClose} actions={<ButtonLink render={<Go {...toOf({ is: "job", name: place.name })} />}>Open</ButtonLink>} figures={[
-      { id: "waiting", label: "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
+      { id: "waiting", label: putOff ? "Put off" : "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
       ...(waiting ? [{ id: "oldest", label: "Oldest", value: lasts(0, oldest) }] : []),
       callsOf(about), { id: "p95", label: "p95", ...p95Of(place.p95) },
     ]}>

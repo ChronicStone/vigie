@@ -12,7 +12,7 @@ import { query } from "../../lib/clickhouse.ts";
 import { readable } from "../../state/readable.ts";
 import { filled } from "../envelope.ts";
 import { idFor, idOf, type Kind } from "../ids.ts";
-import { LIVE_LOG } from "../live.ts";
+import { LIVE_LOG } from "../../lib/live.ts";
 import { DAY, iso, type Period, periodOf } from "../period.ts";
 import { nameOf } from "../problems.ts";
 import { refuse } from "../refuse.ts";

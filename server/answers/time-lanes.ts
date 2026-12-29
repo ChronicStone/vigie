@@ -19,6 +19,27 @@ const COMB = 1 / 125;
 /** A bar under this part of it says nothing by itself: its neighbour may take it. */
 const THIN = 1 / 100;
 
+/**
+ * The spans of the one call that `span` is part of. A page that opens calls the app twenty times in one trace, on a clock
+ * of its own: what a route waited for is under its own call only. A span that is not there leaves them all.
+ */
+export function callOf<T extends Pick<LaneSpan, "id" | "parent" | "kind">>(spans: readonly T[], span: string): readonly T[] {
+  const byId = new Map(spans.map((one) => [one.id, one]));
+  const seen = new Set<T>();
+  let entry = byId.get(span);
+  if (!entry) return spans;
+  while (entry.kind !== "Server" && entry.kind !== "Consumer" && !seen.has(entry)) {
+    seen.add(entry);
+    const by = byId.get(entry.parent);
+    if (!by) break;
+    entry = by;
+  }
+  const inside = Map.groupBy(spans, ({ parent }) => parent);
+  const its = new Set([entry]);
+  for (const one of its) for (const below of inside.get(one.id) ?? []) its.add(below);
+  return spans.filter((one) => its.has(one));
+}
+
 type Called = { step: string; at: number; took: number; name: string; bad: boolean };
 const pathOf = (url: string) => { try { return new URL(url).pathname.replace(/\/$/, ""); } catch { return ""; } };
 function calledOf(span: LaneSpan, kind: StepKind) {
@@ -46,7 +67,9 @@ export function lanesOf(spans: readonly LaneSpan[], names: LaneNames): TimeLanes
     const kind = found === "code" && span.kind === "Producer" ? "queue" : found;
     // What a job it started did after the answer was never waited for.
     const at = Math.max(0, span.start - root.start);
-    if (kind === "code" || at >= lasted) continue;
+    // On a machine whose clock is behind, it was over before the call began: nobody knows where it stands.
+    const isOver = span.start + span.duration < root.start;
+    if (kind === "code" || at >= lasted || isOver) continue;
     const name = laneName(span, kind, names);
     const id = `${kind} ${name}`;
     let lane = lanes.get(id);

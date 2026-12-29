@@ -19,7 +19,7 @@ import { issueOf, issueSql, partsOf, TIMES, timesIf } from "../state/grouping.ts
 import { readable } from "../state/readable.ts";
 import { lastOnIssues, resultOf } from "../triggers/sessions.ts";
 import { dt, HttpError, scopeOf, scopeParams, type Actor, type ScopeInput } from "./http.ts";
-import { traceLanes } from "./time-lanes.ts";
+import { lanesIn, traceLanes } from "./time-lanes.ts";
 import { projectHere, toChange } from "./place.ts";
 import type { Breadcrumb } from "../ingest/sentry/convert.ts";
 import { givenPriorities, type IssueDb, updateIssue } from "./reliability.ts";
@@ -332,15 +332,16 @@ export function justBefore(kept: string | undefined): Breadcrumb[] {
 /** One time it happened: its fields, and the steps that led to it. The first, those that failed, then the longest. */
 export async function issueOccurrence({ fp, trace, event }: { fp: string; trace: string; event: string }) {
   const fps = partsOf(issueOf(fp));
-  const [[log], story, lanes] = await Promise.all([
-    event ? query<{ attributes: Record<string, string>; body: string; version: string }>("SELECT LogAttributes AS attributes, Body AS body, ServiceVersion AS version FROM logs WHERE EventId = {event:String} AND Fingerprint IN {fps:Array(String)} LIMIT 1", { params: { event, fps } }) : [],
+  const [[log], story] = await Promise.all([
+    event ? query<{ attributes: Record<string, string>; body: string; version: string; span: string }>("SELECT LogAttributes AS attributes, Body AS body, ServiceVersion AS version, SpanId AS span FROM logs WHERE EventId = {event:String} AND Fingerprint IN {fps:Array(String)} LIMIT 1", { params: { event, fps } }) : [],
     trace ? readTrace(trace) : null,
-    trace ? traceLanes(trace) : null,
   ]);
   // An app that only sends traces said it in the step that broke.
   const broke = log ? undefined : story?.spans.find(({ attrs }) => fps.includes(attrs["vigie.fingerprint"] ?? ""));
   const said = log ?? (broke && { attributes: broke.attrs, body: broke.message, version: broke.version });
   const spans = story?.spans ?? [];
+  const at = log?.span || broke?.id;
+  const lanes = !story ? null : story.truncated ? await traceLanes(trace, at) : lanesIn(spans, at);
   const first = spans[0];
   const kept = new Set([first, ...spans.filter((span) => span.status === "Error"), ...spans.toSorted((a, b) => b.duration - a.duration)].filter((span) => span !== undefined).slice(0, SHOWN * 2).map(({ id }) => id));
   const steps = spans.filter(({ id }) => kept.has(id)).slice(0, SHOWN).map((span): Step => ({ id: span.id, name: span.name.replace(/^(?:task |[\w.]+:(?=[A-Z]{3,} ))/, ""), kind: stepKind(span), start: span.start - first!.start, duration: span.duration, failed: span.status === "Error", status: Number(span.attrs["http.response.status_code"] ?? 0) }));

@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Icon } from "../kit/index.ts";
 import { MapBlock, MapColumn } from "./block.tsx";
-import { Camera, fitOf, isWhole, type View, viewOf } from "./camera.ts";
+import { Camera, fitOf, isWhole, openingOf, type View, viewOf } from "./camera.ts";
 import type { City } from "./city.ts";
 import css from "./map.module.css";
 import type { Plan } from "./plan.ts";
@@ -94,11 +94,10 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
   }, [room, layer, canvas, percent, frame, camera, wires]);
 
   const roomOf = useCallback(() => ({ w: room.current!.clientWidth - now.current.covered, h: room.current!.clientHeight }), [room]);
-  const to = useCallback((id: string, slowly = true) => {
+  const to = useCallback((id: string) => {
     const box = drawn.current.boxes.get(id);
     if (!box) return;
-    const view = viewOf(roomOf(), box, Math.max(1, camera.current!.view.z), drawn.current.rows);
-    camera.current![slowly ? "go" : "set"](view);
+    camera.current!.go(viewOf(roomOf(), now.current.size, box, Math.max(1, camera.current!.view.z), drawn.current.rows));
   }, [roomOf, camera]);
   useImperativeHandle(ref, () => ({ to }), [to]);
 
@@ -110,11 +109,8 @@ export function MapStage({ ref, city, plan, chosen, lit, roadOf, first, covered,
     wires.current!.show(plan);
     if (opened.current) return camera.current!.set(camera.current!.view);
     opened.current = true;
-    const whole = fitOf(here, { w: plan.width, h: plan.height });
-    if (first && typeof first === "object") camera.current!.set(first);
-    else if (typeof first !== "string" || whole.z === 1) camera.current!.set(whole);
-    else { camera.current!.set({ ...whole, z: 1 }); to(first, false); }
-  }, [plan, first, to, room, camera, wires]);
+    camera.current!.set(first && typeof first === "object" ? first : openingOf(here, { w: plan.width, h: plan.height }, plan.boxes.get(first ?? ""), plan.rows));
+  }, [plan, first, room, camera, wires]);
   useEffect(() => { pointed.current = null; wires.current!.light(lit); }, [lit, wires]);
   /* Pointed at, a block shows its own road: the wires alone change, the blocks stay as they are. */
   const point = (target: EventTarget | null) => {

@@ -3,18 +3,20 @@ import { timeTicks } from "./chart/scale.ts";
 import { clock } from "../lib/say.ts";
 import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
 import { Read } from "./ident.tsx";
+import { useNarrow } from "./media.ts";
 import css from "./lives.module.css";
 
 /** One place that somebody holds: each had it from then to then, and `isGone`: the last one stopped without a word. */
 interface Life { id: string; held: readonly { name: string; from: number; to: number; isHere?: boolean }[]; isGone?: boolean }
 interface Came { name: string; at: number }
 
-/** Under this part of the whole a name has no room. */
-const [NAMED, APART] = [0.09, 0.2];
+/** Under this part of the whole a name has no room: that of who was there, that of what came. */
+const [WIDE, NARROW] = [{ named: 0.16, apart: 0.2 }, { named: 0.36, apart: 0.42 }];
 
 /** Who was there, hour by hour, on one line for each place: the ones before are dim, the one that is there now is lit, and what came and made them change is a line across all of them. */
 export function Lives({ lives, came = [], from, to }: { /** Undefined: they are on their way. */ lives: readonly Life[] | undefined; came?: readonly Came[]; from: number; to: number }) {
   const place = useRef<HTMLDivElement>(null);
+  const { named: NAMED, apart: APART } = useNarrow() ? NARROW : WIDE;
   useArrival(place, { waiting: !lives });
   useEffect(() => { if (lives) keepTime("lives", lives.length); }, [lives]);
   const at = (time: number) => (time - from) / (to - from || 1);
@@ -25,7 +27,7 @@ export function Lives({ lives, came = [], from, to }: { /** Undefined: they are 
     <div ref={place} data-piece="lives" className={css.lives} aria-busy={!lives || undefined}>
       <div className={css.area}>
         {came.map((one, i) => (
-          <div key={one.name} className={css.came} style={{ left: left(one.at) }} data-after={(i === came.length - 1 && at(one.at) < 1 - APART) || at(one.at) < APART || undefined}>
+          <div key={one.name} className={css.came} style={{ left: left(one.at) }} data-said={named.includes(one) || undefined} data-after={(i === came.length - 1 && at(one.at) < 1 - APART) || at(one.at) < APART || undefined}>
             {named.includes(one) && <span><b><Read as="release">{one.name}</Read></b> {clock(one.at)}</span>}
           </div>
         ))}

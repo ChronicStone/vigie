@@ -160,16 +160,20 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const taken = processes.reduce((sum, { running = 0 }) => sum + running, 0);
     return { ...plain(place), slots: all ? { taken: trouble ? 0 : taken, all } : undefined, facts: trouble ? [{ label: "Last seen", value: say.clock(trouble.at) }] : all ? [{ label: "Running", value: say.count(taken), unit: `of ${say.count(all)}` }] : [] };
   };
-  const waitingOf = (those: readonly Place[]) => those.reduce((sum, { waiting = 0 }) => sum + waiting, 0);
+  /** Those that wait, or when none does those that try again later. */
+  const jamOf = (those: readonly Place[]) => {
+    const [waiting, putOff] = [false, true].map((is) => total(those.filter((queue) => Boolean(queue.putOff) === is).map((queue) => queue.waiting ?? 0))) as [number, number];
+    return waiting || !putOff ? { figure: say.count(waiting), unit: "waiting" } : { figure: say.count(putOff), unit: "put off" };
+  };
   const queuesBlock = (id: string, those: readonly Place[], all: readonly Place[], hands: readonly Place[]): Block => {
     const one = those[0]!;
     const tone: Fact["tone"] = one.trouble && "bad";
-    if (those.length > 1) return { id: `queues:${id}`, icon: "queue", name: "Queues", figure: say.count(waitingOf(those)), unit: "waiting", bad: false, facts: [], code: true, holds: [`queues:${id}`, ...those.map((queue) => queue.id)], ...linesOf(`queues:${id}`, those, QUEUES, (queue) => (queue.waiting ?? 0) + rate(queue)) };
+    if (those.length > 1) return { id: `queues:${id}`, icon: "queue", name: "Queues", ...jamOf(those), bad: false, facts: [], code: true, holds: [`queues:${id}`, ...those.map((queue) => queue.id)], ...linesOf(`queues:${id}`, those, QUEUES, (queue) => (queue.waiting ?? 0) + rate(queue)) };
     // One queue and those that do nothing else are one block. More of them have their own, and nobody at all is said.
     const worker = hands[0] && workerBlock({ ...hands[0], processes: hands.flatMap(({ processes = [] }) => processes) });
     const by: readonly Fact[] = worker?.facts ?? (all.length ? [] : [{ label: "Worked on by", value: "Nobody", tone: tone ?? "warn" }]);
     const [called = one.name] = one.name.split(".").slice(-1);
-    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker?.slots, facts: [...by, ...(one.oldest ? [{ label: "Oldest", ...partsOf(Math.max(60_000, one.oldest)), tone }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
+    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], ...jamOf(those), bad: Boolean(one.trouble), slots: worker?.slots, facts: [...by, ...(one.oldest ? [{ label: "Oldest", ...partsOf(Math.max(60_000, one.oldest)), tone }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
   };
   const foldedOf = (id: string, icon: Kind, all: readonly Place[], most: number): Block[] => {
     const sorted = all.toSorted(byTraffic(rate));

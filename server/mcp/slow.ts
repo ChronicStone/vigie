@@ -3,7 +3,7 @@ import { OWN, type SlowParts, slowPart } from "../answers/slow-part.ts";
 import { dt } from "../api/http.ts";
 import { query } from "../lib/clickhouse.ts";
 import { ref } from "./ids.ts";
-import { LIVE_LOG } from "./live.ts";
+import { LIVE_LOG } from "../lib/live.ts";
 import { providerName } from "./trace-story.ts";
 import { type Call } from "./tool.ts";
 

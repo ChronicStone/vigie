@@ -59,10 +59,10 @@
     },
     "packages/adonis": {
       "name": "@vigiejs/adonis",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": {
         "@opentelemetry/api": "^1.9.0",
-        "@vigiejs/sdk": "2.3.0",
+        "@vigiejs/sdk": "2.3.1",
         "evlog": "^2.29.0",
       },
       "devDependencies": {
@@ -82,7 +82,7 @@
     },
     "packages/nestjs": {
       "name": "@vigiejs/nestjs",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "bin": {
         "vigie-nestjs": "./build/cli/init.js",
       },
@@ -95,7 +95,7 @@
         "@opentelemetry/sdk-metrics": "^3.1.1",
         "@opentelemetry/sdk-node": "^0.301.2",
         "@opentelemetry/sdk-trace": "^3.1.1",
-        "@vigiejs/sdk": "2.3.0",
+        "@vigiejs/sdk": "2.3.1",
         "evlog": "^2.36.0",
       },
       "devDependencies": {
@@ -123,7 +123,7 @@
     },
     "packages/sdk": {
       "name": "@vigiejs/sdk",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "devDependencies": {
         "@types/node": "^24.0.0",
         "tsrs": "7.1.0",
@@ -137,7 +137,7 @@
     },
     "packages/web": {
       "name": "@vigiejs/web",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "devDependencies": {
         "@types/node": "^24.0.0",
         "rolldown": "^1.2.0",

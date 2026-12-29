@@ -27,8 +27,8 @@ export const firstOf = (queues: readonly Queue[]) => inOrder(queues)[0]?.id;
 
 /** As many as the narrow column has room for. */
 const SQUARES = 18;
-/** What does not go on: how many wait, and since when. */
-const waitsOf = (queue: Queue) => (queue.held ? { runs: queue.held.runs, oldest: queue.held.oldest } : isStuck(queue) || queue.late ? { runs: queue.waiting, oldest: queue.oldest } : null);
+/** What does not go on: how many, and since when. */
+const waitsOf = (queue: Queue) => (queue.held ? { runs: queue.held.runs, oldest: queue.held.oldest, says: "waiting" } : isStuck(queue) || queue.late ? queue.jam : null);
 
 const row = columnsOf<Queue>();
 /** `last`: when each last ran, whatever the period. Undefined while it comes, null when nothing says it. */
@@ -38,7 +38,7 @@ const columnsFor = (last: Record<string, number> | null | undefined): Columns<Qu
 function Row({ queue, last }: { queue: Queue; last: number | null | undefined }) {
   const { id, trend, usual, finished, lastRun } = queue;
   const waits = waitsOf(queue);
-  const [bad, said] = [isStuck(queue), `${say.count(waits?.runs ?? 0)} waiting`];
+  const [bad, said] = [isStuck(queue), `${say.count(waits?.runs ?? 0)} ${waits?.says ?? "waiting"}`];
   const long = waits ? waits.runs > 0 && say.since(0, waits.oldest) : usual > 0 && say.length(usual);
   const common = { name: <Ident>{id}</Ident>, figure: long && <Read>{long}</Read> };
   if (waits) return <TwoLines {...common} bad={bad} under={said} aside={<Squares of={Array.from({ length: Math.min(waits.runs, SQUARES) }, () => (bad ? "bad" : "held"))} says={said} />} />;

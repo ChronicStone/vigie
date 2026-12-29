@@ -82,6 +82,14 @@ beforeAll(async () => {
     const { LogAttributes } = Object.assign(row, { Environment: "MOVED" }) as { LogAttributes?: Record<string, string> };
     if (LogAttributes) LogAttributes["workspace.accountId"] = `acc_${LogAttributes["task.id"]}`;
   }
+  // A provider refuses all six: each was asked once, and is asked again tomorrow. None of them is due.
+  const [putOff, asked] = [logs.length, spans.length];
+  for (let i = 0; i < 6; i++) {
+    attempt(`refused-${i}`, "shop.mail", `order:r${i}`, 50 - i, "WAIT", { retryAt: NOW + 18 * 60 * MINUTE, code: "PROVIDER_DOWN" });
+    Object.assign((logs.at(-1) as { LogAttributes: object }).LogAttributes, { outcome: "skipped" });
+    spans.push({ Timestamp: new Date(ago(50 - i)).toISOString(), ServiceName: "worker", TraceId: `trace-refused-${i}-${50 - i}`, SpanId: `asked-${i}`, SpanName: "POST", SpanKind: "Client", StatusCode: "Error", SpanAttributes: { "server.address": "postwing.example", "http.request.method": "POST", "http.response.status_code": "503" } });
+  }
+  for (const row of [...logs.slice(putOff), ...spans.slice(asked)]) Object.assign(row, { Environment: "REFUSED" });
   const lines = (rows: object[]) => rows.map((row) => JSON.stringify(row)).join("\n");
   await insert("logs", lines(logs));
   await insert("spans", lines(spans));
@@ -114,6 +122,13 @@ describe.skipIf(!CH)("jobs", () => {
   test("a queue counts what waits and how long the oldest has", async () => {
     const mail = (await queueBoard(input)).queues.find(({ id }) => id === "shop.mail")!;
     expect(mail).toMatchObject({ waiting: 2, oldest: 39 * MINUTE, noun: "e-mails", gaveUp: 2 });
+  });
+
+  test("when a provider refuses all of them nothing waits, and the queue says how many are put off and since when", async () => {
+    const mail = (await queueBoard({ ...input, env: "REFUSED" })).queues.find(({ id }) => id === "shop.mail")!;
+    expect(mail).toMatchObject({ waiting: 0, later: 6, blocker: { kind: "provider", host: "postwing.example" }, jam: { runs: 6, oldest: 50 * MINUTE, says: "put off" } });
+    // Where some of them are due, those are the ones that are said.
+    expect((await queueBoard(input)).queues.find(({ id }) => id === "shop.mail")!.jam).toEqual({ runs: 2, oldest: 39 * MINUTE, says: "waiting" });
   });
 
   test("runs that gave up are one line for each thing that went wrong", async () => {
