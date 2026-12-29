@@ -70,10 +70,11 @@ function CustomersRoute() {
     >
       <Table
         of={asked}
-        key={view}
+        key={`${view} ${order}`}
         label="Customers"
         columns={columns}
         rows={rows}
+        defaultSort={only === "trouble" || order ? undefined : { column: "seen", desc: true }}
         before={before && { rows: before.data.rows, says: before.says, onOpen: (id) => { const one = before.data.rows.find((each) => each.id === id); if (one) open(customerOf(one), before.period); } }}
         rowId={({ id }) => id}
         selected={slim ? undefined : here?.id}
