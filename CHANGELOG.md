@@ -4,7 +4,7 @@
 
 What a week of real traffic showed, and a shop made for a demo did not.
 
-- **A route shows the time of its own call.** When a page asks twenty things at once, all of them share one trace, and the clock of a browser may be half a second away from yours. Routes and issues drew the whole page, with parts of 0 ms. They draw the one call now, with its own queries and its own time in the database. What it waited for from a provider is still counted for the whole trace.
+- **A route shows the time of its own call.** When a page asks twenty things at once, all of them share one trace, and the clock of a browser may be half a second away from yours. Routes and issues drew the whole page, with parts of 0 ms. They draw the one call now. An app that counts its queries, as those with `@vigiejs/adonis` do, has the queries and the database time of each route alone; for the others, both are still those of the whole trace. So is what a route waited for from a provider.
 - **A queue that a provider refuses says how many are put off, and since when.** "0 waiting" was true and helped nobody: what was refused comes back tomorrow. The map, Home, Jobs, an incident and the page of the provider say the same.
 - **The map opens on all of it when that can be read**, and else on the block in trouble, without a void beside it.
 - **A connection kept open for more than 30 seconds, as live updates are, is not among the slowest traces.** Search still finds it.

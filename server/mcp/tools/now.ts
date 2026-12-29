@@ -99,7 +99,7 @@ async function lateWork(call: Call) {
   const [week, now, jobs, { queues }] = await Promise.all([followed().length ? processSummaries(scope) : [], processesNow(call), taskHealth(scopeIn(call)), queueBoard({ env: call.environment, from: call.now - 3_600_000, to: call.now })]);
   const blocked = queues.flatMap(({ id, jam, blocker }) => (blocker && jam.runs ? [filled({ id: idFor("job", id), ...(jam.says === "waiting" ? { waiting: jam.runs } : { putOff: jam.runs }), why: `${blocker.name}, ${blocker.why}`, since: iso(blocker.since), heldBy: blocker.run && idFor("run", blocker.run) })] : []));
   const due = queues.reduce((sum, { waiting }) => sum + waiting, 0);
-  const later = queues.reduce((sum, { jam }) => sum + (jam.says === "put off" ? jam.runs : 0), 0);
+  const stopped = queues.reduce((sum, { jam, blocker }) => sum + (blocker ? jam.runs : 0), 0);
   return [
     ...now.flatMap((process) => {
       const { late = 0, failed = 0 } = weekOf(week, process.id);
@@ -107,7 +107,7 @@ async function lateWork(call: Call) {
       const [fullest] = process.steps.toSorted((a, b) => b.waiting + b.failed - a.waiting - a.failed);
       return [filled({ ...ref("flow", process.id), says: process.title, stuck: process.stuck || undefined, late: process.late || undefined, what: called(process, process.stuck || process.late), waitingAt: fullest && fullest.waiting + fullest.failed ? fullest.label : undefined, in7Days: late || failed ? filled({ late: late || undefined, failed: failed || undefined }) : undefined })];
     }),
-    ...(jobs.verdict.flow.state === "bad" && due ? [{ says: "Jobs that should have started", waiting: due, what: due === 1 ? "job" : "jobs", ...(blocked.length && { blocked }) }] : later ? [{ says: "Jobs that were refused and try again later", waiting: later, what: later === 1 ? "job" : "jobs", blocked }] : []),
+    ...(jobs.verdict.flow.state === "bad" && due ? [{ says: "Jobs that should have started", waiting: due, what: due === 1 ? "job" : "jobs", ...(blocked.length && { blocked }) }] : stopped ? [{ says: "Jobs that something holds up", waiting: stopped, what: stopped === 1 ? "job" : "jobs", blocked }] : []),
   ] as { says: string; late?: number; stuck?: number; waiting?: number; what: string }[];
 }
 

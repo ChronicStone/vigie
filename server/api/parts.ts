@@ -26,11 +26,18 @@ export const WAITS = (traces: string) => `SELECT TraceId AS trace, sumIf(ms, par
   FROM (SELECT TraceId, ${PART} AS part, if(part = 'database', DbStatementHash, 0) AS hash, count() AS n, sum(Duration) / 1e6 AS ms FROM spans WHERE Timestamp >= toDateTime64({from:String}, 3) - INTERVAL 1 HOUR AND Timestamp <= toDateTime64({to:String}, 3) + INTERVAL 1 HOUR AND Environment = {env:String} AND TraceId IN (${traces}) AND part != '' GROUP BY TraceId, part, hash) GROUP BY trace`;
 
 /**
- * What a call did itself, of what its whole trace did. A page that opens calls the app twenty times in one trace, and each
- * call says how many statements it ran. `told`: its service says it, so that a call without any ran none.
+ * What a call did itself, of what its whole trace did: a page that opens calls the app twenty times in one trace. An app
+ * that counts says on the line of each call how many statements it ran, for how long, and how often the same one.
+ * `told`: its service counts, so that a call without any ran none. `when`: the lines that say so.
  */
-export const OWN = { most: "if(told, least(w.most, asked), w.most)", database: "if(told, w.database * least(1, asked / greatest(1, w.queries)), w.database)" };
-export const ownOf = (waits: Waits | undefined, asked: number, told: boolean): Partial<Waits> => (waits && told ? { ...waits, most: Math.min(waits.most, asked), database: waits.database * Math.min(1, asked / Math.max(1, waits.queries)) } : (waits ?? {}));
+export const SAID = (when: string) => `DbQueries AS asked, toFloat64OrZero(LogAttributes['db.durationMs']) AS spent, toUInt32OrZero(LogAttributes['db.repeatedQueries']) AS again, ServiceName IN (SELECT ServiceName FROM logs WHERE ${when} AND DbQueries > 0 GROUP BY ServiceName) AS told`;
+export type Said = { asked: number; spent: number; again: number; told: number };
+/** One that counts and leaves out how long, or how often, has what its trace says. */
+export const OWN = {
+  most: "multiIf(NOT told, w.most, asked = 0, 0, again > 0, again, least(w.most, asked))",
+  database: "multiIf(NOT told, w.database, asked = 0, 0, spent > 0, spent, w.database)",
+};
+export const ownOf = (waits: Waits | undefined, { asked, spent, told }: Said): Partial<Waits> => (!told ? (waits ?? {}) : { ...waits, database: asked === 0 ? 0 : spent || (waits?.database ?? 0) });
 
 export async function waitsOf(traces: string[], params: { from: string; to: string; env: string }) {
   if (!traces.length) return new Map<string, Waits>();

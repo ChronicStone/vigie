@@ -68,7 +68,7 @@ export type BehindPlan = { title: string; rows: number; hit: boolean; parts: str
 export const behindPlan = (incident: IncidentPage): BehindPlan => { const { title, rows, hit, parts, list } = behindOf(incident); return { title, rows: rows.length, hit: hit !== null, parts: parts?.title ?? null, list: list && { title: list.title, lines: list.lines.length }, acts: Number(Boolean(incident.behind?.queue.blocker?.run)) }; };
 
 /** Whoever is in the way, or else the error behind it, then how many it holds back, then what they are made of. Never empty: what nothing explains has the times before. */
-function behindOf({ behind, errors, affected, past, before, watches, unit, now, course }: IncidentPage): Behind {
+export function behindOf({ behind, errors, affected, past, before, watches, unit, now, course }: IncidentPage): Behind {
   const blocker = behind?.queue.blocker;
   const who = blocker && whoIs(blocker);
   const rows: Row[] = [
@@ -76,8 +76,9 @@ function behindOf({ behind, errors, affected, past, before, watches, unit, now, 
     ...errors.slice(0, 1).map((one): Row => ({ id: one.fp, kind: "issue", title: one.title, under: watches, figure: say.times(one.n, "time"), to: { is: "issue", id: one.fp } })),
   ];
   const jam = blocker && behind.queue.jam;
-  const waits = affected?.kind === "runs" ? affected.total : (jam?.runs ?? 0);
-  const hit = waits ? { value: waits, label: `${say.noun(waits, "run")} ${affected?.kind === "runs" ? "waiting" : jam!.says}` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
+  // One of them comes due every other minute: that one does not speak for all that the provider put off.
+  const stands = jam && (jam.says === "put off" || affected?.kind !== "runs") ? jam : null;
+  const hit = stands?.runs ? { value: stands.runs, label: `${say.noun(stands.runs, "run")} ${stands.says}` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
   const others = errors.slice(PARTS).reduce((sum, { n }) => sum + n, 0);
   // Of one issue alone it would say nothing: who was hit does.
   const parts = errors.length > 1 && rows.length < 2 ? { title: `${course?.strip?.label ?? "Errors"} by issue`, of: [...errors.slice(0, PARTS).map(({ fp, title, n }, nth): SharePart => ({ id: fp, label: title, value: n, ...(nth ? { as: "less" as const } : { bad: true }) })), ...(others ? [{ id: "others", label: "Other", value: others, as: "before" as const }] : [])] } : null;

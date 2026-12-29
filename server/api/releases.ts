@@ -19,7 +19,7 @@ import { githubSite } from "../lib/github.ts";
 import { githubOf } from "../state/github.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { projectHere } from "./place.ts";
-import { OWN, type Parts, partsOf, type Place, WAITS } from "./parts.ts";
+import { OWN, SAID, type Parts, partsOf, type Place, WAITS } from "./parts.ts";
 import { type IssueDb } from "./reliability.ts";
 import { codeAt, FEWEST, linedOn, MANY_QUERIES, type Side, worseThan } from "./routes.ts";
 
@@ -326,8 +326,8 @@ function valuesOf({ failing, queries }: Broken, rows: readonly { t: number; call
 /** The statement that one call runs most. */
 async function repeatedIn(after: string, params: Record<string, string | string[]>, version: string) {
   // The statement of a page that also calls others is not known to be this one's.
-  const last = `SELECT TraceId, DbQueries AS asked FROM logs WHERE ${after} AND TraceId != '' ORDER BY Timestamp DESC LIMIT 24`;
-  const [spread] = await query<{ most: number; hash: string }>(`SELECT quantileExact(0.5)(${OWN.most}) AS most, topKIf(1)(w.hash, NOT told OR w.queries <= asked)[1] AS hash FROM (SELECT *, max(asked) OVER () > 0 AS told FROM (${last})) AS s INNER JOIN (${WAITS(`SELECT TraceId FROM (${last})`)}) AS w ON w.trace = s.TraceId`, { params });
+  const last = `SELECT TraceId, ${SAID(during("Timestamp"))} FROM logs WHERE ${after} AND TraceId != '' ORDER BY Timestamp DESC LIMIT 24`;
+  const [spread] = await query<{ most: number; hash: string }>(`SELECT quantileExact(0.5)(${OWN.most}) AS most, topKIf(1)(w.hash, NOT told OR w.queries <= asked)[1] AS hash FROM (${last}) AS s INNER JOIN (${WAITS(`SELECT TraceId FROM (${last})`)}) AS w ON w.trace = s.TraceId`, { params });
   if (!spread || spread.most < MANY_QUERIES) return null;
   const [found] = await query<Place & { statement: string }>(`SELECT DbStatement AS statement, SpanAttributes['code.file.path'] AS path, toUInt32OrZero(SpanAttributes['code.line.number']) AS line, SpanAttributes['code.function.name'] AS name FROM spans WHERE ${during("Timestamp")} AND DbStatementHash = toUInt64OrZero({hash:String}) AND DbStatement != '' AND TraceId IN (SELECT TraceId FROM logs WHERE ${after} AND TraceId != '' ORDER BY Timestamp DESC LIMIT 24) ORDER BY path DESC LIMIT 1`, { params: { ...params, hash: spread.hash } });
   if (!found) return null;
@@ -336,9 +336,9 @@ async function repeatedIn(after: string, params: Record<string, string | string[
 }
 
 /** Where the time of a call went, before and since. */
-async function splitOf(work: string, params: Record<string, string | string[]>): Promise<{ before: Parts; after: Parts } | null> {
-  const few = `SELECT TraceId, DurationMs, DbQueries AS asked, ${isBefore("Timestamp")} AS old FROM logs WHERE ${during("Timestamp")} AND ${work} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 150 BY old`;
-  const rows = await query<{ old: number; took: number; database: number; provider: number; cache: number }>(`SELECT old, avg(DurationMs) AS took, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (SELECT *, max(asked) OVER () > 0 AS told FROM (${few})) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY old`, { params });
+export async function splitOf(work: string, params: Record<string, string | string[]>): Promise<{ before: Parts; after: Parts } | null> {
+  const few = `SELECT TraceId, DurationMs, ${SAID(during("Timestamp"))}, ${isBefore("Timestamp")} AS old FROM logs WHERE ${during("Timestamp")} AND ${work} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 150 BY old`;
+  const rows = await query<{ old: number; took: number; database: number; provider: number; cache: number }>(`SELECT old, avg(DurationMs) AS took, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (${few}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY old`, { params });
   const [before, after] = [rows.find(({ old }) => old), rows.find(({ old }) => !old)];
   return before && after ? { before: partsOf(before.took, before), after: partsOf(after.took, after) } : null;
 }

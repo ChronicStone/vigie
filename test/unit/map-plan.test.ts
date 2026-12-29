@@ -150,3 +150,12 @@ test("figures and names are said as people say them", () => {
   expect([5_000, 125_000, 12_060_000].map((ms) => lasts(0, ms))).toEqual(["1 min", "2 min", "3 h 21 min"]);
   expect(["order:order_7781", "POST /v1/orders/:id"].map(titleOf)).toEqual(["Order 7781", "POST /v1/orders/:id"]);
 });
+
+test("a house of queues says what waits, or what a provider put off when that is more", () => {
+  const map = shopMap();
+  const said = (id: string, waiting: number) => cityOf({ ...map, places: map.places.map((place) => (place.id === id ? { ...place, waiting, putOff: true as const } : place)) });
+  const figures = (city: ReturnType<typeof cityOf>) => JSON.stringify(city).match(/"figure":"[^"]*","unit":"(?:waiting|put off)"/g);
+  // 20 others wait, of 136.
+  expect(figures(said("queue:receipts.email", 1500))).toEqual(['"figure":"1,500","unit":"put off"']);
+  expect(figures(said("queue:receipts.email", 3))).toEqual(['"figure":"20","unit":"waiting"']);
+});
