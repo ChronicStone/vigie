@@ -3,7 +3,7 @@ import { Hole } from "./arrive.tsx";
 import css from "./reading.module.css";
 import { readerOf, type Lang, type Reader } from "./highlighter.ts";
 import { readLog, readShape, valued } from "./log.ts";
-import { levelInk, readSentence } from "./names.ts";
+import { levelInk, partsOfField, readSentence } from "./names.ts";
 import { readDeclared, readStack, readStatement, written, type Piece } from "./reading.ts";
 
 const LOADED = new Map<Lang, Reader>();
@@ -33,9 +33,11 @@ const BREAKS = /(?<=[/._-])(?=[^/._-])/;
 const WORDS = /(?<=[a-z\d])(?=[A-Z])/;
 /** Where a name may go on to the next line: after a slash, a dot, a dash. Where there is one line it changes nothing. */
 export const breaking = (text: string): ReactNode => text.split(BREAKS).flatMap((part) => (part.length > 30 && !/\s/.test(part) ? part.split(WORDS) : [part])).map((part, i, all) => <Fragment key={i}>{part}{(i < all.length - 1 || /[/._-]$/.test(part)) && <wbr />}</Fragment>);
+/** The same for the name of a field, which has its own places. In a payload with no space it goes to the next line before it is cut. */
+export const breakingField = (name: string): ReactNode => partsOfField(name).map((part, i, all) => <Fragment key={i}>{part}{(i < all.length - 1 || /[._]$/.test(part)) && <wbr />}</Fragment>);
 /** A file goes to the next line whole: `receipts.client.` on one and `ts` on the other is read twice. */
 const isShortFile = ({ ink, text }: Piece) => ink === "code-file" && text.length <= 30;
-export const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pieces.map((piece, index) => (piece.ink || wraps ? <span key={index} data-ink={piece.ink} data-far={piece.far}>{wraps && !isShortFile(piece) ? breaking(written(piece)) : written(piece)}</span> : piece.text));
+export const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pieces.map((piece, index) => (piece.ink || wraps ? <span key={index} data-ink={piece.ink} data-far={piece.far}>{piece.ink === "json-key" ? <><wbr />{breakingField(written(piece))}</> : wraps && !isShortFile(piece) ? breaking(written(piece)) : written(piece)}</span> : piece.text));
 
 /** Further in than this, a phone would have no room left for the words. */
 const DEEP = 16;

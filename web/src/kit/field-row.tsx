@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { clock, count, day, size } from "@web/lib/say.ts";
 import { Hole } from "./arrive.tsx";
 import { IconButton } from "./button.tsx";
-import { breaking, CodeLine } from "./code.tsx";
+import { breaking, breakingField, CodeLine } from "./code.tsx";
 import css from "./field-row.module.css";
 import { GroupBand } from "./group.tsx";
 import { Read } from "./ident.tsx";
-import { methodInk } from "./names.ts";
+import { methodInk, partsOfField } from "./names.ts";
 import { useOneStop } from "./stop.ts";
 
 /** What can be done with one value. */
@@ -23,11 +23,17 @@ export interface FieldDeeds {
 export type RecordedValue = readonly [name: string, value: string, /** What it is on the others, where this one is not as usual. */ usually?: string];
 export interface FieldGroup { name: string; of: readonly RecordedValue[]; /** Its fields say how it ran, not what it did: folded when there are many. */ isTechnical?: boolean }
 
+/** How many letters the longest name has, and its longest part: the column of names is as wide as they need. */
+const roomFor = (groups: readonly { of: readonly (string | RecordedValue)[] }[]) => {
+  const names = groups.flatMap(({ of }) => of.map((one) => (typeof one === "string" ? one : one[0])));
+  const most = (all: readonly string[]) => all.reduce((longest, { length }) => Math.max(longest, length), 0);
+  return { "--letters": most(names), "--part": most(names.flatMap(partsOfField)) } as CSSProperties;
+};
 /** All that was recorded, in groups that fold. One stop for Tab, then the arrows or j and k: Enter keeps only what has the value. */
-export function FieldRows({ groups, folded, onFold, ...deeds }: { groups: readonly FieldGroup[]; /** The names of the groups that are shut. */ folded: ReadonlySet<string>; onFold: (name: string) => void } & FieldDeeds) {
+export function FieldRows({ groups, all = groups, folded, onFold, ...deeds }: { groups: readonly FieldGroup[]; /** With those that a search leaves out: the values do not move while one types. */ all?: readonly FieldGroup[]; /** The names of the groups that are shut. */ folded: ReadonlySet<string>; onFold: (name: string) => void } & FieldDeeds) {
   const list = useRef<HTMLDivElement>(null);
   return (
-    <div ref={list} data-piece="fields" className={css.fields} role="group" aria-label="Fields" {...useOneStop(list)}>
+    <div ref={list} data-piece="fields" className={css.fields} style={roomFor(all)} role="group" aria-label="Fields" {...useOneStop(list)}>
       {groups.map(({ name, of }) => {
         const isOpen = !folded.has(name);
         return (
@@ -41,8 +47,8 @@ export function FieldRows({ groups, folded, onFold, ...deeds }: { groups: readon
   );
 }
 export const FieldRowsToCome = ({ groups }: { groups: readonly { name: string; of: readonly string[] }[] }) => (
-  <div data-piece="fields" className={css.fields} aria-busy="true">
-    {groups.map(({ name, of }) => <section key={name}><GroupBand name={name} isOpen onPress={() => {}} /><ul>{of.map((one, i) => <li key={one} className={css.row}><span className={css.name} data-field="">{one}</span><span className={css.value}><Hole w={64 + ((i * 37) % 90)} /></span></li>)}</ul></section>)}
+  <div data-piece="fields" className={css.fields} style={roomFor(groups)} aria-busy="true">
+    {groups.map(({ name, of }) => <section key={name}><GroupBand name={name} isOpen onPress={() => {}} /><ul>{of.map((one, i) => <li key={one} className={css.row}><span className={css.name} data-field="">{breakingField(one)}</span><span className={css.value}><Hole w={64 + ((i * 37) % 90)} /></span></li>)}</ul></section>)}
   </div>
 );
 
@@ -59,7 +65,7 @@ function FieldRow({ name, value, usually, onOnly, onWithout, onCopy, pageOf, isO
       onPointerEnter={({ pointerType }) => pointerType === "mouse" && setPointed(true)} onPointerLeave={({ pointerType, currentTarget }) => pointerType === "mouse" && !currentTarget.contains(document.activeElement) && setPointed(false)}
       onFocus={() => setPointed(true)} onBlur={({ relatedTarget, currentTarget }: FocusEvent<HTMLLIElement>) => !currentTarget.contains(relatedTarget) && setPointed(false)}
       onClick={({ target, currentTarget }) => (target === currentTarget || (target as HTMLElement).className === css.name) && setPointed(true)}>
-      <span className={css.name} data-field="" title={name}>{name}</span>
+      <span className={css.name} data-field="" title={name}>{breakingField(name)}</span>
       <span className={css.value}>
         <button ref={says} type="button" data-press="" data-whole={isWhole || undefined} aria-pressed={isOn(name, value)} onClick={() => onOnly(name, value)}>{writtenAs(name, value)}</button>
         {usually !== undefined && <small>usually {usually}</small>}

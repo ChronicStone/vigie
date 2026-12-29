@@ -124,7 +124,7 @@ function Inside({ row, plan, draw, onOnly, onWithout, isOn, ...known }: { row: L
         <Field label="Find a field or a value" hideLabel placeholder="Find a field or a value" icon="search" value={sought} onChange={({ currentTarget }) => setSought(currentTarget.value)} />
         <IconButton kind="quiet" icon="copy" label="Copy the fields" onClick={() => event && copyText(JSON.stringify(event.attrs, null, 2))} />
       </>}>
-        {!shown ? <FieldRowsToCome groups={plan.groups} /> : shown.length ? <FieldRows groups={shown} folded={shut} onFold={fold} onOnly={onOnly} onWithout={onWithout} isOn={isOn} onCopy={copyText} pageOf={(name, value) => { const page = pageOf(name, value); return page && (() => { const { to, search } = toOf(page); go(to, search); }); }} /> : <p className={css.none}>No field has it <Button kind="quiet" onClick={() => setSought("")}>Clear</Button></p>}
+        {!shown ? <FieldRowsToCome groups={plan.groups} /> : shown.length ? <FieldRows groups={shown} all={groups} folded={shut} onFold={fold} onOnly={onOnly} onWithout={onWithout} isOn={isOn} onCopy={copyText} pageOf={(name, value) => { const page = pageOf(name, value); return page && (() => { const { to, search } = toOf(page); go(to, search); }); }} /> : <p className={css.none}>No field has it <Button kind="quiet" onClick={() => setSought("")}>Clear</Button></p>}
       </Section>,
       drawn: drawn.length > 0 && drawn.map(({ title, children }) => <Section key={title} title={title}>{children ? draw(children) : <Pairs waiting={[title]} />}</Section>),
     },

@@ -228,3 +228,6 @@ export function cutAt(pieces: readonly Piece[], at: number): [Piece[], Piece[]] 
   }
   return [before, after];
 }
+
+/** The parts of the name of a field, `vitals.`, `lcp`, `Element`: it goes on to the next line between two of them, never inside a word. */
+export const partsOfField = (name: string): string[] => name.split(/(?<=[._])(?=[^._])|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);

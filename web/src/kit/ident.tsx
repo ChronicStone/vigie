@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode } from "react";
 import css from "./ident.module.css";
-import { breaking, inked as spoken, useReader } from "./code.tsx";
+import { breaking, breakingField, inked as spoken, useReader } from "./code.tsx";
 import type { Lang } from "./highlighter.ts";
 import { cutAt, isSentence, langOf, methodInk, readName, said, type NameOf } from "./names.ts";
 import { written, type Piece } from "./reading.ts";
@@ -8,8 +8,9 @@ import { Amount } from "./unit.tsx";
 
 /** In mono all of it, or only the names in it. */
 const face = (pieces: readonly Piece[] | null) => pieces && (isSentence(pieces) ? { "data-says": "" } : { "data-name": "" });
-/** `wraps`: a line may break after a slash, a dot, a dash, before it breaks a word. */
-const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pieces.map((piece, index) => !piece.ink && !wraps ? piece.text : <span key={index} data-ink={piece.ink}>{wraps ? breaking(written(piece)) : written(piece)}</span>);
+/** Where a line may break before it breaks a word: after a slash, a dot, a dash, or as the name of a field does. */
+type Wraps = boolean | "field";
+const inked = (pieces: readonly Piece[], wraps: Wraps = false): ReactNode => pieces.map((piece, index) => !piece.ink && !wraps ? piece.text : <span key={index} data-ink={piece.ink}>{wraps === "field" ? breakingField(written(piece)) : wraps ? breaking(written(piece)) : written(piece)}</span>);
 
 /** `5 min`, `1 min 35 s`: how long. It is read as a figure wherever it stands, its units in grey. */
 const LASTS = /^[<>~]?\d[\d.,]*[ \u00a0](?:ms|s|min|h|d)(?:[ \u00a0]\d+[ \u00a0](?:s|min|h))*$/;
@@ -18,7 +19,7 @@ const LASTS = /^[<>~]?\d[\d.,]*[ \u00a0](?:ms|s|min|h|d)(?:[ \u00a0]\d+[ \u00a0]
  * Each kind of name has a theme of its own, tokens.css says which, and all are in mono: the face says that it is code, the hue says of which kind.
  * One word stays as it is, and so do words that people wrote.
  */
-export function Read({ as, marks, wraps, children }: { /** Its place has two lines or more: they break after a slash, a dot or a dash. */ wraps?: boolean; /** What it is of, when the text alone does not say. */ as?: NameOf; /** The letters somebody looked for, from and to. */ marks?: readonly (readonly [number, number])[]; children: string }) {
+export function Read({ as, marks, wraps, children }: { /** Its place has two lines or more: they break after a slash, a dot or a dash, or as the name of a field does. */ wraps?: Wraps; /** What it is of, when the text alone does not say. */ as?: NameOf; /** The letters somebody looked for, from and to. */ marks?: readonly (readonly [number, number])[]; children: string }) {
   const text = marks?.length && as !== "release" ? children : said(children, as);
   const lang = langOf(text, as);
   if (lang && !marks?.length) return <Spoken lang={lang}>{text}</Spoken>;
@@ -39,7 +40,7 @@ export function Read({ as, marks, wraps, children }: { /** Its place has two lin
 }
 
 /** The name of a field that was recorded, beside its value or over a column of them: grey and in mono, so that the value is what is read. */
-export const FieldName = ({ children }: { children: string }) => <span data-field="" className={css.field}>{children}</span>;
+export const FieldName = ({ children }: { children: string }) => <span data-field="" className={css.field}>{breakingField(children)}</span>;
 /** `vitals.ttfb`, `requestId`: no title that somebody wrote is one word with a dot or a capital in it. */
 const FIELD = /^[a-z][a-z\d]*(?:[._][\w-]+|[A-Z]\w*)+$/;
 /** The head of a column: words, or the field it holds. */
