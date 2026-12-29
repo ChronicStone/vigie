@@ -41,7 +41,7 @@ export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: str
   const [go, canAct] = [useGo(), useCanAct()];
   const stuck = file !== undefined && isStuck(file.queue);
   const { queue, start = 0, step = MINUTE, again = [] } = file ?? {};
-  const oldest = queue && (queue.held?.oldest ?? queue.oldest);
+  const oldest = queue && ((queue.held ?? queue.jam).oldest);
   const long = params.to - params.from;
   const lasts = say.length(Math.round(long / MINUTE) * MINUTE);
   const goes = queue ? [...(oldest ? [`Oldest ${say.since(0, oldest)}`] : []), `${say.count(queue.finished)} finished in ${lasts}`] : [];
@@ -91,7 +91,7 @@ type Fact = LineProps & { to?: Subject; id: string; /** In the menu, where there
 export function factsOf({ queue, provider, alerts, last, again, next, every, now }: QueueFile): Fact[] {
   const { blocker, stopped } = queue;
   const who = blocker && whoIs(blocker);
-  const inTheWay = blocker && { id: "blocker", says: blocker.name, icon: "run" as const, name: <Named kind={blocker.kind} bad>{blocker.name}</Named>, note: provider ? `${say.count(provider.allowed)} of ${say.count(provider.now)} a minute go through` : blocker.why, figure: say.since(blocker.since, now) };
+  const inTheWay = blocker && { id: "blocker", says: blocker.name, icon: "run" as const, name: <Named kind={blocker.kind} bad>{blocker.name}</Named>, note: provider?.now ? `${say.count(provider.allowed)} of ${say.count(provider.now)} a minute go through` : blocker.why, figure: say.since(blocker.since, now) };
   const refused = sum(again);
   const error = last && { id: "last", says: "Last error", icon: "issue" as const, name: <Named kind="issue" bad>{last.message || last.name}</Named>, note: refused && !inTheWay ? `${say.count(refused)} refused` : undefined, figure: endedAt(last.at), to: last.issue ? { is: "issue" as const, id: last.issue } : { is: "run" as const, id: last.run } };
   const [first, ...causes] = [

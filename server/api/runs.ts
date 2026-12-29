@@ -172,6 +172,8 @@ export async function runTotals(input: ScopeInput & { kind?: string }) {
     waiting: total("waiting") + queues.reduce((sum, { held }) => sum + (held?.runs ?? 0), 0),
     /** How many of those wait behind a switch that is off, and which. */
     behind: { runs: queues.reduce((sum, { held }) => sum + (held?.runs ?? 0), 0), oldest: Math.max(0, ...queues.map(({ held }) => (held?.runs ? held.oldest : 0))), switches: [...new Set(queues.flatMap(({ held }) => (held?.runs ? [held.by.key] : [])))] },
+    /** They are in the list of those that wait, after them. */
+    later: queues.reduce((sum, { later }) => sum + later, 0),
     oldest: Math.max(0, ...queues.map(({ oldest }) => oldest)),
     late: queues.some(({ late }) => late),
     running: total("running"),

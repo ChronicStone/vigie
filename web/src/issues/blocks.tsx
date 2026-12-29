@@ -23,7 +23,7 @@ type Frame = { name: string; path: string };
 /** What ran when it broke, in your own code: the line that failed first, then what called it. */
 const framesOf = (stack: string) => stack.split("\n").slice(1).filter((line) => !/node_modules|node:/.test(line)).slice(0, 10).flatMap((line): Frame[] => {
   const found = line.trim().match(/^at (?:(.*?) \()?([^()]+?)\)?$/);
-  return found ? [{ name: found[1] ?? "", path: found[2]! }] : [];
+  return found ? [{ name: (found[1] ?? "").replace(/^async /, ""), path: found[2]! }] : [];
 });
 /** Whether Vigie can read the code, on how many lines it is shown, and how many frames stand under it. */
 export function placeOf({ source, stack }: IssuePage) {
@@ -57,7 +57,7 @@ export function Place({ issue, plan }: Of) {
     }>
       {facts.length > 0 && <Pairs rows={facts} />}
       {source && <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code>}
-      {isWhole ? stack && <Stack>{stack}</Stack> : frames.length > (source ? 1 : 0) && <div className={source ? css.frames : undefined}><Lines label="What called it">{frames.slice(source ? 1 : 0).map(({ name, path }, i) => <Line key={`${i} ${path}`} name={<Ident>{name || nameOfFile(path)}</Ident>} figure={<Ident>{narrow ? nameOfFile(path) : path}</Ident>} />)}</Lines></div>}
+      {isWhole ? stack && <Stack>{stack}</Stack> : frames.length > (source ? 1 : 0) && <div className={source ? css.frames : undefined}><Lines label="What called it">{frames.slice(source ? 1 : 0).map(({ name, path }, i) => <Line key={`${i} ${path}`} name={<Ident>{name || nameOfFile(path)}</Ident>} figure={<Ident>{path.split("/").slice(narrow ? -1 : -2).join("/")}</Ident>} />)}</Lines></div>}
     </Block>
   );
 }

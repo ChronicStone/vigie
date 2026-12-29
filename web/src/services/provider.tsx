@@ -22,13 +22,13 @@ type Held = ProviderPage["waiting"][number];
 /** What cannot leave because of it: the longest queue, one square for each that waits, then the others. */
 export function WaitingFor({ queues }: { /** Left out while they are on their way. */ queues?: readonly Held[] }) {
   const [first, ...others] = queues ?? [];
-  const plan = usePlan("waiting for", first && { rows: rowsOf(first.waiting).length, others: others.length }, { rows: 1, others: 0 });
+  const plan = usePlan("waiting for", first && { rows: rowsOf(first.runs).length, others: others.length }, { rows: 1, others: 0 });
   return (
     <Block kind="queue" title="Waiting for it" actions={first ? <ButtonLink render={<Go {...toOf(jobOf(first.id))} />}>Open queue</ButtonLink> : <Hole w={96} as="control" />}>
       <Pad>{first ? <Name of={jobOf(first.id)} bare /> : <p><Hole w={120} /></p>}</Pad>
-      {first ? <Measure value={count(first.waiting)} bad label={first.noun || "jobs"} aside={`oldest ${length(first.oldest)}`} /> : <Measure />}
-      <Pad>{first ? rowsOf(first.waiting).map((many, i) => <div key={i}><Squares of={Array.from({ length: many }, () => "bad")} says={`${count(many)} of ${count(first.waiting)} wait`} /></div>) : Array.from({ length: plan.rows }, (_, i) => <p key={i}><Hole w={i < plan.rows - 1 ? "100%" : "60%"} /></p>)}</Pad>
-      {(first ? others.length : plan.others) > 0 && <Lines label="Other queues that wait" waiting={first ? false : plan.others}>{others.map(({ id, waiting }) => <Line key={id} name={<Name of={jobOf(id)} plain bare />} figure={count(waiting)} to={jobOf(id)} />)}</Lines>}
+      {first ? <Measure value={count(first.runs)} bad label={`${first.noun || "jobs"} ${first.says}`} aside={`oldest ${length(first.oldest)}`} /> : <Measure />}
+      <Pad>{first ? rowsOf(first.runs).map((many, i) => <div key={i}><Squares of={Array.from({ length: many }, () => "bad")} says={`${count(many)} of ${count(first.runs)} ${first.says}`} /></div>) : Array.from({ length: plan.rows }, (_, i) => <p key={i}><Hole w={i < plan.rows - 1 ? "100%" : "60%"} /></p>)}</Pad>
+      {(first ? others.length : plan.others) > 0 && <Lines label="Other queues that wait" waiting={first ? false : plan.others}>{others.map(({ id, runs }) => <Line key={id} name={<Name of={jobOf(id)} plain bare />} figure={count(runs)} to={jobOf(id)} />)}</Lines>}
     </Block>
   );
 }

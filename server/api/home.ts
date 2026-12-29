@@ -372,13 +372,13 @@ export async function homeNeeds(input: ScopeInput, actor: Actor) {
   // Alerts watch one environment.
   const [{ queues }, issues, firing] = await Promise.all([queueBoard(recent), issueList(recent), input.env === config.alertEnvironment ? firingAlerts() : []]);
   const stuck = queues.filter(({ late, blocker }) => late || blocker);
-  const needs: Need[] = stuck.map(({ id, noun, waiting, oldest, blocker }) => ({
+  const needs: Need[] = stuck.map(({ id, noun, jam, blocker }) => ({
     id: `queue ${id}`,
     about: "queue",
     title: id || "Jobs",
-    since: input.to - oldest,
-    value: waiting,
-    label: noun ? `${noun} waiting` : "waiting",
+    since: input.to - jam.oldest,
+    value: jam.runs,
+    label: noun ? `${noun} ${jam.says}` : jam.says,
     why: blocker ? `${blocker.name} ${blocker.kind === "provider" ? "refuses" : "is silent"}` : undefined,
     to: id ? `/jobs/kinds/${encodeURIComponent(id)}` : "/jobs",
   }));

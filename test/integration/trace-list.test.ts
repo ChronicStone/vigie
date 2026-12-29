@@ -118,6 +118,20 @@ describe.skipIf(!CH)("the traces page", () => {
     expect(rows[0]!.parts.reduce((sum, [, share]) => sum + share, 0)).toBeCloseTo(1);
   });
 
+  test("a connection kept open on purpose is not among the slowest, unless somebody asks for it", async () => {
+    const at = { ...window, env: "OPEN" };
+    const one = (trace: string, route: string, status: string, ms: number) => span({ trace, id: "a", name: `GET ${route}`, kind: "Server", at: NOW - 1_800_000, ms, attrs: call("GET", route, status, "cus_1") }).replace("'PRD'", "'OPEN'");
+    await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[
+      one("events", "/__transmit/events", "200", 1_200_000), one("socket", "/v1/chat", "101", 900_000), one("screen", "/v1/orders/live", "200", 600_000), one("slow-live", "/v1/scores/live", "200", 8_000), one("cart", "/v1/cart", "200", 40),
+    ].join(", ")}`);
+    const slowest = async (more: Partial<Parameters<typeof traceLines>[0]> = {}) => (await traceLines({ ...at, slowest: true, ...more })).rows.map(({ id }) => id);
+    expect(await slowest()).toEqual(["slow-live", "cart"]);
+    expect(await slowest({ q: "route:/__transmit/events" })).toEqual(["events"]);
+    expect(await slowest({ box: { from: at.from, to: at.to, least: 500_000, most: 2_000_000 } })).toEqual(["events", "socket", "screen"]);
+    expect(await traceLines(at)).toMatchObject({ rows: { length: 5 } });
+    expect((await traceField(at)).sums.all.traces).toBe(5);
+  });
+
   test("pages follow each other without a gap", async () => {
     const seen: string[] = [];
     for (let offset: number | null = 0; offset !== null;) { const page = await traceLines({ ...window, offset, limit: 20 }); seen.push(...page.rows.map(({ id }) => id)); offset = page.next; }
@@ -172,5 +186,11 @@ describe.skipIf(!CH)("the slowest traces, as an agent asks for them", () => {
     expect(only).not.toHaveProperty("nothing");
     expect(only).toMatchObject({ data: [], notes: ["1 connection kept open on purpose, such as a live screen, is left out: it is not slow."] });
     expect((await find({ what: "traces", query: "/v1/screens" }, at)).data).toHaveLength(1);
+  });
+  test("an answer that streams for ten seconds is slow, and one that stays open says so itself, whatever its address", async () => {
+    const one = (trace: string, ms: number) => span({ trace, id: "a", name: "GET /v1/told", kind: "Server", at: NOW - 1_800_000, ms, attrs: { ...call("GET", "/v1/told", "200", "cus_1"), "http.response.header.content-type": "text/event-stream" } }).replace("'PRD'", "'STREAM'");
+    await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[one("answer", 10_000), one("screen", 600_000)].join(", ")}`);
+    expect((await traceLines({ ...window, env: "STREAM", slowest: true })).rows.map(({ id }) => id)).toEqual(["answer"]);
+    expect((await traceLines({ ...window, env: "STREAM" })).rows).toHaveLength(2);
   });
 });

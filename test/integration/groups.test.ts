@@ -121,6 +121,18 @@ describe.skipIf(!CH)("an alert by group", () => {
     expect([errors[0]!.bars.length, errors[0]!.bars.filter((n) => n > 0)]).toEqual([24, [2, 1]]);
   }, 60_000);
 
+  test("an error that was sent without a name or a message still has one behind its incident", async () => {
+    const came = Array.from({ length: 5 }, (_, i) => ({ timeUnixNano: `${Date.now() - i * 1000}000000`, severityText: "ERROR", body: { stringValue: "" }, attributes: kv({ kind: "task", "task.id": `run-${i}`, "task.kind": "parcel.ship", outcome: "failed", "taskOutcome.type": "FAILED", "taskOutcome.code": "ADDRESS_REFUSED" }) }));
+    accept("logs", { resourceLogs: [{ resource: { attributes: kv({ "service.name": "worker" }) }, scopeLogs: [{ logRecords: came }] }] }, { ...HERE, environment: config.alertEnvironment });
+    await flushAll();
+    const { incident } = await fires(monitor("refused", requests.count(), { above: 1, within: "10m" }));
+    db.query("UPDATE alerts SET rule = json_set(rule, '$.when', json('{\"source\":\"task-failure-rate\"}'))").run();
+    db.query("UPDATE incidents SET started = ? WHERE id = ?").run(Date.now() - 60_000, incident);
+    const { errors } = await forVigie(() => incidentPage({ id: incident }));
+    expect(errors.map(({ title }) => title)).not.toContain("");
+    expect(errors).toContainEqual(expect.objectContaining({ n: 5, title: expect.stringMatching(/address.refused/i) }));
+  }, 60_000);
+
   test("without groups there is nothing to list", async () => {
     const { message, incident } = await fires(monitor("all-slow", requests.p95("duration"), { above: "2s", within: "10m" }));
     expect(message.fields!.map(({ label }) => label)).not.toContain("Past the limit");

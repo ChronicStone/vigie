@@ -1,6 +1,6 @@
 import { blamed } from "../../web/src/lib/lanes.ts";
 import { expect, test } from "bun:test";
-import { lanesOf, type LaneSpan } from "../../server/answers/time-lanes.ts";
+import { callOf, lanesOf, type LaneSpan } from "../../server/answers/time-lanes.ts";
 
 const NAMES = { engine: (system: string) => ({ postgresql: "Postgres", redis: "Redis" })[system] ?? system, host: (peer: string) => (peer === "s3.amazonaws.com" ? "S3" : peer) };
 let nth = 0;
@@ -64,6 +64,18 @@ test("a call that failed keeps its place among good ones", () => {
 test("four lanes and how many more, when it waited for more than five things", () => {
   const all = lanes(root(1_000), ...Array.from({ length: 10 }, (_, i) => s3(i * 80, 70 - i, "send", { peer: `host-${i}` })));
   expect([all.lanes.length, all.more]).toEqual([4, 7]);
+});
+
+test("one call of a page that made two, on a server whose clock is half a second behind the browser", () => {
+  const page = span({ id: "page", parent: "", kind: "Internal", start: 500, duration: 1_900 });
+  const call = (id: string, start: number, duration: number) => [span({ id: `${id}-out`, parent: "page", kind: "Client", peer: "app.example.com", start: start + 550, duration: duration + 40 }), span({ id, parent: `${id}-out`, kind: "Server", start, duration }), select(start + 5, 20, { parent: `${id}-code` }), span({ id: `${id}-code`, parent: id, start: start + 1, duration: duration - 2 })];
+  const spans = [page, ...call("slow", 60, 1_660), ...call("fast", 2, 90)];
+  expect(read(lanesOf(callOf(spans, "slow"), NAMES)!)).toEqual([["api", 0, 1_640], ["Postgres", 1, 20]]);
+  // Asked for a step inside it, it is the same call.
+  expect(callOf(spans, "slow-code")).toEqual(callOf(spans, "slow"));
+  expect([callOf(spans, "gone"), callOf(spans, "slow-out")]).toEqual([spans, spans]);
+  // The page as a whole: what was over on the other clock before it began has no place on this one.
+  for (const { bars } of lanes(...spans).lanes) for (const { took, spent } of bars) expect(Math.min(took, spent)).toBeGreaterThanOrEqual(0);
 });
 
 test("the code alone, and what a job did after the answer", () => {

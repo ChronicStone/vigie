@@ -11,7 +11,7 @@ export type RightNow = {
   /** Addresses that do not answer. */
   down: number;
   /** Work past its deadline, by what it is: "orders", "jobs". */
-  late: readonly { n: number; what: string; is?: "stuck" | "late" | "waiting" }[];
+  late: readonly { n: number; what: string; is?: "stuck" | "late" | "waiting" | "put off" }[];
   /** Whether anything at all arrived in the period. */
   heard: boolean;
 };

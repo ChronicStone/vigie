@@ -7,6 +7,7 @@ import { ago, clock, count, length, rate, share, times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Address, deedsOf, filterOf, type Subject, toOf } from "@web/lib/subject.ts";
 import { Amount, Answer, Block, ButtonLink, Chart, ChartGroup, columnsOf, DeedMenu, Empty, Figures, Hole, Ident, MenuItem, Name, Named, ObjectHeader, Pairs, Sheet, Sides, Table, Tag, TwoLines, usePlan, type Columns, type Figure, type FigureToCome } from "../kit/index.ts";
+import { shortRelease } from "../../../server/lib/short-release.ts";
 import { useSlim } from "../kit/media.ts";
 import { PageName } from "../shell/bar.tsx";
 import { toCome } from "./plan.ts";
@@ -31,7 +32,7 @@ export function ReleaseRead({ version, isChosen }: { /** Left out while the list
     const hasMoved = plan.broken.length > 0;
     return (
       <>
-        <ObjectHeader kind="release" as="text" tone={isBad ? "bad" : undefined} name={page?.version} mono tag={page ? <>{page.now && <Tag tone="good">Live</Tag>}<VerdictTag of={{ ...page, broke: page.brokeInAll }} /></> : <Hole w={plan.tag} as="tag" />} menu={page ? <More page={page} /> : "waits"}
+        <ObjectHeader kind="release" as="text" tone={isBad ? "bad" : undefined} name={page && shortRelease(page.version)} whole={page?.version} mono tag={page ? <>{page.now && <Tag tone="good">Live</Tag>}<VerdictTag of={{ ...page, broke: page.brokeInAll }} /></> : <Hole w={plan.tag} as="tag" />} menu={page ? <More page={page} /> : "waits"}
           actions={page ? <>{page.previous !== null && <ButtonLink render={<Go {...compared(page, page.previous)} />}>Compare</ButtonLink>}{!isChosen && <ButtonLink render={<Go {...toOf(releaseOf(page.version))} />}>Open</ButtonLink>}</> : plan.compares && <Hole w={isChosen ? 78 : 140} as="control" />}
           facts={<><Figures label="This release" {...(page ? { figures: figuresOf(page) } : { waiting: true, figures: plan.figures })} /><Since page={page}/></>}>{page ? page.title : plan.isTitled && <Hole w={180} />}</ObjectHeader>
         <Sheet>
@@ -49,7 +50,7 @@ export function ReleaseRead({ version, isChosen }: { /** Left out while the list
   };
   // On a phone the list is not beside it.
   if (slim && asked.error && errorStatus(asked.error) === 404) return <Empty action={<ButtonLink render={<Go to="/services/releases" />}>All releases</ButtonLink>}>This release does not exist</Empty>;
-  return <Answer of={asked} waiting={file()}>{(page) => <>{isChosen && <PageName>{page.version}</PageName>}{file(page)}</>}</Answer>;
+  return <Answer of={asked} waiting={file()}>{(page) => <>{isChosen && <PageName>{shortRelease(page.version)}</PageName>}{file(page)}</>}</Answer>;
 }
 
 /** Its requests beside those of the release before it, over the two windows the page is about. */

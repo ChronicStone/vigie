@@ -52,7 +52,7 @@ test("nobody waits for ever, nor in any number, and whoever asks how it is is to
 
 test("an app that gives up early is answered early, and what it sent is read first of all, once", async () => {
   const { door, server, send } = serve({ soon: 40, mostBytes: 10, disk: new TakenEarly(mkdtempSync(join(tmpdir(), "vigie-early-")), "sent") });
-  expect(await send("early", 200, "/v1/logs")).toBe(200);
+  expect(await send("early", 2000, "/v1/logs")).toBe(200);
   expect(heard).toEqual([]);
   // No place for this one: it waits.
   const late = send("too large", 5000, "/v1/logs");

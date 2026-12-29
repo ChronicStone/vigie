@@ -45,7 +45,7 @@ export function standing(incident: IncidentPage): Figure[] {
     ...(budget ? [{ id: "spent", label: "Error budget", value: budget.may > 0 ? left(budget) : "None", ...(budget.failed > budget.may && ongoing && { tone: "bad" as const }), says: <><strong>{say.count(budget.may)}</strong> allowed <strong data-bad={ongoing || undefined}>{say.count(budget.failed)}</strong> failed</>, beside: gauge }]
       : spent === null ? [] : [{ id: "spent", label: isLeast ? "Under the limit" : "Over the limit", value: spent >= 1 ? say.count(spent) : say.share(spent), unit: spent >= 1 ? say.noun(spent, "time") : undefined, beside: gauge }]),
     tells.length ? { id: "told", label: tells.length > 1 ? "Channels" : "Channel", value: tells[0]!, as: "text" as const, note: tells.length > 1 ? `and ${say.count(tells.length - 1)} more` : undefined }
-      : { id: "told", label: "Channel", value: "Not set up", as: "text" as const, tone: "bad" as const, beside: <ButtonLink kind="quiet" render={<Go to="/settings/channels" />}>Add a channel</ButtonLink> },
+      : { id: "told", label: "Channel", value: "Not set up", as: "text" as const, tone: "bad" as const, beside: <ButtonLink kind="quiet" render={<Go to="/settings/channels" aria-label="Add a channel" />}>Add</ButtonLink> },
   ];
 }
 /** How much of it may still fail: under zero once too much did. */
@@ -68,15 +68,17 @@ export type BehindPlan = { title: string; rows: number; hit: boolean; parts: str
 export const behindPlan = (incident: IncidentPage): BehindPlan => { const { title, rows, hit, parts, list } = behindOf(incident); return { title, rows: rows.length, hit: hit !== null, parts: parts?.title ?? null, list: list && { title: list.title, lines: list.lines.length }, acts: Number(Boolean(incident.behind?.queue.blocker?.run)) }; };
 
 /** Whoever is in the way, or else the error behind it, then how many it holds back, then what they are made of. Never empty: what nothing explains has the times before. */
-function behindOf({ behind, errors, affected, past, before, watches, unit, now, course }: IncidentPage): Behind {
+export function behindOf({ behind, errors, affected, past, before, watches, unit, now, course }: IncidentPage): Behind {
   const blocker = behind?.queue.blocker;
   const who = blocker && whoIs(blocker);
   const rows: Row[] = [
     ...(blocker && who ? [{ id: "blocker", kind: blocker.kind, title: `${upper(blocker.name)} ${blocker.kind === "worker" ? "is silent" : "refuses"}`, under: blocker.kind === "worker" ? behind.queue.id : blocker.why, figure: say.since(blocker.since, now), to: who }] : []),
     ...errors.slice(0, 1).map((one): Row => ({ id: one.fp, kind: "issue", title: one.title, under: watches, figure: say.times(one.n, "time"), to: { is: "issue", id: one.fp } })),
   ];
-  const waits = affected?.kind === "runs" ? affected.total : behind && blocker ? behind.queue.waiting : 0;
-  const hit = waits ? { value: waits, label: `${say.noun(waits, "run")} waiting` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
+  const jam = blocker && behind.queue.jam;
+  // One of them comes due every other minute: that one does not speak for all that the provider put off.
+  const stands = jam && (jam.says === "put off" || affected?.kind !== "runs") ? jam : null;
+  const hit = stands?.runs ? { value: stands.runs, label: `${say.noun(stands.runs, "run")} ${stands.says}` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
   const others = errors.slice(PARTS).reduce((sum, { n }) => sum + n, 0);
   // Of one issue alone it would say nothing: who was hit does.
   const parts = errors.length > 1 && rows.length < 2 ? { title: `${course?.strip?.label ?? "Errors"} by issue`, of: [...errors.slice(0, PARTS).map(({ fp, title, n }, nth): SharePart => ({ id: fp, label: title, value: n, ...(nth ? { as: "less" as const } : { bad: true }) })), ...(others ? [{ id: "others", label: "Other", value: others, as: "before" as const }] : [])] } : null;

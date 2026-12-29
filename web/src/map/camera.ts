@@ -24,11 +24,19 @@ export function fitOf(room: Size, map: Size): View {
 }
 /** Over the first row in view: the road that comes to it, and some air. */
 const AIR = 44;
-/** One block in the middle of the room, and the row it stands in from its beginning, so that nothing in it is cut. */
-export function viewOf(room: Size, { x, y, w, h }: Box, z: number, rows: readonly number[]): View {
+/** One block in the middle of the room, and the row it stands in from its beginning, so that nothing in it is cut. At the edge of the map it is beside the middle: the room is never empty while there is something to show. */
+export function viewOf(room: Size, map: Size, { x, y, w, h }: Box, z: number, rows: readonly number[]): View {
   const row = rows.findLast((one) => one <= y) ?? y;
   const isLow = (y + Math.min(h, room.h / z) - row) * z > room.h - AIR;
-  return { z, x: Math.round(room.w / 2 - (x + w / 2) * z), y: Math.round(isLow && h * z < room.h ? room.h / 2 - (y + h / 2) * z : AIR - row * z) };
+  const within = (at: number, long: number, whole: number) => Math.round(whole * z > long ? clamp(at, long - whole * z, 0) : (long - whole * z) / 2);
+  return { z, x: within(room.w / 2 - (x + w / 2) * z, room.w, map.w), y: Math.min(AIR, within(isLow && h * z < room.h ? room.h / 2 - (y + h / 2) * z : AIR - row * z, room.h, map.h)) };
+}
+/** Under this size the lines of a block are too small to be read at ease. */
+const READS = 0.8;
+/** What a map opens on: all of it when that can be read. Else the block in trouble, as large as the map fills the room. */
+export function openingOf(room: Size, map: Size, box: Box | undefined, rows: readonly number[]): View {
+  const whole = fitOf(room, map);
+  return !box || whole.z >= READS ? whole : viewOf(room, map, box, clamp(Math.max(room.w / map.w, room.h / map.h), READS, 1), rows);
 }
 export const isWhole = (room: Size, map: Size, { x, y, z }: View) => x >= -SPARE - 1 && y >= -SPARE - 1 && x + map.w * z <= room.w + SPARE + 1 && y + map.h * z <= room.h + SPARE + 1;
 

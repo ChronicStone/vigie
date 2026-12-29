@@ -18,6 +18,7 @@ import { markers } from "./markers.ts";
 import { openWork } from "./open-runs.ts";
 import { queueFile } from "./queue-file.ts";
 import { aboutOf } from "./runs.ts";
+import type { IssueDb } from "./reliability.ts";
 import { statusInfo, statusModel } from "./status.ts";
 
 const MINUTE = 60_000;
@@ -124,7 +125,7 @@ async function queueBehind(when: AlertWhen, env: string, now: number) {
   const file = await queueFile({ env, from: now - 60 * MINUTE, to: now, kind }).catch((error: unknown) => { if (error instanceof HttpError) return null; throw error; });
   if (!file) return null;
   const { queue, worker, provider } = file;
-  return { queue: { id: queue.id, noun: queue.noun, waiting: queue.waiting, oldest: queue.oldest, blocker: queue.blocker }, worker, provider };
+  return { queue: { id: queue.id, noun: queue.noun, jam: queue.jam, blocker: queue.blocker }, worker, provider };
 }
 
 const TIME = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String}";
@@ -210,10 +211,12 @@ async function errorsBehind(when: AlertWhen, env: string, { first, from, to }: {
   const work = when.source === "route-p95" ? null : workOf(when);
   if (!work) return [];
   const rows = await query<{ fp: string; name: string; message: string; n: number; last: number; slots: [slots: number[], times: number[]] }>(
-    `SELECT ${issueSql(env)} AS fp, any(LogAttributes['error.name']) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, sumMapIf([toUInt8(least(${BARS - 1}, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64})))], [toUInt32(1)], toDateTime64(Timestamp, 3) >= toDateTime64({drawn:String}, 3)) AS slots FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
+    `SELECT ${issueSql(env)} AS fp, any(if(LogAttributes['error.name'] != '', LogAttributes['error.name'], LogAttributes['taskOutcome.code'])) AS name, argMax(LogAttributes['error.message'], Timestamp) AS message, ${TIMES} AS n, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, sumMapIf([toUInt8(least(${BARS - 1}, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64})))], [toUInt32(1)], toDateTime64(Timestamp, 3) >= toDateTime64({drawn:String}, 3)) AS slots FROM logs WHERE ${TIME} AND ${work.sql} AND Fingerprint != '' GROUP BY fp ORDER BY n DESC LIMIT ${FEW}`,
     { params: { ...work.params, env, from: dt(first), to: dt(to), drawn: dt(from), start: from, step: Math.max(1, Math.ceil((to - from) / BARS)) } },
   );
-  return rows.map(({ name, message, slots: [slots, times], ...row }) => ({ ...row, /** How often, from where it went wrong to its end. */ bars: Array.from({ length: BARS }, (_, i) => Number(times[slots.indexOf(i)] ?? 0)), title: titleOf({ name, message }) }));
+  // The words that the issue has on its own page. One that has none left is known by its code.
+  const known = new Map(readable().query<IssueDb, string[]>(`SELECT * FROM issues WHERE environment = ? AND fingerprint IN (${rows.map(() => "?").join()})`).all(env, ...rows.map(({ fp }) => fp)).map((one) => [one.fingerprint, one]));
+  return rows.map(({ name, message, slots: [slots, times], ...row }) => ({ ...row, /** How often, from where it went wrong to its end. */ bars: Array.from({ length: BARS }, (_, i) => Number(times[slots.indexOf(i)] ?? 0)), title: titleOf(known.get(row.fp) ?? { name, message }) || titleOf({ name, message }) || "Failed" }));
 }
 
 const ROWS = 200;

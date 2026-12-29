@@ -14,3 +14,5 @@
 /* In a dialog, how far it is: from one edge of it to the other. */
 .done { margin: -12px calc(var(--k-edge) * -1); }
 .progress { margin-top: 12px; }
+/* One schedule has a line of code more than the next: what is over it does not move when another one is opened. */
+.declared > * { box-sizing: content-box; min-height: calc(var(--k-lead) * 8); }

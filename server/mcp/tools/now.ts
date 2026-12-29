@@ -41,7 +41,7 @@ export const nowTool = tool({
   async run(_, call) {
     const [{ started, returned, growing, known }, firing, late, release, heard] = await Promise.all([problems(call), Promise.resolve(alarms(call)), lateWork(call), lastRelease(call), arrived(call)]);
     const down = uptime().rows.filter(({ state, paused }) => state === "down" && !paused);
-    const answer = rightNow({ started: started.length, cameBack: returned.length, growing: growing.length, known, firing: firing.length, down: down.length, late: late.map(({ late: n = 0, stuck, waiting, what }) => (stuck ? { n: stuck, what, is: "stuck" as const } : waiting ? { n: waiting, what, is: "waiting" as const } : { n, what })), heard } satisfies RightNow);
+    const answer = rightNow({ started: started.length, cameBack: returned.length, growing: growing.length, known, firing: firing.length, down: down.length, late: late.map(({ late: n = 0, stuck, waiting, putOff, what }) => (stuck ? { n: stuck, what, is: "stuck" as const } : waiting ? { n: waiting, what, is: "waiting" as const } : putOff ? { n: putOff, what, is: "put off" as const } : { n, what })), heard } satisfies RightNow);
     const top = <T>(rows: T[]) => rows.slice(0, call.limit);
     const first = started[0] ?? returned[0] ?? growing[0];
     const lists: Record<string, unknown[]> = { new: started.map(problemRow), cameBack: returned.map(problemRow), growing: growing.map((problem) => ({ ...problemRow(problem), before: problem.before })), firing, late, notAnswering: down.map(({ name, url, last_error: error }) => filled({ says: name, address: url, why: error })) };
@@ -97,8 +97,9 @@ function alarms(call: Call) {
 async function lateWork(call: Call) {
   const scope = scopeOf({ ...scopeIn(call), from: call.now - 7 * DAY });
   const [week, now, jobs, { queues }] = await Promise.all([followed().length ? processSummaries(scope) : [], processesNow(call), taskHealth(scopeIn(call)), queueBoard({ env: call.environment, from: call.now - 3_600_000, to: call.now })]);
-  const blocked = queues.flatMap(({ id, waiting, blocker }) => (blocker && waiting ? [filled({ id: idFor("job", id), waiting, why: `${blocker.name}, ${blocker.why}`, since: iso(blocker.since), heldBy: blocker.run && idFor("run", blocker.run) })] : []));
+  const blocked = queues.flatMap(({ id, jam, blocker }) => (blocker && jam.runs ? [filled({ id: idFor("job", id), ...(jam.says === "waiting" ? { waiting: jam.runs } : { putOff: jam.runs }), why: `${blocker.name}, ${blocker.why}`, since: iso(blocker.since), heldBy: blocker.run && idFor("run", blocker.run) })] : []));
   const due = queues.reduce((sum, { waiting }) => sum + waiting, 0);
+  const stopped = queues.reduce((sum, { jam, blocker }) => sum + (blocker ? jam.runs : 0), 0);
   return [
     ...now.flatMap((process) => {
       const { late = 0, failed = 0 } = weekOf(week, process.id);
@@ -106,8 +107,8 @@ async function lateWork(call: Call) {
       const [fullest] = process.steps.toSorted((a, b) => b.waiting + b.failed - a.waiting - a.failed);
       return [filled({ ...ref("flow", process.id), says: process.title, stuck: process.stuck || undefined, late: process.late || undefined, what: called(process, process.stuck || process.late), waitingAt: fullest && fullest.waiting + fullest.failed ? fullest.label : undefined, in7Days: late || failed ? filled({ late: late || undefined, failed: failed || undefined }) : undefined })];
     }),
-    ...(jobs.verdict.flow.state === "bad" && due ? [{ says: "Jobs that should have started", waiting: due, what: due === 1 ? "job" : "jobs", ...(blocked.length && { blocked }) }] : []),
-  ] as { says: string; late?: number; stuck?: number; waiting?: number; what: string }[];
+    ...(jobs.verdict.flow.state === "bad" && due ? [{ says: "Jobs that should have started", waiting: due, what: due === 1 ? "job" : "jobs", ...(blocked.length && { blocked }) }] : stopped ? [{ says: "Jobs that something holds up", ...(queues.some(({ jam, blocker }) => blocker && jam.runs && jam.says === "waiting") ? { waiting: stopped } : { putOff: stopped }), what: stopped === 1 ? "job" : "jobs", blocked }] : []),
+  ] as { says: string; late?: number; stuck?: number; waiting?: number; putOff?: number; what: string }[];
 }
 
 async function lastRelease(call: Call) {

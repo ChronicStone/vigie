@@ -100,7 +100,7 @@ function Provider(about: Told) {
       { id: "p95", label: "p95", ...p95Of(place.p95), ...(data?.previous?.p95 && { note: `was ${say.length(data.previous.p95)}` }) },
     ]}>
       <About title="Answers"><Answer of={asked} waiting={<Lines label="Answers" waiting={2} />}>{({ codes }) => <Lines label="Answers">{codes.slice(0, MOST).map(({ status, n, failed: isBad }) => <Line key={status} name={status ? <Read as="status">{String(status)}</Read> : "None"} figure={say.count(n)} bad={Boolean(isBad)} />)}</Lines>}</Answer></About>
-      {data && data.waiting.length > 0 && <About title="Held up by it" sum={`oldest ${lasts(0, Math.max(...data.waiting.map(({ oldest }) => oldest)))}`}><Lines label="Held up by it">{data.waiting.map((one) => <Line key={one.id} name={<Named kind="queue" bad>{one.id}</Named>} figure={say.times(one.waiting, "job")} bad onPress={() => about.onPick(`queue:${one.id}`)} />)}</Lines></About>}
+      {data && data.waiting.length > 0 && <About title="Held up by it" sum={`oldest ${lasts(0, Math.max(...data.waiting.map(({ oldest }) => oldest)))}`}><Lines label="Held up by it">{data.waiting.map((one) => <Line key={one.id} name={<Named kind="queue" bad>{one.id}</Named>} figure={`${say.count(one.runs)} ${one.says}`} bad onPress={() => about.onPick(`queue:${one.id}`)} />)}</Lines></About>}
       <Neighbours {...about} title="Called by" side="from" />
       <About title="Last calls" sum="took"><Answer of={asked} waiting={<Lines label="Last calls" waiting={4} />}>{({ list }) => <Lines label="Last calls">{list.slice(0, 5).map((one) => <Line key={`${one.trace} ${one.at}`} name={<span className={css.moment}>{say.clock(one.at, "second")} {one.status ? <Read as="status">{String(one.status)}</Read> : "None"}</span>} figure={say.read(say.length(one.took))} to={{ is: "trace", id: one.trace }} />)}</Lines>}</Answer></About>
     </Beside>
@@ -112,14 +112,14 @@ function Provider(about: Told) {
 function Queue(about: Told) {
   const { place, seen, onClose, now } = about;
   const asked = useScoped(queueFileFn, { kind: place.name }, { enabled: place.trouble !== undefined });
-  const { trouble, waiting = 0, oldest = 0 } = place;
+  const { trouble, waiting = 0, oldest = 0, putOff } = place;
   const by = seen.places.get(trouble?.by ?? "");
   const heldBy = (why = "") => by && <Lines label="Held up by"><Line name={<Named kind={shapeOf(by)} bad>{by.name}</Named>} figure={why} bad onPress={() => about.onPick(by.id)} /></Lines>;
   const run = asked.data?.queue.blocker?.run;
   const isWorked = seen.map.ribbons.some(({ from, to }) => from === place.id && seen.places.get(to)?.kind === "worker");
   return (
     <Beside place={place} title={<Ident>{place.name}</Ident>} onClose={onClose} actions={<ButtonLink render={<Go {...toOf({ is: "job", name: place.name })} />}>Open</ButtonLink>} figures={[
-      { id: "waiting", label: "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
+      { id: "waiting", label: putOff ? "Put off" : "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
       ...(waiting ? [{ id: "oldest", label: "Oldest", value: lasts(0, oldest) }] : []),
       callsOf(about), { id: "p95", label: "p95", ...p95Of(place.p95) },
     ]}>

@@ -19,7 +19,7 @@ import { issueOf, issueSql, partsOf, TIMES, timesIf } from "../state/grouping.ts
 import { readable } from "../state/readable.ts";
 import { lastOnIssues, resultOf } from "../triggers/sessions.ts";
 import { dt, HttpError, scopeOf, scopeParams, type Actor, type ScopeInput } from "./http.ts";
-import { traceLanes } from "./time-lanes.ts";
+import { lanesIn, traceLanes } from "./time-lanes.ts";
 import { projectHere, toChange } from "./place.ts";
 import type { Breadcrumb } from "../ingest/sentry/convert.ts";
 import { givenPriorities, type IssueDb, updateIssue } from "./reliability.ts";
@@ -64,15 +64,17 @@ const kindOf = (entry: string) => (entry.startsWith("task ") ? "queue" : entry.s
 const OPERATION = /^[a-z][\w-]*(?:\.[\w-]+)+$/;
 /** `test-center-account-mismatch`: words that code joined. */
 const JOINED = /^[a-z][a-z\d]*(?:-[a-z\d]+)+$/;
+/** A title is one or two lines. Of a longer one the last word is whole. */
+const short = (text: string) => (text.length <= 200 ? text : `${text.slice(0, 199).replace(/[\s/,;:([{"'-]+[^\s/]{0,40}$/, "")}…`);
 /** Words begin with a capital. `getaddrinfo ENOTFOUND` and `orderId is missing` begin with code, which is written as it is. */
-const asTitle = (text: string) => (/^[a-z]+(?=[ ,:]|$)(?! E[A-Z]{3})/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text).slice(0, 200);
+const asTitle = (text: string) => short(/^[a-z]+(?=[ ,:]|$)(?! E[A-Z]{3})/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 /** What it says is its name. The name of the class says more when there is no message, or when the message only says what was running: then the reason that the app gave goes with it. */
 export function titleOf({ name, message, why = null }: Pick<IssueDb, "name" | "message"> & { why?: string | null }) {
   const first = (message.trim().split("\n")[0] ?? "").replace(/\.$/, "");
   if (first && !OPERATION.test(first)) return asTitle(first);
   if (!name || /^(?:Error|Exception)$/.test(name)) return asTitle(why ? sentenceOf(why) : first || name);
   const code = JOINED.test(name) ? asTitle(name.replaceAll("-", " ")) : name;
-  return (first && why ? `${code}: ${sentenceOf(why)}` : code).slice(0, 200);
+  return short(first && why ? `${code}: ${sentenceOf(why)}` : code);
 }
 const sentenceOf = (text: string) => (/^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim()).replace(/\.$/, "").replace(/\s+/g, " ");
 
@@ -332,15 +334,16 @@ export function justBefore(kept: string | undefined): Breadcrumb[] {
 /** One time it happened: its fields, and the steps that led to it. The first, those that failed, then the longest. */
 export async function issueOccurrence({ fp, trace, event }: { fp: string; trace: string; event: string }) {
   const fps = partsOf(issueOf(fp));
-  const [[log], story, lanes] = await Promise.all([
-    event ? query<{ attributes: Record<string, string>; body: string; version: string }>("SELECT LogAttributes AS attributes, Body AS body, ServiceVersion AS version FROM logs WHERE EventId = {event:String} AND Fingerprint IN {fps:Array(String)} LIMIT 1", { params: { event, fps } }) : [],
+  const [[log], story] = await Promise.all([
+    event ? query<{ attributes: Record<string, string>; body: string; version: string; span: string }>("SELECT LogAttributes AS attributes, Body AS body, ServiceVersion AS version, SpanId AS span FROM logs WHERE EventId = {event:String} AND Fingerprint IN {fps:Array(String)} LIMIT 1", { params: { event, fps } }) : [],
     trace ? readTrace(trace) : null,
-    trace ? traceLanes(trace) : null,
   ]);
   // An app that only sends traces said it in the step that broke.
   const broke = log ? undefined : story?.spans.find(({ attrs }) => fps.includes(attrs["vigie.fingerprint"] ?? ""));
   const said = log ?? (broke && { attributes: broke.attrs, body: broke.message, version: broke.version });
   const spans = story?.spans ?? [];
+  const at = log?.span || broke?.id;
+  const lanes = !story ? null : story.truncated ? await traceLanes(trace, at) : lanesIn(spans, at);
   const first = spans[0];
   const kept = new Set([first, ...spans.filter((span) => span.status === "Error"), ...spans.toSorted((a, b) => b.duration - a.duration)].filter((span) => span !== undefined).slice(0, SHOWN * 2).map(({ id }) => id));
   const steps = spans.filter(({ id }) => kept.has(id)).slice(0, SHOWN).map((span): Step => ({ id: span.id, name: span.name.replace(/^(?:task |[\w.]+:(?=[A-Z]{3,} ))/, ""), kind: stepKind(span), start: span.start - first!.start, duration: span.duration, failed: span.status === "Error", status: Number(span.attrs["http.response.status_code"] ?? 0) }));

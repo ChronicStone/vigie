@@ -66,8 +66,11 @@ function File({ id, run }: { id: string; run?: RunFile }) {
   const by = run?.recorded?.by;
   const bad = run && isWrong(run) ? "bad" as const : undefined;
   const { source, recorded } = run ?? {};
+  const asker = recorded && by && <>{"by "}{recorded.trace ? <Name bare of={{ is: "trace", id: recorded.trace, name: by.name }} /> : <Ident>{by.name}</Ident>}</>;
+  // Where nothing says what it was asked, who asked stands in the header.
+  const isTold = run && (run.asked.withheld || textsOf(run).asked !== "");
   const asked = run
-    ? <Asked run={run} meta={recorded && by && <>{"by "}{recorded.trace ? <Name bare of={{ is: "trace", id: recorded.trace, name: by.name }} /> : <Ident>{by.name}</Ident>}</>} />
+    ? <Asked run={run} meta={asker} />
     : <Asked waiting={plan} meta={plan.by && <Hole w={156} />} />;
   // Nothing took it yet, and nobody is before it: what it was asked is all there is.
   const isBare = !plan.waits && !plan.others && !plan.tries && !plan.later && !plan.steps && !plan.logs;
@@ -85,7 +88,7 @@ function File({ id, run }: { id: string; run?: RunFile }) {
         actions={<RunActs run={run} beside={run ? run.thing && <ButtonLink render={<Go {...toOf({ is: "entity", of: run.thing.entity, id: run.thing.id })} />}>{`Open ${run.thing.entity}`}</ButtonLink> : plan.thing && <Hole w={104} as="control" />} />}
         facts={run ? <Figures label="This run" figures={figuresOf(run, within)} /> : <Figures waiting label="This run" figures={plan.figures} />}
       >
-        <span className={css.facts}>{run ? <>{run.about && (run.said ? run.about : <Ident>{run.about}</Ident>)}{run.customer && <Name bare of={{ is: "account", ...run.customer }} />}{run.rounds.length > 0 && run.tries[0] && <span>{endedAt(run.tries[0].start)}</span>}<Team job={run.kind} /></> : <Hole w={160} />}</span>
+        <span className={css.facts}>{run ? <>{run.about && (run.said ? run.about : <Ident>{run.about}</Ident>)}{run.customer && <Name bare of={{ is: "account", ...run.customer }} />}{run.rounds.length > 0 && run.tries[0] && <span>{endedAt(run.tries[0].start)}</span>}{!isTold && asker && <span>{asker}</span>}<Team job={run.kind} /></> : <Hole w={160} />}</span>
       </ObjectHeader>
       <Screen
         of={{ screen: "run", id, name: run?.kind ?? plan.job }}

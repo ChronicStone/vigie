@@ -94,7 +94,7 @@ const linked = (answer: Answer, as: string): string => answer.data.connected.fin
 describe("what broke", () => {
   question("What needs someone since yesterday, and why?", { calls: 4, characters: 9_000, was: "16 calls" }, async (use) => {
     const now = await use("now");
-    expect(now.data).toMatchObject({ says: "3 new issues, 1 issue that came back, 1 alert firing and 14 orders stuck", cameBack: [{ says: "TaxIdMissing: The customer has no tax id", state: "came back in 2.8.1" }], late: [{ stuck: 14, waitingAt: "Parcel booked", in7Days: { late: 14 } }] });
+    expect(now.data).toMatchObject({ says: "3 new issues, 1 issue that came back, 1 alert firing, 14 orders stuck and 14 jobs waiting", cameBack: [{ says: "TaxIdMissing: The customer has no tax id", state: "came back in 2.8.1" }], late: [{ stuck: 14, waitingAt: "Parcel booked", in7Days: { late: 14 } }, { says: "Jobs that something holds up", waiting: 14, blocked: [{ why: "Parcelo, silent" }] }] });
     // The same count, in the same word, as the page Flows.
     const { processes } = await world.board();
     expect(processes.map(({ stuck, late }) => ({ stuck, late }))).toEqual([{ stuck: now.data.late[0].stuck ?? 0, late: 14 }]);
@@ -104,7 +104,7 @@ describe("what broke", () => {
     const worst = await use("open", { id: now.data.new[0].id });
     expect(worst.data).toMatchObject({ says: "Parcelo did not answer in 30 s", times: 38, also: [{ says: "All 38 share worker worker-2" }] });
     expect((await use("judge", { id: worst.data.id, verdict: "ticket", note: "worker-2 cannot reach Parcelo" })).failed).toBe(false);
-    expect((await use("now")).data.says).toBe("2 new issues, 1 issue that came back, 1 alert firing and 14 orders stuck");
+    expect((await use("now")).data.says).toBe("2 new issues, 1 issue that came back, 1 alert firing, 14 orders stuck and 14 jobs waiting");
   });
 
   question("Why did this request fail, and who was hit?", { calls: 1, characters: 2_500, was: "6 calls" }, async (use) => {

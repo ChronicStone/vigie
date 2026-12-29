@@ -169,7 +169,7 @@ export function Asked({ run, waiting, meta }: { run: RunFile; waiting?: undefine
   const { asked: text, result } = textsOf(run);
   return (
     <>
-      {(text || meta || withheld) && <Block fills={!result} kind="message" title="Asked" meta={meta}>{text && <Code lang="json">{text}</Code>}{withheld && <Pad>Its payload needs the right “Read rows of the application's database”</Pad>}</Block>}
+      {(text || withheld) && <Block fills={!result} kind="message" title="Asked" meta={meta}>{text && <Code lang="json">{text}</Code>}{withheld && <Pad>Its payload needs the right “Read rows of the application's database”</Pad>}</Block>}
       {result && <Block fills kind="run" title="Result"><Code lang="json">{result}</Code></Block>}
     </>
   );

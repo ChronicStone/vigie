@@ -16,7 +16,7 @@ export function RunsOfQueue({ kind, isChosen, isStuck, asked, state: chosen, onS
   const totals = asked.data;
   const plan = usePlan(isChosen ? `runs of ${kind}` : "runs of the first queue", totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
   const state = chosen ?? plan.state;
-  const counts = totals && { waiting: totals.waiting, running: totals.running, failed: totals.gaveUp, done: totals.finished };
+  const counts = totals && { waiting: totals.waiting + totals.later, running: totals.running, failed: totals.gaveUp, done: totals.finished };
   const all = (search?: RunSearch) => ({ to: "/jobs/runs", search: { kind, s: state, ...search } });
   return (
     <Block

@@ -1,3 +1,4 @@
+import { callOf } from "../answers/time-lanes.ts";
 import { issueSql } from "../state/grouping.ts";
 import { linesOf } from "../definitions/known.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
@@ -7,7 +8,7 @@ import { readable } from "../state/readable.ts";
 import { minuteWhere, previousMinutes } from "./backend.ts";
 import { bucketOf, bucketTimes, dt, HttpError, MS, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { titleOf } from "./issues.ts";
-import { type Parts, partsOf, type Place, stepsOf, WAITS, waitsOf } from "./parts.ts";
+import { OWN, ownOf, SAID, type Said, type Parts, partsOf, type Place, stepsOf, WAITS, waitsOf } from "./parts.ts";
 import { type IssueDb } from "./reliability.ts";
 import { heldMinutes, underPressure } from "./route-pressure.ts";
 import { keptOf, traceLanes } from "./time-lanes.ts";
@@ -47,7 +48,7 @@ export async function routeList(input: ScopeInput) {
   const params = { ...scopeParams(scope), late: dt(lateOf(scope)) };
   const late = "Minute >= toDateTime64({late:String}, 3)";
   const digest = (when: string) => `quantilesTDigestMergeIf(0.5, 0.95, 0.99)(Quantiles, ${when})[2]`;
-  const sample = `SELECT TraceId, Method, Route, DurationMs FROM logs WHERE ${where(scope)} AND Kind = 'request' AND Route != '' AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS} BY Method, Route`;
+  const sample = `SELECT TraceId, Method, Route, DurationMs, ${SAID(where(scope))} FROM logs WHERE ${where(scope)} AND Kind = 'request' AND Route != '' AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS} BY Method, Route`;
   const [rows, waits, [others]] = await Promise.all([
     query<{ method: string; route: string; p95: number } & Pick<RouteFacts, "calls" | "failed" | "lateCalls" | "lateFailed" | "lateP95" | "beforeP95">>(
       `SELECT Method AS method, Route AS route, sum(Requests) AS calls, ${P95} AS p95, sumIf(Requests, StatusClass >= 500) AS failed, sumIf(Requests, ${late}) AS lateCalls, sumIf(Requests, StatusClass >= 500 AND ${late}) AS lateFailed, ${digest(late)} AS lateP95, ${digest(`NOT ${late}`)} AS beforeP95
@@ -55,7 +56,7 @@ export async function routeList(input: ScopeInput) {
       { params },
     ),
     query<{ method: string; route: string; took: number; database: number; provider: number; cache: number; most: number }>(
-      `SELECT Method AS method, Route AS route, avg(DurationMs) AS took, avg(w.database) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache, quantileExact(0.5)(w.most) AS most
+      `SELECT Method AS method, Route AS route, avg(DurationMs) AS took, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache, quantileExact(0.5)(${OWN.most}) AS most
        FROM (${sample}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${sample})`)}) AS w ON w.trace = s.TraceId GROUP BY method, route`,
       { params },
     ),
@@ -133,7 +134,8 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const ONE = "Method = {method:String} AND Route = {route:String}";
   const MINE = `${where(scope)} AND Kind = 'request' AND ${ONE}`;
   const SLOT = bucketOf("Timestamp");
-  const few = `SELECT TraceId, DurationMs, DbQueries, ${SLOT} AS t FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 12 BY t`;
+  const few = `SELECT TraceId, ${SLOT} AS t, DurationMs, ${SAID(where(scope))} FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 12 BY t`;
+  const lasts = `SELECT TraceId, ${SAID(where(scope))} FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS}`;
   const totals = (when: string) => query<Omit<Side, "queries"> & { first: number }>(`SELECT ${MS("min(Minute)")} AS first, sum(Requests) AS calls, sumIf(Requests, StatusClass >= 500) AS failed, ${P95} AS p95 FROM req_1m WHERE ${when} AND ${ONE}`, { params });
   const late = "Timestamp >= toDateTime64({late:String}, 3)";
   await loadPeople();
@@ -142,14 +144,14 @@ export async function routePage(input: ScopeInput & { method: string; route: str
     totals(previousMinutes(scope)),
     query<{ queries: number; lateCalls: number; lateFailed: number; lateP95: number; beforeP95: number; hit: number }>(`SELECT avg(DbQueries) AS queries, countIf(${late}) AS lateCalls, countIf(Status >= 500 AND ${late}) AS lateFailed, quantileTDigestIf(0.95)(DurationMs, ${late}) AS lateP95, quantileTDigestIf(0.95)(DurationMs, NOT ${late}) AS beforeP95, uniqExactIf(if(AccountId != '', AccountId, UserId), Status >= 500 AND (AccountId != '' OR UserId != '')) AS hit FROM logs WHERE ${MINE}`, { params }),
     query<{ t: number; calls: number; failed: number; p95: number }>(`SELECT ${bucketOf("Minute")} AS t, sum(Requests) AS calls, sumIf(Requests, StatusClass >= 500) AS failed, ${P95} AS p95 FROM req_1m WHERE ${minuteWhere(scope)} AND ${ONE} GROUP BY t`, { params }),
-    query<{ t: number; took: number; queries: number; database: number; provider: number; cache: number }>(`SELECT t, avg(DurationMs) AS took, avg(DbQueries) AS queries, avg(w.database) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (${few}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY t`, { params }),
+    query<{ t: number; took: number; queries: number; database: number; provider: number; cache: number }>(`SELECT t, avg(DurationMs) AS took, avg(asked) AS queries, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (${few}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY t`, { params }),
     query<Side & { version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at, count() AS calls, countIf(Status >= 500) AS failed, quantileTDigest(0.95)(DurationMs) AS p95, avg(DbQueries) AS queries FROM logs WHERE ${MINE} AND ServiceVersion != '' GROUP BY version ORDER BY at DESC LIMIT 10`, { params }),
     query<{ version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at FROM logs WHERE ${where(scope)} AND ServiceName IN (SELECT ServiceName FROM req_1m WHERE ${minuteWhere(scope)} AND ${ONE}) AND ServiceVersion != '' GROUP BY version ORDER BY at`, { params }),
-    query<{ trace: string; at: number; took: number; status: number; queries: number; account: string; user: string }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries, AccountId AS account, UserId AS user FROM logs WHERE ${MINE} ${ORDER[input.calls ?? "slow"]} LIMIT ${CALLS}`, { params }),
-    query<{ trace: string; at: number; took: number; status: number; queries: number }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS + 1}`, { params }),
+    query<{ trace: string; span: string; at: number; took: number; status: number; queries: number; account: string; user: string } & Said>(`SELECT TraceId AS trace, SpanId AS span, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries, ${SAID(where(scope))}, AccountId AS account, UserId AS user FROM logs WHERE ${MINE} ${ORDER[input.calls ?? "slow"]} LIMIT ${CALLS}`, { params }),
+    query<{ trace: string; span: string; at: number; took: number; status: number; queries: number }>(`SELECT TraceId AS trace, SpanId AS span, ${MS("Timestamp")} AS at, DurationMs AS took, Status AS status, DbQueries AS queries FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS + 1}`, { params }),
     query<{ status: number; why: string; n: number }>(`SELECT Status AS status, anyIf(LogAttributes['reason'], LogAttributes['reason'] != '') AS why, count() AS n FROM logs WHERE ${MINE} GROUP BY status ORDER BY n DESC LIMIT 12`, { params }),
     query<{ name: string; calls: number; failed: number; p95: number }>(`SELECT InstanceId AS name, count() AS calls, countIf(Status >= 500) AS failed, quantileTDigest(0.95)(DurationMs) AS p95 FROM logs WHERE ${MINE} AND InstanceId != '' AND Timestamp >= toDateTime64({late:String}, 3) GROUP BY name ORDER BY name LIMIT 50`, { params }),
-    query<{ most: number; hash: string }>(`SELECT quantileExact(0.5)(most) AS most, topK(1)(hash)[1] AS hash FROM (${WAITS(`SELECT TraceId FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS}`)})`, { params }),
+    query<{ most: number }>(`SELECT quantileExact(0.5)(${OWN.most}) AS most FROM (${lasts}) AS s INNER JOIN (${WAITS(`SELECT TraceId FROM (${lasts})`)}) AS w ON w.trace = s.TraceId`, { params }),
     query<{ fp: string; n: number }>(`SELECT ${issueSql(scope.env)} AS fp, count() AS n FROM logs WHERE ${MINE} AND Fingerprint != '' AND Status >= 500 GROUP BY fp ORDER BY n DESC LIMIT 1`, { params }),
     heldMinutes(scope, params),
   ]);
@@ -170,11 +172,11 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const failing = fault?.kind === "failing" && [...last!, ...listed!].find(({ status }) => status >= 500);
   const middle = usual[Math.floor(usual.length / 2)];
   const example = failing || middle || last![0] || listed![0] || latest[0];
-  const [story, lanes] = example?.trace ? await Promise.all([readTrace(example.trace), traceLanes(example.trace)]) : [null, null];
+  const [story, lanes] = example?.trace ? await Promise.all([readTrace(example.trace), traceLanes(example.trace, example.span)]) : [null, null];
   const call = example ? { trace: example.trace, at: example.at, took: example.took, status: example.status, hasFailed: example.status >= 500, isUsual: example === middle, lanes } : null;
 
   const issue = problem?.fp ? readable().query<IssueDb, [string]>("SELECT * FROM issues WHERE fingerprint = ?").get(problem.fp) : null;
-  const again = story && stepsOf(story.spans).steps.toSorted((a, b) => b.times - a.times)[0];
+  const again = story && stepsOf([...callOf(story.spans, example!.span)]).steps.toSorted((a, b) => b.times - a.times)[0];
   const repeated = again && again.times >= MANY_QUERIES ? again : null;
   const version = versions[0]?.version;
   const change = changeOf(versions, scope.from);
@@ -191,7 +193,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
     },
     releases: releases.filter(({ at }) => at > scope.from + scope.bucket * 1000),
     /** Which calls these are: the page keeps the last list out while the next one comes. */ listed: input.calls ?? "slow",
-    list: calls.map(({ account, user, ...one }) => ({ ...one, customer: accountName(account) || personName(user) || account || user, parts: partsOf(one.took, waits.get(one.trace) ?? {}), ...lines.get(one.trace) })),
+    list: calls.map(({ account, user, span: _, asked, spent, again, told, ...one }) => ({ ...one, customer: accountName(account) || personName(user) || account || user, parts: partsOf(one.took, ownOf(waits.get(one.trace), { asked, spent, again, told })), ...lines.get(one.trace) })),
     statuses, machines, pressure, call,
     issue: issue && { fp: issue.fingerprint, title: titleOf(issue), events: problem!.n, source: await sourceAround(issue.stack, version).catch(() => null), stack: issue.stack ?? "" },
     repeated: repeated && { ...repeated, source: repeated.place && (await codeAt(repeated.place, version)) },

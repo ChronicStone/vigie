@@ -3,6 +3,7 @@ import { setApart, type Apart as SetApart } from "../answers/set-apart.ts";
 import { linesOf } from "../definitions/known.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
 import { query, type Params } from "../lib/clickhouse.ts";
+import { LIVE_SPANS } from "../lib/live.ts";
 import { dt, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { ENTRY, FAILED, KIND, slowestOf, traceSearch, WHY } from "./trace-search.ts";
 
@@ -13,11 +14,18 @@ export type TraceIs = "request" | "job";
 const IS: Record<TraceIs, string> = { request: "SpanAttributes['http.request.method'] != '' AND TaskKind = ''", job: "TaskKind != ''" };
 export type TraceAsk = ScopeInput & { q?: string; /** Only those that failed. */ failed?: boolean; is?: TraceIs };
 
+const MOST_NAMED = 1000;
+/** Leaves out the connections kept open on purpose. They are few, and looked for once: the list is read more than once. */
+async function withoutLive(scope: Scope) {
+  const rows = await query<{ took: string }>(`SELECT toString(Duration) AS took FROM (${LIVE_SPANS(where(scope))}) LIMIT ${MOST_NAMED}`, { params: scopeParams(scope) });
+  return rows.length && `Duration NOT IN (${rows.length < MOST_NAMED ? rows.map(({ took }) => took).join() : LIVE_SPANS(where(scope))})`;
+}
+
 /** The spans that began a trace, among those asked for. */
-function asked(ask: TraceAsk, scope: Scope, box?: TraceBox) {
+function asked(ask: TraceAsk, scope: Scope, box?: TraceBox, live = "") {
   const over = box ? { ...scope, from: Math.max(scope.from, box.from), to: Math.min(scope.to, box.to) } : scope;
   const search = traceSearch(ask.q ?? "", scope);
-  const parts = [where(over), ENTRY, search.sql, ask.is ? IS[ask.is] : "", ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : ""].filter(Boolean);
+  const parts = [where(over), ENTRY, search.sql, ask.is ? IS[ask.is] : "", ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : "", live].filter(Boolean);
   // To ask about what is inside a trace is by far the longest part, and must be asked once.
   return { sql: parts.join(" AND "), costly: search.sql.includes("(SELECT"), params: { ...scopeParams(over), ...search.params, ...(box && { least: box.least, most: box.most }) } as Params };
 }
@@ -140,7 +148,9 @@ export function partsOf(duration: number, spent: readonly Omit<Spent, "id">[]): 
 export async function traceLines(ask: TraceAsk & { box?: TraceBox; slowest?: boolean; offset?: number; limit?: number }) {
   const scope = scopeOf(ask);
   const limit = Math.min(ask.limit ?? 100, 200);
-  const rows = await firstTraces<Begun>(asked(ask, scope, ask.box), ask.slowest ? "longest" : "newest", ROW, { offset: Math.max(0, Math.floor(ask.offset ?? 0)), limit });
+  // A connection kept open on purpose is as long as the page it serves, and not slow. Whoever searches or draws a box asks for all there is.
+  const onlySlow = Boolean(ask.slowest && !ask.q?.trim() && !ask.box);
+  const rows = await firstTraces<Begun>(asked(ask, scope, ask.box, (onlySlow && (await withoutLive(scope))) || ""), ask.slowest ? "longest" : "newest", ROW, { offset: Math.max(0, Math.floor(ask.offset ?? 0)), limit });
   const moment = { env: scope.env, from: scope.from, to: Date.now() };
   const [facts, lines] = await Promise.all([factsOf(rows, scope), linesOf("request", rows.filter(({ route }) => route).map(({ id, method, route }) => ({ id, names: [`${method} ${route}`, route] })), moment), loadPeople()]);
   return { rows: rows.map((row) => lineOf({ ...row, account: row.account || (facts.account.get(row.id) ?? "") }, facts.why.get(row.id) ?? "", facts.inside.get(row.id) ?? { spent: [], spans: 1 }, lines.get(row.id)?.says ?? "")), next: rows.length === limit ? (ask.offset ?? 0) + limit : null };

@@ -26,7 +26,7 @@ export function Attempts(props: Props) {
   if (tries.length <= FEW) return (
     <div ref={place} data-piece="attempts" className={css.few} role="group" aria-label={label} {...keys}>
       {tries.map((one) => (
-        <button key={one.id} type="button" className={css.try} data-press="" data-comes="" data-tone={toneOf(one)} aria-label={said(one)} {...press(one)}>
+        <button key={one.id} type="button" className={css.try} data-press="" data-comes="" data-tone={toneOf(one)} title={said(one)} aria-label={said(one)} {...press(one)}>
           <span><b>{one.name}</b>{one.note && <small>{one.note}</small>}</span>
           <span className={css.room}><i style={barOf(one)} /></span>
           <span><time>{moment(one.at)}</time><b><Amount>{format(one.took)}</Amount></b></span>

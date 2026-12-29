@@ -20,8 +20,9 @@ export type Place = {
   calls: number[];
   failed: number[];
   p95: number;
-  /** Of a queue: how many wait now, since when in ms, and what they are: "orders". */
+  /** Of a queue: how many wait now, since when in ms, and what they are: "orders". `putOff`: none waits, a provider refused them and they try again later. */
   waiting?: number;
+  putOff?: true;
   oldest?: number;
   noun?: string;
   /** Of a worker: its processes, those that stopped first. */
@@ -358,9 +359,9 @@ export async function trafficMap(input: ScopeInput): Promise<TrafficMap> {
     const from = route ? module(of, route) : job ? place(idOf.queue(job), "queue", job) : service(of);
     ribbon(from.id, place(idOf.queue(kind), "queue", kind).id, calls * one);
   }
-  for (const { id, noun, waiting, oldest, blocker } of queues) {
+  for (const { id, noun, blocker, jam: { runs: waiting, oldest, says } } of queues) {
     const queue = places.get(idOf.queue(id)) ?? (waiting ? place(idOf.queue(id), "queue", id) : null);
-    if (queue) Object.assign(queue, { waiting, noun, oldest, trouble: blocker ? { at: blocker.since, says: "Blocked", by: blocker.host ? calleeOf(blocker.host).id : [...workers.values()].find(({ processes }) => processes?.some(({ name }) => name === blocker.name))?.id } : undefined } satisfies Partial<Place>);
+    if (queue) Object.assign(queue, { waiting, noun, oldest, ...(says === "put off" && { putOff: true }), trouble: blocker ? { at: blocker.since, says: "Blocked", by: blocker.host ? calleeOf(blocker.host).id : [...workers.values()].find(({ processes }) => processes?.some(({ name }) => name === blocker.name))?.id } : undefined } satisfies Partial<Place>);
   }
 
   /* What it all leans on. A host that is one of these services is that service. */

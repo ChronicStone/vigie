@@ -23,16 +23,16 @@ const TO_COME = LABELS.map(([id, label]): FigureToCome => ({ id, label, trend: t
 /** The four lists of runs, by how many are in each. Without totals the same four wait. */
 function RunFigures({ label, totals, value, onChange }: { label: string; totals?: Totals; value: RunState; onChange: (state: RunState) => void }) {
   if (!totals) return <Figures waiting label={label} figures={TO_COME} value={value} />;
-  const { waiting, running, gaveUp, finished, oldest, late, held, behind, trend } = totals;
+  const { waiting, later, running, gaveUp, finished, oldest, late, held, behind, trend } = totals;
   const facts: Record<RunState, Omit<Figure, "id" | "label">> = {
-    waiting: { value: say.count(waiting, "short"), note: oldest ? `oldest ${say.since(0, oldest)}` : behind.runs ? `${say.count(behind.runs)} switched off` : undefined, tone: late ? "bad" : undefined, trend: trend.waiting },
+    waiting: { value: say.count(waiting, "short"), note: oldest ? `oldest ${say.since(0, oldest)}` : behind.runs ? `${say.count(behind.runs)} switched off` : later ? `${say.count(later)} later` : undefined, tone: late ? "bad" : undefined, trend: trend.waiting },
     running: { value: say.count(running, "short"), note: held ? `${say.count(held)} blocked` : undefined, trend: trend.running },
     failed: { value: say.count(gaveUp), tone: gaveUp ? "bad" : undefined, trend: trend.gaveUp },
     done: { value: say.count(finished), trend: trend.finished },
   };
   return <Figures label={label} figures={LABELS.map(([id, name]) => ({ id, label: name, ...facts[id] }))} value={value} onChange={(next) => onChange(next as RunState)} />;
 }
-const countOf = ({ waiting, running, gaveUp, finished }: Totals): Record<RunState, number> => ({ waiting, running, failed: gaveUp, done: finished });
+const countOf = ({ waiting, later, running, gaveUp, finished }: Totals): Record<RunState, number> => ({ waiting: waiting + later, running, failed: gaveUp, done: finished });
 /** What can be asked for many at once: what the page of each of them offers. Whoever runs is left alone, unless its worker went silent. */
 const ASKS: Record<RunState, { verbs: readonly Verb[]; able: (run: RunLine) => boolean } | null> = {
   waiting: { verbs: ["run-now", "cancel"], able: () => true },
