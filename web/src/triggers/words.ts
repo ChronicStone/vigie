@@ -9,8 +9,13 @@ export const startsOn = (when: readonly When[]) => (when.length ? `On ${when.map
 export const ofAlerts = (when: When) => when.startsWith("alert.");
 export const kindOf = (when: When): Kind => (ofAlerts(when) ? "bell" : "issue");
 
-/** "shop-ops", "shop-ops, desk", or everyone. */
-export const thenOf = (tells: readonly string[] | null) => tells?.join(", ") ?? "Everyone";
+/** "shop-ops", "shop-ops, desk", everyone, or nobody yet. */
+export const thenOf = (tells: readonly string[] | null) => (tells ? tells.join(", ") || "Nobody" : "Everyone");
+/** Whom it tells once one of the channels is turned on or off. Null is everyone. None stays none: saving asks for one. */
+export function tellsWith(tells: readonly string[] | null, name: string, on: boolean, channels: readonly string[]) {
+  if (on) return [...channels.filter((one) => tells?.includes(one)), name];
+  return channels.filter((one) => one !== name && (tells?.includes(one) ?? true));
+}
 
 /** What it is called until someone names it: "New issue, checkout". */
 export const nameOf = (when: When, { service, error }: Only, alert?: string) => [WHEN[when], alert ?? error ?? service].filter(Boolean).join(", ");

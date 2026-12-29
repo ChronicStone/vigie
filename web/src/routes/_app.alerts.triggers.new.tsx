@@ -7,7 +7,7 @@ import { Answer, Button, Hole, refuse } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { BarLeave, BarTools, PageName } from "../shell/bar.tsx";
 import { useGo } from "../shell/go.tsx";
-import { agentOf, type Choices, type Draft, Editor, EditorWait } from "../triggers/editor.tsx";
+import { agentOf, type Choices, type Draft, Editor, EditorWait, isForNobody } from "../triggers/editor.tsx";
 import { LIST, nameOf } from "../triggers/words.ts";
 
 const draftIn = z.custom<Draft>((value) => typeof value === "object" && value !== null && typeof (value as Draft).when === "string" && typeof (value as Draft).only === "object" && typeof (value as Draft).aDay === "number" && typeof (value as Draft).rights === "object");
@@ -37,6 +37,7 @@ function Making({ choices, mayStart }: { choices: Choices; mayStart: boolean }) 
   const [own, setDraft] = useState<Draft | undefined>(given);
   const draft = own ?? first(choices, alert, mayStart);
   const save = useDo(saveTriggerFn);
+  const [asksWhom, setAsksWhom] = useState(false);
   // The address holds what is on the page, once the hand rests: it can be sent, and a reload loses nothing.
   useEffect(() => {
     if (!own) return;
@@ -49,8 +50,8 @@ function Making({ choices, mayStart }: { choices: Choices; mayStart: boolean }) 
   const name = nameOf(when, only, choices.alerts.find(({ id }) => id === only.alert)?.name);
   return (
     <>
-      <BarTools><BarLeave to="/alerts/triggers" /><Button kind="primary" working={save.working} onClick={() => save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers"))}>Turn on</Button></BarTools>
-      <Editor as="new" draft={draft} change={setDraft} choices={choices} mayStart={mayStart} />
+      <BarTools><BarLeave to="/alerts/triggers" /><Button kind="primary" working={save.working} onClick={() => (isForNobody(draft) ? setAsksWhom(true) : save.run({ name: name.slice(0, 60), when, only, tells, limits: agent ? { aDay } : null, rights: agent ? rights : null }, () => go("/alerts/triggers")))}>Turn on</Button></BarTools>
+      <Editor as="new" draft={draft} change={setDraft} choices={choices} mayStart={mayStart} asksWhom={asksWhom} />
       {save.again}
     </>
   );

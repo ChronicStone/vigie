@@ -7,13 +7,13 @@ import { at, count, day, times } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { HELD, heldInPast } from "../../../server/triggers/limits.ts";
 import { kindOf as channelKind, type Then, ThenBlock } from "../alerts/then.tsx";
-import { Answer, Asks, Block, Button, ButtonLink, Cell, columnsOf, Confirm, CopyButton, Empty, Hole, Legend, Line, Lines, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Split, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Asks, Block, Button, ButtonLink, Cell, columnsOf, Confirm, CopyButton, Empty, Hole, Legend, Line, Lines, Menu, MenuCheck, MenuChoice, MenuItem, MenuLine, Split, State, Switch, Table, Tag, usePlan, type Columns } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { Go, useGo } from "../shell/go.tsx";
 import { type Held, PastBars, PastWait } from "./past.tsx";
 import { pageOf, sessionColumns } from "./sessions.tsx";
 import css from "./triggers.module.css";
-import { kindOf, ofAlerts, thenOf, WHEN } from "./words.ts";
+import { kindOf, ofAlerts, tellsWith, thenOf, WHEN } from "./words.ts";
 
 export type Choices = ReturnType<typeof triggerChoices>;
 export type Draft = { when: Trigger["when"]; only: Only; tells: string[] | null; aDay: number; rights: Rights };
@@ -61,8 +61,11 @@ const RailWait = ({ steps }: { steps: number }) => (
   </>
 );
 
+/** Nobody would hear of it: it cannot be kept. */
+export const isForNobody = ({ tells }: Pick<Draft, "tells">) => tells?.length === 0;
+
 /** One trigger, saved or not: when, only and then, what it would have done, and what its agent gets. */
-export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved, sessions }: { /** Which wait it leaves its plan to. */ as: "new" | "saved"; draft: Draft; /** What is kept, while it is changed. */ saved?: Draft; /** Those it started. */ sessions?: SessionRow[]; change: (draft: Draft) => void; choices: Choices; fixed?: Fixed; /** Whoever looks may start an agent. */ mayStart: boolean }) {
+export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved, sessions, asksWhom = false }: { /** It was to be kept with nobody in it: the cell says that one is needed. */ asksWhom?: boolean; /** Which wait it leaves its plan to. */ as: "new" | "saved"; draft: Draft; /** What is kept, while it is changed. */ saved?: Draft; /** Those it started. */ sessions?: SessionRow[]; change: (draft: Draft) => void; choices: Choices; fixed?: Fixed; /** Whoever looks may start an agent. */ mayStart: boolean }) {
   const { when, only, aDay } = draft;
   const agent = agentOf(draft, choices);
   const isAlert = ofAlerts(when);
@@ -78,7 +81,7 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
   const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
   return (
     <>
-      <RuleCells draft={draft} saved={saved} change={change} choices={choices} fixed={fixed} isAgent={agent !== undefined} />
+      <RuleCells draft={draft} saved={saved} change={change} choices={choices} fixed={fixed} isAgent={agent !== undefined} asksWhom={asksWhom && isForNobody(draft)} />
       <Split label="Around this trigger" rail={<>
         <ThenBlock of={thenFrom(draft, change, choices, fixed)} />
         {agent && <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></>}
@@ -96,32 +99,27 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
   );
 }
 
-/** Another agent, or people: nothing of the choice before stays with it. */
-function peopleOf({ tells }: Draft, { channels }: Choices) {
-  const own = channels.map(({ name }) => name).filter((name) => tells?.includes(name));
-  return { own, next: (name: string, on: boolean) => { const next = on ? [...own, name] : own.filter((one) => one !== name); return next.length ? next : null; } };
-}
 /** Everyone it can tell, each with its switch. While nobody is named, all of them hear of it. */
 function thenFrom(draft: Draft, change: (draft: Draft) => void, choices: Choices, fixed: Fixed): Then {
   const { tells } = draft;
   const names = choices.channels.map(({ name }) => name);
-  const tell = (next: string[] | null) => change({ ...draft, tells: next?.length === names.length ? null : next });
+  const turn = (name: string, on: boolean) => { const next = tellsWith(tells, name, on, names); change({ ...draft, tells: next.length > 0 && next.length === names.length ? null : next }); };
   const ones = [
-    ...choices.channels.map((channel) => ({ name: channel.name, kind: channelKind(channel), isOn: tells?.includes(channel.name) ?? true, ...(!fixed.tells && { turn: (on: boolean) => tell(tells === null ? names.filter((name) => name !== channel.name) : peopleOf(draft, choices).next(channel.name, on)) }) })),
-    ...choices.agents.filter(({ name }) => !fixed.rule || tells?.includes(name)).map(({ name }) => ({ name, kind: "agent" as const, isOn: tells?.includes(name) ?? false, ...(!fixed.tells && !fixed.rule && { turn: (on: boolean) => tell(on ? [name] : null) }) })),
+    ...choices.channels.map((channel) => ({ name: channel.name, kind: channelKind(channel), isOn: tells?.includes(channel.name) ?? true, ...(!fixed.tells && { turn: (on: boolean) => turn(channel.name, on) }) })),
+    ...choices.agents.filter(({ name }) => !fixed.rule || tells?.includes(name)).map(({ name }) => ({ name, kind: "agent" as const, isOn: tells?.includes(name) ?? false, ...(!fixed.tells && !fixed.rule && { turn: (on: boolean) => change({ ...draft, tells: on ? [name] : [] }) }) })),
   ];
   return { ones, names: ones.filter(({ isOn }) => isOn).map(({ name }) => name) };
 }
 
-function RuleCells({ draft, saved, change, choices, fixed, isAgent }: { draft: Draft; saved: Draft | undefined; change: (draft: Draft) => void; choices: Choices; fixed: Fixed; isAgent: boolean }) {
+function RuleCells({ draft, saved, change, choices, fixed, isAgent, asksWhom }: { asksWhom: boolean; draft: Draft; saved: Draft | undefined; change: (draft: Draft) => void; choices: Choices; fixed: Fixed; isAgent: boolean }) {
   const { when, only, tells, aDay } = draft;
   const isAlert = ofAlerts(when);
   const go = useGo();
+  const names = choices.channels.map(({ name }) => name);
   const aboutOf = ({ only }: Draft) => (isAlert ? (choices.alerts.find(({ id }) => id === only.alert)?.name ?? only.alert ?? "All alerts") : (only.error ?? only.service ?? "All services"));
   const services = only.service && !choices.services.includes(only.service) ? [only.service, ...choices.services] : choices.services;
-  /** One cell, and what its menu holds. What is not kept yet is marked. */
-  const cell = (label: string, value: string, was: string | undefined, menu: false | React.ReactNode) => (menu ? <Menu trigger={<Cell label={label} value={value} data-moved={(was !== undefined && was !== value) || undefined} />}>{menu}</Menu> : <Cell label={label} value={value} isFixed />);
-  const { own, next } = peopleOf(draft, choices);
+  /** One cell, and what its menu holds. What is not kept yet is marked. `wrong`: why it cannot be kept. */
+  const cell = (label: string, value: string, was: string | undefined, menu: false | React.ReactNode, wrong?: string | false) => (menu ? <Menu trigger={<Cell label={label} value={wrong ? <span role="alert"><State tone="bad">{wrong}</State></span> : value} aria-invalid={Boolean(wrong) || undefined} data-moved={(was !== undefined && was !== value) || undefined} />}>{menu}</Menu> : <Cell label={label} value={value} isFixed />);
   return (
     <Asks tall>
       {cell("When", WHEN[when], saved && WHEN[saved.when], !fixed.rule && <MenuChoice label="When" options={WHENS} value={when} onChange={(to) => change({ ...draft, when: to, only: ofAlerts(to) === isAlert ? only : {} })} />)}
@@ -134,11 +132,11 @@ function RuleCells({ draft, saved, change, choices, fixed, isAgent }: { draft: D
         <>
           {!fixed.rule && choices.agents.length > 0 && <><MenuChoice label="Agents" options={choices.agents.map(({ name }) => ({ value: name, label: name }))} value={isAgent ? tells![0]! : null} onChange={(name) => change({ ...draft, tells: [name] })} /><MenuLine /></>}
           <MenuChoice label="Channels" options={[{ value: EVERY, label: "Everyone" }]} value={tells === null ? EVERY : null} onChange={() => change({ ...draft, tells: null })} />
-          {choices.channels.map(({ name }) => <MenuCheck key={name} on={own.includes(name)} onChange={(on) => change({ ...draft, tells: next(name, on) })}>{name}</MenuCheck>)}
+          {choices.channels.map(({ name }) => <MenuCheck key={name} on={tells?.includes(name) ?? false} onChange={(on) => change({ ...draft, tells: tellsWith(tells, name, on, names) })}>{name}</MenuCheck>)}
           <MenuLine />
           <MenuItem icon="plus" onSelect={() => go("/alerts/triggers/connect")}>Connect an agent</MenuItem>
         </>
-      ))}
+      ), asksWhom && "Choose someone")}
     </Asks>
   );
 }
