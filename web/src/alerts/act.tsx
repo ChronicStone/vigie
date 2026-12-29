@@ -46,6 +46,7 @@ export function MoreActs({ alert, acts, code, opens, isQuietBeside = false }: { 
   const last = alert.caught.at(-1);
   const items = (
     <>
+      {alert.team && <><MenuItem disabled aside={alert.team} onSelect={() => {}}>Team</MenuItem><MenuLine /></>}
       {opens && <><MenuItem onSelect={() => { const { to, search } = toOf(opens.of); go(to, search); }}>{opens.says}</MenuItem><MenuLine /></>}
       <MenuItem onSelect={acts.test}>Send a test</MenuItem>
       {code && <MenuItem onSelect={() => copyText(code())}>Copy as code</MenuItem>}

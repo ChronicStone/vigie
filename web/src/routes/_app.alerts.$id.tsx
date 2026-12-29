@@ -18,10 +18,9 @@ import { useTelling } from "../alerts/then.tsx";
 import { Watches } from "../alerts/watches.tsx";
 import { Answer, Button, ButtonLink, CopyButton, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
-import { BarLeave, BarSpare, BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarTools, PageName } from "../shell/bar.tsx";
 import { Go } from "../shell/go.tsx";
 import { OrGone } from "../shell/gone.tsx";
-import { Team } from "../shell/team.tsx";
 import { refused } from "../shell/refused.ts";
 
 export const Route = createFileRoute("/_app/alerts/$id")({ staticData: { tools: [] }, component: OneAlert });
@@ -71,7 +70,6 @@ function AlertBar({ alert, acts, rule, isMoved, leave, line, finish }: { alert: 
       <PageName tag={tag}>{alert.name}</PageName>
       <BarTools>
         <Watches />
-        <BarSpare><Team team={alert.team} /></BarSpare>
         <MoreActs alert={alert} acts={acts} code={code} opens={slim ? watched : null} />
         {watched && !slim && !isMoved && <ButtonLink render={<Go {...toOf(watched.of)} />}>{watched.says}</ButtonLink>}
         {isMoved && <BarLeave onPress={leave} />}
