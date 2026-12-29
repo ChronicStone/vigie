@@ -21,7 +21,6 @@
 .broke li code :is(b, i) { color: inherit; font-weight: inherit; }
 .broke li > span { overflow-wrap: anywhere; }
 .broke li[data-own] { color: var(--k-text-2); }
-.broke li[data-own] > span, .broke li[data-own] code b { color: var(--k-lit); }
 .broke li[data-own] code i { color: var(--k-warn-ink); }
 .broke li[aria-current] { background: var(--k-bad-ground); }
 /* The file has the line, and the button goes under it. */

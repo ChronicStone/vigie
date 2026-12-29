@@ -26,12 +26,12 @@ export function BrokeAt({ frames, code, onCopy }: { /** The nearest first. Left 
         <IconButton kind="quiet" icon="copy" label="Copy the stack" onClick={onCopy} />
       </header>
       {code !== null && <Code lang={langOf(broke?.file ?? "")} from={code?.from ?? (broke ? broke.line - 1 : undefined)} hit={code?.hit} waiting={code ? undefined : 3}>{code?.text}</Code>}
-      {isOpen && frames && <ol>{frames.map((frame, i) => <li key={i} data-own={frame.own || undefined} aria-current={frame === broke || undefined}><span>{frame.fn || "(no name)"}</span><File of={frame} wraps /></li>)}</ol>}
+      {isOpen && frames && <ol>{frames.map((frame, i) => <li key={i} data-own={frame.own || undefined} aria-current={frame === broke || undefined}><span data-ink={frame.own ? "code-function" : "code-comment"}>{frame.fn || "(no name)"}</span><File of={frame} wraps /></li>)}</ol>}
     </section>
   );
 }
 function File({ of: { file, line, own }, wraps }: { of: Frame; wraps?: boolean }) {
   const at = file.lastIndexOf("/") + 1;
   // Its last folder tells it from another file of that name. The whole path is under the pointer, and in the frames.
-  return <code title={`${file}:${line}`}><span>{wraps ? breaking(file.slice(0, at)) : file.slice(file.lastIndexOf("/", at - 2) + 1, at)}</span><b data-ink={own ? "code-file" : undefined}>{file.slice(at)}</b>{line > 0 && <>:<i>{line}</i></>}</code>;
+  return <code title={`${file}:${line}`}><span data-ink={wraps && "code-comment"}>{wraps ? breaking(file.slice(0, at)) : file.slice(file.lastIndexOf("/", at - 2) + 1, at)}</span><b data-ink={own ? "code-file" : "code-comment"}>{file.slice(at)}</b>{line > 0 && <>:<i>{line}</i></>}</code>;
 }
