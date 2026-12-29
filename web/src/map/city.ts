@@ -208,7 +208,8 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
   };
   const common = many ? [...asks].filter(([, by]) => by.size > 1).map(([id]) => places.get(id)!).toSorted((a, b) => Number(b.kind === "database") - Number(a.kind === "database") || asks.get(b.id)!.size - asks.get(a.id)!.size || rate(b) - rate(a) || a.name.localeCompare(b.name)) : [];
   // Stores come first: they are what everything needs. What is in trouble is never folded.
-  const front = common.filter((one, i) => i < SHARED - 1 || one.trouble || common.length <= SHARED);
+  const isWhole = open.has("more:shared") || common.length <= SHARED;
+  const front = common.filter((one, i) => i < SHARED - 1 || one.trouble || isWhole);
   const behind = common.filter((one) => !front.includes(one));
   const shared = [...front.map((one) => (one.kind === "database" ? { ...storeBlock(one), rows: [], more: undefined } : plain(one))), ...(behind.length ? [{ id: "more:shared", icon: "provider" as const, name: `${behind.length} more`, figure: say.rate(total(behind.map(rate))), bad: false, facts: [], rows: [], code: false, holds: behind.map(({ id }) => id) }] : [])].map((block) => columnOf(put(block)));
   for (const { id } of common) asks.delete(id);

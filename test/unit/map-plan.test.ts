@@ -83,6 +83,15 @@ test("a city is no higher than twice its width, whatever its size", () => {
   for (const many of [3, 10, 40, 120, 200]) { const { plan } = planned(manyMap(many)); expect(plan.height).toBeLessThanOrEqual(plan.width * 2); }
 });
 
+test("the last line of what is shared gives all of it a column", () => {
+  const map = bigMap({ services: 6, providers: 14 });
+  const [folded, all] = [cityOf(map), cityOf(map, new Set(["more:shared"]))];
+  const names = (city: ReturnType<typeof cityOf>) => city.shared.map(({ block }) => block.name);
+  expect(names(folded).at(-1)).toBe("6 more");
+  expect(names(all)).toHaveLength(folded.shared.length - 1 + 6);
+  expect(names(all).some((name) => name.endsWith(" more"))).toBeFalse();
+});
+
 /** One service, one queue, and so many workers on it. */
 const oneQueue = (workers: number, queue: Partial<Place> = {}): TrafficMap => {
   const of = (id: string, kind: Place["kind"], more: Partial<Place> = {}): Place => ({ id, kind, name: id.split(/[:/]/).at(-1)!, calls: [10], failed: [0], p95: 40, ...more });
