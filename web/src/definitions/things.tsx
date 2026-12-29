@@ -53,7 +53,7 @@ function OnPhone({ of, called, order }: { of: Row; called: ReactNode; order: rea
 }
 
 /** What the code says to know of one at a glance, then what Vigie knows: where it stopped, and when it was last spoken of. `sorts`: all of them are here. */
-function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
+export function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
   const enableSorting = sorts;
   const shown = facts
     .map((fact, i) => ({ ...fact, i }))

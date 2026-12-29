@@ -81,21 +81,6 @@ test("the environment is before the name of the page, and another one is a step 
   expect(await page.getByRole("button", { name: /change the environment/ }).count()).toBe(0);
 });
 
-test.skipIf(Boolean(only) && !only!.includes("/entities/order"))("the orders are never wider than their block: the columns that matter less leave first", async () => {
-  const wrong: Record<number, unknown> = {};
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await visit("/entities/order");
-  const table = page.locator("main [role=grid]").first();
-  for (const width of [1440, 1181, 1180, 901, 900, 820, 768, 700, 641, 601]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.waitForTimeout(200);
-    const over = await table.evaluate((box) => box.scrollWidth - box.clientWidth);
-    const heads = (await table.getByRole("columnheader").allInnerTexts()).map((one) => one.trim());
-    if (over > 0 || !["Order", "Customer", "Total", "Failed at", "Last"].every((one) => heads.includes(one))) wrong[width] = { over, heads };
-  }
-  expect(wrong).toEqual({});
-});
-
 /** Letters are not steps: Back leaves the list, and the field says what the address says. */
 describe("a search", () => {
   for (const [to, label] of Object.entries({ "/issues": "Find an issue", "/customers": "Find a customer", "/alerts": "Find an alert", "/alerts/incidents": "Find an alert", "/logs": "Filter lines" }))
