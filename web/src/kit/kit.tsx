@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import css from "./kit.module.css";
+import { keepRoom } from "./media.ts";
 import { listenForShortcuts } from "./shortcut.ts";
 import { Toaster } from "./toast.tsx";
 import "./tokens.css";
@@ -16,6 +17,7 @@ export function Kit({ theme, children }: { theme: Theme; children: ReactNode }) 
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   useEffect(() => (root ? listenForShortcuts(root) : undefined), [root]);
+  useEffect(() => (root ? keepRoom(root) : undefined), [root]);
   return (
     <div ref={setRoot} data-kit={theme} className={css.kit}>
       <Layer value={layer}>{children}</Layer>

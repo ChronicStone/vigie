@@ -21,7 +21,7 @@
 .errors[data-early] > .one { justify-content: end; }
 .errors > .one { position: relative; z-index: 1; pointer-events: none; }
 
-@media (max-width: 1180px) { .top { grid-template-columns: 1fr 2fr; } }
+@container window (max-width: 1180px) { .top { grid-template-columns: 1fr 2fr; } }
 .strip { display: flex; flex: none; height: var(--k-row); margin: 0; border-bottom: 1px solid var(--k-line); color: var(--k-text-2); font-size: var(--k-text-small); white-space: nowrap; }
 .strip > span { display: flex; align-items: center; gap: 8px; padding: 0 var(--k-edge); }
 .strip > :last-child { flex: 1; justify-content: space-between; border-left: 1px solid var(--k-line); }

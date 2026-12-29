@@ -285,11 +285,14 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const said = series.map((one) => one.label).join();
   useLayoutEffect(() => {
     const head = aside?.parentElement;
-    if (!head || !size) return;
+    if (!head || !size || !legendRef.current) return;
     const measure = () => {
-      const taken = [...head.children].filter((child) => child !== aside).reduce((sum, child) => sum + child.scrollWidth + 10, 0);
-      const wanted = [...(legendRef.current?.children ?? [])].reduce((sum, child) => sum + (child as HTMLElement).offsetWidth + 16, 0);
-      setFits(head.clientWidth - 28 - taken >= wanted);
+      const { paddingLeft, columnGap } = getComputedStyle(head);
+      const taken = [...head.children].filter((child) => child !== aside).reduce((sum, child) => sum + child.scrollWidth + parseFloat(getComputedStyle(child).marginRight) + parseFloat(columnGap), 0);
+      const names = [...legendRef.current!.children] as HTMLElement[];
+      const wanted = names.reduce((sum, name) => sum + name.offsetWidth, (names.length - 1) * parseFloat(getComputedStyle(legendRef.current!).columnGap));
+      // It ends as far from the edge of the block as the title begins.
+      setFits(head.clientWidth - 2 * parseFloat(paddingLeft) - taken >= wanted);
     };
     measure();
     // What stands beside the title may come later, from another question: a release, a chip.
@@ -405,8 +408,8 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   );
   return (
     <figure ref={figure} data-piece="chart" className={css.chart} style={{ minHeight: height + (low ? 12 : axes ? 24 : 0) }} data-axes={axes || undefined} data-low={low || undefined} aria-label={title}>
-      {/* Over the plot when the header has no room. One line needs no name: only its figure, and only in the header. */}
-      {axes && !quiet && (aside && (fits || series.length === 1) ? createPortal(legend, aside) : (series.length > 1 || before) && legend)}
+      {/* Over the plot when the header has no room. One line needs no name: only its figure, and only where there is a header. */}
+      {axes && !quiet && (aside && fits ? createPortal(legend, aside) : (aside || series.length > 1 || before) && legend)}
       <div className={css.held}>
       <div ref={plot} className={css.plot} style={{ minHeight: Math.min(height, LEAST) }} {...(waiting ? { "aria-busy": isComing || undefined } : { tabIndex: 0, role: "slider", "aria-label": `${title}, moment read`, "aria-valuemin": frame.to[0], "aria-valuemax": frame.to[1], "aria-valuenow": frame.to[1], "data-open": onOpen ? "" : undefined, ...pointer, onKeyDown, onBlur: () => clock.point(null) })}>
         {layout && <svg className={css.layer} aria-hidden="true"><Scale layout={layout} waiting={isComing} guessed={guessed} /></svg>}

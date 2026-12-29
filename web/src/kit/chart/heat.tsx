@@ -105,7 +105,7 @@ export function Heat(props: HeatProps) {
   const hand = waiting ? {} : { role: "img", "aria-label": `${title}: half are under ${format(usual)}, 95% under ${format(slow)}`, onPointerMove: point, onPointerDown: point, onPointerLeave: () => { pointed.current = null; clock.point(null); } };
   return (
     <figure data-piece="chart" className={css.heat} aria-label={title}>
-      {aside && !quiet && createPortal(<span className={css.facts}>{[["p50", usual], ["p95", slow]].map(([name, value]) => <span key={name}>{name}<b>{waiting ? <Hole w={40} /> : <Amount>{format(value as number)}</Amount>}</b></span>)}</span>, aside)}
+      {aside && !quiet && createPortal(<span className={css.facts} data-legend="">{[["p50", usual], ["p95", slow]].map(([name, value]) => <span key={name}>{name}<b>{waiting ? <Hole w={40} /> : <Amount>{format(value as number)}</Amount>}</b></span>)}</span>, aside)}
       <div ref={box} className={css.plot} {...hand}>
         {width > 0 && (
           <svg aria-hidden="true">

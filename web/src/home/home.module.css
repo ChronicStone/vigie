@@ -7,7 +7,9 @@
 /* What runs now stands before what the chart says of itself. */
 .release { display: flex; align-items: center; gap: 8px; margin: 0 12px 0 auto; color: var(--k-text); font-size: var(--k-text-small); white-space: nowrap; }
 .release :is(svg, time) { color: var(--k-muted); }
-.release + [data-aside] { margin-left: 0; }
+/* The name of the block is worth more than the release. */
+@container window (max-width: 720px) { .release { display: none; } }
+@container window (min-width: 721px) { .release + [data-aside] { margin-left: 0; } }
 .now { display: grid; grid-column: span 4; min-width: 0; }
 .quiet { color: var(--k-muted); }
 
@@ -44,8 +46,8 @@
 .where { min-width: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
 
 /* The tabs keep their numbers. */
-@media (min-width: 1181px) and (max-width: 1360px) { .wide { display: none; } }
-@media (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs[data-whole] { flex: none; } }
+@container window (min-width: 1181px) and (max-width: 1360px) { .wide { display: none; } }
+@container window (max-width: 1180px) { .top, .now { grid-column: 1 / -1; } .needs[data-whole] { flex: none; } }
 @media (max-width: 600px) {
   .top { grid-template-columns: minmax(0, 1fr); }
   .top > section { order: 1; }
@@ -58,5 +60,4 @@
   .drawn > [role="meter"] { width: 128px; }
   .now { order: -1; }
   :has(> .now[data-guessed]) > :not(.now) { visibility: hidden; }
-  .release { display: none; }
 }

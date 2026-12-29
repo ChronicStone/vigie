@@ -3,7 +3,8 @@
   grid-template-columns: calc(var(--k-side) - var(--k-between)) minmax(0, 1fr);
   display: grid;
   height: 100dvh;
-  overflow: hidden;
+  /* The bar goes over the panel beside the page, to the end of the window. */
+  overflow: visible clip;
 }
 /* The page is being changed: the places are icons, and it has their room. */
 .shell[data-tight] { grid-template-columns: calc(var(--k-side-icons) - var(--k-between)) minmax(0, 1fr); }
@@ -19,7 +20,7 @@
 .menu { position: fixed; inset: 0; z-index: 55; outline: 0; background: var(--k-canvas); }
 .close { position: absolute; top: 8px; right: 8px; }
 
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .shell { grid-template-columns: calc(var(--k-side-icons) - var(--k-between)) minmax(0, 1fr); }
 }
 @media (max-width: 600px) {

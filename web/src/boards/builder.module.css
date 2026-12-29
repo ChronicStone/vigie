@@ -65,7 +65,7 @@
 .list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .curve { display: block; width: 56px; height: 16px; --c: var(--k-blue-dim); --soft: transparent; }
 /* A narrow rail keeps the names whole. */
-@media (max-width: 900px) { .curve { display: none; } }
+@container window (max-width: 900px) { .curve { display: none; } }
 .rail > section:last-child > header > h2 { flex: none; }
 .rail > section:last-child > header > :last-child { flex: 0 1 auto; min-width: 0; }
 

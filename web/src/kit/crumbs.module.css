@@ -8,7 +8,7 @@
 .slash { margin: 0 8px; color: var(--k-faint); font-weight: var(--k-weight-plain); }
 
 /* The sidebar has no room for the pages of a place: they are tabs in the bar, and this is the place. */
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .within .slash { display: none; }
   .within .up { color: var(--k-lit); }
   .within ~ .here { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }

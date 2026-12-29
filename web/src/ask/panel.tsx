@@ -51,7 +51,7 @@ export default function AskPanel({ asked, open, onClose }: { /** A question that
   const isAway = wrong instanceof TypeError;
   return (
     <SidePanel
-      open={open} onClose={onClose} kind="agent" title="Ask Vigie" full={begun} of={String(messages.filter(({ role }) => role === "user").length)} grows={messages}
+      open={open} onClose={onClose} kind="agent" title="Ask Vigie" of={String(messages.filter(({ role }) => role === "user").length)} grows={messages}
       actions={begun && <Button onClick={() => { stop(); clear(); }}>New</Button>}
       foot={
         <form className={css.ask} onSubmit={send}>

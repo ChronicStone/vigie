@@ -1,7 +1,7 @@
 .narrowed { --beside: 236px; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: var(--beside) minmax(0, 1fr); min-width: 0; min-height: 0; }
 .narrowed:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .narrowed > :last-child { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; }
-@media (min-width: 1181px) {
+@container window (min-width: 1181px) {
   .narrowed > [data-slides="out"] { animation: narrowed-out 200ms var(--k-ease); }
   .narrowed > [data-slides="in"] { animation: narrowed-in 200ms var(--k-ease); }
 }
@@ -39,7 +39,7 @@
 .narrow .ticks > button:is([aria-checked="true"], :hover, :focus-visible) > i { opacity: 1; }
 .narrow .ticks > button[aria-checked="true"] { background: var(--k-selected); }
 @media (hover: hover) { .ticks > button:hover { background: var(--k-hover); color: var(--k-lit); } .narrow h2 button:hover { color: var(--k-lit); } }
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .narrowed { grid-template-columns: minmax(0, 1fr); }
   .narrow { display: none; }
 }

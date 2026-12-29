@@ -45,8 +45,8 @@ export function Over({ label, of, onClose, title, tag, tone, main, actions, chil
   );
 }
 
-/** A panel that is used beside any page, whatever is read there: over its end, as wide as a rail, and over the page where the window has no room. It is as high as what it holds until it is `full`. Escape closes it. `foot`: what is typed or pressed in it, always in sight. */
-export function SidePanel({ open, onClose, kind, title, actions, foot, full, of, grows, children }: { open: boolean; onClose: () => void; title: string; foot: ReactNode; full: boolean; /** Another one begins at its end. */ of: string; grows: unknown; children: ReactNode } & Pick<BlockProps, "kind" | "actions">) {
+/** A panel that is used beside any page, whatever is read there: as wide as a rail, and the page has what is left. Over the page where the window has no room for both. Escape closes it. `foot`: what is typed or pressed in it, always in sight. */
+export function SidePanel({ open, onClose, kind, title, actions, foot, of, grows, children }: { open: boolean; onClose: () => void; title: string; foot: ReactNode; /** Another one begins at its end. */ of: string; grows: unknown; children: ReactNode } & Pick<BlockProps, "kind" | "actions">) {
   const covers = useOverPage();
   const parts = usePopups();
   useWayBack(open && !covers);
@@ -54,7 +54,7 @@ export function SidePanel({ open, onClose, kind, title, actions, foot, full, of,
   const leave = ({ target }: MouseEvent) => { if ((target as HTMLElement).closest("a")) onClose(); };
   const block = open && <Page value={null}><Block list kind={kind} title={title} actions={<>{actions}<IconButton kind="quiet" icon="close" label="Close" onClick={onClose} /></>} footer={foot} ruled><Scrolls of={of} grows={grows}>{covers ? <div onClick={leave}>{children}</div> : children}</Scrolls></Block></Page>;
   if (covers) return parts && <parts.Drawer label={title} open={open} onClose={onClose} closes>{block}</parts.Drawer>;
-  return block && <aside className={css.over} data-beside="" data-full={full || undefined} data-slides="" aria-label={title} onKeyDown={(event) => { if (event.key !== "Escape" || event.defaultPrevented) return; event.preventDefault(); onClose(); }}>{block}</aside>;
+  return block && <aside className={css.over} data-beside="" data-slides="" aria-label={title} onKeyDown={(event) => { if (event.key !== "Escape" || event.defaultPrevented) return; event.preventDefault(); onClose(); }}>{block}</aside>;
 }
 
 /** One thing to know of what happened: "Took", "31 s", and beside it what it is read against, "usually 1.2 s". */

@@ -60,7 +60,7 @@
 .said[data-quiet] { color: var(--k-muted); }
 
 /* No room for one line: they are whole on two, and each line is filled. */
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .ask { flex-wrap: wrap; }
   .cell { flex: 1 1 auto; max-width: 100%; }
   .cell > svg { margin-left: auto; }

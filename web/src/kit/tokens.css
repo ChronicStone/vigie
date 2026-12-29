@@ -212,6 +212,10 @@
   --k-side: 220px;
   --k-side-icons: 60px;
   --k-rail: 400px;
+  /* What a panel beside the page takes of the window. */
+  --k-taken: 0px;
+  /* The height of the bar, when what comes over a page leaves it to be used. */
+  --k-used: 0px;
   --k-list: 344px;
   /* Beside a wide block, on a page of Settings. */
   --k-column: 398px;
@@ -318,6 +322,7 @@
   [data-kit] { --k-control: 40px; --k-control-in: 36px; --k-around: 6px; --k-block-head: 49px; --k-object: 57px; --k-row: 44px; --k-row-snug: 44px; --k-row-item: 44px; --k-row-nav: 44px; --k-text-field: 16px; --k-text-field-code: 16px; --k-lead-field: 24px; }
 }
 @media (max-width: 1180px) { [data-kit] { --k-rail: 380px; } }
+@container window (max-width: 1180px) { [data-kit] main { --k-rail: 380px; } }
 @media (max-width: 600px) { [data-kit] { --k-row-dense: 44px; --k-row-line: 32px; --k-edge: 14px; --k-between: 8px; --k-cell: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {

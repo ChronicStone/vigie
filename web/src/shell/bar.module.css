@@ -1,4 +1,4 @@
-.bar { position: relative; z-index: 9; display: flex; flex: none; align-items: center; gap: var(--k-gap); box-sizing: border-box; min-width: 0; height: var(--k-bar); padding: 0 var(--k-between); }
+.bar { position: relative; z-index: 9; display: flex; flex: none; align-items: center; gap: var(--k-gap); box-sizing: border-box; min-width: 0; height: var(--k-bar); margin-right: calc(-1 * var(--k-taken)); padding: 0 var(--k-between); }
 .bar > nav:first-of-type { flex: 0 1 auto; }
 /* The name of a place is short and stays whole: a search gives way first. */
 .bar[data-list] > nav:first-of-type { flex: none; }
@@ -34,7 +34,7 @@
 
 /* Short: a small window. No room for tabs beside the name: they take the next line. */
 .bar[data-short] > .tabs { order: 9; flex: 0 0 100%; box-sizing: border-box; margin: 0; padding-bottom: 8px; }
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .tabs { display: flex; }
   .bar[data-short][data-tabs] { flex-wrap: wrap; row-gap: 0; height: auto; }
   .bar[data-short][data-tabs] > nav:first-of-type { display: flex; align-items: center; min-height: var(--k-bar); }

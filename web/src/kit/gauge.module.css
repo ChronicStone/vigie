@@ -52,7 +52,7 @@ button.name, a.name { cursor: pointer; }
 .counts[data-fine] .kind { font-size: var(--k-text-small); text-align: end; }
 
 /* What it is goes under its name, and its cells under how many. */
-@media (max-width: 860px) {
+@container window (max-width: 860px) {
   .counts[data-gauges] > li { grid-template-columns: minmax(0, 1fr) 82px; align-content: center; gap: 4px 12px; height: var(--k-row-thing); }
   .counts[data-gauges] > li > b { grid-area: 1 / 2; }
   .counts[data-gauges] > li > .gauge { grid-area: 2 / 2; }

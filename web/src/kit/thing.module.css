@@ -96,7 +96,7 @@
 .nothing > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); }
 .nothing > b { color: var(--k-lit); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
 
-@media (max-width: 860px) {
+@container window (max-width: 860px) {
   .thing { --lanes: minmax(0, 1fr); min-height: var(--k-row-thing); }
   .lane, .thing [data-wide] { display: none; }
   .name > small[data-phone] { display: block; }

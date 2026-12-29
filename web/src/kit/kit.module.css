@@ -1,4 +1,7 @@
+/* Every page asks this, and not the window, how much room it has: a panel used beside it takes its part. */
 .kit {
+  container: window / inline-size;
+  padding-right: var(--k-taken);
   background: var(--k-canvas);
   color: var(--k-text);
   font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans);

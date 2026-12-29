@@ -173,7 +173,7 @@ const runsAt = (now: number, oldest: number): Columns<Run> => [
   run.accessor("about", { header: "Run", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(112px, 0.5fr)", phone: "104px" } }),
   run.accessor("customer", { header: "Customer", meta: { width: "minmax(0, 1fr)" } }),
   run.accessor((one) => now - one.since, { id: "since", header: "Since", enableSorting: false, cell: (cell) => <span className={css.since}><Meter value={cell.getValue()} of={oldest} label={lasts(cell.getValue())} /></span>, meta: { width: "200px", phone: false } }),
-  run.accessor((one) => now - one.since, { id: "waited", header: "Waiting", cell: (cell) => lasts(cell.getValue()), meta: { width: "108px", align: "end" } }),
+  run.accessor((one) => now - one.since, { id: "waited", header: "Waiting", cell: (cell) => lasts(cell.getValue()), meta: { width: "124px", align: "end" } }),
 ];
 type Client = Extract<Affected, { kind: "customers" }>["rows"][number];
 const client = columnsOf<Client>();

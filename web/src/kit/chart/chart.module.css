@@ -8,6 +8,9 @@
 .chart[data-axes] > .legend { padding-inline: var(--k-edge); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
+/* In a header it is one line, or it is over the drawing. */
+header .legend { flex-wrap: nowrap; }
+header .legend > * { flex: none; }
 /* Names alone: nothing to press. */
 .legend > span, .past { display: flex; align-items: center; gap: 8px; height: var(--k-control-in); color: var(--k-text-2); font-size: var(--k-text-small); }
 .legend b { color: var(--k-text); font-weight: var(--k-weight-strong); }

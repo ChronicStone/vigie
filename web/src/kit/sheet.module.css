@@ -33,14 +33,14 @@
 /* It grows with its drawing, and is never less than what it says. */
 .block[data-fills] { flex: 1 0 auto; }
 /* Never taller than its column: its rows scroll in it, and the last one that is seen is whole. What is left of a row goes to the drawing over them, which has 254 px at least. */
-@media (min-width: 901px) {
+@container window (min-width: 901px) {
   .block[data-fills="window"] { --foot: 0px; flex: 1 0 0; min-height: 480px; }
   .block[data-fills="window"]:has(> .footer) { --foot: 60px; }
   .block[data-fills="window"] > [data-piece="table"] { flex: none; max-height: calc(var(--k-row-head) + max(3 * var(--k-row-bar), round(down, 100% - var(--k-block-head) - var(--k-row-head) - 254px - var(--foot), var(--k-row-bar)))); }
 }
 .block[data-fills] > .within:has(+ :not(.footer)) { flex: none; }
 /* Its last block is a list that scrolls: the sheet ends with the window, and so does the list. */
-@media (min-width: 901px) {
+@container window (min-width: 901px) {
   .sheet[data-fills="window"]:has(> .parts > .block[data-list]:last-child > [data-piece="table"]:not([data-fit])) { flex: none; grid-template-rows: minmax(0, 1fr); height: 100%; }
   .sheet[data-fills="window"] > .parts:not(:has(> [data-fills])) > .block[data-list]:last-child:has(> [data-piece="table"]:not([data-fit])) { flex: 1 1 0; }
 }
@@ -91,6 +91,11 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 .actions > span:last-child { padding-right: calc(var(--k-edge) - var(--k-around)); color: var(--k-muted); }
 .actions > span > b { color: var(--k-lit); font-weight: var(--k-weight-name); }
 .actions > span[data-red]:last-child { color: var(--k-bad-ink); }
+/* A header is one line. What its shades are leaves it whole before the title or the count give a letter: it falls to a second line, which is not drawn. */
+.head > :is(.actions, .aside):has(> [data-legend]) { flex: 0 1000000 auto; flex-wrap: wrap; align-self: center; justify-content: flex-end; height: var(--k-control-in); min-width: 0; overflow: clip; }
+.head > :is(.actions, .aside):has(> [data-legend])::before { content: ""; height: 100%; }
+.head > .actions:has(> [data-legend])::before { margin-right: calc(-1 * var(--k-in)); }
+.head > :is(.actions, .aside) > [data-legend] { flex: none; flex-wrap: nowrap; }
 /* Its tabs are cells of the header, from its first pixel to its line. What is searched or chosen in them takes the rest of it. */
 .head > [role="tablist"] { align-self: stretch; height: auto; margin-left: calc(-1 * var(--k-edge)); }
 .head > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
@@ -211,8 +216,8 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 .handle { position: absolute; inset-block: 0; right: var(--rail, var(--k-rail)); z-index: 4; width: var(--k-between); outline: 0; cursor: col-resize; touch-action: none; }
 .handle:is(:hover, :focus-visible, :active) { background: linear-gradient(var(--k-focus), var(--k-focus)) center / 1px 100% no-repeat; }
 
-.veil { position: fixed; inset: 0; z-index: 20; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
-.drawer { position: fixed; inset: auto 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-line); border-radius: var(--k-radius-block) var(--k-radius-block) 0 0; outline: 0; background: var(--k-canvas); transition: translate var(--k-appear) var(--k-ease); }
+.veil { position: fixed; inset: var(--k-used) var(--k-taken) 0 0; z-index: 20; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
+.drawer { position: fixed; inset: auto var(--k-taken) 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-line); border-radius: var(--k-radius-block) var(--k-radius-block) 0 0; outline: 0; background: var(--k-canvas); transition: translate var(--k-appear) var(--k-ease); }
 .drawer .rail { display: flex; flex-direction: column; gap: var(--k-between); overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--k-between) calc(var(--k-between) + env(safe-area-inset-bottom)); }
 /* A block with its own Close is the sheet: one frame, and it has the whole width. */
 .drawer .rail:first-of-type { padding: 0 0 env(safe-area-inset-bottom); }
@@ -222,30 +227,36 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 :is(.veil, .drawer)[data-ending-style] { transition: none; }
 .grip { display: flex; flex: none; justify-content: flex-end; padding: 4px 8px; }
 
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   :is(.block, .parts)[data-span="3"] { grid-column: span 6; }
   :is(.block, .parts):is([data-span="4"], [data-span="5"], [data-span="7"], [data-span="8"], [data-span="9"]) { grid-column: 1 / -1; }
 }
 /* A column beside its chart: it keeps its side as long as there is one, then has the line. */
-@media (max-width: 1180px) {
+@container window (max-width: 1180px) {
   .block[data-span="3"]:has(+ .block[data-span="9"]) { grid-column: span 4; }
   .block[data-span="3"] + .block[data-span="9"] { grid-column: span 8; }
 }
-@media (max-width: 860px) { .block[data-span="3"]:has(+ .block[data-span="9"]), .block[data-span="3"] + .block[data-span="9"] { grid-column: 1 / -1; } }
-@media (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"]:not([data-span="8"] + *) { grid-column: span 4; } }
+@container window (max-width: 860px) { .block[data-span="3"]:has(+ .block[data-span="9"]), .block[data-span="3"] + .block[data-span="9"] { grid-column: 1 / -1; } }
+@container window (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"]:not([data-span="8"] + *) { grid-column: span 4; } }
 /* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
-@media (min-width: 861px) and (max-width: 1180px) {
+@container window (min-width: 861px) and (max-width: 1180px) {
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + *) { grid-column: span 6; }
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + :has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names]) + *) { grid-column: span 4; }
 }
-@media (max-width: 900px) {
+@container window (max-width: 900px) {
   .split:not([data-drawer]) { display: flex; flex: none; flex-direction: column; }
   .split:not([data-drawer]) > .column { overflow: visible; }
   .split:not([data-drawer]) > .rail:has(> .block[data-first]) { order: -1; }
   .handle { display: none; }
 }
-@media (max-width: 860px) {
+@container window (max-width: 860px) {
   :is(.block, .parts)[data-span="6"] { grid-column: 1 / -1; }
+}
+/* Tabs, a search and a choice are too much for one line: what searches has the line under the tabs. */
+@container window (max-width: 740px) {
+  .head:has(> [role="tablist"] ~ .actions > [role="radiogroup"]):has(input:not([type="radio"])) { flex-wrap: wrap; row-gap: 0; height: auto; }
+  .head:has(> .actions > [role="radiogroup"]):has(input:not([type="radio"])) > [role="tablist"] { flex: 1 0 100%; min-height: var(--k-block-head); margin-right: calc(-1 * var(--k-around)); }
+  .head:has(> .actions > [role="radiogroup"]):has(input:not([type="radio"])) > [role="tablist"] ~ .actions { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
 }
 @media (max-width: 600px) {
   /* What it says of itself has a line under its name where one is not enough. */

@@ -55,7 +55,7 @@ export function Target(props: (TargetProps & { waiting?: false }) | { waiting: t
 const TALL = 300;
 function Waits({ title, height = TALL, strip }: { title: string; height?: number; strip?: boolean }) {
   const aside = useBlockAside();
-  return <figure key="waiting" data-piece="chart" className={css.target} aria-label={title} style={{ height }}>{aside && createPortal(<span className={css.sides}>{[96, 96].map((w, i) => <span key={i}><Hole w={w} /></span>)}</span>, aside)}<Wire bottom={FOOT} tall={height - FOOT - ROOF} />{strip && <Wire bottom={FOOT + STRIP} />}</figure>;
+  return <figure key="waiting" data-piece="chart" className={css.target} aria-label={title} style={{ height }}>{aside && createPortal(<span className={css.sides} data-legend="">{[96, 96].map((w, i) => <span key={i}><Hole w={w} /></span>)}</span>, aside)}<Wire bottom={FOOT} tall={height - FOOT - ROOF} />{strip && <Wire bottom={FOOT + STRIP} />}</figure>;
 }
 
 type Point = readonly [x: number, wide: number, value: number];
@@ -120,7 +120,7 @@ function Drawn({ title, start, step, values, goal, isLeast, sides, format, isTim
   const point = ({ clientX }: PointerEvent) => clock.point({ at: Math.min(to - 1, Math.max(from, from + ((clientX - box.current!.getBoundingClientRect().left - left) / wide) * (to - from))), owner: id });
   return (
     <figure data-piece="chart" className={css.target} aria-label={title} style={{ height }}>
-      {aside && createPortal(<span className={css.sides}>{sides.map((side, i) => <span key={side} data-bad={i === 1 || undefined}><i />{side}<b><Amount>{lasted(long(i === 0))}</Amount></b></span>)}</span>, aside)}
+      {aside && createPortal(<span className={css.sides} data-legend="">{sides.map((side, i) => <span key={side} data-bad={i === 1 || undefined}><i />{side}<b><Amount>{lasted(long(i === 0))}</Amount></b></span>)}</span>, aside)}
       <div ref={box} className={css.plot} role="img" aria-label={`${title}: ${last === null ? "nothing measured" : format(last)}, ${format(goal)} ${isLeast ? "at least" : "at most"}`} onPointerMove={point} onPointerDown={point} onPointerLeave={() => clock.point(null)}>
         {width > 0 && (
           <svg aria-hidden="true">

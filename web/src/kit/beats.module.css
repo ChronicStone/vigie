@@ -20,7 +20,7 @@
 .beats[data-low] > .beat > .note { color: var(--k-lit); }
 .beats[data-low] > .hours { position: sticky; bottom: 0; flex: none; margin-top: auto; border-top: 1px solid var(--k-line); background: var(--k-ground); }
 /* A page that scrolls has no list that scrolls in it. */
-@media (max-width: 900px) { [data-piece="block"]:has(> .beats[data-low]) { flex: none; } }
+@container window (max-width: 900px) { [data-piece="block"]:has(> .beats[data-low]) { flex: none; } }
 /* In a rail and on a phone the beats go under the name. */
 @container (max-width: 560px) {
   .beat { grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--k-gap); height: auto; padding-block: 8px; }
