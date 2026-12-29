@@ -46,7 +46,7 @@ export class Camera {
     on("pointerdown", this.down);
     on("pointermove", this.move);
     on("pointerup", this.up);
-    on("pointercancel", this.up);
+    on("pointercancel", this.lost);
     // After a drag the block under the pointer was not pressed.
     on("click", (event) => { if (this.press?.moved) { event.stopPropagation(); event.preventDefault(); } this.press = null; }, { capture: true });
   }
@@ -94,6 +94,7 @@ export class Camera {
   private readonly move = (event: PointerEvent) => {
     const was = this.fingers.get(event.pointerId);
     if (!was) return;
+    if (!event.buttons) return this.lost(event);
     const now = this.at(event);
     if (this.press && !this.press.moved && Math.hypot(now.x - this.press.x, now.y - this.press.y) < STILL) return;
     if (this.press && !this.press.moved) { this.press.moved = true; this.place.setPointerCapture(event.pointerId); this.place.dataset.held = ""; }
@@ -108,4 +109,6 @@ export class Camera {
     this.fingers.delete(event.pointerId);
     if (!this.fingers.size) delete this.place.dataset.held;
   };
+  /** It came up elsewhere, over another window: no press ends it. */
+  private readonly lost = (event: PointerEvent) => { this.up(event); this.press = null; };
 }
