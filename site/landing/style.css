@@ -108,7 +108,7 @@ h1, #end h2 { font-size: clamp(38px, 4.6vw, 60px); line-height: 1.04; letter-spa
 #label dl { display: grid; grid-template-columns: 112px 1fr; gap: 8px 16px; padding: 12px 20px 0; } #label .acts { padding: 16px 20px 20px; margin-top: auto; } #label .figure i { font-size: 13px; }
 .fresh { animation: fresh 0.9s var(--ease); } @keyframes fresh { from { background: color-mix(in oklab, var(--blue) 34%, var(--ground)); } }
 
-/* the path of one order: the sheet of web/src/map/map.module.css */
+/* the path of one order: the sheet that landing/map lays out */
 .room { flex: 1; height: 584px; overflow: auto hidden; scrollbar-width: none; }
 .system { position: relative; height: 584px; min-width: 100%; overflow: hidden; } .system canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } [data-hue] { position: absolute; color: var(--fill); } [data-hue=red] { color: var(--fill-bad); } [data-hue=lit] { color: var(--lit); }
 .band { position: absolute; background: var(--ground); box-shadow: 0 0 0 1px var(--rule); white-space: nowrap; }

@@ -1,7 +1,7 @@
-/** One order across the whole system: the map of the app, drawn by the app's own code, and its stops on the real clock. */
+/** One order across the whole system: the map of the shop, all of it in one drawing, and its stops on the real clock. */
 import { asOf, readName } from '../../../web/src/kit/names.ts'
-import { flowOf, pathOf, sheetOf, type Sheet, type Size } from '../../../web/src/map/flow.ts'
-import { Ribbons } from '../../../web/src/map/ribbons.ts'
+import { flowOf, pathOf, sheetOf, type Sheet, type Size } from '../map/flow.ts'
+import { Ribbons } from '../map/ribbons.ts'
 import { all, one, say, still, whenSeen } from '../lib/dom.ts'
 import { type Icon, icon } from '../lib/draw.ts'
 import { inked, read, readHttp } from '../lib/read.ts'
