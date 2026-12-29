@@ -61,20 +61,23 @@ button.figure { cursor: pointer; }
 .room > .figures[data-list] > .figure { flex-wrap: nowrap; align-items: center; min-height: 0; padding-block: 0; padding-right: var(--k-edge); }
 .room > .figures[data-list] .label { flex: 1 1 0; color: inherit; font-size: var(--k-text-body); font-weight: var(--k-weight-plain); line-height: var(--k-lead); }
 
-/* One line while they fit on it, all as wide. Then lines that are all full: five are three and two, seven four and three. */
+/* One line while they fit on it, all as wide. Then lines that are all full: five are three and two, seven four and three. No cell can grow there, so a long name goes on under itself. */
 @container figures (560px < width <= 760px) {
   .figures[data-figures="5"] { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .figures[data-figures="5"] > .figure { grid-column: span 2; }
   .figures[data-figures="5"] > .figure:nth-child(n + 4) { grid-column: span 3; }
+  .figures[data-figures="5"]:not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
 @container figures (560px < width <= 948px) {
   .figures[data-figures="6"] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figures[data-figures="6"]:not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
 @container figures (560px < width <= 1240px) {
   .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .figures[data-figures="7"] > .figure { grid-column: span 3; }
   .figures[data-figures="7"] > .figure:nth-child(n + 5) { grid-column: span 4; }
   .figures[data-figures="8"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .figures:is([data-figures="7"], [data-figures="8"]):not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
 @container figures (300px < width <= 560px) {
   /* One of them may take two lines: their names stay on one. */
