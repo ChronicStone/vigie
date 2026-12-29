@@ -16,4 +16,3 @@ export function whenSeen(element: Element, run: () => void, part = 0.4) {
 }
 /** What just changed, for someone who listens to the page. */
 export const say = (text: string) => { one('#said').textContent = text }
-export const SHIPPED = 'vigie:shipped'

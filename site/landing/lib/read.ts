@@ -12,7 +12,7 @@ export const amount = (text: string) => escape(text).replace(AMOUNT, '$1<span cl
 /** A route, a job, a statement, an address, or words with one of them inside. Any other word stays as it is. */
 export function read(text: string, of?: NameOf) {
   const name = said(text, of), pieces = readName(name, of)
-  if (pieces) return `<span ${isSentence(pieces, of) ? 'data-says' : 'data-name'}>${inked(pieces)}</span>`
+  if (pieces) return `<span ${isSentence(pieces) ? 'data-says' : 'data-name'}>${inked(pieces)}</span>`
   return LASTS.test(text) ? amount(text) : escape(text)
 }
 export const level = (text: string) => `<code><span data-ink="${levelInk(text)}">${text}</span></code>`

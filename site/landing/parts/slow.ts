@@ -1,123 +1,97 @@
-/** The dots of web/src/traces: an hour of traces, one square each. Box some, and what they share is counted against the others of the same moments. */
-import { one, say } from '../lib/dom.ts'
-import { icon, noise } from '../lib/draw.ts'
-import { read } from '../lib/read.ts'
+/** Every request of an hour as a square, and a line to draw through them. The shares are counted from the squares, wherever the line is. */
+import { one, still, whenSeen } from '../lib/dom.ts'
+import { noise } from '../lib/draw.ts'
+import { methodInk } from '../../../web/src/kit/names.ts'
 
-type Request = { minute: number; ms: number; fields: Record<string, string> }
-const ROUTES = [['GET /v1/products/:id', 0.36, 74], ['GET /v1/search', 0.22, 190], ['GET /v1/cart', 0.17, 96], ['GET /v1/orders/:id', 0.12, 88], ['POST /v1/orders/:id/checkout', 0.13, 360]] as const
-const SLOWEST = { 'GET /v1/products/:id': 'select from product', 'GET /v1/search': 'select from product_index', 'GET /v1/cart': 'select from cart_line', 'GET /v1/orders/:id': 'select from order', 'POST /v1/orders/:id/checkout': 'POST api.paynest.example' } as const
-const FROM = 13 * 60 + 43, LONG = 60, RELEASED = 7
+const SLOW = 43, OTHERS = 829, LIMIT = 304, LEAST = 40, MOST = 1400
+/** `at` and `ms` of each request, and whether it was a POST: 42 of the slow ones, 108 of the others. */
+const requests = () => [
+  ...Array.from({ length: SLOW }, (_, i) => ({ at: noise(i, 1), ms: LIMIT + 8 + 1700 * noise(i, 2) ** 1.7, post: i !== 7, slow: true })),
+  ...Array.from({ length: OTHERS }, (_, i) => ({ at: noise(i, 4), ms: i < 108 ? 70 + 226 * noise(i, 5) ** 0.8 : 9 + 285 * noise(i, 6) ** 2.2, post: i < 108, slow: false })),
+]
+const bar = (part: number, name: string) => `<div class="share ${name}"><span aria-hidden="true">${Array.from({ length: 40 }, (_, i) => `<i${i < Math.round(part * 40) ? ' class="on"' : ''}></i>`).join('')}</span><b>${Math.round(part * 100)}%</b></div>`
 
-/** Release 1ed5c2dc makes the cart ask for each price on its own. Everything else is an ordinary hour. */
-const REQUESTS: readonly Request[] = Array.from({ length: 1500 }, (_, i) => {
-  const minute = noise(i, 1) * LONG, pick = noise(i, 2)
-  let sum = 0
-  const [route, , usual] = ROUTES.find(([, part]) => (sum += part) > pick) ?? ROUTES[0]
-  const after = minute > RELEASED, many = after && route === 'GET /v1/cart' && noise(i, 3) < 0.86
-  const spread = Math.exp((noise(i, 4) + noise(i, 5) + noise(i, 6) - 1.5) * 1.7)
-  return {
-    minute,
-    ms: many ? 1700 * Math.exp((noise(i, 4) + noise(i, 5) - 1) * 0.75) : noise(i, 7) > 0.985 ? 900 * spread : usual * spread,
-    fields: { Slowest: many ? 'select from price' : SLOWEST[route], Route: route, Release: after && noise(i, 8) > 0.12 ? '1ed5c2dc' : '287f5d61', Service: 'shop-api', Customer: noise(i, 10) > 0.7 ? 'company' : 'person' },
-  }
-})
-type Range = { from: number; to: number; low: number; high: number }
-const LOW = 10, HIGH = 10_000
-const START: Range = { from: 1.5, to: 31, low: 900, high: 4200 }
-
-const clock = (minute: number) => `${Math.floor((FROM + minute) / 60)}:${String(Math.floor(FROM + minute) % 60).padStart(2, '0')}`
-const spoken = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`)
-const inRange = ({ minute, ms }: Request, { from, to, low, high }: Range) => minute >= from && minute <= to && ms >= low && ms <= high
-
-function shared(range: Range) {
-  const boxed = REQUESTS.filter((each) => inRange(each, range)), others = REQUESTS.filter(({ minute, ms }) => minute >= range.from && minute <= range.to && (ms < range.low || ms > range.high))
-  const part = (group: readonly Request[], field: string, value: string) => (group.length ? group.filter((each) => each.fields[field] === value).length / group.length : 0)
-  const best = Object.keys(REQUESTS[0]!.fields).map((field) => {
-    const values = [...new Set(boxed.map((each) => each.fields[field]!))].map((value) => ({ field, value, here: part(boxed, field, value), there: part(others, field, value) }))
-    return values.toSorted((a, b) => b.here - b.there - (a.here - a.there))[0]
-  }).filter((each) => each !== undefined).toSorted((a, b) => b.here - b.there - (a.here - a.there))
-  return { boxed, rows: best.filter(({ here, there }) => here - there > 0.12).slice(0, 4) }
-}
-const percent = (part: number) => `${Math.round(part * 100)}%`
-const result = (range: Range) => {
-  const { boxed, rows } = shared(range), middle = boxed.map(({ ms }) => ms).toSorted((a, b) => a - b)[Math.floor(boxed.length / 2)]
-  if (!boxed.length) return '<p class="none">No trace in the box</p>'
-  return `<p class="figure"><b>${read(spoken(middle!))}</b><span>p50 of ${boxed.length} traces</span><i>${clock(range.from)} to ${clock(range.to)}</i></p>
-<div class="heads"><span>Set apart by</span><span>In the box</span><span>Others</span></div>
-${rows.length ? `<ol class="shared">${rows.map(({ field, value, here, there }) => `<li><span>${field}</span><b>${read(value, field === 'Release' ? 'release' : undefined)}</b><em>${percent(here)}</em><em>${percent(there)}</em><i style="--here:${percent(here)};--there:${percent(there)}"></i></li>`).join('')}</ol>` : '<p class="none">Nothing sets them apart</p>'}`
-}
-
-export const slow = () => `
-<div class="blk c8" id="slow"><header>${icon('traces')}<b>Traces</b><small>1 h</small></header>
-  <div class="field"><canvas aria-hidden="true"></canvas>
-    <div class="axis" aria-hidden="true">${['10 s', '1 s', '100 ms', '10 ms'].map((each, i) => `<span style="top:${(i / 3) * 100}%">${each}</span>`).join('')}</div>
-    <div class="times" aria-hidden="true">${[10, 20, 30, 40, 50].map((minute) => `<span style="left:${(minute / LONG) * 100}%">${clock(minute)}</span>`).join('')}</div>
-    <button class="box" type="button" aria-label="The box. Arrow keys move it, Shift and arrow keys size it."></button>
-  </div></div>
-<div class="blk c4" id="shared"><header>${icon('find')}<b>In the box</b></header><div class="found-in">${result(START)}</div></div>`
+export const slow = () => `<section id="slow"><div class="wrap"><div class="text"><h2>What do the slow ones share?</h2>
+<p class="lead">Draw a line through your requests. Vigie sets the ones above it against all the others and names the field that tells them apart.</p>
+<div class="answer" aria-live="polite"><p><code><span data-ink="log-field">method</span> <b data-ink="${methodInk('POST')}">POST</b></code></p>${bar(0.98, 'these')}${bar(0.13, 'rest')}<p class="counts"><span class="many">43 slow requests</span><span class="few">829 others</span></p></div></div></div>
+<div class="field"><canvas aria-hidden="true"></canvas><div class="cut"><button type="button" role="slider" aria-label="Slow from" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></section>`
 
 export function startSlow() {
-  const field = one('#slow .field'), canvas = one<HTMLCanvasElement>('canvas', field), box = one<HTMLButtonElement>('.box', field), out = one('#shared .found-in')
-  const PAD = { top: 18, bottom: 34 }
-  let range = START, width = 0, height = 0
-  const x = (minute: number) => (minute / LONG) * width, y = (ms: number) => PAD.top + (1 - Math.log(ms / LOW) / Math.log(HIGH / LOW)) * (height - PAD.top - PAD.bottom)
-  const minuteAt = (at: number) => Math.min(LONG, Math.max(0, (at / width) * LONG))
-  const msAt = (at: number) => LOW * (HIGH / LOW) ** (1 - Math.min(1, Math.max(0, (at - PAD.top) / (height - PAD.top - PAD.bottom))))
+  const section = one('#slow'), field = one('.field', section), canvas = one<HTMLCanvasElement>('canvas', field), pen = canvas.getContext('2d')!, cut = one('.cut', field), handle = one<HTMLButtonElement>('button', cut), label = one('b', handle)
+  const list = requests(), shares = [one('.these', section), one('.rest', section)] as const
+  let width = 0, height = 0, limit = LIMIT, start = 0, shown = 0, frame = 0
+  // Slow ones have the room they need, the many fast ones share the foot.
+  const middle = 0.62, yOf = (ms: number) => height * (ms > LIMIT ? middle - 0.5 * (Math.log(ms / LIMIT) / Math.log(2050 / LIMIT)) : middle + 0.37 * (Math.log(LIMIT / ms) / Math.log(LIMIT / 9)))
+  const msOf = (y: number) => { const part = y / height; return part < middle ? LIMIT * (2050 / LIMIT) ** ((middle - part) / 0.5) : LIMIT * (LIMIT / 9) ** -((part - middle) / 0.37) }
+
+  // Read from the page once: a canvas does not know light-dark().
+  const blue = getComputedStyle(one('.these .on', section)).backgroundColor, faint = getComputedStyle(canvas).color, lit = getComputedStyle(handle).color
 
   function draw() {
-    const pen = canvas.getContext('2d')!, density = Math.min(devicePixelRatio || 1, 2), style = getComputedStyle(canvas)
-    width = field.clientWidth
-    height = field.clientHeight
+    frame = 0
+    const density = Math.min(devicePixelRatio || 1, 2), size = width < 700 ? 5 : 6
     if (canvas.width !== width * density || canvas.height !== height * density) Object.assign(canvas, { width: width * density, height: height * density })
     pen.setTransform(density, 0, 0, density, 0, 0)
     pen.clearRect(0, 0, width, height)
-    pen.fillStyle = style.getPropertyValue('--rule')
-    for (const ms of [10, 100, 1000, 10_000]) pen.fillRect(0, Math.round(y(ms)), width, 1)
-    const side = width < 500 ? 3 : 4
-    for (const each of REQUESTS) {
-      pen.fillStyle = style.getPropertyValue(inRange(each, range) ? '--dot-in' : '--dot')
-      pen.fillRect(Math.round(x(each.minute)), Math.round(y(Math.min(HIGH, Math.max(LOW, each.ms)))) - 2, side, side)
-    }
-    Object.assign(box.style, { left: `${x(range.from)}px`, width: `${x(range.to) - x(range.from)}px`, top: `${y(range.high)}px`, height: `${y(range.low) - y(range.high)}px` })
+    list.forEach((it, i) => {
+      if (i / list.length > shown) return
+      const y = yOf(it.ms), over = it.ms >= limit, from = y < height * 0.6 ? start : 0
+      const x = Math.round((from + it.at * (width - from - 12)) / 8) * 8
+      pen.fillStyle = over ? (it.post ? blue : lit) : faint
+      pen.fillRect(x, Math.round(y / 8) * 8, size, size)
+    })
   }
-  function choose(next: Range, done = true) {
-    range = next
-    draw()
-    out.innerHTML = result(range)
-    if (done) say(one('.figure', out)?.textContent ?? '')
+  const redraw = () => { frame ||= requestAnimationFrame(draw) }
+  function set(ms: number) {
+    limit = Math.round(Math.min(MOST, Math.max(LEAST, ms)))
+    const over = list.filter((it) => it.ms >= limit), rest = list.filter((it) => it.ms < limit)
+    ;[over, rest].forEach((group, i) => {
+      const part = group.filter(({ post }) => post).length / (group.length || 1)
+      one('b', shares[i]!).textContent = `${Math.round(part * 100)}%`
+      shares[i]!.querySelectorAll('i').forEach((square, k) => square.classList.toggle('on', k < Math.round(part * 40)))
+    })
+    one('.many', section).textContent = `${over.length} slow requests`
+    one('.few', section).textContent = `${rest.length} others`
+    label.firstChild!.textContent = String(limit)
+    handle.ariaValueNow = String(limit)
+    handle.ariaValueText = `${limit} ms`
+    const y = yOf(limit)
+    cut.style.translate = `0 ${y}px`
+    cut.style.left = `${y < height * 0.6 ? Math.max(0, start - 24) : 0}px`
+    redraw()
   }
-
-  let held: { x: number; y: number } | null = null
-  const at = (event: PointerEvent) => {
-    const rect = field.getBoundingClientRect()
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  const layout = () => {
+    width = field.offsetWidth
+    height = field.offsetHeight
+    const words = one('.text', section).getBoundingClientRect(), at = field.getBoundingClientRect()
+    start = words.bottom > at.top + 40 ? words.right - at.left + 48 : 0
+    set(limit)
   }
-  const between = (a: { x: number; y: number }, b: { x: number; y: number }): Range => ({ from: minuteAt(Math.min(a.x, b.x)), to: minuteAt(Math.max(a.x, b.x)), high: msAt(Math.min(a.y, b.y)), low: msAt(Math.max(a.y, b.y)) })
-  field.addEventListener('pointerdown', (event) => {
-    held = at(event)
-    if (event.pointerType === 'mouse') event.preventDefault()
+  let held = false
+  const move = (event: PointerEvent) => held && set(msOf(event.clientY - field.getBoundingClientRect().top))
+  handle.addEventListener('pointerdown', (event) => {
+    held = true
+    handle.setPointerCapture(event.pointerId)
   })
-  field.addEventListener('pointermove', (event) => {
-    if (!held) return
-    const now = at(event)
-    if (Math.abs(now.x - held.x) < 6 && Math.abs(now.y - held.y) < 6) return
-    if (!field.hasPointerCapture(event.pointerId)) field.setPointerCapture(event.pointerId)
-    choose(between(held, now), false)
-  })
-  const drop = () => {
-    if (held) say(one('.figure', out)?.textContent ?? '')
-    held = null
-  }
-  field.addEventListener('pointerup', drop)
-  field.addEventListener('pointercancel', drop)
-  box.addEventListener('keydown', (event) => {
-    const [across, up] = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, [number, number]>)[event.key] ?? [0, 0]
-    if (!across && !up) return
+  handle.addEventListener('pointermove', move)
+  for (const name of ['pointerup', 'pointercancel'] as const) handle.addEventListener(name, () => (held = false))
+  handle.addEventListener('keydown', (event) => {
+    const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key]
+    if (!way) return
     event.preventDefault()
-    const by = 1.12 ** up, { from, to, low, high } = range
-    const next = event.shiftKey ? { from, to: Math.min(LONG, Math.max(from + 1, to + across)), low, high: Math.min(HIGH, Math.max(low * 1.2, high * by)) } : { from: from + across, to: to + across, low: low * by, high: high * by }
-    if (next.from >= 0 && next.to <= LONG && next.low >= LOW && next.high <= HIGH) choose(next)
+    set(limit * (event.shiftKey ? 1.25 : 1.05) ** way)
   })
-  new ResizeObserver(draw).observe(field)
-  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  new ResizeObserver(layout).observe(field)
+  if (still.matches) shown = 1
+  whenSeen(field, () => {
+    const from = performance.now()
+    const step = (now: number) => {
+      const part = still.matches ? 1 : Math.min(1, (now - from) / 1500), eased = 1 - (1 - part) ** 3
+      shown = Math.min(1, part * 1.6)
+      if (!held) set(MOST * (LIMIT / MOST) ** eased)
+      if (part < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }, 0.35)
+  layout()
 }
