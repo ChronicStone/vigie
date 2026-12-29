@@ -15,6 +15,7 @@
 - **What waits has the room of what comes.** A page no longer jumps while its answers arrive.
 - **What did not load says so once, with why and Try again.** The rest of the page stays.
 - **A phone has every page.** Lists are cards of two lines, and what opens beside comes from the bottom.
+- **A layout written in code can place more.** `automations`, `releases`, `web` and `statusPage` in the menu, `same` on a run and `errors` on an issue.
 - **A search reads a value that ends with a backslash.** `path:"C:\files\" status:500` was one filter, and is two.
 
 ## 2.2.1
