@@ -14,3 +14,11 @@
 .compared[data-red] > b { color: var(--k-bad-ink); }
 /* Too little to compare, and there is no bar. */
 @container (max-width: 23px) { .compared > i::before { display: none; } }
+
+/* ---- A figure after its name, in the words of a head ---- */
+.stated b { margin-left: 4px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* A head cuts what is outside of it: the ring stands inside, on a little room that moves nothing. */
+.stated:is(button) { margin: 0 -4px; padding: 0 4px; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; cursor: pointer; }
+.stated:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .stated:is(button):hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
+@media (pointer: coarse) { .stated:is(button) { position: relative; } .stated:is(button)::after { content: ""; position: absolute; inset: -12px 0; } }

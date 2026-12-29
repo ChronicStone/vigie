@@ -8,11 +8,5 @@
 .spread > span + span { margin-left: 16px; }
 .spread i { margin-left: 8px; font-style: normal; }
 @media (max-width: 600px) { .spread i { display: none; } }
-/* The line cuts what is outside of it: the ring stands inside, on a little room that moves nothing. */
-.spread button { margin: 0 -4px; padding: 0 4px; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; cursor: pointer; }
-.spread button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { .spread button:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
-@media (pointer: coarse) { .spread button { position: relative; } .spread button::after { content: ""; position: absolute; inset: -12px 0; } }
-.spread b { margin-left: 4px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 
 .none { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px var(--k-edge); color: var(--k-text-2); }

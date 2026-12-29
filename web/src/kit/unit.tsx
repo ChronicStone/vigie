@@ -23,6 +23,12 @@ export function Amount({ bad, children }: { /** It is wrong now: all of it is in
 /** "83%" in a column of them: the figure is read, its sign is the same on each row. `main`: the column that is read. */
 export const Percent = ({ main, children }: { main?: boolean; children: string }) => <span className={main ? css.main : undefined}>{children.slice(0, -1)}<span className={css.unit}>%</span></span>;
 
+/** A figure after its name, in the words of a head: "Median 42 ms". It is pressed. Without its figure it waits. */
+export function Stated({ name, onPress, children }: { name: string; onPress: () => void; children: string | undefined }) {
+  if (children === undefined) return <span className={css.stated}>{name} <b><Hole w={40} /></b></span>;
+  return <button type="button" className={css.stated} onClick={onPress}>{name} <b><Amount>{children}</Amount></b></button>;
+}
+
 /** The same in a node that changes with the cursor, sixty times a second: React is not asked. */
 export function writeAmount(node: HTMLElement, text: string) {
   if (node.textContent === text) return;

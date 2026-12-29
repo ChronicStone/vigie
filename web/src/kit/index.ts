@@ -80,7 +80,7 @@ export { Tabs } from "./tabs.tsx";
 export type { GroupHead } from "./group.tsx";
 export { columnsOf, RowEnd, Table, type Columns, type TableHandle } from "./table.tsx";
 export { Avatar, State, Tag } from "./tag.tsx";
-export { Amount, Compared, Percent, withUnit } from "./unit.tsx";
+export { Amount, Compared, Percent, Stated, withUnit } from "./unit.tsx";
 export { Week } from "./week.tsx";
 export { Titled } from "./titled.tsx";
 export { Trail, type TrailPart } from "./trail.tsx";

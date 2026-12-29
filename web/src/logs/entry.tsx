@@ -1,5 +1,5 @@
 import type { LogListRow } from "@server/api/logs.ts";
-import { useDeferredValue, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { lineAboutFn, lineCodeFn, logEventFn } from "@web/fns/explore.ts";
 import { eventStoryFn } from "@web/fns/events.ts";
 import { useFn } from "@web/lib/api.ts";
@@ -8,7 +8,6 @@ import { handed } from "@web/lib/handed.ts";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { Answer, BrokeAt, Button, ButtonLink, copyText, Field, type FieldDeeds, FieldRows, FieldRowsToCome, Happened, Hole, IconButton, Level, Menu, MenuItem, MenuLine, Over, Pairs, Said, Section, TimeSplit, usePlan } from "../kit/index.ts";
-import { Views } from "../definitions/view.tsx";
 import { useScreen } from "../kit/slot.tsx";
 import { usePageOf } from "../shell/recorded-fields.tsx";
 import { countOf, foldedFirst, found, groupsOf, thrownOf } from "./fields.ts";
@@ -17,7 +16,7 @@ import css from "./logs.module.css";
 import { factsOf, ownPartsOf, partsOf, unusualFirst } from "./told.ts";
 
 type Event = Awaited<ReturnType<typeof logEventFn>>;
-type Deeds = Pick<FieldDeeds, "onOnly" | "onWithout" | "isOn"> & { onAround: (event: { service: string; t: number }) => void; onAlert: (row: LogListRow) => void };
+type Deeds = Pick<FieldDeeds, "onOnly" | "onWithout" | "isOn"> & { onAround: (event: { service: string; t: number }) => void; onAlert: (row: LogListRow) => void; /** What the project draws of its own events. */ draw: (views: Event["view"]["sections"][number]["children"]) => ReactNode };
 
 /** What a line of its kind had, kept for the wait of the next one. */
 type Plan = { main: "issue" | "trace" | null; facts: string[]; cause: string[]; broke: boolean; code: boolean; time: boolean; /** The titles of what the project draws. */ drawn: string[]; groups: { name: string; of: string[] }[] };
@@ -90,7 +89,7 @@ const PAGES = new Map<string, (value: string, event: Event) => Subject | undefin
 
 /** Everything of it comes at once: one part that came after another would push the rest down under the pointer. */
 type Known = { event: Event; facts: ReturnType<typeof factsOf>; time: { steps: number; parts: ReturnType<typeof partsOf> } | null | undefined; source: Awaited<ReturnType<typeof lineCodeFn>> | undefined; groups: ReturnType<typeof groupsOf> };
-function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogListRow; plan: Plan } & Deeds & Partial<Known>) {
+function Inside({ row, plan, draw, onOnly, onWithout, isOn, ...known }: { row: LogListRow; plan: Plan } & Deeds & Partial<Known>) {
   const { event, facts, time, source, groups } = known;
   const go = useGo();
   const thingOf = usePageOf();
@@ -121,7 +120,7 @@ function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogList
       </>}>
         {!shown ? <FieldRowsToCome groups={plan.groups} /> : shown.length ? <FieldRows groups={shown} folded={shut} onFold={fold} onOnly={onOnly} onWithout={onWithout} isOn={isOn} onCopy={copyText} pageOf={(name, value) => { const page = pageOf(name, value); return page && (() => { const { to, search } = toOf(page); go(to, search); }); }} /> : <p className={css.none}>No field has it <Button kind="quiet" onClick={() => setSought("")}>Clear</Button></p>}
       </Section>,
-      drawn: drawn.length > 0 && drawn.map(({ title, children }) => <Section key={title} title={title}>{children ? <Views views={children} /> : <Pairs waiting={[title]} />}</Section>),
+      drawn: drawn.length > 0 && drawn.map(({ title, children }) => <Section key={title} title={title}>{children ? draw(children) : <Pairs waiting={[title]} />}</Section>),
     },
   });
   return main;

@@ -14,6 +14,7 @@ import { asText, besideKind, exactly, hasTerm, kindIn, narrowed as keptTo, plain
 import { count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { plain } from "../../../server/lib/search-words.ts";
+import { Views } from "../definitions/view.tsx";
 import { ColumnsButton } from "../logs/columns.tsx";
 import { Groups } from "../logs/groups.tsx";
 import { kindName, labelOf, noneOf, withLimit } from "../logs/words.ts";
@@ -221,7 +222,7 @@ function LogsPage() {
               : <Table key="lines" ref={list} label="Lines" dense of={{ ...lines, data }} columns={columns} rows={found} before={before} rowId={idOf} isBad={markOf} fresh={fresh} dayOf={dated ? undefined : dayOf} selected={event ?? null} onSelect={(id) => set({ event: id })} onEnd={more} onAway={setReading} empty={empty} />}
           </Block>
         </Narrowed>
-      <EntryDrawer row={drawn} isOfKind={kind !== undefined} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} onAlert={alertOn} {...deeds} />
+      <EntryDrawer row={drawn} isOfKind={kind !== undefined} onClose={() => { set({ event: undefined }); list.current?.focus(); }} onStep={(by) => list.current?.step(by)} onAlert={alertOn} draw={(views) => <Views views={views} />} {...deeds} />
     </>
   );
 }
