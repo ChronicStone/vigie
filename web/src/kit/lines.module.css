@@ -34,6 +34,7 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .two > span + span { color: var(--k-muted); font-size: var(--k-text-small); }
 .two > span + span > [role="meter"]:only-child { flex: 1; }
 .two[data-bad] > span + span { color: var(--k-bad-ink); }
+.said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .two b { flex: none; color: var(--k-lit); font-weight: inherit; }
 
 .headed { position: sticky; top: 0; z-index: 1; margin: 0; }

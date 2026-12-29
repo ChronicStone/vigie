@@ -34,9 +34,11 @@ export function Lines({ label, headed, across, snug, drawn, waiting = false, chi
 /** One thing said in several lines, in a list: its link, marked `data-press`, lies under all of it. What is pressed in it besides stands over that link. `waiting`: nothing to press yet. */
 export const Case = ({ waiting, children }: { waiting?: boolean; children: ReactNode }) => <li className={css.case} data-wait={waiting ? "" : undefined} aria-hidden={waiting || undefined}>{children}</li>;
 
+/** Words among other pieces of a line give way at their end. */
+const cut = (shown: ReactNode) => (typeof shown === "string" ? <span className={css.said} title={shown}>{shown}</span> : shown);
 /** What a narrow list says of one thing, in a cell or in a `Case`: its name and a figure, over a drawing and a few words, on either side. `bad`: the words are in the red. */
 export const TwoLines = ({ name, figure, under, aside, bad }: { name: ReactNode; figure?: ReactNode; under: ReactNode; aside?: ReactNode; bad?: boolean }) => (
-  <span className={css.two} data-bad={bad || undefined}><span>{name}{figure && <b>{figure}</b>}</span><span>{under}{aside}</span></span>
+  <span className={css.two} data-bad={bad || undefined}><span>{cut(name)}{figure && <b>{figure}</b>}</span><span>{cut(under)}{aside}</span></span>
 );
 
 /** One thing of a narrow list over a drawing as wide as the list, `<Bars>`: its name, what is said of it, how many, and the figure they are compared by. */
