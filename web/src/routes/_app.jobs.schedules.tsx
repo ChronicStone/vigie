@@ -26,7 +26,8 @@ function SchedulesPage() {
   const [open, setOpen] = useState(at !== undefined);
   const asked = useFn(scheduleBoardFn, { env, to, day });
   const show = (id: string | undefined) => { set({ at: id }); setOpen(id !== undefined); };
-  const page = (schedules?: Schedule[]) => {
+  const add = <Button onClick={() => show("new")}>New heartbeat</Button>;
+  const page = (schedules?: Schedule[], /** Under what says there is none, which has the button. */ still = false) => {
     const rows = schedules && inGroups(schedules.filter(({ name }) => name.toLowerCase().includes(text.trim().toLowerCase())));
     const one = rows?.find(({ id }) => id === at) ?? rows?.[0];
     const isNew = at === "new";
@@ -42,7 +43,7 @@ function SchedulesPage() {
           onSelect={show}
           empty={text ? <Unmatched text={text} onClear={() => setText("")} /> : undefined}
         >
-          <Bar end={<>{!narrow && <Segmented label="Over" value={over ?? "day"} onChange={(next) => step({ over: next === "weeks" ? "weeks" : undefined })} options={[{ value: "day", label: "Today" }, { value: "weeks", label: "2 weeks" }]} />}<Button onClick={() => show("new")}>New heartbeat</Button></>}>
+          <Bar end={<>{!narrow && <Segmented label="Over" value={over ?? "day"} onChange={(next) => step({ over: next === "weeks" ? "weeks" : undefined })} options={[{ value: "day", label: "Today" }, { value: "weeks", label: "2 weeks" }]} />}{!still && add}</>}>
             <Field label="Find a schedule" hideLabel icon="search" type="search" placeholder="Find a schedule" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
           </Bar>
         </Schedules>
@@ -51,7 +52,7 @@ function SchedulesPage() {
   };
   return (
     <Answer of={asked} waiting={page()}>
-      {({ schedules }) => (schedules.length || open ? page(schedules) : <Empty kind="clock" behind={page()}>Nothing starts on a clock yet</Empty>)}
+      {({ schedules }) => (schedules.length || open ? page(schedules) : <Empty kind="clock" behind={page(undefined, true)} action={add}>Nothing starts on a clock yet</Empty>)}
     </Answer>
   );
 }
