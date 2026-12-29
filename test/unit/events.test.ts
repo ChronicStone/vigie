@@ -33,7 +33,7 @@ describe("what arrives", () => {
     expect(isMarked(HERE, { "vigie.sentBy": "browser" })).toBe(false);
     expect(isMarked(HERE, {})).toBe(false);
     // The guide sends people to look for these very words.
-    expect(await Bun.file("site/content/docs/02.guides/02.logs.md").text()).toContain(`**${FROM_BROWSER}**`);
+    expect(await Bun.file("site/content/docs/02.guides/06.logs.md").text()).toContain(`**${FROM_BROWSER}**`);
   });
   test("what a page says of the app keeps its words beside the rest, and is no request, job or event of the app", () => {
     const said = (name: string, fields: Record<string, unknown>) => normalizeLogs(otlp([{ ...sent[0]!, name, fields }]), { ...HERE, page: true })[0];
