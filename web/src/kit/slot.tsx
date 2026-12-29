@@ -1,8 +1,9 @@
 import { createContext, Fragment, lazy, Suspense, use, type ComponentProps, type ReactNode } from "react";
 import type { BlockOf, ScreenName } from "../../../sdk/screens.ts";
 import { layoutsOf, subjectOf, useFilled, useLayouts, type On } from "@web/lib/definitions.ts";
-import { linksIn } from "../definitions/named.tsx";
+import { linkedIn, linksIn } from "../definitions/named.tsx";
 import { orderOf, piecesOf, placedIn, type Piece } from "../definitions/order.ts";
+import { Hole, usePlan } from "./arrive.tsx";
 import { Sheet } from "./sheet.tsx";
 import { Split } from "./split.tsx";
 
@@ -46,7 +47,10 @@ export function useScreen<S extends ScreenName>(on: OnA<S>, { blocks: its, rail:
   const beside: ReactNode[] = [];
   // Something that follows a block of the rail is about it, so it stays beside. Everything else is part of the page.
   let inRail = false;
-  const added = linksIn(pieces.filter(isLinks), filled.data);
+  const alone = pieces.filter(isLinks);
+  // They come after the page: until then their line keeps its place, with those of the last time, or else all that are written.
+  const awaited = usePlan(`links of ${of.screen} ${of.name ?? ""}`, alone.length && filled.data ? linkedIn(alone, filled.data).map(({ label }) => label) : undefined, alone.flatMap((piece) => (piece.is === "card" ? piece.items.flatMap(({ block }) => ("link" in block ? block.link : [])) : [])));
+  const added = filled.data ? linksIn(alone, filled.data) : filled.isPending && awaited.length ? awaited.map((label) => <Hole key={label} w={label.length * 7 + 24} as="control" />) : null;
   pieces.forEach((piece, i) => {
     if (isLinks(piece)) return;
     if (piece.is === "built") inRail = Object.hasOwn(rail, piece.name);
