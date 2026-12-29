@@ -3,7 +3,8 @@
   "access/connect.module.css": 1,
   "alerts/alerts.module.css": 1,
   "boards/builder.module.css": 2,
-  "status/status.module.css": 3
+  "status/status.module.css": 3,
+  "triggers/triggers.module.css": 1
  },
  "hover": {
   "access/connect.module.css": 1,
@@ -21,7 +22,7 @@
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 1,
-  "triggers/triggers.module.css": 2
+  "triggers/triggers.module.css": 1
  },
  "heads": {
   "access/connect.module.css": 1,
@@ -37,8 +38,7 @@
   "settings/form.module.css": 1,
   "shell/base.css": 1,
   "shell/finder.module.css": 1,
-  "shell/side.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "shell/side.module.css": 1
  },
  "scroll": {
   "boards/builder.module.css": 4,
@@ -52,7 +52,7 @@
   "settings/comment.module.css": 1,
   "settings/form.module.css": 3,
   "settings/settings.module.css": 1,
-  "triggers/triggers.module.css": 2
+  "triggers/triggers.module.css": 1
  },
  "underline": {
   "ask/panel.module.css": 1,
@@ -60,7 +60,7 @@
   "settings/comment.module.css": 1,
   "settings/form.module.css": 2,
   "settings/settings.module.css": 2,
-  "triggers/triggers.module.css": 2
+  "triggers/triggers.module.css": 1
  },
  "title": {
   "access/ashore.module.css": 1,
@@ -120,7 +120,6 @@
  "shape": {},
  "style": {
   "definitions/frame.tsx": 1,
-  "routes/_app.alerts.triggers.connect.tsx": 1,
   "shell/mark.tsx": 1
  },
  "raw": {
@@ -128,7 +127,6 @@
   "boards/chosen.tsx": 1,
   "boards/did.tsx": 1,
   "boards/elsewhere.tsx": 1,
-  "routes/_app.alerts.triggers.connect.tsx": 1,
   "settings/audit-dialog.tsx": 1,
   "settings/marks.tsx": 1,
   "settings/project-people.tsx": 1,

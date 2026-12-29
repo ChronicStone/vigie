@@ -20,7 +20,7 @@ import { agentIn, agentsOf, type AgentKind, isAgent, type Limits, type Only, typ
 import { t3Text } from "../triggers/paste.ts";
 import { type Happened, isAbout, isOfAnyPage } from "../triggers/react.ts";
 import { busyWith, endSession, heldBy, LOCAL, newKey, openSession, type Result, resultOf, type Session, session, SILENT, standsAt } from "../triggers/sessions.ts";
-import { promptFor, startDue } from "../triggers/start.ts";
+import { eventOf, promptFor, startDue, testEvent } from "../triggers/start.ts";
 import { subjectOf } from "./alerts.ts";
 import { channelsPage, tellWith } from "./channels-page.ts";
 import { type Actor, HttpError } from "./http.ts";
@@ -280,13 +280,13 @@ export function agentPage(id: string, actor: Actor, now = Date.now()) {
   const kept = openChannel(target);
   const address = kept ?? "";
   const test = readable().query<Session, [string]>("SELECT * FROM agent_session WHERE channel_id = ? AND about_kind = 'test' ORDER BY created_at DESC LIMIT 1").get(id);
-  return { id, name, kind, /** Only its host: the rest of it is a secret. */ host: address ? new URL(address).host : null, /** Sealed with another secret of this server. */ unreadable: { address: kept === null, secret: isLost(secret) }, heard: heard_at, prompt: prompt ?? promptFor(kind), mcp: `${config.publicUrl}/mcp`, project: here(), environment: config.alertEnvironment, test: test && { at: test.created_at, sent: test.sent_at, heard: test.heard_at, refused: test.refused, silent: Boolean(test.sent_at && !test.heard_at && now - test.sent_at > SILENT) } };
+  return { id, name, kind, /** Only its host: the rest of it is a secret. */ host: address ? new URL(address).host : null, /** Sealed with another secret of this server. */ unreadable: { address: kept === null, secret: isLost(secret) }, heard: heard_at, prompt: prompt ?? promptFor(kind), mcp: `${config.publicUrl}/mcp`, project: here(), environment: config.alertEnvironment, /** What its last test sent. */ event: test && eventOf(test), test: test && { at: test.created_at, sent: test.sent_at, heard: test.heard_at, refused: test.refused, silent: Boolean(test.sent_at && !test.heard_at && now - test.sent_at > SILENT) } };
 }
 
 const isLost = (kept: string | null) => kept !== null && openChannel(kept) === null;
 
 /** What each program is given before it has an address. */
-export const connectTexts = () => ({ t3: t3Text(here()), claude: promptFor("claude"), agent: promptFor("agent"), mcp: `${config.publicUrl}/mcp`, /** Another machine cannot reach it. */ isLocal: /^https?:\/\/(localhost|127\.|\[::1\])/.test(config.publicUrl) });
+export const connectTexts = () => ({ t3: t3Text(here()), claude: promptFor("claude"), agent: promptFor("agent"), event: testEvent(here()), mcp: `${config.publicUrl}/mcp`, /** Another machine cannot reach it. */ isLocal: /^https?:\/\/(localhost|127\.|\[::1\])/.test(config.publicUrl) });
 
 /** Those that Vigie starts, for the page that says who the agents are. */
 export function startedAgents(actor: Actor, now = Date.now()) {
