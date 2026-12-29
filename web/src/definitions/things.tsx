@@ -36,8 +36,8 @@ const BARE = new Set<Fact["kind"]>(["number", "flag"]);
 /** Who it is for, then the other words, what is paid, what is counted, and yes or no: each in the order the project says them. An hour is on its page: the list says when it was last there. */
 const rankOf = ({ label, kind }: Fact) => (isWho(label) ? 0 : kind === "flag" ? 4 : kind === "money" ? 2 : NUMBERS.has(kind) ? 3 : 1);
 
-/** What the wait keeps of a list: its name, its columns with the kind of each, by its values when the project does not say, and whether something is said under it. */
-type Plan = { title: string; facts: Fact[]; foot: boolean };
+/** What the wait keeps of a list: its name, its columns with the kind of each, by its values when the project does not say, whether something is said under it, and how many pages it has. */
+type Plan = { title: string; facts: Fact[]; foot: boolean; /** It has more than one page. */ paged?: boolean };
 
 const saysOf = (fact: ShownFact) => (fact.hidden ? "Hidden" : written(fact.value, fact));
 const isWrong = ({ failed, held }: Row) => held || failed > 0;
@@ -52,7 +52,7 @@ function OnPhone({ of, called, order }: { of: Row; called: ReactNode; order: rea
   return <TwoLines name={called} figure={amountOf(of)} under={isWrong(of) ? <span className={css.under}><State tone="bad">{wrongOf(of)}</State>{line}</span> : line} aside={say.ago(of.last).replace(" ago", "")} />;
 }
 
-/** What the code says to know of one at a glance, then what Vigie knows: where it stopped, and when it was last spoken of. `sorts`: all of them are here. */
+/** What the code says to know of one at a glance, then what Vigie knows: where it stopped, and when it was last spoken of. `sorts`: all of them are here. Of one page among several the order would be of that page alone. */
 export function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, narrow: boolean, slim: boolean): Columns<Row> {
   const enableSorting = sorts;
   const shown = facts
@@ -67,7 +67,7 @@ export function columnsFor(one: string, facts: readonly Fact[], sorts: boolean, 
   const roomOf = ({ kind }: Fact) => (slim && (kind === "money" ? SLIM.money : !kind || !ROOM[kind] ? SLIM.word : undefined)) || (kind && ROOM[kind]) || WORD;
   const isWord = ({ label, kind }: Fact) => rankOf({ label, kind }) < 2;
   const name = row.accessor("name", { header: one, enableSorting, cell: ({ row: { original } }) => calledOf(original), meta: { width: shown.some(isWord) ? (slim ? SLIM.name : WORD) : "minmax(140px, 1fr)", waits: "name" } });
-  const last = row.accessor("last", { header: "Last", cell: (cell) => <span className={css.quiet}>{say.ago(cell.getValue()).replace(" ago", "")}</span>, meta: { width: "100px", align: "end" } });
+  const last = row.accessor("last", { header: "Last", enableSorting, cell: (cell) => <span className={css.quiet}>{say.ago(cell.getValue()).replace(" ago", "")}</span>, meta: { width: "100px", align: "end" } });
   return [
     name,
     ...shown.map(({ label, kind, i }, nth) => row.accessor(({ facts: said }) => said?.[i]?.value ?? "", { id: `fact ${label}`, header: label, enableSorting, cell: ({ row: { original: { facts: said, waiting }, index } }) => {
@@ -117,11 +117,12 @@ export function ThingList({ entity, q = "", page = 1, failed = false, onPage, on
   const facts = known?.load && !isSilent ? known.facts : undefined;
   const answer = (wanted ? found : listed).data;
   const total = answer?.of ?? 0;
-  const plan = usePlan<Plan>(`list of ${entity}`, named?.length && (!known?.load || named.some(({ facts, waiting }) => facts || !waiting)) ? { title, facts: (facts ?? []).map(({ label, kind }, i) => ({ label, kind: kind ?? kindBy(named.flatMap(({ facts }) => facts?.[i]?.value ?? [])) })), foot: total > 0 } : undefined, { title, facts: [], foot: false });
+  const isPaged = answer && answer.rows.length < total;
+  const plan = usePlan<Plan>(`list of ${entity}`, named?.length && (!known?.load || named.some(({ facts, waiting }) => facts || !waiting)) ? { title, facts: (facts ?? []).map(({ label, kind }, i) => ({ label, kind: kind ?? kindBy(named.flatMap(({ facts }) => facts?.[i]?.value ?? [])) })), foot: total > 0, paged: isPaged } : undefined, { title, facts: [], foot: false });
   const called = known?.title ?? plan.title;
   // Until the project has said its columns they are those of the last time, and so are the kinds it leaves out.
   const shape = JSON.stringify(isTold ? (facts ?? []).map((fact) => ({ ...fact, kind: fact.kind ?? listed.data?.kinds[fact.label] ?? plan.facts.find(({ label }) => label === fact.label)?.kind })) : plan.facts);
-  const sorts = !answer || answer.rows.length >= total;
+  const sorts = !(isPaged ?? plan.paged);
   const columns = useMemo(() => columnsFor(spoken(entity), JSON.parse(shape) as Fact[], sorts, narrow, slim), [entity, shape, sorts, narrow, slim]);
   /** Enter opens the one it can only be, however fast it was pressed. */
   const enter = async (typed: string) => {

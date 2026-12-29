@@ -17,6 +17,11 @@ test("the columns there are fit in every window, those of a phone's widths too",
   }
 });
 
+test("a page of several is not sorted by any column: the order would be of that page alone", () => {
+  for (const [narrow, slim] of [[false, false], [false, true], [true, true]] as const) expect(columnsFor("Order", FACTS, false, narrow, slim).filter((column) => column.enableSorting !== false)).toEqual([]);
+  expect(columnsFor("Order", FACTS, true, false, false).every(({ enableSorting }) => enableSorting)).toBe(true);
+});
+
 test("who it is for, what is paid and where it failed are in all of them, what is counted leaves before its status", () => {
   const seen = WINDOWS.map((window) => listIn(window).shown.map(({ header }) => header));
   for (const heads of seen) expect(heads).toEqual(expect.arrayContaining(["Order", "Customer", "Total", "Failed at", "Last"]));
