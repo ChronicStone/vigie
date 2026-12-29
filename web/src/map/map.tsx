@@ -15,7 +15,7 @@ import { Coming, laidOf, type Laid } from "./coming.tsx";
 import { FindPlace } from "./find.tsx";
 import css from "./map.module.css";
 import { type Plan, planOf } from "./plan.ts";
-import { AboutPlace, AboutWay, NotSeen, PlaceToCome, type Seen } from "./sheet.tsx";
+import { AboutPlace, AboutWay, PlaceToCome, type Seen } from "./sheet.tsx";
 import { MapStage, type Stage } from "./stage.tsx";
 import { lasts, titleOf } from "./words.ts";
 
@@ -120,9 +120,8 @@ function Loaded({ map, where, step, onClose }: { map: TrafficMap; where: Where; 
     if (block && id.startsWith("more:")) setOpen(new Set([...open, id]));
   };
   const title = where.way ? `${method} ${route}` : titleOf(where.thing ?? "");
-  const about = { title, isRoute: Boolean(where.way), now, onClose };
   const sheet = pick ? <AboutPlace key={pick.id} seen={seen} place={pick} now={now} onPick={(id) => { select(id); stage.current?.to(city.blockOf.get(id) ?? id); }} onClose={onClose} />
-    : asked && <Answer of={asked} waiting={<AboutWay {...about} />}>{(found) => (found ? <AboutWay way={found} {...about} onPick={(id) => seen.places.has(id) && select(id)} /> : <NotSeen name={title} onClose={onClose} />)}</Answer>;
+    : asked && <AboutWay asked={asked} title={title} isRoute={Boolean(where.way)} now={now} onClose={onClose} onPick={(id) => seen.places.has(id) && select(id)} />;
   const followed = where.way || where.thing ? title : null;
   return (
     <Frame

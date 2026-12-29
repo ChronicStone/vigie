@@ -14,6 +14,7 @@
 .action { display: flex; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* In a block as narrow as a list of names, the words of the state are whole and the button is its drawing. */
 .band[data-tone="bad"] { container: band / inline-size; }
+.band[data-tone="bad"] > .action { flex: none; }
 /* All there is of the page: a block. */
 .band[data-alone] { min-height: calc(var(--k-block-head) + 2px); border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
 .band[data-tone="bad"] { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); min-height: var(--k-block-head); border-color: var(--k-bad-line); background: var(--k-bad-head); color: var(--k-bad-ink); }

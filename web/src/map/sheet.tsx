@@ -8,7 +8,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { type Address, toOf } from "@web/lib/subject.ts";
-import { Block, ButtonLink, CodeLine, Empty, type Figure, Hole, IconButton, Ident, Line, Lines, Named, Read } from "../kit/index.ts";
+import { Answer, type Asked, Block, ButtonLink, CodeLine, Empty, type Figure, Hole, IconButton, Ident, Line, Lines, Named, PixelIcon, Read } from "../kit/index.ts";
 import { RunButton } from "../shell/act.tsx";
 import css from "./map.module.css";
 import { lasts, p95Of, shapeOf, titleOf, total } from "./words.ts";
@@ -21,10 +21,10 @@ const kindIn = (id: string) => id.slice(0, id.indexOf(":")) as Place["kind"];
 const MOST = 7;
 const FAILED = 0.005;
 
-/** The one thing that is read beside the map: what it is, how it does, and what it has to do with the others. */
+/** The one thing that is read beside the map: what it is, how it does, and what it has to do with the others. As its tabs, its name stays in the header when something of it did not load, and so does Close. */
 function Beside({ place, title, actions, figures, onClose, children }: { place: Pick<Place, "id" | "kind" | "trouble">; title: ReactNode; actions?: ReactNode; figures: readonly Figure[] | number; onClose: () => void; children?: ReactNode }) {
   return (
-    <Block list kind={shapeOf(place)} tone={place.trouble ? "bad" : undefined} title={title} actions={<>{actions}<IconButton kind="quiet" icon="close" label="Close" onClick={onClose} /></>}>
+    <Block list kind={shapeOf(place)} tone={place.trouble ? "bad" : undefined} title={<>{title}</>} tabs={<><PixelIcon kind={shapeOf(place)} head bad={Boolean(place.trouble)} /><h2>{title}</h2></>} actions={<>{actions}<IconButton kind="quiet" icon="close" label="Close" onClick={onClose} /></>}>
       <div className={css.read}>
         {(typeof figures === "number" || figures.length > 0) && (
           <dl className={css.figures}>
@@ -88,7 +88,8 @@ const pageOf = ({ kind, id, name }: Place): Address | null =>
 function Provider(about: Told) {
   const { place, onClose } = about;
   const host = nameIn(place.id);
-  const { data } = useScoped(providerPageFn, { host, calls: "latest" });
+  const asked = useScoped(providerPageFn, { host, calls: "latest" });
+  const { data } = asked;
   const { trouble } = place;
   const page = <ButtonLink kind={trouble ? "primary" : undefined} render={<Go {...toOf({ is: "provider", name: host })} />}>Open</ButtonLink>;
   const failed = total(place.failed) / Math.max(1, total(place.calls));
@@ -98,10 +99,10 @@ function Provider(about: Told) {
       ...(trouble ? [sinceOf(about)] : []), callsOf(about),
       { id: "p95", label: "p95", ...p95Of(place.p95), ...(data?.previous?.p95 && { note: `was ${say.length(data.previous.p95)}` }) },
     ]}>
-      <About title="Answers"><Lines label="Answers" waiting={data ? false : 2}>{data?.codes.slice(0, MOST).map(({ status, n, failed: isBad }) => <Line key={status} name={status ? <Read as="status">{String(status)}</Read> : "None"} figure={say.count(n)} bad={Boolean(isBad)} />)}</Lines></About>
+      <About title="Answers"><Answer of={asked} waiting={<Lines label="Answers" waiting={2} />}>{({ codes }) => <Lines label="Answers">{codes.slice(0, MOST).map(({ status, n, failed: isBad }) => <Line key={status} name={status ? <Read as="status">{String(status)}</Read> : "None"} figure={say.count(n)} bad={Boolean(isBad)} />)}</Lines>}</Answer></About>
       {data && data.waiting.length > 0 && <About title="Held up by it" sum={`oldest ${lasts(0, Math.max(...data.waiting.map(({ oldest }) => oldest)))}`}><Lines label="Held up by it">{data.waiting.map((one) => <Line key={one.id} name={<Named kind="queue" bad>{one.id}</Named>} figure={say.times(one.waiting, "job")} bad onPress={() => about.onPick(`queue:${one.id}`)} />)}</Lines></About>}
       <Neighbours {...about} title="Called by" side="from" />
-      <About title="Last calls" sum="took"><Lines label="Last calls" waiting={data ? false : 4}>{data?.list.slice(0, 5).map((one) => <Line key={`${one.trace} ${one.at}`} name={<span className={css.moment}>{say.clock(one.at, "second")} {one.status ? <Read as="status">{String(one.status)}</Read> : "None"}</span>} figure={say.read(say.length(one.took))} to={{ is: "trace", id: one.trace }} />)}</Lines></About>
+      <About title="Last calls" sum="took"><Answer of={asked} waiting={<Lines label="Last calls" waiting={4} />}>{({ list }) => <Lines label="Last calls">{list.slice(0, 5).map((one) => <Line key={`${one.trace} ${one.at}`} name={<span className={css.moment}>{say.clock(one.at, "second")} {one.status ? <Read as="status">{String(one.status)}</Read> : "None"}</span>} figure={say.read(say.length(one.took))} to={{ is: "trace", id: one.trace }} />)}</Lines>}</Answer></About>
     </Beside>
   );
 }
@@ -110,10 +111,11 @@ function Provider(about: Told) {
 
 function Queue(about: Told) {
   const { place, seen, onClose, now } = about;
-  const { data } = useScoped(queueFileFn, { kind: place.name }, { enabled: place.trouble !== undefined });
+  const asked = useScoped(queueFileFn, { kind: place.name }, { enabled: place.trouble !== undefined });
   const { trouble, waiting = 0, oldest = 0 } = place;
   const by = seen.places.get(trouble?.by ?? "");
-  const run = data?.queue.blocker?.run;
+  const heldBy = (why = "") => by && <Lines label="Held up by"><Line name={<Named kind={shapeOf(by)} bad>{by.name}</Named>} figure={why} bad onPress={() => about.onPick(by.id)} /></Lines>;
+  const run = asked.data?.queue.blocker?.run;
   const isWorked = seen.map.ribbons.some(({ from, to }) => from === place.id && seen.places.get(to)?.kind === "worker");
   return (
     <Beside place={place} title={<Ident>{place.name}</Ident>} onClose={onClose} actions={<ButtonLink render={<Go {...toOf({ is: "job", name: place.name })} />}>Open</ButtonLink>} figures={[
@@ -123,7 +125,7 @@ function Queue(about: Told) {
     ]}>
       {trouble && by && (
         <About title="Held up by" sum={lasts(trouble.at, now)} actions={run && <RunButton id={run} about={place.name} verb="requeue" on={{ job: place.name, stands: "held" }} kind="primary">Hand over</RunButton>}>
-          <Lines label="Held up by"><Line name={<Named kind={shapeOf(by)} bad>{by.name}</Named>} figure={data?.queue.blocker?.why ?? ""} bad onPress={() => about.onPick(by.id)} /></Lines>
+          <Answer of={asked} waiting={heldBy()}>{({ queue }) => heldBy(queue.blocker?.why)}</Answer>
         </About>
       )}
       <Neighbours {...about} title="Queued by" side="from" />
@@ -138,20 +140,22 @@ function Worker(about: Told) {
   const { place, onClose, now } = about;
   const { trouble, processes = [] } = place;
   const single = processes.length > 1 ? null : processes[0] ?? null;
-  const { data } = useScoped(workerFileFn, { name: single?.name ?? "" }, { enabled: Boolean(trouble && single) });
-  const held = data?.lanes.flatMap((lane) => lane.taken.map(({ id, since }) => ({ id, since, queue: lane.kind }))) ?? [];
+  const asked = useScoped(workerFileFn, { name: single?.name ?? "" }, { enabled: Boolean(trouble && single) });
   const [taken, all] = [processes.reduce((sum, { running }) => sum + running, 0), processes.reduce((sum, { slots }) => sum + slots, 0)];
   return (
     <Beside place={place} title={place.name} onClose={onClose} actions={<ButtonLink render={<Go {...(single ? toOf({ is: "worker", name: single.name }) : { to: "/jobs/workers" })} />}>Open</ButtonLink>} figures={trouble ? [
       { id: "silent", label: "Silent", value: lasts(trouble.at, now), tone: "bad" }, { id: "last", label: "Last seen", value: say.at(trouble.at, "short", now) },
     ] : [callsOf(about), ...(all ? [{ id: "running", label: "Running", value: say.count(taken), note: `of ${say.count(all)}` }] : [])]}>
-      {trouble && held.length > 0 && <About title="In its hands" actions={<RunButton id={held[0]!.id} about={held[0]!.queue} verb="requeue" on={{ job: held[0]!.queue, stands: "held" }} kind="primary">Hand over</RunButton>}><Lines label="In its hands">{held.slice(0, MOST).map(({ id, queue, since }) => <Line key={id} name={<Named kind="run">{queue}</Named>} figure={lasts(since, now)} to={{ is: "run", id }} />)}</Lines></About>}
+      {trouble && single && <Answer of={asked} waiting={<About title="In its hands"><Lines label="In its hands" waiting={1} /></About>}>{({ lanes }) => <InHands held={lanes.flatMap((lane) => lane.taken.map(({ id, since }) => ({ id, since, queue: lane.kind })))} now={now} />}</Answer>}
       {processes.length > 1 && <About title="Machines" sum={say.count(processes.length)}><Lines label="Machines">{processes.slice(0, MOST).map(({ name, calls, stopped }) => <Line key={name} name={<Named kind="worker" bad={stopped}>{name}</Named>} figure={stopped ? "Silent" : say.rate(total(calls) / about.seen.map.minutes)} bad={stopped} to={{ is: "worker", name }} />)}</Lines></About>}
       <Neighbours {...about} title="Works on" side="from" />
       {!trouble && <Neighbours {...about} title="Leans on" side="to" />}
     </Beside>
   );
 }
+
+/** What a worker that went silent took and never gave back. */
+const InHands = ({ held, now }: { held: readonly { id: string; since: number; queue: string }[]; now: number }) => held.length > 0 && <About title="In its hands" actions={<RunButton id={held[0]!.id} about={held[0]!.queue} verb="requeue" on={{ job: held[0]!.queue, stands: "held" }} kind="primary">Hand over</RunButton>}><Lines label="In its hands">{held.slice(0, MOST).map(({ id, queue, since }) => <Line key={id} name={<Named kind="run">{queue}</Named>} figure={lasts(since, now)} to={{ is: "run", id }} />)}</Lines></About>;
 
 /* ---- Who calls it, what it calls ---- */
 
@@ -189,26 +193,27 @@ function Routes({ seen: { map }, place }: Told) {
 function WhatIsAsked({ place }: { place: Place }) {
   const sql = place.kind !== "cache";
   const [callee, table] = place.kind === "table" ? [nameIn(place.id).split("/")[0]!, place.id.slice(place.id.indexOf("/") + 1)] : [nameIn(place.id), undefined];
-  const { data } = useScoped(mapAskedFn, { callee, ...(table !== undefined && { table }) });
+  const asked = useScoped(mapAskedFn, { callee, ...(table !== undefined && { table }) });
   const title = sql ? "Statements" : "Commands";
-  if (data?.length === 0) return <About title={title}><Empty>Nothing in the last hour</Empty></About>;
-  return <About title={title} sum="p95"><Lines label={title} waiting={data ? false : 4}>{data?.slice(0, MOST).map((row) => { const line = { name: sql ? <CodeLine lang="sql">{row.name.replace(/\s+/g, " ").trim()}</CodeLine> : <Ident>{row.name}</Ident>, figure: say.read(say.length(row.p95)) }; return sql && row.hash !== "0" ? <Line key={row.hash} {...line} to={{ is: "query", hash: row.hash }} /> : <Line key={row.name} {...line} />; })}</Lines></About>;
+  return <Answer of={asked} waiting={<About title={title} sum="p95"><Lines label={title} waiting={4} /></About>}>{(rows) => (rows.length === 0 ? <About title={title}><Empty>Nothing in the last hour</Empty></About> : <About title={title} sum="p95"><Lines label={title}>{rows.slice(0, MOST).map((row) => { const line = { name: sql ? <CodeLine lang="sql">{row.name.replace(/\s+/g, " ").trim()}</CodeLine> : <Ident>{row.name}</Ident>, figure: say.read(say.length(row.p95)) }; return sql && row.hash !== "0" ? <Line key={row.hash} {...line} to={{ is: "query", hash: row.hash }} /> : <Line key={row.name} {...line} />; })}</Lines></About>)}</Answer>;
 }
 
 /* ---- What is followed ---- */
 
 /** What is asked for in the address and was not seen in this period. */
-export const NotSeen = ({ name, onClose }: { name: string; onClose: () => void }) => <Beside place={{ id: "", kind: "service" }} title={name} figures={[]} onClose={onClose}><Empty>Not seen in this period</Empty></Beside>;
+const NotSeen = ({ name, onClose }: { name: string; onClose: () => void }) => <Beside place={{ id: "", kind: "service" }} title={name} figures={[]} onClose={onClose}><Empty>Not seen in this period</Empty></Beside>;
 
-/** A route or a thing, from stop to stop. Without `way` it waits. */
-export function AboutWay({ way, title, isRoute, now, onClose, onPick }: { way?: Way; title: string; isRoute: boolean; now: number; onClose: () => void; onPick?: (id: string) => void }) {
+/** A route or a thing, from stop to stop. */
+export function AboutWay({ asked, title, isRoute, now, onClose, onPick }: { asked: Asked<Way | null>; title: string; isRoute: boolean; now: number; onClose: () => void; onPick: (id: string) => void }) {
+  const way = asked.data;
+  if (way === null) return <NotSeen name={title} onClose={onClose} />;
   const trouble = way?.trouble;
   return (
     <Beside place={{ id: "", kind: isRoute ? "service" : "queue", trouble: trouble && { at: trouble.at, says: "Blocked" } }} title={isRoute ? <Ident>{title}</Ident> : titleOf(way?.title ?? title)} onClose={onClose}
       actions={way ? way.trace && <ButtonLink render={<Go {...toOf({ is: "trace", id: way.trace })} />}>Open</ButtonLink> : <Hole w={56} as="control" />}
       figures={way ? [{ id: "took", label: isRoute ? "Usual" : "Took", ...say.read(say.length(way.took)) }, { id: "runs", label: isRoute ? "Requests read" : "Runs", value: say.count(way.runs) }, ...(trouble ? [{ id: "trouble", label: trouble.says, value: lasts(trouble.at, now), tone: "bad" as const }] : [])] : 2}>
       <About title="Stops" sum={way && say.count(way.stops.length)}>
-        <Lines label="Stops" waiting={way ? false : 5}>{way?.stops.map((stop, i) => <Line key={`${stop.id} ${i}`} name={<Named kind={stop.id.startsWith("class:") ? "class" : shapeOf({ id: stop.id, kind: kindIn(stop.id) })} bad={stop.failed}>{stop.name}</Named>} note={stop.waited ? "waited" : undefined} figure={say.read(say.length(stop.took))} bad={stop.failed} onPress={() => onPick?.(stop.id)} />)}</Lines>
+        <Answer of={asked} waiting={<Lines label="Stops" waiting={5} />}>{(found) => <Lines label="Stops">{found?.stops.map((stop, i) => <Line key={`${stop.id} ${i}`} name={<Named kind={stop.id.startsWith("class:") ? "class" : shapeOf({ id: stop.id, kind: kindIn(stop.id) })} bad={stop.failed}>{stop.name}</Named>} note={stop.waited ? "waited" : undefined} figure={say.read(say.length(stop.took))} bad={stop.failed} onPress={() => onPick(stop.id)} />)}</Lines>}</Answer>
       </About>
     </Beside>
   );

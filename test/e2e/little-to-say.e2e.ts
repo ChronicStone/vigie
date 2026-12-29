@@ -236,6 +236,37 @@ test("when nothing of a page comes it is said once and one press asks for all of
   complaintsOf(page);
 }, 120_000);
 
+test("what is read beside the map and did not load says so once in its own panel, which keeps its name and Close", async () => {
+  const asks = async (pick?: string) => {
+    const all = new Set<string>();
+    const hear = (request: { url(): string }) => { if (request.url().includes("/_serverFn/")) all.add(nameOf(request.url())); };
+    page.on("request", hear);
+    await page.goto(`/map?${new URLSearchParams({ project: "default", env: ENVIRONMENT, ...(pick && { pick }) })}`);
+    await page.locator("[data-block]").first().waitFor();
+    await page.waitForLoadState("networkidle");
+    page.off("request", hear);
+    return all;
+  };
+  const ofMap = await asks();
+  let refused = [...(await asks("provider:api.paynest.example"))].filter((name) => !ofMap.has(name));
+  expect(refused).toHaveLength(1);
+  const answers = (route: Route) => (refused.includes(nameOf(route.request().url())) ? route.fulfill({ status: 500, body: "x" }) : route.fallback());
+  await page.route(/\/_serverFn\//, answers);
+  await page.reload();
+  const [said, ...others] = await comesTo((all) => all.length > 0);
+  expect([said?.startsWith("This did not load"), others]).toEqual([true, []]);
+  const panel = page.getByRole("complementary", { name: "Beside the map" });
+  expect(await panel.locator("h2").first().innerText()).toBe("Paynest");
+  refused = [];
+  await panel.getByRole("button", { name: "Try again" }).click();
+  expect(await comesTo((all) => all.length === 0)).toEqual([]);
+  expect(await panel.getByRole("list", { name: "Last calls" }).getByRole("listitem").count()).toBeGreaterThan(0);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await panel.waitFor({ state: "detached" });
+  await page.unroute(/\/_serverFn\//, answers);
+  complaintsOf(page);
+});
+
 test("what is pressed and refused is said in its block, where it can be pressed again or put away", async () => {
   const take = page.getByRole("button", { name: "Take it" });
   // The first one that is nobody's.
