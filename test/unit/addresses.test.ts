@@ -141,6 +141,24 @@ describe("a good answer", () => {
     expect(db.query("SELECT started, ended FROM monitor_outages").all()).toEqual([{ started: now - 3 * MIN, ended: now + MIN }]);
   });
 
+  test.each(["the page", "the code"])("asked every five minutes, one bad answer tells nobody and the second one does: made in %s", async (made) => {
+    const id = made === "the page" ? watch({ status: 200 }) : "shop";
+    if (made === "the page") updateAlert({ id, rule: rule({ status: 200 }, { every: 5 }) }, actor);
+    else {
+      keep(DEFAULT_PROJECT, { app: app({ alerts: { shop: { on: { key: `address:${url}`, check: { every: "5m", status: 200 } }, measure: "count", where: { outcome: "failed" }, when: { above: 1 }, over: "15m" } } }), places: {}, by: "Ada", note: "" });
+      syncCodeAlerts();
+      db.query("UPDATE monitors SET allow_private = 1").run();
+    }
+    const { when, above } = ruleOf(id);
+    const now = Date.now();
+    await runCheck(rowOf(id)!, now - 5 * MIN);
+    answer.status = 500;
+    await runCheck(rowOf(id)!, now);
+    for (const after of [0, 2.2, 4.9]) expect(minutesFailing(id, when, now + after * MIN)!).toBeLessThanOrEqual(above!);
+    await runCheck(rowOf(id)!, now + 5 * MIN);
+    expect(minutesFailing(id, when, now + 5 * MIN)!).toBeGreaterThan(above!);
+  });
+
   test("the page of the alert shows what the last check found", async () => {
     const id = watch({ status: 200, contains: "Add to cart" });
     await runCheck(rowOf(id)!);
