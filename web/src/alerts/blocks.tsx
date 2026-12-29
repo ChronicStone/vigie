@@ -1,11 +1,15 @@
 import type { Caught } from "@server/api/alerts.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Block, type Columns, columnsOf, Pad, Table } from "../kit/index.ts";
 import { useGo } from "../shell/go.tsx";
 import css from "./alerts.module.css";
 import { dayOf, hourOf, lasts } from "./words.ts";
 
 /** A day and its hour, the hour quieter: the day is what you look for. Today is its hour. */
-const When = ({ at }: { at: number }) => dayOf(at) === dayOf(Date.now()) ? <span>{hourOf(at)}</span> : <span>{dayOf(at)} <span className={css.nobody}>{hourOf(at)}</span></span>;
+function When({ at }: { at: number }) {
+  const isToday = dayOf(at) === dayOf(useNow());
+  return isToday ? <span>{hourOf(at)}</span> : <span>{dayOf(at)} <span className={css.nobody}>{hourOf(at)}</span></span>;
+}
 
 const row = columnsOf<Caught>();
 const BEFORE: Columns<Caught> = [

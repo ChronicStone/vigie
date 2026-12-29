@@ -3,6 +3,7 @@ import type { AlertPage, AlertRow, Then } from "@server/api/alerts.ts";
 import type { Budget, Objective, Rule } from "@server/api/objectives.ts";
 import { alertPageFn, deleteRuleFn, objectivePageFn, updateAlertFn } from "@web/fns/alerts.ts";
 import { CHECKED, useAct, useFn } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { ahead, at, count, figure, length, often, times } from "@web/lib/say.ts";
 import { type Address, toOf } from "@web/lib/subject.ts";
 import { type AlertActs, MoreActs, useAlertActs } from "./act.tsx";
@@ -58,15 +59,16 @@ const Now = ({ bad, of: { against, after } }: { bad: boolean; of: Pick<AlertRow,
 /** The blocks of one alert. `alert`: what its row does not say, once it is here. Each block has its place before. */
 function Parts({ row, alert, unread = unreadOf(row) }: { row: AlertRow; alert?: AlertPage; unread?: string | null }) {
   const acts = useAlertActs(row);
+  const now = useNow();
   const { open, stands, error, silent } = row;
   const isKnown = row.id !== "";
-  const tag = !isKnown ? undefined : silent !== null ? <Tag>Not known</Tag> : open ? <Tag>{lasted(Date.now() - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
+  const tag = !isKnown ? undefined : silent !== null ? <Tag>Not known</Tag> : open ? <Tag>{lasted(now - open.from)}</Tag> : stands === "paused" ? <Tag tone="quiet">Paused</Tag> : stands === "unchecked" ? <Tag tone="quiet">Not checked</Tag> : undefined;
   return (
     <>
       <Block fills kind={isKnown ? row.kind : "bell"} tone={open && isKnown ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} link={isKnown ? linkTo(row.id) : undefined} tag={tag} actions={isKnown && <>{alert && <MoreActs alert={alert} acts={acts} opens={open ? null : watchedBy(row)} isQuietBeside={isQuietOffered(row)} />}<ButtonLink render={linkTo(row.id)}>Open</ButtonLink></>} ruled footer={hasFoot(row) && <Foot row={row} acts={acts} />}>
         <Now of={row} bad={open !== null} />
         {alert ? <Drawn alert={alert} /> : <DrawnWaits row={row} />}
-        {silent !== null && (isKnown ? <Pairs rows={[["Last measured", at(silent, "full")], open && ["Firing", lasted(Date.now() - open.from)]]} /> : <Pairs waiting={["Last measured", "Firing"]} />)}
+        {silent !== null && (isKnown ? <Pairs rows={[["Last measured", at(silent, "full")], open && ["Firing", lasted(now - open.from)]]} /> : <Pairs waiting={["Last measured", "Firing"]} />)}
       </Block>
       {unread && <Block kind={stands === "unchecked" ? "issue" : "clock"} tone={stands === "unchecked" ? "bad" : undefined} title={unread}><Pad of="why, in the rail">{error && <p>{error}</p>}</Pad></Block>}
       {!open && stands !== "paused" && isNoisy(row) && <Noisy row={row} alert={alert} acts={acts} />}
@@ -175,6 +177,7 @@ function Unwatched({ row }: { row: AlertRow }) {
   return <Answer of={asked} waiting={<Untold row={row} />}>{(of: Objective) => <Untold row={row} of={of} />}</Answer>;
 }
 function Untold({ row, of }: { row: AlertRow; of?: Objective }) {
+  const now = useNow();
   const isKnown = row.id !== "";
   const [bad, add] = [isKnown && row.stands === "untold", alertFor(row.id, row.name)];
   return (
@@ -182,14 +185,14 @@ function Untold({ row, of }: { row: AlertRow; of?: Objective }) {
       <Block kind={isKnown ? row.kind : "bell"} tone={bad ? "bad" : undefined} title={isKnown ? row.name : <span data-wait=""><Hole w={120} /></span>} actions={of?.sort === "rule" && of.added && <Remove of={of} />} footer={isKnown ? <ButtonLink kind="primary" render={<Go {...add} />}>Alert me</ButtonLink> : <Hole w={78} as="control" />}>
         <Now of={row} bad={bad} />
         {!of ? (row.sort === "kept" ? <DrawnWaits row={row} /> : <Pairs waiting={["Last 24 h"]} />)
-          : of.sort === "budget" ? <Kept days={of.days} start={startOf(of)} goal={of.goal} now={of.now} speed={of.speed} bad={bad} /> : <Pairs rows={[["Last 24 h", of.checked ? `${often(of.broken)} in ${times(of.checked, of.of)}` : `No ${of.of}`]]} />}
+          : of.sort === "budget" ? <Kept days={of.days} start={startOf(of, now)} goal={of.goal} now={of.now} speed={of.speed} bad={bad} /> : <Pairs rows={[["Last 24 h", of.checked ? `${often(of.broken)} in ${times(of.checked, of.of)}` : `No ${of.of}`]]} />}
       </Block>
       <AlertBlock row={row} then={[]} />
       {row.over > 0 && <Broke n={row.over} of={of?.sort === "rule" ? of : undefined} />}
     </>
   );
 }
-const startOf = ({ days }: Budget) => new Date().setHours(0, 0, 0, 0) - (days.length - 1) * DAY;
+const startOf = ({ days }: Budget, now: number) => new Date(now).setHours(0, 0, 0, 0) - (days.length - 1) * DAY;
 
 const broke = columnsOf<Rule["last"][number]>();
 const LAST: Columns<Rule["last"][number]> = [

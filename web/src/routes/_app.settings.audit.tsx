@@ -9,6 +9,7 @@ import { Answer, Block, Button, ButtonLink, columnsOf, Field, Hole, MenuChoice, 
 import { useNarrow } from "../kit/media.ts";
 import { useAddress } from "../lib/address.ts";
 import { lastOf } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { count } from "../lib/say.ts";
 import { useScope } from "../lib/scope.ts";
 import { AuditDialog, KINDS } from "../settings/audit-dialog.tsx";
@@ -54,7 +55,8 @@ function AuditPage() {
   const { live } = useScope();
   const [text, setText] = useState("");
   const wanted = useDeferredValue(text.trim());
-  const filter = { ...(is && { kind: is }), ...(who && { actor: who }), ...(days && { from: new Date().setHours(0, 0, 0, 0) - (days - 1) * DAY }), ...(wanted && { text: wanted }) };
+  const now = useNow();
+  const filter = { ...(is && { kind: is }), ...(who && { actor: who }), ...(days && { from: new Date(now).setHours(0, 0, 0, 0) - (days - 1) * DAY }), ...(wanted && { text: wanted }) };
   const asked = useInfiniteQuery({
     queryKey: ["audit", filter],
     initialPageParam: undefined as number | undefined,
