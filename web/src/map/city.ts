@@ -191,12 +191,25 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
   /* What they lean on stands in the street that asks it most. */
   const asks = new Map<string, Map<string, number>>();
   for (const { from, to, calls } of links.values()) { const street = streetOf.get(from); if (street && !streetOf.has(to)) { const by = asks.get(to) ?? new Map<string, number>(); asks.set(to, by.set(street, (by.get(street) ?? 0) + calls + 0.001)); } }
+  /** What goes between each of them and each street. The links are read once for all: there are thousands. */
+  const betweenOf = (all: readonly Block[]) => {
+    const between = new Map(all.map(({ id }) => [id, new Map<string, TrafficMap["ribbons"]>()]));
+    for (const ribbon of map.ribbons)
+      for (const [mine, other] of [[ribbon.to, ribbon.from], [ribbon.from, ribbon.to]] as const) {
+        const [parts, street] = [between.get(blockOf.get(mine) ?? ""), streetOf.get(seat(other))];
+        if (!parts || !street) continue;
+        const own = parts.get(street);
+        if (own) own.push(ribbon); else parts.set(street, [ribbon]);
+      }
+    return between;
+  };
   /** What each street asks of one of them, with the tables it asks for. */
-  const columnOf = (block: Block): Column => {
+  const columnsOf = (all: readonly Block[]): Column[] => { const between = betweenOf(all); return all.map((block) => columnOf(block, between.get(block.id)!)); };
+  const columnOf = (block: Block, between: ReadonlyMap<string, TrafficMap["ribbons"]>): Column => {
     const parts = new Map<string, Part>();
     for (const [id] of streets) {
-      const own = map.ribbons.filter(({ from, to }) => (block.holds.includes(to) && streetOf.get(seat(from)) === id) || (block.holds.includes(from) && streetOf.get(seat(to)) === id));
-      if (!own.length) continue;
+      const own = between.get(id);
+      if (!own) continue;
       const calls = own.reduce((sum, one) => sum + one.calls, 0);
       const failed = own.reduce((sum, one) => sum + one.failed, 0) / Math.max(1, calls);
       const tables = Map.groupBy(own.filter(({ to }) => places.get(to)?.kind === "table"), ({ to }) => to);
@@ -211,7 +224,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
   const isWhole = open.has("more:shared") || common.length <= SHARED;
   const front = common.filter((one, i) => i < SHARED - 1 || one.trouble || isWhole);
   const behind = common.filter((one) => !front.includes(one));
-  const shared = [...front.map((one) => (one.kind === "database" ? { ...storeBlock(one), rows: [], more: undefined } : plain(one))), ...(behind.length ? [{ id: "more:shared", icon: "provider" as const, name: `${behind.length} more`, figure: say.rate(total(behind.map(rate))), bad: false, facts: [], rows: [], code: false, holds: behind.map(({ id }) => id) }] : [])].map((block) => columnOf(put(block)));
+  const shared = columnsOf([...front.map((one) => (one.kind === "database" ? { ...storeBlock(one), rows: [], more: undefined } : plain(one))), ...(behind.length ? [{ id: "more:shared", icon: "provider" as const, name: `${behind.length} more`, figure: say.rate(total(behind.map(rate))), bad: false, facts: [], rows: [], code: false, holds: behind.map(({ id }) => id) }] : [])].map(put));
   for (const { id } of common) asks.delete(id);
   const leansOf = Map.groupBy([...asks], ([, by]) => [...by].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0]);
   for (const [id, leans] of leansOf) {
@@ -239,5 +252,5 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const known = ties.get(key) ?? { from: a, to: b, rate: 0, failed: 0, tone, row };
     ties.set(key, { ...known, rate: known.rate + calls / map.minutes, failed: known.failed + failed / map.minutes });
   }
-  return { callers: many ? [] : outside, called: many ? outside.map((block) => columnOf(block)) : [], streets: [...streets.values()], shared, ties: [...ties.values()], blockOf, blocks };
+  return { callers: many ? [] : outside, called: many ? columnsOf(outside) : [], streets: [...streets.values()], shared, ties: [...ties.values()], blockOf, blocks };
 }

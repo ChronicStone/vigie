@@ -122,6 +122,17 @@ test("a queue says that nobody works on it, and every worker that does", () => {
   expect(read(oneQueue(6))).toEqual({ facts: [oldest], workers: 6, holds: 1 });
 });
 
+test("a link is read a few times, however many services there are", () => {
+  const read = (services: number) => {
+    let times = 0;
+    const map = bigMap({ services });
+    const ribbons = map.ribbons.map((one) => ({ ...one, get from() { times++; return one.from; } }));
+    cityOf({ ...map, ribbons });
+    return times / ribbons.length;
+  };
+  expect(read(80)).toBeLessThan(read(20) * 1.5);
+});
+
 test("a block is as tall as what it says", () => {
   const { blocks } = cityOf(shopMap());
   expect(tallOf(blocks.get("service:shop-api")!)).toBe(42 + 52 + 54 + 4 * 32);
