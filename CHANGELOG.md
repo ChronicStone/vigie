@@ -1,5 +1,22 @@
 # Changes
 
+## 2.3.0
+
+- **Every page is drawn again, in one look.** Blocks on a dark ground or a light one, one blue, and red only for what is wrong. A name, a path, a release and a query keep the same ink on every page, and what a header holds stands at the same place everywhere.
+- **The menu says where things are.** Search is at its top, the places are in groups (Triage, Investigate, System, Product, and those of your own project), and a place opens on its own pages under it. Settings are one page with a menu of its own.
+- **Logs are a list, one line for each entry, in the order of time.** A line opens at the right with what it says, its trace, its error and its fields. Any value there filters the list. In **Live**, a line that has just come has a light on it for a moment.
+- **One kind of event is a filter of its lines**, no longer a page of its own. Its median, its slowest 5%, its columns and its groups are there. An address that you kept still leads to it.
+- **The map is a canvas.** Walk around it, zoom, look for a service, group them by team or by what they do, and open one beside it. It is made for hundreds of services: from afar each group is one block, up close each service says its calls, its failures and its machines.
+- **Home begins with what needs somebody.** What an agent waits for is allowed or refused there.
+- **Issues open on the Inbox**, those that nobody took. **Traces open on the slowest**, and **Web** on its views.
+- **An issue says where it broke in time.** The steps before the error, the lines of your code, what the failures share, and the releases, on one page.
+- **Settings are blocks with real figures.** What each channel sent day by day, how full the disk is and by what, how much of its life a key has spent, what each role may do, beside each other.
+- **What does not exist says so.** An issue, a run or an order that is gone has one sentence and the way back. It said that it did not load.
+- **What waits has the room of what comes.** A page no longer jumps while its answers arrive.
+- **What did not load says so once, with why and Try again.** The rest of the page stays.
+- **A phone has every page.** Lists are cards of two lines, and what opens beside comes from the bottom.
+- **A search reads a value that ends with a backslash.** `path:"C:\files\" status:500` was one filter, and is two.
+
 ## 2.2.1
 
 - **A run that is put off for longer than a week says the same everywhere.** Its page said "215 times, 54 days", and the lists "28, 7 days": they read the last week alone.

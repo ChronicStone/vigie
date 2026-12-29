@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/sdk",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "What your app does, in words your code checks: events with a type, and one file that names your jobs, routes, flows and alerts for Vigie.",
   "license": "MIT",
   "type": "module",
