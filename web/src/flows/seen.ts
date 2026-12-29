@@ -1,7 +1,8 @@
-import type { ProcessNow, StepNow } from "@server/api/process-board.ts";
+import type { ProcessNow, StepFile, StepNow, Waiting } from "@server/api/process-board.ts";
 import type { VisitFile, VisitFlow } from "@server/api/visits.ts";
 import * as say from "@web/lib/say.ts";
 import { came, codeOf, daysOf, endsOf, kindOfKey, stepsOf } from "@web/lib/reached.ts";
+import { spoken } from "@web/lib/spoken.ts";
 import { type Kind, placesOf, type ReachedPlace, type ReachedStep } from "../kit/index.ts";
 
 /** A flow as it is drawn, whatever goes through it: orders that must all arrive, or visits of which many leave. */
@@ -34,6 +35,13 @@ export const kindOf = ({ provider, on = "" }: { provider: boolean; on?: string }
 export const isStuck = ({ blocker, waiting }: StepNow) => blocker !== null && waiting > 0;
 /** The cause, in as few words as there are: who does not answer and how, or when the last one gave up. */
 const whyOf = ({ blocker, waiting, failedAt }: StepNow) => (blocker && waiting ? `${blocker.name}: ${blocker.why}` : failedAt ? `last failure ${say.at(failedAt)}` : undefined);
+
+/** "TEMPLATE_MISSING" as people say it. */
+const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? spoken(code) : code);
+/** Who is in the way of one of them, or what it died of. One that is planned for later is held up by nobody. */
+export const causeOf = ({ state, why }: Waiting, { blocker }: StepFile) => (state === "failed" ? worded(why) || "No reason given" : blocker && state !== "scheduled" ? `${blocker.name}: ${blocker.why}` : null);
+/** How long it has been there, or in how long its step begins. */
+export const lengthOf = ({ state, since }: Pick<Waiting, "state" | "since">, now: number) => (state !== "scheduled" ? say.since(since, now) : since > now ? say.ahead(since, now) : "planned");
 
 export function ofThings(process: ProcessNow): Seen {
   const { id, title, one, steps, failed, late, underWay, stuck, finished, began, clock } = process;

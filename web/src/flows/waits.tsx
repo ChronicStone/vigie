@@ -5,39 +5,34 @@ import { useScoped } from "@web/lib/api.ts";
 import { useBriefs } from "@web/lib/definitions.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { spoken } from "@web/lib/spoken.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, type GroupHead, Ident, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { RunButton, useMay } from "../shell/act.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { subjectOf } from "./blocks.tsx";
-import { isStuck } from "./seen.ts";
+import { causeOf, isStuck, lengthOf } from "./seen.ts";
 
 type Which = "stuck" | "waiting" | "finished";
 /** One of them. `group`: why it is stuck, or the step where it waits. */
-type One = { key: string; name: string; customer: string; group: string; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
+type One = { key: string; name: string; customer: string; group: string; state?: Waiting["state"]; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
 /** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. */
 type Told = { name: number; customer: boolean; took: boolean; trace: boolean };
 const FIRST: Told = { name: 12, customer: true, took: true, trace: true };
 const longest = (all: readonly string[], most: number) => Math.min(most, Math.ceil(Math.max(0, ...all.map((one) => one.length)) / 4) * 4);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-/** "TEMPLATE_MISSING" as people say it. */
-const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? spoken(code) : code);
 
 const SINCE = { stuck: "Last try", waiting: "Since", finished: "Finished" };
 const row = columnsOf<One>();
 const columnsFor = (which: Which, one: string, { name, customer, took, trace }: Told, now: number): Columns<One> => [
   row.accessor("name", { header: one ? upper(one) : "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: `minmax(${name * 8 + 36}px, 0.8fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.2fr)", phone: "under", waits: "name" } })] : []),
-  row.accessor("since", { header: SINCE[which], cell: (cell) => `${say.day(cell.getValue(), now)} ${say.clock(cell.getValue())}`, meta: { width: "minmax(130px, 0.8fr)", phone: "118px" } }),
+  row.accessor("since", { header: SINCE[which], cell: ({ row: { original: { state, since } } }) => state !== "scheduled" && `${say.day(since, now)} ${say.clock(since)}`, meta: { width: "minmax(130px, 0.8fr)", phone: "118px" } }),
   ...(took ? [row.accessor((it) => it.took ?? -1, { id: "took", header: "Duration", cell: ({ row: { original: { took } } }) => (took === null ? "" : say.length(took)), meta: { width: "104px", align: "end", phone: false } })] : []),
-  ...(which === "waiting" ? [row.accessor((it) => now - it.since, { id: "for", header: "For", cell: ({ row: { original: { late, since } } }) => (late ? <State tone="warn">{say.since(since, now)}</State> : say.since(since, now)), meta: { width: "124px", align: "end", phone: false } })] : []),
+  ...(which === "waiting" ? [row.accessor((it) => now - it.since, { id: "for", header: "For", cell: ({ row: { original: { late, state = "waiting", since } } }) => (late ? <State tone="warn">{lengthOf({ state, since }, now)}</State> : lengthOf({ state, since }, now)), meta: { width: "124px", align: "end", phone: false } })] : []),
   ...(trace ? [row.accessor("trace", { header: "Trace", enableSorting: false, cell: ({ row: { original } }) => original.trace && <Ident>{original.trace.slice(0, 8)}</Ident>, meta: { width: "minmax(120px, 0.6fr)", align: "end", phone: false } })] : []),
 ];
 const groupOf = ({ group }: One) => group;
 
-/** Who is in the way of a step, or what one that gave up died of. */
-const causeOf = ({ state, why }: Waiting, { blocker }: StepFile) => (state === "failed" ? worded(why) || "No reason given" : blocker ? `${blocker.name}: ${blocker.why}` : null);
 const jobOf = ({ on, kind }: StepFile) => (on ? (on.startsWith("job:") ? on.slice(4) : undefined) : kind);
 const holderOf = ({ blocker }: StepFile): Subject | undefined => blocker ? (blocker.kind === "worker" ? { is: "worker", name: blocker.name } : { is: "provider", name: blocker.host ?? blocker.name }) : undefined;
 
@@ -76,7 +71,7 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
   };
   const rows = !process ? undefined : shown === "finished"
     ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
-    : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
+    : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, state: wait.state, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
   const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), took: rows.some(({ took }) => took !== null), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
   const shape = JSON.stringify(told);
   const columns = useMemo(() => columnsFor(shown, one, JSON.parse(shape) as Told, now), [shown, one, shape, now]);
