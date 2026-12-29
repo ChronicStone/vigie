@@ -13,9 +13,12 @@ import { OrGone } from "../shell/gone.tsx";
 
 export const Route = createFileRoute("/_app/alerts/incidents/$id")({ staticData: { tools: [] }, component: OneIncident });
 
+/** What no incident can be called is asked as 0, which none is either: the server says it is gone. */
+const numberOf = (id: string) => (Number.isSafeInteger(Number(id)) ? Number(id) : 0);
+
 function OneIncident() {
   const { id } = Route.useParams();
-  const asked = useFn(incidentPageFn, { id: Number(id) }, { refetchInterval: CHECKED });
+  const asked = useFn(incidentPageFn, { id: numberOf(id) }, { refetchInterval: CHECKED });
   return (
     <OrGone error={asked.error} name="Incident" to="/alerts/incidents" all="All incidents">
       <PageName up={{ label: "Incidents", to: "/alerts/incidents" }}>{asked.data?.name ?? "Incident"}</PageName>

@@ -13,6 +13,7 @@ import { StuckBlock } from "../flows/road.tsx";
 import { RunRail } from "../jobs/run.tsx";
 import { ButtonLink, Hole, MenuItem, ObjectHeader, Parts, Sheet, Tag, ThingMenu, usePlan, copyText } from "../kit/index.ts";
 import { PageName } from "../shell/bar.tsx";
+import { NoPage } from "../shell/no-page.tsx";
 import { OneThing } from "../shell/one-thing.tsx";
 
 type Of = "accounts" | "people";
@@ -22,12 +23,14 @@ export const Route = createFileRoute("/_app/customers/$of/$id")({
   beforeLoad: ({ params }) => { if (!kindOf(params.of)) throw notFound(); },
   staticData: { tools: ["period", "live"] },
   component: CustomerRoute,
+  notFoundComponent: NoPage,
 });
 
 function CustomerRoute() {
   const { id, ...params } = Route.useParams();
   const of = kindOf(params.of)!;
-  const asked = useScoped(customerFileFn, { of, id });
+  // No id is longer: the server says that nobody has it.
+  const asked = useScoped(customerFileFn, { of, id: id.slice(0, 200) });
   return <OneThing of={asked} fn={customerFileFn} asks={{ of, id }} last={({ seen }) => seen ?? undefined}>{(one, known) => <Customer key={id} of={of} id={id} one={one} known={known} />}</OneThing>;
 }
 

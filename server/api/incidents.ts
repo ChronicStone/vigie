@@ -52,7 +52,7 @@ export type Affected =
 export async function incidentPage({ id }: { id: number }, now = Date.now()) {
   const incident = readable().query<IncidentDb, [number]>("SELECT * FROM incidents WHERE id = ?").get(id);
   const alert = incident && readable().query<AlertDb, [string]>("SELECT * FROM alerts WHERE id = ?").get(incident.alert_id);
-  if (!incident || !alert) throw new HttpError(404, "This incident does not exist.");
+  if (!incident || !alert) throw new HttpError(404, "This incident is gone.");
   const rule = JSON.parse(alert.rule) as AlertRule;
   const { started: from, ended: to } = incident;
   const until = to ?? now;

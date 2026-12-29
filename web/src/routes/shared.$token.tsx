@@ -19,7 +19,7 @@ const on = (at: number) => `${day(at)}, ${clock(at)}`;
 
 function SharedPage() {
   const { token } = Route.useParams();
-  const asked = useQuery({ queryKey: ["shared", token], queryFn: () => sharedPageFn({ data: { token } }), staleTime: Infinity, retry: false });
+  const asked = useQuery({ queryKey: ["shared", token], queryFn: () => sharedPageFn({ data: { token: token.slice(0, 100) } }), staleTime: Infinity, retry: false });
   const theme = useTheme();
   const { data, error } = asked;
   useEffect(() => { document.title = data ? `${data.title} · Vigie` : "Vigie"; }, [data]);
