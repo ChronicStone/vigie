@@ -54,8 +54,6 @@
 @media (hover: none) { .block[data-more-in] > .head { padding-right: calc(var(--k-control-in) + 12px); } }
 /* What is wrong washes its header, and what is pressed on it is an edge alone. */
 .block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
-.head[hidden] { display: none; }
-/* A header alone: its block, its rail or the next block draws the line. */
 .head[data-opens] { position: relative; padding-right: var(--k-edge); }
 .head[data-opens] .link::after { content: ""; position: absolute; inset: 0; }
 .head[data-opens] > svg:last-child { flex: none; rotate: -90deg; color: var(--k-muted); }
@@ -64,6 +62,8 @@
 .head[data-opens] > .actions { margin-right: 4px; }
 .head[data-opens] > .actions > span:last-child { padding-right: 0; }
 @media (hover: hover) { .head[data-opens]:hover > svg:last-child { color: var(--k-lit); } }
+.head[hidden] { display: none; }
+/* A header alone: its block, its rail or the next block draws the line. */
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
 .link { color: inherit; text-decoration: none; }
@@ -118,6 +118,9 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 .within h3 { flex: none; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
 
 
+.named { display: flex; flex-direction: column; gap: var(--k-gap); }
+.named > h2 { display: flex; gap: var(--k-gap); margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.named > h2 span { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
 .measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: normal; }
 /* A chart has a line over it for what it says of its peak: that is the air between the two. */
@@ -138,9 +141,6 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 .pad p { margin: 0; }
 /* A name, its figure and its drawing are read as one. */
 :is(.pad:has(+ .measure), .measure:has(+ .pad)) { padding-bottom: 4px; }
-.named { display: flex; flex-direction: column; gap: var(--k-gap); }
-.named > h2 { display: flex; gap: var(--k-gap); margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
-.named > h2 span { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 .pad + .measure, .measure + .pad { padding-top: 0; }
 
 .footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); padding: 0 var(--k-edge) 16px; }
@@ -173,17 +173,17 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
 .called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
-/* Its pages, under what stays true on all of them. */
-.object > [role="tablist"] { height: var(--k-row); }
-.object > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
-.object > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
-.top + * + [role="tablist"] { border-top: 1px solid var(--k-line); }
 /* Those like it, over it: the way to all of them ends the line. */
 .over { display: flex; align-items: center; height: var(--k-block-head); padding-right: var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
 .over > [role="tablist"] { flex: 0 1 auto; align-self: stretch; height: auto; }
 .over > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
 .over > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
 .over > [role="tablist"] + * { flex: none; margin-left: auto; }
+/* Its pages, under what stays true on all of them. */
+.object > [role="tablist"] { height: var(--k-row); }
+.object > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.object > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+.top + * + [role="tablist"] { border-top: 1px solid var(--k-line); }
 .owner { display: flex; align-items: center; min-height: 24px; gap: var(--k-gap); padding-right: 8px; color: var(--k-text-2); }
 
 .bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
@@ -229,13 +229,12 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
   .block[data-span="3"] + .block[data-span="9"] { grid-column: span 8; }
 }
 @media (max-width: 860px) { .block[data-span="3"]:has(+ .block[data-span="9"]), .block[data-span="3"] + .block[data-span="9"] { grid-column: 1 / -1; } }
-/* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
 @media (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"]:not([data-span="8"] + *) { grid-column: span 4; } }
+/* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
 @media (min-width: 861px) and (max-width: 1180px) {
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + *) { grid-column: span 6; }
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + :has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names]) + *) { grid-column: span 4; }
 }
-@media (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"] { grid-column: span 4; } }
 @media (max-width: 900px) {
   .split:not([data-drawer]) { display: flex; flex: none; flex-direction: column; }
   .split:not([data-drawer]) > .column { overflow: visible; }
@@ -278,9 +277,9 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
   .head > [role="tablist"] ~ .actions > [role="radiogroup"] { flex: 1 1 0; }
   .head > [role="tablist"] ~ .actions [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .head > .actions { flex: 0 1 auto; margin-left: auto; }
+  .head > .actions:has(> [data-in-block]) { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-bottom: 4px; }
   .top { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
   .top > svg { align-self: flex-start; margin-top: 4px; }
-  .head > .actions:has(> [data-in-block]) { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-bottom: 4px; }
   /* The same room over the name, between it and its buttons, and under them. A line of text has 5 px of its own over its letters. */
   .top:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; padding-right: var(--k-edge); }
   .object .actions { flex: 1 0 100%; margin: 0; }
