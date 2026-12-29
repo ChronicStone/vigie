@@ -60,7 +60,7 @@ An [event with a type](https://vigie.chronicstone.dev/docs/reference/events) nee
 
 ```ts
 bank.answered.emit({ orderId, result })
-customer.set({ customerId: company.id, plan: company.plan }) // on every request and run from here on
+customer.set({ 'workspace.accountId': company.id, plan: company.plan }) // on every request and run from here on
 ```
 
 ## Config
