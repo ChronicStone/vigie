@@ -9,24 +9,24 @@ const OTLP = `OTEL_SERVICE_NAME=shop-api
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 OTEL_EXPORTER_OTLP_ENDPOINT=https://vigie.example.com/otlp
 OTEL_EXPORTER_OTLP_HEADERS="authorization=$VIGIE_KEY"`
-const NAMES: Record<string, string> = { 'Full stack': 'Browser and server', Backend: 'Server', Frontend: 'Browser', 'Not JavaScript': 'Through OpenTelemetry' }
+const NAMES: Record<string, string> = { 'Full stack': 'Browser and server', Backend: 'Server', Frontend: 'Browser', 'Not JavaScript': 'OTLP over HTTP' }
 const copy = (text: string, what: string) => `<button class="b icon" type="button" data-copy="${text.replaceAll('"', '&quot;')}" aria-label="Copy ${what}">${COPY}</button>`
 /** The logo in a square of its own: some come in 24 by 24, one in 512. */
 const logo = (paths: readonly { d: string }[]) => `<svg viewBox="0 0 ${paths.length > 1 ? '512 512' : '24 24'}" aria-hidden="true">${paths.map(({ d }) => `<path d="${d}"/>`).join('')}</svg>`
 
-export const connect = async () => `<section id="connect"><div class="wrap"><h2>One command, or the exporter you already have.</h2>
-<div class="ways"><div><h3>JavaScript and TypeScript</h3><p>The command finds the apps of your project, sets up what it knows, prints what is left to do, and waits for a first request to say it worked.</p>
+export const connect = async () => `<section id="connect"><div class="wrap"><h2>Connect your app to Vigie</h2>
+<div class="ways"><div><h3>JavaScript and TypeScript</h3><p>Run the CLI in your project. It detects supported apps, configures them where possible and lists any manual steps. Send a request to check the connection.</p>
 <div class="blk term"><pre class="type"><i>$</i> <code>${await block(INIT, 'bash')}</code></pre>
 <pre class="out">${APPS.map(([name, made, at]) => `<span>  ${name.padEnd(13)}<i>${made.padEnd(10)}</i><em>${at}</em></span>`).join('')}</pre>
-<pre class="out"><span><b>✓</b> Vigie takes what this key sends</span><span><b>✓</b> Vigie heard shop-api: ${await block('GET /v1/cart', 'http')}</span></pre>${copy(INIT, 'the command')}</div></div>
-<div><h3>Anything that speaks OpenTelemetry</h3><p>Point your exporter at Vigie over HTTP. The one you have today can stay beside it.</p>
-<div class="blk term env"><pre>${await block(OTLP, 'dotenv')}</pre>${copy(OTLP, 'the variables')}</div></div></div>
+<pre class="out"><span><b>✓</b> Vigie takes what this key sends</span><span><b>✓</b> Vigie heard shop-api: ${await block('GET /v1/cart', 'http')}</span></pre>${copy(INIT, 'the setup command')}</div></div>
+<div><h3>OpenTelemetry over HTTP</h3><p>Set your exporter’s endpoint to your Vigie server and supply your project key. Use OTLP over HTTP with Protobuf.</p>
+<div class="blk term env"><pre>${await block(OTLP, 'dotenv')}</pre>${copy(OTLP, 'the OpenTelemetry environment variables')}</div></div></div>
 <dl class="stacks">${stacks.map(({ name, stacks: list }) => `<div><dt>${NAMES[name] ?? name}</dt><dd>${list.map(({ name: stack, to, paths }) => `<a href="${to}">${paths.length && !stack.includes(',') ? logo(paths) : ''}${stack}</a>`).join('')}</dd></div>`).join('')}</dl></div></section>`
 
 export function startConnect() {
   for (const button of all('[data-copy]')) button.addEventListener('click', async () => {
     const done = await navigator.clipboard.writeText(button.dataset.copy!).then(() => true, () => false)
-    say(done ? 'Copied' : 'Your browser did not let us copy')
+    say(done ? 'Copied to clipboard' : 'Copy failed. Select and copy the text manually.')
     if (!done) return
     button.classList.add('done')
     setTimeout(() => button.classList.remove('done'), 1400)

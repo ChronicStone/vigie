@@ -15,9 +15,9 @@ const CODE = `export const fulfilment = vigie.flow("order-fulfilment", {
 });`
 /** `allowed` and `took` in minutes, on a bar of the 42 that have passed. */
 const STEPS = [
-  { name: 'Paid', took: '676', unit: 'ms', allowed: 30, says: '30 min allowed', result: 'Done in 676 ms' },
-  { name: 'Receipt', took: '518', unit: 'ms', allowed: 10, says: '10 min allowed', result: 'Done in 518 ms' },
-  { name: 'E-mail', took: '833', unit: 'ms', allowed: 60, says: '1 h allowed', result: 'Done in 833 ms' },
+  { name: 'Paid', took: '676', unit: 'ms', allowed: 30, says: '30 min allowed', result: 'Finished in 676 ms' },
+  { name: 'Receipt', took: '518', unit: 'ms', allowed: 10, says: '10 min allowed', result: 'Finished in 518 ms' },
+  { name: 'E-mail', took: '833', unit: 'ms', allowed: 60, says: '1 h allowed', result: 'Finished in 833 ms' },
   { name: 'Label', took: '42', unit: 'min', allowed: 15, says: '15 min allowed', result: '27 min late' },
 ] as const
 const PASSED = 42, LAST = STEPS.length - 1
@@ -32,7 +32,7 @@ export const tell = async () => {
   const lines = await linesOf(CODE)
   const line = (html: string, i: number) => (i >= 3 && i <= 6 ? `<button type="button" class="ln" data-step="${i - 3}">${html}</button>` : `<span class="ln">${html}</span>`)
   return `<section id="tell"><div class="wrap side">
-<div class="text"><h2>Tell it what comes next.</h2><p class="lead">Vigie cannot guess that an order needs a label. You write it once, in TypeScript, next to your code: which event follows which, and how long it may take.</p><p class="lead">From then on, a step that is late counts as much as a step that fails.</p>${more('Define your first flow', '/docs/guides/flows')}</div>
+<div class="text"><h2>Set a deadline for each step</h2><p class="lead">A flow lists the steps you expect for one order. Define them in TypeScript and send the order ID with each job.</p><p class="lead">Only some orders need a label. Once the shop queues the job, it has 15 minutes to finish. Here it’s 27 minutes late.</p>${more('Define an order flow', '/docs/guides/flows')}</div>
 <div class="both" data-at="${LAST}"><div class="blk"><header>${read('vigie/shop.ts')}</header><div class="code">${lines.map(line).join('')}</div></div>
 <div class="wire" aria-hidden="true"><i></i></div>
 <div class="blk"><header class="bad"><b>Order 7781</b><span>Blocked at Label</span></header>

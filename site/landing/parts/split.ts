@@ -15,12 +15,12 @@ const days = (bad: readonly number[]) => {
   return `<svg viewBox="0 0 351.300 19" aria-hidden="true"><path class="good" d="${Array.from({ length: 72 }, (_, day) => (bad.includes(day) ? '' : at(day))).join('')}"/><path class="wrong" d="${bad.map(at).join('')}"/></svg>`
 }
 
-export const split = () => `<section id="split"><div class="team" data-see><div class="half"><h2>Your team hears first.</h2>
-<p class="lead">Alert on the age of the oldest job, not on a pile of errors. The message goes to Slack, Discord, e-mail or a webhook, with a link to what it holds up.</p>
-<div class="told"><span>14:08, in #shop-alerts</span><p>The oldest job due to run has waited 6 min. Limit is 5 min.</p></div></div>
-<div class="curve" role="img" aria-label="The age of the oldest job of parcelo.ship. It passes the limit of 5 minutes, and the alert fires at 14:08."><svg viewBox="0 0 ${WIDE} ${HIGH}" preserveAspectRatio="none" aria-hidden="true"><defs>${[['calm', '--blue'], ['late', '--bad']].map(([name, ink]) => `<pattern id="dots-${name}" width="12" height="16" patternUnits="userSpaceOnUse"><path fill="var(${ink})" d="M2 4h3v3h-3zM8 12h3v3h-3z"/></pattern>`).join('')}</defs>
-<path fill="url(#dots-calm)" opacity=".42" d="${area(0, FIRED)}"/><path fill="url(#dots-late)" opacity=".5" d="${area(FIRED, points.length - 1)}"/><path class="calm" d="${line(0, FIRED)}"/><path class="late" d="${line(FIRED, points.length - 1)}"/></svg><i class="limit" style="top:${((LIMIT / HIGH) * 100).toFixed(2)}%"></i><span class="five" style="top:${((LIMIT / HIGH) * 100).toFixed(2)}%">${amount('5 min')}</span><span class="fired" style="left:${((FIRED * STEP) / WIDE) * 100}%;top:${((LIMIT / HIGH) * 100).toFixed(2)}%"><b>Fired 14:08</b></span></div></div>
-<div class="day" data-see><div class="half"><h2>Your customers hear it from you.</h2>
-<p class="lead">You write one update for your status page. It says what it means for them, not which worker stopped.</p>
-<div class="told"><span>14:31</span><p>Parcel labels are late. Your order is paid and safe.</p></div>
+export const split = () => `<section id="split"><div class="team" data-see><div class="half"><h2>Set an alert for queue delays</h2>
+<p class="lead">Set a limit on how long the oldest job can wait to start. Send an alert to Slack, Discord, email or a webhook when the wait exceeds that limit.</p>
+<div class="told"><span>#shop-alerts at 14:08</span><p>The oldest label job has waited 6 minutes. The limit is 5 minutes.</p></div></div>
+<div class="curve" role="img" aria-label="The oldest waiting job in parcelo.ship exceeds the five-minute limit. The alert fires at 14:08."><svg viewBox="0 0 ${WIDE} ${HIGH}" preserveAspectRatio="none" aria-hidden="true"><defs>${[['calm', '--blue'], ['late', '--bad']].map(([name, ink]) => `<pattern id="dots-${name}" width="12" height="16" patternUnits="userSpaceOnUse"><path fill="var(${ink})" d="M2 4h3v3h-3zM8 12h3v3h-3z"/></pattern>`).join('')}</defs>
+<path fill="url(#dots-calm)" opacity=".42" d="${area(0, FIRED)}"/><path fill="url(#dots-late)" opacity=".5" d="${area(FIRED, points.length - 1)}"/><path class="calm" d="${line(0, FIRED)}"/><path class="late" d="${line(FIRED, points.length - 1)}"/></svg><i class="limit" style="top:${((LIMIT / HIGH) * 100).toFixed(2)}%"></i><span class="five" style="top:${((LIMIT / HIGH) * 100).toFixed(2)}%">${amount('5 min')}</span><span class="fired" style="left:${((FIRED * STEP) / WIDE) * 100}%;top:${((LIMIT / HIGH) * 100).toFixed(2)}%"><b>Alert at 14:08</b></span></div></div>
+<div class="day" data-see><div class="half"><h2>Publish a status update</h2>
+<p class="lead">Choose which services to show on your public status page. During an incident, tell customers what’s delayed and what they should do.</p>
+<div class="told"><span>Status update at 14:31</span><p>Parcels are late. If you’ve already paid, you don’t need to order again.</p></div>
 <ul>${PARTS.map(([name, state, bad], i) => `<li style="--i:${i}"><span>${name}</span>${days(bad)}<b${state === 'Late' ? ' class="late"' : ''}>${state}</b></li>`).join('')}</ul></div></div></section>`

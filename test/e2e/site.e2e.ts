@@ -51,8 +51,8 @@ test("the first page, as it opens and after each press", async () => {
     const many = await page.locator(press).count();
     expect(many, press).toBeGreaterThan(0);
     for (let i = 0; i < many; i++) {
-      // What an answer hides is not there to be pressed: "Allow" is gone until it is asked again.
-      if (press.includes("data-answer") && i) await page.getByRole("button", { name: "Ask again" }).click();
+      // What an answer hides is not there to be pressed: "Allow" is hidden until the example resets.
+      if (press.includes("data-answer") && i) await page.getByRole("button", { name: "Reset example" }).click();
       await page.locator(press).nth(i).click();
       for (const line of await read(page)) if (!off.has(line)) off.add(`${line}, after ${press} ${i + 1}`);
     }

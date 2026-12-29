@@ -10,8 +10,8 @@ import { build } from 'esbuild'
 import { eventHandler, setHeader } from 'h3'
 import { bundle, imported, inks } from '../kit'
 
-const TITLE = 'Vigie: see what never happened'
-const TEXT = 'Self-hosted observability for JavaScript and TypeScript. Follow a request into its queue and its worker, down to the step that never came.'
+const TITLE = 'Vigie | Self-hosted observability for JavaScript and TypeScript'
+const TEXT = 'Collect OpenTelemetry logs, traces and metrics on your server. Use Vigie to trace slow requests, investigate blocked jobs and alert your team when work is late.'
 
 export async function landing(root: string, site: string) {
   const [script, { page, files }] = await Promise.all([bundle('landing/main.ts', 'browser'), imported<{ page: () => Promise<string>; files: () => Record<string, string> }>('landing/page.ts')])
