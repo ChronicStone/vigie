@@ -188,7 +188,8 @@ function along(city: City, { boxes, put, pile, wires, wire }: Pen): Plan {
     lines.push({ y, road: end + UNDERPASS });
     y = end + UNDERPASS + lanesOf[at]!.length * LANE + ABOVE + ROOF;
   }
-  const last = y - ABOVE - ROOF + LISTED * 6;
+  // Under the last row there is room for a line of each of its streets.
+  const last = y - ABOVE - ROOF + LISTED * Math.max(6, rows.at(-1)?.length ?? 0);
   const edge = Math.max(xs, ...[...boxes.values()].map(right));
   const xr = edge + ACROSS;
   const laneAt = (at: number, key: string) => lines[at]!.road + lanesOf[at]!.indexOf(key) * LANE;

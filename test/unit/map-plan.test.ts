@@ -92,6 +92,14 @@ test("the last line of what is shared gives all of it a column", () => {
   expect(names(all).some((name) => name.endsWith(" more"))).toBeFalse();
 });
 
+test("each street has its part in what is shared, however many stand in the last row", () => {
+  for (const many of [55, 56, 63, 70]) {
+    const { plan } = planned(bigMap({ services: many, queues: 0, workers: 0, providers: 2, tables: 4 }));
+    const flat = [...plan.shared, ...plan.called].flatMap(({ column, parts }) => [...parts].filter(([, { y, h }]) => h < 25 || y + h > plan.height).map(([street]) => `${column.block.name} ${street}`));
+    expect([many, flat]).toEqual([many, []]);
+  }
+});
+
 /** One service, one queue, and so many workers on it. */
 const oneQueue = (workers: number, queue: Partial<Place> = {}): TrafficMap => {
   const of = (id: string, kind: Place["kind"], more: Partial<Place> = {}): Place => ({ id, kind, name: id.split(/[:/]/).at(-1)!, calls: [10], failed: [0], p95: 40, ...more });
