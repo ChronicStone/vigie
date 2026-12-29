@@ -5,10 +5,12 @@ import { useScoped } from "@web/lib/api.ts";
 import { narrowed } from "@web/lib/bars.ts";
 import { useGo } from "@web/lib/go.tsx";
 import { at as when, count, length, share } from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Amount, type Asked, Bars, Block, type Columns, columnsOf, Field, Ident, OneLine, Read, Split, Table, Unmatched } from "../kit/index.ts";
 import { useSlim, useWide } from "../kit/media.ts";
 import { Nothing } from "../shell/nothing.tsx";
+import { useFirst } from "./first.ts";
 import { ProviderRead } from "./provider-read.tsx";
 import { providerOf } from "./provider.tsx";
 import type { ProviderSearch } from "./search.ts";
@@ -23,9 +25,8 @@ export function ProvidersConsole({ host, at, step, set }: { host?: string } & Li
   const known = useScoped(providerBoardFn, { from: now - MONTH, to: now }, { enabled: isIdle, refetchInterval: false, staleTime: Infinity });
   const isNone = isIdle && (known.isError || known.data?.providers.length === 0);
   const board = isIdle && !isNone ? known.data : asked.data;
-  const [first, setFirst] = useState<string>();
-  // It stays the same while one reads, whatever gets into trouble meanwhile.
-  if (!first && board?.providers.length) setFirst(board.providers[0]!.host);
+  const { env, services } = useScope();
+  const first = useFirst(`${env} ${services}`, board?.providers[0]?.host);
   const read = host ?? (slim ? undefined : first);
   const page = <Split label="Providers" wide="third" lead={<ProviderList asked={asked} board={board} isIdle={isIdle && !isNone} selected={read} at={at} set={set} />} open={host !== undefined}><ProviderRead host={read} isChosen={host !== undefined} at={at} step={step} /></Split>;
   return isNone && !host ? <Nothing one="call to a provider" part="call" kind="provider" waiting={page} /> : page;
