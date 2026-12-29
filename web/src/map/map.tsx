@@ -9,7 +9,7 @@ import { Answer, Block, Button, Hole, IconButton, Menu, MenuItem, MenuLine, Read
 import { useNarrow } from "../kit/media.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { Troubles } from "./block.tsx";
-import type { View } from "./camera.ts";
+import { viewIn } from "./camera.ts";
 import { type City, cityOf } from "./city.ts";
 import { Coming, laidOf, type Laid } from "./coming.tsx";
 import { FindPlace } from "./find.tsx";
@@ -51,7 +51,6 @@ function routeOf(way: string) {
   const route = rest.join(" ");
   return { service, method, route, title: `${method} ${route}` };
 }
-const viewIn = (at?: string): View | null => { const [x, y, z] = (at ?? "").split(",").map(Number); return x !== undefined && y !== undefined && z ? { x, y, z } : null; };
 
 /** The road of one block: who calls it, what it leans on, and through a worker only what is about it. */
 function roadOf({ ties, blockOf, shared, called }: City, { wires }: Plan, map: TrafficMap, id: string): Set<string> {

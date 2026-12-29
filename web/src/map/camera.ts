@@ -1,5 +1,7 @@
 /** Where the reader stands over the map: what is at 0,0 of the map is at x,y of the screen, `z` times its size. */
 export interface View { x: number; y: number; z: number }
+/** "-120,40,0.75" in an address. Anything else is no view. */
+export function viewIn(at = ""): View | null { const [x = NaN, y = NaN, z = NaN] = at.split(",").map(Number); return [x, y, z].every(Number.isFinite) && z > 0 ? { x, y, z } : null; }
 interface Size { w: number; h: number }
 type Box = Size & { x: number; y: number };
 

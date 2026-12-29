@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { Camera } from "../../web/src/map/camera.ts";
+import { Camera, viewIn } from "../../web/src/map/camera.ts";
 
 const before = { cancel: globalThis.cancelAnimationFrame };
 beforeEach(() => { globalThis.cancelAnimationFrame = () => {}; });
@@ -28,4 +28,9 @@ test("a drag moves the map, and lets go when no button is down any more", () => 
   point("pointerdown", 0, 0, 1);
   point("pointermove", 10, 0, 1);
   expect(camera.view.x).toBe(-30);
+});
+
+test("an address opens on its view only when it says one whole", () => {
+  expect(viewIn("-120,40,0.75")).toEqual({ x: -120, y: 40, z: 0.75 });
+  for (const at of [undefined, "", "a,1,1", "1,a,1", "1,1,a", "1,1", "Infinity,1,1", "1,1,0"]) expect(viewIn(at)).toBeNull();
 });
