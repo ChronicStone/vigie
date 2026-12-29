@@ -100,7 +100,7 @@ export function Lanes() {
   const [page, setPage] = useState("overview");
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set(["App"]));
   const [line, setLine] = useState<string>();
-  const picks = usePicks<Run>({ rows: RUNS, rowId: (one) => one.id, able: isFree });
+  const picks = usePicks<Run>({ list: "runs", rows: RUNS, rowId: (one) => one.id, able: isFree });
   const [stage, setStage] = useState("receipt");
   const waiting = shown === "waits";
   const tick = (id: string) => setOn((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));

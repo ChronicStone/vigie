@@ -8,16 +8,20 @@ export type Picks<T> = ReturnType<typeof usePicks<T>>;
 /**
  * The rows that somebody picked in a table, for what is done to all of them: `<Table picks={picks} />`, and the bar over it says how many and what can be done.
  * A press on a box picks one, with Shift every row from the last one to it, in the order on screen. On the row you are on, Space or X. Escape lets go of all.
+ * `list`: which list these are the rows of, its place and its filters. What was picked in another one is not picked in it, nor is a row that left it.
  * `able`: which rows can be, since what is done must hold for each of them. null: none of them, now. Keep it outside the component.
  */
-export function usePicks<T>({ rows, rowId, able, named = rowId }: { rows: readonly T[] | undefined; rowId: (row: T) => string; able: ((row: T) => boolean) | null; /** Said to a screen reader: "Pick order_7862". */ named?: (row: T) => string }) {
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  /** Not the ones on the page: all that match, those the page has no room for too. */
-  const [whole, setWhole] = useState(false);
+export function usePicks<T>({ list, rows, rowId, able, named = rowId }: { list: string; rows: readonly T[] | undefined; rowId: (row: T) => string; able: ((row: T) => boolean) | null; /** Said to a screen reader: "Pick order_7862". */ named?: (row: T) => string }) {
+  /** `whole`: not the ones on the page, all that match, those the page has no room for too. */
+  const [held, hold] = useState<{ list: string; ids: ReadonlySet<string>; whole: boolean }>({ list, ids: new Set(), whole: false });
+  const isHere = held.list === list;
+  const whole = isHere && held.whole;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- how a row is named does not change.
+  const picked = useMemo((): ReadonlySet<string> => new Set(isHere && held.ids.size ? rows?.map(rowId).filter((id) => held.ids.has(id)) : []), [rows, held, isHere]);
   const last = useRef<string>(undefined);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- how a row is named does not change.
   const shown = useMemo(() => (able && rows ? [...new Set(rows.filter(able).map(rowId))] : []), [rows, able]);
-  const set = useCallback((next: ReadonlySet<string>, all = false) => { setPicked(next); setWhole(all); }, []);
+  const set = useCallback((ids: ReadonlySet<string>, all = false) => hold({ list, ids, whole: all }), [list]);
   const clear = useCallback(() => { last.current = undefined; set(new Set()); }, [set]);
   const toggle = (row: T, stretch: boolean, order: Order<T>) => {
     const id = rowId(row);

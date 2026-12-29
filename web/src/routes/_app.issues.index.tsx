@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useDeferredValue, useEffect, useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { z } from "@web/lib/search.ts";
 import type { issueList, IssueView } from "@server/api/issues.ts";
 import { issueListFn } from "@web/fns/issues.ts";
@@ -69,7 +69,7 @@ function IssuesPage() {
   const [text, setText] = useTyped(q);
   const wanted = useDeferredValue(text);
   const now = useNow();
-  const { params } = useScope();
+  const { params, place } = useScope();
   const asked = useFn(issueListFn, { ...params, ...monthTo(now), view: view === "inbox" ? "open" : view, ...(wanted && { q: wanted }) });
   const needs = useFn(homeNeedsFn, { ...params, from: now - LATELY, to: now }).data?.needs;
   const held = useMemo(() => new Map(needs?.flatMap(({ about, title, value }) => (about === "queue" && value ? [[title, value] as const] : []))), [needs]);
@@ -80,11 +80,8 @@ function IssuesPage() {
   const columns = useMemo(() => (narrow ? SMALL : COLUMNS.filter(({ id }) => id !== "priority" || ranked)), [narrow, ranked]);
   // The boxes keep their room while the list waits.
   const mayChange = usePlan("issues may change", data?.mayChange, true);
-  const picks = usePicks({ rows, rowId: nameOf, able: mayChange && (view === "inbox" || view === "open" || view === "mine") ? isOpen : null, named: titleOf });
+  const picks = usePicks({ list: JSON.stringify([place, view, wanted]), rows, rowId: nameOf, able: mayChange && (view === "inbox" || view === "open" || view === "mine") ? isOpen : null, named: titleOf });
   const all = data?.counts[view === "inbox" ? "open" : view] ?? 0;
-  const { clear } = picks;
-  // Another list: what was picked in the last one is not in it.
-  useEffect(clear, [clear, wanted, view]);
   const picked = picks.picked.size > 0 && rows?.filter(picks.has);
   return (
     <>
@@ -98,7 +95,7 @@ function IssuesPage() {
             <span className={css.find}><Field label="Find an issue" hideLabel icon="search" type="search" placeholder="Find an issue" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
           </>
         )}
-        actions={picked ? <Many of={picked} onClear={clear} /> : (
+        actions={picked ? <Many of={picked} onClear={picks.clear} /> : (
           <KeptSearches scope="issues" kind="issue" now={writeKept({ q, view: view === "inbox" ? undefined : view })} read={(filter) => writeKept(readKept(filter, KEPT))} onPick={(saved) => { const kept = readKept(saved, KEPT); step({ q: kept.q, view: viewIn.parse(kept.view) }); }} />
         )}
       >

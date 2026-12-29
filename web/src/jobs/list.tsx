@@ -3,6 +3,7 @@ import type { Cause, RunLine, RunState } from "@server/api/runs.ts";
 import { runListFn } from "@web/fns/jobs.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { Bar, Block, Button, Chip, Field, type Figure, Figures, type FigureToCome, Segmented, Split, Table, Unmatched, usePicks, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { useCanAct, type Verb } from "../shell/act.tsx";
@@ -78,6 +79,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   const [text, setText] = useTyped(q, "at");
   const wanted = useDeferredValue(text.trim());
   const grouped = by === "grouped";
+  const { place } = useScope();
   const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by }, of);
   const before = useBefore(runListFn, { state, ...(kind && { kind }) }, { part: "run", entity: kind, isEmpty: state === "done" && !wanted && rows?.length === 0 });
   const here = grouped ? (causes?.find(({ id }) => id === cause) ?? causes?.[0]) : undefined;
@@ -85,10 +87,8 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   useEffect(() => onFirst(first === undefined ? undefined : { id: first, cause: here }), [first, here, onFirst]);
   const acts = useCanAct();
   const asks = acts && !grouped ? ASKS[state] : null;
-  const picks = usePicks({ rows, rowId: keyOf, able: asks?.able ?? null, named: nameOfRun });
+  const picks = usePicks({ list: JSON.stringify([place, kind, by, wanted, cause]), rows, rowId: keyOf, able: asks?.able ?? null, named: nameOfRun });
   const { clear } = picks;
-  // Another list: what was picked in the last one is not in it.
-  useEffect(clear, [clear, wanted, kind, by]);
   const count = picks.whole ? all : picks.picked.size;
   const which = picks.whole ? { filter: { state: state as "waiting", ...(kind && { kind }), ...(wanted && { q: wanted }), ...(cause && { cause }) } } : { ids: [...picks.picked] };
   const empty = wanted ? <Unmatched text={wanted} onClear={() => setText("")} /> : silent ? <Nothing one="run" part="run" entity={kind} kind="run" /> : <Without state={state} counted={counted} />;

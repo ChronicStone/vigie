@@ -79,7 +79,9 @@ export function useScope() {
   const from = custom ? search.from! : beginning(now, RANGES[range], first);
   const services = search.svc ?? "";
   const params = useMemo(() => ({ env, from, to, services: services || undefined }), [env, from, to, services]);
-  return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params };
+  /** The same while only the time goes on: what somebody chose in it still holds. */
+  const place = `${search.project ?? ""} ${env} ${custom ? `${from} ${to}` : range} ${services}`;
+  return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params, place };
 }
 
 /** What a page without a period reads: this moment. The address keeps the period of the page before, for whoever goes back to it. */
