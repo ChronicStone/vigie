@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { match, PAGES, pastedId, rank, START, type Hit } from "@web/shell/hits.ts";
+import { answerTo, match, PAGES, pastedId, rank, START, type Hit } from "@web/shell/hits.ts";
 
 const hit = (label: string, group = "Orders"): Hit => ({ group, label, kind: "file", to: `/${label}` });
 const names = (hits: Hit[], words: string) => rank(hits, words).map((found) => found.hit.label);
@@ -32,6 +32,24 @@ describe("what was typed", () => {
 
   test("what the server is sure of stays, even when its name does not hold the words", () => {
     expect(rank([hit("receipts.email", "Runs")], "a1b2c3", () => true)).toHaveLength(1);
+  });
+});
+
+describe("while the server is slow", () => {
+  const trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+  /** What Enter opens, when the last answer was to other words. */
+  const first = (words: string, last: Hit[], isLast: boolean) => { const { found, isSure } = answerTo(words, words, { data: last, isPlaceholderData: isLast }); return rank([...found, hit("Settings", "Pages")], words, (one) => isSure && found.includes(one))[0]?.hit.label; };
+  test("the answer to the words before is not the answer to these", () => {
+    // It was found by an id that its name does not say.
+    expect(first("set", [hit("receipts.email", "Runs")], true)).toBe("Settings");
+    expect(first("set", [hit("receipts.email", "Runs")], false)).toBe("receipts.email");
+    // It holds these words too: it stays.
+    expect(first("order_77", [hit("order_7781")], true)).toBe("order_7781");
+  });
+  test("a pasted id has only its own answer", () => {
+    expect(answerTo(trace, trace, { data: [hit("GET /v1/orders")], isPlaceholderData: true })).toEqual({ found: [], isSure: false });
+    expect(answerTo(trace, "orders", { data: [hit("GET /v1/orders")], isPlaceholderData: false })).toEqual({ found: [], isSure: false });
+    expect(answerTo(trace, trace, { data: [hit("GET /v1/orders")], isPlaceholderData: false })).toMatchObject({ found: [{ label: "GET /v1/orders" }], isSure: true });
   });
 });
 

@@ -15,7 +15,7 @@ import { useLayer } from "../kit/kit.tsx";
 import type { ShellData } from "./data.ts";
 import css from "./finder.module.css";
 import { useGo } from "./go.tsx";
-import { keep, PAGES, pastedId, rank, recents, START, type Found, type Hit } from "./hits.ts";
+import { answerTo, keep, match, PAGES, pastedId, rank, recents, START, type Found, type Hit } from "./hits.ts";
 import { NEEDS, PLACES } from "./places.ts";
 import { setTheme, useTheme } from "./theme.ts";
 
@@ -80,10 +80,11 @@ function Search({ shell, field, onClose }: { shell: ShellData | undefined; field
   const things = useMemo(() => (server.data ?? []).flatMap(({ thing }) => thing ?? []), [server.data]);
   const names = things.map(useNames(things)).join("\n");
 
+  const answer = useMemo(() => answerTo(words, asked, { data: server.data, isPlaceholderData: server.isPlaceholderData }), [words, asked, server.data, server.isPlaceholderData]);
   const found = useMemo((): Found[] => {
     const plain = (hits: readonly Hit[]) => hits.map((hit): Found => ({ hit, score: 0, at: [] }));
     if (!words) return plain([...waiting, ...recents(), ...START]);
-    const fromServer = (asked === words || !pasted ? (server.data ?? []) : []).map(({ kind, group, thing, ...hit }): Hit => ({ ...hit, label: thing ? names.split("\n")[things.indexOf(thing)]! : hit.label, ...KINDS[kind], ...(group && { group }) }));
+    const fromServer = answer.found.map(({ kind, group, thing, ...hit }): Hit => ({ ...hit, label: thing ? names.split("\n")[things.indexOf(thing)]! : hit.label, ...KINDS[kind], ...(group && { group }) }));
     const known: Hit[] = pasted ? [] : [
       ...PAGES,
       ...own,
@@ -99,13 +100,13 @@ function Search({ shell, field, onClose }: { shell: ShellData | undefined; field
       { group: "Ask", kind: "logs", label: `Search logs for "${words}"`, to: "/logs", search: { q: words } },
       ...(shell?.ai ? [{ group: "Ask", kind: "agent", label: `Ask Vigie "${words}"`, to: `${ACTION}ask`, search: { q: words } } satisfies Hit] : []),
     ];
-    return [...rank([...fromServer, ...known], words, (hit) => asked === words && fromServer.includes(hit)), ...plain(ask)];
-  }, [words, pasted, asked, server.data, boards.data, shell, theme, waiting, own, things, names]);
+    return [...rank([...fromServer, ...known], words, (hit) => answer.isSure && fromServer.includes(hit)), ...plain(ask)];
+  }, [words, pasted, answer, boards.data, shell, theme, waiting, own, things, names]);
   const at = Math.min(chosen, found.length - 1);
   const isAnswered = asked === words && !server.isFetching && !server.isError;
   const isNothing = isAnswered && found.every(({ hit }) => hit.group === "Ask");
-  /** The first answer of all is still to come: its lines stand where they will be, before what can always be asked. */
-  const isWaiting = words.length > 1 && !server.data && !server.isError;
+  /** Nothing of the server is in the list and its answer is still to come: its lines stand where they will be, before what can always be asked. */
+  const isWaiting = words.length > 1 && !answer.isSure && !server.isError && !answer.found.some(({ label }) => match(label, words));
 
   useEffect(() => {
     list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });

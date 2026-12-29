@@ -36,6 +36,12 @@ export function pastedId(text: string): string {
   return /^[0-9a-f]{16,32}$/i.test(value) || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(value) ? value : "";
 }
 
+/** What the server found for these words. Until it comes, its answer to the words before says nothing sure: only what holds these too is still in the list, and nothing at all for a pasted id. */
+export function answerTo<T>(words: string, asked: string, { data = [], isPlaceholderData: isLast }: { data?: readonly T[]; isPlaceholderData: boolean }): { found: readonly T[]; isSure: boolean } {
+  const isSure = asked === words && !isLast;
+  return { found: isSure || !pastedId(words) ? data : [], isSure };
+}
+
 /** Each word must be there. The start of the name counts most, then the start of a word, then anywhere. Null when a word is missing. */
 export function match(label: string, words: string): Omit<Found, "hit"> | null {
   const low = label.toLowerCase();
