@@ -56,7 +56,7 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .name > span { overflow: hidden; text-overflow: ellipsis; }
 .line[data-whole][data-whole] { height: auto; min-height: var(--k-row); padding-block: 8px; }
 .line[data-two][data-two] { height: calc(var(--k-lead) * 2 + 16px); }
-.line[data-whole] .name > span { overflow-wrap: anywhere; white-space: normal; }
+.line[data-whole] .name span { overflow-wrap: anywhere; white-space: normal; }
 .note { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .state { flex: 0 0 auto; min-width: 0; margin-left: auto; color: var(--k-text-2); white-space: nowrap; }
 .state > svg { display: block; }
@@ -68,6 +68,7 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
 .figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .state + .figure { margin-left: 0; }
+.line[data-whole] .figure + .control { margin-left: 0; }
 .control { --k-control: var(--k-control-in); display: flex; flex: none; gap: 4px; margin-left: auto; }
 /* The dots of a menu stand on the edge, not their target. */
 .control:has(> [data-kind="quiet"]) { margin-right: -8px; }
@@ -78,11 +79,13 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 /* No room for both: the note goes under the name, for all of them, so they keep one height. */
 @container (max-width: 380px) {
   .lines:has(.note) .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: center; gap: 0 12px; height: 56px; }
+  .lines:has(.note) .line[data-whole] { height: auto; min-height: 56px; }
   .lines:has(.note) :is(.state, .figure, .control) { grid-row: 1 / 3; margin-left: 0; align-self: center; }
   .lines:has(.note) .name { grid-row: 1 / 3; grid-column: 1; }
   .lines:has(.note) .name:has(+ .note) { grid-row: 1; }
   .lines:has(.note) .state { grid-column: 2; }
   .lines:has(.note) :is(.figure, .control) { grid-column: 3; }
+  .lines:has(.note) .figure:has(+ .control) { grid-column: 2; }
   .lines .note { grid-row: 2; grid-column: 1; font-size: var(--k-text-small); }
 }
 @media (forced-colors: active) { .line[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }
