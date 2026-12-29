@@ -2,7 +2,7 @@ import { shortRelease } from "../../server/lib/short-release.ts";
 import { describe, expect, test } from "bun:test";
 import { kept, readerOf } from "../../web/src/kit/highlighter.ts";
 import { asOf, cutAt, langOf, readName, said, statusInk, type NameOf } from "../../web/src/kit/names.ts";
-import { endOf, partsOf } from "../../web/src/kit/ident.tsx";
+import { endOf, hasEnd, partsOf } from "../../web/src/kit/ident.tsx";
 import { shapeOf } from "../../web/src/kit/name.tsx";
 import { readLog, readSearch, readShape } from "../../web/src/kit/log.ts";
 import { readStatement, written, type Piece } from "../../web/src/kit/reading.ts";
@@ -228,6 +228,9 @@ test("a query is read as the statement it is, wherever it is named", () => {
 test("a name that is cut goes on at its last word", () => {
   const ends = (name: string) => name.slice(endOf(name));
   expect(["/v1/orders/:id/checkout", "postwing.example /v2/email/outbound-emails", "paynest.payment.ingest", "/v1/orders/:id", "tallio.customer.sync", "/v1/warehouses/reservation-adjustments", "tsk_2b6a9482720d11aa4"].map(ends)).toEqual(["/checkout", "/outbound-emails", ".ingest", "/orders/:id", ".customer.sync", "-adjustments", "2720d11aa4"]);
+  // A short word at the end is whole when nothing longer stands before it.
+  expect(["parcelo.ship", "invoices.sync", "tax.declare"].map(ends)).toEqual([".ship", ".sync", ".declare"]);
+  expect(["parcelo.ship", "invoices.sync", "connections", "worker-2"].map(hasEnd)).toEqual([true, true, false, false]);
 });
 
 test("what is left of a cut path is never the name of another one: two letters of its start, or its last part alone", () => {

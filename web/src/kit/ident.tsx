@@ -65,8 +65,10 @@ const END = 10;
 /** Where a cut name goes on: at its last word, `/checkout`, or the last two when it is short, `.customer.sync`. Of a longer one, what follows a dash; without any, its last letters. A lone letter before the slash says nothing. */
 export function endOf(name: string): number {
   const start = name.slice(0, -5);
-  return [/[/.: ][^/.: ]*$/, /[-_][^-_]*$/].map((mark) => start.search(mark)).find((at) => at >= 0 && name.length - at <= 16) ?? name.length - END;
+  return [/[/.: ][^/.: ]*$/, /[-_][^-_]*$/].map((mark) => start.search(mark)).find((at) => at >= 0 && name.length - at <= 16) ?? (/[/.:](?=[^/.:]+$)/.exec(name)?.index || name.length - END);
 }
+/** A short name of one word has nothing before its end. `parcelo.ship` has: its last word is what it is. */
+export const hasEnd = (name: string) => name.length >= 14 || (name.length > 8 && /^[^\s/.:]+[/.:][^\s/.:]+$/.test(name));
 /** Fewer letters of its start than this say nothing: `/p…/:slug` is the shortest a path is cut to. */
 const LEAST = 3;
 /** A long name in what gives way, what stands between, and what stays. Where fewer than `least` letters of the start would be left, the last part stands alone, `:slug`: `/:slug` is another page. */
@@ -86,8 +88,7 @@ export const nameWidth = (text: string, as?: NameOf) => (readName(said(text, as)
 export function Ends({ as, children: recorded }: { as?: NameOf; children: string }) {
   const children = said(recorded, as);
   if (langOf(children, as)) return <span className={css.line}><Read as={as}>{children}</Read></span>;
-  // A shorter one has nothing before its last word.
-  if (children.length < 14) return <Read as={as}>{children}</Read>;
+  if (!hasEnd(children)) return <Read as={as}>{children}</Read>;
   const { start, between, end: word, least } = partsOf(children);
   const [at, end] = [start.length, between + word];
   const pieces = readName(children, as);

@@ -12,6 +12,7 @@
 @container window (min-width: 721px) { .release + [data-aside] { margin-left: 0; } }
 .now { display: grid; grid-column: span 4; min-width: 0; }
 .quiet { color: var(--k-muted); }
+.late, .late * { color: var(--k-bad-ink); }
 
 /* Each thing that needs somebody: what it is and since when, how much and why, then how much in squares. */
 .needs { display: grid; flex: 1 0 auto; align-content: stretch; grid-auto-rows: max-content; grid-template-rows: repeat(5, auto); margin: 0; padding: 0; overflow: auto; list-style: none; }
@@ -25,9 +26,11 @@
 .needs p > b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .needs p > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .needs time { color: var(--k-muted); font-size: var(--k-text-small); }
-.needs > li > svg { min-height: 0; }
 .needs .reason { white-space: normal; }
 .called { min-width: 0; overflow: hidden; color: var(--k-text); font-weight: var(--k-weight-strong); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+/* What needs somebody is said whole: it goes on under its first words. */
+.needs .called { overflow-wrap: anywhere; white-space: normal; }
+.needs > li > :is(svg, time) { align-self: start; }
 /* Its words, and how much in squares: under them, or at the end of their line on a phone. */
 .said { display: contents; }
 .needs .drawn { display: flex; grid-column: 2 / -1; align-items: center; min-height: 12px; }
