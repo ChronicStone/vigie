@@ -73,13 +73,16 @@ export async function askAgain(client: QueryClient) {
   await client.invalidateQueries();
 }
 
-/** What is on its way, by what it asks. */
-const onItsWay = new Map<string, Promise<unknown>>();
-/** Asked again before its answer, by a key that is held or pressed twice, it is the same ask: one is sent, and both have its answer. */
+/** The last ask of each function that has no answer yet. */
+const onItsWay = new Map<string, { ask: string; sent: Promise<unknown> }>();
+/** Asked again before its answer, by a key that is held or pressed twice, it is the same ask: one is sent, and both have its answer. With another one between them it is not: off, on and off again ends on off. */
 export function askOnce<F extends AnyFn>(fn: F, data: Input<F>): Promise<Output<F>> {
-  const ask = hashKey([keyOf(fn), data]);
-  const sent = onItsWay.get(ask) ?? fn({ data }).finally(() => onItsWay.delete(ask));
-  onItsWay.set(ask, sent);
+  const name = keyOf(fn);
+  const ask = hashKey([data]);
+  const last = onItsWay.get(name);
+  if (last?.ask === ask) return last.sent as Promise<Output<F>>;
+  const sent = fn({ data }).finally(() => { if (onItsWay.get(name)?.sent === sent) onItsWay.delete(name); });
+  onItsWay.set(name, { ask, sent });
   return sent as Promise<Output<F>>;
 }
 
