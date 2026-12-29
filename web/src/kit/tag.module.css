@@ -10,10 +10,15 @@ a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
 .tag:has(> svg) { gap: 8px; }
 .tag[data-tone="quiet"]:has(> svg) { color: var(--k-lit); }
 
-/* Beside the name of a block it gives way before the name does: for how long goes first. */
+/* After a name in a row it is whole or it is not there: "…" alone says nothing. A tall row has room for it under the name. */
+[role="gridcell"]:has(> * + .tag) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--k-beside); max-height: var(--k-tag); }
+[role="gridcell"]:has(> * + .tag) > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-tall] [role="gridcell"]:has(> * + .tag) { max-height: calc(var(--k-tag) * 2 + 4px); }
+
+/* Beside the name of a block it gives way before the name does: for how long goes, and the rest is whole. */
 :has(> h2 ~ .tag time) { container-type: inline-size; }
-h2 ~ .tag:has(time) { flex: 0 1000 auto; min-width: 48px; }
-h2 ~ .tag:has(time) > span { overflow: hidden; text-overflow: ellipsis; }
+h2 ~ .tag:has(time) { flex: 0 1000 auto; min-width: min-content; }
+h2 ~ .tag:has(time) > span { display: flex; flex-wrap: wrap; column-gap: 4px; height: var(--k-lead-caption); overflow: hidden; }
 @container (max-width: 320px) { h2 ~ .tag time { display: none; } }
 
 .state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
