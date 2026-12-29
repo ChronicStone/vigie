@@ -23,6 +23,7 @@ import { problemOf } from "../query/index.ts";
 import { withItsMetric } from "../query/metric-names.ts";
 import { muteRuleFor } from "../state/issues.ts";
 import { declareRelease } from "../state/releases.ts";
+import { keep } from "./keep.ts";
 import { inFull } from "./made-metrics.ts";
 import { madeByOf } from "./markers.ts";
 import { checkConsoleSql } from "./metrics.ts";
@@ -329,20 +330,12 @@ async function sloValue(good: string, total: string, from: number, to: number, e
   return { good: Number(g?.v ?? 0), total: Number(t?.v ?? 0) };
 }
 
-const sloCache = new Map<string, { at: number; value: ReturnType<typeof computeSlos> }>();
-
 /** Objectives cover 30 days and move slowly: one minute of cache spares about 120 queries per open. */
 export function slos(input: { env: string }) {
-  // Each project has its own, and one page that leaves must not fail it for the others.
+  // One page that leaves must not fail it for the others.
   const what = nowReading();
   if (what === "nothing" || (typeof what === "object" && what.environments && !what.environments.has(input.env))) return Promise.resolve([]);
-  const key = `${typeof what === "string" ? what : what.project.id}:${input.env}`;
-  const cached = sloCache.get(key);
-  if (cached && Date.now() - cached.at < 60_000) return cached.value;
-  const value = forEveryone(() => computeSlos(input));
-  sloCache.set(key, { at: Date.now(), value });
-  value.catch(() => sloCache.delete(key));
-  return value;
+  return forEveryone(() => keep(`budgets ${input.env}`, 60_000, () => computeSlos(input)));
 }
 
 function computeSlos(input: { env: string }) {

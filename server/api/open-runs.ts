@@ -1,4 +1,3 @@
-import { limits } from "../access/reading.ts";
 import { config } from "../config.ts";
 import { appDb } from "../lib/appdb.ts";
 import { query, type Params } from "../lib/clickhouse.ts";
@@ -83,13 +82,11 @@ type Said = { before: string[]; from: (columns: string, only: string, ofOlder?: 
  * other, in the memory of one, and kept for ten minutes.
  */
 async function saidOf({ env, to }: Scope): Promise<Said> {
-  // Whoever may read less is never given what someone else read.
-  const whose = `${env} ${JSON.stringify(limits())}`;
   const HERE = "Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp < toDateTime64({until:String}, 3)";
   const read = <T>(sql: string, from: number, until: number, runs?: string[]) => query<T>(sql, { params: { env, from: dt(from), until: dt(until), runs } });
   const recent = Math.floor(to / HALF_DAY) * HALF_DAY - HALF_DAY;
   // A reminder for in two weeks is written down long before its time. Kept a little longer than its answer, so that none is missed as the week moves on.
-  const planned = await keep(`planned ${whose} ${Math.floor(to / KEPT)}`, KEPT, () => query<{ run: string }>(
+  const planned = await keep(`planned ${env} ${Math.floor(to / KEPT)}`, KEPT, () => query<{ run: string }>(
     `SELECT toString(Run) AS run FROM run_events WHERE Environment = {env:String} AND Timestamp <= toDateTime64({to:String}, 3) AND Run IN (SELECT Run FROM run_events WHERE Environment = {env:String} AND Timestamp < toDateTime64({edge:String}, 3) AND RunAt != '' AND ${DUE} >= {since:Int64}) GROUP BY Run HAVING ${IS_OPEN} LIMIT 100000`,
     { params: { env, to: dt(to), edge: dt(to - LOOK_BACK + 2 * KEPT), since: to - LOOK_BACK } },
   ));
@@ -98,9 +95,9 @@ async function saidOf({ env, to }: Scope): Promise<Said> {
   const andPlanned = planned.length ? " UNION ALL SELECT run FROM planned" : "";
   const withPlanned = planned.length ? ["planned AS (SELECT toUInt64(arrayJoin({planned:Array(String)})) AS run)"] : [];
   const plannedRuns = planned.length ? { planned: planned.map(({ run }) => run) } : {};
-  const weekly = await keep(`run events ${whose} ${recent}`, KEPT, async () => Number((await read<{ n: number }>(`SELECT count() AS n FROM run_events WHERE ${HERE}`, to - LOOK_BACK, to))[0]!.n));
+  const weekly = await keep(`run events ${env} ${recent}`, KEPT, async () => Number((await read<{ n: number }>(`SELECT count() AS n FROM run_events WHERE ${HERE}`, to - LOOK_BACK, to))[0]!.n));
   if (weekly <= MANY) return { before: withPlanned, from: (columns, only, ofOlder = only) => all(columns, [WEEK + only], ofOlder), open: `SELECT Run FROM run_events WHERE ${WEEK} GROUP BY Run HAVING ${IS_OPEN}${andPlanned}`, lately: LAST_DAY, params: plannedRuns, weekly };
-  const left = await keep(`left open ${whose} ${recent}`, KEPT, async () => {
+  const left = await keep(`left open ${env} ${recent}`, KEPT, async () => {
     const found = new Set<string>();
     for (let from = recent - LOOK_BACK; from < recent; from += HALF_DAY)
       for (const { run } of await read<{ run: string }>(`SELECT toString(Run) AS run FROM run_events WHERE ${HERE} GROUP BY Run HAVING ${IS_OPEN} LIMIT 500000`, from, from + HALF_DAY)) found.add(run);
@@ -287,7 +284,7 @@ type Known = Row & { run: string; /** When it was first heard of here, and wheth
 async function sinceFirst({ env, to }: Scope, runs: Known[]): Promise<Known[]> {
   const asked = runs.filter(({ tries, settled }) => tries && !settled).slice(0, MOST_OLDER);
   if (!asked.length) return runs;
-  const older = await keep(`older ${env} ${JSON.stringify([limits(), asked.map(({ run, first }) => [run, first])])}`, KEPT, async () => {
+  const older = await keep(`older ${env} ${JSON.stringify(asked.map(({ run, first }) => [run, first]))}`, KEPT, async () => {
     const rows = await query<{ run: string }>("SELECT DISTINCT toString(Run) AS run FROM run_events WHERE Environment = {env:String} AND Timestamp < toDateTime64({week:String}, 3) AND Run IN (SELECT toUInt64(arrayJoin({runs:Array(String)})))", { params: { env, week: dt(to - LOOK_BACK), runs: asked.map(({ run }) => run) }, timeout: SOON });
     const known = new Set(rows.map(({ run }) => run));
     return olderOf(env, asked.filter(({ run }) => known.has(run)).map(({ id, first }) => ({ id, before: first })), SOON);

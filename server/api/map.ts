@@ -1,5 +1,4 @@
 import { ownNames } from "../lib/own-names.ts";
-import { limits } from "../access/reading.ts";
 import { hasSlot, isHeld } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
@@ -164,7 +163,7 @@ const HANDLERS = 600_000;
  * requests of a route tell it, and it changes with a release at most: it is a third of the map, read once in ten minutes.
  */
 const readHandlers = (scope: Scope, params: object) =>
-  keep(`handlers ${scope.env} ${JSON.stringify(limits())} ${Math.round((scope.to - scope.from) / HANDLERS)} ${Math.floor(scope.to / HANDLERS)}`, HANDLERS, () => query<{ service: string; route: string; module: string }>(
+  keep(`handlers ${scope.env} ${Math.round((scope.to - scope.from) / HANDLERS)} ${Math.floor(scope.to / HANDLERS)}`, HANDLERS, () => query<{ service: string; route: string; module: string }>(
     `WITH asked AS (
       SELECT ServiceName AS service, toString(HttpRoute) AS route, arrayJoin(groupArraySorted(20)((cityHash64(SpanId), SpanId, toString(SpanAttributes['vigie.module'])))) AS one, one.2 AS id, one.3 AS written
       FROM spans WHERE ${where(scope)} AND SpanKind = 'Server' GROUP BY service, route

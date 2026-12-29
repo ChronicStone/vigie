@@ -1,4 +1,3 @@
-import { limits } from "../access/reading.ts";
 import { query } from "../lib/clickhouse.ts";
 import { dt } from "./http.ts";
 import { keep } from "./keep.ts";
@@ -17,7 +16,7 @@ export function leftBehind({ kinds, over, prefix, env, to, since }: { kinds: str
   if (since <= to - LOOK_BACK) return Promise.resolve([]);
   const HERE = "Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND TaskKind IN {kinds:Array(String)} AND Subject != '' AND ({prefix:String} = '' OR startsWith(TaskKey, {prefix:String}))";
   // A week is much to read, and what is stuck since a day is stuck in five minutes. One that moves on is read with what is recent.
-  return keep(`left behind ${env} ${kinds.join()} ${prefix} ${JSON.stringify(limits())} ${Math.round((to - since) / KEPT)} ${Math.floor(to / KEPT)}`, KEPT, async () => (await query<Row>(
+  return keep(`left behind ${env} ${kinds.join()} ${prefix} ${Math.round((to - since) / KEPT)} ${Math.floor(to / KEPT)}`, KEPT, async () => (await query<Row>(
     `SELECT key, kind, argMax(began, ended) AS first, max(ended) AS last, argMax(worked, ended) AS done, argMax(how, ended) AS outcome, argMax(id, ended) AS run, argMax(why, ended) AS code, any(who) AS account
     FROM (
       SELECT Subject AS key, TaskKind AS kind, Run, any(TaskId) AS id, intDiv(min(Place), 4000) AS began, intDiv(max(Place), 4000) AS ended, countIf(Outcome = 'succeeded') > 0 AS worked, argMax(Outcome, Place) AS how, argMax(Reason, Place) AS why, any(AccountId) AS who

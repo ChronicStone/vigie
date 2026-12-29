@@ -1,6 +1,5 @@
 import type { Process } from "../../sdk/v1.ts";
 import { type Visit, visitsOf, worstFirst } from "../answers/visits.ts";
-import { identity } from "../access/personal.ts";
 import { followed } from "../definitions/followed.ts";
 import { accountFacts, accountName, peopleLike, personName } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
@@ -10,7 +9,6 @@ import { clockOf, DAY, paramsOf, SLOT } from "./clock.ts";
 import { scopeOf, scopeParams, where, type ScopeInput } from "./http.ts";
 import { type Households, households } from "./households.ts";
 import { titleOf } from "./issues.ts";
-import { projectHere } from "./place.ts";
 import { shortKey, stepsOf, thingOf } from "./process-board.ts";
 import { accountsWith, type Thing, thingsOf, thingsOfAccount } from "./things.ts";
 import { FOLLOWED, readQueues, stillFailed } from "./queues.ts";
@@ -69,8 +67,7 @@ const pathTo = (process: string, key: string) => { const thing = thingOf(key); r
 /** What goes wrong for each customer, and the things of theirs that are on their way. The same for the list and for each page. */
 export function troubles(input: ScopeInput) {
   const { env, from, to, services = "" } = input;
-  // Whoever may not know who people are reads aliases: their answer is never the one of someone else.
-  return keep(`customers ${projectHere() ?? ""} ${identity("person", "-", env)} ${env} ${services} ${Math.round((to - from) / 60_000)} ${Math.floor(to / 15_000)}`, 15_000, () => readTroubles(input));
+  return keep(`customers ${env} ${services} ${Math.round((to - from) / 60_000)} ${Math.floor(to / 15_000)}`, 15_000, () => readTroubles(input));
 }
 
 async function readTroubles(input: ScopeInput) {

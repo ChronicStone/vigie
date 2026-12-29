@@ -1,6 +1,6 @@
 import { burnOf, lastHeard, limitInside, noLonger, shareKept } from "./definitions/carried.ts";
 import { appliedAlerts, appliedProbes, groupsGoSilent, groupsPast, inUse, isUnder, isWatched, lastOf, measuredNow, neededFor, type Past, saysZero, type Seen, valueNow, valuesOver } from "./definitions/watching.ts";
-import { nowReading } from "./access/reading.ts";
+import { whoReads } from "./access/reading.ts";
 import { isOfMetrics, whyNotHeard, whyNothing } from "./heard.ts";
 import { said } from "./state/hearing.ts";
 import { DEFAULT_PROJECT } from "./access/store.ts";
@@ -211,8 +211,8 @@ const baselines = new Map<string, { at: number; value: ReturnType<typeof sigmaLi
 
 /** The last 7 days of the same value, read at most every 10 minutes per alert. */
 export async function anomalyBaseline(rule: AlertRule, env: string, now = Date.now()) {
-  const what = nowReading();
-  const key = `${typeof what === "string" ? what : what.project.id}:${env}:${JSON.stringify(rule.when)}:${rule.window}:${rule.sigma}`;
+  // One in SQL can read every environment that its reader may.
+  const key = `${whoReads()}:${env}:${JSON.stringify(rule.when)}:${rule.window}:${rule.sigma}`;
   const cached = baselines.get(key);
   if (cached && now - cached.at < 600_000) return cached.value;
   const step = seconds(rule.window);

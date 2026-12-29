@@ -15,8 +15,6 @@ import { projectHere } from "./place.ts";
 import { queueBoard } from "./queues.ts";
 
 const [SECOND, HOUR] = [1000, 3_600_000];
-/** Two people who may not read the same environments must not share a list of them. */
-const environmentsRead = () => { const what = nowReading(); return typeof what === "string" ? what : what.environments ? [...what.environments].toSorted((a, b) => a.localeCompare(b)).join() : "all"; };
 
 /** How long the frame waits for what only the store knows. What comes later is there for the next question, a moment after. */
 const PATIENCE = 2 * SECOND;
@@ -24,14 +22,13 @@ const soon = <T>(asked: Promise<T>) => Promise.race([asked, Bun.sleep(PATIENCE).
 
 /** What is around every page: who reads it, what sends, and how many things wait in each place. */
 export async function shell({ env }: { env: string }, actor: Actor) {
-  const place = projectHere() ?? "";
   const reads = nowReading();
   // Who is here, what they may do and what is open are in Vigie's own files: they never wait for the store, nor go with it.
   let unread: string | null = null;
   const [seen, stuck, first, there] = await Promise.all([
-    soon(keep(`sends ${place} ${environmentsRead()}`, 60 * SECOND, () => query<{ service: string; environment: string }>("SELECT DISTINCT ServiceName AS service, Environment AS environment FROM logs WHERE Timestamp >= now() - INTERVAL 7 DAY ORDER BY service"))).catch((error: Error) => { unread = error.message.replace(/^\d{3}\|/, ""); return []; }),
+    soon(keep("sends", 60 * SECOND, () => query<{ service: string; environment: string }>("SELECT DISTINCT ServiceName AS service, Environment AS environment FROM logs WHERE Timestamp >= now() - INTERVAL 7 DAY ORDER BY service"))).catch((error: Error) => { unread = error.message.replace(/^\d{3}\|/, ""); return []; }),
     // The same queues as those Home and Jobs show in red. Without them the frame still stands.
-    soon(keep(`stuck ${place} ${env}`, 20 * SECOND, async () => (await queueBoard({ env, from: Date.now() - 6 * HOUR, to: Date.now() })).queues.filter(({ late, blocker }) => late || blocker).length)).catch(() => null),
+    soon(keep(`stuck ${env}`, 20 * SECOND, async () => (await queueBoard({ env, from: Date.now() - 6 * HOUR, to: Date.now() })).queues.filter(({ late, blocker }) => late || blocker).length)).catch(() => null),
     typeof reads === "string" ? null : soon(firstEvent(reads.project, env)),
     soon(ping()),
     soon(loadPeople()),

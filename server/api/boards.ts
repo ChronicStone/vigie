@@ -12,6 +12,7 @@ import { registry } from "../extensions/index.ts";
 import { dashboard, dashboards } from "./dashboards.ts";
 import { draftOf, hasDraft, unsaved } from "./drafts.ts";
 import { type Actor, HttpError, type ScopeInput } from "./http.ts";
+import { keep } from "./keep.ts";
 import { projectHere } from "./place.ts";
 
 const here = () => projectHere() ?? DEFAULT_PROJECT;
@@ -74,7 +75,6 @@ export type Glimpse =
   | { is: "sizes"; start: number; step: number; moments: number[][]; slow: number }
   | { is: "list"; rows: { label: string; value: number | null }[]; means: Meaning };
 const POINTS = 48;
-const kept = new Map<string, { until: number; glance: Promise<Glance> }>();
 
 /** What a dashboard says now. Asked once in five minutes for everyone who sees the same, and more often for a short period. */
 export async function boardGlance({ id, env, from, to }: { id: string } & ScopeInput, by: Actor): Promise<Glance> {
@@ -83,16 +83,9 @@ export async function boardGlance({ id, env, from, to }: { id: string } & ScopeI
   const span = found.period ? LONG[shortOf(found.period)] : to - from;
   const now = Date.now();
   const isNow = found.period !== undefined || now - to < HOUR / 60;
-  const people = can(by.access, "personal-data:read", { project: here(), environment: env });
-  const key = JSON.stringify([here(), env, people, id, found.sheet, found.tiles, Math.round(span / MINUTE), isNow ? 0 : to]);
-  const last = kept.get(key);
-  if (last && last.until > now) return last.glance;
-  for (const [name, { until }] of kept) if (until <= now) kept.delete(name);
   const end = isNow ? now : to;
-  const glance = glanceOf(tilesOf(found), { env, from: end - span, to: end }, by);
-  kept.set(key, { until: now + Math.min(5 * MINUTE, span / 12), glance });
-  glance.catch(() => kept.delete(key));
-  return glance;
+  const asked = JSON.stringify(["glance", env, id, found.sheet, found.tiles, Math.round(span / MINUTE), isNow ? 0 : to]);
+  return keep(asked, Math.min(5 * MINUTE, span / 12), () => glanceOf(tilesOf(found), { env, from: end - span, to: end }, by));
 }
 
 /** "p95" for what 5% go over: in a list it is short, on its page it has the name its author gave it. */

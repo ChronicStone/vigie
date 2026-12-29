@@ -1,7 +1,8 @@
 /** Dashboards on a real store: an afternoon of a small shop. Everything here is invented. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { localAccess, personAccess } from "../../server/access/can.ts";
-import { reading } from "../../server/access/reading.ts";
+import type { Permission } from "../../server/access/permissions.ts";
+import { reading, readingOf } from "../../server/access/reading.ts";
 import { board, boardGlance } from "../../server/api/boards.ts";
 import { dashboard, saveDashboard } from "../../server/api/dashboards.ts";
 import type { Actor } from "../../server/api/http.ts";
@@ -111,6 +112,20 @@ describe.skipIf(!CH)("a dashboard", () => {
     expect(read[1]).toMatchObject({ says: "New", sql: expect.stringContaining("SELECT"), value: expect.any(Number) });
     // In the list: its first figure, and its first chart over time.
     expect(await as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by))).toMatchObject({ figures: [{ title: "New", value: expect.any(Number) }], main: { is: "curve", counts: true, failing: false, values: expect.any(Array) } });
+  });
+
+  test("in the list, two people who may not read the same are never given each other's figures", async () => {
+    await exec(`INSERT INTO logs (Timestamp, Environment, ServiceName) VALUES ${[1, 2, 3].map((n) => `(${time(NOW - n * 60_000)}, 'STG', 'shop-api')`).join(", ")}`);
+    const { id } = as(() => saveDashboard({ title: "Everywhere", rows: [{ tiles: [{ id: "n", title: "Lines", as: "number", sql: "SELECT count() AS n FROM logs WHERE $__timeFilter(Timestamp)", span: 12 }] }] }, by));
+    const lines = async (reads: string[] | null) => {
+      const who: Actor = { ...reader, access: personAccess({ userId: "mina" }, [{ project: "default", environments: reads && new Set(reads), permissions: new Set<Permission>(["telemetry:read", "personal-data:read"]) }]) };
+      return (await reading(readingOf(who.access, { id: "default", dataKey: "" }), () => boardGlance({ id: `/dashboards/${id}`, ...period, env: "STG" }, who))).figures[0]?.value;
+    };
+    const all = await lines(null);
+    expect(all).toBeGreaterThan(80);
+    expect(await lines(["STG"])).toBe(3);
+    expect(await lines(null)).toBe(all!);
+    expect(await lines(["PRD", "STG"])).toBe(all!);
   });
 
   test("a dashboard is known by the drawing it opens with: who has most, and how many of each size", async () => {

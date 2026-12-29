@@ -42,7 +42,7 @@ export async function firstEvent({ dataKey }: OfProject, environment: string) {
   const all = await everyFirst();
   const told = of(all, dataKey, environment);
   if (told !== null || !all.length) return told;
-  const [came] = await keep(`first ${dataKey} ${environment}`, 5 * SECOND, () => forVigie(() => query<First>(firstIn("WHERE Project = {project:String} AND Environment = {environment:String}"), { params: { project: dataKey, environment }, timeout: 5 })), (found) => found.length > 0).catch(() => []);
+  const [came] = await forVigie(() => keep(`first ${dataKey} ${environment}`, 5 * SECOND, () => query<First>(firstIn("WHERE Project = {project:String} AND Environment = {environment:String}"), { params: { project: dataKey, environment }, timeout: 5 }), (found) => found.length > 0)).catch(() => []);
   return came?.at ?? null;
 }
 
