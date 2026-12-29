@@ -68,6 +68,15 @@ test("one of them opens over the list: what is unusual in it first, and what ran
   nothingWrong();
 });
 
+test("what the project draws of its own events is in the line", async () => {
+  // The demo has the renderers of a first version, one of them for `paynest.*`.
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "paynest.provider=paynest", from: String(NOW - 3_660_000), to: String(NOW) })}`);
+  await lines().getByRole("row").nth(1).click();
+  await page.getByRole("region", { name: "Paynest", exact: true }).getByRole("definition").getByText("paynest", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  nothingWrong();
+});
+
 test("a limit narrows it", async () => {
   await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render", from: String(NOW - 3_660_000), to: String(NOW) })}`);
   await page.getByRole("textbox", { name: "Filter lines" }).fill("firstByte>300");

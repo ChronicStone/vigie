@@ -44,7 +44,7 @@ export function Viewed({ view }: { view: View }): ReactNode {
 }
 
 /** Several of them, one under the other: what is short goes in rows, what is long takes the width. */
-function Views({ views }: { views: readonly View[] }) {
+export function Views({ views }: { views: readonly View[] }) {
   return views.map((view, i) => <Fragment key={i}>{isNode(view) ? <Long view={view} /> : view ? <Pad>{view}</Pad> : null}</Fragment>);
 }
 function Long({ view }: { view: Node }): ReactNode {

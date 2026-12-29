@@ -7,7 +7,8 @@ import { Go, useGo } from "@web/lib/go.tsx";
 import { handed } from "@web/lib/handed.ts";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Answer, BrokeAt, Button, ButtonLink, copyText, Field, type FieldDeeds, FieldRows, FieldRowsToCome, Happened, Hole, IconButton, Level, Menu, MenuItem, MenuLine, Over, Said, Section, TimeSplit, usePlan } from "../kit/index.ts";
+import { Answer, BrokeAt, Button, ButtonLink, copyText, Field, type FieldDeeds, FieldRows, FieldRowsToCome, Happened, Hole, IconButton, Level, Menu, MenuItem, MenuLine, Over, Pairs, Said, Section, TimeSplit, usePlan } from "../kit/index.ts";
+import { Views } from "../definitions/view.tsx";
 import { useScreen } from "../kit/slot.tsx";
 import { usePageOf } from "../shell/recorded-fields.tsx";
 import { countOf, foldedFirst, found, groupsOf, thrownOf } from "./fields.ts";
@@ -19,9 +20,14 @@ type Event = Awaited<ReturnType<typeof logEventFn>>;
 type Deeds = Pick<FieldDeeds, "onOnly" | "onWithout" | "isOn"> & { onAround: (event: { service: string; t: number }) => void; onAlert: (row: LogListRow) => void };
 
 /** What a line of its kind had, kept for the wait of the next one. */
-type Plan = { main: "issue" | "trace" | null; facts: string[]; broke: boolean; code: boolean; time: boolean; groups: { name: string; of: string[] }[] };
-const FIRST: Plan = { main: "trace", facts: ["Status", "Took"], broke: false, code: false, time: true, groups: [{ name: "Request", of: ["method", "path", "requestId"] }, { name: "App", of: ["service", "version", "host"] }] };
+type Plan = { main: "issue" | "trace" | null; facts: string[]; cause: string[]; broke: boolean; code: boolean; time: boolean; /** The titles of what the project draws. */ drawn: string[]; groups: { name: string; of: string[] }[] };
+const FIRST: Plan = { main: "trace", facts: ["Status", "Took"], cause: [], broke: false, code: false, time: true, drawn: [], groups: [{ name: "Request", of: ["method", "path", "requestId"] }, { name: "App", of: ["service", "version", "host"] }] };
 const mainOf = ({ fingerprint, traceId }: Event) => (fingerprint ? "issue" : traceId ? "trace" : null);
+/** What the project's own definitions say of an error. What the line says by itself is among its fields already. */
+const causeOf = ({ view: { error }, attrs }: Event) => {
+  const said = new Set(Object.values(attrs));
+  return [["Why", error?.why], ["What to do", error?.fix]].filter((pair): pair is [string, string] => Boolean(pair[1]) && !said.has(pair[1]!));
+};
 const ONCE = { staleTime: Infinity, refetchInterval: false } as const;
 
 /** One line, over the list: what happened, where it broke, where its time went, and every field of its event. A press on any value narrows the list behind it. */
@@ -41,7 +47,7 @@ export function EntryDrawer({ row, isOfKind, onClose, onStep, ...deeds }: { /** 
   const time = told && among !== undefined ? (told.time?.kinds.length ? { steps: told.time.steps, parts: partsOf(told.time) } : among?.spent ? { steps: among.spent.parts.length, parts: ownPartsOf(among.spent) } : null) : undefined;
   const source = code.isError ? null : code.data;
   const isWhole = event && facts && groups && time !== undefined && (!broke || source !== undefined);
-  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}${isOfKind ? " among its kind" : ""}`, isWhole ? { main: mainOf(event), facts: facts.map(({ label }) => label), broke, code: Boolean(source), time: Boolean(time), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
+  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}${isOfKind ? " among its kind" : ""}`, isWhole ? { main: mainOf(event), facts: facts.map(({ label }) => label), cause: causeOf(event).map(([name]) => name), broke, code: Boolean(source), time: Boolean(time), drawn: event.view.sections.map(({ title }) => title), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
   const go = useGo();
   const open = (subject: Subject) => { const { to, search } = toOf(subject); go(to, search); };
   const main = event ? mainOf(event) : plan.main;
@@ -98,19 +104,24 @@ function Inside({ row, plan, onOnly, onWithout, isOn, ...known }: { row: LogList
   const fold = (name: string) => setPressed((now) => { const next = new Set(now); if (!next.delete(name)) next.add(name); return next; });
   const stack = event?.view.error?.stack;
   const shown = groups && found(groups, word);
+  const cause = event ? causeOf(event) : undefined;
+  const drawn = event ? event.view.sections : plan.drawn.map((title) => ({ title, children: undefined }));
   const { main } = useScreen({ screen: "log", id: row.id }, {
     blocks: {
-      happened: <Happened isError={isBad} says={!isBad ? <Said words={[]}>{lineOf(row)}</Said> : event ? thrownOf(row, event.attrs) : <Hole w={320} />} facts={facts ?? { waiting: plan.facts }} isOn={isOn} onOnly={onOnly} />,
-      broke: event ? stack && event.frames.some(({ own }) => own) && <BrokeAt frames={event.frames} code={source} onCopy={() => copyText(stack)} />
+      message: <Happened isError={isBad} says={!isBad ? <Said words={[]}>{lineOf(row)}</Said> : event ? thrownOf(row, event.attrs) : <Hole w={320} />} facts={facts ?? { waiting: plan.facts }} isOn={isOn} onOnly={onOnly} />,
+      cause: (cause ?? plan.cause).length > 0 && <Section title="Cause">{cause ? <Pairs rows={cause} /> : <Pairs waiting={plan.cause} />}</Section>,
+      stack: event ? stack && event.frames.some(({ own }) => own) && <BrokeAt frames={event.frames} code={source} onCopy={() => copyText(stack)} />
         : plan.broke && <BrokeAt code={plan.code ? undefined : null} onCopy={() => {}} />,
-      time: event ? time && <Section title="Time" sum={say.times(time.steps, "step")} actions={mainOf(event) === "issue" && <ButtonLink render={<Go {...toTrace(event)} />}>Open trace</ButtonLink>}><TimeSplit parts={time.parts} /></Section>
+      trace: event ? time && <Section title="Time" sum={say.times(time.steps, "step")} actions={mainOf(event) === "issue" && <ButtonLink render={<Go {...toTrace(event)} />}>Open trace</ButtonLink>}><TimeSplit parts={time.parts} /></Section>
         : plan.time && <Section title="Time"><TimeSplit waiting /></Section>,
-      fields: <Section fills title="Fields" sum={groups && say.count(countOf(groups))} actions={<>
+      // With more under them they do not slide in a place of their own.
+      fields: <Section fills={drawn.length === 0} title="Fields" sum={groups && say.count(countOf(groups))} actions={<>
         <Field label="Find a field or a value" hideLabel placeholder="Find a field or a value" icon="search" value={sought} onChange={({ currentTarget }) => setSought(currentTarget.value)} />
         <IconButton kind="quiet" icon="copy" label="Copy the fields" onClick={() => event && copyText(JSON.stringify(event.attrs, null, 2))} />
       </>}>
         {!shown ? <FieldRowsToCome groups={plan.groups} /> : shown.length ? <FieldRows groups={shown} folded={shut} onFold={fold} onOnly={onOnly} onWithout={onWithout} isOn={isOn} onCopy={copyText} pageOf={(name, value) => { const page = pageOf(name, value); return page && (() => { const { to, search } = toOf(page); go(to, search); }); }} /> : <p className={css.none}>No field has it <Button kind="quiet" onClick={() => setSought("")}>Clear</Button></p>}
       </Section>,
+      drawn: drawn.length > 0 && drawn.map(({ title, children }) => <Section key={title} title={title}>{children ? <Views views={children} /> : <Pairs waiting={[title]} />}</Section>),
     },
   });
   return main;
