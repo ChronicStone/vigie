@@ -66,6 +66,14 @@ export function endOf(name: string): number {
   const start = name.slice(0, -5);
   return [/[/.: ][^/.: ]*$/, /[-_][^-_]*$/].map((mark) => start.search(mark)).find((at) => at >= 0 && name.length - at <= 16) ?? name.length - END;
 }
+/** Fewer letters of its start than this say nothing: `/p…/:slug` is the shortest a path is cut to. */
+const LEAST = 3;
+/** A long name in what gives way, what stands between, and what stays. Where fewer than `least` letters of the start would be left, the last part stands alone, `:slug`: `/:slug` is another page. */
+export function partsOf(name: string): { start: string; between: string; end: string; least: number } {
+  const at = endOf(name);
+  const between = /[/.: _-]/.test(name[at]!) ? name[at]! : "";
+  return { start: name.slice(0, at), between, end: name.slice(at + between.length), least: Math.min(LEAST, at) };
+}
 /** How wide the last letters are, in em: a browser cannot say it before it draws, and the start is cut to what they leave. */
 const widthOf = (text: string) => [...text].reduce((sum, one) => sum + (/[ijl.:,I]/.test(one) ? 0.25 : /[frtJ]/.test(one) ? 0.4 : /[sz/-]/.test(one) ? 0.5 : /[wmMW@]/.test(one) ? 0.92 : /[\dA-Z_]/.test(one) ? 0.68 : 0.6), 0.1);
 /** How wide a name of code is on a line of a list: every letter of its face is as wide, 0.6 of 13 px, a little closer. Nothing when it is read as words. */
@@ -79,13 +87,14 @@ export function Ends({ as, children: recorded }: { as?: NameOf; children: string
   if (langOf(children, as)) return <span className={css.line}><Read as={as}>{children}</Read></span>;
   // A shorter one has nothing before its last word.
   if (children.length < 14) return <Read as={as}>{children}</Read>;
-  const at = endOf(children);
-  const end = children.slice(at);
+  const { start, between, end: word, least } = partsOf(children);
+  const [at, end] = [start.length, between + word];
   const pieces = readName(children, as);
-  const [first, last] = pieces ? cutAt(pieces, at).map((side) => inked(side)) : [children.slice(0, at), end];
+  const [first, rest] = pieces ? cutAt(pieces, at) : [];
+  const [mark, last] = rest ? cutAt(rest, between.length) : [];
   // Words that end on a name end in its face, whose letters are all as wide.
-  const tail = pieces && cutAt(pieces, at)[1].every(({ text, ink }) => ink || text === " ") ? (end.length + 0.5) * 0.6 : widthOf(end);
-  return <span className={css.whole} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length } as CSSProperties}><span className={css.start}>{first}</span><span className={css.end}>{last}</span></span>;
+  const tail = rest?.every(({ text, ink }) => ink || text === " ") ? (end.length + 0.5) * 0.6 : widthOf(end);
+  return <span className={css.whole} data-cut="" {...face(pieces)} style={{ "--tail": `${tail.toFixed(2)}em`, "--letters": end.length, "--least": least, "--between": between.length } as CSSProperties}><span className={css.start}>{first ? inked(first) : start}</span>{between && <span className={css.mark}>{mark ? inked(mark) : between}</span>}<span className={css.end}>{last ? inked(last) : word}</span></span>;
 }
 
 /** On one line: a name is cut before its last letters, and words at their end. `GET /v1/cart`, `load /cart` and `postwing.example /v2/mails` are names. */

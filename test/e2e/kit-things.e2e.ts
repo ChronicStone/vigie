@@ -254,3 +254,22 @@ describe("lanes, ticks, picked rows and dense lines", () => {
     expect(await lanes.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 });
+
+test("at any width a path is cut to letters of its start and its last part, or to its last part alone", async () => {
+  const cell = page.getByRole("grid", { name: "Names" }).getByRole("gridcell").filter({ has: page.locator("[data-cut][data-name]") }).first();
+  const seen = await cell.evaluate((element) => {
+    const [whole, box] = [element.querySelector<HTMLElement>("[data-cut]")!, element as HTMLElement];
+    const [start, mark, end] = [...whole.children] as HTMLElement[];
+    [start!.textContent, mark!.textContent, end!.textContent] = ["/products", "/", ":slug"];
+    for (const [name, value] of [["--letters", 6], ["--least", 3], ["--between", 1]] as const) whole.style.setProperty(name, String(value));
+    const letter = mark!.getBoundingClientRect().width;
+    return Array.from({ length: 75 }, (_, i) => {
+      box.style.cssText = `box-sizing: content-box; padding: 0; width: ${30 + i * 2}px`;
+      const wide = (one: HTMLElement) => one.getBoundingClientRect().width;
+      const isCut = start!.scrollWidth > start!.clientWidth + 1;
+      const kept = Math.round((wide(start!) - 0.5) / letter);
+      return (isCut ? (wide(start!) < 1 ? "" : `${"/products".slice(0, kept - 1)}…`) : "/products") + (wide(mark!) < 1 ? "" : "/") + (end!.scrollWidth > end!.clientWidth + 1 ? ":…" : ":slug");
+    });
+  });
+  expect([...new Set(seen)]).toEqual([":…", ":slug", "/p…/:slug", "/pr…/:slug", "/pro…/:slug", "/prod…/:slug", "/produ…/:slug", "/produc…/:slug", "/products/:slug"]);
+});

@@ -2,7 +2,7 @@ import { shortRelease } from "../../server/lib/short-release.ts";
 import { describe, expect, test } from "bun:test";
 import { kept, readerOf } from "../../web/src/kit/highlighter.ts";
 import { asOf, cutAt, langOf, readName, said, statusInk, type NameOf } from "../../web/src/kit/names.ts";
-import { endOf } from "../../web/src/kit/ident.tsx";
+import { endOf, partsOf } from "../../web/src/kit/ident.tsx";
 import { shapeOf } from "../../web/src/kit/name.tsx";
 import { readLog, readSearch, readShape } from "../../web/src/kit/log.ts";
 import { readStatement, written, type Piece } from "../../web/src/kit/reading.ts";
@@ -228,6 +228,15 @@ test("a query is read as the statement it is, wherever it is named", () => {
 test("a name that is cut goes on at its last word", () => {
   const ends = (name: string) => name.slice(endOf(name));
   expect(["/v1/orders/:id/checkout", "postwing.example /v2/email/outbound-emails", "paynest.payment.ingest", "/v1/orders/:id", "tallio.customer.sync", "/v1/warehouses/reservation-adjustments", "tsk_2b6a9482720d11aa4"].map(ends)).toEqual(["/checkout", "/outbound-emails", ".ingest", "/orders/:id", ".customer.sync", "-adjustments", "2720d11aa4"]);
+});
+
+test("what is left of a cut path is never the name of another one: two letters of its start, or its last part alone", () => {
+  expect(partsOf("/products/:slug")).toEqual({ start: "/products", between: "/", end: ":slug", least: 3 });
+  expect(partsOf("accounts.company.refresh")).toEqual({ start: "accounts.company", between: ".", end: "refresh", least: 3 });
+  // All of a short start is there, or none of it.
+  expect(partsOf("/a/orders-of-today")).toMatchObject({ start: "/a", end: "orders-of-today", least: 2 });
+  // No word begins there.
+  expect(partsOf("tsk_2b6a9482720d11aa4")).toMatchObject({ between: "", end: "2720d11aa4" });
 });
 
 test("a release that is a commit is said in seven letters, and any other as it is", () => {
