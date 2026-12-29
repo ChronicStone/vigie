@@ -27,6 +27,9 @@ export function orderOf(names: readonly string[], layout?: Layout, general?: Lay
   return layout.blocks.flatMap((block, i) => place(block, [...layout.at, i]));
 }
 
+/** Of the blocks a page only draws where the project places them, the ones it does place. */
+export const placedIn = (names: readonly string[], layouts: readonly (Layout | undefined)[]) => names.filter((name) => layouts.some((layout) => layout && builtIn(layout.blocks).includes(name)));
+
 /** What is drawn as one: facts, names, links and buttons that follow each other, numbers side by side, or one question. */
 export type Piece =
   | { is: "built"; name: string }

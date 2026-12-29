@@ -12,7 +12,7 @@ import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { PageName } from "@web/shell/bar.tsx";
 import { OrGone } from "@web/shell/gone.tsx";
-import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, useIsRunKnown, useStepFacts } from "../flows/road.tsx";
+import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, StepSource, useIsRunKnown, useStepFacts } from "../flows/road.tsx";
 import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { useScreen } from "../kit/slot.tsx";
@@ -111,6 +111,7 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
       ...(plan.described && { story: <Story events={thing?.events} problem={thing?.problem} says={plan.says} /> }),
     },
     rail: { ...(!slim && error), facts: <Facts key={plan.at} at={at} id={id} label={plan.described ? up.label : ""} events={thing?.events} rest={file && rest} waiting={plan.facts} /> },
+    onAsk: { ...(hasSteps && { source: <StepSource key={plan.at} {...at} /> }) },
   });
   const isStrip = (node: ReactNode) => isValidElement(node) && node.key === "steps";
   return (

@@ -2,7 +2,7 @@ import { createContext, Fragment, lazy, Suspense, use, type ComponentProps, type
 import type { BlockOf, ScreenName } from "../../../sdk/screens.ts";
 import { layoutsOf, subjectOf, useFilled, useLayouts, type On } from "@web/lib/definitions.ts";
 import { linksIn } from "../definitions/named.tsx";
-import { orderOf, piecesOf, type Piece } from "../definitions/order.ts";
+import { orderOf, piecesOf, placedIn, type Piece } from "../definitions/order.ts";
 import { Sheet } from "./sheet.tsx";
 import { Split } from "./split.tsx";
 
@@ -10,7 +10,7 @@ import { Split } from "./split.tsx";
 type Named<S extends ScreenName> = { readonly [B in BlockOf[S]]?: ReactNode };
 type OnA<S extends ScreenName> = On & { screen: S };
 /** A page's blocks by name, the main ones and those beside them, each in its own order. A block that has nothing to say is null. */
-type Drawn<S extends ScreenName> = { blocks: Named<S>; rail?: Named<S>; /** The block that holds the links the definitions add with nothing else: a link alone is a line, never a block. It reads them with `useAddedLinks`. */ links?: BlockOf[S] };
+type Drawn<S extends ScreenName> = { blocks: Named<S>; rail?: Named<S>; /** Beside the page too, and only when the project places them. */ onAsk?: Named<S>; /** The block that holds the links the definitions add with nothing else: a link alone is a line, never a block. It reads them with `useAddedLinks`. */ links?: BlockOf[S] };
 
 const Added = createContext<ReactNode>(null);
 export const useAddedLinks = () => use(Added);
@@ -23,19 +23,20 @@ export const useAddedLinks = () => use(Added);
  *
  * The names are what people write in `screen("issue", (page) => [page.cause, …])`: a name never changes once it is out. They are listed in `sdk/screens.ts`.
  */
-export function Screen<S extends ScreenName>({ of, blocks, rail, label }: Omit<Drawn<S>, "links"> & { of: OnA<S>; /** Names what is beside the page, when there is something. */ label?: string }) {
+export function Screen<S extends ScreenName>({ of, blocks, rail, label }: Omit<Drawn<S>, "links" | "onAsk"> & { of: OnA<S>; /** Names what is beside the page, when there is something. */ label?: string }) {
   const { main, beside } = useScreen(of, { blocks, rail });
   if (!rail) return <Sheet>{main}</Sheet>;
   return <Split label={label ?? "Around it"} rail={beside.length ? beside : null}><Sheet>{main}</Sheet></Split>;
 }
 
 /** The same, for a page that places its columns itself. */
-export function useScreen<S extends ScreenName>(on: OnA<S>, { blocks: its, rail: around = {}, links }: Drawn<S>): { main: ReactNode[]; beside: ReactNode[] } {
+export function useScreen<S extends ScreenName>(on: OnA<S>, { blocks: its, rail: around = {}, onAsk = {}, links }: Drawn<S>): { main: ReactNode[]; beside: ReactNode[] } {
   const blocks: Readonly<Record<string, ReactNode>> = its;
-  const rail: Readonly<Record<string, ReactNode>> = around;
   const { layouts } = useLayouts();
   const of = subjectOf(layouts, on);
   const { own, general } = layoutsOf(layouts, of);
+  const asked: Readonly<Record<string, ReactNode>> = onAsk;
+  const rail: Readonly<Record<string, ReactNode>> = { ...around, ...Object.fromEntries(placedIn(Object.keys(asked), [own, general]).map((name) => [name, asked[name]])) };
   const names = [...Object.keys(blocks), ...Object.keys(rail)];
   const pieces = piecesOf(orderOf(names, own, general));
   const holder = links !== undefined && blocks[links] ? links : undefined;

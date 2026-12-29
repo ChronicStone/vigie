@@ -197,3 +197,11 @@ export function StepLogs({ onOpen, ...of }: Of & { onOpen: (event: string) => vo
   const { logs } = usePlan(`${name}, its lines`, isKnown ? { logs: Boolean(run?.logs.length) } : undefined, { logs: true });
   return (isKnown ? !run : !logs) ? null : <LogsBlock run={run} onOpen={onOpen} />;
 }
+
+/** Where the definition of the flow asks for the chosen step. */
+export function StepSource({ step, flow, kind }: Of) {
+  const { source } = step ?? {};
+  const lines = usePlan(`code of step ${kind} of ${flow}`, step && (source?.text.split("\n").length ?? 0), 8);
+  if (!lines) return null;
+  return <Block kind="file" title={source ? <Ident>{source.path}</Ident> : <Hole w={160} />}>{source ? <Code lang="ts" from={source.from}>{source.text}</Code> : <Code lang="ts" waiting={lines} />}</Block>;
+}
