@@ -7,6 +7,7 @@ import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { type Asked, Bar, Bars, Block, type Columns, columnsOf, Field, type GroupHead, Hole, Ident, Read, Squares, Table, Tabs, TwoLines, Unmatched } from "../kit/index.ts";
 import { since } from "../shell/nothing.tsx";
+import type { QueueSearch } from "./search.ts";
 import { isStuck } from "./words.ts";
 
 type Board = { queues: readonly Queue[]; now: number };
@@ -46,10 +47,11 @@ function Row({ queue, last }: { queue: Queue; last: number | null | undefined })
 
 const VIEWS = ["All", "Blocked", "Active"] as const;
 type View = (typeof VIEWS)[number];
+const viewOf = (at: QueueSearch["view"]) => VIEWS.find((view) => view.toLowerCase() === at) ?? "All";
 
 /** Every queue in one narrow column, those that need a person first. `find`: what was typed. */
-export function QueueList({ asked, board, selected, find, onFind, onOpen }: { asked: Asked<unknown>; board?: Board; selected?: string; find: string; onFind: (text: string) => void; onOpen: (id: string) => void }) {
-  const [view, setView] = useState<View>("All");
+export function QueueList({ asked, board, selected, view: at, onView, find, onFind, onOpen }: { asked: Asked<unknown>; board?: Board; selected?: string; view: QueueSearch["view"]; onView: (view: QueueSearch["view"]) => void; find: string; onFind: (text: string) => void; onOpen: (id: string) => void }) {
+  const view = viewOf(at);
   const [text, setText] = useState(find);
   const words = text.trim().toLowerCase();
   const queues = useMemo(() => board && inOrder(board.queues), [board]);
@@ -62,7 +64,7 @@ export function QueueList({ asked, board, selected, find, onFind, onOpen }: { as
   // Who looks for a name, or for one kind of queue, sees all of what is found. Nor is there anything to fold for when nothing runs.
   const heads = words || view !== "All" || rows?.every((queue) => groupOf(queue) === "Idle") ? { ...HEADS, Idle: { tone: "quiet" as const } } : HEADS;
   return (
-    <Block list title="Queues" tabs={<Tabs label="Queues" waiting={!board} tabs={VIEWS.map((value) => ({ value, label: value, count: countOf(value), isBad: value === "Blocked" }))} value={view} onChange={setView} />}>
+    <Block list title="Queues" tabs={<Tabs label="Queues" waiting={!board} tabs={VIEWS.map((value) => ({ value, label: value, count: countOf(value), isBad: value === "Blocked" }))} value={view} onChange={(next) => onView(next === "All" ? undefined : (next.toLowerCase() as QueueSearch["view"]))} />}>
       <Bar><Field label="Find a queue" hideLabel icon="search" type="search" placeholder="Find a queue" shortcut="/" value={text} onValueChange={type} /></Bar>
       <Table key={`${view} ${words && "found"}`} label="Queues" bare pair tall of={asked} columns={columns} rows={rows} rowId={({ id }) => id} group={groupOf} heads={heads} selected={selected} onSelect={onOpen} empty={words ? <Unmatched text={text.trim()} onClear={() => type("")} /> : `No ${view === "All" ? "" : `${view.toLowerCase()} `}queue`} />
     </Block>

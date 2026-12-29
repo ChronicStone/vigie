@@ -7,10 +7,10 @@ import { useScoped } from "@web/lib/api.ts";
 import { z } from "@web/lib/search.ts";
 import css from "../jobs/list.module.css";
 import { Runs } from "../jobs/list.tsx";
-import { runSearch } from "../jobs/search.ts";
+import { queueSearch, runSearch } from "../jobs/search.ts";
 import { Answer, Select } from "../kit/index.ts";
 
-const search = runSearch.extend({ kind: z.string().optional().catch(undefined), /** What ran by hand or on a deploy, in no queue. */ only: z.literal("commands").optional().catch(undefined) });
+const search = runSearch.extend({ /** The queues that were listed, for the way back to them. */ view: queueSearch.shape.view, find: queueSearch.shape.find, kind: z.string().optional().catch(undefined), /** What ran by hand or on a deploy, in no queue. */ only: z.literal("commands").optional().catch(undefined) });
 export const Route = createFileRoute("/_app/jobs/runs/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: RunsPage });
 
 /** Few look at them: their page comes when it is asked for. */

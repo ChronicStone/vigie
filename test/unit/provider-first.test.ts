@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createElement, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { useFirst } from "../../web/src/services/first.ts";
+import { useFirst } from "../../web/src/lib/first.ts";
 
 /** What is read after each answer, one after another on the same page. */
 function read(answers: readonly { place: string; hosts?: readonly string[] }[]) {

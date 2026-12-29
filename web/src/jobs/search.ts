@@ -14,6 +14,9 @@ export const runSearch = z.object({
 });
 export type RunSearch = z.infer<typeof runSearch>;
 
-/** Which list of a queue's runs is open, and what is looked for among the queues. */
-export const queueSearch = z.object({ s: runState, find: typed });
+/** Which list of a queue's runs is open, which queues are listed, and what is looked for among them. */
+export const queueSearch = z.object({ s: runState, view: z.enum(["blocked", "active"]).optional().catch(undefined), find: typed });
 export type QueueSearch = z.infer<typeof queueSearch>;
+
+/** What was searched, sorted or read beside the runs of a queue is on the page of every run now. Undefined where the page of the queue has it. */
+export const runsOf = (kind: string, search: RunSearch & QueueSearch) => (search.q || search.by || search.cause || search.at ? { ...search, kind } : undefined);
