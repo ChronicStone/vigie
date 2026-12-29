@@ -64,15 +64,17 @@ const kindOf = (entry: string) => (entry.startsWith("task ") ? "queue" : entry.s
 const OPERATION = /^[a-z][\w-]*(?:\.[\w-]+)+$/;
 /** `test-center-account-mismatch`: words that code joined. */
 const JOINED = /^[a-z][a-z\d]*(?:-[a-z\d]+)+$/;
+/** A title is one or two lines. Of a longer one the last word is whole. */
+const short = (text: string) => (text.length <= 200 ? text : `${text.slice(0, 199).replace(/[\s/,;:([{"'-]+[^\s/]{0,40}$/, "")}…`);
 /** Words begin with a capital. `getaddrinfo ENOTFOUND` and `orderId is missing` begin with code, which is written as it is. */
-const asTitle = (text: string) => (/^[a-z]+(?=[ ,:]|$)(?! E[A-Z]{3})/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text).slice(0, 200);
+const asTitle = (text: string) => short(/^[a-z]+(?=[ ,:]|$)(?! E[A-Z]{3})/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 /** What it says is its name. The name of the class says more when there is no message, or when the message only says what was running: then the reason that the app gave goes with it. */
 export function titleOf({ name, message, why = null }: Pick<IssueDb, "name" | "message"> & { why?: string | null }) {
   const first = (message.trim().split("\n")[0] ?? "").replace(/\.$/, "");
   if (first && !OPERATION.test(first)) return asTitle(first);
   if (!name || /^(?:Error|Exception)$/.test(name)) return asTitle(why ? sentenceOf(why) : first || name);
   const code = JOINED.test(name) ? asTitle(name.replaceAll("-", " ")) : name;
-  return (first && why ? `${code}: ${sentenceOf(why)}` : code).slice(0, 200);
+  return short(first && why ? `${code}: ${sentenceOf(why)}` : code);
 }
 const sentenceOf = (text: string) => (/^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim()).replace(/\.$/, "").replace(/\s+/g, " ");
 

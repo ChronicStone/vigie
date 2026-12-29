@@ -45,7 +45,7 @@ export function standing(incident: IncidentPage): Figure[] {
     ...(budget ? [{ id: "spent", label: "Error budget", value: budget.may > 0 ? left(budget) : "None", ...(budget.failed > budget.may && ongoing && { tone: "bad" as const }), says: <><strong>{say.count(budget.may)}</strong> allowed <strong data-bad={ongoing || undefined}>{say.count(budget.failed)}</strong> failed</>, beside: gauge }]
       : spent === null ? [] : [{ id: "spent", label: isLeast ? "Under the limit" : "Over the limit", value: spent >= 1 ? say.count(spent) : say.share(spent), unit: spent >= 1 ? say.noun(spent, "time") : undefined, beside: gauge }]),
     tells.length ? { id: "told", label: tells.length > 1 ? "Channels" : "Channel", value: tells[0]!, as: "text" as const, note: tells.length > 1 ? `and ${say.count(tells.length - 1)} more` : undefined }
-      : { id: "told", label: "Channel", value: "Not set up", as: "text" as const, tone: "bad" as const, beside: <ButtonLink kind="quiet" render={<Go to="/settings/channels" />}>Add a channel</ButtonLink> },
+      : { id: "told", label: "Channel", value: "Not set up", as: "text" as const, tone: "bad" as const, beside: <ButtonLink kind="quiet" render={<Go to="/settings/channels" aria-label="Add a channel" />}>Add</ButtonLink> },
   ];
 }
 /** How much of it may still fail: under zero once too much did. */

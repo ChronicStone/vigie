@@ -10,6 +10,8 @@ What a week of real traffic showed, and a shop made for a demo did not.
 - **A connection kept open for more than 30 seconds, as live updates are, is not among the slowest traces.** Search still finds it.
 - **Releases have their short name in their header**, and the names over a chart no longer cross. A worker's name is whole.
 - **A provider that nobody asks at the moment no longer says "0 of 0 a minute".**
+- **A run with eight tries has eight that can be read**, side by side, and no empty block beside them.
+- **An incident names the errors behind it** when they came without a message, and a stack shows the file of each frame, whatever its folder.
 
 ## 2.3.0
 

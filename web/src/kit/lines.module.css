@@ -66,6 +66,9 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 :is(.state, .note) + .figure { min-width: 56px; }
 /* A drawing whose length says something keeps it while the name is whole. */
 .figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
+/* The place of a line of code: it gives way at its start, since the file is its end. The name before it stays. */
+.figure:has(> [title]) { display: flex; flex: 0 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; }
+.line:has(> .figure > [title]) > .name { flex-shrink: 0; max-width: 45%; }
 .figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .state + .figure { margin-left: 0; }
 .line[data-whole] .figure + .control { margin-left: 0; }
