@@ -9,7 +9,8 @@ export const ToBoard = lazy(async () => ({ default: (await forms()).ToBoard }));
 export const AsMetric = lazy(async () => ({ default: (await forms()).AsMetric }));
 export const InExplore = lazy(async () => ({ default: (await forms()).InExplore }));
 
-export const ToBoardButton = ({ kind, onPress }: { kind?: "primary"; onPress: () => void }) => <Button kind={kind} onClick={onPress} aria-label="Add to a dashboard">{useWide() ? "Add to a dashboard" : "Add"}</Button>;
+/** `from`: the window that has room for all its words, where more buttons stand beside it. */
+export const ToBoardButton = ({ kind, from, onPress }: { kind?: "primary"; from?: number; onPress: () => void }) => <Button kind={kind} onClick={onPress} aria-label="Add to a dashboard">{useWide(from) ? "Add to a dashboard" : "Add"}</Button>;
 
 export type Keeps = "board" | "metric" | "explore";
 /** What is kept less often than on a dashboard. On a phone it is in the one menu of the page. */

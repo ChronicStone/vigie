@@ -101,7 +101,7 @@ export function SqlPage({ at, step, set }: Address) {
             {plan.lines && <Segmented label="Shown as" options={[{ value: "chart", label: "Chart" }, { value: "rows", label: "Rows" }]} value={isRows ? "rows" : "chart"} onChange={(next) => setIsRows(next === "rows")} />}
             <Button onClick={() => result && exported(result)}>Export</Button>
             <Button onClick={alert}>Alert me</Button>
-            <ToBoardButton onPress={() => setKeeps("board")} />
+            <ToBoardButton from={1400} onPress={() => setKeeps("board")} />
           </>
         )} ruled footer={isChart && !refused && plan.more && top === SHOWN && (result ? <Button onClick={() => setTop(ALL)}>Show more</Button> : <Hole w={92} as="control" />)}>
           {refused ? <Empty>{refused}</Empty> : <Answer of={asking} waiting={isChart ? <LinesWait period={[scope.from, scope.to]} now={!scope.custom} height={TALL} /> : <AnswerRows of={undefined} />}>

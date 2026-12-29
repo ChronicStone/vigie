@@ -38,4 +38,4 @@ export const useSlim = () => useSyncExternalStore(watchRoom, () => roomNow() <= 
 /** Two lists beside each other have no room for their words. */
 export const useTight = () => useSyncExternalStore(watchRoom, () => roomNow() < 1100, () => false);
 /** Room for a full list beside its rail. */
-export const useWide = () => useSyncExternalStore(watchRoom, () => roomNow() >= 1240, () => true);
+export const useWide = (from = 1240) => useSyncExternalStore(watchRoom, () => roomNow() >= from, () => true);
