@@ -57,5 +57,6 @@
   .needs .drawn { margin-left: auto; }
   .drawn > [role="meter"] { width: 128px; }
   .now { order: -1; }
+  :has(> .now[data-guessed]) > :not(.now) { visibility: hidden; }
   .release { display: none; }
 }

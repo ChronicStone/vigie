@@ -62,6 +62,8 @@ function Home() {
   // What the app counts of its own has its name in the answer only.
   const ids = data && !data.totals.own ? plan.filter((id) => id !== "own") : plan;
   const urgent = usePlan<NeedPlan[]>("home needs rows", has && needs.data ? plansOf(needs.data.needs) : undefined, FIRST_ROWS);
+  // The first visit: nobody can say yet how many rows it will have, so on a phone, where it is over the rest, the rest is drawn once it is known.
+  const isGuessed = urgent === FIRST_ROWS && needs.isPending;
   const works = usePlan("home works", !has ? undefined : queues.data && (data.totals.finished + data.totals.failedJobs > 0 || queues.data.queues.length > 0), true);
   const parts = usePlan<Part[]>("home machines", !has ? undefined : machines.data && partsOf(machines.data), ["cpu", "memory", "connections", "delay"]);
 
@@ -84,7 +86,7 @@ function Home() {
                 {ids.length > 1 && <HomeFigures data={its} ids={ids} shown={shown} onChange={(next) => step({ show: next === ids[0] ? undefined : next })} />}
               </div>
             ),
-            now: <div className={css.now}><Now of={still ? STILL : needs} plan={urgent} to={custom ? now : end} /></div>,
+            now: <div className={css.now} data-guessed={(isGuessed && !still) || undefined}><Now of={still ? STILL : needs} plan={urgent} to={custom ? now : end} /></div>,
             routes: still ? slowest : <Suspense fallback={slowest}><Slowest against={against} list={list} onList={(next) => step({ list: next === "routes" ? undefined : next })} route={route ?? null} onService={(svc) => step({ svc })} onRoute={(id) => step({ route: id ?? undefined, ...(id && !OF_A_ROUTE.includes(shown) ? { show: undefined } : {}) })} /></Suspense>,
             issues: <Issues key={env} still={still} />,
             jobs: works && (
