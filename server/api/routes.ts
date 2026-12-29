@@ -134,7 +134,7 @@ export async function routePage(input: ScopeInput & { method: string; route: str
   const ONE = "Method = {method:String} AND Route = {route:String}";
   const MINE = `${where(scope)} AND Kind = 'request' AND ${ONE}`;
   const SLOT = bucketOf("Timestamp");
-  const few = `SELECT TraceId, DurationMs, ${SAID(where(scope))}, ${SLOT} AS t FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 12 BY t`;
+  const few = `SELECT TraceId, ${SLOT} AS t, DurationMs, ${SAID(where(scope))} FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 12 BY t`;
   const lasts = `SELECT TraceId, ${SAID(where(scope))} FROM logs WHERE ${MINE} AND TraceId != '' ORDER BY Timestamp DESC LIMIT ${LAST_CALLS}`;
   const totals = (when: string) => query<Omit<Side, "queries"> & { first: number }>(`SELECT ${MS("min(Minute)")} AS first, sum(Requests) AS calls, sumIf(Requests, StatusClass >= 500) AS failed, ${P95} AS p95 FROM req_1m WHERE ${when} AND ${ONE}`, { params });
   const late = "Timestamp >= toDateTime64({late:String}, 3)";
