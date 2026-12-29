@@ -109,7 +109,42 @@ test("another line in the address opens it, also from inside the lines", async (
   await drawer.waitFor();
   expect(search().get("event")).toBe(old);
   nothingWrong();
-  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from, to })}`);
+});
+
+test("Back to a line that was open keeps the period, also when the list has it no more", async () => {
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render", range: "6h", live: "true" })}`);
+  const [drawer, fields] = [page.getByRole("button", { name: "Next line" }), page.getByRole("group", { name: "Fields" })];
+  await lines().getByRole("row").nth(1).click();
+  await drawer.waitFor();
+  const steps = [search()];
+  const open = steps[0]!.get("event");
+  const its = lines().locator(`[role=row][id$="${open}"]`);
+  // Twice a list without it, then another line in the last one.
+  for (const name of ["engine", "page"]) {
+    const field = fields.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+    // Not under the head of the drawer.
+    await field.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await field.hover();
+    await field.getByRole("button", { name: "Without" }).click();
+    await page.waitForFunction((q) => new URL(location.href).searchParams.get("q") !== q, steps.at(-1)!.get("q"));
+    await its.waitFor({ state: "detached" });
+    steps.push(search());
+  }
+  expect(steps.map((at) => at.get("event"))).toEqual([open, open, open]);
+  await lines().getByRole("row").nth(1).click({ position: { x: 40, y: 8 } });
+  await page.waitForFunction((id) => new URL(location.href).searchParams.get("event") !== id, open);
+  for (const at of [steps[1]!, steps[0]!]) {
+    await page.goBack();
+    await page.waitForFunction((q) => new URL(location.href).searchParams.get("q") === q, at.get("q"));
+    // Longer than the page needs to look for a line that its list does not have.
+    await Bun.sleep(1000);
+    expect(String(search())).toBe(String(at));
+    await drawer.waitFor();
+  }
+  await its.waitFor();
+  nothingWrong();
+  // The next test goes on from the slow ones.
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from: String(NOW - 3_660_000), to: String(NOW) })}`);
 });
 
 test("in groups, each with how many and how long, and a press leads to its lines", async () => {

@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "@web/lib/search.ts";
@@ -64,6 +64,7 @@ export const Route = createFileRoute("/_app/logs/")({ validateSearch: search, st
 
 const HALF = 30 * 60_000;
 const FOLDED = "log filters folded";
+const OPENED = "log line opened";
 const dayOf = ({ t }: LogListRow) => day(t);
 const listOf = (text: string | undefined) => (text ? text.split(",").filter(Boolean) : []);
 const flip = (list: readonly string[], value: string) => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value]).join(",") || undefined;
@@ -117,14 +118,19 @@ function LogsPage() {
   const isBare = kind !== undefined && !besideKind(q) && !level && !pattern && !on.service.length;
   const around = !isEmpty ? asked : kind ? { q: termOf("kind", kind) } : {};
   const beyond = isEmpty && isBare ? {} : around;
-  // A link to a line that is not among the first ones: the list goes to where it was written.
+  // The line that is open. It stays open when a filter takes it out of the list or puts it further than the first ones, and Back finds it again: the address already says its period.
+  const client = useQueryClient();
+  const listed = rows?.find(({ id }) => id === event);
+  useEffect(() => { if (listed) void client.prefetchQuery({ queryKey: [OPENED, listed.id], queryFn: () => listed, staleTime: Infinity, gcTime: Infinity }); }, [client, listed]);
+  const drawn = listed ?? (event === undefined ? undefined : client.getQueryData<LogListRow>([OPENED, event]));
+  // A link to a line that is not among the first ones: the list goes to where it was written. The list of before says nothing about it.
   const [sought, setSought] = useState(event);
   const [was, setWas] = useState(event);
   if (event !== was) { setWas(event); setSought(event); }
-  const isHere = rows?.some(({ id }) => id === sought);
+  const isHere = drawn ? true : rows && !lines.isPlaceholderData ? false : undefined;
   const lost = useFn(logEventFn, { id: sought ?? "" }, { enabled: sought !== undefined && isHere === false, staleTime: Infinity, refetchInterval: false });
   useEffect(() => {
-    if (sought === undefined || (!isHere && !lost.data && !lost.error)) return;
+    if (sought === undefined || isHere === undefined || (!isHere && !lost.data && !lost.error)) return;
     setSought(undefined);
     if (isHere) return;
     if (lost.data) set({ from: lost.data.t - 600_000, to: lost.data.t + 1, live: undefined });
@@ -143,11 +149,6 @@ function LogsPage() {
   const also = usePlan(`log fields ${kind ?? ""}`, useMemo(() => alsoOf(its.fields, before?.rows ?? first?.rows), [its.fields, before?.rows, first]), NO_FIELDS);
   const narrow = useNarrow();
   // The drawer takes the end of the lines: the filters leave their room to the words while it is open.
-  const listed = rows?.find(({ id }) => id === event);
-  // It stays open when a filter takes it out of the list, or puts it further than the first ones.
-  const [opened, setOpened] = useState(listed);
-  if (listed && listed.id !== opened?.id) setOpened(listed);
-  const drawn = listed ?? (event !== undefined && opened?.id === event ? opened : undefined);
   const wide = useWide();
   const beside = !wide && drawn !== undefined;
   const columns = useMemo(() => lineColumns({ words, narrow, beside, dated, told, also }), [words, narrow, beside, dated, told, also]);
