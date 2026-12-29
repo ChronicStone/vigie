@@ -9,6 +9,8 @@
 @keyframes narrowed-in { from { transform: translateX(calc(-1 * (var(--beside) + var(--k-between)))); } }
 @media (prefers-reduced-motion: reduce) { .narrowed > [data-slides] { animation: none; } }
 .narrow { overflow-y: auto; min-height: 0; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); overscroll-behavior: contain; scrollbar-width: none; }
+/* A long value ends with a mark: it never makes the list wider than its place. */
+.ticks:has([data-holds]) { min-width: 0; }
 .ticks h2 { margin: 0; padding: 0 var(--k-pad) 0 var(--k-edge); color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); line-height: var(--k-row-head); }
 .ticks + .ticks { border-top: 1px solid var(--k-line); }
 .ticks > :is(button, div) { position: relative; display: flex; align-items: flex-start; gap: var(--k-beside); width: 100%; min-height: var(--k-row-item); margin: 0; padding: var(--k-in) var(--k-pad) var(--k-in) var(--k-edge); border: 0; background: none; color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); text-align: start; }
@@ -16,6 +18,8 @@
 .ticks span { min-width: 0; overflow-wrap: anywhere; }
 .ticks > * > span { flex: 1; }
 .ticks b { flex: none; color: var(--k-muted); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); font-variant-numeric: tabular-nums; }
+.ticks [data-field] { color: var(--k-text-2); font-size: var(--k-text-small); }
+.ticks b[data-holds] { max-width: 50%; overflow: hidden; color: var(--k-text); font-family: var(--k-mono); text-overflow: ellipsis; white-space: nowrap; }
 .ticks > button[data-bad] b { color: var(--k-bad-ink); }
 .ticks > * > i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: var(--k-radius-chip); background: var(--k-well); box-shadow: var(--k-well-edge); }
 .ticks > button[aria-checked="true"] { color: var(--k-lit); }

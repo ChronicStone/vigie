@@ -21,7 +21,7 @@ export function ColumnsButton({ of, kind, columns, onChange }: { of: EventTable;
       <Button onClick={() => setOpen(true)}>Columns</Button>
       <Dialog open={open} onOpenChange={setOpen} kind="boards" title="Columns" actions={<>{of.by === "everyone" && <Button kind="quiet" onClick={() => forAll([])}>Reset</Button>}<Button working={keep.isPending} onClick={() => forAll(columns)}>Keep for everyone</Button><Button kind="primary" onClick={() => setOpen(false)}>Done</Button></>}>
         <Field label="Find a field" hideLabel icon="search" placeholder="Find" value={text} onValueChange={(next: string) => setText(next)} />
-        <Ticks title="Fields" on={columns} onPress={press} more={Math.max(0, shown.length - most)} onMore={() => setMost(most + MANY)} rows={shown.slice(0, most).map(({ field, example }) => ({ id: field, name: field, figure: example.length > LONG ? `${example.slice(0, LONG)}…` : example }))} />
+        <Ticks title="Fields" on={columns} onPress={press} more={Math.max(0, shown.length - most)} onMore={() => setMost(most + MANY)} rows={shown.slice(0, most).map(({ field, example }) => ({ id: field, name: field, holds: example }))} />
       </Dialog>
     </>
   );
@@ -30,4 +30,3 @@ export function ColumnsButton({ of, kind, columns, onChange }: { of: EventTable;
 const HERE = new Set(["level", "service", "status", "durationMs", "duration"]);
 /** As many as a hand looks through: the others are found by their name. */
 const MANY = 40;
-const LONG = 28;

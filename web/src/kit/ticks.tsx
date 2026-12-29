@@ -1,7 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { Hole, keepTime, lastTime, useArrival } from "./arrive.tsx";
 import { Icon } from "./icon.tsx";
-import { Line, Read } from "./ident.tsx";
+import { FieldName, Line, Read, Recorded } from "./ident.tsx";
 import type { NameOf } from "./names.ts";
 import { useOneStop } from "./stop.ts";
 import css from "./ticks.module.css";
@@ -13,6 +13,8 @@ export interface Tick {
   as?: NameOf;
   /** How many it would leave, written: "1,204". Left out while it is not known. */
   figure?: string;
+  /** It is a field: a value it had, in place of how many. */
+  holds?: string;
   bad?: boolean;
 }
 
@@ -44,7 +46,7 @@ export function Ticks({ title, rows, on, onPress, more = 0, onMore, waiting }: {
   useEffect(() => { if (many) keepTime(`ticks ${title}`, many); }, [many, title]);
   if (rows?.length === 0) return null;
   const fold = () => { setShut(!isShut); keepTime(`shut ${title}`, !isShut); };
-  const nameOf = ({ name, as }: Tick) => (typeof name !== "string" ? name : inColumn ? <Line as={as}>{name}</Line> : <Read as={as} wraps>{name}</Read>);
+  const nameOf = ({ name, as, holds }: Tick) => (typeof name !== "string" ? name : holds !== undefined ? <FieldName>{name}</FieldName> : inColumn ? <Line as={as}>{name}</Line> : <Read as={as} wraps>{name}</Read>);
   return (
     <section ref={list} data-piece="ticks" className={css.ticks} aria-label={title} aria-busy={!rows || undefined}>
       <h2>{inColumn ? <button type="button" data-press="" aria-expanded={!isShut} onClick={fold}>{title}<Icon name="chevron" size={12} /></button> : title}</h2>
@@ -54,6 +56,7 @@ export function Ticks({ title, rows, on, onPress, more = 0, onMore, waiting }: {
               {on && <i aria-hidden="true" />}
               <span data-comes="" data-line={inColumn ? "" : undefined} title={inColumn && typeof row.name === "string" ? row.name : undefined}>{nameOf(row)}</span>
               {row.figure !== undefined && <b data-comes="">{row.figure}</b>}
+              {row.holds !== undefined && <b data-comes="" data-holds=""><Recorded name={row.id}>{row.holds}</Recorded></b>}
             </button>
           ))
         : Array.from({ length: typeof waiting === "number" ? waiting : (lastTime(`ticks ${title}`) ?? 4) }, (_, i) => <div key={i} data-wait="" aria-hidden="true">{on && <i />}<span><Hole w={56 + ((i * 37) % 53)} /></span><b><Hole w={28} /></b></div>)}
