@@ -50,13 +50,15 @@ type Asked = { env: string; from: number; to: number };
 /** The page of one thing: its road through the steps of a process, and what the app says it is. Either can be all there is. */
 export async function thingFile(input: Asked & ({ process: string; key: string } | { entity: string; id: string }), by: Actor): Promise<{ road: RoadFile | null; thing: ThingPage | null }> {
   if ("entity" in input) {
+    if (!Object.hasOwn(here().entities, input.entity)) throw new HttpError(404, "This page is gone.");
     const unknown = (error: unknown) => (error instanceof HttpError && error.status === 404 ? null : Promise.reject(error));
     const [thing, road] = await Promise.all([thingPage(input, by).catch(unknown), roadOfThing(input, by)]);
     if (!road && !thing?.events.length && (!thing || thing.from === "events")) {
       const meant = await theOneMeant(input);
       if (meant) return thingFile({ ...input, id: meant }, by);
     }
-    if (!thing) throw new HttpError(404, `No ${spoken(input.entity).toLowerCase()} has the id ${input.id}.`);
+    // Neither the app nor its last 30 days know it. One the app could not say is not gone.
+    if (!thing || (!road && !thing.events.length && thing.from === "events" && !thing.problem)) throw new HttpError(404, `This ${spoken(input.entity).toLowerCase()} is gone.`);
     const flow = road && flowsIn(here())[road.process.id];
     if (road && flow) withOpenRun(road, flow, thing);
     return { thing, road };

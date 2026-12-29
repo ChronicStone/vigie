@@ -64,8 +64,9 @@ function Places({ shell, comes, onLeave }: { shell: ShellData | undefined; comes
   const parts: Part[] = isKnown || !stood ? said.map((part) => ({ ...part, toCome: 0 })) : standing(stood);
   // What the project put here is nearer to the page than the place that would hold it.
   const own = parts.flatMap(({ items }) => items).find((item) => "link" in item && (path === item.link.to || path.startsWith(`${item.link.to}/`)));
-  // The page of an entity is in its own row or under Flows, and only the definitions say which: until they are here, or while they do not come, no row is lit for another.
-  const isOpen = (known && !failing) || !path.startsWith("/entities/");
+  // The page of an entity is in its own row or under Flows, and only the definitions say which: until they are here, or while they do not come, no row is lit for another. None is for a kind the project does not have.
+  const [, isOne, entity = ""] = path.split("/");
+  const isOpen = isOne !== "entities" || (known && !failing && Object.hasOwn(layouts.entities, decodeURIComponent(entity)));
   // The definitions may move every group, and a menu never moves under the pointer: until they are here it stands as it did the last time, and the first time of all it is not drawn.
   const rows = useRows(path, isKnown);
   useUnfolds(rows, at?.place.to);

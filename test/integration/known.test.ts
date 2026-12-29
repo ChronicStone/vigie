@@ -116,8 +116,8 @@ describe.skipIf(!CH)("in the team's own words", () => {
   test("the number people say opens its page too, when it can be only one", async () => {
     const opened = async (id: string) => (await thingFile({ entity: "order", id, ...moment }, { ...owner, id: "ada", through: "app" })).thing!;
     expect(await opened("4400")).toMatchObject({ id: "order_4400", events: [{ job: "orders.note" }] });
-    expect((await opened("400")).events).toEqual([]);
-    expect((await opened("55")).events).toEqual([]);
+    for (const id of ["400", "55"]) await expect(opened(id)).rejects.toThrow("This order is gone");
+    await expect(thingFile({ entity: "parcel", id: "1", ...moment }, ada)).rejects.toThrow("This page is gone");
   });
   test("before it is in use, a flow of jobs says which step would stay empty, and why", async () => {
     const steps = { paid: { on: named.job("orders.pay") }, sent: { on: named.job("orders.send") }, wrapped: { on: named.job("orders.wrap"), optional: true }, left: { on: named.job("orders.leave") } } as const;

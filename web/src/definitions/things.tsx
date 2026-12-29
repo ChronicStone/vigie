@@ -11,6 +11,7 @@ import { written } from "@web/lib/write.ts";
 import { useBefore } from "@web/shell/before.ts";
 import { PageName } from "@web/shell/bar.tsx";
 import { Find } from "@web/shell/find.tsx";
+import { OrGone } from "@web/shell/gone.tsx";
 import { Nothing, setting } from "@web/shell/nothing.tsx";
 import { Block, type Columns, columnsOf, Hole, Ident, Note, Pages, PagesToCome, State, Table, Tag, TwoLines, Unmatched, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
@@ -125,7 +126,7 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
     if (only || (!found.length && known?.load)) openOne(only?.id ?? typed);
   };
   return (
-    <>
+    <OrGone error={listed.error} name={called} up={null} to="/" all="Home">
       <PageName up={null}>{called}</PageName>
       <Block
         list kind="file" title={called} ruled
@@ -148,6 +149,6 @@ export function ThingList({ entity, q = "", page = 1, onPage, onClear }: { entit
         />
         {isSilent && <Note>Their names do not come from the app</Note>}
       </Block>
-    </>
+    </OrGone>
   );
 }

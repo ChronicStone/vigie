@@ -33,7 +33,7 @@ const rows = new Map<string, { at: number; row: Promise<Row | null> }>();
 
 export function entityOf(project: string, name: string): EntityJson {
   const { entities } = definitionsOf(project).manifest;
-  if (!Object.hasOwn(entities, name)) throw new HttpError(404, "There is no such page.");
+  if (!Object.hasOwn(entities, name)) throw new HttpError(404, "This page is gone.");
   return entities[name]!;
 }
 
