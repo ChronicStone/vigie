@@ -79,7 +79,7 @@ function Each({ needs, to }: { needs: readonly Need[]; to: number }) {
       <Case key={need.id}>
         <PixelIcon kind={NEEDS[need.about]} bad={!asks} />
         <Go to={need.to} className={css.called} data-press=""><Read as={asks ? undefined : asOf(NEEDS[need.about])}>{need.title}</Read></Go>
-        <time>{length(to - need.since)}</time>
+        <time>{to - need.since < 1000 ? "Now" : length(to - need.since)}</time>
         <div className={css.said}>
           <p><b>{against ? <Amount>{nowSaid(against)}</Amount> : value === null ? "\u2013" : figure(value, need.unit ?? "", "short")}{!against && label && ` ${label}`}</b>{whyOf(need) && <span>{` \u00b7 ${whyOf(need)}`}</span>}</p>
           {need.reason && <p className={css.reason}><Read wraps>{need.reason}</Read></p>}

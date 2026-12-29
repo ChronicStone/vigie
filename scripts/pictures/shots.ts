@@ -53,8 +53,8 @@ const inTrouble = (name: string) => async (page: Page) => {
 const rule = (of: object) => `/alerts/new?rule=${encodeURIComponent(JSON.stringify(of))}`;
 
 export const SHOTS: Shot[] = [
-  { name: "home", page: "/", shows: block("Requests", "Needs attention"), tall: 620, phone: 840 },
-  { name: "logs", page: "/logs", shows: (page) => [page.getByRole("region", { name: "Lines" }), page.getByRole("grid", { name: "Lines" })], tall: 460 },
+  { name: "home", page: "/", shows: block("Requests", "Needs attention"), tall: 620, phone: 770 },
+  { name: "logs", page: "/logs", shows: (page) => [page.getByRole("region", { name: "Lines" }), page.getByRole("grid", { name: "Lines" })], tall: 460, phone: 660 },
   { name: "events", page: "/logs?kind=request", tall: 480 },
   { name: "compare", page: "/logs/compare", shows: block("What they share"), tall: 560 },
   { name: "trace", page: rowOf("/traces?q=route:/v1/cart&sort=slow", "/v1/cart", "/traces/"), tall: 580, wide: 900 },
@@ -82,7 +82,7 @@ export const SHOTS: Shot[] = [
   { name: "privacy", page: "/settings/privacy", shows: block("Hidden", "Written like this"), tall: 720, around: 20 },
   { name: "web", page: "/web", tall: 514, phone: 680, wide: 900 },
   { name: "visit", page: "/web/visits?which=error", first: (page) => page.getByRole("row").filter({ hasText: "/checkout" }).first().click(), shows: (page) => [page.locator("main")], tall: 560, wide: 900 },
-  { name: "page", page: "/web/pages/one?service=shop-web&page=%2Fcollections%2F%3Aslug", tall: 1000, wide: 900 },
+  { name: "page", page: "/web/pages/one?service=shop-web&page=%2Fcollections%2F%3Aslug", tall: 1000, phone: 600, wide: 900 },
 ];
 
 /** Beside the page where there is room, over it elsewhere. */
