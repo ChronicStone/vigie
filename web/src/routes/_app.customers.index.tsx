@@ -72,6 +72,7 @@ function CustomersRoute() {
         of={asked}
         key={`${view} ${order}`}
         label="Customers"
+        pair={only === "trouble"}
         columns={columns}
         rows={rows}
         defaultSort={only === "trouble" || order ? undefined : { column: "seen", desc: true }}

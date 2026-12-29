@@ -9,7 +9,7 @@
 .table[data-tight] { --k-cell: 8px; }
 
 .head, .row, .waiting { display: grid; align-items: center; }
-.cell { min-width: 0; padding: 0 var(--k-cell); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell { min-width: 0; padding: 0 var(--k-cell); overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
 /* The light of a row that arrives stands before its cells. */
 .cell:nth-child(1 of .cell) { padding-left: var(--k-edge); }
 .cell:is(:last-child, :has(+ .actions)) { padding-right: var(--k-edge); }

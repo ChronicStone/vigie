@@ -45,30 +45,36 @@ const person = (name: string) => async (page: Page) => {
   await link.waitFor();
   return (await link.getAttribute("href"))!;
 };
+/** One of the customers in trouble, read beside the list. */
+const inTrouble = (name: string) => async (page: Page) => {
+  await page.locator("main").getByText("In trouble").first().click();
+  await page.locator("main").getByText(name).first().click();
+};
 const rule = (of: object) => `/alerts/new?rule=${encodeURIComponent(JSON.stringify(of))}`;
 
 export const SHOTS: Shot[] = [
   { name: "home", page: "/", shows: block("Requests", "Needs attention"), tall: 620, phone: 840 },
   { name: "logs", page: "/logs", shows: (page) => [page.getByRole("region", { name: "Lines" }), page.getByRole("grid", { name: "Lines" })], tall: 460 },
   { name: "events", page: "/logs?kind=request", tall: 480 },
-  { name: "compare", page: "/logs/compare", shows: block("Took", "What they share"), tall: 640 },
+  { name: "compare", page: "/logs/compare", shows: block("What they share"), tall: 560 },
   { name: "trace", page: rowOf("/traces?q=route:/v1/cart&sort=slow", "/v1/cart", "/traces/"), tall: 580, wide: 900 },
   { name: "map", page: "/map", tall: 720, wide: 900, window: 800 },
   { name: "jobs", page: "/jobs", tall: 540 },
   { name: "run", page: rowOf("/jobs/runs?kind=receipts.email", "3 of 5", "/jobs/runs/"), tall: 480 },
   { name: "schedules", page: "/jobs/schedules", tall: 460 },
   { name: "process", page: "/flows/order-fulfilment", tall: 520, wide: 900 },
+  { name: "customers", page: "/customers", first: inTrouble("Trois Écluses"), tall: 620, wide: 1010 },
   { name: "visits", page: "/flows/buying", tall: 520 },
   { name: "order", page: "/entities/order/order_7781", tall: 520, wide: 900 },
   { name: "issue", page: rowOf("/issues", "Maximum sending rate exceeded", "/issues/"), tall: 620, wide: 900 },
   { name: "runtime", page: "/dashboards/runtime", tall: 580 },
   { name: "releases", page: "/services/releases", tall: 560, wide: 900 },
-  { name: "explore", page: "/explore", tall: 620 },
+  { name: "explore", page: "/explore", tall: 620, window: 760 },
   { name: "dashboard", page: "/dashboards/warehouse-morning", tall: 660 },
   { name: "alert-new", page: rule({ when: { source: "question", ask: { from: "route:POST /v1/orders/:id/checkout", measure: { share: { status: { above: 499 } } } }, atLeast: 2 }, above: 5, unit: "%", window: "600s" }), tall: 580, wide: 900 },
-  { name: "incident", page: incident("Labels wait too long"), tall: 480, wide: 900 },
+  { name: "incident", page: incident("Labels wait too long"), tall: 580, wide: 900 },
   { name: "status", page: "/status", shows: (page) => [page.locator("main header").first(), page.getByRole("region", { name: "Parts" })], tall: 480 },
-  { name: "triggers", page: "/alerts/triggers", tall: 560, wide: 900 },
+  { name: "triggers", page: "/alerts/triggers", tall: 600, wide: 1010 },
   { name: "trigger-new", page: "/alerts/triggers/new", tall: 660, phone: 620 },
   { name: "approval", page: "/approvals/requeue", tall: 520 },
   { name: "ask", page: "/jobs", first: askVigie, shows: (page) => [answers(page)], tall: 520 },
