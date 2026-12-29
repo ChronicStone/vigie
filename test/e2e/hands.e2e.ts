@@ -248,6 +248,19 @@ test("where the steps of a flow have less room, the last part of each name stays
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test("the steps of one order leave no empty cell, on one line or on two", async () => {
+  await visit("/entities/order");
+  await type("j", "Enter");
+  await page.waitForURL(/\/entities\/order\/\w+/);
+  await page.locator("[data-piece=stages] button").first().waitFor();
+  for (const width of [1100, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const room = await page.locator("[data-piece=stages]").evaluate((strip) => strip.getBoundingClientRect().right - strip.lastElementChild!.getBoundingClientRect().right);
+    expect(room).toBeLessThan(2);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 test("Enter that is held, or pressed again before the answer, asks once", async () => {
   await visit("/dashboards");
   await page.getByRole("button", { name: "New dashboard" }).click();

@@ -1,13 +1,13 @@
-/* As many on a line as have room. Each draws the line at its end and under it, so the lines hold however they wrap. */
-.stages { display: grid; flex: none; grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr)); overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
-.stage { display: flex; align-items: center; gap: 12px; min-width: 0; height: 64px; padding: 0 var(--k-edge); border: 0; background: transparent; box-shadow: 1px 0 0 var(--k-line), 0 1px 0 var(--k-line); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
+/* As many on a line as have room for their words, and the last line is filled. Each draws the line at its end and under it, so the lines hold however they wrap. */
+.stages { display: flex; flex: none; flex-wrap: wrap; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.stage { display: flex; flex: 1 1 160px; align-items: center; gap: 12px; min-width: max-content; height: 64px; padding: 0 var(--k-edge); border: 0; background: transparent; box-shadow: 1px 0 0 var(--k-line), 0 1px 0 var(--k-line); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
 button.stage { cursor: pointer; }
 @media (hover: hover) { button.stage:hover { background: var(--k-hover); } }
 .stage[aria-pressed="true"], button.stage[aria-pressed="true"]:hover { background: var(--k-selected); }
 .stage[data-bad][aria-pressed="true"], button.stage[data-bad][aria-pressed="true"]:hover { background: var(--k-bad-ground); }
 .stage:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
-.stage > b { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
-.stage > span { flex: none; }
+.stage > b { flex: 1 1 auto; min-width: 0; max-width: 320px; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.stage > span { flex: none; margin-left: auto; }
 .stage > svg { color: var(--k-blue); }
 /* It is not there yet: nothing of it is lit. */
 .stage[data-state="ahead"] :is(b, span), .stage[data-state="skipped"] :is(b, span) { color: var(--k-muted); font-weight: var(--k-weight-plain); }
@@ -15,4 +15,4 @@ button.stage { cursor: pointer; }
 .stage[data-bad] > :is(span, svg) { color: var(--k-bad-ink); }
 .stage[data-bad] > span { font-weight: var(--k-weight-strong); }
 /* Under a thumb each has the whole width: two on a line would cut their names. */
-@media (max-width: 600px) { .stages { grid-template-columns: 1fr; } .stage { height: var(--k-row); } }
+@media (max-width: 600px) { .stage { flex-basis: 100%; min-width: 0; height: var(--k-row); } .stage > b { max-width: none; } }
