@@ -35,7 +35,7 @@
 /* So does code where the page is narrow: a line of source is often as long as a tablet is wide. */
 @container (max-width: 900px) {
   .code > code { width: auto; }
-  .line > span:last-child { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .line > span:last-child { display: block; padding-left: calc(var(--in, 0ch) + 2ch); text-indent: calc(-2ch - var(--in, 0ch)); white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @container (max-width: 560px) {
   /* A frame says its function, its file and its line. The rest has no width, so it is still copied. */

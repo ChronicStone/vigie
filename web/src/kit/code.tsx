@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, type CSSProperties, useEffect, useState, type ReactNode } from "react";
 import { Hole } from "./arrive.tsx";
 import css from "./reading.module.css";
 import { readerOf, type Lang, type Reader } from "./highlighter.ts";
@@ -37,15 +37,17 @@ export const breaking = (text: string): ReactNode => text.split(BREAKS).flatMap(
 const isShortFile = ({ ink, text }: Piece) => ink === "code-file" && text.length <= 30;
 export const inked = (pieces: readonly Piece[], wraps = false): ReactNode => pieces.map((piece, index) => (piece.ink || wraps ? <span key={index} data-ink={piece.ink} data-far={piece.far}>{wraps && !isShortFile(piece) ? breaking(written(piece)) : written(piece)}</span> : piece.text));
 
+/** Further in than this, a phone would have no room left for the words. */
+const DEEP = 16;
 /** Read by lines, so a line can carry its number, its mark and its ground. */
-function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread }: { /** Words, and names that must be read whole: they go on under themselves at every width. */ wraps?: boolean; lines: readonly ReactNode[]; from?: number; /** When they do not follow each other. */ numbers?: readonly number[]; hit?: number; signs?: readonly string[]; /** What each line says in full, when a narrow block shows less. */ whole?: readonly string[]; /** Its grammar is on its way. */ unread?: boolean }) {
+function Lines({ lines, wraps, from, hit, signs, numbers, whole, unread, indents }: { /** How far in each line starts: what does not fit goes on from there. */ indents?: readonly number[]; /** Words, and names that must be read whole: they go on under themselves at every width. */ wraps?: boolean; lines: readonly ReactNode[]; from?: number; /** When they do not follow each other. */ numbers?: readonly number[]; hit?: number; signs?: readonly string[]; /** What each line says in full, when a narrow block shows less. */ whole?: readonly string[]; /** Its grammar is on its way. */ unread?: boolean }) {
   return (
     <pre data-piece="code" className={css.code} data-read="" data-unread={unread || undefined} data-wraps={wraps || undefined} data-numbered={from === undefined ? undefined : from + lines.length > 1000 ? "far" : ""} tabIndex={0}>
       <code>
         {lines.map((line, index) => (
           <span key={index} className={css.line} data-hit={from !== undefined && hit === from + index ? "" : undefined} data-sign={signs?.[index] || undefined} title={whole?.[index]?.trim() || undefined}>
             {from !== undefined && <span className={css.number} aria-hidden="true">{numbers?.[index] ?? from + index}</span>}
-            <span>{line}{"\n"}</span>
+            <span style={indents?.[index] ? ({ "--in": `${indents[index]}ch` } as CSSProperties) : undefined}>{line}{"\n"}</span>
           </span>
         ))}
       </code>
@@ -71,7 +73,7 @@ export function Code({ lang, diff = false, from, hit, waiting = 0, children = ""
   const lines = read?.(text.join("\n")).map(draw) ?? (lang === "text" ? text.map((line) => inked(readSentence(line) ?? [{ text: line }])) : text.map((line) => draw([{ text: line }])));
   const unread = !isEasy(lang) && (!read || read === AT_ONCE[lang]);
   // Another text is another block: its words do not slide from where those of the one before stood.
-  if (!diff) return <Lines key={`${unread} ${children}`} unread={unread} lines={lines} wraps={lang === "text" || lang === "brief"} from={from} hit={hit} />;
+  if (!diff) return <Lines key={`${unread} ${children}`} unread={unread} lines={lines} wraps={lang === "text" || lang === "brief"} from={from} hit={hit} indents={text.map((line) => Math.min(DEEP, line.search(/\S|$/)))} />;
   const signs = source.map((line) => (line.startsWith("+") || line.startsWith("-") ? line.slice(0, 1) : ""));
   // A line that goes has its number before, one that comes or stays has its number after.
   let [before, after] = [from ?? 0, from ?? 0];
