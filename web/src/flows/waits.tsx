@@ -6,26 +6,28 @@ import { useBriefs } from "@web/lib/definitions.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
+import { written } from "@web/lib/write.ts";
 import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, type GroupHead, Ident, State, Table, Tabs, Unmatched, usePlan } from "../kit/index.ts";
 import { RunButton, useMay } from "../shell/act.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { subjectOf } from "./blocks.tsx";
-import { causeOf, isStuck, lengthOf } from "./seen.ts";
+import { amountOf, causeOf, isStuck, lengthOf, plannedAt } from "./seen.ts";
 
 type Which = "stuck" | "waiting" | "finished";
 /** One of them. `group`: why it is stuck, or the step where it waits. */
-type One = { key: string; name: string; customer: string; group: string; state?: Waiting["state"]; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
-/** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. */
-type Told = { name: number; customer: boolean; took: boolean; trace: boolean };
-const FIRST: Told = { name: 12, customer: true, took: true, trace: true };
+type One = { key: string; name: string; customer: string; worth: string; group: string; state?: Waiting["state"]; since: number; late: boolean; took: number | null; trace: string; subject: Subject };
+/** Which columns have something to say, so that none is empty. `name`: how many letters, so that it is not cut. `worth`: what the project calls its amount. */
+type Told = { name: number; customer: boolean; worth: string; took: boolean; trace: boolean };
+const FIRST: Told = { name: 12, customer: true, worth: "", took: true, trace: true };
 const longest = (all: readonly string[], most: number) => Math.min(most, Math.ceil(Math.max(0, ...all.map((one) => one.length)) / 4) * 4);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const SINCE = { stuck: "Last try", waiting: "Since", finished: "Finished" };
 const row = columnsOf<One>();
-const columnsFor = (which: Which, one: string, { name, customer, took, trace }: Told, now: number): Columns<One> => [
+const columnsFor = (which: Which, one: string, { name, customer, worth, took, trace }: Told, now: number): Columns<One> => [
   row.accessor("name", { header: one ? upper(one) : "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: `minmax(${name * 8 + 36}px, 0.8fr)`, phone: "minmax(0, 1fr)", waits: "name" } }),
   ...(customer ? [row.accessor("customer", { header: "Customer", meta: { width: "minmax(170px, 1.2fr)", phone: "under", waits: "name" } })] : []),
+  ...(worth ? [row.accessor("worth", { header: worth, enableSorting: false, meta: { width: "104px", align: "end", phone: "80px" } })] : []),
   row.accessor("since", { header: SINCE[which], cell: ({ row: { original: { state, since } } }) => state !== "scheduled" && `${say.day(since, now)} ${say.clock(since)}`, meta: { width: "minmax(130px, 0.8fr)", phone: "118px" } }),
   ...(took ? [row.accessor((it) => it.took ?? -1, { id: "took", header: "Duration", cell: ({ row: { original: { took } } }) => (took === null ? "" : say.length(took)), meta: { width: "104px", align: "end", phone: false } })] : []),
   ...(which === "waiting" ? [row.accessor((it) => now - it.since, { id: "for", header: "For", cell: ({ row: { original: { late, state = "waiting", since } } }) => (late ? <State tone="warn">{lengthOf({ state, since }, now)}</State> : lengthOf({ state, since }, now)), meta: { width: "124px", align: "end", phone: false } })] : []),
@@ -55,7 +57,7 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
   const waits = useMemo(() => (step ? [step] : steps)?.flatMap((step) => step.waits.map((wait) => ({ wait, step, cause: causeOf(wait, step) }))), [steps, step]);
   const [stuck, waiting] = [waits?.filter(({ cause }) => cause !== null) ?? [], waits?.filter(({ cause }) => cause === null) ?? []];
   // One that is at two steps is one.
-  const here = step ? step.waiting + step.failed : (process?.underWay ?? 0);
+  const here = step ? step.waiting + plannedAt(step) + step.failed : (process?.underWay ?? 0);
   const lost = step ? step.failed + (isStuck(step) ? step.waiting : 0) : (process?.stuck ?? 0);
   const counts = q ? { stuck: stuck.length, waiting: waiting.length, finished: file?.finished.length ?? 0 } : { stuck: lost, waiting: here - lost, finished: step?.through ?? process?.finished ?? 0 };
   const shown = which ?? (["stuck", "waiting", "finished"] as const).find((tab) => counts[tab] > 0) ?? "stuck";
@@ -69,10 +71,11 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
     // "Order 7821" under a column called Order.
     return one && called.toLowerCase().startsWith(`${one.toLowerCase()} `) ? called.slice(one.length + 1) : called;
   };
+  const worthOf = ({ thing }: Pick<Waiting, "thing">) => { const amount = amountOf(thing ? of(thing)?.facts : undefined); return amount ? written(amount.value, amount) : ""; };
   const rows = !process ? undefined : shown === "finished"
-    ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
-    : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, group: cause ?? step.label, state: wait.state, since: wait.last?.at ?? wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
-  const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), took: rows.some(({ took }) => took !== null), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
+    ? done?.map((each): One => ({ key: each.key, name: nameOf(each), customer: each.customer, worth: worthOf(each), group: "", since: each.at, late: false, took: null, trace: "", subject: subjectOf(process.id, each) }))
+    : (shown === "stuck" ? stuck : waiting).map(({ wait, step, cause }): One => ({ key: `${step.kind} ${wait.key}`, name: nameOf(wait), customer: wait.customer, worth: worthOf(wait), group: cause ?? step.label, state: wait.state, since: (shown === "stuck" && wait.last?.at) || wait.since, late: wait.late, took: wait.last?.took ?? null, trace: wait.last?.trace ?? "", subject: subjectOf(process.id, wait) }));
+  const told = usePlan(`who waits ${flow} ${shown}`, rows?.length ? { name: Math.max(8, longest(rows.map(({ name }) => name), 24)), customer: rows.some(({ customer }) => customer), worth: things.flatMap((thing) => amountOf(of(thing)?.facts)?.label ?? [])[0] ?? "", took: rows.some(({ took }) => took !== null), trace: rows.some(({ trace }) => trace) } : undefined, FIRST);
   const shape = JSON.stringify(told);
   const columns = useMemo(() => columnsFor(shown, one, JSON.parse(shape) as Told, now), [shown, one, shape, now]);
   const heads: Record<string, GroupHead> = shown === "stuck"
@@ -81,7 +84,7 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
       const issue = wait.state === "failed" && wait.last?.issue;
       return [cause, { tone: "bad", count: those.length, act: wait.state !== "failed" ? <Unblock step={held} /> : issue ? <ButtonLink kind="act" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink> : undefined }];
     }))
-    : Object.fromEntries((steps ?? []).map((step) => [step.label, { tone: step.late ? "warn" : "new", count: step.waiting, note: step.limit ? `${say.length(step.limit)} allowed` : undefined }]));
+    : Object.fromEntries((steps ?? []).map((step) => [step.label, { tone: step.late && !isStuck(step) ? "warn" : "new", count: plannedAt(step) + (isStuck(step) ? 0 : step.waiting), note: step.limit ? `${say.length(step.limit)} allowed` : undefined }]));
   const tabs = [{ value: "stuck", label: "Stuck", count: counts.stuck, isBad: counts.stuck > 0 }, { value: "waiting", label: "Waiting", count: counts.waiting }, { value: "finished", label: "Finished", count: counts.finished }] as const;
   const NONE = { stuck: "Nothing is stuck", waiting: "Nothing waits", finished: "None in this period" };
   return (

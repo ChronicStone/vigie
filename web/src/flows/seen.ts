@@ -1,5 +1,6 @@
 import type { ProcessNow, StepFile, StepNow, Waiting } from "@server/api/process-board.ts";
 import type { VisitFile, VisitFlow } from "@server/api/visits.ts";
+import type { ShownFact } from "@server/definitions/shown.ts";
 import * as say from "@web/lib/say.ts";
 import { came, codeOf, daysOf, endsOf, kindOfKey, stepsOf } from "@web/lib/reached.ts";
 import { spoken } from "@web/lib/spoken.ts";
@@ -40,6 +41,10 @@ const whyOf = ({ blocker, waiting, failedAt }: StepNow) => (blocker && waiting ?
 const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? spoken(code) : code);
 /** Who is in the way of one of them, or what it died of. One that is planned for later is held up by nobody. */
 export const causeOf = ({ state, why }: Waiting, { blocker }: StepFile) => (state === "failed" ? worded(why) || "No reason given" : blocker && state !== "scheduled" ? `${blocker.name}: ${blocker.why}` : null);
+/** Those that are planned for later: their step does not count them as waiting. */
+export const plannedAt = ({ waits }: Pick<StepFile, "waits">) => waits.filter(({ state }) => state === "scheduled").length;
+/** What one of them is worth, when the project says it and whoever reads may see it. */
+export const amountOf = (facts: readonly ShownFact[] | undefined) => facts?.find(({ kind, hidden }) => kind === "money" && !hidden);
 /** How long it has been there, or in how long its step begins. */
 export const lengthOf = ({ state, since }: Pick<Waiting, "state" | "since">, now: number) => (state !== "scheduled" ? say.since(since, now) : since > now ? say.ahead(since, now) : "planned");
 
