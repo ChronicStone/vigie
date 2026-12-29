@@ -7,7 +7,8 @@ import { maskedName, type Masking, redactMap, redactText } from "../lib/redact.t
 import { maskingFor } from "../state/redaction.ts";
 import { config } from "../config.ts";
 import { asPage, isVersion, kindInPage, mayBeInPage, metricOfPage } from "./from-page.ts";
-import { HERE, type Origin, SENT_BY } from "./origin.ts";
+import { HERE, type Origin } from "./origin.ts";
+import { SENT_BY } from "../lib/sent-by.ts";
 
 type KV = { key: string; value?: AnyValue };
 type AnyValue = {

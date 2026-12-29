@@ -1,5 +1,6 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { ownNames } from "../../../server/lib/own-names.ts";
+import { SENT_BY } from "../../../server/lib/sent-by.ts";
 import type { Difference } from "@server/answers/compare-events.ts";
 import { termOf, wordsOf } from "@web/lib/query.ts";
 import * as say from "@web/lib/say.ts";
@@ -12,6 +13,10 @@ export function withLimit(q: string, field: string, over: number) {
   const name = termOf(field, "").slice(0, -1);
   return [...wordsOf(q).filter((word) => !word.startsWith(`${name}>`)), `${name}>${over >= 20 ? Math.round(over) : Math.round(over * 100) / 100}`].join(" ");
 }
+
+/** On an event that came with the key of a page: its names and amounts are to be checked on the server. The guide of Logs has the same words. */
+export const FROM_BROWSER = "From a browser";
+export const isFromBrowser = (attrs: Readonly<Record<string, string>>) => attrs[SENT_BY] === "browser";
 
 /** What Vigie calls a field that has a name of its own in every app. */
 const KNOWN: Record<string, string> = ownNames({ version: "Release", "service.name": "Service", "cdn.pop": "Edge", "route.pattern": "Route", "task.kind": "Job", durationMs: "Took", duration: "Took", ttfb: "First byte", first_byte: "First byte" });

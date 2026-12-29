@@ -60,9 +60,10 @@ export function SidePanel({ open, onClose, kind, title, actions, foot, full, of,
 /** One thing to know of what happened: "Took", "31 s", and beside it what it is read against, "usually 1.2 s". */
 export interface Fact { label: string; value: string; /** A route, a job: read as the name it is. */ as?: "status" | "name"; note?: string; /** Far from what it usually is. */ tone?: "warn"; /** The field it is the value of: a press keeps only what has it. */ field?: readonly [name: string, value: string] }
 /** What happened, in its own words, and up to four facts under it. */
-export function Happened({ says, facts, isError, isOn, onOnly }: { says: ReactNode; isError?: boolean; facts: readonly Fact[] | /** Their labels, while they come. */ { waiting: readonly string[] }; isOn: (name: string, value: string) => boolean; onOnly: (name: string, value: string) => void }) {
+export function Happened({ tag, says, facts, isError, isOn, onOnly }: { /** On a phone, where the header has no room beside its buttons. */ tag?: ReactNode; says: ReactNode; isError?: boolean; facts: readonly Fact[] | /** Their labels, while they come. */ { waiting: readonly string[] }; isOn: (name: string, value: string) => boolean; onOnly: (name: string, value: string) => void }) {
   return (
     <div data-piece="happened" className={css.happened}>
+      {tag && <div>{tag}</div>}
       <p data-error={isError || undefined}>{says}</p>
       <dl>
         {"waiting" in facts ? facts.waiting.map((label) => <div key={label}><dt>{label}</dt><dd><Hole w={72} /></dd></div>) : facts.map(({ label, value, as, note, tone, field }) => {

@@ -7,20 +7,22 @@ import { Go, useGo } from "@web/lib/go.tsx";
 import { handed } from "@web/lib/handed.ts";
 import * as say from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Answer, BrokeAt, Button, ButtonLink, copyText, Field, type FieldDeeds, FieldRows, FieldRowsToCome, Happened, Hole, IconButton, Level, Menu, MenuItem, MenuLine, Over, Pairs, Said, Section, TimeSplit, usePlan } from "../kit/index.ts";
+import { Answer, BrokeAt, Button, ButtonLink, copyText, Field, type FieldDeeds, FieldRows, FieldRowsToCome, Happened, Hole, IconButton, Level, Menu, MenuItem, MenuLine, Over, Pairs, Said, Section, Tag, TimeSplit, usePlan } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { useScreen } from "../kit/slot.tsx";
 import { usePageOf } from "../shell/recorded-fields.tsx";
 import { countOf, foldedFirst, found, groupsOf, thrownOf } from "./fields.ts";
 import { isError, LEVEL, lineOf } from "./lines.tsx";
 import css from "./logs.module.css";
 import { factsOf, ownPartsOf, partsOf, unusualFirst } from "./told.ts";
+import { FROM_BROWSER, isFromBrowser } from "./words.ts";
 
 type Event = Awaited<ReturnType<typeof logEventFn>>;
 type Deeds = Pick<FieldDeeds, "onOnly" | "onWithout" | "isOn"> & { onAround: (event: { service: string; t: number }) => void; onAlert: (row: LogListRow) => void; /** What the project draws of its own events. */ draw: (views: Event["view"]["sections"][number]["children"]) => ReactNode };
 
 /** What a line of its kind had, kept for the wait of the next one. */
-type Plan = { main: "issue" | "trace" | null; facts: string[]; cause: string[]; broke: boolean; code: boolean; time: boolean; /** The titles of what the project draws. */ drawn: string[]; groups: { name: string; of: string[] }[] };
-const FIRST: Plan = { main: "trace", facts: ["Status", "Took"], cause: [], broke: false, code: false, time: true, drawn: [], groups: [{ name: "Request", of: ["method", "path", "requestId"] }, { name: "App", of: ["service", "version", "host"] }] };
+type Plan = { main: "issue" | "trace" | null; isFromBrowser: boolean; facts: string[]; cause: string[]; broke: boolean; code: boolean; time: boolean; /** The titles of what the project draws. */ drawn: string[]; groups: { name: string; of: string[] }[] };
+const FIRST: Plan = { main: "trace", isFromBrowser: false, facts: ["Status", "Took"], cause: [], broke: false, code: false, time: true, drawn: [], groups: [{ name: "Request", of: ["method", "path", "requestId"] }, { name: "App", of: ["service", "version", "host"] }] };
 const mainOf = ({ fingerprint, traceId }: Event) => (fingerprint ? "issue" : traceId ? "trace" : null);
 /** What the project's own definitions say of an error. What the line says by itself is among its fields already. */
 const causeOf = ({ view: { error }, attrs }: Event) => {
@@ -46,12 +48,13 @@ export function EntryDrawer({ row, isOfKind, onClose, onStep, ...deeds }: { /** 
   const time = told && among !== undefined ? (told.time?.kinds.length ? { steps: told.time.steps, parts: partsOf(told.time) } : among?.spent ? { steps: among.spent.parts.length, parts: ownPartsOf(among.spent) } : null) : undefined;
   const source = code.isError ? null : code.data;
   const isWhole = event && facts && groups && time !== undefined && (!broke || source !== undefined);
-  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}${isOfKind ? " among its kind" : ""}`, isWhole ? { main: mainOf(event), facts: facts.map(({ label }) => label), cause: causeOf(event).map(([name]) => name), broke, code: Boolean(source), time: Boolean(time), drawn: event.view.sections.map(({ title }) => title), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
+  const plan = usePlan<Plan>(`drawer of ${row?.kind} ${row?.level}${isOfKind ? " among its kind" : ""}`, isWhole ? { main: mainOf(event), isFromBrowser: isFromBrowser(event.attrs), facts: facts.map(({ label }) => label), cause: causeOf(event).map(([name]) => name), broke, code: Boolean(source), time: Boolean(time), drawn: event.view.sections.map(({ title }) => title), groups: groups.map(({ name, of }) => ({ name, of: of.map(([field]) => field) })) } : undefined, FIRST);
   const go = useGo();
   const open = (subject: Subject) => { const { to, search } = toOf(subject); go(to, search); };
   const main = event ? mainOf(event) : plan.main;
+  const narrow = useNarrow();
   return (
-    <Over label="This line" of={row?.id ?? null} onClose={onClose} tone={row && isError(row) ? "bad" : undefined} title={row && <time dateTime={new Date(row.t).toISOString()}>{say.moment(row.t, "thousandth")}</time>} tag={row && <Level>{LEVEL[row.level] ?? row.level}</Level>}
+    <Over label="This line" of={row?.id ?? null} onClose={onClose} tone={row && isError(row) ? "bad" : undefined} title={row && <time dateTime={new Date(row.t).toISOString()}>{say.moment(row.t, "thousandth")}</time>} tag={row && <><Level>{LEVEL[row.level] ?? row.level}</Level>{!narrow && <Sender event={event} plan={plan} />}</>}
       main={!main ? undefined : !event ? <Hole w={main === "issue" ? 92 : 94} as="control" /> : <ButtonLink kind="primary" render={<Go {...(main === "issue" ? toOf({ is: "issue", id: event.fingerprint }) : toTrace(event))} />}>{main === "issue" ? "Open issue" : "Open trace"}</ButtonLink>}
       actions={<>
         <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label="More" />}>
@@ -75,6 +78,8 @@ export function EntryDrawer({ row, isOfKind, onClose, onStep, ...deeds }: { /** 
     </Over>
   );
 }
+/** Said of what a page sent, and of nothing else. */
+const Sender = ({ event, plan }: { event: Event | undefined; plan: Plan }) => (event ? isFromBrowser(event.attrs) && <Tag tone="quiet">{FROM_BROWSER}</Tag> : plan.isFromBrowser && <Hole w={102} as="tag" />);
 const toTrace = (event: Event) => ({ to: toOf({ is: "trace", id: event.traceId }).to, search: { span: event.spanId || undefined } });
 
 /** The pages of what every app records. */
@@ -92,6 +97,7 @@ type Known = { event: Event; facts: ReturnType<typeof factsOf>; time: { steps: n
 function Inside({ row, plan, draw, onOnly, onWithout, isOn, ...known }: { row: LogListRow; plan: Plan } & Deeds & Partial<Known>) {
   const { event, facts, time, source, groups } = known;
   const go = useGo();
+  const narrow = useNarrow();
   const thingOf = usePageOf();
   const pageOf = (name: string, value: string): Subject | undefined => thingOf(name, value) ?? (event && PAGES.get(name)?.(value, event));
   const [sought, setSought] = useState("");
@@ -107,7 +113,7 @@ function Inside({ row, plan, draw, onOnly, onWithout, isOn, ...known }: { row: L
   const drawn = event ? event.view.sections : plan.drawn.map((title) => ({ title, children: undefined }));
   const { main } = useScreen({ screen: "log", id: row.id }, {
     blocks: {
-      message: <Happened isError={isBad} says={!isBad ? <Said words={[]}>{lineOf(row)}</Said> : event ? thrownOf(row, event.attrs) : <Hole w={320} />} facts={facts ?? { waiting: plan.facts }} isOn={isOn} onOnly={onOnly} />,
+      message: <Happened tag={narrow && (event ? isFromBrowser(event.attrs) : plan.isFromBrowser) && <Sender event={event} plan={plan} />} isError={isBad} says={!isBad ? <Said words={[]}>{lineOf(row)}</Said> : event ? thrownOf(row, event.attrs) : <Hole w={320} />} facts={facts ?? { waiting: plan.facts }} isOn={isOn} onOnly={onOnly} />,
       cause: (cause ?? plan.cause).length > 0 && <Section title="Cause">{cause ? <Pairs rows={cause} /> : <Pairs waiting={plan.cause} />}</Section>,
       stack: event ? stack && event.frames.some(({ own }) => own) && <BrokeAt frames={event.frames} code={source} onCopy={() => copyText(stack)} />
         : plan.broke && <BrokeAt code={plan.code ? undefined : null} onCopy={() => {}} />,

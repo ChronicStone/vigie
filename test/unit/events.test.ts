@@ -8,7 +8,7 @@ import { apartFrom } from "../../server/api/events.ts";
 import { HERE } from "../../server/ingest/origin.ts";
 import { normalizeLogs } from "../../server/ingest/normalize.ts";
 import { besideKind, kindIn } from "../../web/src/lib/query.ts";
-import { amount, kindName, labelOf, saysOf, traitSaid } from "../../web/src/logs/words.ts";
+import { amount, FROM_BROWSER, isFromBrowser, kindName, labelOf, saysOf, traitSaid } from "../../web/src/logs/words.ts";
 import { otlp, renders, SLOW } from "../support/renders.ts";
 
 const sent = renders(Date.UTC(2026, 11, 25, 11), 1000);
@@ -26,6 +26,14 @@ describe("what arrives", () => {
     expect(said({ ...HERE, page: true }, {})).toBe("browser");
     expect(said({ ...HERE, page: true }, { "vigie.sentBy": "server" })).toBe("browser");
     expect(said(HERE, { "vigie.sentBy": "browser" })).toBeUndefined();
+  });
+  test("what came with the key of a page is marked, whatever it says of itself, and what a server sent is not", async () => {
+    const isMarked = (origin: typeof HERE, fields: Record<string, unknown>) => isFromBrowser(normalizeLogs(otlp([{ ...sent[0]!, fields }]), origin)[0].LogAttributes);
+    expect(isMarked({ ...HERE, page: true }, { "vigie.sentBy": "server" })).toBe(true);
+    expect(isMarked(HERE, { "vigie.sentBy": "browser" })).toBe(false);
+    expect(isMarked(HERE, {})).toBe(false);
+    // The guide sends people to look for these very words.
+    expect(await Bun.file("site/content/docs/02.guides/02.logs.md").text()).toContain(`**${FROM_BROWSER}**`);
   });
   test("what a page says of the app keeps its words beside the rest, and is no request, job or event of the app", () => {
     const said = (name: string, fields: Record<string, unknown>) => normalizeLogs(otlp([{ ...sent[0]!, name, fields }]), { ...HERE, page: true })[0];
