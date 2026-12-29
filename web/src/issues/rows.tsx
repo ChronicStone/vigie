@@ -54,7 +54,7 @@ export const COLUMNS: Columns<Row> = [
   row.accessor((one) => one.agent?.word ?? one.assignee ?? "", { id: "fix", header: "Fix", cell: ({ row: { original } }) => <Fix of={original} />, meta: { width: "152px", phone: false, waits: "word" } }),
   row.accessor((one) => one.trend.join(), { id: "trend", header: "30 days", enableSorting: false, cell: ({ row: { original } }) => <MiniBars counts height={36} values={original.trend} quiet={original.group === "quiet"} />, meta: { width: "174px", phone: false, waits: "bar" } }),
   row.accessor("n", { id: "n", header: "Errors", sortDescFirst: true, cell: ({ row: { original } }) => <Rest of={original}><b>{count(original.n, "short")}</b></Rest>, meta: { width: "72px", align: "end" } }),
-  row.accessor("last", { id: "last", header: "Last seen", sortDescFirst: true, cell: ({ getValue }) => <span className={css.quiet}>{seen(getValue())}</span>, meta: { width: "92px", align: "end" } }),
+  row.accessor("last", { id: "last", header: "Last seen", sortDescFirst: true, cell: ({ getValue }) => <span className={css.quiet}>{seen(getValue())}</span>, meta: { width: "100px", align: "end" } }),
   row.display({ id: "act", header: "", cell: ({ row: { original } }) => <Act of={original} />, meta: { width: "164px", align: "end", phone: false, spare: true, waits: "nothing" } }),
 ];
 /** On a phone a row is all of it: what broke and where, when and how often, then who is on it beside its month. */
