@@ -254,7 +254,7 @@ button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 
   .sheet[data-beside] > .parts { display: contents; }
   .sheet[data-beside] > .parts:nth-child(n) .block { flex: 1 0 100%; box-sizing: border-box; width: 100%; }
   /* What does not fit beside the name goes under it. */
-  .head:has(> .actions):not(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child)) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
+  .head:has(> .actions):not(:where(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child))) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
   .head h2 { flex-shrink: 1; max-width: calc(100% - 28px); }
   .head:has(> .actions) { row-gap: 0; }
   .head:has(> .actions) > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
