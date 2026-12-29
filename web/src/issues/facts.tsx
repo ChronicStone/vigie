@@ -28,15 +28,15 @@ export function factsOf(issue: Omit<IssuePage, "seen"> & Partial<Pick<IssuePage,
 }
 
 /** It goes on: someone met it today. */
-export const isActive = ({ view, seen }: Pick<IssuePage, "view"> & Partial<Pick<IssuePage, "seen">>) => view === "open" && seen !== undefined && Date.now() - seen.last < 86_400_000;
+export const isActive = ({ view, seen }: Pick<IssuePage, "view"> & Partial<Pick<IssuePage, "seen">>, now: number) => view === "open" && seen !== undefined && now - seen.last < 86_400_000;
 
 /** One word for where it stands. An open issue that is nothing special carries none. */
-export function stateOf(issue: IssuePage) {
+export function stateOf(issue: IssuePage, now: number) {
   if (issue.view === "fixed") return <Tag tone="quiet">{issue.proof?.state === "came-back" ? "Came back" : "Fixed"}</Tag>;
   if (issue.view === "expected") return <Tag tone="quiet">{`Expected: ${issue.expectedInCode ? "says your code" : (issue.muted?.reason || issue.verdict?.note || "for now")}`}</Tag>;
   if (issue.cameBackIn) return <Tag>{`Back in ${shortRelease(issue.cameBackIn)}`}</Tag>;
   const began = beganWith(issue);
   if (issue.state) return <Tag>{issue.state === "New" && began ? `New in ${shortRelease(began)}` : issue.state}</Tag>;
   if (issue.verdict?.says === "watch") return <Tag tone="quiet">Watched</Tag>;
-  return isActive(issue) ? <Tag>Active</Tag> : null;
+  return isActive(issue, now) ? <Tag>Active</Tag> : null;
 }

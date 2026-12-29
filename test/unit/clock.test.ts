@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { Glob } from "bun";
+import { join } from "node:path";
 import { agedSince } from "../../server/api/clock.ts";
 import { clockFrom } from "@web/lib/clock.ts";
 import { RANGES } from "@web/lib/scope.ts";
@@ -65,4 +67,18 @@ test("what waits now since then waited already at each step since: no curve says
   // What waited before it is another wait, and stays.
   expect(agedSince([30, 0, 8, 18, 28], clock, 50, 25)).toEqual([30, 0, 5, 15, 25]);
   expect(agedSince([null, 117, 127, null, null], { start: 0, step: 10 }, 45, 130)).toEqual([95, 105, 115, 125, 130]);
+});
+
+/** Outside of what draws: before a page, in an effect, at a press. */
+const NOT_DRAWING: Record<string, number> = { "routes/_app.tsx": 1, "routes/_app.approvals.$id.tsx": 1, "shell/nothing.tsx": 2, "boards/draft.ts": 1 };
+test("nothing reads the time while it draws: the now of the page is the same for all of it", async () => {
+  const web = join(import.meta.dir, "../../web/src");
+  const read: string[] = [];
+  for await (const file of new Glob("**/*.{ts,tsx}").scan(web)) {
+    const lines = (await Bun.file(join(web, file)).text()).split("\n").filter((line) => /Date\.now\(\)|new Date\(\)/.test(line));
+    // How a moment is said takes a now, and is of this second when it gets none. What is kept from the first drawing was read once.
+    const left = lines.filter((line) => !/^export (const|function) .*\bnow = Date\.now\(\)/.test(line) && !/useState\(\(\) => .*Date\.now\(\)/.test(line));
+    if (left.length !== (NOT_DRAWING[file] ?? 0)) read.push(`${file}: ${left.map((line) => line.trim().slice(0, 100)).join(" | ")}`);
+  }
+  expect(read).toEqual([]);
 });

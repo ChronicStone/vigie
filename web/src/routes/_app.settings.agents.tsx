@@ -7,6 +7,7 @@ import { agentsPageFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, LifeCells, NothingYet, Parts, Sheet, type ThingProps, Things, usePlan, Week } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go } from "../lib/go.tsx";
 import { labelIn, type Project } from "../settings/access.ts";
 import { AgentDialog, ConnectAgent, mayOf, nameOf, whyOf, wishOf } from "../settings/agent-dialog.tsx";
@@ -36,14 +37,15 @@ function Page({ data }: { data: Agents | undefined }) {
   const { at: { agent: at, connect }, step } = useAddress(Route);
   const { agents, projects = [] } = data ?? {};
   const { canConnect, some } = usePlan("agents", data && { canConnect: data.canConnect, some: data.agents.length > 0 }, { canConnect: true, some: true });
+  const now = useNow();
   const here = agents?.find(({ id }) => id === at);
   const why = data?.server === "off" || data?.rules?.agents === "off" || !data?.rules ? "Agents may do nothing here" : "Agents sign in over HTTPS only";
   const add = () => step({ connect: true });
   const thing = (agent: AgentRow): ThingProps => {
     const { id, person, connected, expires } = agent;
     const where = whereOf(agent, projects);
-    const [soon, spent] = [isSoon(expires), (Date.now() - connected) / (expires - connected)];
-    const [tone, ends] = [soon ? "soon" as const : undefined, <span key="ends" data-soon={soon || undefined}>{`${left(expires)} left`}</span>];
+    const [soon, spent] = [isSoon(expires, now), (now - connected) / (expires - connected)];
+    const [tone, ends] = [soon ? "soon" as const : undefined, <span key="ends" data-soon={soon || undefined}>{`${left(expires, now)} left`}</span>];
     return {
       icon: "agent", name: nameOf(agent), under: `For ${person.name}`, open: () => step({ agent: id }),
       lanes: [["May", <b key="may">{mayOf(agent)}</b>], ["Where", <span key="where" title={where.all}>{where.says}</span>], ["Life", <LifeCells key="life" spent={spent} tone={tone} of={12} />], ["Ends", ends]],

@@ -42,8 +42,10 @@ function Asked({ before, refetch }: { before: Before; refetch: () => unknown }) 
   const request = agentRequest();
   const [step, setStep] = useState<Step>("in");
   const [isKeeping, setKeeping] = useState(false);
+  // Never behind the app, which sent them here: the two would send them to each other.
+  const [now] = useState(() => Date.now());
   const onward = request ? onwardWith(request) : inside(next);
-  const isIn = before.mode === "local" || Boolean(before.actor && !before.ask && !isLate(before));
+  const isIn = before.mode === "local" || Boolean(before.actor && !before.ask && !isLate(before, now));
   // Someone who is in already has nothing to do here.
   useEffect(() => { if (isIn && !reset) location.replace(onward); }, [isIn, reset, onward]);
   const enter = async () => {

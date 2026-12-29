@@ -28,6 +28,5 @@ export function stateOf({ blocker, stopped, held, late, oldest }: Queue, now: nu
   return late ? `Late ${say.since(0, oldest)}` : "";
 }
 
-export const isToday = (at: number) => new Date(at).toDateString() === new Date().toDateString();
 /** When a run ended: its second today, its day and its hour before. */
-export const endedAt = (at: number) => (isToday(at) ? say.clock(at, "second") : say.at(at, "full"));
+export const endedAt = (at: number) => say.precise(at);

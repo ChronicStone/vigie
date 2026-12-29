@@ -1,4 +1,5 @@
 import type { Shared } from "@server/api/snapshot-pages.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Block, Feed, Figures, Hole, ObjectHeader, Parts, Sheet, toCome, usePlan } from "../kit/index.ts";
 import { Common, Moments, type Of as IssueOf, Place } from "./blocks.tsx";
 import { factsOf, stateOf } from "./facts.tsx";
@@ -9,9 +10,10 @@ import { FIRST, planOf } from "./plan.ts";
 /** The page of an issue as it was: what it says, without what can be done. Without its content it waits. */
 export function StillIssue({ content: { issue, occurrence } = {}, period }: { content?: Partial<Extract<Shared, { kind: "issue" }>["content"]>; period: readonly [from: number, to: number] }) {
   // Since when and until when are on its timeline.
+  const now = useNow();
   const figures = issue && factsOf({ ...issue, seen: undefined });
   const moments = issue && [...(issue.seen && issue.seen.last > issue.seen.first ? [{ at: issue.seen.last, kind: "error" as const, says: "Last error" }] : []), ...issue.timeline].toSorted((a, b) => b.at - a.at);
-  const state = issue && stateOf(issue);
+  const state = issue && stateOf(issue, now);
   const plan = usePlan("shared issue page", issue && figures && { ...planOf(issue, { tag: Boolean(state), figures: toCome(figures), session: null }), told: occurrence ? toldOf(occurrence) : null, kind: issue.kind }, AT_FIRST);
   const of: IssueOf = issue ? { issue } : { plan };
   const kind = issue?.kind ?? plan.kind;

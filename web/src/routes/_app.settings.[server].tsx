@@ -18,22 +18,22 @@ type Server = Awaited<ReturnType<typeof serverPageFn>>;
 const AGAIN = 10_000;
 function ServerPage() {
   const asked = useFn(serverPageFn, undefined, { refetchInterval: AGAIN });
-  return <Answer of={asked} waiting={<Page />}>{(data) => <Page data={data} />}</Answer>;
+  return <Answer of={asked} waiting={<Page at={0} />}>{(data) => <Page data={data} at={asked.dataUpdatedAt} />}</Answer>;
 }
 
 /** As it was last time, so that nothing moves when the answer comes. */
 const FIRST = { toFix: 0, rooms: ["Disk", "Memory of ClickHouse", "Memory of Vigie"], isHeard: true, isBackedUp: true, isQuiet: false, isFilling: false, refused: false };
-const planOf = (data: Server): typeof FIRST => ({
-  toFix: troublesOf(data).length, rooms: placesOf(data).map(({ name }) => name), isHeard: Boolean(data.waiting || data.arrived), isBackedUp: !data.backup.late,
-  isQuiet: isQuietSince(data.lastEventAt), isFilling: Boolean(data.waiting), refused: data.refused.length > 0,
+const planOf = (data: Server, at: number): typeof FIRST => ({
+  toFix: troublesOf(data, at).length, rooms: placesOf(data).map(({ name }) => name), isHeard: Boolean(data.waiting || data.arrived), isBackedUp: !data.backup.late,
+  isQuiet: Boolean(data.lastEventAt && at - data.lastEventAt > QUIET), isFilling: Boolean(data.waiting), refused: data.refused.length > 0,
 });
-function Page({ data }: { data?: Server }) {
-  const { toFix, rooms, isHeard, isBackedUp, isQuiet, isFilling, refused } = usePlan("server", data && planOf(data), FIRST);
+function Page({ data, at }: { data?: Server; /** When it answered. */ at: number }) {
+  const { toFix, rooms, isHeard, isBackedUp, isQuiet, isFilling, refused } = usePlan("server", data && planOf(data, at), FIRST);
   const events = isHeard && <Events data={data} isQuiet={isQuiet} isFilling={isFilling} />;
   const running = <Running data={data} beside={isBackedUp} />;
   return (
     <>
-      {toFix > 0 && events ? <Sheet beside><Parts>{events}</Parts><Parts><ToFix data={data} /></Parts></Sheet> : <Sheet>{events}{toFix > 0 && <ToFix data={data} />}</Sheet>}
+      {toFix > 0 && events ? <Sheet beside><Parts>{events}</Parts><Parts><ToFix data={data} at={at} /></Parts></Sheet> : <Sheet>{events}{toFix > 0 && <ToFix data={data} at={at} />}</Sheet>}
       <Sheet>{rooms.map((name) => <Room key={name} name={name} place={data && placesOf(data).find((place) => place.name === name)} of={rooms.length} />)}</Sheet>
       {refused && <Sheet><Refused rows={data?.refused} /></Sheet>}
       {isBackedUp ? <Sheet beside><Parts>{running}</Parts><Parts><Backup data={data} /></Parts></Sheet> : <Sheet>{running}</Sheet>}
@@ -54,21 +54,21 @@ type Opened = "store" | "disk" | "backup";
 type Trouble = { id: string; icon: Kind; name: string; under: string; /** What to do about it is said here, or on another page. */ says?: Opened; to?: string };
 const FILES = 3;
 /** What `vigie doctor` finds, each with the way to where it is put right. */
-function troublesOf({ store, room, backup, broken }: Server): Trouble[] {
+function troublesOf({ store, room, backup, broken }: Server, at: number): Trouble[] {
   // One mistake in what they share stops them all: that is one thing to put right.
   const files = broken.definitions.length > FILES ? [counted(broken.definitions.length, "file")] : broken.definitions.map(({ file }) => file);
   const disk = vigiesOwn(room);
   return [
     ...(store === "there" ? [] : [{ id: "store", icon: "database", name: "ClickHouse", under: store === "away" ? "Does not answer" : "Busy", says: "store" } as const]),
     ...(disk ? [{ id: "disk", icon: "database", name: DISKS.vigie, under: `${Math.floor((disk.size.used / disk.size.of) * 100)}% full`, says: "disk" } as const] : []),
-    ...(backup.late ? [{ id: "backup", icon: "clock", name: "Backup", under: backup.last === null ? "Never made" : `${counted(Math.floor((Date.now() - backup.last) / 86_400_000), "day")} old`, says: "backup" } as const] : []),
+    ...(backup.late ? [{ id: "backup", icon: "clock", name: "Backup", under: backup.last === null ? "Never made" : `${counted(Math.floor((at - backup.last) / DAY), "day")} old`, says: "backup" } as const] : []),
     ...files.map((file) => ({ id: file, icon: "file", name: file, under: "Did not load", to: "/settings/projects" }) as const),
     ...broken.secrets.map(({ kind, name }) => ({ id: `${kind} ${name}`, icon: "key", name, under: `${PLACES[kind].side}, secret unreadable`, to: PLACES[kind].to }) as const),
   ];
 }
-function ToFix({ data }: { data?: Server }) {
+function ToFix({ data, at }: { data?: Server; at: number }) {
   const [opened, setOpened] = useState<Opened | null>(null);
-  const troubles = data && troublesOf(data);
+  const troubles = data && troublesOf(data, at);
   const close = () => setOpened(null);
   const done = <Button kind="primary" onClick={close}>Done</Button>;
   const [isLocal, run] = [data?.mode === "local", "docker compose -f deploy/compose.yml"];
@@ -84,21 +84,20 @@ function ToFix({ data }: { data?: Server }) {
 
 const EVENTS = { id: "events", label: "Events", tone: 1 } as const;
 const QUIET = 5 * 60_000;
-const isQuietSince = (last: number | null) => Boolean(last) && Date.now() - last! > QUIET;
-const LAST_DAY: [number, number] = [Date.now() - 86_400_000, Date.now()];
+const DAY = 86_400_000;
 /** Whether they arrive, and whether they are stored. */
 function Events({ data, isQuiet, isFilling }: { data?: Server; isQuiet: boolean; isFilling: boolean }) {
   const { waiting, arrived, lastEventAt } = data ?? {};
-  const end = arrived ? arrived.start + arrived.values.length * arrived.step : LAST_DAY[1];
   const now = useNow();
+  const end = arrived ? arrived.start + arrived.values.length * arrived.step : now;
   const chart = { title: "Events a minute", kind: "count", combine: "mean", quiet: true, inset: true, height: 152 } as const;
   return (
     <Block fills kind="chart" title="Events" meta="Last 24 h">
-      {(data ? waiting : isFilling) && <Filled tall bad={Boolean(waiting)} figure={waiting ? count(waiting.rows) : undefined} label={waiting ? `waiting since ${when(waiting.since)}` : undefined} aside={waiting?.fullIn == null ? undefined : untilFull(now + waiting.fullIn)} part={waiting?.part} />}
+      {(data ? waiting : isFilling) && <Filled tall bad={Boolean(waiting)} figure={waiting ? count(waiting.rows) : undefined} label={waiting ? `waiting since ${when(waiting.since)}` : undefined} aside={waiting?.fullIn == null ? undefined : untilFull(now + waiting.fullIn, now)} part={waiting?.part} />}
       {(!data || arrived) && (
         <>
           <Measure small value={arrived && rate(arrived.perMinute)} label="a minute now" aside={!isQuiet ? undefined : data ? <strong>{`Last one ${seen(lastEventAt!)}`}</strong> : <Hole w={124} />} />
-          <ChartGroup period={arrived ? [arrived.start, end] : LAST_DAY} now={end}>{arrived ? <ChartAfter {...chart} format={rate} start={arrived.start} step={arrived.step} series={[{ ...EVENTS, values: arrived.values }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
+          <ChartGroup period={[arrived ? arrived.start : now - DAY, end]} now={end}>{arrived ? <ChartAfter {...chart} format={rate} start={arrived.start} step={arrived.step} series={[{ ...EVENTS, values: arrived.values }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
         </>
       )}
     </Block>
@@ -125,14 +124,15 @@ const placesOf = ({ room, mayStore }: Server): Place[] => [
   ...(room.store ? [memory("Memory of ClickHouse", room.store)] : []),
   memory("Memory of Vigie", room.vigie),
 ];
-const untilFull = (at: number) => (at <= Date.now() ? "Full" : `Full in ${left(at)}`);
+const untilFull = (at: number, now: number) => (at <= now ? "Full" : `Full in ${left(at, now)}`);
 const SPANS: Record<number, 3 | 4 | 6> = { 2: 6, 3: 4, 4: 3 };
 /** One place that fills up. */
 function Room({ name, place, of }: { name: string; place?: Place; of: number }) {
+  const now = useNow();
   const { size: held, tight, fullAt, to } = place ?? {};
   return (
     <Block span={SPANS[of]} kind={name.startsWith("Memory") ? "module" : "database"} tone={tight ? "bad" : undefined} title={name} link={to ? <Go to={to} /> : undefined}>
-      <Filled tall bad={tight} figure={held && size(held.used)} label={held && `of ${size(held.of)}`} aside={fullAt ? untilFull(fullAt) : undefined} part={held && held.used / held.of} />
+      <Filled tall bad={tight} figure={held && size(held.used)} label={held && `of ${size(held.of)}`} aside={fullAt ? untilFull(fullAt, now) : undefined} part={held && held.used / held.of} />
     </Block>
   );
 }

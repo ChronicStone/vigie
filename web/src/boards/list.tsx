@@ -4,6 +4,7 @@ import type { Meaning } from "@server/boards/draw.ts";
 import type { PeriodJson } from "../../../sdk/json/index.ts";
 import { boardGlanceFn, boardListFn, saveBoardFn } from "@web/fns/boards.ts";
 import { useAct, useFn, useScoped } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Answer, Block, Button, Dialog, Empty, Field, Hole, Measure, Meter, Read, Segmented, Sheet, Sketch, type SketchAxis, type SketchOf, Tabs, Tag, Unmatched, usePlan } from "../kit/index.ts";
 import { saidOf } from "../question/drawn.tsx";
 import { tickerOf } from "../question/figures.ts";
@@ -97,6 +98,7 @@ function Board({ of }: { of: Listed & { large?: true } }) {
 }
 /** One dashboard: what it is called, its first two figures, and its first chart. `says`: why it has no figures. */
 function Card({ of: { title, by, made, main, period, large, ...of }, glance, says, place }: { of: Coming & { to?: string }; glance?: Glance; says?: string; place?: React.Ref<HTMLDivElement> }) {
+  const now = useNow();
   const isWrong = glance?.main?.is === "curve" && glance.main.bad;
   const bad = isWrong || glance?.figures.some((one) => one.bad);
   const height = large ? 138 : 62;
@@ -107,7 +109,7 @@ function Card({ of: { title, by, made, main, period, large, ...of }, glance, say
     <Block span={4} kind={main ? kindOf(main) : "boards"} tone={bad ? "bad" : undefined} title={title ?? <Hole w={96} />} link={of.to ? <Go to={of.to} /> : undefined} tag={made === "draft" ? <Tag tone="quiet">Draft</Tag> : undefined} meta={title && (by ?? MADE[madeIn({ made })])} actions={period && <span>{LONG[period]}</span>}>
       <div ref={place} className={css.card} data-large={large}>
         <div className={css.figures}>{says ? <p>{says}</p> : !glance ? (over === "figure" ? <Measure /> : over === "words" && <p><Hole w={132} /></p>) : figures.length > 0 && <Measure {...figures[0]!} also={figures[1]} />}</div>
-        {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main) : undefined} height={height} bad={isWrong} /> : !glance && (main?.as === "top" || main?.as === "table") ? <RankedToCome many={large ? 7 : 4} /> : <Sketch of={glance && NONE} height={height} />}
+        {says ? <Sketch of={NONE} height={height} /> : glance?.main?.is === "list" ? <Ranked of={glance.main} many={large ? 7 : 4} /> : glance?.main ? <Sketch of={sketchOf(glance.main)} axis={large ? axisOf(glance.main, now) : undefined} height={height} bad={isWrong} /> : !glance && (main?.as === "top" || main?.as === "table") ? <RankedToCome many={large ? 7 : 4} /> : <Sketch of={glance && NONE} height={height} />}
       </div>
     </Block>
   );
@@ -117,7 +119,7 @@ const NONE: SketchOf = { is: "moments", values: [] };
 /** A share, a time and money are written with theirs. */
 const unitOf = (name: string, means: Meaning) => { const { kind, unit } = saidOf(name, means); return unit === "%" || kind === "duration" || kind === "money" ? undefined : unit; };
 
-const axisOf = (main: Exclude<Glimpse, { is: "list" }>): SketchAxis => ({ start: main.start, step: main.step, isNow: main.start + ((main.is === "sizes" ? main.moments : main.values).length + 1) * main.step > Date.now(), format: main.is === "sizes" ? String : tickerOf(main.means) });
+const axisOf = (main: Exclude<Glimpse, { is: "list" }>, now: number): SketchAxis => ({ start: main.start, step: main.step, isNow: main.start + ((main.is === "sizes" ? main.moments : main.values).length + 1) * main.step > now, format: main.is === "sizes" ? String : tickerOf(main.means) });
 
 /** So many moments still are columns with air between them. */
 const COLUMNS_SEEN = 16;

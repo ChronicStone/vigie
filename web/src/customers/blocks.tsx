@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { CustomerFile, Did } from "@server/api/customer.ts";
 import { customerStoryFn } from "@web/fns/customers.ts";
 import { useScoped } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Go, useGo, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { Block, Button, ButtonLink, type Columns, columnsOf, Hole, Ident, type Kind, Measure, Name, Named, Pairs, Read, State, StepArea, Table, Tabs } from "../kit/index.ts";
@@ -10,15 +11,13 @@ import css from "./customers.module.css";
 import { agoOf, customerOf, worthOf } from "./words.ts";
 
 const KIND: Record<Did["kind"], Kind> = { person: "person", service: "service", queue: "queue", mail: "mail" };
-/** To the second today, since that is what tells one line from the next. */
-const momentOf = ({ at }: Did) => (say.day(at) === say.day(Date.now()) ? say.clock(at, "second") : say.at(at, "full"));
 const did = columnsOf<Did>();
 const endOf = ({ end, bad }: Did) => end && <State tone={bad ? "bad" : end === "Worked" ? "good" : "quiet"}>{end}</State>;
 /** What it was for, or what it was refused with, is beside it: it takes the room its name leaves. On a phone it is under it, after how it ended and the time. */
 const didFor = (narrow: boolean): Columns<Did> => [
-  ...(narrow ? [] : [did.accessor("at", { header: "When", enableSorting: false, cell: ({ row: { original } }) => <Read>{momentOf(original)}</Read>, meta: { width: "132px", waits: "word" } })]),
+  ...(narrow ? [] : [did.accessor("at", { header: "When", enableSorting: false, cell: ({ row: { original } }) => <Read>{say.precise(original.at)}</Read>, meta: { width: "132px", waits: "word" } })]),
   did.accessor("says", { header: "What", enableSorting: false, cell: ({ row: { original: one } }) => { const what = <Named kind={KIND[one.kind]} bad={one.bad}>{one.kind === "mail" && !one.says.includes(" ") ? <Ident>{one.says}</Ident> : one.says}</Named>; return narrow || !one.note ? what : <span className={css.pair}>{what}<span><Read>{one.note}</Read></span></span>; }, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  ...(narrow ? [did.accessor("note", { header: "Said", enableSorting: false, cell: ({ row: { original: one } }) => <span className={css.pair}>{endOf(one)}<span>{[momentOf(one), one.note].filter(Boolean).join(", ")}</span></span>, meta: { phone: "under", waits: "word" } })] : [
+  ...(narrow ? [did.accessor("note", { header: "Said", enableSorting: false, cell: ({ row: { original: one } }) => <span className={css.pair}>{endOf(one)}<span>{[say.precise(one.at), one.note].filter(Boolean).join(", ")}</span></span>, meta: { phone: "under", waits: "word" } })] : [
     did.accessor("end", { header: "Ended", enableSorting: false, cell: ({ row: { original } }) => endOf(original), meta: { width: "92px" } }),
     did.accessor("took", { header: "Took", enableSorting: false, cell: ({ row: { original: { kind, took } } }) => (took === null ? "" : kind === "person" ? say.length(Math.max(60_000, took)) : say.length(took)), meta: { width: "88px", align: "end" } }),
   ]),
@@ -49,9 +48,9 @@ const person = columnsOf<Person>();
 const PEOPLE: Columns<Person> = [person.accessor("name", { header: "Person", meta: { width: "minmax(0, 1fr)" } }), person.accessor("seen", { header: "Seen", cell: (cell) => agoOf(cell.getValue()), meta: { width: "110px", align: "end" } })];
 type Alike = CustomerFile["same"][number];
 const alike = columnsOf<Alike>();
-const SAME: Columns<Alike> = [
+const sameAt = (now: number): Columns<Alike> => [
   alike.accessor("name", { header: "Customer", enableSorting: false, meta: { width: "minmax(0, 1fr)" } }),
-  alike.accessor("at", { header: "Since", enableSorting: false, cell: ({ row: { original: { at, waits } } }) => (waits ? say.since(at, Date.now()) : agoOf(at)), meta: { width: "110px", align: "end" } }),
+  alike.accessor("at", { header: "Since", enableSorting: false, cell: ({ row: { original: { at, waits } } }) => (waits ? say.since(at, now) : agoOf(at)), meta: { width: "110px", align: "end" } }),
 ];
 /** As many as are shown of those who have the same trouble. */
 const FEW = 6;
@@ -83,11 +82,13 @@ export const factsOf = (of: CustomerFile): FactsPlan => ({ account: accountOf(of
 /** What they are worth, and who else has their trouble: beside it when there is one. */
 export function Stakes({ of, plan }: { of?: CustomerFile; plan: FactsPlan }) {
   const open = useOpen();
+  const now = useNow();
+  const same = useMemo(() => sameAt(now), [now]);
   const months = of?.worth?.months ?? [];
   return (
     <>
       {plan.spent && <Block kind="person" title={of?.worth?.label ?? <Hole w={56} />}><Measure value={of?.worth && worthOf(of.worth.value, of.worth.currency)} label={of?.worth?.note} aside={of?.since && `since ${of.since.slice(0, 4)}`} />{(!of || months.length > 1) && (of ? <StepArea values={months} max={Math.max(...months) * 1.2} /> : <StepArea waiting />)}</Block>}
-      {plan.same && <Block kind="alert" title="Same trouble" meta={of && say.count(of.same.length)} actions={of?.troubles[0]?.causeTo && <ButtonLink render={<Go to={of.troubles[0].causeTo.to} />}>{of.troubles[0].causeTo.label}</ButtonLink>}><Table label="Same trouble" fit bare columns={SAME} rows={of?.same.slice(0, FEW)} rowId={({ id }) => id} onOpen={(id) => open(customerOf(of!.same.find((one) => one.id === id)!))} empty="" /></Block>}
+      {plan.same && <Block kind="alert" title="Same trouble" meta={of && say.count(of.same.length)} actions={of?.troubles[0]?.causeTo && <ButtonLink render={<Go to={of.troubles[0].causeTo.to} />}>{of.troubles[0].causeTo.label}</ButtonLink>}><Table label="Same trouble" fit bare columns={same} rows={of?.same.slice(0, FEW)} rowId={({ id }) => id} onOpen={(id) => open(customerOf(of!.same.find((one) => one.id === id)!))} empty="" /></Block>}
     </>
   );
 }

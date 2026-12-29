@@ -84,7 +84,7 @@ function Frame() {
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
               {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "settings" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>
-            <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
+            <Notices shell={shell.data} at={shell.dataUpdatedAt} error={shell.error} retry={() => void shell.refetch()} />
           </div>
           {(drawn || menuOn === path || finding) && (
             <Suspense fallback={null}>

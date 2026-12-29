@@ -6,6 +6,7 @@ import { editProjectFn, projectPeopleFn, setProjectArchivedFn } from "../fns/peo
 import { projectsPageFn, readDefinitionsAgainFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, ChartAfter, ChartGroup, Code, Confirm, Counts, Hole, Measure, MenuItem, NothingYet, Pad, Parts, Read, Select, Setting, Sheet, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go, useStep } from "../lib/go.tsx";
 import { projectHere, projects } from "../lib/project.ts";
 import { count, noun, times } from "../lib/say.ts";
@@ -52,7 +53,6 @@ type Environment = ProjectRow["environments"][number];
 type Files = Awaited<ReturnType<typeof projectsPageFn>>["code"];
 const MAY = [{ value: "off", label: "Nothing" }, { value: "read", label: "Read" }, { value: "write", label: "Read and change" }] as const;
 const DAY = 86_400_000;
-const LAST_DAY: [number, number] = [Date.now() - DAY, Date.now()];
 const EVENTS = { id: "events", label: "Events", tone: 1 } as const;
 /** Three on a line, and the last lines are full: two halves, or four in the place of three and one. */
 function spanOf(nth: number, many: number): 3 | 4 | 6 | 12 {
@@ -66,11 +66,12 @@ const TONES = [1, 7, 6, 8] as const;
 function One({ name, environment, span, mark }: { /** Known before what it sent. */ name?: string; environment?: Environment; span: 3 | 4 | 6 | 12; mark: (typeof TONES)[number] | "main"}) {
   const { key, label = name, day, services = 0, last, steps } = environment ?? {};
   const chart = { title: "Events, by half hour", kind: "count", quiet: true, axes: false, height: 118 } as const;
-  const [from, to] = LAST_DAY;
+  const to = useNow();
+  const from = to - DAY;
   return (
     <Block span={span} mark={mark} title={label ?? <Hole w={64} />} link={environment && <Go to="." search={{ environment: key }} />} actions={<span>{last === undefined ? <Hole w={40} /> : last ? seen(last) : "Nothing yet"}</span>}>
       <Measure value={day === undefined ? undefined : count(day, "short")} label="events a day" aside={services > 0 && <><strong>{count(services)}</strong> {noun(services, "service")}</>} />
-      <ChartGroup period={LAST_DAY}>{steps ? <ChartAfter {...chart} start={from} step={(to - from) / steps.length} series={[{ ...EVENTS, values: steps }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
+      <ChartGroup period={[from, to]}>{steps ? <ChartAfter {...chart} start={from} step={(to - from) / steps.length} series={[{ ...EVENTS, values: steps }]} /> : <ChartAfter waiting {...chart} series={[EVENTS]} />}</ChartGroup>
     </Block>
   );
 }

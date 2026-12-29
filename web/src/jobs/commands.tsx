@@ -41,7 +41,7 @@ function CommandList({ asked, data, search, step, which, selected, onFirst, onSe
   if (by === "slowest") rows?.sort((a, b) => b.took - a.took);
   const first = rows && (rows[0]?.id ?? null);
   useEffect(() => onFirst(first), [first, onFirst]);
-  const today = rows?.every(({ at }) => new Date(at).toDateString() === new Date().toDateString()) ?? true;
+  const today = rows?.every(({ at }) => say.isToday(at)) ?? true;
   const columns = useMemo(() => columnsFor(today), [today]);
   return (
     <Block list title="Commands">

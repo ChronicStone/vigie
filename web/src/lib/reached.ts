@@ -1,4 +1,5 @@
 import { lengthsIn, narrowed } from "./bars.ts";
+import { clock as page } from "./clock.ts";
 import * as say from "./say.ts";
 import type { VisitFlow } from "@server/api/visits.ts";
 import type { Kind, ReachedStep } from "../kit/index.ts";
@@ -18,10 +19,11 @@ export function daysOf(passed: readonly number[], { start, step }: Clock): numbe
   passed.forEach((n, i) => { const day = midnight(start + i * step); days.set(day, (days.get(day) ?? 0) + n); });
   return narrowed([...days.values()], 31);
 }
+/** "Now" by the clock of the page, which the period was asked with. */
 export const endsOf = ({ passed }: { passed: readonly number[] }, { start, step }: Clock): readonly [string, string] => {
   const end = start + passed.length * step;
   if (end - start >= 2 * DAY) return [say.day(start), say.day(end - step)];
-  return [say.clock(start), Date.now() - end < step ? "Now" : say.clock(end)];
+  return [say.clock(start), page.now() - end < step ? "Now" : say.clock(end)];
 };
 
 const KINDS: Record<string, Kind> = { page: "browser", click: "module", route: "service", job: "queue", event: "message", span: "traces", call: "provider", all: "logs" };

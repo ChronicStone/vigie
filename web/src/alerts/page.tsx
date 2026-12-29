@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { AlertRule } from "@sdk";
 import type { AlertPage, Caught } from "@server/api/alerts.ts";
 import type { Around } from "@server/api/alert-times.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { at, count, day, length } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
@@ -47,7 +48,8 @@ export function AlertBody({ isNew = false, rule, change, trial, saved, name, met
   const shown = all.length ? rows : nearest;
   const has = (is: (one: Around) => boolean, before: "around" | "who") => (shown.every(({ around }) => around === undefined) ? was[before] : shown.some(({ around }) => around && is(around)));
   const plan = usePlan<Plan>(page, isKnown && !trial.lost ? { fires: Math.min(Math.max(1, all.length || nearest.length), 8), none: !all.length && nearest.length > 0, did: rows.some(({ did }) => did), around: has(({ at }) => at !== null, "around"), who: has(({ customers }) => (customers ?? 0) > 0, "who") } : undefined, FIRST);
-  const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who, narrow }), [rule?.unit, under, plan.did, plan.around, plan.who, narrow]);
+  const now = useNow();
+  const columns = useMemo(() => columnsFor({ unit: rule?.unit, under, did: plan.did, near: plan.around, who: plan.who, narrow, now }), [rule?.unit, under, plan.did, plan.around, plan.who, narrow, now]);
   const hasFires = isKnown ? all.length > 0 || (!beats && Boolean(trial.curve?.values.some((value) => value !== null))) : plan.fires > 0;
   const good = rule?.when.source === "address" ? <Good rule={rule} when={rule.when} change={change} saved={saved} /> : null;
   return (
@@ -82,14 +84,14 @@ const row = columnsOf<Fire>();
 /** Words of a person are a paragraph: they take a second line when the first is too short. */
 const Wrote = ({ children, isOff }: { children: string; isOff?: boolean }) => <p className={isOff ? `${css.wrote} ${css.nobody}` : css.wrote} title={children}>{children}</p>;
 const later = (value: string | null | undefined, isOff?: boolean) => (value === undefined ? <span data-wait=""><Hole w={72} /></span> : value ? <Wrote isOff={isOff}>{value}</Wrote> : "");
-function columnsFor({ unit, under, did, near, who, narrow }: { unit: string | undefined; under: boolean; did: boolean; near: boolean; who: boolean; /** What stood around is then said with what was done. */ narrow: boolean }): Columns<Fire> {
+function columnsFor({ unit, under, did, near, who, narrow, now }: { now: number; unit: string | undefined; under: boolean; did: boolean; near: boolean; who: boolean; /** What stood around is then said with what was done. */ narrow: boolean }): Columns<Fire> {
   const say = sayer(unit);
   return [
     row.accessor("from", { header: "Fires", enableSorting: false, cell: ({ getValue, row: { original } }) => <span className={original.isOff ? css.nobody : undefined}>{at(getValue(), "full")}</span>, meta: { width: near || did ? "130px" : "minmax(136px, 1fr)", phone: near && !did ? "120px" : "minmax(0, 1fr)", waits: "word" } }),
     ...(near ? [row.display({ id: "at", header: "At that time", cell: ({ row: { original } }) => later(original.around && original.around.at, original.isOff), meta: { width: who ? "minmax(152px, 1fr)" : "minmax(201px, 1fr)", phone: did ? false : "minmax(0, 1fr)", waits: "name" } })] : []),
     ...(did ? [row.accessor("did", { header: "What was done", enableSorting: false, cell: ({ getValue, row: { original } }) => <Wrote>{[getValue() || "Nobody acted", narrow && original.around?.at].filter(Boolean).join(", ")}</Wrote>, meta: { width: "minmax(204px, 1.2fr)", phone: "under", waits: "name" } })] : []),
     row.accessor((one) => one.top ?? 0, { id: "top", header: under ? "Lowest" : "Highest", cell: ({ row: { original } }) => (original.top === null || original.isOff ? "" : <b className={original.isNear ? undefined : css.now}><Amount>{say(original.top)}</Amount></b>), meta: { width: unit === "s" ? "100px" : "88px", phone: unit === "s" ? "100px" : "88px", align: "end" } }),
-    row.accessor((one) => (one.to ?? Date.now()) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue, row: { original } }) => (original.isNear ? "" : original.isOff ? <span className={css.nobody}>Would not fire</span> : length(Math.max(60_000, getValue()))), meta: { width: "120px", phone: false, align: "end" } }),
+    row.accessor((one) => (one.to ?? now) - one.from, { id: "lasted", header: "Lasted", cell: ({ getValue, row: { original } }) => (original.isNear ? "" : original.isOff ? <span className={css.nobody}>Would not fire</span> : length(Math.max(60_000, getValue()))), meta: { width: "120px", phone: false, align: "end" } }),
     ...(who ? [row.accessor((one) => one.around?.customers ?? 0, { id: "customers", header: "Customers", cell: ({ row: { original: { around } } }) => (around?.customers ? count(around.customers) : later(around && null)), meta: { width: "96px", phone: false, align: "end" } })] : []),
   ];
 }

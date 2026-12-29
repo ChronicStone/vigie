@@ -4,6 +4,7 @@ import type { SessionRow, TriggerRow, triggersPage } from "@server/api/triggers.
 import { decideFn } from "@web/fns/approvals.ts";
 import { triggersFn, turnTriggerFn } from "@web/fns/triggers.ts";
 import { useAct, useFn } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Answer, Block, Button, ButtonLink, Cells, columnsOf, Empty, Hidden, Hole, Icon, Ident, Legend, Line, Lines, Measure, MonthDates, Pairs, Parts, PixelIcon, Sheet, State, Switch, Table, usePlan, type Columns } from "../kit/index.ts";
 import { left } from "../settings/words.ts";
 import { BarNew } from "../shell/bar.tsx";
@@ -79,10 +80,10 @@ const groupOf = ({ limits, tells }: TriggerRow) => GROUPS[limits ? 0 : tells ? 2
 const DID = { fix: "on", done: "dim", bad: "bad" } as const;
 const SAID = [{ id: "fix", label: "Told, or fixed", as: "database" }, { id: "done", label: "No fix", as: "queue" }] as const;
 const DAY = 86_400_000;
-const daysAgo = (back: number) => Date.now() - back * DAY;
 function Days({ of, isAgent }: { of: TriggerRow["days"]; isAgent: boolean }) {
+  const now = useNow();
   const on = (what: NonNullable<TriggerRow["days"][number]>) => of.filter((day) => day === what).length;
-  return <Cells month cells={of.map((day, nth) => ({ at: daysAgo(of.length - 1 - nth), is: day ? DID[day] : "off" }))} says={isAgent ? `A fix on ${on("fix")} of 30 days, a session without one on ${on("done")}, refused on ${on("bad")}` : `Told on ${on("fix")} of 30 days`} />;
+  return <Cells month cells={of.map((day, nth) => ({ at: now - (of.length - 1 - nth) * DAY, is: day ? DID[day] : "off" }))} says={isAgent ? `A fix on ${on("fix")} of 30 days, a session without one on ${on("done")}, refused on ${on("bad")}` : `Told on ${on("fix")} of 30 days`} />;
 }
 
 /** Whom it tells, and how many others. In the red, the one it did not reach. */

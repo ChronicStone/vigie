@@ -24,7 +24,7 @@ export async function readBefore() {
 }
 export const beforeQuery = queryOptions({ queryKey: ["before-sign-in"], queryFn: readBefore, staleTime: 0 });
 
-export const isLate = ({ twoFactorBy }: Pick<Before, "twoFactorBy">) => Boolean(twoFactorBy && twoFactorBy <= Date.now());
+export const isLate = ({ twoFactorBy }: Pick<Before, "twoFactorBy">, now: number) => Boolean(twoFactorBy && twoFactorBy <= now);
 
 /** The library's words for what people meet most often, in ours. */
 const SAID: Record<string, string> = {

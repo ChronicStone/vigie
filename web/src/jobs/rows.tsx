@@ -9,7 +9,7 @@ import { written } from "@web/lib/write.ts";
 import { type Columns, columnsOf, Empty, Ident, Meter, Name, nameWidth, Read, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import css from "./list.module.css";
-import { endedAt, isToday } from "./words.ts";
+import { endedAt } from "./words.ts";
 
 export type Totals = Awaited<ReturnType<typeof runTotals>>;
 export const LABELS = [["waiting", "Waiting"], ["running", "Running"], ["failed", "Failed"], ["done", "Finished"]] as const;
@@ -32,7 +32,7 @@ export const TOLD: Told = { name: 140, of: 0, today: true, said: false, customer
 const toldBy = (rows: readonly RunLine[], of: number, kind?: string): Told => ({
   name: Math.min(200, Math.max(140, ...rows.map((one) => 44 + (nameWidth(one.about || one.id) ?? 0)))),
   of,
-  today: rows.every(({ at }) => isToday(at)),
+  today: rows.every(({ at }) => say.isToday(at)),
   said: rows.some((one) => one.said),
   customer: rows.some((one) => one.customer !== ""),
   tries: of > 0 && rows.some((one) => one.tries + one.putOff > 0),

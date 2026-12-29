@@ -35,7 +35,7 @@ const ALL = { id: "all", label: "Kept", tone: 1, sum: true } as const;
 /** On the ground what takes the most room. */
 const PARTS = ORDER.toReversed().map((kind) => ({ id: kind, label: KINDS[kind].name, tone: KINDS[kind].tone }));
 const DAY = 86_400_000;
-const TWO_MONTHS: [number, number] = [Date.now() - 55 * DAY, Date.now()];
+const TWO_MONTHS = 55 * DAY;
 /** What each day left on the disk. */
 function Kept({ disk }: { disk: Data["disk"] | undefined }) {
   const chart = { title: "Kept, by day", kind: "count", quiet: true, inset: true, height: 195 } as const;
@@ -48,7 +48,7 @@ function Kept({ disk }: { disk: Data["disk"] | undefined }) {
   return (
     <Block kind="database" title="Kept">
       <Measure main value={disk && size(disk.bytes)} label={disk && disk.whenFull > 0 ? `${size(Math.max(disk.whenFull, disk.bytes))} when full` : undefined} bad={disk && disk.whenFull > disk.bytes + disk.free} />
-      <ChartGroup period={disk ? [start, now] : TWO_MONTHS} guessed={!disk} now={now}>
+      <ChartGroup period={[disk ? start : now - TWO_MONTHS, now]} guessed={!disk} now={now}>
         {kinds ? <ChartAfter {...chart} start={start} step={step} format={(value) => size(value * unit)} formatTick={String} series={[{ ...ALL, values: inUnits(all!) }, ...PARTS.map((one) => ({ ...one, values: inUnits(kinds[one.id]) }))]} /> : <ChartAfter waiting {...chart} series={[ALL, ...PARTS]} />}
       </ChartGroup>
     </Block>

@@ -6,6 +6,7 @@ import { keysPageFn } from "../fns/settings.ts";
 import { Answer, Block, Button, Field, type Kind, LifeCells, NothingYet, Sheet, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { doesOf, hasStopped, KeyDialog, NewKey, whereOf, type Keys } from "../settings/key-dialogs.tsx";
 import { date, isSoon, left, seen } from "../settings/words.ts";
 import { BarNew, BarTools } from "../shell/bar.tsx";
@@ -21,12 +22,12 @@ const iconOf = ({ kind }: KeyRow, does: string): Kind => (kind === "ingest" ? "s
 /** "Sent telemetry", for one that does it no more. */
 const didOf = (does: string) => does.replace("Sends", "Sent").replace("Declares", "Declared").replace("Applies", "Applied").replace("Reads", "Read").replace("changes", "changed");
 
-function working(key: KeyRow): Pick<ThingProps, "lanes" | "phone"> {
+function working(key: KeyRow, now: number): Pick<ThingProps, "lanes" | "phone"> {
   const { used, at, expires } = key;
   const last = seen(used);
   const lit = last === "Now" ? <b>{last}</b> : last;
   if (expires === null) return { lanes: [["Last used", lit], ["Life", null], ["Ends", "Never ends"]], phone: { end: last } };
-  const [soon, spent, says] = [isSoon(expires), (Date.now() - at) / (expires - at), `${left(expires)} left`];
+  const [soon, spent, says] = [isSoon(expires, now), (now - at) / (expires - at), `${left(expires, now)} left`];
   const tone = soon ? "soon" : undefined;
   const ends = <span data-soon={soon || undefined}>{says}</span>;
   return { lanes: [["Last used", lit], ["Life", <LifeCells key="life" spent={spent} tone={tone} />], ["Ends", ends]], phone: { end: <>{ends}<LifeCells spent={spent} tone={tone} of={12} /></> } };
@@ -44,19 +45,20 @@ function KeysPage() {
 
 function Page({ data }: { data: Keys | undefined }) {
   const { at: { key: at }, step } = useAddress(Route);
-  const plan = usePlan("keys", data && { isMany: data.keys.length > FEW, stopped: data.keys.some(hasStopped) }, { isMany: false, stopped: false });
+  const now = useNow();
+  const plan = usePlan("keys", data && { isMany: data.keys.length > FEW, stopped: data.keys.some((key) => hasStopped(key, now)) }, { isMany: false, stopped: false });
   const [text, setText] = useState("");
   const show = (key: string | undefined) => step({ key });
   const wanted = useDeferredValue(text).trim().toLowerCase();
   const found = data?.keys
     .filter((key) => [key.name, key.prefix, whereOf(key, data.projects)].some((word) => word.toLowerCase().includes(wanted)))
     .toSorted((a, b) => (b.used ?? 0) - (a.used ?? 0));
-  const [inUse, gone] = [found?.filter((key) => !hasStopped(key)), found?.filter((key) => hasStopped(key))];
+  const [inUse, gone] = [found?.filter((key) => !hasStopped(key, now)), found?.filter((key) => hasStopped(key, now))];
   const isNone = inUse?.length === 0 && !wanted;
   const here = data?.keys.find(({ id }) => id === at);
   const thing = (key: KeyRow): ThingProps => {
-    const [isGone, does] = [hasStopped(key), doesOf(key)];
-    const { lanes, phone } = (isGone ? stopped : working)(key);
+    const [isGone, does] = [hasStopped(key, now), doesOf(key)];
+    const { lanes, phone } = isGone ? stopped(key) : working(key, now);
     return { icon: isGone ? "key" : iconOf(key, does), tone: isGone ? "quiet" : undefined, name: key.name, under: isGone ? didOf(does) : does, lanes: [["Where", whereOf(key, data!.projects)], ...lanes!], phone, open: () => show(key.id) };
   };
   const things = (label: string, rows: KeyRow[] | undefined) => <Things label={label} rows={rows} rowId={({ id }) => id} lanes={LANES} height={66} icon="key" thing={thing} />;

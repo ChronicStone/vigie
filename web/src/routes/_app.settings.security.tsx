@@ -8,6 +8,7 @@ import { changeSignInRulesFn, openCompanySignInFn } from "../fns/sign-in.ts";
 import { Answer, AtFoot, Block, Button, Endings, Hole, type Kind, Measure, MenuItem, Pad, Parts, PixelIcon, Select, Setting, Sheet, Tag, type ThingProps, Things, Tiles, usePlan, Who } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go } from "../lib/go.tsx";
 import { count } from "../lib/say.ts";
 import { useDo } from "../settings/again.tsx";
@@ -62,6 +63,7 @@ function SignIn({ data }: Asked) {
   const [adds, setAdds] = useState<Provider | "choose" | null>(null);
   const [opened, setOpened] = useState<"password" | "fixed" | null>(null);
   const turn = useDo(openCompanySignInFn);
+  const now = useNow();
   const company = data?.companies.find(({ id }) => id === at);
   const close = () => { setAdds(null); setOpened(null); };
   const made = (id: string) => { setAdds(null); show(id); };
@@ -75,7 +77,7 @@ function SignIn({ data }: Asked) {
       return {
         icon: "company", name, under, end, open: () => show(id), phone: { end: phone },
         tone: state ? (state.isWrong ? "wrong" : "quiet") : undefined, tag: state && <Tag tone={state.isWrong ? "bad" : "quiet"}>{state.says}</Tag>,
-        menu: <><MenuItem onSelect={() => show(id)}>Open</MenuItem>{enabled && !unreadable ? <MenuItem onSelect={() => turn.run({ id, open: false })}>Turn off</MenuItem> : isProven(way.one) && !unreadable && <MenuItem onSelect={() => turn.run({ id, open: true })}>Turn on</MenuItem>}</>,
+        menu: <><MenuItem onSelect={() => show(id)}>Open</MenuItem>{enabled && !unreadable ? <MenuItem onSelect={() => turn.run({ id, open: false })}>Turn off</MenuItem> : isProven(way.one, now) && !unreadable && <MenuItem onSelect={() => turn.run({ id, open: true })}>Turn on</MenuItem>}</>,
       };
     }
     const { end, phone } = whoOf(way.is === "fixed" ? way.one.who : way.who);
@@ -156,14 +158,15 @@ const OPEN = { off: "Nobody opens", team: "The team opens", anyone: "Anyone open
 const optionsOf = <Value extends string>(words: Record<Value, string>) => (Object.entries(words) as [Value, string][]).map(([value, label]) => ({ value, label }));
 const BOX = <Hole w={160} as="control" />;
 
-const lifeOf = ({ id, name, from, to }: Ending) => ({ id, name, spent: to === null ? null : (Date.now() - from) / (to - from), ends: to === null ? "Never" : date(to) });
+const lifeOf = ({ id, name, from, to }: Ending, now: number) => ({ id, name, spent: to === null ? null : (now - from) / (to - from), ends: to === null ? "Never" : date(to) });
 /** One kind of thing that opens a door: how many there are, the ones that end first, and how long they may last. */
 function Door({ kind, title, door, to, none, wrong, children }: { kind: Kind; title: string; door: { n: number; next: readonly Ending[] } | undefined; /** Its own page. */ to?: string; none: string; wrong?: string; children: React.ReactNode }) {
+  const now = useNow();
   const rest = door ? door.n - door.next.length : 0;
   const more = rest > 0 && (to ? <Go to={to}>{`${count(rest)} more`}</Go> : `${count(rest)} more`);
   return (
     <Block span={3} kind={kind} title={title} link={to ? <Go to={to} /> : undefined} actions={<span><b>{door ? count(door.n) : <Hole w={8} />}</b></span>}>
-      <Endings label={`${title} that end first`} rows={door?.next.map(lifeOf)} more={more} none={none} />
+      <Endings label={`${title} that end first`} rows={door?.next.map((one) => lifeOf(one, now))} more={more} none={none} />
       {wrong && <Pad><p className={css.refused} role="alert">{wrong}</p></Pad>}
       <AtFoot>{children}</AtFoot>
     </Block>

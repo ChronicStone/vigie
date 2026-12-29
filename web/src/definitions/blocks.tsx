@@ -5,7 +5,7 @@ import { flowBlockFn, pressButtonFn } from "@web/fns/definitions.ts";
 import { errorText, useAct, useScoped } from "@web/lib/api.ts";
 import { without } from "../../../server/lib/asked.ts";
 import { fms, num } from "@web/lib/format.ts";
-import { at as moment, clock } from "@web/lib/say.ts";
+import { precise } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Go, useGo, useZoom } from "@web/shell/go.tsx";
@@ -268,7 +268,6 @@ function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, "means"
   }
   return <><Kept title={title} as={{ is: "rows" }} /><Rows rows={data.rows} fields={told.fields} title={title} /></>;
 }
-const precisely = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clock(at, "second") : moment(at, "full"));
 
 /** The events themselves. One that is part of a trace opens it. */
 function Rows({ rows, fields, title }: { rows: Record<string, unknown>[]; fields: Told["fields"]; title: string }) {
@@ -282,7 +281,7 @@ function Rows({ rows, fields, title }: { rows: Record<string, unknown>[]; fields
   const things = rows.slice(0, SHOWN).flatMap((row) => names.flatMap((name) => thingOf(name, row[name]) ?? []));
   const nameOf = useNames(things);
   const columns: Columns<Record<string, unknown>> = [
-    column.accessor((row) => row.at, { id: "at", header: "When", cell: (cell) => precisely(cell.getValue() as number), meta: { width: "132px", phone: "96px" } }),
+    column.accessor((row) => row.at, { id: "at", header: "When", cell: (cell) => precise(cell.getValue() as number), meta: { width: "132px", phone: "96px" } }),
     // The room goes to the sentences: each text by how long it runs here, and the longest takes what is left.
     ...names.map((name, i) => column.accessor((row) => row[name], { id: name, header: spoken(name), cell: (cell) => {
       const value = cell.getValue() as string | number | null;

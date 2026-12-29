@@ -8,6 +8,7 @@ import { Answer, Block, Button, Field, MenuChoice, MenuItem, MenuLine, NothingYe
 import { useNarrow } from "../kit/media.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { pieceOf } from "../settings/access.ts";
 import { useDo } from "../settings/again.tsx";
@@ -55,8 +56,7 @@ type Change = ReturnType<typeof useDo<typeof changeReachFn>>;
 function Page({ data }: { data: People | undefined }) {
   const { at: { only, role }, step } = useAddress(Route);
   const plan = usePlan("people", data && { teams: data.teams.length > 0, asks: data.people.some(isAsking), invited: data.invited.length > 0 }, { teams: false, asks: false, invited: false });
-  const go = useGo();
-  const narrow = useNarrow();
+  const [go, narrow, now] = [useGo(), useNarrow(), useNow()];
   const [text, setText] = useState("");
   const [team, setTeam] = useState(EVERY);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -67,7 +67,7 @@ function Page({ data }: { data: People | undefined }) {
   const isNarrowed = team !== EVERY || only !== undefined || role !== undefined;
   const has = (...words: string[]) => !wanted || words.some((word) => word.toLowerCase().includes(wanted));
   const found = data?.people.filter((person) => has(person.name, person.email, ...person.teams.map(({ name }) => name)));
-  const here = found?.filter((person) => !isAsking(person) && (team === EVERY || person.teams.some(({ id }) => id === team)) && (!only || secondFactorOf(person).isLate) && (!role || person.held.some((held) => held.role.id === role)));
+  const here = found?.filter((person) => !isAsking(person) && (team === EVERY || person.teams.some(({ id }) => id === team)) && (!only || secondFactorOf(person, now).isLate) && (!role || person.held.some((held) => held.role.id === role)));
   const asking = found?.filter(isAsking);
   const invited = data?.invited.filter(({ email }) => has(email));
   const nameOf = (id: string | undefined) => data?.roles.find((one) => one.id === id)?.name ?? id ?? "None";
@@ -76,7 +76,7 @@ function Page({ data }: { data: People | undefined }) {
   const teams = [{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))];
 
   const thing = (person: PersonRow): ThingProps => {
-    const [second, last] = [secondFactorOf(person), seen(person.seen)];
+    const [second, last] = [secondFactorOf(person, now), seen(person.seen)];
     const given = [...new Set(person.held.map((held) => held.role.name))][0] ?? "None";
     return {
       who: person.name, tone: person.isOff ? "quiet" : undefined, name: person.name, under: person.email, open: <Go to={`/settings/people/${person.id}`} />,

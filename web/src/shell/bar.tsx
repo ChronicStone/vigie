@@ -3,7 +3,7 @@ import { createContext, use, useCallback, useEffect, useLayoutEffect, useMemo, u
 import { createPortal } from "react-dom";
 import { Button, ButtonLink, type ButtonKind, copyText, Crumbs, Hidden, Icon, IconButton, type Kind, Live, Menu, MenuCheck, MenuEnd, MenuItem, MenuLine, Page, Range, Tag, useCopied, useMore } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
-import { clock, day, days, times } from "@web/lib/say.ts";
+import { clock, day, days, isToday, times } from "@web/lib/say.ts";
 import { rememberRange, RANGES, useScope, useSetScope, type Range as Length } from "@web/lib/scope.ts";
 import css from "./bar.module.css";
 import { EnvironmentHere } from "./env.tsx";
@@ -300,7 +300,7 @@ const PERIODS = [{ value: "15m", label: "15 min", name: "Last 15 minutes" }, { v
 
 const axisLabel = (at: number, span: number) => (span > 2 * 86_400_000 ? day(at) : clock(at));
 /** An hour alone is one of today. */
-const dayBefore = (at: number, span: number) => (axisLabel(at, span) === day(at) || new Date(at).toDateString() === new Date().toDateString() ? "" : `${day(at)} `);
+const dayBefore = (at: number, span: number) => (axisLabel(at, span) === day(at) || isToday(at) ? "" : `${day(at)} `);
 const isOneDay = (from: number, to: number) => new Date(from).toDateString() === new Date(to).toDateString();
 /** Across a midnight both days are said, or a whole day reads "19:02 to 19:02". */
 function spanSaid(from: number, to: number) {

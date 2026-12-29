@@ -7,6 +7,7 @@ import { changeMyNameFn, youPageFn } from "../fns/settings.ts";
 import { connectMyselfFn, endMyOtherSessionsFn, endMySessionFn } from "../fns/sign-in.ts";
 import { Answer, Block, Button, ButtonLink, Dialog, Field, Hole, MenuItem, NothingYet, Portrait, Sheet, ThemeChoice, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { useDo } from "../settings/again.tsx";
 import { AgentDialog, mayOf, nameOf } from "../settings/agent-dialog.tsx";
 import form from "../settings/form.module.css";
@@ -65,11 +66,12 @@ const lastUsed = (at: number | null) => (at === null ? "Never used" : `Last used
 /** The companies, the password and the second factor, whichever this person has. */
 function WayIn({ you, refetch }: { you: You | undefined; refetch: () => void }) {
   const [asks, setAsks] = useState<Asks | null>(null);
+  const now = useNow();
   const close = () => { setAsks(null); refetch(); };
   const { twoFactor, codesLeft, twoFactorBy, byCompanyOnly } = you ?? {};
   return (
     <Block span={8} kind="lock" title="Sign-in">
-      <Things label="Your ways in" rows={you && waysOf(you, setAsks)} rowId={({ id }) => id} icon="key" large thing={({ id: _, ...thing }) => thing} />
+      <Things label="Your ways in" rows={you && waysOf(you, setAsks, now)} rowId={({ id }) => id} icon="key" large thing={({ id: _, ...thing }) => thing} />
       {asks === "second" && (
         <ReadDialog title="Two-factor" onClose={close} actions={<>{twoFactor && <Button onClick={() => setAsks("codes")}>New codes</Button>}<Button kind="primary" onClick={() => setAsks("app")}>{twoFactor ? "Use another app" : "Set it up"}</Button></>}>
           <Facts rows={[["Now", twoFactor ? "Authenticator app" : "Off"], twoFactor && ["Recovery codes", `${codesLeft} of 10 left`], !!twoFactorBy && ["Needed", `By ${date(twoFactorBy)}`]]} />
@@ -95,10 +97,10 @@ function WayIn({ you, refetch }: { you: You | undefined; refetch: () => void }) 
 /** With so few codes left, new ones are due: without any, a lost telephone is a lost account. */
 const FEW = 3;
 type Row = ThingProps & { id: string };
-function waysOf({ companies, byServer, password, twoFactor, twoFactorBy, codesLeft }: You, ask: (what: Asks) => void): Row[] {
+function waysOf({ companies, byServer, password, twoFactor, twoFactorBy, codesLeft }: You, ask: (what: Asks) => void, now: number): Row[] {
   const second: Pick<Row, "tone" | "under" | "end" | "menu"> = twoFactor
     ? { tone: codesLeft <= FEW ? "soon" : undefined, under: `On, ${codesLeft} of 10 codes left`, menu: <><MenuItem onSelect={() => ask("codes")}>New codes</MenuItem><MenuItem onSelect={() => ask("app")}>Use another app</MenuItem></> }
-    : { tone: twoFactorBy ? "soon" : "quiet", under: !twoFactorBy ? "Off" : twoFactorBy > Date.now() ? `Off, ${left(twoFactorBy)} left` : "Off, needed now", end: <Button kind={twoFactorBy ? "primary" : "secondary"} onClick={() => ask("app")}>Set up</Button> };
+    : { tone: twoFactorBy ? "soon" : "quiet", under: !twoFactorBy ? "Off" : twoFactorBy > now ? `Off, ${left(twoFactorBy, now)} left` : "Off, needed now", end: <Button kind={twoFactorBy ? "primary" : "secondary"} onClick={() => ask("app")}>Set up</Button> };
   return [
     ...(byServer ? [{ id: "app", icon: "company" as const, name: byServer.name, under: "Set on the server", end: lastUsed(byServer.seen) }] : []),
     // Those that are theirs first.
@@ -165,11 +167,12 @@ const DOES = { Nothing: "Does nothing", Read: "Reads", "Read and change": "Reads
 const DAY = 86_400_000;
 function Agents({ agents, some }: { agents: You["agents"] | undefined; some: boolean }) {
   const [opened, setOpened] = useState<string | null>(null);
+  const now = useNow();
   const agent = agents?.find(({ id }) => id === opened);
   const connect = <ButtonLink render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>;
   const thing = (one: You["agents"][number]): ThingProps => {
-    const [soon, isIdle] = [isSoon(one.expires), one.lastUsed === null || Date.now() - one.lastUsed > DAY];
-    return { icon: "agent", tone: soon ? "soon" : isIdle ? "quiet" : undefined, name: nameOf(one), under: `${DOES[mayOf(one)]}, ${soon ? `${left(one.expires)} left` : one.lastUsed === null ? "never used" : seenInWords(one.lastUsed)}`, open: () => setOpened(one.id) };
+    const [soon, isIdle] = [isSoon(one.expires, now), one.lastUsed === null || now - one.lastUsed > DAY];
+    return { icon: "agent", tone: soon ? "soon" : isIdle ? "quiet" : undefined, name: nameOf(one), under: `${DOES[mayOf(one)]}, ${soon ? `${left(one.expires, now)} left` : one.lastUsed === null ? "never used" : seenInWords(one.lastUsed)}`, open: () => setOpened(one.id) };
   };
   return (
     <Block span={4} kind="agent" title="Agents" meta={agents?.length || undefined} actions={some && connect}>

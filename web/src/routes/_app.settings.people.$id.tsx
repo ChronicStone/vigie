@@ -8,6 +8,7 @@ import { setTeamMemberFn } from "../fns/people.ts";
 import { onePersonFn, peoplePageFn } from "../fns/settings.ts";
 import { Answer, Block, Button, ButtonLink, columnsOf, Hole, Menu, MenuCheck, NothingYet, Parts, Setting, Sheet, Table, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { AccessBlock, RoleBlock } from "../settings/access-block.tsx";
 import { useDo } from "../settings/again.tsx";
@@ -42,6 +43,7 @@ type Opened = { is: "password" | "second" | "remove" } | { is: "session"; sessio
 
 function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data: People } | { person?: undefined; data?: undefined })) {
   const go = useGo();
+  const now = useNow();
   const [opened, setOpened] = useState<Opened | null>(null);
   const turn = useDo(turnOffFn);
   const leave = useDo(signOutEverywhereFn);
@@ -53,7 +55,7 @@ function Page({ id, person, data }: { id: string } & ({ person: PersonRow; data:
     const here = one && one.sessions.length + one.agents.length;
     return (
       <Block kind="browser" title="Signed in" meta={here || undefined} actions={here !== 0 && <Button working={leave.working} onClick={() => leave.run({ id })}>Sign out everywhere</Button>} footer={leave.wrong && <p className={form.refused} role="alert">{leave.wrong}</p>} ruled>
-        <Things label="Signed in" icon="browser" height={70} rows={one && person && doorsOf(one, person, setOpened)} rowId={({ id: door }) => door} thing={({ id: _, ...thing }) => thing} />
+        <Things label="Signed in" icon="browser" height={70} rows={one && person && doorsOf(one, person, setOpened, now)} rowId={({ id: door }) => door} thing={({ id: _, ...thing }) => thing} />
       </Block>
     );
   };
@@ -92,8 +94,8 @@ const DID = [
 ];
 
 /** Each way in, but the app of the second factor, which has its own row. Then where they are now, and who acts for them. */
-function doorsOf({ ways, sessions, agents }: One, person: PersonRow, open: (what: Opened) => void): (ThingProps & { id: string })[] {
-  const second = secondFactorOf(person);
+function doorsOf({ ways, sessions, agents }: One, person: PersonRow, open: (what: Opened) => void, now: number): (ThingProps & { id: string })[] {
+  const second = secondFactorOf(person, now);
   return [
     ...ways.filter(({ id }) => id !== "app").map(({ id, name, seen: last }): ThingProps & { id: string } => ({ id, icon: id === "credential" ? "key" : "lock", tone: "quiet", name, under: last === null ? "Never used" : `Used ${seenInWords(last)}`, open: id === "credential" ? () => open({ is: "password" }) : <Go to="/settings/security" search={{ company: id }} /> })),
     { id: "second", icon: "lock", tone: second.isLate ? "soon" : "quiet", name: "Two-factor", under: person.twoFactor ? "Authenticator app, on" : second.says, open: () => open({ is: "second" }) },

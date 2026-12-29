@@ -72,8 +72,9 @@ function File({ fp, issue, makeup, held, isCounted, isGrouped, told: { session, 
   const [asks, setAsks] = useState<Asked | null>(null);
   const [isOver, setOver] = useState(false);
   const acts = useIssueActs(issue);
+  const now = useNow();
   const figures = issue && factsOf(issue, held);
-  const state = issue && stateOf(issue);
+  const state = issue && stateOf(issue, now);
   const known = usePlanOf("issue", fp, issue && figures && planOf(issue, { tag: Boolean(state ?? issue.priority), figures: toCome(figures), session: session && sessionPlanOf(session, questions.filter((each) => each.session?.id === session.id).length) }));
   const plan = known ?? FIRST;
   // It never stood here: what is sure is drawn, and what would push something is drawn once it is known.
@@ -101,7 +102,7 @@ function File({ fp, issue, makeup, held, isCounted, isGrouped, told: { session, 
       {issue && <><PageName kind="issue">{issue.fp}</PageName><BarTools><ShareButton page={{ kind: "issue", fp: issue.fp }} what="this issue" /></BarTools></>}
       <ObjectHeader
         kind="issue"
-        tone={issue && (issue.state || isActive(issue)) ? "bad" : undefined}
+        tone={issue && (issue.state || isActive(issue, now)) ? "bad" : undefined}
         name={issue?.title ?? called}
         tag={issue ? <>{state}{issue.priority && <Tag tone="quiet">{`${PRIORITIES[issue.priority]} priority`}</Tag>}<Team error={issue.name} job={issue.work} route={issue.work.split(" ")} /></> : plan.tag && <Hole w={56} as="tag" />}
         owner={issue ? issue.assignee && <><Avatar name={issue.assignee} />{issue.assignee}</> : plan.owner && <Hole w={96} />}

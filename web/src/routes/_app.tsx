@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_app")({
     // Before anything is drawn: the app, empty, would show for a moment to someone who has to sign in.
     if (found && found.mode !== "local" && !found.actor) throw redirect({ to: "/login", search: { next: location.publicHref } });
     // The sign-in page says who can let them in, or asks for their second factor.
-    if (found && (found.ask || isLate(found))) throw redirect({ to: "/login" });
+    if (found && (found.ask || isLate(found, Date.now()))) throw redirect({ to: "/login" });
     openProject(found?.projects ?? [], named.project);
     if (!strangerIn(named)) return;
     // It may be younger than this page: its first event can have come a second ago.
