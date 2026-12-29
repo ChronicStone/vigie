@@ -249,9 +249,10 @@ test("where the steps of a flow have less room, the last part of each name stays
 });
 
 test("the steps of one order leave no empty cell, on one line or on two", async () => {
-  await visit("/entities/order");
+  // This project has no list of its orders: one is opened from its flow.
+  await visit("/flows/order-fulfilment");
   await type("j", "Enter");
-  await page.waitForURL(/\/entities\/order\/\w+/);
+  await page.waitForURL(/\/flows\/order-fulfilment\/\w+/);
   await page.locator("[data-piece=stages] button").first().waitFor();
   for (const width of [1100, 800]) {
     await page.setViewportSize({ width, height: 900 });
@@ -271,6 +272,8 @@ test("Enter that is held, or pressed again before the answer, asks once", async 
     await route.fallback();
   };
   await page.route(/\/_serverFn\//, slowly);
+  // Twice before the page is drawn again: what is on screen cannot know yet that it was sent.
+  await page.evaluate(() => { for (let i = 0; i < 2; i++) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
   for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
   await page.keyboard.up("Enter");
   await page.keyboard.press("Enter");

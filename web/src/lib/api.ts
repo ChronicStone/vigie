@@ -73,6 +73,16 @@ export async function askAgain(client: QueryClient) {
   await client.invalidateQueries();
 }
 
+/** What is on its way, by what it asks. */
+const onItsWay = new Map<string, Promise<unknown>>();
+/** Asked again before its answer, by a key that is held or pressed twice, it is the same ask: one is sent, and both have its answer. */
+export function askOnce<F extends AnyFn>(fn: F, data: Input<F>): Promise<Output<F>> {
+  const ask = hashKey([keyOf(fn), data]);
+  const sent = onItsWay.get(ask) ?? fn({ data }).finally(() => onItsWay.delete(ask));
+  onItsWay.set(ask, sent);
+  return sent as Promise<Output<F>>;
+}
+
 /** What was asked of the app is known here once its own events come, a few seconds later, and then how it went. */
 export const ONCE_TOLD = [7_000, 20_000];
 export function useAct<F extends AnyFn>(fn: F, /** When to look again after it was done, in ms. */ later: readonly number[] = []) {
@@ -82,7 +92,7 @@ export function useAct<F extends AnyFn>(fn: F, /** When to look again after it w
     void askAgain(client);
   };
   return useMutation<Output<F>, Error, Input<F>>({
-    mutationFn: (data) => fn({ data }),
+    mutationFn: (data) => askOnce(fn, data),
     onSuccess: () => {
       look();
       for (const after of later) setTimeout(look, after);
