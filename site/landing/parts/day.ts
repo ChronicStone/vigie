@@ -24,7 +24,7 @@ export const day = () => {
 <svg class="fit awaited" viewBox="0 0 1440 900" role="img" aria-label="Orders 7779 and 7780 have printed labels, a red outline marks the missing label for order 7781, and order 7782 waits behind it.">${empty.map(({ line, sign }, i) => `<g class="${i ? 'behind' : 'due'}"><path d="${line}"/>${sign}</g>`).join('')}</svg>
 ${berths.slice(0, SAYS.length).map(({ under: [left, top] }, i) => `<p class="tag${i === 2 ? ' of-due' : i > 2 ? ' of-behind' : ''}" style="left:${part(left, 1440)};top:${part(top, 900)}">${SAYS[i]}</p>`).join('')}</div><canvas aria-hidden="true"></canvas>
 <div class="wrap"><div class="words"><h2 data-dark>Vigie shows orders past their deadline</h2><p data-dark><span data-name>worker-2</span> took the label job and stopped reporting. Nothing threw an exception. Vigie marked the order late after 15 minutes without confirmation that the label printed.</p>
-<dl class="seen" data-dark><div><dt>Error tracker</dt><dd><b>0 errors</b>0 failed requests · 0 failed jobs</dd></div><div class="missed"><dt>Vigie</dt><dd><b>Order 7781 is late</b>Label due 14:17 <span class="so"><i>${late(LAST)}</i> min late at <time>14:${LAST}</time></span></dd></div></dl></div></div></section>`
+<dl class="readers" data-dark><div><dt>Error tracker</dt><dd><b>0 errors</b>0 failed requests · 0 failed jobs</dd></div><div class="missed"><dt>Vigie</dt><dd><b>Order 7781 is late</b>Label due 14:17 <span class="so"><i>${late(LAST)}</i> min late at <time>14:${LAST}</time></span></dd></div></dl></div></div></section>`
 }
 
 export const startDay = () => {
@@ -37,7 +37,7 @@ export const startDay = () => {
     many.textContent = String(late(minute))
   }
   // The 43 minutes go by once, in front of the reader: nothing moves for the error tracker.
-  if (!still.matches) whenSeen(one('.seen', scene), () => {
+  if (!still.matches) whenSeen(one('.readers', scene), () => {
     const from = performance.now()
     const step = (now: number) => {
       const done = Math.min(1, Math.max(0, now - from) / 1400)

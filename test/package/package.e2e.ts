@@ -109,7 +109,8 @@ test("--seed brings the demo definitions with the demo data", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}/things/order`);
     for (const name of ["Orders", "Parcels"]) await page.getByRole("link", { name }).first().waitFor({ timeout: 15_000 });
-    await page.getByRole("gridcell", { name: /^Order \d+$/ }).first().waitFor({ timeout: 15_000 });
+    // The column says Order, and each line only its number.
+    await page.getByRole("gridcell", { name: /^\d{4}$/ }).first().waitFor({ timeout: 15_000 });
     await page.getByRole("gridcell", { name: /^€/ }).first().waitFor({ timeout: 15_000 });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   } finally {
