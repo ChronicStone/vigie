@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseSearch } from "@server/api/log-search.ts";
 import * as say from "@web/lib/say.ts";
 import { deedsOf, filterOf, type Subject, toOf } from "@web/lib/subject.ts";
+import { unbroken } from "../../web/src/kit/unit.tsx";
 
 const [MIN, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
 const NOW = new Date(2026, 11, 26, 13, 5, 9).getTime();
@@ -72,6 +73,7 @@ describe("one way to write each thing", () => {
     ["today", say.at(NOW - HOUR, "short", NOW), "12:05"],
     ["before", say.at(on(12, 24), "short", NOW), "24 Dec"],
     ["before, in full", say.at(on(12, 24), "full", NOW), "24 Dec, 09:07"],
+    ["before the new year, seen after it", say.day(on(12, 28), on(1, 3, 2027)), "28 Dec"],
     ["another year", say.at(on(11, 4, 2025), "short", NOW), "4 Nov 2025"],
     ["to the second", say.clock(on(9, 1), "second"), "09:07:04"],
     ["to the thousandth", say.clock(on(9, 1), "thousandth"), "09:07:04.012"],
@@ -129,4 +131,8 @@ describe("a thing and its address", () => {
     const known = new Set(measuresOf({ signals: {}, flows: {} }, new Set(RECORDED), []).map(({ id }) => id));
     for (const of of EVERY) for (const { address } of deedsOf(of)) if (address.search?.show) expect(known).toContain(address.search.show as string);
   });
+});
+
+test("a date and an amount of time never go on to the next line, and what is around them does", () => {
+  expect(["27 Dec", "4 Nov 2025", "7 min ago", "1 min 35 s", "since 27 Dec at noon", "Order 27", "3 of 5"].map((text) => unbroken(text).replaceAll("\u00a0", "_"))).toEqual(["27_Dec", "4_Nov_2025", "7_min_ago", "1_min_35_s", "since 27_Dec at noon", "Order 27", "3 of 5"]);
 });

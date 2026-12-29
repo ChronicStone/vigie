@@ -108,6 +108,8 @@ const SETS = /^[A-Z][A-Z\d_]*=/;
 const RUN = /^(?:npm|npx|node|pip) /;
 /** `NestJS     npx @vigiejs/nestjs init`: whose it is, on one edge with its neighbours, then what it does. */
 const FOR = /^(\S+(?: \S+)? {2,})(.*)$/;
+/** `in the header x-vigie-event`: the word after it is a name. */
+const HEADER = /(?<=\bheader )([A-Za-z][\w-]*)/;
 const SAYS = /('[^']+'|\w+\(\w*\))/;
 /** Each line by what it is: the name of a part, a variable that is set, a command, alone or after the words that lead to it, or words. */
 const briefOf = (command: Reader, env: Reader): Reader => kept((code) => code.split("\n").map((line) => {
@@ -117,7 +119,8 @@ const briefOf = (command: Reader, env: Reader): Reader => kept((code) => code.sp
   const [, whose, does = ""] = FOR.exec(line) ?? [];
   if (whose) return [{ text: whose, ink: "code-comment" }, ...(RUN.test(does) ? command(does)[0]! : does.split(SAYS).flatMap((part, i): Piece[] => (i % 2 ? [{ text: part, ink: part.startsWith("'") ? "code-string" : "code-variable" }] : (readSentence(part) ?? [{ text: part }]).map((piece) => ({ ink: "code-comment", ...piece })))))];
   const [, words, run] = RUNS.exec(line) ?? [];
-  return words && run ? [...(readSentence(words) ?? [{ text: words }]), ...command(run)[0]!] : (readSentence(line) ?? [{ text: line }]);
+  const sentence = (said: string) => said.split(HEADER).flatMap((part, i): Piece[] => (i % 2 ? [{ text: part, ink: "log-field" }] : (readSentence(part) ?? [{ text: part }])));
+  return words && run ? [...sentence(words), ...command(run)[0]!] : sentence(line);
 }));
 
 /** Reads a language by its grammar, in these inks. What no rule names takes `rest`. The site reads the languages of its docs with it, in the same inks. */

@@ -46,7 +46,7 @@ export function Ranks({ label, title, heads, rows, on, onPress, linkOf, onMore, 
   const most = whole ? 1 : Math.max(0, ...(rows ?? []).map(({ share }) => share)) || 1;
   useArrival(list, { waiting });
   useLastTime(`ranks ${label}`, rows && Math.max(1, rows.length));
-  const tracks = { "--all": ["minmax(0, 1fr)", ...heads.map(({ width }) => `${width}px`)].join(" "), "--least": ["minmax(0, 1fr)", ...heads.filter(({ roomy }) => !roomy).map(({ width }) => `${width}px`)].join(" ") } as CSSProperties;
+  const tracks = { "--all": ["minmax(0, 1fr)", ...heads.map(({ width }) => `${width}px`)].join(" "), "--least": ["minmax(0, 1fr)", ...heads.filter(({ roomy }) => !roomy).map(({ width }) => `${width}px`)].join(" "), "--figures": `${heads.reduce((sum, { width, roomy }) => sum + (roomy ? 0 : width), 0)}px` } as CSSProperties;
   const names = heads.map((head, i) => <span key={head.label} data-roomy={head.roomy || undefined} style={title === undefined ? { width: head.width } : undefined}>{title !== undefined && i === 0 ? "" : head.label}</span>);
   // One stop for Tab, then the arrows or j and k, as in any list.
   const pressed = () => [...list.current!.querySelectorAll<HTMLElement>("[data-press]")];

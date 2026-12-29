@@ -9,7 +9,7 @@ import { toOf, whoIs } from "@web/lib/subject.ts";
 import { written } from "@web/lib/write.ts";
 import { linesOfError, RunError, useRun, useRunHead } from "../jobs/run.tsx";
 import { LogsBlock } from "../jobs/tries.tsx";
-import { Block, Code, Empty, type Figure, Hole, Ident, Jam, lettersOf, Line, Lines, Name, Pairs, type Stage, Stages, State, Tag, TimeLanes, usePlan, Words } from "../kit/index.ts";
+import { Block, Code, Empty, type Figure, Hole, Ident, Jam, lettersOf, Line, Lines, Name, Pairs, type Stage, Stages, stagesOf, type StageToCome, State, Tag, TimeLanes, usePlan, Words } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { kindOf } from "./seen.ts";
 
@@ -38,9 +38,11 @@ export function roadFigures({ steps, at, ended, began, now, behind, process }: R
 /** How long it took, how often it was tried, or since when it is there. `tries`: how many times each run failed. */
 const figureOf = ({ state, from, to, run }: RoadStep, now: number, tries: ReadonlyMap<string, number>) => (state === "failed" ? ((tries.get(run) ?? 0) > 1 ? say.times(tries.get(run)!, "try") : "Failed") : state === "skipped" ? "Not needed" : state === "ahead" ? "Not yet" : !from ? (state === "done" ? "Done" : "") : to ? say.length(to - from) : say.since(from, now));
 const stageOf = (step: RoadStep, now: number, tries: ReadonlyMap<string, number>): Stage => ({ id: step.kind, name: step.label, bad: isWrongAt(step), state: step.state === "held" || step.state === "failed" || step.state === "done" || step.state === "skipped" || step.state === "ahead" ? step.state : "now", figure: figureOf(step, now, tries) });
+/** What the wait of the next one keeps of its steps. */
+export const stepsToCome = (road: RoadFile, tries: ReadonlyMap<string, number>) => stagesOf(road.steps.map((step) => stageOf(step, road.now, tries)));
 /** Its steps, side by side. The one that is chosen is read under them. */
-export function RoadSteps({ road, many, tries, picked, onPick }: { road?: RoadFile; /** How many it waits for. */ many: number; tries: ReadonlyMap<string, number>; picked: string; onPick: (kind: string) => void }) {
-  return road ? <Stages label="Steps" steps={road.steps.map((step) => stageOf(step, road.now, tries))} picked={picked} onPick={onPick} /> : <Stages waiting={many} label="Steps" />;
+export function RoadSteps({ road, waiting, tries, picked, onPick }: { road?: RoadFile; /** How many the flow has, or those of the last one. */ waiting: number | readonly StageToCome[]; tries: ReadonlyMap<string, number>; picked: string; onPick: (kind: string) => void }) {
+  return road ? <Stages label="Steps" steps={road.steps.map((step) => stageOf(step, road.now, tries))} picked={picked} onPick={onPick} /> : <Stages waiting={waiting} label="Steps" />;
 }
 
 /** Of what the block of a step was made, for its next wait. */

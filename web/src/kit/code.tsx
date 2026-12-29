@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties, useEffect, useState, type ReactNode } from "react";
-import { Hole } from "./arrive.tsx";
+import { Hole, lettersOf, Words } from "./arrive.tsx";
 import css from "./reading.module.css";
 import { readerOf, type Lang, type Reader } from "./highlighter.ts";
 import { readLog, readShape, valued } from "./log.ts";
@@ -64,9 +64,14 @@ function inWords(pieces: readonly Piece[], isCommand: boolean): ReactNode {
   return words.map((word, i) => { const said = word.map(({ text }) => text).join(""); return said.startsWith("--") || (isCommand && /\S/.test(said)) ? <span key={i} className={css.word}>{inked(word)}</span> : <Fragment key={i}>{inked(word)}</Fragment>; });
 }
 
+/** What a wait keeps of a text: how far in each line starts, and how long its words are. */
+export type LinesToCome = readonly (readonly [indent: number, ...words: number[]])[];
+export const linesOf = (text: string): LinesToCome => text.replace(/\n+$/, "").split("\n").map((line) => [Math.min(DEEP, line.search(/\S|$/)), ...lettersOf(line)]);
+
 /** Code, a statement, a payload, a command, or `text` and `brief`: words to paste, and the names of code in them, never cut. In a diff each line starts with +, - or a space, and is read as `lang`. */
-export function Code({ lang, diff = false, from, hit, waiting = 0, children = "" }: { lang: Lang | Easy; diff?: boolean; /** The number of its first line, when it comes from a file. */ from?: number; /** The line that failed. */ hit?: number; /** How many lines are to come. */ waiting?: number; children?: string }) {
+export function Code({ lang, diff = false, from, hit, waiting = 0, children = "" }: { lang: Lang | Easy; diff?: boolean; /** The number of its first line, when it comes from a file. */ from?: number; /** The line that failed. */ hit?: number; /** How many lines are to come, or the lines it had the last time: then they go on where those did. */ waiting?: number | LinesToCome; children?: string }) {
   const read = useReader(lang);
+  if (typeof waiting !== "number") return <Lines key="waiting" from={from} wraps={lang === "text" || lang === "brief"} indents={waiting.map(([indent]) => indent)} lines={waiting.map(([indent, ...words], i) => <span key={i} data-wait="">{" ".repeat(indent)}<Words of={words} wide="ch" /></span>)} />;
   if (waiting) return <Lines key="waiting" from={from} lines={Array.from({ length: waiting }, (_, i) => <span key={i} data-wait="" style={{ paddingLeft: `${[0, 2, 4, 4, 2][i % 5]}ch` }}><Hole w={`${18 + ((i * 29) % 41)}ch`} /></span>)} />;
   const source = children.replace(/\n+$/, "").split("\n");
   const text = diff ? source.map((line) => line.slice(1)) : source;

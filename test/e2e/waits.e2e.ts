@@ -16,7 +16,7 @@ const open = async (part: string, options: Parameters<KitPage["browser"]["newPag
   await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 400))));
   return page;
 };
-const PIECES = ["figures", "chart", "bars", "table", "timeline", "measure", "pairs", "runs", "code", "card"];
+const PIECES = ["figures", "chart", "bars", "table", "timeline", "measure", "pairs", "runs", "code", "channels"];
 
 /** Where the piece stands, and where each word it already says is. */
 const standOf = (page: Page, moment: string) => page.evaluate((name) => {

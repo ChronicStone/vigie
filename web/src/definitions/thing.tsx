@@ -12,8 +12,8 @@ import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
 import { PageName } from "@web/shell/bar.tsx";
 import { OrGone } from "@web/shell/gone.tsx";
-import { isBad, roadFigures, RoadSteps, RoadTag, StepError, StepLogs, StepRun, StepSource, useIsRunKnown, useStepFacts } from "../flows/road.tsx";
-import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
+import { isBad, roadFigures, RoadSteps, stepsToCome, RoadTag, StepError, StepLogs, StepRun, StepSource, useIsRunKnown, useStepFacts } from "../flows/road.tsx";
+import { Answer, Block, ButtonLink, columnsOf, copyText, type Figure, Figures, type FigureToCome, Hole, Ident, type Kind, MenuItem, ObjectHeader, Pairs, Parts, Read, Sheet, Split, type StageToCome, State, Table, Tag, ThingMenu, toCome, type Columns, usePlan } from "../kit/index.ts";
 import { useNarrow, useSlim } from "../kit/media.ts";
 import { useScreen } from "../kit/slot.tsx";
 import css from "./definitions.module.css";
@@ -24,7 +24,7 @@ import { written } from "@web/lib/write.ts";
 
 type File = { thing: ThingPage | null; road: RoadFile | null };
 /** What the wait keeps of such things: which blocks they have, and how long each is. */
-type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; /** How many the flow has. */ steps: number; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
+type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; /** How many the flow has, or those of the last one. */ steps: number | StageToCome[]; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
 const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", steps: 0, at: "", error: false, facts: [], described: true, says: false };
 /** It goes through a flow, and nobody opened one of them yet. */
 const ANY = "any";
@@ -71,7 +71,7 @@ function planOf(file: File, picked: string | undefined): Plan {
   const step = stepOf(road, picked);
   return {
     kind: "file", tag: road ? !road.ended : thing!.held !== null || thing!.issues.length > 0, acts: Number(Boolean(thing?.link)) + Number(Boolean(issueOf(file))), figures: toCome(figures),
-    flow: road?.process.id ?? "", steps: road?.steps.length ?? 0, at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
+    flow: road?.process.id ?? "", steps: road ? stepsToCome(road, triesOf(thing)) : 0, at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
   };
 }
 /** How many times each of its runs failed. */
@@ -103,7 +103,7 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
   const error = hasSteps && plan.error && { step: <StepError key={plan.at} {...at} /> };
   const { main, beside } = useScreen({ screen: "entity", id, name: thing?.entity }, {
     blocks: {
-      ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} many={plan.steps} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
+      ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} waiting={plan.steps} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
       // Under a thumb what broke comes right after the steps.
       ...(slim && error),
       ...(hasSteps && { ran: <StepRun key={plan.at} {...at} calm={issue !== undefined} /> }),

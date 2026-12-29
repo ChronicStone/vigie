@@ -60,8 +60,8 @@ div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line)
 .note { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .state { flex: 0 0 auto; min-width: 0; margin-left: auto; color: var(--k-text-2); white-space: nowrap; }
 .state > svg { display: block; }
-/* A drawing among them has one width, so that they are compared. */
-.state:has(> :is([role="meter"], [data-piece="area"])) { width: 30%; min-width: 72px; }
+/* A drawing among them has one width, so that they are compared. The name goes first: under three pieces it is not drawn, and the name has its room. */
+.state:has(> :is([role="meter"], [data-piece="area"])) { --room: calc(100cqi - 2 * var(--k-edge) - 176px); width: clamp(0px, (var(--room) - 27px) * 999, min(30%, var(--room))); overflow-x: clip; }
 /* Where something stands before it, the two make columns. Alone it leaves its room to the name. */
 :is(.state, .note) + .figure { min-width: 56px; }
 /* A drawing whose length says something keeps it while the name is whole. */

@@ -85,8 +85,8 @@ export function Hole({ w, as }: { w: number | string; as?: "figure" | "bar" | /*
 
 /** How long each word is: what the wait of a sentence keeps of it. */
 export const lettersOf = (text: string) => text.split(" ").filter(Boolean).map(({ length }) => length);
-/** A sentence to come, which goes to the next line where it did. `wide`: a letter, in px. */
-export const Words = ({ of, wide, as }: { of: readonly number[]; wide: number; as?: "figure" }) => of.map((letters, i) => <Fragment key={i}>{i > 0 && " "}<Hole w={Math.round(letters * wide)} as={as} /></Fragment>);
+/** A sentence to come, which goes to the next line where it did. `wide`: a letter, in px, or "ch" in mono. */
+export const Words = ({ of, wide, as }: { of: readonly number[]; wide: number | "ch"; as?: "figure" }) => of.map((letters, i) => <Fragment key={i}>{i > 0 && " "}<Hole w={wide === "ch" ? `${letters}ch` : Math.round(letters * wide)} as={as} /></Fragment>);
 
 /** Where nothing answers the light is not drawn: then its place is the one it stands in. */
 const isInSight = (node: HTMLElement) => { const { top, bottom } = (node.getClientRects().length ? node : node.parentElement!).getBoundingClientRect(); return top < innerHeight && bottom > 0; };

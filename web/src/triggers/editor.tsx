@@ -39,21 +39,24 @@ export const agentOf = ({ tells }: Pick<Draft, "tells">, { agents }: Choices) =>
 const stepsOf = (text: string) => { const steps = text.split("\n").filter((line) => /^\d+\. /.test(line)); return steps.length ? steps : [text]; };
 
 /** What stands on the page of a trigger, for its next wait. */
-interface Plan { cells: string[]; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean; /** So many it started. */ sessions: number }
-const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], word: "Tells", steps: 0, some: true, sessions: 0 };
+interface Plan { cells: string[]; word: string; /** Its agent gets this many steps. */ steps: number; /** Something would have started it. */ some: boolean; /** How many letters say how much. */ says: number; /** So many it started. */ sessions: number }
+const FIRST: Plan = { cells: ["When", "Only", "Customers", "Then"], word: "Tells", steps: 0, some: true, says: 9, sessions: 0 };
 export function EditorWait({ of }: { of: "new" | "saved" }) {
-  const { cells, word, steps, some, sessions } = usePlan(`trigger ${of}`, undefined, FIRST);
+  const plan = usePlan(`trigger ${of}`, undefined, FIRST);
+  const { cells, word, steps, some, sessions } = plan;
   return (
     <>
       <Asks tall>{cells.map((label) => <Cell key={label} label={label} value={<Hole w={72} />} isFixed />)}</Asks>
       <Split label="Around this trigger" rail={<><ThenBlock of={{ ones: undefined, names: [] }} />{steps > 0 && <RailWait steps={steps} />}</>}>
-        <Block kind="chart" title="Last 30 days"><PastWait /></Block>
+        <Block kind="chart" title="Last 30 days" {...headOf(plan)}><PastWait /></Block>
         {sessions > 0 && <Sessions rows={sessions} />}
         {some && <Block kind="issue" title={WOULD[word]}><Table fit label={word} columns={WAITS} rows={undefined} rowId={({ id }) => String(id)} empty="" /></Block>}
       </Split>
     </>
   );
 }
+/** How much of it there is and what each colour is, before they are counted: on a phone they have a line of their own. */
+const headOf = ({ some, says, word }: Plan) => some && { meta: <Hole w={7 * says} />, actions: <Legend of={[{ id: "starts", label: word, says: <Hole w={8} /> }, { id: "held", label: LEFT, as: "code", says: <Hole w={8} /> }]} /> };
 const RailWait = ({ steps }: { steps: number }) => (
   <>
     <Block kind="key" title="Rights"><Lines label="Rights" snug waiting={ASKS.length + 2} /></Block>
@@ -77,7 +80,7 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
   const things = all && past && times(all.length, isAlert ? "alert" : "issue").replace(" ", past.isCut ? "+ " : " ") + (past.since > past.from + DAY ? ` since ${day(past.since)}` : "");
   const word = agent ? "Starts" : "Tells";
   const isMoved = saved !== undefined && saved.only.over !== over;
-  usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0, sessions: Math.min(8, sessions?.length ?? 0) }, FIRST);
+  const plan = usePlan<Plan>(`trigger ${as}`, all && { cells: ["When", "Only", ...(isAlert ? [] : ["Customers"]), ...(agent ? ["At most"] : []), "Then"], word, steps: agent ? stepsOf(agent.prompt).length : 0, some: all.length > 0, says: things ? things.length : 0, sessions: Math.min(8, sessions?.length ?? 0) }, FIRST);
   const move = (next: number | undefined) => change({ ...draft, only: { ...about, ...(next !== undefined && { over: next }) } });
   return (
     <>
@@ -86,7 +89,7 @@ export function Editor({ draft, change, choices, fixed = {}, mayStart, as, saved
         <ThenBlock of={thenFrom(draft, change, choices, fixed)} />
         {agent && <><RightsOf draft={draft} change={change} choices={choices} isFixed={!mayStart} /><Prompt text={agent.prompt} own={agent.kind === "agent"} id={agent.id} /></>}
       </>}>
-        <Block kind="chart" title="Last 30 days" meta={things} actions={all && all.length > 0 && <Legend of={[{ id: "starts", label: word, says: count(starts) }, { id: "held", label: LEFT, as: "code", says: count(all.length - starts) }]} />}>
+        <Block kind="chart" title="Last 30 days" {...(all ? { meta: things, actions: all.length > 0 && <Legend of={[{ id: "starts", label: word, says: count(starts) }, { id: "held", label: LEFT, as: "code", says: count(all.length - starts) }]} /> } : !asked.isError && headOf({ ...plan, word }))}>
           <Answer of={asked} waiting={<PastWait />}>
             {({ to }) => (!all?.length ? <Empty kind={kindOf(when)}>{isAlert ? "No alert" : "No issue"}</Empty>
               : <PastBars of={all} to={to} over={over} was={isMoved ? (saved.only.over ?? 0) : undefined} word={word} unit={isAlert ? "minute" : "customer"} onOver={isAlert || fixed.rule ? undefined : move} />)}

@@ -59,7 +59,7 @@ export function AlertBody({ isNew = false, rule, change, trial, saved, name, met
       <Quiet rule={rule} set={setQuiet} fired={trial.lost ? undefined : rows} />
     </>}>
       {!saved && good}
-      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
+      {(isKnown ? !(good && !trial.curve) && !(beats && rows.length) : true) && <Past alone={!hasFires && !good} page={page} rule={rule} change={change} trial={trial} fires={isKnown ? rows : undefined} fired={isReal || !saved ? undefined : saved.caught.length} name={name} silent={isReal ? saved.silent : null} />}
       {hasFires && <Block fills kind="bell" title={saved || !rule ? "Fired" : "Would fire"} actions={narrow && saved?.open ? <ButtonLink kind="primary" render={<Go {...toOf({ is: "incident", id: String(saved.open.id) })} />}>Open incident</ButtonLink> : saved && rows.length > 0 && rows.every(({ right }) => !right) && <span className={css.nobody}>Nobody acted</span>}>{!isKnown && plan.none && <EmptyToCome />}<Table fit={isKnown ? all.length > 0 : !plan.none} group={!isKnown && plan.none ? closestOf : undefined} before={{ rows: nearest, says: CLOSEST }} tall={plan.did} label="Each time it fires" columns={columns} rows={isKnown ? all : undefined} most={isKnown ? 200 : plan.fires} rowId={({ id }) => id} onOpen={isReal && all.length ? (id) => go(toOf({ is: "incident", id }).to) : undefined} empty="Not once in 30 days" /></Block>}
       {saved && good}
     </Split>
@@ -97,11 +97,17 @@ function columnsFor({ unit, under, did, near, who, narrow, now }: { now: number;
 }
 
 /** Thirty days of what it measures. Its limit is pulled by hand, and each time past it is red. */
-function Past({ alone, rule, change, trial: { curve, line, was, refused, lost, isWaiting }, fires, fired, name, silent }: { /** Nothing is under it: it goes down to the end of the page. */ alone: boolean; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
+function Past({ alone, page, rule, change, trial: { curve, line, was, refused, lost, isWaiting }, fires, fired, name, silent }: { /** Nothing is under it: it goes down to the end of the page. */ alone: boolean; /** Of a new one or of one that is kept: what the next wait keeps of it. */ page: string; rule: AlertRule | undefined; change: (rule: AlertRule) => void; trial: Trial; fires: readonly Fire[] | undefined; /** How many times it did, while another limit is tried. */ fired: number | undefined; name: string; /** Nothing measures it any more: since when. */ silent: number | null }) {
   const height = HEIGHT[useSlim() ? "slim" : "wide"];
-  const legend = fires && <Legend of={[{ id: "fires", label: fired === undefined ? "Fires" : "Would fire", bad: true, says: count(fires.length) }, ...(fired === undefined ? [] : [{ id: "fired", label: "Fired", as: "before" as const, says: count(fired) }])]} />;
+  const legend = <Legend of={[{ id: "fires", label: fired === undefined ? "Fires" : "Would fire", bad: true, says: fires ? count(fires.length) : <Hole w={7} /> }, ...(fired === undefined ? [] : [{ id: "fired", label: "Fired", as: "before" as const, says: count(fired) }])]} />;
   const wait = <ChartGroup period={[0, 1]}><Chart waiting quiet title="" height={height} /></ChartGroup>;
-  if (!rule || (!curve && isWaiting) || !fires) return <Block kind="chart" title="Last 30 days">{wait}</Block>;
+  // A curve that begins late has nothing behind it: it is said, or its silence would read as calm.
+  const late = curve ? curve.values.findIndex((value) => value !== null) * curve.step : -1;
+  const said = silent !== null ? `Last measured ${at(silent, "full")}` : late > 36 * 3_600_000 ? `Since ${day(curve!.start + late)}` : undefined;
+  const isKnown = rule !== undefined && (curve !== undefined || !isWaiting) && fires !== undefined;
+  /** On a phone what is said in its head decides whether that takes a second line. */
+  const plan = usePlan(`month of ${page}`, isKnown && !lost ? { counts: fires.length > 0 || late >= 0, says: late >= 0 && said ? said.length : 0 } : undefined, { counts: true, says: 0 });
+  if (!isKnown) return <Block kind="chart" title="Last 30 days" meta={plan.says > 0 && <Hole w={7 * plan.says} />} actions={plan.counts && legend}>{wait}</Block>;
   const isKept = rule.when.source === "budget";
   const say = sayer(rule.unit);
   // A schedule ran or it did not: there is no height to draw, only the times it did not.
@@ -110,9 +116,6 @@ function Past({ alone, rule, change, trial: { curve, line, was, refused, lost, i
   const end = curve.start + curve.values.length * curve.step;
   const canMove = line !== null && !rule.sigma && rule.when.source !== "late" && !(rule.when.source === "question" && rule.when.than);
   const label = line === null ? "" : say(line);
-  // A curve that begins late has nothing behind it: it is said, or its silence would read as calm.
-  const first = curve.start + curve.values.findIndex((value) => value !== null) * curve.step;
-  const said = silent !== null ? `Last measured ${at(silent, "full")}` : first - curve.start > 36 * 3_600_000 ? `Since ${day(first)}` : undefined;
   return (
     <Block fills={alone} kind="chart" title="Last 30 days" meta={said} actions={legend}>
       <ChartGroup period={[curve.start, end]} now={end}>

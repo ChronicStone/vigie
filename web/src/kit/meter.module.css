@@ -1,4 +1,5 @@
-.pips { flex: none; fill: none; }
+/* Where there is less room than they need, fewer of them, and whole ones: what they stand beside is not cut for them. */
+.pips { flex: none; max-width: calc(round(down, 100% + 3px, 10px) - 3px); fill: none; }
 .pips [data-is="good"] { fill: var(--k-blue); }
 .pips [data-is="bad"] { fill: var(--k-bad); }
 .pips [data-is="held"] { stroke: var(--k-blue); }

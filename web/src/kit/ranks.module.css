@@ -42,6 +42,7 @@
 /* On a phone the figures speak for themselves. A small block has five pieces of a bar. */
 @container (max-width: 360px) {
   .ranks > .head, .name > .bar { display: none; }
-  .ranks[data-alone] .bar { display: block; flex-basis: 38px; }
+  /* The name goes first: under three pieces there is no bar, and it has their room. */
+  .ranks[data-alone] .bar { --room: calc(100cqi - var(--figures) - 2 * var(--k-edge) - var(--k-cell) - 104px); display: block; flex-basis: clamp(0px, (var(--room) - 22px) * 999, min(38px, var(--room))); }
 }
 @media (forced-colors: active) { .row[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }

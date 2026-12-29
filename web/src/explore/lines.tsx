@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Explored } from "@server/api/explore.ts";
 import { thingOf } from "@web/lib/subject.ts";
 import { useZoom } from "@web/lib/go.tsx";
-import { Amount, type Asked, Chart, type ChartEvent, ChartGroup, type Columns, columnsOf, DeedMenu, MenuItem, Meter, nameWidth, Shade, Table, ThingMenu, usePlan } from "../kit/index.ts";
+import { Amount, type Asked, Chart, type ChartEvent, ChartGroup, type Columns, columnsOf, DeedMenu, MenuItem, Meter, Shade, shadeWidth, Table, ThingMenu, usePlan } from "../kit/index.ts";
 import { moment } from "../kit/chart/format.ts";
 import { changed, type Drawn, isFar, needTens, tickerOf, wholeOf, writerOf } from "../question/figures.ts";
 import { SHOWN } from "./asked.ts";
@@ -53,10 +53,10 @@ export function LineTable({ asked, scrolls = false, alone = false, of, drawn, ro
     const end = start + step * Math.max(0, ...(drawn ?? []).map(({ line }) => line.values.length));
     // Within a day the hour says which moment, without its date.
     const highest = ({ high }: Drawn["line"]) => (high ? { value: write(high.value), when: moment(high.at, step, end - start < 1.1 * DAY ? [high.at, high.at] : [start, end], false) } : null);
-    const long = Math.max(96, ...(drawn ?? []).map(({ line }) => nameWidth(line.label, as) ?? line.label.length * 7.4));
+    const long = Math.max(96, ...(drawn ?? []).map(({ line }) => shadeWidth(line.label, as)));
     const wide = Math.max(drawn ? 120 : 172, ...(drawn ?? []).map(({ line }) => { const said = highest(line); return said ? `${said.value} at ${said.when}`.length * 8.6 + 24 : 0; }));
     return [
-      column.accessor(({ line }) => line.label, { id: "name", header: head, cell: ({ row: { original: { line, tone, off } } }) => <Shade {...(!alone && { tone, isOff: off })} as={as}>{line.label}</Shade>, meta: { width: `minmax(${Math.min(LONGEST, Math.ceil(long) + 36)}px, 1fr)`, phone: "over" as const } }),
+      column.accessor(({ line }) => line.label, { id: "name", header: head, cell: ({ row: { original: { line, tone, off } } }) => <Shade {...(!alone && { tone, isOff: off })} as={as}>{line.label}</Shade>, meta: { width: `minmax(${Math.min(LONGEST, long + 32)}px, 1fr)`, phone: "over" as const } }),
       column.accessor(({ line }) => line.now ?? -1, { id: "now", header: "Last", cell: ({ row: { original: { line } } }) => write(line.now), meta: { width: "88px", align: "end", phone: "84px" } }),
       // The chart says it on the line that is read. Alone, a line has no bar and its room is free.
       ...(hasBars && !alone ? [] : [column.accessor(({ line }) => line.high?.value ?? -1, { id: "high", header: "Highest", cell: ({ row: { original: { line } } }) => { const said = highest(line); return said ? <span><Amount>{said.value}</Amount> <span className={css.muted}>at {said.when}</span></span> : "–"; }, meta: { width: `${Math.round(wide)}px`, align: "end", phone: false } })]),

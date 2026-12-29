@@ -7,7 +7,7 @@ import { addAgentFn, agentPageFn, changeAgentFn, connectTextsFn, removeAgentFn, 
 import { useFn } from "@web/lib/api.ts";
 import { useNow } from "@web/lib/clock.ts";
 import { hms } from "@web/lib/format.ts";
-import { Answer, Block, Button, ButtonLink, Code, type Columns, columnsOf, Confirm, Dialog, Empty, Field, Hole, IconButton, Menu, MenuItem, Read, Sheet, Split, State, Table, Tabs, Tag, toast, toClipboard } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Code, type Columns, columnsOf, Confirm, Dialog, Empty, Field, Hole, IconButton, linesOf, type LinesToCome, Menu, MenuItem, Read, Sheet, Split, State, Table, Tabs, Tag, toast, toClipboard, usePlan } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { UNREADABLE } from "../settings/company.ts";
 import { when } from "../settings/words.ts";
@@ -38,21 +38,28 @@ function Program() {
   const agent = useFn(agentPageFn, { id: id ?? "" }, { enabled: id !== undefined, refetchInterval: 2_000 });
   const [secrets, setSecrets] = useState<Secrets>({ of: "" });
   const [copied, setCopied] = useState<ReadonlySet<string>>(new Set());
+  const is = agent.data?.kind ?? kind;
+  const isHere = texts.data && (id === undefined || agent.data);
+  const plan = usePlan<Plan>(`connect ${is}`, isHere && { prompt: linesOf(shown(promptOf(texts.data!, is, agent.data))), event: linesOf(eventOf(texts.data!, is, agent.data)) }, FIRST[is]);
   return (
     <>
       <PageName up={LIST}>{id === undefined ? "Connect" : (agent.data?.name ?? "Agent")}</PageName>
-      <Answer of={id === undefined || agent.data ? texts : agent} waiting={<PathWait kind={agent.data?.kind ?? kind} isNew={id === undefined} />}>{() => texts.data && <Path texts={texts.data} kind={agent.data?.kind ?? kind} agent={id === undefined ? undefined : agent.data} secrets={secrets.of === id ? secrets : { of: "" }} setSecrets={setSecrets} copied={copied} setCopied={setCopied} />}</Answer>
+      <Answer of={id === undefined || agent.data ? texts : agent} waiting={<PathWait kind={is} plan={plan} isNew={id === undefined} />}>{() => texts.data && <Path texts={texts.data} kind={is} agent={id === undefined ? undefined : agent.data} secrets={secrets.of === id ? secrets : { of: "" }} setSecrets={setSecrets} copied={copied} setCopied={setCopied} />}</Answer>
     </>
   );
 }
 
-const PROMPT_LINES = { t3: 21, claude: 10, agent: 12 };
+/** The lines of the texts it copies, for its next wait: they are long, and go on under themselves. */
+type Plan = { prompt: LinesToCome | number; event: LinesToCome | number };
+const FIRST: Record<AgentKind, Plan> = { t3: { prompt: 24, event: 19 }, claude: { prompt: 10, event: 19 }, agent: { prompt: 12, event: 19 } };
+const promptOf = (texts: Texts, kind: AgentKind, agent: Agent | undefined) => (kind === "agent" ? (agent?.prompt ?? texts.agent) : texts[kind]);
+const eventOf = (texts: Texts, kind: AgentKind, agent: Agent | undefined) => { const event = agent?.event ?? texts.event; return JSON.stringify(kind === "agent" ? { ...event, prompt: "…" } : event, null, 2); };
 /** The same blocks, before their texts are there. */
-function PathWait({ kind, isNew }: { kind: AgentKind; isNew: boolean }) {
+function PathWait({ kind, plan, isNew }: { kind: AgentKind; plan: Plan; isNew: boolean }) {
   const names = { t3: ["Signing secret", "Key", "Address"], claude: ["VIGIE_KEY", "Address", "Token"], agent: ["Signing secret", "Key", "Address"] }[kind];
   return (
-    <Split label="Test" rail={<Test agent={undefined} kind={kind} isNext={false} isLocal={false} event={undefined} />}>
-      <Block fills {...headOf(kind, isNew)} actions={kind !== "agent" && <Hole w={56} as="control" />}><Code lang="brief" from={1} waiting={PROMPT_LINES[kind]} /></Block>
+    <Split label="Test" rail={<Test agent={undefined} kind={kind} isNext={false} isLocal={false} event={plan.event} />}>
+      <Block fills {...headOf(kind, isNew)} actions={kind !== "agent" && <Hole w={56} as="control" />}><Code lang="brief" from={1} waiting={plan.prompt} /></Block>
       {kind === "claude" && <Block kind="file" title=".mcp.json" actions={<Hole w={56} as="control" />}><Code lang="json" waiting={11} /></Block>}
       <Block kind="key" title="Connection"><ul className={css.steps}>{names.map((name) => <Step key={name} name={name} done={false} value={name === "Address" || name === "Token" ? <Hole w="100%" as="control" /> : HIDDEN}>{(kind !== "claude" || name !== "Address") && <Hole w={56} as="control" />}</Step>)}</ul></Block>
     </Split>
@@ -90,7 +97,7 @@ function Path({ texts, kind, agent, secrets, setSecrets, copied, setCopied }: { 
   // It has an address: what came before was done, whoever did it.
   const lost = agent?.unreadable;
   const has = (name: string) => (name === "secret" && (lost?.secret || agent?.test?.refused === "401") ? false : copied.has(name) || Boolean(agent?.host || lost?.address));
-  const prompt = kind === "agent" ? (agent?.prompt ?? texts.agent) : texts[kind];
+  const prompt = promptOf(texts, kind, agent);
   const needed = [...(kind === "agent" ? [] : ["text"]), ...(kind === "claude" ? ["file"] : ["secret"]), "key"];
   /** The one thing to do now carries the white button. */
   const next = needed.find((name) => !has(name)) ?? (agent?.host ? (isConnected ? null : "test") : "address");
@@ -103,7 +110,7 @@ function Path({ texts, kind, agent, secrets, setSecrets, copied, setCopied }: { 
         {agent && <More agent={agent} />}
         {isConnected && <ButtonLink kind="primary" render={<Go to="/alerts/triggers/new" />}>New trigger</ButtonLink>}
       </BarTools>
-      <Split label="Test" rail={<Test agent={agent} kind={kind} isNext={next === "test"} isLocal={texts.isLocal} event={agent?.event ?? texts.event} />}>
+      <Split label="Test" rail={<Test agent={agent} kind={kind} isNext={next === "test"} isLocal={texts.isLocal} event={eventOf(texts, kind, agent)} />}>
         <Block fills {...headOf(kind, isNew)} {...(isNew && { tabs: <Programs kind={kind} onPick={() => setCopied(new Set())} /> })} actions={kind !== "agent" ? taken("text", prompt) : agent && <OwnPrompt agent={agent} text={prompt} />}><Code lang="brief" from={1}>{shown(prompt)}</Code></Block>
         {kind === "claude" && <Block kind="file" title=".mcp.json" actions={taken("file", mcpFile(texts.mcp))}><Code lang="json">{mcpFile(texts.mcp)}</Code></Block>}
         <Block kind="key" title="Connection">
@@ -172,7 +179,7 @@ const STOPS: Columns<Stop> = [
   stop.accessor("says", { header: "Did", cell: ({ row: { original: { says, tone } } }) => <span className={tone === "bad" ? css.lost : css.quiet}>{says}</span>, meta: { width: "minmax(0, 2fr)", align: "end" } }),
 ];
 /** Taken is not enough: it is connected once the agent itself called Vigie. */
-function Test({ agent, kind, isNext, isLocal, event }: { agent: Agent | undefined; kind: AgentKind; isNext: boolean; isLocal: boolean; /** What it is sent. */ event: Texts["event"] | undefined }) {
+function Test({ agent, kind, isNext, isLocal, event }: { agent: Agent | undefined; kind: AgentKind; isNext: boolean; isLocal: boolean; /** What it is sent, or the lines it will have. */ event: string | Plan["event"] }) {
   const send = useDo(testAgentFn);
   const now = useNow();
   const test = agent?.test;
@@ -190,7 +197,7 @@ function Test({ agent, kind, isNext, isLocal, event }: { agent: Agent | undefine
         <Table label="Test" columns={STOPS} rows={rows} rowId={({ name }) => name} fit bare empty="" />
         {send.again}
       </Block>
-      <Block kind="message" fills title="Event">{event ? <Code lang="json">{JSON.stringify(kind === "agent" ? { ...event, prompt: "…" } : event, null, 2)}</Code> : <Code lang="json" waiting={18} />}</Block>
+      <Block kind="message" fills title="Event">{typeof event === "string" ? <Code lang="json">{event}</Code> : <Code lang="json" waiting={event} />}</Block>
     </>
   );
 }

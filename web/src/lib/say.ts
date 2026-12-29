@@ -123,10 +123,10 @@ export function stamp(time: number): string {
   const off = -at.getTimezoneOffset();
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${clock(time, "thousandth")} ${off < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
 }
-/** 24 Dec, and its year when it is another one. */
+/** 24 Dec, and its year only when that day came back since: on 1 January, 31 Dec is still yesterday. */
 export function day(time: number, now = Date.now()): string {
   const at = new Date(time);
-  return `${at.getDate()} ${MONTHS[at.getMonth()]}${at.getFullYear() === new Date(now).getFullYear() ? "" : ` ${at.getFullYear()}`}`;
+  return `${at.getDate()} ${MONTHS[at.getMonth()]}${Math.abs(now - time) > 330 * DAY ? ` ${at.getFullYear()}` : ""}`;
 }
 /** 25 to 26 Dec, 28 Nov to 3 Dec: where there is little room. The month is said once, and the year only when these days came back since. */
 export function days(from: number, to: number, now = Date.now()): string {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as say from "../../lib/say.ts";
-import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Parts, placesOf, Reached, type ReachedStep, type Stage, Stages, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
+import { type FieldDeeds, type FieldGroup, type Frame, type TimePart, Bar, BeatLine, Block, BrokeAt, Button, Chip, Code, columnsOf, Field, FieldRows, FieldRowsToCome, Figures, Hole, IconButton, Level, LogLine, Lines, Line, Narrow, Narrowed, ObjectHeader, Pairs, Parts, placesOf, Reached, type ReachedStep, type Stage, Stages, stagesOf, Read, Segmented, Select, Sheet, Stack, Table, Tabs, Tag, Ticks, TimeLanes, Timeline, TimeSplit, usePicks, type Columns, type Tick, type TimelineStep } from "../index.ts";
 import css from "./page.module.css";
 import { ms, random } from "./world.ts";
 
@@ -127,7 +127,7 @@ export function Lanes() {
         <Block kind="steps" title="Orders on their way"><Reached ends={["21 Dec", "27 Dec"]} label="Orders on their way" steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
         <Block kind="steps" title="From the first to the others"><Reached as="fan" ends={["21 Dec", "27 Dec"]} label="From the first to the others" picked="told" onPick={() => {}} steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
         <Block kind="service" title="POST /v1/orders/:id/checkout">{waiting ? <TimeLanes waiting label="One request" /> : <TimeLanes label="One request" of={WAITED} format={ms} many={(n) => `${n} calls`} open={() => ({ to: "/kit" })} about={<><small>Slowest</small>22:58:17<Read as="status">200</Read></>} />}</Block>
-        <Parts>{waiting ? <Stages waiting={STAGES.length} label="One order" /> : <Stages label="One order" steps={STAGES} picked={stage} onPick={setStage} />}</Parts>
+        <Parts>{waiting ? <Stages waiting={stagesOf(STAGES)} label="One order" /> : <Stages label="One order" steps={STAGES} picked={stage} onPick={setStage} />}</Parts>
         <Block span={6} kind="steps" title="Time of a trace"><TimeSplit waiting={waiting} parts={waiting ? undefined : SPENT} /></Block>
         <Block span={6} title="Where it broke" kind="issue"><BrokeAt frames={waiting ? undefined : FRAMES} code={waiting ? undefined : BROKE} onCopy={() => {}} /></Block>
         <Block span={4} kind="steps" title="In a rail"><Reached as="rows" ends={["21 Dec", "27 Dec"]} label="Orders in a rail" steps={waiting ? undefined : WAITING} waiting={placesOf(WAITING)} /></Block>
