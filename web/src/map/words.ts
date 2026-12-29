@@ -11,6 +11,10 @@ const MINUTE = 60_000;
 /** "41 min", "3 h 21 min": how long it has lasted, never under one minute. */
 export const lasts = (from: number, to: number) => say.length(Math.max(1, Math.round((to - from) / MINUTE)) * MINUTE);
 
+/** Without a call there is none: that is not a time of zero. */
+export const p95Of = (ms: number): { value: string; unit?: string } => (ms > 0 ? partsOf(ms) : { value: "–" });
+export function partsOf(ms: number) { const { value, unit } = say.read(say.length(ms)); return { value, unit }; }
+
 /** "order:order_7781" is Order 7781. A route stays as it is. */
 export const titleOf = (thing: string) => {
   const cut = thing.indexOf(":");

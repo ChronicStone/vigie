@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Place, TrafficMap } from "../../server/api/map.ts";
 import { cityOf } from "../../web/src/map/city.ts";
 import { type Box, planOf, tallOf } from "../../web/src/map/plan.ts";
-import { lasts, titleOf } from "../../web/src/map/words.ts";
+import { lasts, p95Of, titleOf } from "../../web/src/map/words.ts";
 import { bigMap } from "../support/big-map.ts";
 import { manyMap } from "../support/many-map.ts";
 import { shopMap } from "../support/shop-map.ts";
@@ -110,6 +110,12 @@ test("a block is as tall as what it says", () => {
   expect(tallOf(blocks.get("service:shop-api")!)).toBe(42 + 52 + 54 + 4 * 32);
   expect(blocks.get("service:shop-api")!.rows.map(({ name }) => name)).toEqual(["Checkout", "Cart", "Catalogue"]);
   expect(cityOf(shopMap(), new Set(["service:shop-api"])).blocks.get("service:shop-api")!.rows).toHaveLength(17);
+});
+
+test("no call has no p95: it is not a time of zero", () => {
+  expect([p95Of(0), p95Of(1270)]).toEqual([{ value: "–" }, { value: "1.27", unit: "s" }]);
+  const idle = shopMap(); for (const place of idle.places) Object.assign(place, { calls: place.calls.map(() => 0), p95: 0 });
+  expect([...cityOf(idle).blocks.values()].flatMap(({ facts }) => facts.filter(({ label }) => label === "p95")).map(({ value, unit }) => [value, unit])).toEqual([["–", undefined], ["–", undefined]]);
 });
 
 test("figures and names are said as people say them", () => {

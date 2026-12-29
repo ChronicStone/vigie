@@ -1,7 +1,7 @@
 import type { Place, TrafficMap } from "@server/api/map.ts";
 import type { Kind } from "../kit/index.ts";
 import * as say from "@web/lib/say.ts";
-import { shapeOf, total } from "./words.ts";
+import { p95Of, partsOf, shapeOf, total } from "./words.ts";
 
 /**
  * What stands on the map before it has a place: one block for each thing, and one street for each service with what only it uses.
@@ -135,7 +135,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const left = sorted.slice(shown);
     return { rows: sorted.slice(0, shown).map(rowOf), ...(left.length && { more: { name: `${left.length} more`, figure: left[0]!.kind === "queue" ? say.count(left.reduce((sum, { waiting = 0 }) => sum + waiting, 0)) : say.rate(total(left.map(rate))) } }) };
   };
-  const p95 = (place: Place): Fact => ({ label: "p95", ...unitOf(place.p95) });
+  const p95 = (place: Place): Fact => ({ label: "p95", ...p95Of(place.p95) });
 
   const plain = (place: Place): Block => ({ id: place.id, icon: shapeOf(place), name: place.name, ...wrong(place), facts: [], rows: [], code: false, holds: [place.id] });
   /** Of many, one that is in trouble says how slow it is and since when. */
@@ -169,7 +169,7 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const worker = hands[0] && workerBlock({ ...hands[0], processes: hands.flatMap(({ processes = [] }) => processes) });
     const by: readonly Fact[] = worker?.facts ?? (all.length ? [] : [{ label: "Worked on by", value: "Nobody", tone: tone ?? "warn" }]);
     const [called = one.name] = one.name.split(".").slice(-1);
-    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker?.slots, facts: [...by, ...(one.oldest ? [{ label: "Oldest", ...unitOf(Math.max(60_000, one.oldest)), tone }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
+    return { ...plain(one), name: `${called[0]!.toUpperCase()}${called.slice(1)}`, code: true, rows: [rowOf(one)], figure: say.count(one.waiting ?? 0), unit: "waiting", bad: Boolean(one.trouble), slots: worker?.slots, facts: [...by, ...(one.oldest ? [{ label: "Oldest", ...partsOf(Math.max(60_000, one.oldest)), tone }] : [])], holds: [one.id, ...hands.map(({ id }) => id)] };
   };
   const foldedOf = (id: string, icon: Kind, all: readonly Place[], most: number): Block[] => {
     const sorted = all.toSorted(byTraffic(rate));
@@ -240,5 +240,3 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
   }
   return { callers: many ? [] : outside, called: many ? outside.map((block) => columnOf(block)) : [], streets: [...streets.values()], shared, ties: [...ties.values()], blockOf, blocks };
 }
-
-function unitOf(ms: number) { const { value, unit } = say.read(say.length(ms)); return { value, unit }; }

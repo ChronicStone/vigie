@@ -11,7 +11,7 @@ import { type Address, toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, CodeLine, Empty, type Figure, Hole, IconButton, Ident, Line, Lines, Named, Read } from "../kit/index.ts";
 import { RunButton } from "../shell/act.tsx";
 import css from "./map.module.css";
-import { lasts, shapeOf, titleOf, total } from "./words.ts";
+import { lasts, p95Of, shapeOf, titleOf, total } from "./words.ts";
 
 export interface Seen { map: TrafficMap; places: ReadonlyMap<string, Place> }
 interface Told { seen: Seen; place: Place; now: number; onPick: (id: string) => void; onClose: () => void }
@@ -60,7 +60,7 @@ export function AboutPlace(about: Told) {
     <Beside place={place} title={<Read as={isStore ? "text" : undefined}>{place.name}</Read>} actions={page && <ButtonLink render={<Go to={page.to} search={page.search} />}>Open</ButtonLink>} onClose={about.onClose} figures={[
       callsOf(about),
       ...(!isStore && place.kind !== "caller" || failed >= FAILED ? [{ id: "failed", label: "Failed", ...say.read(say.share(place.trouble?.share ?? failed)), tone: place.trouble ? "bad" as const : undefined }] : []),
-      ...(place.p95 ? [{ id: "p95", label: "p95", ...say.read(say.length(place.p95)) }] : []),
+      ...(place.kind === "caller" ? [] : [{ id: "p95", label: "p95", ...p95Of(place.p95) }]),
       ...(place.trouble ? [sinceOf(about)] : place.machines ? [{ id: "machines", label: "Machines", value: say.count(place.machines) }] : []),
       ...(used ? [{ id: "used", label: "Connections", value: used, note: `of ${all}` }] : found ? [{ id: "found", label: "Found", value: found, unit: "%" }] : []),
     ]}>
@@ -96,7 +96,7 @@ function Provider(about: Told) {
     <Beside place={place} title={place.name} actions={page} onClose={onClose} figures={[
       { id: "failed", label: trouble?.says === "Refuses" ? "Refused" : "Failed", ...say.read(say.share(trouble?.share ?? failed)), tone: trouble ? "bad" : undefined },
       ...(trouble ? [sinceOf(about)] : []), callsOf(about),
-      { id: "p95", label: "p95", ...say.read(say.length(place.p95)), ...(data?.previous && { note: `was ${say.length(data.previous.p95)}` }) },
+      { id: "p95", label: "p95", ...p95Of(place.p95), ...(data?.previous?.p95 && { note: `was ${say.length(data.previous.p95)}` }) },
     ]}>
       <About title="Answers"><Lines label="Answers" waiting={data ? false : 2}>{data?.codes.slice(0, MOST).map(({ status, n, failed: isBad }) => <Line key={status} name={status ? <Read as="status">{String(status)}</Read> : "None"} figure={say.count(n)} bad={Boolean(isBad)} />)}</Lines></About>
       {data && data.waiting.length > 0 && <About title="Held up by it" sum={`oldest ${lasts(0, Math.max(...data.waiting.map(({ oldest }) => oldest)))}`}><Lines label="Held up by it">{data.waiting.map((one) => <Line key={one.id} name={<Named kind="queue" bad>{one.id}</Named>} figure={say.times(one.waiting, "job")} bad onPress={() => about.onPick(`queue:${one.id}`)} />)}</Lines></About>}
@@ -119,7 +119,7 @@ function Queue(about: Told) {
     <Beside place={place} title={<Ident>{place.name}</Ident>} onClose={onClose} actions={<ButtonLink render={<Go {...toOf({ is: "job", name: place.name })} />}>Open</ButtonLink>} figures={[
       { id: "waiting", label: "Waiting", value: say.count(waiting), tone: trouble ? "bad" : undefined },
       ...(waiting ? [{ id: "oldest", label: "Oldest", value: lasts(0, oldest) }] : []),
-      callsOf(about), { id: "p95", label: "p95", ...say.read(say.length(place.p95)) },
+      callsOf(about), { id: "p95", label: "p95", ...p95Of(place.p95) },
     ]}>
       {trouble && by && (
         <About title="Held up by" sum={lasts(trouble.at, now)} actions={run && <RunButton id={run} about={place.name} verb="requeue" on={{ job: place.name, stands: "held" }} kind="primary">Hand over</RunButton>}>
