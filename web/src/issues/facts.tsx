@@ -4,7 +4,7 @@ import { cellsOf } from "@web/lib/cells.ts";
 import { Go } from "@web/lib/go.tsx";
 import { ago, at, count, lowerFirst, times } from "@web/lib/say.ts";
 import type { Address } from "@web/lib/subject.ts";
-import { Icon, Squares, Tag, type Figure } from "../kit/index.ts";
+import { Icon, Squares, Tag, type Figure, type FigureToCome } from "../kit/index.ts";
 import css from "./issues.module.css";
 import { beganWith } from "./brief.ts";
 
@@ -14,15 +14,15 @@ export type Held = { n: number; says: string; to: Address };
 const ROOM = 8;
 const squares = (n: number, tone: "bad" | "good", says: string) => <Squares of={Array<typeof tone>(cellsOf([n], ROOM)(n)).fill(tone)} says={says} />;
 
-/** Where it broke, how often, since when, and what it holds up. `seen` is not in what was shared before it was kept. */
-export function factsOf(issue: Omit<IssuePage, "seen"> & Partial<Pick<IssuePage, "seen">>, held?: Held): Figure[] {
+/** Where it broke, how often, since when, and what it holds up. `seen` is not in what was shared before it was kept. `held`: a word alone is what waits, as it was called the last time, and how much is still to come. */
+export function factsOf(issue: Omit<IssuePage, "seen"> & Partial<Pick<IssuePage, "seen">>, held?: Held | string): (Figure | FigureToCome)[] {
   const last = issue.latest[0]?.version;
   return [
     { id: "where", label: "Culprit", value: issue.work, as: "operation" },
     { id: "errors", label: "Errors", value: count(issue.errors) },
     ...(issue.seen ? [{ id: "first", label: "First seen", value: at(issue.seen.first) }, { id: "last", label: "Last seen", value: ago(issue.seen.last) }] : []),
     ...(last ? [{ id: "release", label: "Release", value: shortRelease(last), as: "release" as const }] : []),
-    ...(held ? [{ id: "held", label: held.says, value: count(held.n), tone: "bad" as const, beside: <Go {...held.to} className={css.held} aria-label={`${count(held.n)} ${lowerFirst(held.says)}`}>{squares(held.n, "bad", `${count(held.n)} ${lowerFirst(held.says)}`)}<Icon name="chevron" size={14} /></Go> }] : []),
+    ...(typeof held === "string" ? [{ id: "held", label: held, beside: true as const }] : held ? [{ id: "held", label: held.says, value: count(held.n), tone: "bad" as const, beside: <Go {...held.to} className={css.held} aria-label={`${count(held.n)} ${lowerFirst(held.says)}`}>{squares(held.n, "bad", `${count(held.n)} ${lowerFirst(held.says)}`)}<Icon name="chevron" size={14} /></Go> }] : []),
     ...(issue.customersHit > 0 ? [{ id: "customers", label: "Customers hit", value: count(issue.customersHit), beside: squares(issue.customersHit, "good", times(issue.customersHit, "customer")) }] : []),
   ];
 }

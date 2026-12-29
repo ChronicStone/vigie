@@ -37,12 +37,14 @@ export function Pairs({ rows, waiting, onPress, of = "" }: ({ rows: readonly (Fa
   const facts = waiting?.map((name, i): Fact => [name, <span key={name} data-wait=""><Hole w={112 - ((i * 37) % 64)} /></span>]) ?? rows!.filter((row) => row !== null && row !== false && row !== undefined);
   const read = (value: ReactNode, name = "") => (typeof value === "string" ? <Read wraps as={ANSWERS.test(name) && statusInk(value) ? "status" : undefined}>{value}</Read> : value);
   const valueOf = ([name, value, to]: Fact) => (to ? <Go {...toOf(to)} className={css.open}>{read(value, name)}</Go> : read(value, name));
-  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <div key={fact[0]} style={heightOf(i)}><dt>{read(fact[0])}</dt><dd>{valueOf(fact)}</dd></div>)}</dl>;
+  // What waits and what came are two things: one alone that grows from the edge would be seen to slide.
+  const which = waiting ? "waits" : "said";
+  if (!onPress) return <dl ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined}>{facts.map((fact, i) => <div key={fact[0]} style={heightOf(i)}><dt>{read(fact[0])}</dt><dd key={which}>{valueOf(fact)}</dd></div>)}</dl>;
   return (
     <ul ref={list} data-piece="pairs" className={css.pairs} aria-busy={waiting ? true : undefined} {...keys}>
       {facts.map((fact, i) => {
         const [name, , to] = fact;
-        return <li key={name} style={heightOf(i)}><button type="button" data-press={waiting ? undefined : ""} disabled={waiting !== undefined} onClick={() => onPress(name)}><span>{read(name)}</span>{!to && <b>{valueOf(fact)}</b>}</button>{to && <b>{valueOf(fact)}</b>}</li>;
+        return <li key={name} style={heightOf(i)}><button type="button" data-press={waiting ? undefined : ""} disabled={waiting !== undefined} onClick={() => onPress(name)}><span>{read(name)}</span>{!to && <b key={which}>{valueOf(fact)}</b>}</button>{to && <b key={which}>{valueOf(fact)}</b>}</li>;
       })}
     </ul>
   );

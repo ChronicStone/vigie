@@ -52,14 +52,19 @@ function IssueFile() {
   const makeup = useFn(issueMakeupFn, month).data;
   const told = useFn(sessionsFn, { issue: fp }, { refetchInterval: 5_000 });
   const issue = told.data || told.error ? asked.data : undefined;
-  const need = useFn(homeNeedsFn, { ...params, from: now - LATELY, to: now }, { enabled: issue?.kind === "queue" && issue.view === "open" }).data?.needs.find(({ about, title, value }) => about === "queue" && title === issue?.work && value);
-  const file = <File key={fp} issue={issue} makeup={makeup} told={told.data} held={need && { n: need.value!, says: upperFirst(need.label ?? "waiting"), to: { to: need.to } }} />;
+  const mayHold = issue?.kind === "queue" && issue.view === "open";
+  const needs = useFn(homeNeedsFn, { ...params, from: now - LATELY, to: now }, { enabled: mayHold });
+  const need = needs.data?.needs.find(({ about, title, value }) => about === "queue" && title === issue?.work && value);
+  const held = need && { n: need.value!, says: upperFirst(need.label ?? "waiting"), to: { to: need.to } };
+  // It is asked once the issue is here, so it comes after the others: its place waits for it, if there was one the last time.
+  const called = usePlan<string | null>("issue holds", mayHold && needs.data ? (held?.says ?? null) : undefined, null);
+  const file = <File key={fp} issue={issue} makeup={makeup} told={told.data} held={held ?? (mayHold && needs.isPending && called ? called : undefined)} />;
   if (asked.error && errorStatus(asked.error) === 404) return <><PageName>{fp}</PageName><Empty action={<ButtonLink render={<Go to="/issues" />}>All issues</ButtonLink>}>This issue does not exist here</Empty></>;
   return <Answer of={{ ...asked, data: issue }} waiting={file}>{() => file}</Answer>;
 }
 
 type Told = Awaited<ReturnType<typeof sessionsFn>>;
-function File({ issue, makeup, held, told: { session, asks: questions } = NOBODY }: { issue: IssuePage | undefined; makeup: IssueMakeup | undefined; held: Held | undefined; told: Told | undefined }) {
+function File({ issue, makeup, held, told: { session, asks: questions } = NOBODY }: { issue: IssuePage | undefined; makeup: IssueMakeup | undefined; held: Held | string | undefined; told: Told | undefined }) {
   const { at: { tab = "overview", one }, step, set } = useAddress(Route);
   const [asks, setAsks] = useState<Asked | null>(null);
   const [isOver, setOver] = useState(false);

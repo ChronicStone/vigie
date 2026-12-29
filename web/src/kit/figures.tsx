@@ -83,4 +83,4 @@ export function Figures({ label, figures, value, onChange, list = false, waiting
 }
 
 /** The names of the figures a page had and how wide each stood, for the next time it waits. */
-export const toCome = (figures: readonly Figure[]): FigureToCome[] => figures.map(({ id, label, as, beside, note, trend }) => ({ id, label, ...(as && { as }), ...(beside && { beside: true as const }), ...(note && { note: true as const }), ...(trend && { trend: true as const }) }));
+export const toCome = (figures: readonly (Figure | FigureToCome)[]): FigureToCome[] => figures.map(({ id, label, as, beside, note, trend }) => ({ id, label, ...(as && { as }), ...(beside && { beside: true as const }), ...(note && { note: true as const }), ...(trend && { trend: true as const }) }));
