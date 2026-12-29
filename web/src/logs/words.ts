@@ -1,11 +1,17 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import { ownNames } from "../../../server/lib/own-names.ts";
 import type { Difference } from "@server/answers/compare-events.ts";
-import { termOf } from "@web/lib/query.ts";
+import { termOf, wordsOf } from "@web/lib/query.ts";
 import * as say from "@web/lib/say.ts";
 
 /** The kind that is looked at, in the search as in the address. */
 export const withKind = (kind: string, q: string) => [termOf("kind", kind), q].filter(Boolean).join(" ");
+
+/** The search with only what is over a figure, in the place of an earlier limit. */
+export function withLimit(q: string, field: string, over: number) {
+  const name = termOf(field, "").slice(0, -1);
+  return [...wordsOf(q).filter((word) => !word.startsWith(`${name}>`)), `${name}>${over >= 20 ? Math.round(over) : Math.round(over * 100) / 100}`].join(" ");
+}
 
 /** What Vigie calls a field that has a name of its own in every app. */
 const KNOWN: Record<string, string> = ownNames({ version: "Release", "service.name": "Service", "cdn.pop": "Edge", "route.pattern": "Route", "task.kind": "Job", durationMs: "Took", duration: "Took", ttfb: "First byte", first_byte: "First byte" });

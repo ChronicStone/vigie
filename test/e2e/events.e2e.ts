@@ -84,6 +84,17 @@ test("a limit narrows it", async () => {
   nothingWrong();
 });
 
+test("a figure is a limit too, in the place of the last one", async () => {
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>1", from: String(NOW - 3_660_000), to: String(NOW) })}`);
+  await chart().getByRole("button", { name: /^Slowest 5%/ }).click();
+  await page.waitForFunction(() => /^kind:ssr\.render firstByte>\d+$/.test(new URL(location.href).searchParams.get("q") ?? "") && !location.search.includes("%3E1&"));
+  const over = Number(search().get("q")!.split(">")[1]);
+  await chart().getByText(String(sent.filter(({ fields }) => Number(fields.firstByte) > over).length), { exact: true }).waitFor();
+  nothingWrong();
+  // The next test goes on from the slow ones.
+  await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from: String(NOW - 3_660_000), to: String(NOW) })}`);
+});
+
 test("another line in the address opens it, also from inside the lines", async () => {
   const [from, to] = [String(NOW - 3_660_000), String(NOW)];
   await page.goto(`/logs?${new URLSearchParams({ env: ENVIRONMENT, q: "kind:ssr.render firstByte>300", from, to })}`);

@@ -15,7 +15,7 @@ import { count, day } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { ColumnsButton } from "../logs/columns.tsx";
 import { Groups } from "../logs/groups.tsx";
-import { kindName, labelOf, noneOf } from "../logs/words.ts";
+import { kindName, labelOf, noneOf, withLimit } from "../logs/words.ts";
 import { Bar, Block, Button, Chip, Empty, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { useNarrow, useWide } from "../kit/media.ts";
 import { Facets, LEVELS } from "../logs/facets.tsx";
@@ -187,7 +187,7 @@ function LogsPage() {
   return (
     <>
       {kind && <BarTools>{narrow ? <BarMenu><MenuItem onSelect={compare}>Compare</MenuItem></BarMenu> : <Button onClick={compare}>Compare</Button>}</BarTools>}
-      {!(volume.data?.never) && <Volume of={volume} what={name} facts={kind && its.of?.main !== null && <Spread of={its.figures} field={its.of?.main ?? undefined} />} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
+      {!(volume.data?.never) && <Volume of={volume} what={name} facts={kind && its.of?.main !== null && <Spread of={its.figures} field={its.of?.main ?? undefined} onOver={(field, over) => step({ q: withLimit(q, field, over) })} />} from={seen.from} to={seen.to} now={!scope.custom} tag={gone.length > 0 && <Tooltip content={<Facts title="Left out" facts={gone.map(({ name, n }) => ({ label: name, value: count(n) }))} />}><Tag tone="quiet">Some left out</Tag></Tooltip>} />}
         <Narrowed by={!folded && !drawn && <Facets of={facets.data} kinds={kinds.data && kindsOf(kinds.data)} partings={its.partings} on={on} isOn={deeds.isOn} onPress={only} behind={pattern !== undefined && blanks.data ? { pattern, blanks: blanks.data.blanks, on: wordsOf(q).map((one) => one.replaceAll('"', "")), onPress: (value) => step({ q: withWord(q, value) || undefined }) } : undefined} />}>
           <Block list title="Lines" tabs={<Tabs label="What is listed" value={view} onChange={(next) => step({ view: next === "patterns" ? next : undefined, by: next === "groups" ? (splits[0] ?? "service") : undefined, event: undefined })} tabs={[{ value: "lines", label: "Lines" }, { value: "patterns", label: "Patterns", count: shapes?.length }, ...(kind ? [{ value: "groups" as const, label: "Groups" }] : [])]} />}
             actions={<>
