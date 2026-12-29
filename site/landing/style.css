@@ -190,7 +190,7 @@ button.ln[data-on] { background: color-mix(in srgb, var(--blue) 12%, transparent
   #slow { height: auto; padding: 88px 0 64px; } #slow .text { width: 100%; } .field { position: relative; inset: auto; height: 480px; margin: 40px 0 0 72px; } .cut button { right: 20px; }
 }
 @media (max-width: 640px) {
-  .wrap { width: calc(100% - 40px); } .top .wrap { height: 64px; } nav { gap: 18px; } .git { display: none; } .lead, .words p { font-size: 17px; line-height: 27px; }
+  .wrap { width: calc(100% - 40px); } .top .wrap { height: 64px; } nav { gap: 18px; } footer nav { flex-wrap: wrap; row-gap: 8px; } .git { display: none; } .lead, .words p { font-size: 17px; line-height: 27px; }
   .scene { --world: 760px; height: 812px; } #hero .world { left: -345px; } #hero .me { --dx: 306; --dy: 6; } #hero { height: 884px; } #hero .words { top: 92px; } .words p { margin-top: 18px; } .words .acts { margin-top: 22px; } .scene .other { display: none; } #hero .caption { top: 77%; left: 10%; font-size: 14px; line-height: 21px; }
   #day { height: 1000px; } #day .world { left: -368px; } #day .words { right: 0; } .counts { width: 100%; margin-top: 32px; } #day .words p { font-size: 17px; line-height: 27px; margin-top: 20px; } #end { height: 840px; } #end .world { left: -40px; } #end .words { width: auto; } #end .me { --dx: -440; --dy: 0; }
   .track.wide { display: none; } .track.narrow { display: block; } .screen { margin-right: -20px; border-right: 0; border-radius: 8px 0 0 8px; } .screen img { width: 780px; max-width: none; margin-left: -138px; }
