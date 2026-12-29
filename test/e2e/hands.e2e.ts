@@ -229,6 +229,14 @@ test("a dashboard, changed without a mouse", async () => {
   expect(await here()).not.toBe("nothing");
 });
 
+test("on a phone the list under the steps of a flow keeps its rows", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await visit("/flows/order-fulfilment");
+  const list = page.locator("main [data-list] > [data-piece=table]").last();
+  expect((await list.boundingBox())!.height).toBeGreaterThan(300);
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 test("Enter that is held, or pressed again before the answer, asks once", async () => {
   await visit("/dashboards");
   await page.getByRole("button", { name: "New dashboard" }).click();
