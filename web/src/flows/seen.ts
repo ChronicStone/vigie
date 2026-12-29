@@ -43,6 +43,8 @@ const worded = (code: string) => (/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(code) ? s
 export const causeOf = ({ state, why }: Waiting, { blocker }: StepFile) => (state === "failed" ? worded(why) || "No reason given" : blocker && state !== "scheduled" ? `${blocker.name}: ${blocker.why}` : null);
 /** Those that are planned for later: their step does not count them as waiting. */
 export const plannedAt = ({ waits }: Pick<StepFile, "waits">) => waits.filter(({ state }) => state === "scheduled").length;
+/** Whoever waits the longest needs somebody the most. */
+export const longestFirst = <T extends { wait: Pick<Waiting, "since"> }>(all: readonly T[]) => all.toSorted((a, b) => a.wait.since - b.wait.since);
 /** What one of them is worth, when the project says it and whoever reads may see it. */
 export const amountOf = (facts: readonly ShownFact[] | undefined) => facts?.find(({ kind, hidden }) => kind === "money" && !hidden);
 /** How long it has been there, or in how long its step begins. */

@@ -11,7 +11,7 @@ import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Field, t
 import { RunButton, useMay } from "../shell/act.tsx";
 import { useTyped } from "../shell/typed.ts";
 import { subjectOf } from "./blocks.tsx";
-import { amountOf, causeOf, isStuck, lengthOf, plannedAt } from "./seen.ts";
+import { amountOf, causeOf, isStuck, lengthOf, longestFirst, plannedAt } from "./seen.ts";
 
 type Which = "stuck" | "waiting" | "finished";
 /** One of them. `group`: why it is stuck, or the step where it waits. */
@@ -55,7 +55,7 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
   const { process, steps, now = 0 } = file ?? {};
   const step = steps?.find(({ kind }) => kind === at);
   const waits = useMemo(() => (step ? [step] : steps)?.flatMap((step) => step.waits.map((wait) => ({ wait, step, cause: causeOf(wait, step) }))), [steps, step]);
-  const [stuck, waiting] = [waits?.filter(({ cause }) => cause !== null) ?? [], waits?.filter(({ cause }) => cause === null) ?? []];
+  const [stuck, waiting] = [longestFirst(waits?.filter(({ cause }) => cause !== null) ?? []), waits?.filter(({ cause }) => cause === null) ?? []];
   // One that is at two steps is one.
   const here = step ? step.waiting + plannedAt(step) + step.failed : (process?.underWay ?? 0);
   const lost = step ? step.failed + (isStuck(step) ? step.waiting : 0) : (process?.stuck ?? 0);
@@ -89,7 +89,7 @@ export function WhoWaits({ flow, asked, file, at, which, onWhich, one, q, onClea
   const NONE = { stuck: "Nothing is stuck", waiting: "Nothing waits", finished: "None in this period" };
   return (
     <Block list title={list} meta={step && `at ${step.label}`} tabs={<Tabs label={list} waiting={!file} tabs={tabs} value={shown} onChange={onWhich} />} actions={<Field label={what} hideLabel icon="search" type="search" placeholder={what} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />}>
-      <Table low key={shown} label={list} of={shown === "finished" && !q ? through : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={{ column: "since", desc: shown !== "waiting" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
+      <Table low key={shown} label={list} of={shown === "finished" && !q ? through : asked} columns={columns} rows={rows} group={shown === "finished" ? undefined : groupOf} heads={heads} rowId={({ key }) => key} defaultSort={shown === "stuck" ? undefined : { column: "since", desc: shown === "finished" }} onOpen={(key) => { const found = rows?.find((each) => each.key === key); if (found) open(found.subject); }} empty={q ? <Unmatched text={q} onClear={onClear} /> : <Empty kind="steps">{NONE[shown]}</Empty>} />
     </Block>
   );
 }

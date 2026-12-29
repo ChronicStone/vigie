@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { StepFile, Waiting } from "@server/api/process-board.ts";
 import type { ShownFact } from "@server/definitions/shown.ts";
-import { amountOf, causeOf, lengthOf, plannedAt } from "../../web/src/flows/seen.ts";
+import { amountOf, causeOf, lengthOf, longestFirst, plannedAt } from "../../web/src/flows/seen.ts";
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -27,4 +27,10 @@ test("what one of them is worth is the first amount the project says, and none t
   expect(amountOf([{ label: "Articles", kind: "number", value: 2 } as ShownFact, total])).toBe(total);
   expect(amountOf([{ ...total, hidden: true }])).toBeUndefined();
   expect(amountOf(undefined)).toBeUndefined();
+});
+
+test("the longest wait comes first, whatever was tried last and at whichever step", () => {
+  const tried = (at: number) => ({ last: { at } }) as Partial<Waiting>;
+  const rows = [wait({ key: "new", since: NOW - MINUTE }), wait({ key: "old", since: NOW - 90 * MINUTE, ...tried(NOW - 1000) }), wait({ key: "failed", state: "failed", since: NOW - 30 * MINUTE, ...tried(NOW) })];
+  expect(longestFirst(rows.map((one) => ({ wait: one }))).map(({ wait: { key } }) => key)).toEqual(["old", "failed", "new"]);
 });
