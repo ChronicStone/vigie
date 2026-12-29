@@ -4,6 +4,7 @@ import { type Answer } from "../answers/answer.ts";
 import { alike, FEWEST, oddIn } from "../answers/odd-fields.ts";
 import { query } from "../lib/clickhouse.ts";
 import { ownNames } from "../lib/own-names.ts";
+import { worded } from "../lib/search-words.ts";
 import { type Kinds, numberSql, type Value, valueOf } from "../lib/field-kinds.ts";
 import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
@@ -327,7 +328,7 @@ export async function eventSides(input: EventsAsk): Promise<EventSide[]> {
   const params: Record<string, any> = { ...scopeParams(scope) };
   const sql = filterSql([...base, ...sides], params, undefined, await listsIn({ ...every, filters: [...base, ...sides] }, scope));
   const [counts] = await query<{ has: number[] }>(`SELECT [${sql.slice(base.length).map((one) => `countIf(${one})`).join(", ")}] AS has FROM logs WHERE ${[where(scope), ...sql.slice(0, base.length)].join(" AND ")}`, { params });
-  return sides.map(({ field, op, values: [value = ""] }, i) => ({ q: `${field}${op === "gt" ? ">" : op === "gte" ? ">=" : ":"}${/[\s"]/.test(value) ? `"${value.replaceAll('"', "")}"` : value}`, field, op, value, events: counts?.has[i] ?? 0 })).filter(({ events }) => events >= FEWEST);
+  return sides.map(({ field, op, values: [value = ""] }, i) => ({ q: `${field}${op === "gt" ? ">" : op === "gte" ? ">=" : ":"}${worded(value)}`, field, op, value, events: counts?.has[i] ?? 0 })).filter(({ events }) => events >= FEWEST);
 }
 const SIDES = 4;
 /** It came after the others by more than this share of the period. */

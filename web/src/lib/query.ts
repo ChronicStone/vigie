@@ -1,14 +1,14 @@
 import type { Filter } from "@server/api/logs.ts";
+import { NAMED, plain, quoted, TYPED, worded } from "../../../server/lib/search-words.ts";
 
 /** What the search bar reads as `field, sign, value`: the same signs as `parseSearch` on the server. */
-export const TERM = /^([\w.-]+|"(?:\\"|[^"])+")(>=|<=|!=|!~|=|:|>|<|\^|~)(.*)$/s;
-export const wordsOf = (text: string): string[] => text.match(/(?:[^\s"]+|"(?:\\"|[^"])*"?)+/g) ?? [];
+export const TERM = new RegExp(String.raw`^([\w.-]+|${NAMED})(>=|<=|!=|!~|=|:|>|<|\^|~)(.*)$`, "s");
+const WORDS = new RegExp(TYPED, "g");
+export const wordsOf = (text: string): string[] => text.match(WORDS) ?? [];
 
 /** The words looked for in the text itself, to mark them where they are. */
-export const plainWords = (text: string) => { const plain = wordsOf(text).filter((word) => !TERM.test(word)).map((word) => word.replaceAll('"', "")).join(" ").trim(); return plain ? [plain] : []; };
+export const plainWords = (text: string) => { const words = wordsOf(text).filter((word) => !TERM.test(word)).map(plain).join(" ").trim(); return words ? [words] : []; };
 
-const quoted = (text: string) => `"${text.replaceAll('"', '\\"')}"`;
-const worded = (value: string) => (/[\s"]/.test(value) || value === "*" ? quoted(value) : value);
 const named = (field: string) => (/^[\w.-]+$/.test(field) ? field : quoted(field));
 export const termOf = (field: string, value: string) => `${named(field)}:${worded(value)}`;
 /** An address has no room for a stack or a long statement: how such a value begins is enough to find it again. */
@@ -34,7 +34,6 @@ export function split(text: string) {
 /** A filter as it is read: `"user name"!="Ada L"` is "user name !=" and "Ada L". */
 export function saidOf(term: string) {
   const [, field = "", sign = "", value = ""] = TERM.exec(term) ?? [];
-  const plain = (text: string) => (/^".*"$/s.test(text) ? text.slice(1, -1).replaceAll('\\"', '"') : text);
   return { of: sign === ":" || sign === "=" ? plain(field) : `${plain(field)} ${sign}`, value: plain(value) };
 }
 /** The same for the value of a line that is read: a long one is known by how it begins. */

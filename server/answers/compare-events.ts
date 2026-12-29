@@ -1,3 +1,4 @@
+import { worded } from "../lib/search-words.ts";
 import { type Answer, certain, unexplained } from "./answer.ts";
 import { at, depthOf, type Event, type Facts, factsOf, isOf } from "./event-fields.ts";
 import { alike, FEWEST } from "./odd-fields.ts";
@@ -140,7 +141,7 @@ export function compareEvents(inside: readonly Event[], others: readonly Event[]
 
 const SIGN = { is: "=", gte: ">=", lte: "<=" } as const;
 /** As a search asks for it, quotes included. */
-export const traitText = ({ field, value, op }: Trait) => (op === "missing" ? `${field}!=*` : `${field}${SIGN[op]}${/[\s"]/.test(value) ? `"${value.replaceAll('"', "")}"` : value}`);
+export const traitText = ({ field, value, op }: Trait) => (op === "missing" ? `${field}!=*` : `${field}${SIGN[op]}${worded(value)}`);
 const spoken = ({ field, value, op }: Trait) => (op === "missing" ? `no ${field}` : `${field} ${{ is: "", gte: "of at least ", lte: "of at most " }[op]}${value}`);
 /** Never "100%" for all but one, nor "0%" for one. */
 export const shareText = (share: number) => (share > 0.995 && share < 1 ? "over 99%" : share > 0 && share < 0.005 ? "under 1%" : `${Math.round(share * 100)}%`);

@@ -63,3 +63,10 @@ test("DESIGN.md names pieces, tokens and checks that are there", () => {
   const named = rules.flatMap(([, , , check]) => words(check!)).filter((said) => !said.startsWith("/"));
   expect(named.map((said) => said.replace(/\.(test|e2e)$/, "")).filter((said) => !checks.has(said))).toEqual([]);
 });
+
+test("a file of the browser takes only types from @server: a value of it is empty there, and no page opens", () => {
+  const files = readdirSync("web/src", { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !file.startsWith("fns/"));
+  const taken = files.flatMap((file) => [...readFileSync(join("web/src", file), "utf8").matchAll(/^(?:import|export)\b(?! type\b)[^;]*? from "(@server\/[^"]+)"/gm)].map(([, from]) => `web/src/${file}: ${from}. Take it by its path, ../../../server/…`));
+  expect(files.length).toBeGreaterThan(300);
+  expect(taken).toEqual([]);
+});

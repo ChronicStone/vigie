@@ -1,3 +1,4 @@
+import { TYPED } from "../../../server/lib/search-words.ts";
 import { TERM } from "../lib/query.ts";
 import { cutAt, levelInk, readName, statusInk } from "./names.ts";
 import { cut, readJson, readStatement, type Piece } from "./reading.ts";
@@ -43,9 +44,10 @@ export function readShape(shape: string): Piece[] {
   return parts.flatMap(({ isBlank, text }) => { const [here, after] = cutAt(rest, text.length); rest = after; return isBlank ? [{ text, ink: "log-varies" as const }] : here; }).filter(({ text }) => text);
 }
 
+const WORDS = new RegExp(`(${TYPED})`);
 /** The search as it is typed, its fields and their values in the colours of a log line, and `loud` words that mean something by themselves. Nothing is added or lost: the cursor sits on it. */
 export function readSearch(text: string, loud: readonly string[] = []): Piece[] {
-  return text.split(/((?:[^\s"]+|"(?:\\"|[^"])*"?)+)/).flatMap((piece): Piece[] => {
+  return text.split(WORDS).flatMap((piece): Piece[] => {
     const term = TERM.exec(piece);
     if (!term) return piece ? [loud.includes(piece) ? { text: piece, ink: "error" } : { text: piece }] : [];
     const [, field, sign, value] = term as unknown as [string, string, string, string];

@@ -1,4 +1,5 @@
 import { ownNames } from "../lib/own-names.ts";
+import { NAMED, plain, WORD } from "../lib/search-words.ts";
 /** Fields with their own column read far faster than the attribute map. */
 export const HOT: Record<string, string> = ownNames({
   level: "SeverityText", service: "ServiceName", "service.name": "ServiceName", version: "ServiceVersion", host: "InstanceId", kind: "Kind", operation: "Operation", outcome: "Outcome", status: "Status", method: "Method",
@@ -15,16 +16,16 @@ export const KINDS: readonly string[] = ["request", "task", "operation", "log"];
 /** What a level stands for: an error that stopped the process is an error. */
 export const levelsOf = (level: string | undefined) => (!level || level === "all" ? [] : level.split(",").flatMap((one) => (one === "error" ? ["error", "fatal"] : [one])));
 
-/** In quotes a value has spaces, and its own quotes after a backslash: `query:"select \"id\""`. */
-const plain = (value: string) => (/^".*"$/s.test(value) && value.length > 1 ? value.slice(1, -1).replaceAll('\\"', '"') : value.replaceAll('"', ""));
+const WORDS = new RegExp(WORD, "g");
+const FILTER = new RegExp(String.raw`^([\p{L}\p{N}_.\-@$]+|${NAMED})(>=|<=|!=|!~|=|:|>|<|\^|~)(.+)$`, "su");
 
 /** Reads the search bar: text, `status>=500`, `path^/v1`, `service.name!=worker`, `user.id:abc`, `apiKey.id:*` for any value and `apiKey.id!=*` for none. A name with anything else in it is in quotes: `"cart/lines":3`. */
 export function parseSearch(text: string) {
   const filters: Filter[] = [];
   const free: string[] = [];
   const OPS: Record<string, LogOp> = { ">=": "gte", "<=": "lte", ">": "gt", "<": "lt", "!=": "not", "=": "is", ":": "is", "^": "starts", "~": "contains", "!~": "not_contains" };
-  for (const token of text.match(/(?:[^\s"]+|"(?:\\"|[^"])*")+/g) ?? []) {
-    const match = token.match(/^([\p{L}\p{N}_.\-@$]+|"(?:\\"|[^"])+")(>=|<=|!=|!~|=|:|>|<|\^|~)(.+)$/su);
+  for (const token of text.match(WORDS) ?? []) {
+    const match = token.match(FILTER);
     // An address is not a field called https.
     if (!match || /^https?:\/\//.test(token)) {
       free.push(plain(token));
