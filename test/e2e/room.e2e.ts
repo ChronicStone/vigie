@@ -63,8 +63,13 @@ test("with Ask open a page has the room that is left, and all of it again after"
       wrong.push(...under.map((what) => `${width} ${what}`), ...outside.map((what) => `${width} outside: ${what}`), ...(sideways ? [`${width} the window slides`] : []));
       await panel.getByRole("button", { name: "Close" }).click();
       await panel.waitFor({ state: "detached" });
-      await page.waitForTimeout(400);
-      if ((await blocksOf(page)) !== was) wrong.push(`${width} it did not come back`);
+      // The room comes back with a movement, which takes longer on a slow machine.
+      let isBack = false;
+      for (let tries = 0; tries < 20 && !isBack; tries++) {
+        await page.waitForTimeout(200);
+        isBack = (await blocksOf(page)) === was;
+      }
+      if (!isBack) wrong.push(`${width} it did not come back`);
     }
     return wrong;
   })).toEqual([]);

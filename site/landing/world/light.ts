@@ -91,7 +91,7 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
     const near = quiet.filter((box) => box.y1 > y0 && box.y0 < y1), step = width < 640 ? 10 : GAP, small = step / GAP
     for (let b = Math.ceil(y0 / step) * step; b <= y1; b += step) for (let a = Math.ceil(x0 / step) * step; a <= x1; a += step) {
       const dx = a - x, dy = b - y, along = dx * cos + dy * sin
-      if (along < 40 * unit || along > far || Math.abs(dy * cos - dx * sin) > start + slope * along || near.some((box) => inside(box, a, b))) continue
+      if (along < 80 * unit || along > far || Math.abs(dy * cos - dx * sin) > start + slope * along || near.some((box) => inside(box, a, b))) continue
       // Near the words it dies down instead of being cut.
       const soft = near.reduce((least, { x0, x1, y0, y1 }) => (a > x0 && a < x1 ? Math.min(least, (b < y0 ? y0 - b : b - y1) / 64) : least), 0.8) + 0.2
       const key = b * 8192 + a, dot = dots.get(key) ?? { x: a, y: b, size: 0, want: 0 }

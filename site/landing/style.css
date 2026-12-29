@@ -72,7 +72,9 @@ nav { display: flex; align-items: center; gap: 28px; font-size: 15px; color: var
 h1 { font-size: clamp(44px, 5.6vw, 72px); line-height: 0.98; letter-spacing: -0.045em; white-space: nowrap; }
 .words p { margin-top: 24px; max-width: 500px; font-size: 19px; line-height: 29px; color: var(--text-2); text-wrap: pretty; } .words p b { font-weight: 400; color: var(--lit); }
 .words .acts { margin-top: 32px; }
-#hero .words { top: calc(50% + 24px); translate: 0 -50%; } #hero .other:nth-of-type(1) .found { left: 100%; top: 30%; } #hero .caption { top: 71%; } @media (max-width: 1000px) { #hero .other { display: none; } }
+/* The light goes over the rock, and never under it. */
+.tower { z-index: 0; }
+#hero .words { top: calc(50% + 24px); translate: 0 -50%; max-width: 640px; } #hero h1 { font-size: clamp(44px, 6.6vw, 96px); } #hero .words p { max-width: 610px; margin-top: 28px; font-size: 22px; line-height: 34px; } #hero .acts { margin-top: 36px; } #hero .other:nth-of-type(1) .found { left: 100%; top: 30%; } #hero .caption { left: 101%; top: 66%; } @media (max-width: 1000px) { #hero .other { display: none; } #hero .caption { left: auto; right: 101%; text-align: right; } }
 
 #day { color-scheme: light; background: #fff; } #day .words { max-width: 720px; top: clamp(88px, 12.5svh, 120px); }
 #day h2 { font-size: clamp(40px, 5.6vw, 80px); line-height: 0.98; letter-spacing: -0.055em; } #day .words p { margin-top: 28px; max-width: 540px; font-size: 20px; line-height: 31px; text-wrap: balance; }
@@ -193,7 +195,7 @@ button.ln[data-on] { background: color-mix(in srgb, var(--blue) 12%, transparent
 }
 @media (max-width: 640px) {
   .wrap { width: calc(100% - 40px); } .top .wrap { height: 64px; } nav { gap: 18px; } footer nav { flex-wrap: wrap; row-gap: 8px; } .git { display: none; } .lead, .words p { font-size: 17px; line-height: 27px; }
-  .scene { --world: 760px; height: 812px; } #hero .world { left: -345px; } #hero .me { --dx: 4; --dy: -70; } #hero .tower { --dx: -30; --dy: 22; } #hero { height: 884px; } #hero .words { top: 92px; translate: 0; } .words p { margin-top: 18px; } .words .acts { margin-top: 22px; } .scene .other { display: none; } #hero .caption { top: 83%; left: 10%; font-size: 14px; line-height: 21px; }
+  .scene { --world: 760px; height: 812px; } #hero { --world: 980px; } #hero .world { left: -560px; } #hero .me { --dx: 281; --dy: -64; } #hero .tower { --dx: 38; --dy: 0; } #hero .words p { margin-top: 18px; font-size: 17px; line-height: 27px; } #hero .acts { margin-top: 22px; } #hero { height: 884px; } #hero .words { top: 92px; translate: 0; } .words p { margin-top: 18px; } .words .acts { margin-top: 22px; } .scene .other { display: none; } #hero .caption { top: 90%; left: 0; right: auto; text-align: left; font-size: 14px; line-height: 21px; }
   #day { height: 1000px; } #day .world { left: -368px; } #day .words { inset-inline: 0; } .readers { margin-top: 28px; } .readers .so { display: block; } .so::before { content: none; } .readers > div { grid-template-columns: 1fr; } #day .words p { font-size: 17px; line-height: 27px; margin-top: 20px; } #end { height: 840px; } #end .world { left: -40px; } #end .words { width: auto; } #end .me { --dx: -440; --dy: 0; }
   .track.wide { display: none; } .track.narrow { display: block; } .screen { margin-right: -20px; border-right: 0; border-radius: 8px 0 0 8px; } .screen img { width: 780px; max-width: none; margin-left: -138px; }
   .steps { grid-template-columns: 1fr 1fr; } .steps button:nth-child(2) { border-right: 0; } .steps button:nth-child(n+3) { border-top: 1px solid var(--rule); } .wire { height: 40px; } .wire i { left: 50%; translate: 0 !important; } .bar { gap: 2px; } .ln { font-size: 13px; padding: 0 18px; }
@@ -205,3 +207,4 @@ button.ln[data-on] { background: color-mix(in srgb, var(--blue) 12%, transparent
 /* Fewer and gentler, not none: colours still pass, nothing travels. */
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { animation: none !important; transition-property: opacity, color, background-color !important; } }
 @media (hover: hover) and (pointer: fine) { .more:hover span { translate: 4px 0; } .cut button:hover i { scale: 1.12; } .fields > button:hover::before { opacity: 0.6; } }
+@media (max-width: 350px) { #hero .tower { --dx: -30; } }

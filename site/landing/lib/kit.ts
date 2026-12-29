@@ -13,15 +13,15 @@ export const more = (words: string, to: string) => `<a class="more" href="${to}"
 const NIGHT = { ...DARK, sea: '#060608', ink: '#060608', glint: '#19191c' }
 const tower = /* @__PURE__ */ lighthouseOf(NIGHT), ship = /* @__PURE__ */ vessel(NIGHT, '7781', { lit: true })
 /** Where a drawing stands in a world of 1440 by 900. */
-const piece = (name: string, [x, y]: [number, number], { box }: Drawing, inside: string, more = '') => `<div class="piece ${name}" style="--x:${x};--y:${y};--w:${box[2]};--h:${box[3]}"><svg viewBox="${box.join(' ')}" aria-hidden="true">${inside}</svg>${more}</div>`
+const piece = (name: string, [x, y]: [number, number], { box }: Drawing, inside: string, more = '', size = 1) => `<div class="piece ${name}" style="--x:${x};--y:${y};--w:${Math.round(box[2] * size)};--h:${Math.round(box[3] * size)}"><svg viewBox="${box.join(' ')}" aria-hidden="true">${inside}</svg>${more}</div>`
 const GLOW = '<radialGradient id="glow"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
 
-type Night = { tower: [number, number]; ship: [number, number]; quiet: (x: number, y: number) => boolean; caption?: string; others?: { number: string; at: [number, number]; says: string }[] }
+type Night = { /** How large the lighthouse and the ship are. */ size?: number; tower: [number, number]; ship: [number, number]; quiet: (x: number, y: number) => boolean; caption?: string; others?: { number: string; at: [number, number]; says: string }[] }
 /** The sea at night. The first one on the page holds the drawings, the others point at them. */
-export function night({ tower: rock, ship: at, quiet, caption = '', others = [] }: Night, first = false) {
+export function night({ size, tower: rock, ship: at, quiet, caption = '', others = [] }: Night, first = false) {
   const sea: Box = [-500, -200, 2440, 1100]
   return `<div class="world"><svg class="sea" viewBox="0 0 1440 900" aria-hidden="true">${waves(NIGHT, sea, 330, quiet)}</svg>
 ${others.map(({ number, at, says }) => { const small = vessel(NIGHT, number, { u: 2, lit: true }); return piece('other', at, small, small.svg, `<span class="found">${says}</span>`) }).join('')}
-${piece('tower', rock, tower, first ? `<defs>${GLOW}</defs><g id="tower">${tower.svg}</g><circle cx="280" cy="88" r="96" fill="url(#glow)"/>` : '<use href="#tower"/><circle cx="280" cy="88" r="96" fill="url(#glow)"/>', `<i class="lamp" style="left:50%;top:${((88 / tower.box[3]) * 100).toFixed(2)}%"></i>`)}
-${piece('me', at, ship, first ? `<g id="ship">${ship.svg}</g>` : '<use href="#ship"/>', caption)}</div><canvas aria-hidden="true"></canvas>`
+${piece('tower', rock, tower, first ? `<defs>${GLOW}</defs><g id="tower">${tower.svg}</g><circle cx="280" cy="88" r="96" fill="url(#glow)"/>` : '<use href="#tower"/><circle cx="280" cy="88" r="96" fill="url(#glow)"/>', `<i class="lamp" style="left:50%;top:${((88 / tower.box[3]) * 100).toFixed(2)}%"></i>`, size)}
+${piece('me', at, ship, first ? `<g id="ship">${ship.svg}</g>` : '<use href="#ship"/>', caption, size)}</div><canvas aria-hidden="true"></canvas>`
 }
