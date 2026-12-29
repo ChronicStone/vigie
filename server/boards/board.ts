@@ -25,6 +25,15 @@ export const NOTHING: Board = { sheet: [], tiles: {} };
 export const newId = () => crypto.randomUUID().slice(0, 8);
 /** Its charts, as one reads. */
 export const tilesOf = ({ sheet, tiles }: Board) => order(sheet).flatMap((id) => (tiles[id] ? [tiles[id]] : []));
+/** The chart that an address names. A link kept from before counts the widgets, `w0`: where none has that id, it is their place as one reads. */
+export function chartAt(board: Board, said: string | number): string | undefined {
+  const id = String(said);
+  if (Object.hasOwn(board.tiles, id)) return id;
+  const nth = /^w(\d+)$/.exec(id)?.[1];
+  // Its widgets were numbered: this one was removed, and its neighbour is not it.
+  if (nth === undefined || Object.keys(board.tiles).some((one) => /^w\d+$/.test(one))) return undefined;
+  return tilesOf(board)[Number(nth)]?.id;
+}
 export const isFigure = (tile: Tile | undefined) => tile?.as === "number";
 
 // ── From what was written before, and from code ──────────────────────────────────────────────────────────────────────

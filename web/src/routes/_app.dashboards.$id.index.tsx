@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback } from "react";
-import { z } from "@web/lib/search.ts";
-import { BoardToCome, type BoardSearch, Dashboard } from "../boards/board.tsx";
+import { BoardToCome, Dashboard } from "../boards/board.tsx";
+import { boardSearch, type BoardSearch } from "../boards/search.ts";
 import { useLayouts } from "@web/lib/definitions.ts";
 
-const search = z.object({ edit: z.literal(true).optional().catch(undefined), chart: z.string().optional().catch(undefined), version: z.number().int().min(1).optional().catch(undefined) });
-export const Route = createFileRoute("/_app/dashboards/$id/")({ staticData: { tools: ["period", "live"] }, validateSearch: search, component: DashboardRoute });
+export const Route = createFileRoute("/_app/dashboards/$id/")({ staticData: { tools: ["period", "live"] }, validateSearch: boardSearch, component: DashboardRoute });
 
 /** Its blocks are of all kinds: whoever opens a dashboard made here does not wait for them. */
 const CodeDashboard = lazy(() => import("../definitions/dashboard.tsx"));

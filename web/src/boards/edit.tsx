@@ -17,7 +17,7 @@ import { Reading } from "./sheet.tsx";
 const TEN = 600_000;
 
 /** The dashboard while it is changed: its draft, its builder or the order of a phone, and the way out. It comes when it is opened, not with the page. */
-export function Editing({ board: { id, title, board, phone, version, draft: hasDraft }, first, onLeave }: { board: Kept; /** Selected when it opens. */ first?: string; onLeave: () => void }) {
+export function Editing({ board: { id, title, board, phone, version, draft: hasDraft }, first, onLeave }: { board: Kept; /** Selected when it opens. */ first?: string | number; onLeave: () => void }) {
   const isNew = version === 0 && hasDraft;
   const scope = useScope();
   const narrow = useNarrow();

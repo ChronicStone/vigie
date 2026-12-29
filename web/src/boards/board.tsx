@@ -17,6 +17,7 @@ import { ShareButton } from "../sharing/share.tsx";
 import { BarLeave, BarMenu, BarTools, PageName } from "../shell/bar.tsx";
 import { refused } from "../shell/refused.ts";
 import { CopyToEdit, download } from "./elsewhere.tsx";
+import type { BoardSearch } from "./search.ts";
 import { FIRST, type Plan, planOf, Reading, ToCome } from "./sheet.tsx";
 
 // A dashboard is read a hundred times for each time it is changed: what changes it comes when it is opened.
@@ -26,7 +27,6 @@ const Versions = lazy(async () => ({ default: (await import("./versions.tsx")).V
 const Rename = lazy(async () => ({ default: (await import("./dialogs.tsx")).Rename }));
 const CopyTo = lazy(async () => ({ default: (await import("./dialogs.tsx")).CopyTo }));
 
-export type BoardSearch = { edit?: true; /** Selected when the builder opens. */ chart?: string; /** The one that is looked at. */ version?: number };
 type Move = (next: BoardSearch) => void;
 export type Kept = { id: string; title: string; board: string; phone: string[] | null; period: PeriodJson | null; mine: boolean; /** 0: only a draft so far. */ version: number; draft: boolean };
 
@@ -58,7 +58,7 @@ export function Dashboard({ id, search, onSearch }: { id: string; search: BoardS
   // The menu hardly moves: it is asked once, not at every tick of the clock.
   const markers = useFn(markersFn, { env: scope.env, from: scope.from, to: scope.to }, { refetchInterval: false });
   const events = useMemo<ChartEvent[]>(() => (markers.data ?? []).map(({ at, title: label }) => ({ at, label })).toSorted((a, b) => a.at - b.at), [markers.data]);
-  const change = () => onSearch({ edit: true });
+  const change = () => onSearch({ edit: true, chart: search.chart });
   const waiting = <><PageName>{page?.title ?? "Dashboard"}</PageName>{page && !search.edit && !search.version && <Tools id={id} page={page} onEdit={change} />}<ToCome plan={plan} /></>;
   if (asked.error && errorStatus(asked.error) === 404) return <><PageName>Dashboard</PageName><Empty behind={<InPeriod><ToCome plan={FIRST} /></InPeriod>} action={<ButtonLink render={<Go to="/dashboards" />}>All dashboards</ButtonLink>}>This dashboard is gone</Empty></>;
   return (
@@ -76,7 +76,7 @@ function Opened({ board, kept, plan, search: { edit, chart, version }, onSearch 
   const { id, title, mine } = board;
   const isNew = board.version === 0 && board.draft;
   const isEmpty = kept.sheet.length === 0;
-  const change = () => onSearch({ edit: true });
+  const change = () => onSearch({ edit: true, chart });
   const narrow = useNarrow();
   const isEditing = mine && (edit === true || isNew);
   // Leave and Save go with the editor: the keys go on in the page.
