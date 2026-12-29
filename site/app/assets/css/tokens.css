@@ -42,5 +42,7 @@
   --first-edge: none;
   --first-ink: light-dark(#fff, #060608);
   --sunken: inset 0 0 0 1px light-dark(#d4d8e0, #2a2c33);
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Starts fast, so what is asked for answers at once. The other one is for what moves from one place to another. */
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
 }

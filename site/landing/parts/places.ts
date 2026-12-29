@@ -61,7 +61,8 @@ export function startPlaces() {
     button.addEventListener('focus', () => button.matches(':focus-visible') && choose())
     button.addEventListener('pointerenter', (event) => event.pointerType === 'mouse' && choose())
   })
-  // Until somebody chooses, it goes through them by itself.
+  for (const name of ['pointerenter', 'focusin'] as const) one('.index', section).addEventListener(name, () => (touched = true), { once: true })
+  // Until somebody chooses or comes near, it goes through them by itself.
   new IntersectionObserver(([entry]) => {
     clearInterval(turn)
     if (entry!.isIntersecting && !still.matches && matchMedia('(min-width: 961px)').matches) turn = window.setInterval(() => (touched || document.hidden ? undefined : show((at + 1) % list.length)), 3200)

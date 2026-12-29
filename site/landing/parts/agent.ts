@@ -1,5 +1,5 @@
 /** The same question put to an agent: what it asks Vigie, what it finds, and what it may not do alone. */
-import { all, one, say, whenSeen } from '../lib/dom.ts'
+import { all, one, say } from '../lib/dom.ts'
 import { icon } from '../lib/draw.ts'
 import { read } from '../lib/read.ts'
 
@@ -31,5 +31,4 @@ export function startAgent() {
     said.hidden = true
     one('button', acts).focus({ preventScroll: true })
   })
-  whenSeen(ask, () => ask.classList.add('seen'), 0.5)
 }

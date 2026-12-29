@@ -1,97 +1,180 @@
 /** Every request of an hour as a square, and a line to draw through them. The shares are counted from the squares, wherever the line is. */
-import { one, still, whenSeen } from '../lib/dom.ts'
+import { all, one, say, still, whenSeen } from '../lib/dom.ts'
 import { noise } from '../lib/draw.ts'
-import { methodInk } from '../../../web/src/kit/names.ts'
+import { more } from '../lib/kit.ts'
+import { amount, read } from '../lib/read.ts'
 
-const SLOW = 43, OTHERS = 829, LIMIT = 304, LEAST = 40, MOST = 1400
-/** `at` and `ms` of each request, and whether it was a POST: 42 of the slow ones, 108 of the others. */
-const requests = () => [
-  ...Array.from({ length: SLOW }, (_, i) => ({ at: noise(i, 1), ms: LIMIT + 8 + 1700 * noise(i, 2) ** 1.7, post: i !== 7, slow: true })),
-  ...Array.from({ length: OTHERS }, (_, i) => ({ at: noise(i, 4), ms: i < 108 ? 70 + 226 * noise(i, 5) ** 0.8 : 9 + 285 * noise(i, 6) ** 2.2, post: i < 108, slow: false })),
-]
-const bar = (part: number, name: string) => `<div class="share ${name}"><span aria-hidden="true">${Array.from({ length: 40 }, (_, i) => `<i${i < Math.round(part * 40) ? ' class="on"' : ''}></i>`).join('')}</span><b>${Math.round(part * 100)}%</b></div>`
+const SLOW = 43, OTHERS = 829, LIMIT = 150, LEAST = 12, MOST = 1400
+/** The hour shown, and how long its fastest and its slowest request took. The scale is a logarithm. */
+const FLOOR = 6, TOP = 3000, HOURS = ['13:45', '14:00', '14:15', '14:30'], TICKS = [[10, '10 ms'], [100, '100 ms'], [1000, '1 s']] as const
+const upTo = (ms: number) => Math.log(ms / FLOOR) / Math.log(TOP / FLOOR)
+
+const FIELDS = [
+  { key: 'big', html: '<span data-ink="log-field">cart.items</span> <span data-ink="log-quiet">&gt;=</span> <span data-ink="log-number">40</span>', slow: 40, others: 33 },
+  { key: 'cart', html: '<span data-ink="log-field">route.name</span> cart', slow: 35, others: 100 },
+  { key: 'hotel', html: '<span data-ink="log-field">customer.kind</span> hotel', slow: 25, others: 174 },
+] as const
+type Key = (typeof FIELDS)[number]['key']
+const CART = 'GET /v1/cart', ROUTES = ['GET /v1/products', 'GET /v1/products/:id', 'POST /v1/orders', 'GET /v1/search', 'POST /v1/sessions']
+
+type Request = { at: number; ms: number; route: number; items: number } & Record<Key, boolean>
+/** `many` of `of`, spread by chance, always the same ones. */
+const some = (many: number, of: number, seed: number) => new Set(Array.from({ length: of }, (_, i) => i).sort((a, b) => noise(a, seed) - noise(b, seed)).slice(0, many))
+/** The first one is the click that the next section opens. */
+export function requests(): Request[] {
+  const group = (many: number, seed: number, side: 'slow' | 'others', msOf: (i: number, big: boolean) => number) => {
+    const [big, cart, hotel] = FIELDS.map((field, k) => some(field[side], many, seed + 20 + k)) as [Set<number>, Set<number>, Set<number>]
+    return Array.from({ length: many }, (_, i): Request => ({ at: noise(i, seed), ms: msOf(i, big.has(i)), big: big.has(i), cart: cart.has(i), hotel: hotel.has(i), route: cart.has(i) ? 0 : 1 + Math.floor(noise(i, seed + 9) * ROUTES.length), items: big.has(i) ? 40 + Math.floor(noise(i, seed + 7) * 60) : Math.floor(noise(i, seed + 7) * 24) }))
+  }
+  const list = [...group(SLOW, 1, 'slow', (i) => LIMIT + 6 + 2100 * noise(i, 2) ** 2.4), ...group(OTHERS, 4, 'others', (i, big) => (big ? 60 + 86 * noise(i, 5) : 8 + 138 * noise(i, 6) ** 2.1))]
+  const click = list.findIndex((it) => it.big && it.cart && it.hotel)
+  Object.assign(list[click]!, { at: 0.45, ms: 189, items: 52 })
+  return [list[click]!, ...list.filter((_, i) => i !== click)]
+}
+
+const percent = (part: number) => `${Math.round(part * 100)}%`
+const CELLS = 24
+const row = ({ key, html, slow, others }: (typeof FIELDS)[number], i: number) => `<button type="button" data-share="${key}" aria-pressed="${!i}"><code>${html}</code><span class="gauge" aria-hidden="true" style="--others:${percent(others / OTHERS)}">${Array.from({ length: CELLS }, (_, k) => `<i${k < Math.round((slow / SLOW) * CELLS) ? ' class="on"' : ''}></i>`).join('')}</span><b>${percent(slow / SLOW)}</b><em>${percent(others / OTHERS)}</em></button>`
 
 export const slow = () => `<section id="slow"><div class="wrap"><div class="text"><h2>What do the slow ones share?</h2>
-<p class="lead">Draw a line through your requests. Vigie sets the ones above it against all the others and names the field that tells them apart.</p>
-<div class="answer" aria-live="polite"><p><code><span data-ink="log-field">method</span> <b data-ink="${methodInk('POST')}">POST</b></code></p>${bar(0.98, 'these')}${bar(0.13, 'rest')}<p class="counts"><span class="many">43 slow requests</span><span class="few">829 others</span></p></div></div></div>
-<div class="field"><canvas aria-hidden="true"></canvas><div class="cut"><button type="button" role="slider" aria-label="Slow from" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></section>`
+<p class="lead">Each square is a request. Draw a line: Vigie compares the ones above it with all the others, field by field. What sets them apart comes first.</p>
+<div class="fields" role="group" aria-label="What the slow requests share"><p><span>Field</span><span></span><b><i></i><span class="many">${SLOW}</span> slow</b><em><i></i><span class="few">${OTHERS}</span> others</em></p>${FIELDS.map(row).join('')}<p class="same">The other fields are the same on both sides.</p></div>${more('Compare requests', '/docs/guides/logs#compare-events')}</div></div>
+<div class="field"><div class="plot"><canvas aria-hidden="true"></canvas>${TICKS.map(([ms, says]) => `<span class="tick" style="bottom:${(upTo(ms) * 100).toFixed(2)}%">${says}</span>`).join('')}${HOURS.map((hour, i) => `<span class="hour" style="left:${i * 25}%">${hour}</span>`).join('')}
+<p class="request" aria-hidden="true"><span class="name">${read(CART)}</span><span class="ms">${amount('189 ms')}</span><span class="items">52 items</span></p><div class="routes" hidden>${[CART, ...ROUTES].map((route) => `<span>${read(route)}</span>`).join('')}</div>
+<div class="cut"><button type="button" role="slider" aria-label="Slow from" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></div></section>`
 
 export function startSlow() {
-  const section = one('#slow'), field = one('.field', section), canvas = one<HTMLCanvasElement>('canvas', field), pen = canvas.getContext('2d')!, cut = one('.cut', field), handle = one<HTMLButtonElement>('button', cut), label = one('b', handle)
-  const list = requests(), shares = [one('.these', section), one('.rest', section)] as const
-  let width = 0, height = 0, limit = LIMIT, start = 0, shown = 0, frame = 0
-  // Slow ones have the room they need, the many fast ones share the foot.
-  const middle = 0.62, yOf = (ms: number) => height * (ms > LIMIT ? middle - 0.5 * (Math.log(ms / LIMIT) / Math.log(2050 / LIMIT)) : middle + 0.37 * (Math.log(LIMIT / ms) / Math.log(LIMIT / 9)))
-  const msOf = (y: number) => { const part = y / height; return part < middle ? LIMIT * (2050 / LIMIT) ** ((middle - part) / 0.5) : LIMIT * (LIMIT / 9) ** -((part - middle) / 0.37) }
+  const section = one('#slow'), plot = one('.plot', section), canvas = one<HTMLCanvasElement>('canvas', plot), pen = canvas.getContext('2d')!, cut = one('.cut', plot), handle = one<HTMLButtonElement>('button', cut), label = one('b', handle), note = one('.request', plot)
+  const list = requests(), rows = all<HTMLButtonElement>('[data-share]', section), routes = all('.routes span[data-name]', plot).map((it) => it.outerHTML)
+  let width = 0, height = 0, limit = LIMIT, shown = 0, frame = 0, field: Key = 'big', pointed = list[0]!
+  let spots = new Map<Request, { x: number; y: number }>(), grid = 14
+  const yOf = (ms: number) => height * (1 - upTo(ms)), msOf = (y: number) => FLOOR * (TOP / FLOOR) ** (1 - y / height)
 
   // Read from the page once: a canvas does not know light-dark().
-  const blue = getComputedStyle(one('.these .on', section)).backgroundColor, faint = getComputedStyle(canvas).color, lit = getComputedStyle(handle).color
+  const [blue, faint, lit] = [getComputedStyle(one('.gauge .on', section)).backgroundColor, getComputedStyle(canvas).color, getComputedStyle(handle).color]
 
   function draw() {
     frame = 0
-    const density = Math.min(devicePixelRatio || 1, 2), size = width < 700 ? 5 : 6
+    const density = Math.min(devicePixelRatio || 1, 2), size = grid - 4
     if (canvas.width !== width * density || canvas.height !== height * density) Object.assign(canvas, { width: width * density, height: height * density })
     pen.setTransform(density, 0, 0, density, 0, 0)
     pen.clearRect(0, 0, width, height)
-    list.forEach((it, i) => {
-      if (i / list.length > shown) return
-      const y = yOf(it.ms), over = it.ms >= limit, from = y < height * 0.6 ? start : 0
-      const x = Math.round((from + it.at * (width - from - 12)) / 8) * 8
-      pen.fillStyle = over ? (it.post ? blue : lit) : faint
-      pen.fillRect(x, Math.round(y / 8) * 8, size, size)
-    })
+    for (const [it, { x, y }] of spots) {
+      if (x > shown * width) continue
+      const over = it.ms >= limit, has = it[field]
+      // Those that have the field are blue on both sides of the line: many above, few below.
+      pen.globalAlpha = over || !has ? 1 : 0.5
+      pen.fillStyle = has ? blue : over ? lit : faint
+      pen.fillRect(x, y, size, size)
+    }
+    pen.globalAlpha = 1
+    const at = spots.get(pointed)!
+    pen.strokeStyle = lit
+    pen.lineWidth = 2
+    if (at.x < shown * width) pen.strokeRect(at.x - 3, at.y - 3, size + 6, size + 6)
   }
   const redraw = () => { frame ||= requestAnimationFrame(draw) }
+  function count() {
+    const over = list.filter((it) => it.ms >= limit), rest = list.filter((it) => it.ms < limit)
+    for (const it of rows) {
+      const key = it.dataset.share as Key, [mine, theirs] = [over, rest].map((group) => group.filter((each) => each[key]).length / (group.length || 1)) as [number, number]
+      one('b', it).textContent = percent(mine)
+      one('em', it).textContent = percent(theirs)
+      one('.gauge', it).style.setProperty('--others', percent(theirs))
+      all('i', it).forEach((square, k) => square.classList.toggle('on', k < Math.round(mine * CELLS)))
+    }
+    one('.many', section).textContent = String(over.length)
+    one('.few', section).textContent = String(rest.length)
+  }
   function set(ms: number) {
     limit = Math.round(Math.min(MOST, Math.max(LEAST, ms)))
-    const over = list.filter((it) => it.ms >= limit), rest = list.filter((it) => it.ms < limit)
-    ;[over, rest].forEach((group, i) => {
-      const part = group.filter(({ post }) => post).length / (group.length || 1)
-      one('b', shares[i]!).textContent = `${Math.round(part * 100)}%`
-      shares[i]!.querySelectorAll('i').forEach((square, k) => square.classList.toggle('on', k < Math.round(part * 40)))
-    })
-    one('.many', section).textContent = `${over.length} slow requests`
-    one('.few', section).textContent = `${rest.length} others`
+    count()
     label.firstChild!.textContent = String(limit)
     handle.ariaValueNow = String(limit)
     handle.ariaValueText = `${limit} ms`
-    const y = yOf(limit)
-    cut.style.translate = `0 ${y}px`
-    cut.style.left = `${y < height * 0.6 ? Math.max(0, start - 24) : 0}px`
+    cut.style.translate = `0 ${yOf(limit)}px`
+    redraw()
+  }
+  function point(it: Request) {
+    pointed = it
+    one('.name', note).innerHTML = routes[it.route]!
+    one('.ms', note).innerHTML = amount(it.ms < 1000 ? `${Math.round(it.ms)} ms` : `${(it.ms / 1000).toFixed(1)} s`)
+    one('.items', note).textContent = `${it.items} items`
+    // Over its square, and never past the sides.
+    const { x, y } = spots.get(it)!, wide = note.offsetWidth
+    note.style.translate = `${Math.round(Math.max(0, Math.min(width - wide - 12, x + grid / 2 - wide / 2)))}px ${y - 50}px`
     redraw()
   }
   const layout = () => {
-    width = field.offsetWidth
-    height = field.offsetHeight
-    const words = one('.text', section).getBoundingClientRect(), at = field.getBoundingClientRect()
-    start = words.bottom > at.top + 40 ? words.right - at.left + 48 : 0
+    width = plot.offsetWidth
+    height = plot.offsetHeight
+    grid = width < 560 ? 9 : 14
+    // One square for one request: a place that is taken sends the next one beside it.
+    const taken = new Set<string>(), columns = Math.floor(width / grid)
+    spots = new Map(list.map((it) => {
+      let column = Math.floor(it.at * columns)
+      const line = Math.floor(yOf(it.ms) / grid)
+      for (let k = 0; k < columns && taken.has(`${column} ${line}`); k++) column = (column + 1) % columns
+      taken.add(`${column} ${line}`)
+      return [it, { x: column * grid + 2, y: line * grid + 2 }]
+    }))
     set(limit)
+    point(pointed)
   }
-  let held = false
-  const move = (event: PointerEvent) => held && set(msOf(event.clientY - field.getBoundingClientRect().top))
+  /** Once the reader has the line, nothing else moves it. What it says is told once it rests. */
+  let held = false, taken = false, rest = 0
+  const tell = () => {
+    clearTimeout(rest)
+    rest = window.setTimeout(() => say(`${section.querySelector('.many')!.textContent} requests over ${limit} ms. ${rows.map((it) => `${one('code', it).textContent}: ${one('b', it).textContent} of them, ${one('em', it).textContent} of the others`).join('. ')}`), 600)
+  }
   handle.addEventListener('pointerdown', (event) => {
-    held = true
+    held = taken = true
     handle.setPointerCapture(event.pointerId)
   })
-  handle.addEventListener('pointermove', move)
-  for (const name of ['pointerup', 'pointercancel'] as const) handle.addEventListener(name, () => (held = false))
-  handle.addEventListener('keydown', (event) => {
-    const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key]
-    if (!way) return
-    event.preventDefault()
-    set(limit * (event.shiftKey ? 1.25 : 1.05) ** way)
+  handle.addEventListener('pointermove', (event) => held && set(msOf(event.clientY - plot.getBoundingClientRect().top)))
+  for (const name of ['pointerup', 'pointercancel'] as const) handle.addEventListener(name, () => {
+    held = false
+    tell()
   })
-  new ResizeObserver(layout).observe(field)
-  if (still.matches) shown = 1
-  whenSeen(field, () => {
-    const from = performance.now()
-    const step = (now: number) => {
-      const part = still.matches ? 1 : Math.min(1, (now - from) / 1500), eased = 1 - (1 - part) ** 3
-      shown = Math.min(1, part * 1.6)
-      if (!held) set(MOST * (LIMIT / MOST) ** eased)
-      if (part < 1) requestAnimationFrame(step)
+  handle.addEventListener('keydown', (event) => {
+    const end = { Home: LEAST, End: MOST }[event.key], way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key]
+    if (!end && !way) return
+    event.preventDefault()
+    taken = true
+    set(end ?? limit * (event.shiftKey ? 1.25 : 1.05) ** way!)
+    tell()
+  })
+  plot.addEventListener('pointermove', (event) => {
+    if (held) return
+    const box = plot.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top
+    let near: Request | undefined, least = 22
+    for (const [it, spot] of spots) {
+      const far = Math.hypot(spot.x + grid / 2 - x, spot.y + grid / 2 - y)
+      if (far < least) [near, least] = [it, far]
     }
-    requestAnimationFrame(step)
-  }, 0.35)
+    if (near && near !== pointed) point(near)
+  })
+  plot.addEventListener('pointerleave', () => pointed !== list[0] && point(list[0]!))
+  for (const it of rows) it.addEventListener('click', () => {
+    field = it.dataset.share as Key
+    for (const each of rows) each.ariaPressed = String(each === it)
+    redraw()
+  })
+  new ResizeObserver(layout).observe(plot)
+  if (still.matches) shown = 1
+  else {
+    plot.classList.add('waits')
+    whenSeen(plot, () => {
+      const from = performance.now()
+      const step = (now: number) => {
+        const part = Math.min(1, Math.max(0, now - from) / 700), eased = 1 - (1 - part) ** 4
+        shown = Math.min(1, part * 1.8)
+        if (!taken) set(MOST * (LIMIT / MOST) ** eased)
+        if (part < 1) requestAnimationFrame(step)
+        else plot.classList.remove('waits')
+      }
+      requestAnimationFrame(step)
+    }, 0.35)
+  }
   layout()
 }

@@ -37,16 +37,8 @@ export const icon = (name: Icon, size = 14.4) => `<svg class="px" width="${size}
 /** The lighthouse, on ten squares. The lamp is the bright part. */
 export const mark = (size = 22) => `<svg class="px mark" width="${size}" height="${size}" viewBox="0 0 12 12" aria-hidden="true"><path class="tower" d="M5 0h2v1h-2zM4 1h4v1h-4zM2 4h8v1h-8zM4 5h4v3h-4zM3 8h6v3h-6zM1 11h10v1h-10z"/><path class="lamp" d="M4 2h4v2h-4z"/></svg>`
 
-/** A stepped curve that touches both sides of its box. `max` keeps the scale while the values change. */
-export function step(values: readonly number[], height: number, max = Math.max(...values) * 1.12 || 1) {
-  const wide = 600, y = (value: number) => (height - 1 - Math.min(1, value / max) * (height - 3)).toFixed(1)
-  const line = `M0 ${y(values[0]!)}${values.map((value, i) => `V${y(value)}H${(((i + 1) * wide) / values.length).toFixed(1)}`).join('')}`
-  return `<svg class="step" viewBox="0 0 ${wide} ${height}" height="${height}" preserveAspectRatio="none" aria-hidden="true"><path class="under" d="${line}V${height}H0Z"/><path class="line" d="${line}"/></svg>`
-}
-
 /** The same number for the same place, so that the page and the browser draw the same picture. */
 export const noise = (n: number, k = 0) => {
   const x = Math.sin(n * 127.1 + k * 311.7) * 43758.5453
   return x - Math.floor(x)
 }
-export const wave = (k: number, n = 40, low = 0.35, more = 0.5) => Array.from({ length: n }, (_, i) => low + more * (0.5 + 0.3 * Math.sin(i * 0.33 + k * 2) + 0.2 * Math.sin(i * 1.3 + k)) * (0.8 + 0.4 * noise(i, k)))

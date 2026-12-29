@@ -8,9 +8,9 @@ const CODE = `export const fulfilment = vigie.flow("order-fulfilment", {
   label: "Order", follow: order, within: "4h",
   steps: {
     paid: { on: payments, within: "30m" },
-    receipt: { on: job("receipts.render"), within: "10m", … },
-    email: { on: receipts, within: "1h", … },
-    label: { on: job("parcelo.ship"), within: "15m", … },
+    receipt: { on: job("receipts.render"), within: "10m", optional: true },
+    email: { on: receipts, within: "1h", optional: true },
+    label: { on: job("parcelo.ship"), within: "15m", optional: true },
   },
 });`
 /** `allowed` and `took` in minutes, on a bar of the 42 that have passed. */
@@ -46,7 +46,10 @@ export function startTell() {
   let run = 0
   const show = (step: number, passed: number = PASSED) => {
     box.dataset.at = String(step)
-    for (const it of all('[data-step]', box)) it.toggleAttribute('data-on', it.dataset.step === String(step))
+    for (const it of all('[data-step]', box)) {
+      it.toggleAttribute('data-on', it.dataset.step === String(step))
+      it.ariaPressed = String(it.dataset.step === String(step))
+    }
     bar.forEach((square, i) => (square.className = squareOf(step, i, passed)))
     const it = STEPS[step]!, late = passed - it.allowed
     allowed!.textContent = it.says
@@ -58,7 +61,7 @@ export function startTell() {
     const mine = ++run
     if (!still.matches) for (let minute = 0; minute < PASSED; minute++) {
       show(LAST, minute)
-      await pause(minute < 15 ? 45 : 30)
+      await pause(minute < 15 ? 24 : 14)
       if (mine !== run) return
     }
     show(LAST)
@@ -76,7 +79,7 @@ export function startTell() {
     const mine = ++run
     for (const step of [0, 1, 2]) {
       show(step)
-      await pause(650)
+      await pause(320)
       if (mine !== run) return
     }
     void count()

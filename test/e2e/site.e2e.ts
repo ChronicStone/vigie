@@ -38,7 +38,7 @@ async function open(theme: (typeof THEMES)[number]): Promise<Page> {
 }
 
 /** What changes the words on the first page. The light and the line through the requests change no word of code. */
-const PRESSES = ["#tell [data-step]", "#trace [data-pick]", "#agents [data-answer]", "#sees nav button, #sees .names button", "#asked summary"];
+const PRESSES = ["#tell [data-step]", "#slow [data-share]", "#trace [data-pick]", "#agents [data-answer]", "#sees nav button, #sees .names button", "#asked summary"];
 
 /** It is always night there, with two days in it: the theme of the reader changes nothing. */
 test("the first page, as it opens and after each press", async () => {

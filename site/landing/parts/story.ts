@@ -4,7 +4,7 @@ import { noise } from '../lib/draw.ts'
 const STEPS = [
   ['14:02:08', 'The payment goes through', '€412.60 for the Hôtel des Trois Écluses. The receipt is made and sent two seconds later.'],
   ['14:02:10', '<span data-name>worker-2</span> takes the label', 'Then it stops reporting. No exception, no failed run. Only a job that started and never ended.'],
-  ['15 minutes later', 'Vigie says what is missing', 'You said a label takes 15 minutes at most. When the time is up, Vigie shows the order, the worker that went silent, and the 13 jobs waiting behind it.'],
+  ['15 minutes later', 'Vigie says what is missing', 'You said a label takes 15 minutes at most. When the time is up, Vigie shows the order, the worker that went silent, and the jobs that wait behind it.'],
 ] as const
 
 /** `all` columns of 16: events, then the 13 jobs that wait, then the hours in which nothing came. */

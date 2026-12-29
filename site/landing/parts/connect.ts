@@ -15,7 +15,7 @@ const copy = (text: string, what: string) => `<button class="b icon" type="butto
 const logo = (paths: readonly { d: string }[]) => `<svg viewBox="0 0 ${paths.length > 1 ? '512 512' : '24 24'}" aria-hidden="true">${paths.map(({ d }) => `<path d="${d}"/>`).join('')}</svg>`
 
 export const connect = async () => `<section id="connect"><div class="wrap"><h2>One command, or the exporter you already have.</h2>
-<div class="ways"><div><h3>JavaScript and TypeScript</h3><p>The command finds the apps of your project, sets each one up, and waits for a first request to say it worked.</p>
+<div class="ways"><div><h3>JavaScript and TypeScript</h3><p>The command finds the apps of your project, sets up what it knows, prints what is left to do, and waits for a first request to say it worked.</p>
 <div class="blk term"><pre class="type"><i>$</i> <code>${await block(INIT, 'bash')}</code></pre>
 <pre class="out">${APPS.map(([name, made, at]) => `<span>  ${name.padEnd(13)}<i>${made.padEnd(10)}</i><em>${at}</em></span>`).join('')}</pre>
 <pre class="out"><span><b>✓</b> Vigie takes what this key sends</span><span><b>✓</b> Vigie heard shop-api: ${await block('GET /v1/cart', 'http')}</span></pre>${copy(INIT, 'the command')}</div></div>
@@ -33,18 +33,18 @@ export function startConnect() {
   })
   const term = one('#connect .term'), typed = one('.type code', term), lines = all('.out span', term)
   if (still.matches) return
+  term.classList.add('runs')
   whenSeen(term, async () => {
     const whole = typed.innerHTML, words = typed.textContent!
-    term.classList.add('runs')
     for (let i = 1; i <= words.length; i++) {
       typed.textContent = words.slice(0, i)
-      await pause(34)
+      await pause(18)
     }
     typed.innerHTML = whole
-    await pause(420)
+    await pause(200)
     for (const line of lines) {
       line.classList.add('here')
-      await pause(line.textContent!.startsWith('✓') ? 700 : 150)
+      await pause(line.textContent!.startsWith('✓') ? 260 : 70)
     }
     term.classList.add('ended')
   }, 0.6)

@@ -78,7 +78,7 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
     }
     if (!arrives) return
     since += seen && !still.matches ? seconds : 0
-    const left = still.matches ? 0 : (1 - Math.min(1, since / 7)) ** 3, me = kept[0]!
+    const left = still.matches ? 0 : (1 - Math.min(1, since / 2.6)) ** 3, me = kept[0]!
     me.shift = { x: arrives.x * left * unit, y: arrives.y * left * unit }
     me.element.style.translate = `${me.shift.x.toFixed(1)}px ${me.shift.y.toFixed(1)}px`
   }
@@ -102,7 +102,7 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
     pen.clearRect(0, 0, width, height)
     pen.fillStyle = ink
     pen.beginPath()
-    const grow = still.matches ? 1 : 1 - Math.exp(-22 * seconds), shrink = still.matches ? 1 : 1 - Math.exp(-9 * seconds)
+    const grow = still.matches ? 1 : 1 - Math.exp(-34 * seconds), shrink = still.matches ? 1 : 1 - Math.exp(-18 * seconds)
     for (const [key, dot] of dots) {
       dot.size += (dot.want - dot.size) * (dot.want > dot.size ? grow : shrink)
       if (!dot.want && dot.size < 0.6) {
@@ -119,7 +119,7 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
   function frame(now: number) {
     running = near && !document.hidden
     if (!running) return
-    requestAnimationFrame(frame)
+    if (!still.matches) requestAnimationFrame(frame)
     const seconds = Math.min(0.05, (now - before) / 1000 || 0.016)
     before = now
     sail(seconds)
@@ -127,12 +127,12 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
     if (!light.set || still.matches) Object.assign(light, want, { spin: 0, on: still.matches ? 1 : 0, set: true })
     else {
       // A heavy lamp: it lags, passes a hair beyond, settles.
-      const pull = now - moved < 3200 ? 7 : 2.4, ease = 1 - Math.exp(-pull * seconds)
+      const pull = now - moved < 3200 ? 14 : 5, ease = 1 - Math.exp(-pull * seconds)
       light.spin += (pull * pull * turned(want.angle - light.angle) - 1.56 * pull * light.spin) * seconds
       light.angle = turned(light.angle + light.spin * seconds)
       light.length += (want.length - light.length) * ease
       light.half += (want.half - light.half) * ease
-      light.on = Math.min(1, light.on + seconds * 0.9)
+      light.on = Math.min(1, light.on + seconds * 2.4)
     }
     const cos = Math.cos(light.angle), sin = Math.sin(light.angle), slope = light.half / light.length
     for (const goal of kept) {
@@ -141,6 +141,8 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
       if (lit !== goal.lit) goal.element.classList.toggle('lit', (goal.lit = lit))
     }
     draw(seconds)
+    // Nothing moves by itself for who asked for less motion: one picture, and one more each time the pointer does.
+    if (still.matches) running = false
   }
   const wake = () => {
     if (running || !near) return
@@ -157,6 +159,7 @@ export function startLight(scene: HTMLElement, { lamp, goals, reach = 1.04, arri
     const at = scene.getBoundingClientRect()
     pointer = { x: event.clientX - at.left, y: event.clientY - at.top }
     moved = performance.now()
+    wake()
   }
   scene.addEventListener('pointermove', follow, { passive: true })
   scene.addEventListener('pointerdown', follow, { passive: true })
