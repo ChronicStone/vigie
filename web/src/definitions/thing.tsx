@@ -5,6 +5,7 @@ import type { RoadFile } from "@server/api/thing-file.ts";
 import type { ShownFact } from "@server/definitions/shown.ts";
 import { thingFileFn } from "@web/fns/processes.ts";
 import { type Extra, keyOf, useScoped } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
@@ -188,18 +189,18 @@ const subjectOf = ({ issue, task, trace, id }: Event): Subject => (issue ? { is:
 
 const event = columnsOf<Event>();
 /** To the second today, since that is what tells one line from the next. */
-const momentOf = ({ t }: Event) => (say.day(t) === say.day(Date.now()) ? say.clock(t, "second") : say.at(t, "full"));
+const momentOf = ({ t }: Event, today: string) => (say.day(t) === today ? say.clock(t, "second") : say.at(t, "full"));
 function What({ of }: { of: Event }) {
   const [, method, path] = /^([A-Z]+) (\/.*)$/.exec(of.route) ?? [];
   if (path) return <Ident lead={method}>{path}</Ident>;
   return of.route || of.job ? <Ident>{of.route || of.job}</Ident> : <Read>{nameOf(of)}</Read>;
 }
 /** On a phone when it was and why it failed are one line under its name. */
-const columnsFor = (says: boolean, narrow: boolean, today: boolean): Columns<Event> => [
-  ...(narrow ? [] : [event.accessor("t", { header: "At", cell: (cell) => <span className={css.quiet}>{momentOf(cell.row.original)}</span>, meta: { width: today ? "104px" : "132px", waits: "word" } })]),
+const columnsFor = (says: boolean, narrow: boolean, today: string, isToday: boolean): Columns<Event> => [
+  ...(narrow ? [] : [event.accessor("t", { header: "At", cell: (cell) => <span className={css.quiet}>{momentOf(cell.row.original, today)}</span>, meta: { width: isToday ? "104px" : "132px", waits: "word" } })]),
   event.accessor(nameOf, { id: "what", header: "What", cell: (cell) => <What of={cell.row.original} />, meta: { width: "minmax(200px, 1.1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
   // Only when one of them says why it did not work.
-  ...(says || narrow ? [event.accessor("why", { header: "Said", cell: ({ row: { original } }) => <span className={css.quiet}>{narrow ? [momentOf(original), original.why].filter(Boolean).join(", ") : original.why}</span>, meta: { width: "minmax(132px, 1fr)", phone: "under", waits: "name" } })] : []),
+  ...(says || narrow ? [event.accessor("why", { header: "Said", cell: ({ row: { original } }) => <span className={css.quiet}>{narrow ? [momentOf(original, today), original.why].filter(Boolean).join(", ") : original.why}</span>, meta: { width: "minmax(132px, 1fr)", phone: "under", waits: "name" } })] : []),
   event.accessor("outcome", { header: "Ended", cell: (cell) => <End event={cell.row.original} />, meta: { width: "104px", phone: "92px", waits: "word" } }),
   event.accessor("ms", { header: "Took", cell: (cell) => (cell.getValue() && !cell.row.original.open ? say.length(cell.getValue()) : ""), meta: { width: "88px", align: "end", phone: false } }),
 ];
@@ -213,8 +214,9 @@ const ENDED: Record<string, string> = { succeeded: "Worked", failed: "Failed", s
 function Story({ events, problem, says }: { events?: Event[]; problem?: string; says: boolean }) {
   const open = useOpen();
   const narrow = useNarrow();
-  const today = !events?.length || events.every(({ t }) => say.day(t) === say.day(Date.now()));
-  const columns = useMemo(() => columnsFor(says, narrow, today), [says, narrow, today]);
+  const today = say.day(useNow());
+  const isToday = !events?.length || events.every(({ t }) => say.day(t) === today);
+  const columns = useMemo(() => columnsFor(says, narrow, today, isToday), [says, narrow, today, isToday]);
   return (
     <Block kind="clock" title="Story" meta={problem ?? (events?.length ? say.count(events.length) : undefined)}>
       <Table label="Story" fit columns={columns} rows={events} rowId={(row) => row.id} onOpen={(id) => { const row = events?.find((each) => each.id === id); if (row) open(subjectOf(row)); }} empty="Nothing was sent about it in the last 30 days" />
