@@ -32,7 +32,7 @@ export const tell = async () => {
   const lines = await linesOf(CODE)
   const line = (html: string, i: number) => (i >= 3 && i <= 6 ? `<button type="button" class="ln" data-step="${i - 3}">${html}</button>` : `<span class="ln">${html}</span>`)
   return `<section id="tell"><div class="wrap side">
-<div class="text"><h2>Set a deadline for each step</h2><p class="lead">A flow lists the steps you expect for one order. Define them in TypeScript and send the order ID with each job.</p><p class="lead">Only some orders need a label. Once the shop queues the job, it has 15 minutes to finish. Here it’s 27 minutes late.</p>${more('Define an order flow', '/docs/guides/flows')}</div>
+<div class="text"><h2>Set a deadline for each step</h2><p class="lead">A flow defines the steps you expect for each order and how long each step can take. Write it in TypeScript and send the order ID with each job.</p><p class="lead">Only some orders need a label. Once the shop queues the job, it has 15 minutes to finish. Here it’s 27 minutes late.</p>${more('Define an order flow', '/docs/guides/flows')}</div>
 <div class="both" data-at="${LAST}"><div class="blk"><header>${read('vigie/shop.ts')}</header><div class="code">${lines.map(line).join('')}</div></div>
 <div class="wire" aria-hidden="true"><i></i></div>
 <div class="blk"><header class="bad"><b>Order 7781</b><span>Blocked at Label</span></header>

@@ -21,6 +21,6 @@ export const files = (): Record<string, string> => ({ ...quayFiles(), ...lostFil
 
 export const page = async () => `<a class="skip b first" href="#story">Skip to order 7781</a>
 <header class="top"><div class="wrap"><a class="logo" href="/">${mark()}Vigie</a><nav aria-label="Main navigation"><a class="near" href="/docs">Docs</a><a class="far" href="/docs/guides">Guides</a><a class="far" href="/docs/agents">Agents</a><a class="far" href="/docs/self-host">Self-host</a><a class="far" href="/docs/reference">Reference</a><a class="git" href="${GITHUB}">GitHub</a><a class="b first" href="/docs">Quickstart</a></nav></div></header>
-<main>${(await Promise.all([hero(), story(), tell(), day(), slow(), trace(), split(), agent(), places(), how(), connect(), asked(), end()])).join('\n')}</main>
+<main>${(await Promise.all([hero(), story(), day(), tell(), slow(), trace(), split(), agent(), places(), how(), connect(), asked(), end()])).join('\n')}</main>
 ${foot()}
 <p class="sr" id="said" role="status"></p>`
