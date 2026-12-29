@@ -1,3 +1,4 @@
+import { forEveryone } from "../access/asking.ts";
 import { whoReads } from "../access/reading.ts";
 
 const kept = new Map<string, { until: number; answer: Promise<unknown> }>();
@@ -9,7 +10,8 @@ export function keep<T>(asked: string, lasts: number, read: () => Promise<T>, is
   const known = kept.get(name);
   if (known && known.until > now) return known.answer as Promise<T>;
   for (const [other, { until }] of kept) if (until <= now) kept.delete(other);
-  const answer = read();
+  // Whoever asked first may leave while others wait for it. The store ends what takes too long.
+  const answer = forEveryone(read);
   const mine = { until: now + lasts, answer };
   kept.set(name, mine);
   // A failure is not an answer: the next one asks again.

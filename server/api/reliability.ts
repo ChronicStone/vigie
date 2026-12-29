@@ -13,7 +13,6 @@ import type { AlertRule, AlertWhen, RuleDefinition } from "../../sdk/v1.ts";
 import { can } from "../access/can.ts";
 import { allow } from "../access/door.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
-import { forEveryone } from "../access/asking.ts";
 import { nowReading } from "../access/reading.ts";
 import { type Doer } from "../access/types.ts";
 import { config } from "../config.ts";
@@ -333,10 +332,9 @@ async function sloValue(good: string, total: string, from: number, to: number, e
 
 /** Objectives cover 30 days and move slowly: one minute of cache spares about 120 queries per open. */
 export function slos(input: { env: string }) {
-  // One page that leaves must not fail it for the others.
   const what = nowReading();
   if (what === "nothing" || (typeof what === "object" && what.environments && !what.environments.has(input.env))) return Promise.resolve([]);
-  return forEveryone(() => keep(`budgets ${input.env}`, 60_000, () => computeSlos(input)));
+  return keep(`budgets ${input.env}`, 60_000, () => computeSlos(input));
 }
 
 function computeSlos(input: { env: string }) {
