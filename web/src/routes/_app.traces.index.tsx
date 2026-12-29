@@ -25,6 +25,7 @@ import { ApartRail } from "../traces/apart-rail.tsx";
 import { type Listed, listedOf, traceColumns } from "../traces/columns.tsx";
 import { Field, FieldFacts } from "../traces/field.tsx";
 import { TraceRail } from "../traces/trace-rail.tsx";
+import { firstOf } from "../traces/ways.ts";
 
 const search = z
   .object({
@@ -69,16 +70,17 @@ function TracesPage() {
   const [narrow, slim] = [useNarrow(), useSlim()];
   const list = useRef<TableHandle>(null);
   const [open, setOpen] = useState(trace !== undefined);
-  const [text, setText] = useTyped(q, "trace");
-
   const box = useMemo(() => boxOf(drawn), [drawn]);
-  const by = sort ?? (scope.live ? "new" : "slow");
+  const { by } = firstOf({ q, is: only, sort, sums: undefined, isLive: scope.live });
   const words = useMemo(() => ({ ...(q.trim() && { q }), ...(by === "failed" && { failed: true }) }), [q, by]);
   const { held, seen } = useHeld(words);
   // The picture has every kind, so another tab asks nothing more of it.
   const field = useFn(traceFieldFn, { ...seen, ...words }, { refetchInterval: false });
   const sums = field.data?.sums;
-  const shown = only ?? (sums?.request.traces === 0 && sums.all.traces > 0 ? "all" : "request");
+  const { shown } = firstOf({ q, is: only, sort, sums, isLive: scope.live });
+  // Words that come here say what was shown: the list stays the one that is searched.
+  const same = { is: sums ? shown : only, sort: by };
+  const [text, setText] = useTyped(q, "trace", same);
   const is: TraceIs | undefined = shown === "all" ? undefined : shown;
   const asked = useMemo(() => ({ ...words, ...(is && { is }) }), [words, is]);
   const [isAway, setAway] = useState(false);
@@ -126,7 +128,7 @@ function TracesPage() {
   const columns = useMemo(() => traceColumns({ is, dated, customers, says }), [is, dated, customers, says]);
 
   const select = (id: string) => { set({ trace: id, box: undefined }); setOpen(true); };
-  const filter = (name: string, value: string) => { step({ q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
+  const filter = (name: string, value: string) => { step({ ...same, q: toggled(q, name, value), box: undefined, trace: undefined }); setOpen(false); };
   const near = (part: TraceBox) => void traceNearFn({ data: { ...seen, ...asked, ...span, box: part } }).then((found) => { if (!found) return; setDot(found); select(found.id); });
   const surround = (next: TraceBox | null) => { if (next && isPast) return zoom({ range: undefined, from: next.from, to: next.to }); step({ box: next ? writeBox(next) : undefined, trace: undefined, ...(next && { live: undefined }) }); setOpen(next !== null); };
   const close = () => { set({ box: undefined, trace: undefined }); setOpen(false); };
