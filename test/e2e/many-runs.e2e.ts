@@ -232,3 +232,21 @@ test("of several issues, one that somebody else merged does not keep the others 
   await shot("many-gone");
   state.close();
 });
+
+test("the issues that were picked may all leave the list while somebody is asked for", async () => {
+  const state = new Database(join(dir, "vigie.db"));
+  await open("/issues");
+  const issues = page.locator("main [role=grid] [role=rowgroup] [role=row]").filter({ has: page.getByRole("checkbox") });
+  for (const n of [0, 1]) await issues.nth(n).getByRole("checkbox").click();
+  expect(await picked().innerText()).toBe("2 picked");
+  await page.getByRole("button", { name: "Give to" }).click();
+  await page.getByRole("dialog").getByText("Give 2 issues to").waitFor();
+  // Somebody else fixed every one of them. The list is asked again when the page is looked at.
+  state.exec("UPDATE issues SET status = 'resolved'");
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 45_000 });
+  expect(await picked().count()).toBe(0);
+  await page.getByText("Nothing to triage").waitFor();
+  expect(complaintsOf(page)).toEqual([]);
+  state.close();
+});
