@@ -10,7 +10,7 @@
 .hour { width: 96px; }
 
 /* What a person wrote is whole: on two lines when it must. */
-.wrote { display: -webkit-box; overflow: hidden; line-height: var(--k-lead); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wrote { display: -webkit-box; margin: 0; overflow: hidden; line-height: var(--k-lead); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* A row that has two lines already keeps one for each. */
 [data-two] .wrote { display: block; text-overflow: ellipsis; white-space: nowrap; }
 
