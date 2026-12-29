@@ -110,7 +110,7 @@ export function figuresOf(incident: IncidentPage): Figure[] {
   const told = happened.find(({ what }) => what === "told")?.says;
   return [
     ...(now === null ? [] : [{ id: "now", label: ongoing ? measure : under ? "Lowest" : "Highest", ...cut(shown(now, unit)), note: limit, ...(ongoing && { tone: "bad" as const }) }]),
-    ...(queue && isDepth ? [{ id: "oldest", label: "Oldest", ...cut(shown(queue.oldest / 1000, "s")) }] : []),
+    ...(queue && isDepth ? [{ id: "oldest", label: "Oldest", ...cut(shown(queue.jam.oldest / 1000, "s")) }] : []),
     ...(affected && !(affected.kind === "runs" && isDepth) ? [{ id: "hit", label: { runs: `${upper(queue?.noun || "runs")} waiting`, customers: "Customers hit", requests: "Slow requests" }[affected.kind], value: num(affected.total) }] : []),
     ...(worst ? [{ id: "top", label: under ? "Lowest" : "Highest", ...cut(shown(top, unit)) }] : []),
     ...(ongoing ? [{ id: "since", label: "Since", value: dayOf(from) === dayOf(today) ? hourOf(from) : dayOf(from), note: told ? `${told.split(", ").length} told` : "nobody told" }] : []),

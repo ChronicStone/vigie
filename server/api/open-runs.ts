@@ -122,11 +122,11 @@ async function saidOf({ env, to }: Scope): Promise<Said> {
 }
 
 type Did = "recorded" | "started" | "ended";
-type Group = { kind: string; state: "waiting" | "scheduled" | "started" | "held"; n: number; oldest: number; first: string[] };
+type Group = { kind: string; state: "waiting" | "scheduled" | "started" | "held"; n: number; oldest: number; first: string[]; tried: number; triedSince: number };
 type Row = Omit<OpenRun, "state" | "next" | "heldBy"> & { did: Did; due: number; early: number };
-/** How many there are in a queue, all of them. `running` has those that are held. `oldest` is when the first of those that wait began to. `behind`: those that a switch holds, and are not in the others. */
-export type Depth = { waiting: number; scheduled: number; running: number; oldest: number; behind: number };
-const EMPTY: Depth = { waiting: 0, scheduled: 0, running: 0, oldest: 0, behind: 0 };
+/** How many there are in a queue, all of them. `running` has those that are held. `oldest` is when the first of those that wait began to. `behind`: those that a switch holds, and are not in the others. `putOff`: those of `scheduled` that were tried already, and when the first of them entered its queue. */
+export type Depth = { waiting: number; scheduled: number; running: number; oldest: number; behind: number; putOff: number; putOffSince: number };
+const EMPTY: Depth = { waiting: 0, scheduled: 0, running: 0, oldest: 0, behind: 0, putOff: 0, putOffSince: Infinity };
 export type OpenWork = { runs: OpenRun[]; depths: ReadonlyMap<string, Depth>; /** Vigie heard of none: the application says so. */ byApp?: true };
 type Which = { kind?: string; /** What an id or a key holds, or whose they are. */ find?: string; accounts?: string[]; /** Some of them by their id. */ ids?: string[]; most?: number; /** Those a caller read already. A worker that is gone for longer and still holds a run is added. */ life?: Map<string, Life> | Promise<Map<string, Life>> };
 
@@ -223,6 +223,9 @@ export async function stillThere(scope: Scope, /** Only of those that failed is 
 }
 const withParts = ({ before }: Said) => (before.length ? `WITH ${before.join(", ")} ` : "");
 
+/** It was tried, and is tried again at an hour that is not there yet. */
+const isPutOff = ({ state, tries, heldBy: by }: Pick<OpenRun, "state" | "tries" | "heldBy">) => state === "scheduled" && tries > 0 && !by;
+
 /** What is open in each queue: counted whole, and the first of each. */
 export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWork> {
   const { kind, find = "", accounts = [], ids = [], life, most = kind || find || ids.length ? MOST : MOST_OF_EACH } = which;
@@ -231,14 +234,14 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const params = { ...paramsAt(scope), ...more, ...(await turnsOf(scope, said)), kind, find, accounts, ids };
   const found = find || ids.length ? ` AND Run IN (SELECT Run FROM ${from("Run", " AND (TaskId IN {ids:Array(String)} OR AccountId IN {accounts:Array(String)} OR ({find:String} != '' AND (positionCaseInsensitive(TaskId, {find:String}) > 0 OR positionCaseInsensitive(TaskKey, {find:String}) > 0 OR positionCaseInsensitive(toString(TaskKind), {find:String}) > 0)))")})` : "";
   const groups = (await query<Group>(
-    `${withParts(said)}SELECT kind, multiIf(stands = 'held', 'held', did = 'started', 'started', (did = 'recorded' OR early) AND due > {now:Int64}, 'scheduled', 'waiting') AS state, count() AS n, min(since) AS oldest, arrayMap(one -> toString(one.2), groupArraySorted(${most})((since, Run))) AS first
+    `${withParts(said)}SELECT kind, multiIf(stands = 'held', 'held', did = 'started', 'started', (did = 'recorded' OR early) AND due > {now:Int64}, 'scheduled', 'waiting') AS state, count() AS n, min(since) AS oldest, countIf(tries > 0) AS tried, minIf(entered, tries > 0) AS triedSince, arrayMap(one -> toString(one.2), groupArraySorted(${most})((since, Run))) AS first
     FROM (
       SELECT *, ${STANDS} AS stands, multiIf(did = 'started', last, did = 'recorded' OR early, greatest(entered, due), entered) AS since
-      FROM (SELECT Run, ${OF_RUN}, intDiv(${ENTERED}, 4000) AS entered FROM ${from("Run, TaskKind, Said, Place, Settled, RunAt, Outcome", ` AND Run IN (${notOver})${found}`, found)} GROUP BY Run HAVING over < top)
+      FROM (SELECT Run, ${OF_RUN}, intDiv(${ENTERED}, 4000) AS entered, countIf(${TRIED}) AS tries FROM ${from("Run, TaskKind, Said, Place, Settled, RunAt, Outcome, Reason", ` AND Run IN (${notOver})${found}`, found)} GROUP BY Run HAVING over < top)
       WHERE stands != 'over' AND kind != ''${kind ? " AND kind = {kind:String}" : ""}
     ) GROUP BY kind, state`,
     { params },
-  )).map((group) => ({ ...group, n: Number(group.n) }));
+  )).map((group) => ({ ...group, n: Number(group.n), tried: Number(group.tried) }));
   const passed = new Set(groups.flatMap(({ state, first }) => (state === "held" ? first : [])));
   const [over, rows, signs] = groups.length ? await Promise.all([
     overBefore(scope, [...passed]),
@@ -253,11 +256,11 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   const open = await sinceFirst(scope, rows.filter(({ run }) => !over.has(run)));
   if (!open.length) return behindSwitches(await fromApp(scope, which), await switchesAt(scope.env, scope.to));
   const depths = new Map<string, Depth>();
-  for (const { kind: of, state, first, oldest, ...group } of groups) {
+  for (const { kind: of, state, first, oldest, tried, triedSince, ...group } of groups) {
     const n = group.n - first.filter((run) => over.has(run)).length;
     if (!n) continue;
     const depth = depths.get(of) ?? EMPTY;
-    depths.set(of, state === "started" || state === "held" ? { ...depth, running: depth.running + n } : { ...depth, [state]: n, ...(state === "waiting" && { oldest: Number(oldest) }) });
+    depths.set(of, state === "started" || state === "held" ? { ...depth, running: depth.running + n } : { ...depth, [state]: n, ...(state === "waiting" && { oldest: Number(oldest) }), ...(state === "scheduled" && tried && { putOff: tried, putOffSince: Number(triedSince) }) });
   }
   await longGone(scope, signs, open.filter(({ did, run }) => did === "started" && !passed.has(run)));
   const runs = open.map(({ run: one, did, due: next, early, first: _, settled: __, ...run }): OpenRun => {
@@ -269,6 +272,11 @@ export async function openWork(scope: Scope, which: Which = {}): Promise<OpenWor
   for (const [of, here] of Map.groupBy(runs.filter(({ state }) => state === "waiting"), (run) => run.kind)) {
     const depth = depths.get(of)!;
     depths.set(of, { ...depth, oldest: Math.min(depth.oldest, ...here.map((run) => run.since)) });
+  }
+  // Those that were put off for longer than was read say so themselves.
+  for (const [of, here] of Map.groupBy(runs.filter(isPutOff), (run) => run.kind)) {
+    const depth = depths.get(of)!;
+    depths.set(of, { ...depth, putOffSince: Math.min(depth.putOffSince, ...here.map((run) => run.since)) });
   }
   return behindSwitches(corrected({ runs, depths }, scope), await switchesAt(scope.env, scope.to));
 }
@@ -312,7 +320,7 @@ function behindSwitches({ runs, depths, ...work }: OpenWork, switches: readonly 
     }),
     depths: new Map([...depths].map(([kind, depth]) => {
       const late = passed.get(kind) ?? 0;
-      return [kind, off.has(kind) ? { ...depth, waiting: 0, scheduled: 0, running: depth.running - late, behind: depth.waiting + depth.scheduled + late } : { ...depth, oldest: Math.max(depth.oldest, since.get(kind) ?? 0) }];
+      return [kind, off.has(kind) ? { ...depth, waiting: 0, scheduled: 0, putOff: 0, running: depth.running - late, behind: depth.waiting + depth.scheduled + late } : { ...depth, oldest: Math.max(depth.oldest, since.get(kind) ?? 0) }];
     })),
   };
 }
@@ -339,10 +347,11 @@ function corrected({ runs, depths }: OpenWork, { env, to }: Scope): OpenWork {
   }
   if (!over.size) return { runs, depths };
   const [left, still] = [new Map(depths), runs.filter((run) => !over.has(run))];
-  for (const { kind, state } of over) {
+  for (const run of over) {
+    const { kind, state } = run;
     const depth = left.get(kind)!;
     const of = state === "held" || state === "running" ? "running" : state;
-    left.set(kind, { ...depth, [of]: Math.max(0, depth[of] - 1), ...(of === "waiting" && { oldest: Math.min(to, ...still.filter((run) => run.kind === kind && run.state === "waiting").map(({ since }) => since)) }) });
+    left.set(kind, { ...depth, [of]: Math.max(0, depth[of] - 1), ...(isPutOff(run) && { putOff: Math.max(0, depth.putOff - 1) }), ...(of === "waiting" && { oldest: Math.min(to, ...still.filter((run) => run.kind === kind && run.state === "waiting").map(({ since }) => since)) }) });
   }
   return { runs: still, depths: left };
 }
@@ -369,7 +378,8 @@ async function fromApp(scope: Scope, { kind, find = "", accounts = [], ids = [],
   const runs = pending.filter(({ id }) => !heard.has(id)).map((run): OpenRun => ({ id: run.id, kind: run.kind, key: run.key, subject: run.key, accountId: run.accountId, state: run.state === "RUNNING" ? "running" : run.state === "SCHEDULED" ? "scheduled" : "waiting", since: run.last, tries: run.attempts, putOff: 0, next: run.state === "SCHEDULED" ? run.last : 0, started: run.state === "RUNNING" ? run.last : 0, worker: run.worker, code: run.code, traceId: run.traceId, heldBy: "" }));
   const depths = new Map([...Map.groupBy(runs, (run) => run.kind)].map(([of, all]): [string, Depth] => {
     const waits = all.filter(({ state }) => state === "waiting");
-    return [of, { behind: 0, waiting: waits.length, scheduled: all.filter(({ state }) => state === "scheduled").length, running: all.filter(({ state }) => state === "running").length, oldest: Math.min(...waits.map(({ since }) => since), Infinity) }];
+    const again = all.filter(isPutOff);
+    return [of, { behind: 0, putOff: again.length, putOffSince: Math.min(...again.map(({ since }) => since), Infinity), waiting: waits.length, scheduled: all.filter(({ state }) => state === "scheduled").length, running: all.filter(({ state }) => state === "running").length, oldest: Math.min(...waits.map(({ since }) => since), Infinity) }];
   }));
   return { runs, depths, byApp: true };
 }

@@ -38,7 +38,7 @@ export function troubleOf(minutes: readonly Minute[], to: number): Trouble | nul
 const MINUTES = (extra = "") => `SELECT PeerHost AS host, toUnixTimestamp(toStartOfMinute(Timestamp)) * 1000 AS at, count() AS asked, countIf(${EXT_FAILED}) AS refused, topKIf(1)(HttpStatus, ${EXT_FAILED})[1] AS status FROM spans WHERE Timestamp >= toDateTime64({to:String}, 3) - INTERVAL 1 DAY AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND ${OUT} ${extra} GROUP BY host, at ORDER BY at`;
 
 const paramsOf = (scope: Scope) => ({ ...scopeParams(scope), prevFrom: dt(scope.from - (scope.to - scope.from)) });
-const heldBy = async (input: ScopeInput, host: string) => (await queueBoard({ ...input, services: "" })).queues.filter(({ blocker }) => blocker?.host === host).map(({ id, noun, waiting, oldest }: Queue) => ({ id, noun, waiting, oldest }));
+const heldBy = async (input: ScopeInput, host: string) => (await queueBoard({ ...input, services: "" })).queues.filter(({ blocker }) => blocker?.host === host).map(({ id, noun, jam }: Queue) => ({ id, noun, ...jam }));
 export async function providerBoard(input: ScopeInput) {
   const scope = scopeOf(input, 60);
   const params = paramsOf(scope);
@@ -109,7 +109,8 @@ export async function providerPage(input: ScopeInput & { host: string; calls?: C
     since: !before?.calls && all.first > scope.from + 2 * scope.bucket * 1000 ? all.first : null,
     change: changeOf(versions, scope.from),
     releases: versions.filter(({ at }) => at > scope.from + scope.bucket * 1000).map(({ version, at }) => ({ version, at })),
-    waiting: trouble ? await heldBy(input, input.host) : [],
+    // Jobs that it refused an hour ago still wait for their next try when it answers again.
+    waiting: trouble || all.failed ? await heldBy(input, input.host) : [],
     last: last ?? null,
     start: slots[0] ?? scope.from, step: scope.bucket * 1000,
     series: { asked: lined(series, (row) => row.calls, 0), refused: lined(series, (row) => row.failed, 0), p95: lined(series, (row): number | null => row.p95, null), usual: lined(series, (row): number | null => row.usual, null) },

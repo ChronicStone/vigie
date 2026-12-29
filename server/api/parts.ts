@@ -25,6 +25,13 @@ export type Waits = { trace: string; database: number; provider: number; cache: 
 export const WAITS = (traces: string) => `SELECT TraceId AS trace, sumIf(ms, part = 'database') AS database, sumIf(ms, part = 'provider') AS provider, sumIf(ms, part = 'cache') AS cache, sumIf(n, part = 'database') AS queries, maxIf(n, part = 'database') AS most, toString(argMaxIf(hash, n, part = 'database')) AS hash
   FROM (SELECT TraceId, ${PART} AS part, if(part = 'database', DbStatementHash, 0) AS hash, count() AS n, sum(Duration) / 1e6 AS ms FROM spans WHERE Timestamp >= toDateTime64({from:String}, 3) - INTERVAL 1 HOUR AND Timestamp <= toDateTime64({to:String}, 3) + INTERVAL 1 HOUR AND Environment = {env:String} AND TraceId IN (${traces}) AND part != '' GROUP BY TraceId, part, hash) GROUP BY trace`;
 
+/**
+ * What a call did itself, of what its whole trace did. A page that opens calls the app twenty times in one trace, and each
+ * call says how many statements it ran. `told`: its service says it, so that a call without any ran none.
+ */
+export const OWN = { most: "if(told, least(w.most, asked), w.most)", database: "if(told, w.database * least(1, asked / greatest(1, w.queries)), w.database)" };
+export const ownOf = (waits: Waits | undefined, asked: number, told: boolean): Partial<Waits> => (waits && told ? { ...waits, most: Math.min(waits.most, asked), database: waits.database * Math.min(1, asked / Math.max(1, waits.queries)) } : (waits ?? {}));
+
 export async function waitsOf(traces: string[], params: { from: string; to: string; env: string }) {
   if (!traces.length) return new Map<string, Waits>();
   const rows = await query<Waits>(WAITS("SELECT arrayJoin({traces:Array(String)})"), { params: { ...params, traces } });

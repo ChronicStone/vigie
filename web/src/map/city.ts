@@ -160,10 +160,10 @@ export function cityOf(map: TrafficMap, open: ReadonlySet<string> = new Set()): 
     const taken = processes.reduce((sum, { running = 0 }) => sum + running, 0);
     return { ...plain(place), slots: all ? { taken: trouble ? 0 : taken, all } : undefined, facts: trouble ? [{ label: "Last seen", value: say.clock(trouble.at) }] : all ? [{ label: "Running", value: say.count(taken), unit: `of ${say.count(all)}` }] : [] };
   };
-  /** Those that wait, or when none does those that try again later. */
+  /** Those that wait, or, when they are more, those that try again later. */
   const jamOf = (those: readonly Place[]) => {
     const [waiting, putOff] = [false, true].map((is) => total(those.filter((queue) => Boolean(queue.putOff) === is).map((queue) => queue.waiting ?? 0))) as [number, number];
-    return waiting || !putOff ? { figure: say.count(waiting), unit: "waiting" } : { figure: say.count(putOff), unit: "put off" };
+    return waiting >= putOff ? { figure: say.count(waiting), unit: "waiting" } : { figure: say.count(putOff), unit: "put off" };
   };
   const queuesBlock = (id: string, those: readonly Place[], all: readonly Place[], hands: readonly Place[]): Block => {
     const one = those[0]!;

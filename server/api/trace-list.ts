@@ -3,7 +3,7 @@ import { setApart, type Apart as SetApart } from "../answers/set-apart.ts";
 import { linesOf } from "../definitions/known.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
 import { query, type Params } from "../lib/clickhouse.ts";
-import { LIVE_SPAN } from "../lib/live.ts";
+import { liveSpan } from "../lib/live.ts";
 import { dt, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { ENTRY, FAILED, KIND, slowestOf, traceSearch, WHY } from "./trace-search.ts";
 
@@ -18,7 +18,7 @@ export type TraceAsk = ScopeInput & { q?: string; /** Only those that failed. */
 function asked(ask: TraceAsk, scope: Scope, box?: TraceBox, withoutLive = false) {
   const over = box ? { ...scope, from: Math.max(scope.from, box.from), to: Math.min(scope.to, box.to) } : scope;
   const search = traceSearch(ask.q ?? "", scope);
-  const parts = [where(over), ENTRY, search.sql, ask.is ? IS[ask.is] : "", ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : "", withoutLive ? `NOT ${LIVE_SPAN}` : ""].filter(Boolean);
+  const parts = [where(over), ENTRY, search.sql, ask.is ? IS[ask.is] : "", ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : "", withoutLive ? `NOT ${liveSpan(where(over))}` : ""].filter(Boolean);
   // To ask about what is inside a trace is by far the longest part, and must be asked once.
   return { sql: parts.join(" AND "), costly: search.sql.includes("(SELECT"), params: { ...scopeParams(over), ...search.params, ...(box && { least: box.least, most: box.most }) } as Params };
 }

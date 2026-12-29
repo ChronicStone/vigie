@@ -124,7 +124,7 @@ async function queueBehind(when: AlertWhen, env: string, now: number) {
   const file = await queueFile({ env, from: now - 60 * MINUTE, to: now, kind }).catch((error: unknown) => { if (error instanceof HttpError) return null; throw error; });
   if (!file) return null;
   const { queue, worker, provider } = file;
-  return { queue: { id: queue.id, noun: queue.noun, waiting: queue.waiting, oldest: queue.oldest, blocker: queue.blocker }, worker, provider };
+  return { queue: { id: queue.id, noun: queue.noun, jam: queue.jam, blocker: queue.blocker }, worker, provider };
 }
 
 const TIME = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String}";

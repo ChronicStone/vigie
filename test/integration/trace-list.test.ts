@@ -187,4 +187,10 @@ describe.skipIf(!CH)("the slowest traces, as an agent asks for them", () => {
     expect(only).toMatchObject({ data: [], notes: ["1 connection kept open on purpose, such as a live screen, is left out: it is not slow."] });
     expect((await find({ what: "traces", query: "/v1/screens" }, at)).data).toHaveLength(1);
   });
+  test("an answer that streams for ten seconds is slow, and one that stays open says so itself, whatever its address", async () => {
+    const one = (trace: string, ms: number) => span({ trace, id: "a", name: "GET /v1/told", kind: "Server", at: NOW - 1_800_000, ms, attrs: { ...call("GET", "/v1/told", "200", "cus_1"), "http.response.header.content-type": "text/event-stream" } }).replace("'PRD'", "'STREAM'");
+    await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[one("answer", 10_000), one("screen", 600_000)].join(", ")}`);
+    expect((await traceLines({ ...window, env: "STREAM", slowest: true })).rows.map(({ id }) => id)).toEqual(["answer"]);
+    expect((await traceLines({ ...window, env: "STREAM" })).rows).toHaveLength(2);
+  });
 });

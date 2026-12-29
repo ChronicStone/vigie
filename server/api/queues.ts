@@ -63,7 +63,7 @@ export type Queue = {
   lastFinished: number;
   late: boolean;
   blocker: Blocker | null;
-  /** What does not go on, and how long its first has not: those that wait, or, when none does, those that a provider refused and that try again later. */
+  /** What does not go on, and how long its first has not: those that wait, or, when they are more, those that were refused and try again later. */
   jam: { runs: number; oldest: number; says: "waiting" | "put off" };
   /** Those that come later: refused, or planned. */
   later: number;
@@ -117,18 +117,20 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
     // The runs themselves are the truth. A gauge counts what an app without them holds.
     // One that a silent worker holds has its slot: it runs, it does not wait.
     const waits = here.filter(({ state, heldBy }) => state === "waiting" || heldBy);
-    const known = open.get(id) ?? { waiting: 0, scheduled: 0, running: 0, oldest: 0 };
+    const known = open.get(id) ?? { waiting: 0, scheduled: 0, running: 0, oldest: 0, putOff: 0, putOffSince: 0 };
     const now = scope.to - (trend.waiting.findLastIndex((v) => v !== null) * clock.step + clock.start) < 5 * 60_000 + clock.step ? lastOf(trend.waiting) : 0;
     const waiting = off.has(id) ? 0 : whole && known.waiting ? known.waiting : Math.max(known.waiting, now ?? 0);
     const measured = Math.min(ages.find(({ queue }) => queue === id)?.v ?? 0, scope.to - (free.get(id) ?? 0));
     // The gauge knows of runs that were never logged: then it also knows how old they are.
     const oldest = !waiting ? 0 : known.waiting ? Math.max(scope.to - known.oldest, waiting > known.waiting ? measured : 0) : measured;
     const blocker = blockers.get(id) ?? null;
-    const putOff = blocker && !waiting ? here.filter(({ state, tries }) => state === "scheduled" && tries > 0) : [];
-    const jammed = putOff.length ? putOff : waits;
+    // One of them comes due every other minute: that one does not speak for all the others.
+    const isPutOff = blocker !== null && known.putOff > waiting;
+    const jam: Queue["jam"] = isPutOff ? { runs: known.putOff, oldest: Math.max(0, scope.to - known.putOffSince), says: "put off" } : { runs: waiting, oldest: Math.max(0, oldest), says: "waiting" };
+    const jammed = isPutOff ? here.filter(({ state, tries }) => state === "scheduled" && tries > 0) : waits;
     return {
       id,
-      noun: nounOf(jammed, id, waiting || jammed.length),
+      noun: nounOf(jammed, id, jam.runs || jammed.length),
       waiting,
       oldest: Math.max(0, oldest),
       running: open.size ? known.running : (lastOf(trend.running) ?? 0),
@@ -143,7 +145,7 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
       late: oldest >= lateAfter(),
       blocker,
       later: known.scheduled,
-      jam: putOff.length ? { runs: putOff.length, oldest: Math.max(0, scope.to - Math.min(...putOff.map(({ since }) => since))), says: "put off" } : { runs: waiting, oldest: Math.max(0, oldest), says: "waiting" },
+      jam,
       stopped: still.get(id) ?? null,
       held: off.has(id) ? heldOf(off.get(id)!, here, open.get(id)?.behind ?? 0, said.get(id), scope.to) : null,
       trend: { ...trend, waiting: withThose(trend.waiting, waits, clock) },

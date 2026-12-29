@@ -75,8 +75,9 @@ function behindOf({ behind, errors, affected, past, before, watches, unit, now, 
     ...(blocker && who ? [{ id: "blocker", kind: blocker.kind, title: `${upper(blocker.name)} ${blocker.kind === "worker" ? "is silent" : "refuses"}`, under: blocker.kind === "worker" ? behind.queue.id : blocker.why, figure: say.since(blocker.since, now), to: who }] : []),
     ...errors.slice(0, 1).map((one): Row => ({ id: one.fp, kind: "issue", title: one.title, under: watches, figure: say.times(one.n, "time"), to: { is: "issue", id: one.fp } })),
   ];
-  const waits = affected?.kind === "runs" ? affected.total : behind && blocker ? behind.queue.waiting : 0;
-  const hit = waits ? { value: waits, label: `${say.noun(waits, "run")} waiting` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
+  const jam = blocker && behind.queue.jam;
+  const waits = affected?.kind === "runs" ? affected.total : (jam?.runs ?? 0);
+  const hit = waits ? { value: waits, label: `${say.noun(waits, "run")} ${affected?.kind === "runs" ? "waiting" : jam!.says}` } : affected && { value: affected.total, label: { runs: `${say.noun(affected.total, "run")} waiting`, customers: `${say.noun(affected.total, "customer")} hit`, requests: `${say.noun(affected.total, "slow request")}` }[affected.kind] };
   const others = errors.slice(PARTS).reduce((sum, { n }) => sum + n, 0);
   // Of one issue alone it would say nothing: who was hit does.
   const parts = errors.length > 1 && rows.length < 2 ? { title: `${course?.strip?.label ?? "Errors"} by issue`, of: [...errors.slice(0, PARTS).map(({ fp, title, n }, nth): SharePart => ({ id: fp, label: title, value: n, ...(nth ? { as: "less" as const } : { bad: true }) })), ...(others ? [{ id: "others", label: "Other", value: others, as: "before" as const }] : [])] } : null;

@@ -4,10 +4,10 @@
 
 What a week of real traffic showed, and a shop made for a demo did not.
 
-- **A route shows the time of its own call.** When a page asks twenty things at once, all of them share one trace, and the clock of a browser may be half a second away from yours. Routes and issues drew the whole page, with parts of 0 ms. They draw the one call now.
-- **A queue that a provider refuses says how many are put off, and since when.** "0 waiting" was true and helped nobody: what was refused comes back tomorrow. The map, Home and Jobs say the same.
+- **A route shows the time of its own call.** When a page asks twenty things at once, all of them share one trace, and the clock of a browser may be half a second away from yours. Routes and issues drew the whole page, with parts of 0 ms. They draw the one call now, with its own queries and its own time in the database. What it waited for from a provider is still counted for the whole trace.
+- **A queue that a provider refuses says how many are put off, and since when.** "0 waiting" was true and helped nobody: what was refused comes back tomorrow. The map, Home, Jobs, an incident and the page of the provider say the same.
 - **The map opens on all of it when that can be read**, and else on the block in trouble, without a void beside it.
-- **Connections kept open on purpose are not among the slowest traces.** Search still finds them.
+- **A connection kept open for more than 30 seconds, as live updates are, is not among the slowest traces.** Search still finds it.
 - **Releases have their short name in their header**, and the names over a chart no longer cross. A worker's name is whole.
 - **A provider that nobody asks at the moment no longer says "0 of 0 a minute".**
 
