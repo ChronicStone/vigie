@@ -198,7 +198,7 @@ type Part = { id: string; name: ReactNode; /** From 0 to 1, of the first of them
 const part = columnsOf<Part>();
 const PARTS: Columns<Part> = [
   part.accessor("name", { header: "", enableSorting: false, cell: (cell) => cell.getValue(), meta: { width: "minmax(120px, 1fr)", waits: "call" } }),
-  part.accessor("part", { header: "", enableSorting: false, cell: ({ row: { original: { part, says } } }) => <Compared share={part}>{says}</Compared>, meta: { width: "148px", waits: "compared" } }),
+  part.accessor("part", { header: "", enableSorting: false, cell: ({ row: { original: { part, says } } }) => <Compared share={part}>{says}</Compared>, meta: { /** With little room its squares go, and the name keeps where it begins and where it ends. */ width: "clamp(90px, calc(100% - 232px), 148px)", waits: "compared" } }),
 ];
 /** Where its time goes, against the first of them. */
 function PartsOf({ label, rows }: { label: string; rows: Part[] | undefined }) {
