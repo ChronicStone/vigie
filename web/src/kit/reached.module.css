@@ -74,7 +74,7 @@
   .reached[data-as="lanes"] .stands[data-calm] { height: var(--k-lead); min-height: 0; margin-bottom: 16px; }
 }
 
-@container (min-width: 820px) {
+@container (min-width: 860px) {
   .reached[data-as="fan"] { grid-template-rows: repeat(var(--rest), auto); grid-template-columns: minmax(240px, 1fr) minmax(0, 2.84fr); gap: 8px 64px; }
   .reached[data-as="fan"] > li:first-child { grid-row: 1 / -1; }
   .reached[data-as="fan"] > li:not(:first-child) { grid-column: 2; }
@@ -114,8 +114,12 @@
   .reached[data-as="fan"] > li[data-is="waits"]:not(:first-child)::after { background: linear-gradient(var(--hue), var(--hue)) 0 3px / 24px 1px no-repeat, linear-gradient(var(--k-canvas), var(--k-canvas)) calc(100% - 1px) 1px / 5px 5px no-repeat, linear-gradient(var(--hue), var(--hue)) 100% 0 / 7px 7px no-repeat; }
 }
 /* The name of its job has no room beside its own: it is under it, as in the others. */
-@container (min-width: 820px) and (max-width: 1099px) {
+@container (min-width: 860px) and (max-width: 1099px) {
   .reached[data-as="fan"] > li:first-child .step { grid-template-rows: 57px auto auto 1fr auto; }
   .reached[data-as="fan"] > li:first-child .name { display: grid; align-content: center; justify-content: start; gap: 0; }
+  /* What tells them apart is their name: the squares and the figures leave it their room. */
+  .reached[data-as="fan"] > li:not(:first-child) .step { grid-template-columns: 14px minmax(148px, 160px) minmax(82px, 126px) 96px minmax(120px, 1fr); }
+  .reached[data-as="fan"] > li:not(:first-child) :is(.figure, .half) { margin-left: 12px; }
+  .reached[data-as="fan"] > li:not(:first-child) .stands { margin-left: 0; }
 }
 @media (forced-colors: active) { .days > i, .stands > [data-square] { forced-color-adjust: none; } }

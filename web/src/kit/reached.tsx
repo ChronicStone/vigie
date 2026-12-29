@@ -114,7 +114,7 @@ export function Reached({ label, steps, waiting = 5, as = "lanes", high = HIGH[a
         const inside = (
           <>
             <span className={css.thread}><PixelIcon kind={kind} bad={bad} head /></span>
-            <span className={css.name}><strong title={name}>{name}</strong>{code && <span><Ident>{code}</Ident></span>}</span>
+            <span className={css.name}><strong title={name}>{name}</strong>{code && <span data-line=""><Ident>{code}</Ident></span>}</span>
             <span className={css.figure} data-comes=""><b>{count(reached)}</b><small data-bad={drop || undefined}>{unit ?? (typeof of === "number" ? share(of, "short") : "")}</small></span>
             {half && <span className={css.half}>p50 <b>{withUnit(half.value, half.unit)}</b></span>}
             {passed && <Days values={passed} />}

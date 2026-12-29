@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, type ReactNode } from "react";
 import { count } from "@web/lib/say.ts";
-import { Ident, PixelIcon, Read, Tag } from "../kit/index.ts";
+import { Ends, Ident, PixelIcon, Tag } from "../kit/index.ts";
 import { asStep } from "../kit/names.ts";
 import { stepPath, thin } from "../kit/step.ts";
 import type { Block, Column, Row } from "./city.ts";
@@ -38,7 +38,7 @@ const Facts = ({ of, children }: { of: Block["facts"]; children?: ReactNode }) =
 
 const Line = ({ row: { id, name, figure, unit, bad, waits = 0 }, code, squares }: { row: Row; code: boolean; squares: boolean }) => (
   <button type="button" className={css.line} data-pick={id} data-bad={bad || undefined} tabIndex={-1}>
-    <span>{code ? <Ident>{name}</Ident> : <Read as="text">{name}</Read>}</span>
+    <span data-line="">{code ? <Ident>{name}</Ident> : <Ends as="text">{name}</Ends>}</span>
     {squares && waits > 0 && <i className={css.waits} style={{ "--n": Math.min(waits, SQUARES) } as CSSProperties} aria-hidden="true" />}
     <b>{figure}{unit && <> <small>{unit}</small></>}</b>
   </button>
@@ -53,7 +53,7 @@ export const MapBlock = memo(function MapBlock({ block, box, isDim, isOn }: { bl
   return (
     <article className={css.block} data-block={id} data-bad={bad || undefined} data-dim={isDim || undefined} data-on={isOn || undefined} data-small={box.w < 200 || undefined} data-long={isLong(name, figure, box) || undefined} style={{ ...placed(box), ...far(box.w, isLong(name, figure, box) || box.w < 200 ? name : `${name} ${figure}`) }}>
       <button type="button" className={css.head} data-pick={id} aria-pressed={isOn}>
-        <PixelIcon kind={icon} bad={bad} head /><span><Read as={icon === "queue" ? "text" : asStep(icon)}>{name}</Read></span><b>{figure}{unit && <> <small>{unit}</small></>}</b>
+        <PixelIcon kind={icon} bad={bad} head /><span data-line=""><Ends as={icon === "queue" ? "text" : asStep(icon)}>{name}</Ends></span><b>{figure}{unit && <> <small>{unit}</small></>}</b>
       </button>
       {course && <Course values={course} wide={box.w - 2} />}
       {(facts.length > 0 || slots) && (
@@ -74,15 +74,15 @@ export const MapColumn = memo(function MapColumn({ column: { block, parts }, box
   return (
     <article className={css.column} data-block={block.id} data-on={isOn || undefined} data-last={isLast || undefined} data-dim={(lit !== null && !lit.has(block.id)) || undefined} style={{ ...placed(box), ...far(box.w, block.name) }}>
       <button type="button" className={css.head} data-pick={block.id} data-bad={block.bad || undefined} data-sticks="" aria-pressed={isOn}>
-        <PixelIcon kind={block.icon} bad={block.bad} head /><span><Read as={asStep(block.icon)}>{block.name}</Read></span><b>{block.figure}</b>
+        <PixelIcon kind={block.icon} bad={block.bad} head /><span data-line=""><Ends as={asStep(block.icon)}>{block.name}</Ends></span><b>{block.figure}</b>
       </button>
       {block.facts.length > 0 && <Facts of={block.facts} />}
       {[...parts].map(([street, part]) => {
         const at = places.get(street);
         return at && (
           <div key={street} className={css.part} data-dim={(lit !== null && !(lit.has(block.id) && lit.has(street))) || undefined} data-bad={part.bad || undefined} data-first={first.has(street) || undefined} style={{ top: at.y - box.y, height: at.h }}>
-            <p><span><Read as="text">{part.name}</Read></span><b>{part.figure}</b></p>
-            {part.rows.slice(0, Math.round(at.h / LISTED) - 1).map((row) => <button key={row.id} type="button" data-pick={row.id} tabIndex={-1}><span><Read as={asStep("database")}>{row.name}</Read></span><b>{row.figure}</b></button>)}
+            <p><span data-line=""><Ends as="text">{part.name}</Ends></span><b>{part.figure}</b></p>
+            {part.rows.slice(0, Math.round(at.h / LISTED) - 1).map((row) => <button key={row.id} type="button" data-pick={row.id} tabIndex={-1}><span data-line=""><Ends as={asStep("database")}>{row.name}</Ends></span><b>{row.figure}</b></button>)}
           </div>
         );
       })}

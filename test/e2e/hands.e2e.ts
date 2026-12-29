@@ -237,6 +237,17 @@ test("on a phone the list under the steps of a flow keeps its rows", async () =>
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
+test("where the steps of a flow have less room, the last part of each name stays", async () => {
+  await page.setViewportSize({ width: 934, height: 900 });
+  await visit("/flows/order-fulfilment");
+  const lost = await page.locator("[data-piece=reached] [data-line]").evaluateAll((lines) => lines.filter((line) => {
+    const end = line.querySelector("[data-cut]")?.lastElementChild ?? line.firstElementChild!;
+    return end.getBoundingClientRect().right > line.getBoundingClientRect().right + 1;
+  }).map((line) => line.textContent));
+  expect(lost).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
 test("Enter that is held, or pressed again before the answer, asks once", async () => {
   await visit("/dashboards");
   await page.getByRole("button", { name: "New dashboard" }).click();
