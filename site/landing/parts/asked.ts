@@ -2,15 +2,15 @@
 import { more } from '../lib/kit.ts'
 
 const ASKED = [
-  ['What does it cost?', 'Vigie is open source under MIT. You pay for your own server and its storage. If you connect a paid model, its usage is on your account.', 'Deploy it', 'self-host/deploy'],
-  ['What do I need to try it?', 'Node.js 22 and npm, or Bun 1.5. The command looks for ClickHouse, and can start it with Docker or download it. Then open the address it prints.', 'Quickstart', 'start/quickstart'],
-  ['Can I keep my current tracing setup?', 'Yes. Send a copy of your spans over OTLP/HTTP. With a Sentry SDK, a changed DSN sends its errors to Vigie. Replays and profiles stay out.', 'Keep your tracer', 'start/beside'],
-  ['How does Vigie know a job is missing?', 'You define the step that must follow, and send the same ID on both sides. When its time is up and nothing came, Vigie shows it as blocked, and an alert can tell you. An optional step counts once its job was asked for. Check that the worker still reports before you retry.', 'Define a flow', 'guides/flows'],
-  ['Can an agent retry a job?', 'Only if you let it, and if your app offers the action. Signed in through your browser, it then waits for your yes. An agent on your own machine, or with a service token, does not.', 'Rights of agents', 'agents/mcp'],
-  ['What leaves my server?', 'Alerts, to the channels you add. The answers an agent asks for. Your questions to Ask Vigie, to the model you chose. The page on privacy lists every other connection.', 'Read the list', 'self-host/privacy'],
-  ['How long do you keep data?', 'By default 90 days of logs, 30 of traces and metrics, and 400 of the counts per minute. You change it for each project.', 'Storage', 'self-host/storage'],
-  ['What if my server goes down?', 'The standard install runs on one host, and its status page goes down with it. Watch that host from elsewhere, and keep the backups off the machine.', 'Plan backups', 'self-host/backups'],
+  ['How much does Vigie cost?', 'The MIT license lets you run Vigie for free. You pay for your server and storage, plus any paid services you connect, such as a model provider.', 'Review deployment requirements', 'self-host/deploy'],
+  ['What do I need to run the demo?', 'Use Node.js 22 with npm or Bun 1.5. The CLI looks for ClickHouse. It can start a Docker container or download a binary if needed. Open the local address it prints.', 'Run the demo', 'start/quickstart'],
+  ['Can I keep my existing tracer?', 'Yes. Configure a second exporter to send spans to Vigie over OTLP/HTTP. If you use a Sentry SDK, you can point its DSN at Vigie for errors. Vigie skips replays and profiles.', 'Configure your exporter', 'start/beside'],
+  ['How does Vigie detect a missing job?', 'Define a required step with a deadline and send the same order ID on related events. If no matching event arrives in time, the step is overdue. An optional job can also run late once queued. Check for gaps in reporting before retrying.', 'Set step deadlines', 'guides/flows'],
+  ['Can my coding agent requeue jobs?', 'Read access alone cannot requeue jobs. Your app must support the action and the agent needs permission. With browser sign-in, the agent waits for you to allow it. Local mode and service tokens skip this prompt.', 'Review agent permissions', 'agents/mcp'],
+  ['Which data can leave my server?', 'Your notification channels receive alerts. Connected agents can read tool results. Ask Vigie sends questions and context to the configured model. Other connections depend on the integrations you enable.', 'Check outgoing data', 'self-host/privacy'],
+  ['How long does Vigie keep telemetry?', 'By default, Vigie keeps logs for 90 days, traces and metrics for 30 days, and per-minute summaries for 400 days. You can change these periods for each project.', 'Change retention settings', 'self-host/storage'],
+  ['What happens if the host goes offline?', 'The standard installation runs Vigie and its status page on the same host. Both go offline together. Monitor the host from elsewhere and store backups on another machine.', 'Back up Vigie', 'self-host/backups'],
 ] as const
 
-export const asked = () => `<section id="asked"><div class="wrap side"><div class="text"><h2>Before you install</h2><p class="lead">Try the shop on your computer first. For production, plan where the data lives and how you would get it back.</p></div>
+export const asked = () => `<section id="asked"><div class="wrap side"><div class="text"><h2>Before you install Vigie</h2><p class="lead">You can run the demo on your computer. Before deploying Vigie, decide who can access your data and where to store backups.</p></div>
 <div class="list">${ASKED.map(([question, answer, link, to]) => `<details name="asked"><summary>${question}<svg viewBox="0 0 7 7" aria-hidden="true"><path d="M0 3h7v1h-7z"/><path class="up" d="M3 0h1v7h-1z"/></svg></summary><p>${answer} ${more(link, `/docs/${to}`)}</p></details>`).join('')}</div></div></section>`

@@ -2,9 +2,9 @@
 import { noise } from '../lib/draw.ts'
 
 const STEPS = [
-  ['14:02:08', 'The payment goes through', '€412.60 for the Hôtel des Trois Écluses. The receipt is made and sent two seconds later.'],
-  ['14:02:10', '<span data-name>worker-2</span> takes the label', 'Then it stops reporting. No exception, no failed run. Only a job that started and never ended.'],
-  ['15 minutes later', 'Vigie says what is missing', 'You said a label takes 15 minutes at most. When the time is up, Vigie shows the order, the worker that went silent, and the jobs that wait behind it.'],
+  ['14:02:08', 'The shop receives payment', 'Hôtel des Trois Écluses pays €412.60. The shop generates a receipt and emails it to the customer.'],
+  ['14:02:10', '<span data-name>worker-2</span> starts the label job', 'The worker stops reporting before it confirms that the label printed. The next job can’t start.'],
+  ['15 minutes later', 'The label is overdue', 'The job has exceeded its 15-minute limit. Open the order in Vigie to see which worker took the job and how many orders are waiting behind it.'],
 ] as const
 
 /** `all` columns of 16: events, then the 13 jobs that wait, then the hours in which nothing came. */
@@ -18,8 +18,8 @@ function track(all: number, name: string) {
 }
 
 export const story = () => `<section id="story"><div class="wrap">
-<div class="side"><h2>Paid at 14:02.<br>Still on the shelf at 14:45.</h2><p class="lead">Every request answered 200 and no log said error. An error tracker has nothing to show you, because nothing threw.</p></div>
+<div class="side"><h2>Order 7781 is still waiting<br>for a shipping label</h2><p class="lead">Checkout succeeded at 14:02. The shop queued a job to print the label. A queue holds jobs until a program called a worker picks them up.</p></div>
 <div class="line" data-see>${track(76, 'wide')}${track(28, 'narrow')}
 <ol>${STEPS.map(([at, title, text], i) => `<li style="--s:${i}"><span class="at">${at}</span><h3>${title}</h3><p>${text}</p></li>`).join('')}</ol></div>
-<a class="screen" href="/docs/guides/flows"><img src="/shots/order.webp" width="2432" height="1520" loading="lazy" alt="The page of order 7781 in Vigie: paid, its receipt and its e-mail sent, blocked at Label for 42 minutes, with the queue parcelo.ship and worker-2 that went silent."></a>
+<a class="screen" href="/docs/guides/flows"><img src="/shots/order.webp" width="2432" height="1520" loading="lazy" alt="Order 7781 has been blocked at Label for 42 minutes. Worker-2 stopped reporting and 13 more orders are waiting in parcelo.ship."></a>
 </div></section>`

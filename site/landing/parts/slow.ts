@@ -36,12 +36,12 @@ const percent = (part: number) => `${Math.round(part * 100)}%`
 const CELLS = 24
 const row = ({ key, html, slow, others }: (typeof FIELDS)[number], i: number) => `<button type="button" data-share="${key}" aria-pressed="${!i}"><code>${html}</code><span class="gauge" aria-hidden="true" style="--others:${percent(others / OTHERS)}">${Array.from({ length: CELLS }, (_, k) => `<i${k < Math.round((slow / SLOW) * CELLS) ? ' class="on"' : ''}></i>`).join('')}</span><b>${percent(slow / SLOW)}</b><em>${percent(others / OTHERS)}</em></button>`
 
-export const slow = () => `<section id="slow"><div class="wrap"><div class="text"><h2>What do the slow ones share?</h2>
-<p class="lead">Each square is a request. Draw a line: Vigie compares the ones above it with all the others, field by field. What sets them apart comes first.</p>
-<div class="fields" role="group" aria-label="What the slow requests share"><p><span>Field</span><span></span><b><i></i><span class="many">${SLOW}</span> slow</b><em><i></i><span class="few">${OTHERS}</span> others</em></p>${FIELDS.map(row).join('')}<p class="same">The other fields are the same on both sides.</p></div>${more('Compare requests', '/docs/guides/logs#compare-events')}</div></div>
+export const slow = () => `<section id="slow"><div class="wrap"><div class="text"><h2>Compare fast and slow requests</h2>
+<p class="lead">Each square is a request. Requests at or above the line count as slow. Drag the line to change the cutoff. Select a row to see matches in blue and their percentage in each group.</p>
+<div class="fields" role="group" aria-label="Share of slow and faster requests matching each condition"><p><span>Condition</span><span></span><b><i></i><span class="many">${SLOW}</span> slow</b><em><i></i><span class="few">${OTHERS}</span> faster</em></p>${FIELDS.map(row).join('')}<p class="same">Carts with 40 or more items account for 93% of slow requests and 4% of faster requests.</p></div>${more('Compare events in Logs', '/docs/guides/logs#compare-events')}</div></div>
 <div class="field"><div class="plot"><canvas aria-hidden="true"></canvas>${TICKS.map(([ms, says]) => `<span class="tick" style="bottom:${(upTo(ms) * 100).toFixed(2)}%">${says}</span>`).join('')}${HOURS.map((hour, i) => `<span class="hour" style="left:${i * 25}%">${hour}</span>`).join('')}
 <p class="request" aria-hidden="true"><span class="name">${read(CART)}</span><span class="ms">${amount('189 ms')}</span><span class="items">52 items</span></p><div class="routes" hidden>${[CART, ...ROUTES].map((route) => `<span>${read(route)}</span>`).join('')}</div>
-<div class="cut"><button type="button" role="slider" aria-label="Slow from" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></div></section>`
+<div class="cut"><button type="button" role="slider" aria-label="Minimum duration of a slow request" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></div></section>`
 
 export function startSlow() {
   const section = one('#slow'), plot = one('.plot', section), canvas = one<HTMLCanvasElement>('canvas', plot), pen = canvas.getContext('2d')!, cut = one('.cut', plot), handle = one<HTMLButtonElement>('button', cut), label = one('b', handle), note = one('.request', plot)
@@ -78,6 +78,7 @@ export function startSlow() {
     const over = list.filter((it) => it.ms >= limit), rest = list.filter((it) => it.ms < limit)
     for (const it of rows) {
       const key = it.dataset.share as Key, [mine, theirs] = [over, rest].map((group) => group.filter((each) => each[key]).length / (group.length || 1)) as [number, number]
+      if (key === 'big') one('.same', section).textContent = `Carts with 40 or more items account for ${percent(mine)} of slow requests and ${percent(theirs)} of faster requests.`
       one('b', it).textContent = percent(mine)
       one('em', it).textContent = percent(theirs)
       one('.gauge', it).style.setProperty('--others', percent(theirs))
@@ -125,7 +126,7 @@ export function startSlow() {
   let held = false, taken = false, rest = 0
   const tell = () => {
     clearTimeout(rest)
-    rest = window.setTimeout(() => say(`${section.querySelector('.many')!.textContent} requests over ${limit} ms. ${rows.map((it) => `${one('code', it).textContent}: ${one('b', it).textContent} of them, ${one('em', it).textContent} of the others`).join('. ')}`), 600)
+    rest = window.setTimeout(() => say(`${section.querySelector('.many')!.textContent} requests took at least ${limit} ms. ${rows.map((it) => `${one('code', it).textContent}: ${one('b', it).textContent} of them, ${one('em', it).textContent} of faster requests`).join('. ')}`), 600)
   }
   handle.addEventListener('pointerdown', (event) => {
     held = taken = true

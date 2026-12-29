@@ -4,9 +4,9 @@ import { actions, night } from '../lib/kit.ts'
 import { startLight } from '../world/light.ts'
 
 export const hero = async () => `<section class="scene" id="hero">
-${night({ tower: [870, 100], ship: [334, 492], quiet: (x, y) => x < 760 && y < 500, caption: '<p class="caption"><b>Order 7781</b><br>Paid at 14:02. Never shipped.</p>', others: [{ number: '7780', at: [930, 640], says: '7780, shipped 14:06' }, { number: '7776', at: [640, 40], says: '7776, shipped 13:51' }] }, true)}
-<div class="wrap"><div class="words"><h1 data-dark>See what<br>never happened.</h1>
-<p data-dark>Self-hosted observability for JavaScript and TypeScript. <b>Follow a request into its queue and its worker, down to the step that never came.</b></p>
+${night({ tower: [870, 100], ship: [334, 492], quiet: (x, y) => x < 760 && y < 500, caption: '<p class="caption"><b>Order 7781</b><br>Paid at 14:02. Awaiting shipment.</p>', others: [{ number: '7780', at: [930, 640], says: 'Order 7780 shipped at 14:06' }, { number: '7776', at: [640, 40], says: 'Order 7776 shipped at 13:51' }] }, true)}
+<div class="wrap"><div class="words"><h1 data-dark>Self-hosted<br>observability</h1>
+<p data-dark>Vigie collects logs, traces and metrics from JavaScript and TypeScript apps using OpenTelemetry. <b>Follow a request into the background jobs it starts.</b></p>
 ${await actions()}</div></div></section>`
 
 export const startHero = () => {
