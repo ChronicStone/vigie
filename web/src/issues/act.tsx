@@ -9,7 +9,7 @@ import { errorText, useAct, useFn } from "@web/lib/api.ts";
 import { Button, Checkbox, Field, FormDialog, IconButton, Menu, MenuItem, MenuLine, Segmented, Select, useCopied } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { useShellData } from "../shell/data.ts";
-import { refused } from "../shell/refused.ts";
+import { refused, sayGone } from "../shell/refused.ts";
 import { beganWith, briefOf } from "./brief.ts";
 import { linesOf, MergeInto, Split } from "./group.tsx";
 import { PRIORITIES } from "./priority.tsx";
@@ -113,9 +113,9 @@ export function Expected({ fps, onClose, onDone = onClose }: { fps: readonly str
   const [error, setError] = useState<string>();
   const save = () => {
     if (!why.trim()) return setError(`Say why ${fps.length > 1 ? "they are" : "it is"} expected`);
-    const done = { onSuccess: onDone, onError: (failed: Error) => setError(errorText(failed)) };
-    if (alike) mute.mutate({ fp: fps[0]!, reason: why.trim() }, done);
-    else judge.mutate({ fps: [...fps], verdict: "expected", note: why.trim() }, done);
+    const onError = (failed: Error) => setError(errorText(failed));
+    if (alike) mute.mutate({ fp: fps[0]!, reason: why.trim() }, { onSuccess: onDone, onError });
+    else judge.mutate({ fps: [...fps], verdict: "expected", note: why.trim() }, { onSuccess: (told) => { onDone(); sayGone(told); }, onError });
   };
   return (
     <FormDialog kind="issue" title={fps.length > 1 ? `${fps.length} issues are expected` : "It is expected"} doing={{ working: judge.isPending || mute.isPending }} onSave={save} onClose={onClose}>
@@ -131,7 +131,7 @@ export function Give({ fps, has = null, onClose, onDone = onClose }: { fps: read
   const [who, setWho] = useState(has ?? NOBODY);
   const names = people ?? (has ? [has] : []);
   return (
-    <FormDialog kind="person" title={fps.length > 1 ? `Give ${fps.length} issues to` : "Give it to"} doing={{ working: give.isPending, wrong: give.error ? errorText(give.error) : undefined }} onSave={() => give.mutate({ fps: [...fps], assignee: who || null }, { onSuccess: onDone })} onClose={onClose}>
+    <FormDialog kind="person" title={fps.length > 1 ? `Give ${fps.length} issues to` : "Give it to"} doing={{ working: give.isPending, wrong: give.error ? errorText(give.error) : undefined }} onSave={() => give.mutate({ fps: [...fps], assignee: who || null }, { onSuccess: (told) => { onDone(); sayGone(told); } })} onClose={onClose}>
       <Select label="Person" disabled={!people} options={[{ value: NOBODY, label: "Nobody" }, ...names.map((name) => ({ value: name, label: name }))]} value={who} onChange={setWho} />
     </FormDialog>
   );

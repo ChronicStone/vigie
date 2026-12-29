@@ -214,13 +214,14 @@ export function updateIssue(input: { fp: string; status?: "open" | "resolved" | 
     db.query("INSERT INTO issue_activity (fingerprint, at, actor, action, note) VALUES (?, ?, ?, ?, ?)").run(fp, Date.now(), actor.name, shown, text ?? null);
     audit(actor, logged, { ...onIssue(issue), changes: changed(issue, changes) });
   };
-  if (input.status === "resolved") {
+  // What it is already is not written a second time.
+  if (input.status === "resolved" && issue.status !== "resolved") {
     db.query("UPDATE issues SET status = 'resolved', regressed = 0, resolved_at = ? WHERE fingerprint = ?").run(Date.now(), fp);
     note("Resolved", "Resolved an issue", { status: input.status });
   } else if (input.status === "archived") {
     db.query("UPDATE issues SET status = 'archived', archived_until = ? WHERE fingerprint = ?").run(Date.now() + (input.days ?? 1) * 86_400_000, fp);
     note(`Archived for ${input.days ?? 1} day`, "Archived issue", { status: input.status });
-  } else if (input.status === "open") {
+  } else if (input.status === "open" && issue.status !== "open") {
     db.query("UPDATE issues SET status = 'open', archived_until = NULL WHERE fingerprint = ?").run(fp);
     note("Reopened", "Reopened an issue", { status: input.status });
   }
@@ -228,7 +229,7 @@ export function updateIssue(input: { fp: string; status?: "open" | "resolved" | 
     db.query("UPDATE issues SET priority = ? WHERE fingerprint = ?").run(input.priority ?? (issue.environment === "PRD" ? "high" : "medium"), fp);
     note(input.priority ? GAVE + input.priority : TOOK_BACK, "Changed an issue's priority", { priority: input.priority });
   }
-  if (input.assignee !== undefined) {
+  if (input.assignee !== undefined && (input.assignee || null) !== issue.assignee) {
     db.query("UPDATE issues SET assignee = ? WHERE fingerprint = ?").run(input.assignee || null, fp);
     note(input.assignee ? `Assigned to ${input.assignee}` : "Unassigned", "Assigned an issue", { assignee: input.assignee || null });
   }

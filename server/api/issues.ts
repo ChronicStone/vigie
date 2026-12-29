@@ -353,9 +353,11 @@ export async function judgeIssue({ fp: asked, verdict, note = "" }: { fp: string
   const fp = issueOf(asked);
   const issue = toChange<IssueDb>(actor, "issues:write", "issues", fp);
   const now = Date.now();
+  const last = lastVerdict(issue.environment, "issue", fp);
+  // Pressed again after half of many was done, or by two people: what it is already is not said twice.
+  if (verdict === "undo" ? !last && issue.status === "open" : verdict === "fixed" && !note.trim() && issue.status === "resolved") return { ok: true };
   const say = (action: string, text?: string) => db.query("INSERT INTO issue_activity (fingerprint, at, actor, action, note) VALUES (?, ?, ?, ?, ?)").run(fp, now, actor.name, action, text || null);
   if (verdict === "undo") {
-    const last = lastVerdict(issue.environment, "issue", fp);
     if (last) undoVerdict(last.id, actor, now);
     if (issue.status !== "open") updateIssue({ fp, status: "open" }, actor);
     else if (last) say("Took it back");
@@ -363,13 +365,32 @@ export async function judgeIssue({ fp: asked, verdict, note = "" }: { fp: string
     if (verdict === "expected" && !note.trim()) throw new HttpError(400, "Say why it is expected, so that the next person can trust it.");
     const [often] = await query<{ week: number; day: number }>(`SELECT ${TIMES} / 7 AS week, ${timesIf("Timestamp >= toDateTime64({day:String}, 3)")} AS day FROM ${HITS} WHERE Fingerprint IN {fps:Array(String)}`, { params: { env: issue.environment, fps: partsOf(fp), from: dt(now - 7 * DAY), to: dt(now), day: dt(now - DAY) } });
     // The busier of the two: something that began today has no week behind it.
-    saveVerdict({ project: issue.project_id, environment: issue.environment, kind: "issue", target: fp, verdict, note: note.trim(), until: null, usual: Math.max(often?.week ?? 0, often?.day ?? 0), before: issue.status }, actor, now);
+    const usual = Math.max(often?.week ?? 0, often?.day ?? 0);
+    if (last?.verdict === verdict && verdict !== "fixed" && last.note === note.trim() && last.until === null && !worseThanUsual(last, usual)) return { ok: true };
+    saveVerdict({ project: issue.project_id, environment: issue.environment, kind: "issue", target: fp, verdict, note: note.trim(), until: null, usual, before: issue.status }, actor, now);
     if (verdict === "fixed") updateIssue({ fp, status: "resolved", comment: note.trim() || undefined }, actor);
     else say(verdict === "expected" ? "Said it is expected" : "Watches it", note.trim());
   }
   audit(actor, verdict === "undo" ? "Took back a verdict" : `Judged ${verdict}`, { target: { type: "issue", id: fp, name: issue.name }, permission: "issues:write", at: { project: issue.project_id, environment: issue.environment }, ...(note.trim() && { reason: note.trim() }) });
   return { ok: true };
 }
+
+/** One after the other. One that is gone, as when somebody merged it, does not keep the others from it, and is counted. */
+async function each(fps: readonly string[], change: (fp: string) => unknown) {
+  let gone = 0;
+  for (const fp of fps) {
+    try {
+      await change(fp);
+    } catch (error) {
+      if (fps.length === 1 || !(error instanceof HttpError && error.status === 404)) throw error;
+      gone++;
+    }
+  }
+  return { all: fps.length, gone };
+}
+export type ToldMany = Awaited<ReturnType<typeof each>>;
+export const judgeIssues = ({ fps, ...said }: { fps: string[] } & Omit<Parameters<typeof judgeIssue>[0], "fp">, actor: Actor) => each(fps, (fp) => judgeIssue({ ...said, fp }, actor));
+export const updateIssues = ({ fps, ...changes }: { fps: string[] } & Omit<Parameters<typeof updateIssue>[0], "fp">, actor: Actor) => each(fps, (fp) => updateIssue({ ...changes, fp }, actor));
 
 /** Who an issue can be given to: the people of this Vigie, and whoever already has one. */
 export function assignees(actor: Doer) {

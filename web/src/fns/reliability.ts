@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createLinearIssue, muteLike, unmute, createAlert, deleteAlert, pauseAlert, testAlert, updateIssue } from "@server/api/reliability.ts";
+import { createLinearIssue, muteLike, unmute, createAlert, deleteAlert, pauseAlert, testAlert } from "@server/api/reliability.ts";
+import { updateIssues } from "@server/api/issues.ts";
 import { checkAddressLive, mayUsePrivateAddress } from "@server/lib/checked-url.ts";
 import { getRequest } from "@tanstack/react-start/server";
 import { actorOf } from "@server/auth.ts";
@@ -10,7 +11,7 @@ import { may } from "./auth.ts";
 
 const ruleIn = z.custom<AlertRule>((value) => typeof value === "object" && value !== null && "when" in value && "window" in value, "An alert needs a condition and a window.");
 
-export const updateIssueFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ fps: z.array(z.string()).min(1).max(500), status: z.enum(["open", "resolved", "archived"]).optional(), days: z.number().optional(), priority: z.enum(["high", "medium", "low"]).nullable().optional(), assignee: z.string().nullable().optional(), comment: z.string().optional() })).handler(({ data: { fps, ...data }, context }) => { for (const fp of fps) updateIssue({ ...data, fp }, context.actor); });
+export const updateIssueFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ fps: z.array(z.string()).min(1).max(500), status: z.enum(["open", "resolved", "archived"]).optional(), days: z.number().optional(), priority: z.enum(["high", "medium", "low"]).nullable().optional(), assignee: z.string().nullable().optional(), comment: z.string().optional() })).handler(({ data, context }) => updateIssues(data, context.actor));
 export const muteIssuesFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ fp: z.string(), reason: z.string(), everywhere: z.boolean().optional() })).handler(({ data, context }) => muteLike(data, context.actor));
 export const unmuteFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ id: z.string() })).handler(({ data, context }) => unmute(data, context.actor));
 export const linearIssueFn = createServerFn({ method: "POST" }).middleware([may("issues:write")]).validator(z.object({ fp: z.string() })).handler(({ data, context }) => createLinearIssue(data, context.actor));

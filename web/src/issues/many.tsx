@@ -5,7 +5,7 @@ import { errorText, useAct } from "@web/lib/api.ts";
 import { times } from "@web/lib/say.ts";
 import { Button, FormDialog, Select } from "../kit/index.ts";
 import { Expected, Give } from "./act.tsx";
-import { refused } from "../shell/refused.ts";
+import { refused, sayGone } from "../shell/refused.ts";
 
 /** What can be done to every issue that was picked, in the place of the search. How many they are is said in the place of the tabs. */
 export function Many({ of, onClear }: { of: readonly IssueRow[]; onClear: () => void }) {
@@ -19,7 +19,7 @@ export function Many({ of, onClear }: { of: readonly IssueRow[]; onClear: () => 
       <Button onClick={() => setAsks("give")}>Give to</Button>
       {of.length > 1 && <Button onClick={() => setAsks("merge")}>Merge</Button>}
       <Button onClick={() => setAsks("expected")}>Expected</Button>
-      <Button kind="primary" working={judge.isPending} onClick={() => judge.mutate({ fps, verdict: "fixed" }, { onSuccess: onClear, onError: refused })}>Mark as fixed</Button>
+      <Button kind="primary" working={judge.isPending} onClick={() => judge.mutate({ fps, verdict: "fixed" }, { onSuccess: (told) => { onClear(); sayGone(told); }, onError: refused })}>Mark as fixed</Button>
       {asks === "give" && <Give {...said} has={of.every(({ assignee }) => assignee === of[0]!.assignee) ? of[0]!.assignee : null} />}
       {asks === "expected" && <Expected {...said} />}
       {asks === "merge" && <Merge of={of} onClose={said.onClose} onDone={onClear} />}

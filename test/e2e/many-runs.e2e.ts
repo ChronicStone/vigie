@@ -203,3 +203,32 @@ test("the page of a schedule says who turned its switch off", async () => {
   await shot("schedule-switch");
   expect(complaintsOf(page)).toEqual([]);
 });
+
+test("of several issues, one that somebody else merged does not keep the others from what is said of them", async () => {
+  const state = new Database(join(dir, "vigie.db"));
+  await open("/issues");
+  // The names of the groups are rows too.
+  const issues = page.locator("main [role=grid] [role=rowgroup] [role=row]").filter({ has: page.getByRole("checkbox") });
+  for (const n of [0, 1, 2]) await issues.nth(n).getByRole("checkbox").click();
+  expect(await picked().innerText()).toBe("3 picked");
+  const fixed = () => state.query<{ n: number }, []>("SELECT count(*) AS n FROM issues WHERE status = 'resolved'").get()!.n;
+  const before = fixed();
+  // Merged between the press and its answer: the second one, where the first way of doing it stopped.
+  let sent: string[] = [];
+  await page.route("**/_serverFn/**", (route) => {
+    const said = route.request().postData() ?? "";
+    if (route.request().method() === "POST" && !sent.length) {
+      sent = state.query<{ fp: string }, []>("SELECT fingerprint AS fp FROM issues").all().map(({ fp }) => fp).filter((fp) => said.includes(fp)).toSorted((one, other) => said.indexOf(one) - said.indexOf(other));
+      if (sent.length) state.query("DELETE FROM issues WHERE fingerprint = ?").run(sent[1]!);
+    }
+    return route.continue();
+  });
+  await page.getByRole("button", { name: "Mark as fixed" }).click();
+  await page.getByText("2 of 3 done, 1 gone").waitFor();
+  await page.unroute("**/_serverFn/**");
+  expect(sent).toHaveLength(3);
+  expect(fixed()).toBe(before + 2);
+  expect(await picked().count()).toBe(0);
+  await shot("many-gone");
+  state.close();
+});

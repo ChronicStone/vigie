@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { forVigie } from "../../server/access/reading.ts";
 import { type Actor } from "../../server/api/http.ts";
-import { issueList } from "../../server/api/issues.ts";
+import { issueList, judgeIssues, updateIssues } from "../../server/api/issues.ts";
 import { updateIssue } from "../../server/api/reliability.ts";
 import { HERE, type Origin } from "../../server/ingest/origin.ts";
 import { accept, flushAll } from "../../server/ingest/pipeline.ts";
@@ -89,5 +89,27 @@ describe.skipIf(!CH)("the Issues list", () => {
     expect([open.start, open.step]).toEqual([midnight - 29 * 24 * HOUR, 24 * HOUR]);
     const today = rows.find(({ title }) => title === "FreshError")!.trend;
     expect(today.slice(new Date(now - 0.1 * HOUR).getDate() === new Date().getDate() ? 29 : 28)[0]).toBe(1);
+  });
+  test("what is said of many goes on past one that is gone, and once more writes no second line of history", async () => {
+    await flushAll();
+    const [a, b, gone, d] = ["StillError", "OldError", "QuietError", "FreshError"].map(fpOf) as [string, string, string, string];
+    db.query("DELETE FROM issues WHERE fingerprint = ?").run(gone);
+    const fps = [a, b, gone, d];
+    const count = (table: "issue_activity" | "verdicts" | "audit") => db.query<{ n: number }, []>(`SELECT count(*) AS n FROM ${table}`).get()!.n;
+    const twice = async (press: () => unknown) => {
+      expect(await press()).toEqual({ all: 4, gone: 1 });
+      const written = [count("issue_activity"), count("verdicts"), count("audit")];
+      expect(await press()).toEqual({ all: 4, gone: 1 });
+      expect([count("issue_activity"), count("verdicts"), count("audit")]).toEqual(written);
+    };
+    const said = () => db.query<{ fp: string; action: string }, []>("SELECT fingerprint AS fp, action FROM issue_activity ORDER BY id").all().map(({ fp, action }) => [fp, action]);
+    await twice(() => updateIssues({ fps, assignee: "Grace" }, actor));
+    await twice(() => forVigie(() => judgeIssues({ fps, verdict: "expected", note: "The supplier is away" }, actor)));
+    await twice(() => forVigie(() => judgeIssues({ fps, verdict: "fixed" }, actor)));
+    expect(said()).toEqual(["Assigned to Grace", "Said it is expected", "Resolved"].flatMap((action) => [a, b, d].map((fp) => [fp, action])));
+    // Another reason is another word on it. Alone, one that is gone is a refusal.
+    await forVigie(() => judgeIssues({ fps: [a], verdict: "expected", note: "The bank is closed" }, actor));
+    expect(said().at(-1)).toEqual([a, "Said it is expected"]);
+    await expect(forVigie(() => judgeIssues({ fps: [gone], verdict: "fixed" }, actor))).rejects.toThrow("This issue does not exist.");
   });
 });
