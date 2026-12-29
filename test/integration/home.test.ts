@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { homeFigures, homeList, homeMachines, homeNeeds, homeQueues, homeRoute } from "../../server/api/home.ts";
+import { homeFigures, homeList, homeMachines, homeNeeds, homeQueues, homeRelease, homeRoute } from "../../server/api/home.ts";
 import { localAccess } from "../../server/access/can.ts";
 import { config } from "../../server/config.ts";
 import { customerList } from "../../server/api/customers.ts";
@@ -230,5 +230,32 @@ describe.skipIf(!CH)("home", () => {
   test("what needs someone leads to it", async () => {
     const { needs } = await homeNeeds(input, { id: "ada", name: "Ada", through: "app", access: localAccess() });
     expect(needs[0]).toMatchObject({ about: "queue", title: "mail", value: 20, to: "/jobs/kinds/mail" });
+  });
+
+  test("what runs now is told by the last hours, and the months before them are read once", async () => {
+    const versions = (rows: number, version: string, every: string) => exec(`INSERT INTO logs (Timestamp, Environment, ServiceName, ServiceVersion) SELECT now() - ${every}, 'DEV', 'api', ${version} FROM numbers(${rows})`);
+    // Four versions in seventy days, the last of them for seventeen.
+    await versions(20_000, "concat('v', toString(4 - intDiv(number, 5000)))", "toIntervalMinute(number * 5)");
+    const real = globalThis.fetch;
+    let rows = 0;
+    const asked = async () => {
+      rows = 0;
+      globalThis.fetch = Object.assign(async (...of: Parameters<typeof fetch>) => {
+        const answer = await real(...of);
+        rows += ((await answer.clone().json().catch(() => null)) as { statistics?: { rows_read: number } } | null)?.statistics?.rows_read ?? 0;
+        return answer;
+      }, real);
+      try { return (await homeRelease({ env: "DEV" }))?.version; } finally { globalThis.fetch = real; }
+    };
+    expect(await asked()).toBe("v4");
+    expect(rows).toBeGreaterThanOrEqual(20_000);
+    expect(await asked()).toBe("v4");
+    expect(rows).toBeLessThan(5_000);
+    // Going back to an old one is no release, and a new one is known at once.
+    await versions(1, "'v2'", "toIntervalSecond(1)");
+    expect(await asked()).toBe("v4");
+    await versions(1, "'v5'", "toIntervalSecond(1)");
+    expect(await asked()).toBe("v5");
+    expect(rows).toBeLessThan(5_000);
   });
 });

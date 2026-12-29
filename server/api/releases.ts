@@ -13,6 +13,7 @@ import { type MadeBy } from "../state/releases.ts";
 import { EXT_FAILED, EXT_METHOD, EXT_OP } from "./backend.ts";
 import { type Actor, dt, HttpError, MS } from "./http.ts";
 import { titleOf, workOf } from "./issues.ts";
+import { keep } from "./keep.ts";
 import { type Marker, markers } from "./markers.ts";
 import { githubSite } from "../lib/github.ts";
 import { githubOf } from "../state/github.ts";
@@ -54,8 +55,13 @@ export function releasesFrom(seen: readonly { version: string; service: string; 
   }).toSorted((a, b) => b.at - a.at);
 }
 
+/** Which versions sent something before or since a moment, and from when to when. */
+const heardIn = (env: string, side: "<" | ">=", at: number) => query<{ version: string; service: string; first: number; last: number }>(`SELECT ServiceVersion AS version, ServiceName AS service, ${MS("min(Timestamp)")} AS first, ${MS("max(Timestamp)")} AS last FROM logs WHERE Environment = {env:String} AND ServiceVersion != '' AND Timestamp ${side} toDateTime64({at:String}, 3) GROUP BY version, service`, { params: { env, at: dt(at) } });
+
+/** Only all the logs there are tell when a version came first. Those of the last hour or two still change and are read each time, the months before them once an hour. */
 export async function allReleases(env: string) {
-  const seen = await query<{ version: string; service: string; first: number; last: number }>(`SELECT ServiceVersion AS version, ServiceName AS service, ${MS("min(Timestamp)")} AS first, ${MS("max(Timestamp)")} AS last FROM logs WHERE Environment = {env:String} AND ServiceVersion != '' GROUP BY version, service`, { params: { env } });
+  const lately = Math.floor(Date.now() / HOUR) * HOUR - HOUR;
+  const seen = (await Promise.all([keep(`versions ${env} ${lately}`, HOUR, () => heardIn(env, "<", lately)), heardIn(env, ">=", lately)])).flat();
   const declared = readable().query<{ version: string; service: string; at: number; declared_by: string | null; made_by: string }, [string]>("SELECT version, service, at, declared_by, made_by FROM deployments WHERE environment = ? ORDER BY at DESC LIMIT 1000").all(env);
   return releasesFrom(seen, declared.map(({ declared_by, made_by, ...one }) => ({ ...one, by: declared_by ?? "", made: JSON.parse(made_by) as MadeBy })));
 }
