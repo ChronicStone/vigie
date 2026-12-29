@@ -6,7 +6,7 @@
 - **The menu says where things are.** Search is at its top, the places are in groups (Triage, Investigate, System, Product, and those of your own project), and a place opens on its own pages under it. Settings are one page with a menu of its own.
 - **Logs are a list, one line for each entry, in the order of time.** A line opens at the right with what it says, its trace, its error and its fields. Any value there filters the list. In **Live**, a line that has just come has a light on it for a moment.
 - **One kind of event is a filter of its lines**, no longer a page of its own. Its median, its slowest 5%, its columns and its groups are there. An address that you kept still leads to it.
-- **The map is a canvas.** Walk around it, zoom, look for a service, group them by team or by what they do, and open one beside it. It is made for hundreds of services: from afar each group is one block, up close each service says its calls, its failures and its machines.
+- **The map is a canvas.** Walk around it, zoom, look for a place, and open one beside it. A service, its queue and its workers stand in one street, with what they all share under them, and one wire goes from one block to another. A system of 200 services stays readable.
 - **Home begins with what needs somebody.** What an agent waits for is allowed or refused there.
 - **Issues open on the Inbox**, those that nobody took. **Traces open on the slowest**, and **Web** on its views.
 - **An issue says where it broke in time.** The steps before the error, the lines of your code, what the failures share, and the releases, on one page.
