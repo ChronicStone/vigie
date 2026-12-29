@@ -4,7 +4,7 @@
  * Needs CLICKHOUSE_URL and `bun run build`.
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import type { Page } from "playwright-core";
+import type { Page, Route } from "playwright-core";
 import { ENGINE } from "./browser.ts";
 import { everywhere, inPrd, settled } from "./everywhere.ts";
 import { createOwner, type Running, start } from "./running.ts";
@@ -211,6 +211,24 @@ test("a dashboard, changed without a mouse", async () => {
   await charts.waitFor({ state: "detached" });
   await page.waitForTimeout(200);
   expect(await here()).not.toBe("nothing");
+});
+
+test("Enter that is held, or pressed again before the answer, asks once", async () => {
+  await visit("/dashboards");
+  await page.getByRole("button", { name: "New dashboard" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Once only");
+  let sent = 0;
+  const slowly = async (route: Route) => {
+    if (route.request().postData()?.includes("Once only")) { sent++; await page.waitForTimeout(600); }
+    await route.fallback();
+  };
+  await page.route(/\/_serverFn\//, slowly);
+  for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/dashboards\/\w+/);
+  await page.unroute(/\/_serverFn\//, slowly);
+  expect(sent).toBe(1);
 });
 
 /** Tab until one is on what is called so. */

@@ -149,15 +149,14 @@ function Address({ kind, agent, isNext }: { kind: AgentKind; agent: Agent | unde
   const lost = agent?.unreadable;
   // The address and the token of a routine are given together.
   const isShut = Boolean(agent?.host) && !isOpen && !(kind === "claude" && lost?.secret);
-  const keep = () => agent && address.trim() && (kind !== "claude" || token.trim()) && save.run({ id: agent.id, address, ...(kind === "claude" && { token }) }, () => { setAddress(""); setToken(""); setOpen(false); });
-  const onKeyDown = (event: { key: string }) => { if (event.key === "Enter") keep(); };
+  const keep = () => agent && !save.working && address.trim() && (kind !== "claude" || token.trim()) && save.run({ id: agent.id, address, ...(kind === "claude" && { token }) }, () => { setAddress(""); setToken(""); setOpen(false); });
   if (isShut) return <Step name="Address" done value={agent!.host}><Button onClick={() => setOpen(true)}>Change</Button></Step>;
   // On the row that ends what is given together.
   const buttons = <>{isOpen && <Button onClick={() => setOpen(false)}>Cancel</Button>}<Button kind={isNext && address ? "primary" : "secondary"} disabled={!agent} working={save.working} onClick={keep}>Save</Button></>;
   return (
     <>
-      <Step name="Address" done={false} value={<Field label="Address" hideLabel mono disabled={!agent} placeholder={LIKE[kind]} value={address} error={save.wrong || (lost?.address && !address ? UNREADABLE : undefined)} autoComplete="off" spellCheck={false} onValueChange={(next: string) => { setAddress(next); save.reset(); }} onKeyDown={onKeyDown} />}>{kind !== "claude" && buttons}</Step>
-      {kind === "claude" && <Step name="Token" done={false} value={<Field label="Token" hideLabel mono type="password" disabled={!agent} error={lost?.secret && !token ? UNREADABLE : undefined} value={token} autoComplete="off" onValueChange={(next: string) => setToken(next)} onKeyDown={onKeyDown} />}>{buttons}</Step>}
+      <Step name="Address" done={false} value={<Field label="Address" hideLabel mono disabled={!agent} placeholder={LIKE[kind]} value={address} error={save.wrong || (lost?.address && !address ? UNREADABLE : undefined)} autoComplete="off" spellCheck={false} onValueChange={(next: string) => { setAddress(next); save.reset(); }} onEnter={keep} />}>{kind !== "claude" && buttons}</Step>
+      {kind === "claude" && <Step name="Token" done={false} value={<Field label="Token" hideLabel mono type="password" disabled={!agent} error={lost?.secret && !token ? UNREADABLE : undefined} value={token} autoComplete="off" onValueChange={(next: string) => setToken(next)} onEnter={keep} />}>{buttons}</Step>}
       {save.again}
     </>
   );

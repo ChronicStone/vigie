@@ -221,7 +221,7 @@ export function Timeline({ incident, acts, few, span }: { incident: IncidentPage
   const [text, setText] = useState("");
   const [all, setAll] = useState(false);
   const [writes, setWrites] = useState(false);
-  const add = () => { if (text.trim()) acts.note(text.trim(), () => { setText(""); setWrites(false); }); };
+  const add = () => { if (text.trim() && !acts.working) acts.note(text.trim(), () => { setText(""); setWrites(false); }); };
   const tried = to === null ? "What did you try?" : "What was it?";
   const most = few ?? FEW;
   const today = dayOf(to ?? now);

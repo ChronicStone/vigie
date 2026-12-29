@@ -7,7 +7,7 @@ export function FormDialog({ title, mark, save, more, working, wrong, onSave, on
   const id = useId();
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} kind="settings" mark={mark} title={title} more={more && <More of={title}>{more}</More>} actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button type="submit" form={id} kind="primary" working={working}>{save}</Button></>}>
-      <form id={id} noValidate className={css.form} onSubmit={(event: FormEvent) => { event.preventDefault(); onSave(); }}>
+      <form id={id} noValidate className={css.form} onSubmit={(event: FormEvent) => { event.preventDefault(); if (!working) onSave(); }}>
         {children}
         <Refused>{wrong}</Refused>
       </form>

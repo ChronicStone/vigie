@@ -166,6 +166,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const save = useAct(saveBoardFn);
   const go = useGo();
   const make = () => {
+    if (save.isPending) return;
     if (!name.trim()) return setTried(true);
     save.mutate({ title: name }, { onSuccess: ({ id }) => go(`/dashboards/${id}`, { edit: true }), onError: refused });
   };

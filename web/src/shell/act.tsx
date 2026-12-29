@@ -54,6 +54,7 @@ export function RunWhy({ id, about, says, verb, again, onClose }: { id: string; 
   /** They read what is not usual about this one, so the next press is their yes to it. */
   const [sure, setSure] = useState(false);
   const save = () => {
+    if (act.isPending) return;
     if (!reason.trim()) return setError("Say why");
     act.mutate({ id, env, action: verb, reason: reason.trim(), again, sure }, {
       onSuccess: (did) => { if (did.ok) return onClose(); setSure(true); setError(`${did.ask} Press again to do it.`); },
@@ -62,7 +63,7 @@ export function RunWhy({ id, about, says, verb, again, onClose }: { id: string; 
   };
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()} kind="run" title={`${says}: ${about}`} actions={<><Button kind="quiet" onClick={onClose}>Close</Button><Button kind="primary" working={act.isPending} onClick={save}>{says}</Button></>}>
-      <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onKeyDown={(event) => event.key === "Enter" && save()} />
+      <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onEnter={save} />
     </Dialog>
   );
 }

@@ -21,7 +21,8 @@ export function Field({ label, hideLabel, hint, error, icon, shortcut, mono, uni
   const follow = written && ((event: { currentTarget: HTMLElement }) => { if (shown.current) shown.current.scrollLeft = event.currentTarget.scrollLeft; });
   const press: Input["onKeyDown"] = (event) => {
     onKeyDown?.(event);
-    if (event.key === "Enter") onEnter?.();
+    // A key that is held is one press.
+    if (event.key === "Enter" && !event.repeat) onEnter?.();
     if (!onLeave || (event.key !== "Escape" && event.key !== "ArrowDown")) return;
     event.preventDefault();
     onLeave();

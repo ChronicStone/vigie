@@ -71,7 +71,7 @@ export function MoreActs({ alert, acts, code, opens, isQuietBeside = false }: { 
 export function Rename({ name, working, onClose, onSave }: { name: string; working?: boolean; onClose: () => void; onSave: (name: string) => void }) {
   const [text, setText] = useState(name);
   const [error, setError] = useState<string>();
-  const save = () => (text.trim() ? onSave(text.trim()) : setError("Give it a name"));
+  const save = () => (working ? undefined : text.trim() ? onSave(text.trim()) : setError("Give it a name"));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} kind="bell" title="Rename" actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button kind="primary" working={working} onClick={save}>Save</Button></>}>
       <Field label="Name" value={text} error={error} maxLength={120} onValueChange={(next: string) => { setText(next); setError(undefined); }} onEnter={save} />

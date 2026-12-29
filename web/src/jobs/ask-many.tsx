@@ -48,6 +48,7 @@ export default function AskMany({ verb, look, onClose }: { verb: Verb; look: Loo
   const run = useAct(bulkRunFn, ONCE_TOLD);
   const title = `${DOES[verb].button}: ${runsOf(look.runs)}`;
   const start = () => {
+    if (run.isPending) return;
     if (!reason.trim()) return setError("Say why");
     run.mutate({ id: look.id, reason: reason.trim() }, { onSuccess: () => setStarted(true), onError: (wrong) => setError(errorText(wrong)) });
   };
@@ -56,7 +57,7 @@ export default function AskMany({ verb, look, onClose }: { verb: Verb; look: Loo
   const close = <Button kind="quiet" onClick={() => onClose(false)}>Close</Button>;
   return (
     <Dialog open onOpenChange={(next) => !next && onClose(false)} kind="run" title={title} description={<Says verb={verb} look={look} />} actions={<>{close}{look.runs > 0 && <Button kind="primary" working={run.isPending} onClick={start}>{`${DOES[verb].button} ${say.count(look.runs)}`}</Button>}</>}>
-      {look.runs > 0 && <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onKeyDown={(event) => event.key === "Enter" && start()} />}
+      {look.runs > 0 && <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onEnter={start} />}
     </Dialog>
   );
 }
