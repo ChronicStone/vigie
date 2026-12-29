@@ -14,9 +14,10 @@ import { split } from './parts/split.ts'
 import { story } from './parts/story.ts'
 import { tell } from './parts/tell.ts'
 import { trace } from './parts/trace.ts'
+import { lostFiles } from './world/lost.ts'
 
-/** What the page asks for once somebody reads that far. */
-export const files = (): Record<string, string> => { const { missing, ...drawings } = quayFiles(); return missing && drawings }
+/** What the page asks for once somebody reads that far, and the picture of a page that is not there. */
+export const files = (): Record<string, string> => { const { missing, ...drawings } = quayFiles(); return missing && { ...drawings, ...lostFiles() } }
 
 export const page = async () => `<a class="skip b first" href="#story">Skip the picture</a>
 <header class="top"><div class="wrap"><a class="logo" href="/">${mark()}Vigie</a><nav aria-label="Main"><a class="far" href="#sees">What it sees</a><a class="far" href="#how">How it works</a><a class="far" href="#agents">Agents</a><a href="/docs">Docs</a><a class="git" href="${GITHUB}">GitHub</a><a class="b first" href="/docs">Get started</a></nav></div></header>

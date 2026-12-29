@@ -98,7 +98,7 @@ kbd { font: 400 13px/20px var(--sans); color: var(--faint); } .search kbd { marg
 .bar:has(+ .lost) .menu { display: none !important; }
 .lost { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; width: min(1160px, 100%); min-height: calc(100vh - var(--bar)); margin: auto; padding: 12vh 24px 0; overflow: hidden; }
 .lost h1 { font-size: 36px; line-height: 42px; font-weight: 600; letter-spacing: -0.035em; color: var(--lit); } .lost p { margin-top: 12px; font-size: 17px; line-height: 27px; color: var(--text-2); text-wrap: pretty; } .lost .acts { display: flex; gap: 6px; margin-top: 22px; }
-.lost svg { width: 100%; height: auto; } .lost .light { fill: light-dark(#0f0f0f, #fff); } .lost .far, .lost .rock { fill: light-dark(#e6e6e6, #202020); } .lost .stone { fill: light-dark(#c4c4c4, #383838); } .lost .band { fill: light-dark(#d6d6d6, #2a2a2a); }
+.lost img { width: 100%; height: auto; margin-top: -40px; } .dark .lost .noon, html:not(.dark) .lost .night { display: none; } @media (max-width: 640px) { .lost img { width: 760px; max-width: none; margin-left: calc(100% - 760px); } }
 
 @media (max-width: 1240px) { :root { --gap: 40px; --menu: 200px; } }
 @media (max-width: 1120px) {

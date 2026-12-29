@@ -157,7 +157,7 @@ const start = (names: string, alert: string) => `import { ${names} } from "@vigi
 
 ${alert}
 // Give a route, a job or an order the name your team uses, and say what should happen to it:
-// ${homepage}/docs/guides/code
+// ${homepage}/docs/reference/code
 `;
 const OF_REQUESTS = start("vigie", `/** One request in twenty is answered with an error of ours. */
 vigie.alert("requests-fail", {
