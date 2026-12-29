@@ -19,6 +19,7 @@ import { mainStep, pathOf, shownSteps } from "../traces/reading.ts";
 import { isShort, OnlyLogs, StepRail, StepToCome, UnderSteps, underOf, UnderToCome, type UnderShape } from "../traces/step-rail.tsx";
 import { shapeOf, Strip, StripToCome, type StripShape } from "../traces/strip.tsx";
 import css from "../traces/trace.module.css";
+import { actsOf } from "../traces/ways.ts";
 
 const search = z.object({
   /** The step in the rail. "none" when it was closed. */
@@ -35,7 +36,7 @@ const isBroken = ({ steps }: TracePage) => steps.some((one) => one.bad);
 /** What the next wait must know of a trace to stand where it will. */
 type Plan = { job: boolean; tag: boolean; acts: string[]; facts: number; strip: StripShape; broken: boolean; rows: RowToCome[]; under: UnderShape };
 const FIRST: Plan = { job: false, tag: true, acts: ["Open route"], facts: 120, strip: { facts: ["Duration", "Usual", "Started", "Release"], parts: 3 }, broken: false, under: { error: 0, usual: true, logs: 1 }, rows: [0, 1, 1, 2, 1].map((depth, i) => ({ depth, name: 18 + ((i * 7) % 12) })) };
-const planOf = (trace: TracePage): Plan => ({ job: Boolean(trace.job), tag: tagOf(trace) !== undefined, acts: [actOf(trace)?.[1]].filter((act) => act !== undefined), facts: Math.min(420, factsOf(trace).join("  ").length * 7), strip: shapeOf(trace), broken: isBroken(trace), rows: rowsToCome(trace.steps), under: underOf(trace) });
+const planOf = (trace: TracePage): Plan => ({ job: Boolean(trace.job), tag: tagOf(trace) !== undefined, acts: actsOf(trace).map(([, label]) => label), facts: Math.min(420, factsOf(trace).join("  ").length * 7), strip: shapeOf(trace), broken: isBroken(trace), rows: rowsToCome(trace.steps), under: underOf(trace) });
 
 function TraceRoute() {
   const { id } = Route.useParams();
@@ -138,12 +139,6 @@ function tagOf({ failed, status, open }: TracePage) {
   if (status >= 400) return <Tag tone="warn">{`Refused ${status}`}</Tag>;
   return open ? <Tag tone="quiet">Not ended</Tag> : status > 0 ? <Tag tone="good">{String(status)}</Tag> : undefined;
 }
-/** The page it leads to first: what is wrong, the run it is, or the others of its route. */
-function actOf({ issue, task, id, route, method }: TracePage): readonly [of: Subject, label: string] | undefined {
-  if (issue) return [{ is: "issue", id: issue }, "Open issue"];
-  if (task) return [{ is: "run", id: task, trace: id }, "Open run"];
-  return route && method ? [{ is: "route", method, route }, "Open route"] : undefined;
-}
 /** What is said of it beside its name, in words, to know how long the next will be. */
 const factsOf = ({ says, customer, user, open, service }: TracePage) => [says, (customer ?? user)?.name, open?.worker, service].filter((fact): fact is string => Boolean(fact));
 
@@ -155,9 +150,9 @@ function Header({ id, trace, plan, facts }: { id: string; facts: ReactNode } & (
   const share = narrow ? <BarTools>{button}</BarTools> : button;
   if (!trace) return <ObjectHeader kind={plan.job ? "queue" : "traces"} mono={!plan.job} tag={plan.tag && <Hole w={44} as="tag" />} menu={<More id={id} />} actions={<>{share}{plan.acts.filter(isBeside).map((act) => <Hole key={act} w={92} as="control" />)}</>} facts={facts}><Hole w={plan.facts} /></ObjectHeader>;
   const { failed, job, says, customer, user, open, service, version } = trace;
-  const act = actOf(trace);
+  const acts = actsOf(trace);
   return (
-    <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)} menu={<More id={id} trace={trace} act={act && !isBeside(act[1]) ? act : undefined} />} actions={<>{share}{act && isBeside(act[1]) && <ButtonLink render={<Go {...toOf(act[0])} />}>{act[1]}</ButtonLink>}</>} facts={facts}>
+    <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={tagOf(trace)} menu={<More id={id} trace={trace} acts={acts.filter(([, label]) => !isBeside(label))} />} actions={<>{share}{acts.filter(([, label]) => isBeside(label)).map(([of, label]) => <ButtonLink key={label} render={<Go {...toOf(of)} />}>{label}</ButtonLink>)}</>} facts={facts}>
       <span className={css.facts}>
         {says && <span>{says}</span>}
         {customer ? <Name bare of={{ is: "account", ...customer }} /> : user && <Name bare of={{ is: "person", ...user }} />}
@@ -169,13 +164,13 @@ function Header({ id, trace, plan, facts }: { id: string; facts: ReactNode } & (
   );
 }
 
-function More({ id, trace, act }: { id: string; trace?: TracePage | undefined; /** Where it leads, when no button says it. */ act?: ReturnType<typeof actOf> }) {
+function More({ id, trace, acts = [] }: { id: string; trace?: TracePage | undefined; /** Where it leads, when no button says it. */ acts?: ReturnType<typeof actsOf> }) {
   const go = useGo();
   const open = (of: Subject) => { const { to, search } = toOf(of); go(to, search); };
   return (
     <ThingMenu of={{ is: "trace", id }} isOpen kind="secondary">
-      {act && <MenuItem onSelect={() => open(act[0])}>{act[1]}</MenuItem>}
-      {trace?.route && trace.method && actOf(trace)?.[0].is !== "route" && <MenuItem onSelect={() => open({ is: "route", method: trace.method, route: trace.route })}>Open route</MenuItem>}
+      {acts.map(([of, label]) => <MenuItem key={label} onSelect={() => open(of)}>{label}</MenuItem>)}
+      {trace?.route && trace.method && actsOf(trace)[0]?.[0].is !== "route" && <MenuItem onSelect={() => open({ is: "route", method: trace.method, route: trace.route })}>Open route</MenuItem>}
       {trace && <MenuItem onSelect={() => copyText(briefOf(trace))}>Give to an agent</MenuItem>}
       <MenuItem onSelect={() => copyText(id)}>Copy id</MenuItem>
     </ThingMenu>
