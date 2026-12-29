@@ -6,7 +6,7 @@ import { clock, useNow } from "./clock.ts";
 export const RANGES = { "15m": 900_000, "1h": 3_600_000, "6h": 21_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 } as const;
 export type Range = keyof typeof RANGES;
 /** A name the project's telemetry carries, such as PRD. */
-export type Env = string;
+type Env = string;
 /** `first`: when its first event came. */
 export type Environment = { key: Env; label: string; /** A mistake is felt there: the main one. */ protected?: boolean; first?: number | null };
 
@@ -62,9 +62,9 @@ export function rememberRange(range: Range) {
 
 const rangeOf = ({ range }: RootSearch): Range => range ?? storedRange() ?? "1h";
 const isCustom = ({ from, to }: RootSearch) => Boolean(from && to);
-/** Before each page, and at each change of its address. */
-export function followPeriod(search: RootSearch) {
-  clock.setPace(isCustom(search) ? null : RANGES[rangeOf(search)], Boolean(search.live));
+/** Before each page, and at each change of its address. One with an end of its own stands still, where the page reads it. */
+export function followPeriod(search: RootSearch, hasPeriod: boolean) {
+  clock.setPace(hasPeriod && isCustom(search) ? null : RANGES[rangeOf(search)], Boolean(search.live));
   clock.wake();
 }
 
@@ -79,7 +79,16 @@ export function useScope() {
   const from = custom ? search.from! : beginning(now, RANGES[range], first);
   const services = search.svc ?? "";
   const params = useMemo(() => ({ env, from, to, services: services || undefined }), [env, from, to, services]);
-  return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params };
+  /** The same while only the time goes on: what somebody chose in it still holds. */
+  const place = `${search.project ?? ""} ${env} ${custom ? `${from} ${to}` : range} ${services}`;
+  return { env, range: custom ? ("custom" as const) : range, from, to, custom, live, services, params, place };
+}
+
+/** What a page without a period reads: this moment. The address keeps the period of the page before, for whoever goes back to it. */
+export function usePresent() {
+  const { env } = useScope();
+  const to = useNow();
+  return { env, from: to - RANGES["1h"], to };
 }
 
 export function useSetScope() {

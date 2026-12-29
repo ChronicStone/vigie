@@ -25,10 +25,11 @@ function useActs() {
   return { any: api || presses.length > 0, may, /** What the app allows is known. Not to be told is a no. */ told: data !== undefined || isError };
 }
 export const useCanAct = () => useActs().any;
-/** Those of these that can be asked, once that is known. */
+/** Those of these that can be asked, once that is known. Where nothing can, that is known before the run is. */
 export function useMay(verbs: Verb[], on: On | undefined) {
-  const { may, told } = useActs();
-  return on && told ? verbs.filter((verb) => may(verb, on)) : undefined;
+  const { any, may, told } = useActs();
+  if (!told) return undefined;
+  return on ? verbs.filter((verb) => may(verb, on)) : any ? undefined : [];
 }
 
 /** The app writes down why, so the question comes before the action. It says the word that was pressed. */
@@ -39,12 +40,13 @@ export function RunButton({ id, about, verb, on, again, kind, children }: { id: 
   return (
     <>
       <Button kind={kind} onClick={() => setOpen(true)}>{children}</Button>
-      {open && <Why id={id} about={about} says={children} verb={verb} again={again} onClose={() => setOpen(false)} />}
+      {open && <RunWhy id={id} about={about} says={children} verb={verb} again={again} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Why({ id, about, says, verb, again, onClose }: { id: string; about: string; says: string; verb: Verb; again?: boolean; onClose: () => void }) {
+/** Asks why, then asks the app. */
+export function RunWhy({ id, about, says, verb, again, onClose }: { id: string; about: string; says: string; verb: Verb; again?: boolean; onClose: () => void }) {
   const { env } = useScope();
   const act = useAct(taskActionFn, ONCE_TOLD);
   const [reason, setReason] = useState("");
@@ -52,6 +54,7 @@ function Why({ id, about, says, verb, again, onClose }: { id: string; about: str
   /** They read what is not usual about this one, so the next press is their yes to it. */
   const [sure, setSure] = useState(false);
   const save = () => {
+    if (act.isPending) return;
     if (!reason.trim()) return setError("Say why");
     act.mutate({ id, env, action: verb, reason: reason.trim(), again, sure }, {
       onSuccess: (did) => { if (did.ok) return onClose(); setSure(true); setError(`${did.ask} Press again to do it.`); },
@@ -60,7 +63,7 @@ function Why({ id, about, says, verb, again, onClose }: { id: string; about: str
   };
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()} kind="run" title={`${says}: ${about}`} actions={<><Button kind="quiet" onClick={onClose}>Close</Button><Button kind="primary" working={act.isPending} onClick={save}>{says}</Button></>}>
-      <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onKeyDown={(event) => event.key === "Enter" && save()} />
+      <Field label="Why" value={reason} error={error} onValueChange={(next: string) => { setReason(next); setError(undefined); }} onEnter={save} />
     </Dialog>
   );
 }

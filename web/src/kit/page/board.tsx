@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Beats, Block, Button, Chart, ChartGroup, columnsOf, DayHours, DayStrip, Feed, FeedItem, IconButton, Jam, Measure, Meter, MiniBars, Named, Pairs, ResetZoom, RunBars, Segmented, Sheet, StepArea, Table, Tag, Toggle, type Columns } from "../index.ts";
+import { Beats, Block, Button, Chart, ChartGroup, columnsOf, DayHours, DayStrip, Feed, FeedItem, IconButton, Jam, Measure, Meter, MiniBars, Named, Pairs, RunBars, Segmented, Sheet, StepArea, Table, Tag, Toggle, type Columns } from "../index.ts";
 import { DATA, EVENTS, HOUR, MINUTE, ms, msTick, NOW, percent, random, START } from "./world.ts";
 
 type Idle = { name: string; finished: number; failed: number; takes: string; last: string };
@@ -31,7 +31,15 @@ const grown = Array.from({ length: 60 }, (_, i) => (i < 34 ? (random(i, 3) > 0.6
 const steady = (seed: number) => Array.from({ length: 48 }, (_, i) => 0.4 + 0.3 * Math.sin(i * 0.33 + seed * 2) + 0.2 * random(i, seed));
 const working = (seed: number, until = 70) => Array.from({ length: 70 }, (_, i) => (i < until ? 0.3 + 0.7 * random(i, seed) : null));
 
+/** A quiet application: a few lines a minute, and one that went wrong. */
+const LINES = DATA.requests.map((_, i) => 4 + (i % 3) + ((i * i) % 31 < 4 ? 14 : 0));
+const once = (ago: number) => LINES.map((_, i) => (LINES.length - i === ago ? 1 : 0));
+
+/** Seven routes over one day: which one is read is the whole of it. */
+const ROUTES = (["GET /v1/cart", "GET /v1/products/:id", "POST /v1/orders/:id/checkout", "GET /v1/search", "GET /v1/session", "POST /v1/payments/webhook", "GET /v1/notifications"] as const).map((label, i) => ({ id: label, label, tone: (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7, values: Array.from({ length: 144 }, (_, at) => 60 + 30 * (7 - i) + 45 * Math.sin(at / 19 + i) + 50 * random(at, i + 11)) }));
+
 export function Board() {
+  const [read, setRead] = useState<string | null>(null);
   const [hours, setHours] = useState<(typeof PERIODS)[number]["value"]>("6");
   const [week, setWeek] = useState(false);
   const [late, setLate] = useState("parcel.pickup.book");
@@ -45,8 +53,8 @@ export function Board() {
           <StepArea values={grown} />
         </Block>
         <Block span={6} kind="queue" title="search.product.index" link={<a href="#queue" />} meta="2 workers"><Measure value={11} label="waiting" aside="12 s" /><StepArea values={steady(1)} max={1.2} /></Block>
-        <Block kind="chart" title="Requests" actions={<><ResetZoom /><Toggle on={week} onChange={setWeek}>Last week</Toggle><Segmented label="Period" options={PERIODS} value={hours} onChange={setHours} /></>}>
-          <Chart {...data} title="Requests" kind="count" height={260} names series={[{ id: "all", label: "Answered", tone: 1, values: DATA.requests }, { id: "refused", label: "Refused", tone: 4, values: DATA.refused }, { id: "failed", label: "Failed", tone: "bad", values: DATA.failed }]} before={week ? { name: "Last week", values: DATA.requestsBefore } : undefined} />
+        <Block kind="chart" title="Requests" actions={<><Toggle on={week} onChange={setWeek}>Last week</Toggle><Segmented label="Period" options={PERIODS} value={hours} onChange={setHours} /></>}>
+          <Chart {...data} title="Requests" kind="count" height={260} names series={[{ id: "all", label: "Answered", tone: 1, values: DATA.requests }, { id: "refused", label: "Refused", tone: 3, values: DATA.refused }, { id: "failed", label: "Failed", tone: "bad", values: DATA.failed }]} before={week ? { name: "Last week", values: DATA.requestsBefore } : undefined} />
         </Block>
         <Block span={6} kind="service" title="Response time">
           <Chart {...data} title="Response time" combine="max" height={200} format={ms} formatTick={msTick} series={[{ id: "p50", label: "p50", tone: 2, values: DATA.p50 }, { id: "p95", label: "p95", tone: 1, values: DATA.p95, fill: true }, { id: "p99", label: "p99", tone: 3, values: DATA.p99 }]} />
@@ -54,6 +62,8 @@ export function Board() {
         <Block span={6} kind="queue" tone="bad" title="Orders waiting">
           <Chart {...data} title="Orders waiting" kind="steps" height={200} series={[{ id: "waiting", label: "Orders waiting", tone: "bad", values: DATA.waiting, fill: true }]} before={week ? { name: "Last week", values: DATA.waitingBefore } : undefined} />
         </Block>
+        <Block span={12} kind="logs" title="Lines per minute"><Chart {...data} title="Lines per minute" kind="count" low height={104} series={[{ id: "all", label: "All", tone: 1, values: LINES }, { id: "warns", label: "Warn", tone: "warn", values: once(90) }, { id: "errors", label: "Error", tone: "bad", values: once(330) }]} /></Block>
+        <Block span={12} kind="chart" title="Slowest 5%" meta="by route"><ChartGroup period={[NOW - 24 * HOUR, NOW]}><Chart title="Slowest 5% by route" kind="steps" combine="mean" quiet start={NOW - 24 * HOUR} step={10 * MINUTE} lead={{ id: read ?? ROUTES[0]!.id, onPoint: setRead }} height={240} format={ms} formatTick={msTick} series={ROUTES} /></ChartGroup></Block>
         <Block span={4} kind="worker" title="Processor"><Chart {...data} title="Processor" height={140} max={100} format={percent} series={[{ id: "one", label: "worker-1", tone: 1, values: DATA.cpu1 }, { id: "two", label: "worker-2", tone: 2, values: DATA.cpu2 }]} /></Block>
         <Block span={4} kind="database" title="Connections"><Chart {...data} title="Connections" height={140} limit={{ value: 100, label: "Limit 100" }} series={[{ id: "open", label: "Open", tone: 1, values: DATA.connections, fill: true }]} /></Block>
         <Block span={4} kind="service" title="Event loop delay"><Chart {...data} title="Event loop delay" height={140} combine="max" format={ms} formatTick={msTick} series={[{ id: "delay", label: "Delay", tone: 1, values: DATA.delay, fill: true }]} /></Block>
@@ -62,10 +72,10 @@ export function Board() {
         </Block>
         <Block span={4} kind="clock" title="Timeline">
           <Feed>
-            <FeedItem at="Now" kind="queue" bad>14 orders waiting</FeedItem>
-            <FeedItem at="14:26" by="Tom Vidal"><b>Tom</b> restarted worker-2, still silent</FeedItem>
-            <FeedItem at="14:10" kind="message">Told #shop-ops and Tom</FeedItem>
-            <FeedItem at="13:50" kind="release">Release 8d1e07</FeedItem>
+            <FeedItem at="Now" tone="bad">14 orders waiting</FeedItem>
+            <FeedItem at="14:26" tone="act" detail="Tom Vidal">Restarted worker-2, still silent</FeedItem>
+            <FeedItem at="14:10" tone="warn">Nobody to tell</FeedItem>
+            <FeedItem at="24 Dec 13:50">Release 8d1e07</FeedItem>
           </Feed>
         </Block>
         <Block span={8} kind="clock" title="Schedules" meta={SCHEDULES.length}><Table fit tall label="Schedules" columns={HOURS} rows={SCHEDULES} rowId={(row) => row.name} selected={late} onSelect={setLate} isBad={(row) => Boolean(row.missed)} empty="No schedule yet." /></Block>

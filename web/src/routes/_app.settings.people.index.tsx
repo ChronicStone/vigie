@@ -4,17 +4,19 @@ import { z } from "@web/lib/search.ts";
 import type { InvitedRow, PersonRow } from "@server/api/people-page.ts";
 import { turnOffFn } from "../fns/admin.ts";
 import { changeReachFn, peoplePageFn } from "../fns/settings.ts";
-import { Answer, Button, type Column, Dots, Face, Field, Hole, MenuItem, MenuLine, Nothing, Part, Parts, Read, Rows, Select, Tools, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, Field, MenuChoice, MenuItem, MenuLine, NothingYet, Parts, PixelIcon, Select, Sheet, type ThingProps, Things, usePlan, Who } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { pieceOf } from "../settings/access.ts";
 import { useDo } from "../settings/again.tsx";
 import form from "../settings/form.module.css";
 import { InvitedDialog, InviteDialog, LetInDialog, NewTeam, RemoveDialog } from "../settings/people-dialogs.tsx";
 import { isAsking, ownOf, secondFactorOf, type People } from "../settings/people.ts";
-import { Chosen } from "../settings/to-come.tsx";
 import { counted, seen } from "../settings/words.ts";
+import { BarMenu, BarNew, BarTools } from "../shell/bar.tsx";
 import { useShellData } from "../shell/data.ts";
 
 const search = z.object({
@@ -37,115 +39,101 @@ export const Route = createFileRoute("/_app/settings/people/")({
 
 /** Whoever runs one project, and not the company, sees the people of that project on its page. */
 function PeoplePage() {
-  const may = useShellData().data?.me.may;
+  const { data: shell, error } = useShellData();
+  const may = shell?.me.may;
   const asked = useFn(peoplePageFn, undefined, { refetchInterval: false });
   if (may && !may.includes("people:manage") && may.includes("project-access:manage")) return <Navigate replace to="/settings/projects" />;
   const page = (data?: People) => <Page data={data} />;
-  // Until it is known who asks, a refusal may be a page to go to.
-  return <Answer of={may ? asked : { ...asked, error: null }} waiting={page()}>{page}</Answer>;
+  // Until it is known who asks, a refusal may be a page to go to. When nobody can say who, it is said.
+  return <Answer of={may || error ? asked : { ...asked, error: null }} waiting={page()}>{page}</Answer>;
 }
 
-type Row = { person: PersonRow; invite?: never } | { invite: InvitedRow; person?: never };
 const EVERY = "";
+const LANES = [236, 116, 88, 96, 86];
 type Opened = { is: "invite" | "team" } | { is: "answer" | "remove"; person: PersonRow } | { is: "invited"; invite: InvitedRow };
+type Change = ReturnType<typeof useDo<typeof changeReachFn>>;
 
 function Page({ data }: { data: People | undefined }) {
   const { at: { only, role }, step } = useAddress(Route);
-  const plan = usePlan("people", data && { teams: data.teams.length > 0 }, { teams: false });
-  const go = useGo();
+  const plan = usePlan("people", data && { teams: data.teams.length > 0, asks: data.people.some(isAsking), invited: data.invited.length > 0 }, { teams: false, asks: false, invited: false });
+  const [go, narrow, now] = [useGo(), useNarrow(), useNow()];
   const [text, setText] = useState("");
   const [team, setTeam] = useState(EVERY);
   const [opened, setOpened] = useState<Opened | null>(null);
   const turn = useDo(turnOffFn);
+  const change = useDo(changeReachFn);
+  const wrong = turn.wrong || change.wrong;
   const wanted = useDeferredValue(text).trim().toLowerCase();
+  const isNarrowed = team !== EVERY || only !== undefined || role !== undefined;
   const has = (...words: string[]) => !wanted || words.some((word) => word.toLowerCase().includes(wanted));
-  const found = data?.people.filter((person) => has(person.name, person.email, ...person.teams.map(({ name }) => name)) && (team === EVERY || person.teams.some(({ id }) => id === team)) && (!only || secondFactorOf(person).isLate) && (!role || person.held.some((held) => held.role.id === role)));
-  const rows: Row[] | undefined = found && [
-    ...found.filter(isAsking).map((person) => ({ person })),
-    ...found.filter((person) => !isAsking(person)).map((person) => ({ person })),
-    ...(team || only || role ? [] : data!.invited.filter(({ email }) => has(email)).map((invite) => ({ invite }))),
-  ];
+  const found = data?.people.filter((person) => has(person.name, person.email, ...person.teams.map(({ name }) => name)));
+  const here = found?.filter((person) => !isAsking(person) && (team === EVERY || person.teams.some(({ id }) => id === team)) && (!only || secondFactorOf(person, now).isLate) && (!role || person.held.some((held) => held.role.id === role)));
+  const asking = found?.filter(isAsking);
+  const invited = data?.invited.filter(({ email }) => has(email));
+  const nameOf = (id: string | undefined) => data?.roles.find((one) => one.id === id)?.name ?? id ?? "None";
   const close = () => setOpened(null);
   const clear = () => { setText(""); setTeam(EVERY); if (only || role) step({ only: undefined, role: undefined }); };
+  const teams = [{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))];
 
-  const columns: Column<Row>[] = [
-    { head: "Person", width: "minmax(0, 316fr)", slim: "minmax(0, 1fr)", cell: ({ person, invite }) => {
-      const late = person && secondFactorOf(person).isLate ? secondFactorOf(person).says : undefined;
-      return <Face name={person?.name ?? invite!.email} under={person ? <><Read>{person.email}</Read>{late && <em className={form.onPhone}>{`Two-factor: ${late}`}</em>}</> : `by ${invite!.by}`} asks={person && isAsking(person)} />;
-    }, waits: <Face name={undefined} under={<Hole w={152} />} /> },
-    { head: "Role", width: "minmax(0, 164fr)", slim: "under", cell: (row) => <RoleCell row={row} data={data!} />, waits: <Chosen w={56} /> },
-    { head: "Team", width: "minmax(0, 140fr)", mid: false, cell: ({ person }) => person?.teams.map(({ name }) => name).join(", ") },
-    { head: "Two-factor", width: "minmax(0, 136fr)", mid: "minmax(92px, 100fr)", slim: false, cell: ({ person }) => person && !isAsking(person) && <Second person={person} /> },
-    { head: "Seen", width: "minmax(0, 120fr)", mid: "minmax(84px, 96fr)", slim: false, cell: ({ person }) => (person ? (isAsking(person) ? null : person.isOff ? "Turned off" : seen(person.seen)) : "Invited") },
-    { head: "More", isBare: true, width: "76px", align: "end", cell: ({ person, invite }) => (invite ? null : isAsking(person) ? <Button onClick={() => setOpened({ is: "answer", person })}>Answer</Button> : (
-      <Dots label={`More about ${person.name}`}>
+  const thing = (person: PersonRow): ThingProps => {
+    const [second, last] = [secondFactorOf(person, now), seen(person.seen)];
+    const given = [...new Set(person.held.map((held) => held.role.name))][0] ?? "None";
+    return {
+      who: person.name, tone: person.isOff ? "quiet" : undefined, name: person.name, under: person.email, open: <Go to={`/settings/people/${person.id}`} />,
+      lanes: [
+        ["Role", <Role key="role" person={person} data={data!} change={change} />],
+        ["Team", person.teams.map(({ name }) => name).join(", ")],
+        ["Two-factor", second.isLate ? <span data-soon="">{second.says}</span> : <>{person.twoFactor && <PixelIcon kind="lock" head />}{second.says}</>],
+        ["Seen", person.isOff ? <span data-soon="">Turned off</span> : last],
+      ],
+      phone: { under: person.isOff ? <>{given}, <span data-soon="">turned off</span></> : `${given}, ${second.isLate ? `two-factor ${second.says.toLowerCase().replace(/^(.*) left$/, "in $1")}` : last.replace(/^[A-Z](?=[a-z]+( off)?$)/, (first) => first.toLowerCase())}` },
+      menu: <>
         <MenuItem onSelect={() => go(`/settings/people/${person.id}`)}>Open</MenuItem>
-        {person.id !== data?.me && <><MenuLine />{person.isOff ? <MenuItem onSelect={() => turn.run({ id: person.id, off: false })}>Turn on</MenuItem> : <MenuItem onSelect={() => turn.run({ id: person.id, off: true })}>Turn off</MenuItem>}<MenuItem onSelect={() => setOpened({ is: "remove", person })}>Remove</MenuItem></>}
-      </Dots>
-    )), waits: <Hole w={16} /> },
-  ];
+        {person.id !== data?.me && <><MenuLine /><MenuItem onSelect={() => turn.run({ id: person.id, off: !person.isOff })}>{person.isOff ? "Turn on" : "Turn off"}</MenuItem><MenuItem onSelect={() => setOpened({ is: "remove", person })}>Remove</MenuItem></>}
+      </>,
+    };
+  };
   return (
-    <Parts>
-      <Tools end={<Button kind="primary" onClick={() => setOpened({ is: "invite" })}>Invite</Button>}>
-        <span className={form.find}><Field label="Find a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} /></span>
-        {plan.teams && <span className={form.team}><Select label="Team" hideLabel options={[{ value: EVERY, label: "All teams" }, ...(data?.teams ?? []).map(({ id, name }) => ({ value: id, label: name }))]} value={team} onChange={setTeam} /></span>}
-        {only && <Button icon="close" onClick={() => step({ only: undefined })}>Two-factor missing</Button>}
-        {role && <Button icon="close" onClick={() => step({ role: undefined })}>{data?.roles.find(({ id }) => id === role)?.name ?? "One role"}</Button>}
-      </Tools>
-      {!rows || rows.length ? (
-        <Rows label="People" size="face" columns={columns} rows={rows} rowId={({ person, invite }) => person?.id ?? invite!.id} asks={({ person }) => Boolean(person && isAsking(person))}
-          open={({ person, invite }) => (invite ? <button type="button" onClick={() => setOpened({ is: "invited", invite })} /> : isAsking(person) ? <button type="button" onClick={() => setOpened({ is: "answer", person })} /> : <Go to={`/settings/people/${person.id}`} />)} />
-      ) : wanted || team || only || role ? <Nothing action={<Button onClick={clear}>Show all</Button>}>{wanted ? `Nobody matches "${text.trim()}"` : "Nobody"}</Nothing> : <Nothing>Nobody has an account yet</Nothing>}
-      {turn.wrong && <p className={form.refused} role="alert">{turn.wrong}</p>}
-      <Teams teams={data?.teams} isNone={!plan.teams} onAdd={() => setOpened({ is: "team" })} />
+    <Sheet beside>
+      <BarTools>
+        <Field label="Find a person" hideLabel icon="search" type="search" placeholder="Find" shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+        {plan.teams && (narrow ? <BarMenu><MenuChoice label="Team" options={teams} value={team} onChange={setTeam} /></BarMenu> : <Select label="Team" hideLabel options={teams} value={team} onChange={setTeam} />)}
+      </BarTools>
+      <BarNew whole onPress={() => setOpened({ is: "invite" })}>Invite</BarNew>
+      <Parts>
+        <Block kind="people" title="People" meta={here?.length || undefined} actions={(only || role) && <Button icon="close" onClick={() => step({ only: undefined, role: undefined })}>{only ? "Two-factor missing" : nameOf(role)}</Button>} footer={wrong && <p className={form.refused} role="alert">{wrong}</p>} ruled>
+          {!here || here.length ? <Things label="People" rows={here} rowId={({ id }) => id} lanes={LANES} thing={thing} /> : <NothingYet icon="people" action={(wanted || isNarrowed) && <Button onClick={clear}>Show all</Button>}>{wanted ? `Nobody matches "${text.trim()}"` : isNarrowed ? "Nobody" : "Nobody has an account yet"}</NothingYet>}
+        </Block>
+      </Parts>
+      <Parts>
+        {(asking ? asking.length > 0 : plan.asks) && <Block kind="person" title="Asks to come in" meta={asking?.length} first>
+          <Things label="Asks to come in" rows={asking} rowId={({ id }) => id} thing={(person) => ({ who: person.name, name: person.name, under: person.email, open: () => setOpened({ is: "answer", person }), end: <Button onClick={() => setOpened({ is: "answer", person })}>Answer</Button> })} />
+        </Block>}
+        <Block kind="roles" title="Teams" meta={data?.teams.length || undefined} actions={<Button onClick={() => setOpened({ is: "team" })}>Add a team</Button>}>
+          {(data ? data.teams.length > 0 : plan.teams) ? <Things label="Teams" icon="people" rows={data?.teams} rowId={({ id }) => id} thing={({ id, name, access, people }) => ({ icon: "people", name, under: `Gives ${[...new Set(access.map((one) => one.role.name))].join(", ") || "nothing"}`, open: <Go to={`/settings/people/team/${id}`} />, end: <Who names={people.map((one) => one.name)} /> })} /> : <NothingYet icon="people">No team yet</NothingYet>}
+        </Block>
+        {(invited ? invited.length > 0 : plan.invited) && <Block kind="mail" title="Invited" meta={invited?.length}>
+          <Things label="Invited" icon="mail" rows={invited} rowId={({ id }) => id} thing={(invite) => ({ icon: "mail", tone: "quiet", name: invite.email, under: `${nameOf(invite.reach?.role)}, by ${invite.by}`, open: () => setOpened({ is: "invited", invite }) })} />
+        </Block>}
+      </Parts>
       {data && opened?.is === "invite" && <InviteDialog data={data} onClose={close} />}
       {opened?.is === "team" && <NewTeam onClose={close} onMade={(id) => go(`/settings/people/team/${id}`)} />}
       {data && opened?.is === "answer" && <LetInDialog person={opened.person} data={data} onClose={close} />}
       {opened?.is === "remove" && <RemoveDialog person={opened.person} onClose={close} />}
       {data && opened?.is === "invited" && <InvitedDialog invite={opened.invite} data={data} onClose={close} />}
-      {turn.again}
-    </Parts>
+      {turn.again}{change.again}
+    </Sheet>
   );
 }
 
-function Second({ person }: { person: PersonRow }) {
-  const { says, isLate } = secondFactorOf(person);
-  return <span className={isLate ? form.bad : undefined}>{says}</span>;
-}
-
-/** Changed in place when it is one role, theirs. Anything else is on their page: a team gives it, or it differs from place to place. */
-function RoleCell({ row: { person, invite }, data }: { row: Row; data: People }) {
-  const change = useDo(changeReachFn);
-  const nameOf = (id: string | undefined) => data.roles.find((role) => role.id === id)?.name ?? id;
-  if (invite) return nameOf(invite.reach?.role) ?? "None";
-  if (isAsking(person)) return <span className={form.asks}>Asks to come in</span>;
+/** Changed in place when it is one role, theirs. Anything else is on their page: a team gives it, it differs from place to place, or it is your own. */
+function Role({ person, data, change }: { person: PersonRow; data: People; change: Change }) {
   const own = ownOf(person.held).map(pieceOf);
   const [role, ...others] = [...new Set(own.map((piece) => piece.role))];
-  if (role === undefined) return <span className={form.lit}>{person.held[0]?.role.name ?? "None"}</span>;
-  if (others.length) return <span className={form.lit}>{counted(others.length + 1, "role")}</span>;
+  if (role === undefined || person.id === data.me) return <b>{person.held[0]?.role.name ?? "None"}</b>;
+  if (others.length) return <b>{counted(others.length + 1, "role")}</b>;
   // A role of the organisation holds everywhere, so it is not one press away from someone who has a single project.
   const isEverywhere = own.some(({ project, environments }) => project === null && environments === null);
   const offered = data.roles.filter(({ id, level }) => id === role || level === "project" || isEverywhere);
-  return (
-    <>
-      <Select quiet label={`Role of ${person.name}`} hideLabel options={offered.map(({ id, name }) => ({ value: id, label: name }))} value={role} disabled={change.working} onChange={(next) => next !== role && change.run({ to: { person: person.id }, reaches: own.map((piece) => ({ ...piece, role: next })) })} />
-      {change.wrong && <span className={form.refused} role="alert">{change.wrong}</span>}
-      {change.again}
-    </>
-  );
-}
-
-type Team = People["teams"][number];
-const TEAMS: Column<Team>[] = [
-  { head: "Team", width: "minmax(0, 316fr)", slim: "minmax(0, 1fr)", cell: ({ name }) => <b className={form.strong}>{name}</b> },
-  { head: "Gives", width: "minmax(0, 304fr)", slim: "112px", cell: ({ access }) => <span className={form.lit}>{[...new Set(access.map(({ role }) => role.name))].join(", ") || "Nothing"}</span> },
-  { head: "People", width: "minmax(0, 300fr)", mid: "72px", slim: "56px", cell: ({ people }) => people.length.toLocaleString("en-GB") },
-];
-
-function Teams({ teams, isNone, onAdd }: { teams: People["teams"] | undefined; isNone: boolean; onAdd: () => void }) {
-  return (
-    <Part title="Teams" act={<Button kind="act" onClick={onAdd}>Add a team</Button>}>
-      {!teams && isNone ? <Nothing><Hole w={96} /></Nothing> : !teams || teams.length ? <Rows label="Teams" columns={TEAMS} rows={teams} rowId={({ id }) => id} open={({ id }) => <Go to={`/settings/people/team/${id}`} />} /> : <Nothing>No team yet</Nothing>}
-    </Part>
-  );
+  return <Select quiet label={`Role of ${person.name}`} hideLabel options={offered.map(({ id, name }) => ({ value: id, label: name }))} value={role} disabled={change.working} onChange={(next) => next !== role && change.run({ to: { person: person.id }, reaches: own.map((piece) => ({ ...piece, role: next })) })} />;
 }

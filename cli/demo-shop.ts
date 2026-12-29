@@ -4,17 +4,22 @@ import * as sdk from "../sdk/index.ts";
 import { demoApplied, demoAppliedHere } from "./commands/definitions.ts";
 
 /**
- * The made-up shop that explains the demo data: its definitions, applied like those of any app, and the app itself, which
- * Vigie asks for the name of an order. The executable carries both folders as files, and code only loads from disk.
+ * The made-up shop that explains the demo data: its definitions, applied like those of any app, its code, and the app itself, which
+ * Vigie asks for the name of an order. The executable carries these folders as files, and code only loads from disk.
  */
 const root = resolve(import.meta.dir, "..");
-const FOLDERS = ["definitions", "demo/shop/vigie"];
+const FOLDERS = ["definitions", "demo/shop/vigie", "demo/shop/app", "demo/shop/src"];
 
 /** Where these files can be read: as they are in a checkout, copied to `disk` from the executable. */
-export async function demoFiles(disk: () => string): Promise<{ /** What has no form in an app's own code yet. */ server: string; shop: string }> {
+export async function demoFiles(disk: () => string): Promise<{ /** What has no form in an app's own code yet. */ server: string; shop: string; /** Where its errors find the lines they name. */ code: string }> {
   const at = Bun.isStandaloneExecutable ? join(disk(), "demo") : root;
-  if (at !== root) for (const folder of FOLDERS) for (const file of new Bun.Glob("**/*.ts").scanSync({ cwd: join(root, folder) })) await Bun.write(join(at, folder, file), Bun.file(join(root, folder, file)));
-  return { server: join(at, "definitions"), shop: join(at, "demo/shop/vigie") };
+  if (at !== root) for (const folder of FOLDERS) for (const file of new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: join(root, folder) })) await Bun.write(join(at, folder, file), Bun.file(join(root, folder, file)));
+  return { server: join(at, "definitions"), shop: join(at, "demo/shop/vigie"), code: join(at, "demo/shop") };
+}
+
+/** The settings that show the shop's code beside its errors, as `VIGIE_SOURCE_DIR` does for any app. Its people have two projects, and this is the code of the first. Nothing when somebody already said where theirs is. */
+export async function demoCode(disk: () => string, env: NodeJS.ProcessEnv = process.env): Promise<Record<string, string>> {
+  return env.VIGIE_SOURCE_DIR || env.VIGIE_SOURCE_REPO ? {} : { VIGIE_SOURCE_DIR: (await demoFiles(disk)).code, VIGIE_SOURCE_PROJECT: "default" };
 }
 
 /** Applies them to a Vigie that has none, and gives the key of what the shop answers. Undefined for one that is somebody's own. */

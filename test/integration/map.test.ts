@@ -59,6 +59,9 @@ describe.skipIf(!CH)("the map", () => {
     const calls = Object.fromEntries(map.ribbons.map((one) => [`${one.from} > ${one.to}`, one.calls]));
     expect(calls).toMatchObject({ "module:api/checkout > table:postgresql/price": 30 + 29 * 6, "module:api/checkout > queue:mail": 59, "queue:mail > worker:worker/one": 39, "queue:mail > worker:worker/two": 20 });
     expect(map.places.filter(({ kind }) => kind === "table").map(({ name, in: store }) => [name, store])).toEqual([["price", "database:postgresql"]]);
+    // How long it takes is read for the whole of it, and two halves are never added.
+    expect(map.places.find(({ id }) => id === "service:api")).toMatchObject({ p95: 80, machines: 1 });
+    expect(map.places.find(({ id }) => id === "database:postgresql")!.p95).toBeCloseTo(5, 0);
     // The host "api" is the service that answers there, not a provider.
     expect(map.places.filter(({ kind }) => kind === "provider").map(({ name }) => name)).toEqual(["Mailer"]);
     expect(map.through).toEqual([{ queue: "queue:mail", to: "provider:api.mailer.example", calls: 59 }]);

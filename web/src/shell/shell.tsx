@@ -1,12 +1,13 @@
-import { Outlet, useLocation, useRouter, useSearch } from "@tanstack/react-router";
+import { Outlet, useLocation, useMatches, useRouter, useSearch } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { errorStatus } from "@web/lib/api.ts";
 import { projectHere, strangerIn } from "@web/lib/project.ts";
-import { environments, type RootSearch } from "@web/lib/scope.ts";
-import { Button, Empty, Kit } from "../kit/index.ts";
+import { environments, type RootSearch, useScope } from "@web/lib/scope.ts";
+import { Button, Empty, Kit, usePlan } from "../kit/index.ts";
 import { usePopups } from "../kit/later.ts";
+import { Place } from "../kit/place.ts";
 import { BarSlots, TopBar } from "./bar.tsx";
-import { useShellData } from "./data.ts";
+import { isSilent, useShellData } from "./data.ts";
 import { useGo, useStep } from "./go.tsx";
 import { Keys } from "./keys.tsx";
 import { Notices } from "./notices.tsx";
@@ -19,6 +20,7 @@ const NO_SERVICES: readonly string[] = [];
 
 const AskPanel = lazy(() => import("../ask/panel.tsx"));
 /** Neither is on the page when it opens. They come with the menus, right after it. */
+const FirstDay = lazy(() => import("./first-day.tsx"));
 const Finder = lazy(() => import("./finder.tsx"));
 const PhoneMenu = lazy(() => import("./phone-menu.tsx"));
 
@@ -29,22 +31,28 @@ export function Shell() {
     // What the browser draws itself, such as its scrollbars, follows the same choice.
     document.documentElement.dataset.theme = theme;
   }, [theme]);
-  const flat = useLocation({ select: ({ pathname }) => pathname.startsWith("/settings/") });
-  return <Kit theme={theme} flat={flat}><Frame flat={flat} /></Kit>;
+  return <Kit theme={theme}><Frame /></Kit>;
 }
 
-function Frame({ flat }: { flat: boolean }) {
+function Frame() {
   const [finding, setFinding] = useState(false);
   // Open on the page where it was opened: any other page closes it, the back button too.
   const [menuOn, setMenuOn] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   // What was typed in the search, when there was something. Once opened, what was said stays while the panel is closed.
   const [asked, setAsked] = useState<{ question?: string }>();
+  const { env } = useScope();
   const shell = useShellData();
+  // Known from the last time: the menu of the bar has its place before they come.
+  const services = usePlan(`services ${env}`, shell.data?.services, NO_SERVICES);
   const drawn = usePopups() !== null;
   const path = useLocation({ select: (location) => location.pathname });
   const find = useCallback(() => { setMenuOn(null); setFinding((open) => !open); }, []);
+  const isSettings = path.startsWith("/settings");
   const stranger = strangerIn(useSearch({ strict: false }) as RootSearch);
+  // No app ever sent here: a page that reads what comes has one thing to say, and all of them the same.
+  const readsLive = useMatches({ select: (matches) => matches.at(-1)?.staticData.tools?.includes("live") ?? false });
+  const isFirstDay = readsLive && shell.data !== undefined && isSilent(shell.data);
   const content = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -68,15 +76,15 @@ function Frame({ flat }: { flat: boolean }) {
   return (
     <BarSlots>
       {(setTools, alone) => (
-        <div className={css.shell} data-tight={alone || undefined} data-asking={asking || undefined}>
+        <div className={css.shell} data-tight={alone || undefined}>
           <a className={css.skip} href="#main" onClick={(event) => { event.preventDefault(); content.current?.focus(); }}>Skip to the page</a>
           <aside className={css.side}><Side shell={shell.data} onFind={find} /></aside>
-          <div className={css.page} data-flat={flat || undefined}>
-            <TopBar services={shell.data?.services ?? NO_SERVICES} setTools={setTools} onMenu={() => setMenuOn(path)} />
-            <Notices shell={shell.data} error={shell.error} retry={() => void shell.refetch()} />
+          <div className={css.page}>
+            <TopBar services={services} isFirstDay={isFirstDay} setTools={setTools} onMenu={() => setMenuOn(path)} />
             <main id="main" ref={content} tabIndex={-1} className={css.sheet} data-scroll-restoration-id="page">
-              {stranger ? <Stranger {...stranger} /> : <Suspense fallback={null}><Outlet /></Suspense>}
+              {stranger ? <Stranger {...stranger} /> : <Place value={isSettings ? "settings" : "page"}><Suspense fallback={null}>{isFirstDay ? <FirstDay /> : <Outlet />}</Suspense></Place>}
             </main>
+            <Notices shell={shell.data} at={shell.dataUpdatedAt} error={shell.error} retry={() => void shell.refetch()} />
           </div>
           {(drawn || menuOn === path || finding) && (
             <Suspense fallback={null}>

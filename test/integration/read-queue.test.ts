@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { handleApp } from "../../server/app.ts";
 import { type Reading, reading } from "../../server/access/reading.ts";
+import { whileAsked } from "../../server/access/asking.ts";
 import { route } from "../../server/api/http.ts";
+import { keep } from "../../server/api/keep.ts";
 import { config } from "../../server/config.ts";
 import { type ClickHouseError, exec, query, readsNow } from "../../server/lib/clickhouse.ts";
 import { migrate } from "../../server/schema.ts";
@@ -53,6 +55,32 @@ describe.skipIf(!CH)("reads", () => {
     // Someone who reads less never shares with someone who reads more.
     const [all, none] = await Promise.all([reading("everything", () => query("SELECT count() AS n FROM logs")), reading("nothing", () => query("SELECT count() AS n FROM logs"))]);
     expect([all, none]).toEqual([[{ n: 0 }], [{ n: 0 }]]);
+  }, 20_000);
+
+  /** What is kept for many, as a page asks it that can leave. */
+  const asks = (name: string, seconds: number, timeout = 15) => {
+    const page = new AbortController();
+    const answer = whileAsked({ id: crypto.randomUUID(), ip: null, userAgent: null, left: page.signal }, () => reading(shop, () => keep(name, 60_000, () => query<{ name: string }>(slow(name, seconds), { timeout }))));
+    return { page, answer: answer.then(([row]) => row?.name, (error: Error) => error.message) };
+  };
+  test("what is kept for many goes on when the first page that asked leaves", async () => {
+    const [first, second] = [asks("shared", 1), asks("shared", 1)];
+    expect(await until(async () => (await inStore("shared")) === 1)).toBe(true);
+    first.page.abort();
+    expect(await second.answer).toBe("shared");
+    expect(await asks("shared", 1).answer).toBe("shared");
+  }, 20_000);
+  test("and when nobody waits for it any more, the store ends it at its own limit", async () => {
+    const only = asks("endless", LONG / 1_000, 1);
+    expect(await until(async () => (await inStore("endless")) === 1)).toBe(true);
+    const began = performance.now();
+    only.page.abort();
+    expect(await until(async () => (await inStore("endless")) === 0)).toBe(true);
+    expect(performance.now() - began).toBeLessThan(4_000);
+    expect(await only.answer).toContain("reads too much at once");
+    expect(await until(async () => readsNow().running === 0)).toBe(true);
+    // It is no answer to keep: the next one asks again.
+    expect(await asks("endless", 0.1).answer).toBe("endless");
   }, 20_000);
 
   test("a page that leaves frees its places, in the store too", async () => {

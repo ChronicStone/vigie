@@ -29,6 +29,19 @@ export function wouldFire({ start, step, values }: Measured, { at, under = false
   return fired;
 }
 
+/** The days it came closest to firing, one moment of each, the closest first. A day at rest is not one. */
+export function closest({ start, step, values }: Measured, { under = false, most = 5 }: { under?: boolean; most?: number } = {}): Firing[] {
+  const days = new Map<number, Firing>();
+  values.forEach((value, i) => {
+    if (value === null || (!under && value <= 0)) return;
+    const from = start + i * step;
+    const day = new Date(from).setHours(0, 0, 0, 0);
+    const best = days.get(day);
+    if (!best || (under ? value < best.top : value > best.top)) days.set(day, { from, to: from + step, top: value });
+  });
+  return [...days.values()].toSorted((a, b) => (under ? a.top - b.top : b.top - a.top) || b.from - a.from).slice(0, most);
+}
+
 const HOUR = 3_600_000;
 /** At this speed, a month of what may fail is gone in two days. */
 export const TOO_FAST = 14.4;

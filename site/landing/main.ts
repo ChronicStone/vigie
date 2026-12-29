@@ -1,30 +1,23 @@
-import { one } from './lib/dom.ts'
+import { all, whenSeen } from './lib/dom.ts'
 import { startAgent } from './parts/agent.ts'
-import { startCode } from './parts/code.ts'
-import { startPath } from './parts/path.ts'
-import { startServer } from './parts/server.ts'
+import { startConnect } from './parts/connect.ts'
+import { startDay } from './parts/day.ts'
+import { startEnd } from './parts/end.ts'
+import { startHero } from './parts/hero.ts'
+import { startPlaces } from './parts/places.ts'
 import { startSlow } from './parts/slow.ts'
-import { startConnect } from './parts/start.ts'
-import { startStuck } from './parts/stuck.ts'
-import { startWeb } from './parts/web.ts'
-import { startScene } from './scene/scene.ts'
+import { startTell } from './parts/tell.ts'
+import { startTrace } from './parts/trace.ts'
 
-// The docs keep the same choice under the same name.
-one('#theme').addEventListener('click', () => {
-  const root = document.documentElement, next = root.classList.contains('light') ? 'dark' : 'light'
-  root.classList.replace(next === 'dark' ? 'light' : 'dark', next)
-  try {
-    localStorage.setItem('nuxt-color-mode', next)
-  } catch {
-    // Kept for this page only.
-  }
-})
-startScene()
-startStuck()
-startPath()
+// A drawing plays once, when it is in front of the reader. Without this script it is simply there: only `plays` hides it before.
+document.documentElement.classList.add('plays')
+for (const element of all('[data-see]')) whenSeen(element, () => element.classList.add('seen'), 0.35)
+startHero()
+startTell()
+startDay()
 startSlow()
-startWeb()
-startCode()
+startTrace()
 startAgent()
-startServer()
+startPlaces()
 startConnect()
+startEnd()

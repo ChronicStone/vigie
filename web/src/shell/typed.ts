@@ -5,7 +5,7 @@ import { useStep } from "@web/lib/go.tsx";
  * The words of a search. They belong to the address a moment after the last key, and `clears` what was chosen in the old list.
  * They take the place of the last ones: a letter is not a step, or Back would undo the word letter by letter. When the address changes by itself, by Back or a link, the field follows.
  */
-export function useTyped(q: string, ...clears: string[]) {
+export function useTyped(q: string, ...clears: (string | /** What the address has to say with the words. */ Readonly<Record<string, unknown>>)[]) {
   const step = useStep();
   const [text, setText] = useState(q);
   const [seen, setSeen] = useState(q);
@@ -19,7 +19,7 @@ export function useTyped(q: string, ...clears: string[]) {
   const typed = text.trim();
   const write = useEffectEvent(() => {
     setSent(typed);
-    step({ ...Object.fromEntries(clears.map((one) => [one, undefined])), q: typed || undefined }, "over");
+    step({ ...Object.assign({}, ...clears.map((one) => (typeof one === "string" ? { [one]: undefined } : one))), q: typed || undefined }, "over");
   });
   useEffect(() => {
     if (typed === q.trim()) return;

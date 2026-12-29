@@ -3,9 +3,10 @@ import { scheduleFileFn } from "@web/fns/jobs.ts";
 import { useFn } from "@web/lib/api.ts";
 import { Go } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
-import { useScope } from "@web/lib/scope.ts";
+import { usePresent } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, Feed, FeedItem, Hole, Ident, Jam, Measure, Pairs, Read, RunBars, Tag, usePlan } from "../kit/index.ts";
+import { Amount, Answer, Block, ButtonLink, Code, Feed, FeedItem, type Figure, Figures, type FigureToCome, Hole, Line, Lines, Named, Read, RunBars, Tag, usePlan } from "../kit/index.ts";
+import css from "./list.module.css";
 import { useHeartbeat } from "./heartbeat.tsx";
 
 const DAY = 86_400_000;
@@ -25,7 +26,7 @@ export function nextAt(at: number, day: number, short = false) {
 }
 
 /** What is known of it once it is opened: which blocks there are. */
-type Plan = { runs: boolean; switched: number; handler: boolean; flag: boolean };
+type Plan = { runs: boolean; switched: number; /** The lines of its code. */ code: number };
 const [MOST_BARS, MOST_CHANGES] = [14, 6];
 /** The first that did not come since the last run. */
 const firstMissed = ({ missed, last }: Schedule) => missed.find((at) => at > last);
@@ -37,12 +38,12 @@ const barsOf = (schedule: Schedule, { runs }: ScheduleFile) => [
 
 /** One schedule: how late or how soon it is, who should have started it, its last runs. What its row says is there at once. Without it, the same blocks wait. */
 export function ScheduleRail({ schedule, now, day }: { schedule?: Schedule; now: number; day: number }) {
-  const { env, to } = useScope();
+  const { env, to } = usePresent();
   const asked = useFn(scheduleFileFn, { env, to, id: schedule?.id ?? "" }, { enabled: schedule !== undefined });
   const late = schedule?.state === "late";
   const heartbeat = schedule?.heartbeat ?? false;
   const beat = useHeartbeat(schedule?.name ?? "", schedule && heartbeat ? { id: schedule.id.slice("beat:".length), paused: schedule.state === "off", fromSdk: asked.data?.beat?.fromSdk ?? true } : null);
-  const parts = usePlan<Plan>(heartbeat ? "heartbeat" : "schedule", asked.data && schedule && { runs: barsOf(schedule, asked.data).length > 0, switched: Math.min(MOST_CHANGES, asked.data.switched.length), handler: asked.data.handler !== "", flag: asked.data.switch !== "" }, { runs: true, switched: 0, handler: !heartbeat, flag: false });
+  const parts = usePlan<Plan>(heartbeat ? "heartbeat" : "schedule", asked.data && schedule && { runs: barsOf(schedule, asked.data).length > 0, switched: Math.min(MOST_CHANGES, asked.data.switched.length), code: asked.data.declared ? asked.data.declared.split("\n").length : 0 }, { runs: true, switched: 0, code: heartbeat ? 0 : 5 });
   if (beat?.address) return beat.address;
   return (
     <>
@@ -52,54 +53,56 @@ export function ScheduleRail({ schedule, now, day }: { schedule?: Schedule; now:
   );
 }
 
+const WHEN = [{ id: "stands", label: "Next in" }, { id: "last", label: "Last run", as: "text" }, { id: "next", label: "Next", as: "text" }] as const satisfies readonly FigureToCome[];
+/** How it stands, in one amount: how late, or how long until the next. */
+function standsOf(schedule: Schedule, now: number): Pick<Figure, "label" | "value" | "tone"> {
+  const { state, last, next } = schedule;
+  if (state === "late") return { label: "Late", tone: "bad", value: say.since(firstMissed(schedule) ?? now, now) };
+  if (next) return { label: "Next in", value: say.since(now, next) };
+  return last ? { label: "Ran", value: say.ago(last, now) } : { label: "Ran", value: "Never" };
+}
+
 function Opening({ schedule, worker, alert, waits, late, now, day, beat }: { schedule?: Schedule; worker?: ScheduleFile["worker"]; alert?: string | null; waits: boolean; late: boolean; now: number; day: number; beat: ReturnType<typeof useHeartbeat> }) {
   const { jam } = usePlan("schedule late", schedule && (!late || !waits) ? { jam: late && Boolean(worker) } : undefined, { jam: false });
-  if (!schedule) return <Block kind="clock" title={<Hole w={132} />} footer={<Hole w={92} as="control" />}><Measure />{jam && <Jam />}</Block>;
+  if (!schedule) return <Block kind="clock" title={<Hole w={132} />} actions={<Hole w={92} as="control" />}><Figures waiting label="When it runs" figures={WHEN} />{jam && <Held />}</Block>;
   const { id, name, state, missed, next, last, heartbeat } = schedule;
-  const since = firstMissed(schedule) ?? now;
   const failed = state === "failed";
   return (
     <Block
       kind="clock"
       tone={late || failed ? "bad" : undefined}
       title={name}
-      actions={beat?.actions}
-      tag={late ? <Tag>{`Missed ${say.at(since)}`}</Tag> : failed ? <Tag>{`Failed ${say.at(last)}`}</Tag> : state === "off" ? <Tag tone="quiet">Off</Tag> : undefined}
-      footer={
-        heartbeat ? alert && <ButtonLink render={<Go {...toOf({ is: "alert", id: alert })} />}>Open alert</ButtonLink> : (
-          <>
-            <ButtonLink render={<Go to="/jobs/runs" search={{ kind: id, s: failed ? "failed" : "done" }} />}>Open runs</ButtonLink>
-            {worker && late && <ButtonLink render={<Go {...toOf({ is: "worker", name: worker.name })} />}>Open worker</ButtonLink>}
-          </>
-        )
-      }
+      actions={heartbeat ? <>{alert && <ButtonLink render={<Go {...toOf({ is: "alert", id: alert })} />}>Open alert</ButtonLink>}{beat?.actions}</> : <ButtonLink render={<Go to="/jobs/runs" search={{ kind: id, s: failed ? "failed" : "done" }} />}>Open runs</ButtonLink>}
+      tag={failed ? <Tag>{`Failed ${say.at(last)}`}</Tag> : state === "off" ? <Tag tone="quiet">Off</Tag> : undefined}
     >
-      {late ? <Measure {...say.read(say.since(since, now))} label="late" aside={missed.length > 1 ? `${say.count(missed.length)} missed` : next ? `next ${nextAt(next, day)}` : undefined} />
-        : next ? <Measure {...say.read(say.since(now, next))} label="until the next" aside={last ? `last ${say.at(last, "full", now)}` : undefined} />
-        : last ? <Measure {...say.read(say.since(last, now))} label="since the last" /> : <Measure value="Never" label="ran" />}
-      {late && (worker ? <Jam waiting={Math.max(1, missed.length)} kind="worker" name={worker.name} why="silent" opens={{ is: "worker", name: worker.name }} /> : waits && jam && <Jam />)}
+      <Figures label="When it runs" figures={[{ id: "stands", ...standsOf(schedule, now) }, { id: "last", label: "Last run", as: "text", value: last ? say.at(last, "full", now) : "Never" }, { id: "next", label: "Next", as: "text", value: next ? nextAt(next, day) : state === "off" ? "Off" : "Not known" }]} />
+      {late && (worker ? <Held worker={worker.name} many={Math.max(1, missed.length)} /> : waits && jam && <Held />)}
       {beat?.below}
     </Block>
   );
 }
+/** Who should have started it, and does not answer. */
+const Held = ({ worker, many = 0 }: { worker?: string; many?: number }) => (
+  <Lines label="Why it is late">{worker ? <Line bad name={<Named kind="worker" bad>{worker}</Named>} note="silent" figure={`${say.count(many)} missed`} to={{ is: "worker", name: worker }} /> : <Line name={<Hole w={64} />} />}</Lines>
+);
 
 function Rest({ plan, schedule, file, now = 0 }: { plan: Plan; schedule?: Schedule; file?: ScheduleFile; now?: number }) {
   const first = file?.runs[0]?.at ?? now;
   return (
     <>
       {plan.runs && (
-        <Block kind="run" title="Last runs" meta={file && file.usual > 0 && `usually ${say.length(file.usual)}`}>
+        <Block fills kind="run" title="Last runs" actions={file && file.usual > 0 && <span>usually <b className={css.lit}><Amount>{say.length(file.usual)}</Amount></b></span>}>
           {file && schedule ? <RunBars runs={barsOf(schedule, file)} format={say.length} from={say.at(first, "full", now)} to={schedule.state === "late" ? "Now" : say.at(schedule.last, "full", now)} /> : <RunBars waiting />}
         </Block>
       )}
       {plan.switched > 0 && (
         <Block kind="person" title="Switch">
-          {file ? <Feed>{file.switched.slice(0, MOST_CHANGES).map((change) => <FeedItem key={change.at} at={say.at(change.at, "short", now)} by={change.who || undefined} kind="clock">{`${change.on ? "Turned on" : "Turned off"}${change.who ? ` by ${change.who}` : ""}${change.reason ? `: ${change.reason}` : ""}`}</FeedItem>)}</Feed> : <Feed waiting={plan.switched} />}
+          {file ? <Feed>{file.switched.slice(0, MOST_CHANGES).map((change) => <FeedItem key={change.at} at={say.at(change.at, "short", now)} tone={change.who ? "act" : undefined} detail={change.who || undefined}>{`${change.on ? "Turned on" : "Turned off"}${change.reason ? `: ${change.reason}` : ""}`}</FeedItem>)}</Feed> : <Feed waiting={plan.switched} />}
         </Block>
       )}
-      {plan.handler && (
-        <Block kind="file" title="Code">
-          {file ? <Pairs rows={[["Handler", <Read key="at" wraps>{file.handler}</Read>], file.switch !== "" && ["Switch", <Ident key="on">{file.switch}</Ident>]]} /> : <Pairs waiting={["Handler", ...(plan.flag ? ["Switch"] : [])]} />}
+      {plan.code > 0 && (
+        <Block kind="file" title="Code" meta={file?.file && <Read key="at">{file.file.path}</Read>} actions={file?.file?.url && <ButtonLink render={<a href={file.file.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
+          {file ? <Code lang="declared">{file.declared}</Code> : <Code lang="declared" waiting={plan.code} />}
         </Block>
       )}
     </>

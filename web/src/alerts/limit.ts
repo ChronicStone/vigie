@@ -10,7 +10,7 @@ export type Limit = "value" | "kept" | "each" | "usual";
 export const LIMITS = ["value", "kept", "each", "usual"] as const satisfies readonly Limit[];
 
 type Asked = Extract<AlertWhen, { source: "question" | "budget" }>;
-export const isAsked = (when: AlertWhen): when is Asked => when.source === "question" || when.source === "budget";
+const isAsked = (when: AlertWhen): when is Asked => when.source === "question" || when.source === "budget";
 export const limitOf = ({ when, sigma }: AlertRule): Limit => (when.source === "budget" ? "kept" : sigma ? "usual" : when.source === "question" && when.ask.per ? "each" : "value");
 export const isUnder = ({ below, sigma = 0 }: AlertRule) => below !== undefined || sigma < 0;
 /** Its question as it is chosen. Null: it asks none, or nothing here has words for it. */
@@ -46,7 +46,7 @@ function fresh(rule: AlertRule, choice: Choice): AlertRule {
 
 const QUERIES = "all:queries";
 /** In each request, or in each run of a job. Null: what is asked happens in neither. */
-export function insideOf({ metric: { key }, only }: Choice): "request" | "task" | null {
+function insideOf({ metric: { key }, only }: Choice): "request" | "task" | null {
   if (key === "all:jobs" || key.startsWith("job:")) return "task";
   if (key === "all:requests" || key.startsWith("route:")) return "request";
   return key === QUERIES || key === "all:calls" || key.startsWith("call:") ? (only.some(({ field }) => field.id === "job") ? "task" : "request") : null;

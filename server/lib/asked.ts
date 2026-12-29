@@ -20,6 +20,8 @@ const DRAWN: Record<string, Drawn> = { ...ONE, flow: "steps" };
 /** What tells one from the others best, first. */
 const FIRST = ["route", "job", "kind", "host", "provider", "table", "page", "service"];
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).replace(/[-_]/g, " ");
+/** "No route": the part of a split that has none, such as the queries of a job. */
+export const without = (part: string) => `No ${/^\p{Lu}\p{Ll}/u.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part}`;
 
 /** "/v1/orders", "tallio.*", "499": what a condition keeps, in one word. Undefined for one that has no short name. */
 function kept(value: MatchJson): string | undefined {

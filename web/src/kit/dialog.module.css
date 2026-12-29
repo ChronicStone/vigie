@@ -20,6 +20,9 @@
   transition: opacity var(--k-appear) var(--k-ease), scale var(--k-appear) var(--k-ease);
 }
 .dialog[data-small] { width: min(380px, calc(100vw - 24px)); }
+/* In Settings an address or a link is read whole. */
+.dialog[data-set] { width: min(560px, calc(100vw - 24px)); }
+.dialog[data-small][data-set] { width: min(440px, calc(100vw - 24px)); }
 .dialog:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.98; }
 
 /* A block that floats: the same header, corners and places. */
@@ -31,19 +34,6 @@
 .body { display: grid; align-content: start; gap: 16px; min-height: 0; padding: 16px var(--k-edge) 20px; overflow-y: auto; }
 .actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: var(--k-gap); padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
 .dialog[data-small] .text { padding-bottom: 16px; }
-
-/* In Settings: a card over the page. Its title is the largest word of it, its labels stand over what is filled in. */
-[data-flat] .dialog { --k-edge: 24px; width: min(560px, calc(100vw - 24px)); border-radius: var(--k-radius-dialog); }
-[data-flat] .dialog[data-small] { width: min(440px, calc(100vw - 24px)); }
-[data-flat] .head { gap: 12px; min-height: 64px; padding: 0 var(--k-gap) 0 var(--k-edge); border-bottom: 0; background: none; }
-[data-flat] .title { font-size: var(--k-text-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); }
-[data-flat] .dialog[data-small] .head { min-height: 0; padding: 20px var(--k-edge) 0; }
-[data-flat] .text { padding-top: 8px; }
-[data-flat] .body { gap: 20px; padding: 4px var(--k-edge) 24px; }
-[data-flat] .actions { padding: 12px var(--k-edge); }
-.close { display: grid; flex: none; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--k-radius-control); background: none; color: var(--k-muted); cursor: pointer; }
-.close:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { .close:hover { background: var(--k-here); color: var(--k-lit); } }
 
 @media (forced-colors: active) {
   .dialog { border: 1px solid; }

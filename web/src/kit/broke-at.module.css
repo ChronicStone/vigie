@@ -1,0 +1,27 @@
+.broke { flex: none; border-top: 1px solid var(--k-line); }
+.broke > header { --k-control: 28px; display: flex; align-items: center; gap: var(--k-beside); height: 44px; padding: 0 calc(var(--k-edge) - 8px) 0 var(--k-edge); font-size: var(--k-text-small); }
+.broke h3 { flex: none; margin: 0; color: var(--k-lit); font-size: inherit; font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+/* A long path loses its folders before the file. */
+.broke header code { display: flex; flex: 1; align-items: center; min-width: 0; min-height: var(--k-lead); }
+.broke header code span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.broke header code b { flex: none; max-width: calc(100% - 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.broke code { color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.broke code b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.broke code i { color: var(--k-warn-ink); font-style: normal; }
+.broke header > button:not([data-kind]) { flex: none; margin: 0; padding: 4px 0; border: 0; background: none; color: var(--k-blue-ink); font: var(--k-weight-strong) var(--k-text-small) / var(--k-lead) var(--k-sans); cursor: pointer; }
+.broke header > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
+@media (hover: hover) { .broke header > button:not([data-kind]):hover { text-decoration: underline; text-underline-offset: 3px; } }
+.broke [data-piece="code"] { --k-lead: 22px; padding-block: 8px; border-top: 1px solid var(--k-line); background: var(--k-well); }
+.broke [data-piece="code"][data-numbered] code > span { grid-template-columns: 54px minmax(0, 1fr); }
+/* A line of source keeps one line, and says the whole under the pointer: what is under it does not move when it comes. */
+.broke [data-piece="code"] code > span > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.broke ol { margin: 0; padding: 8px 0; border-top: 1px solid var(--k-line); background: var(--k-well); list-style: none; }
+.broke li { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 2px var(--k-edge); color: var(--k-faint); font: var(--k-weight-plain) var(--k-text-caption) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.broke li code { margin-left: auto; color: inherit; font-size: inherit; overflow-wrap: anywhere; }
+.broke li code :is(b, i) { color: inherit; font-weight: inherit; }
+.broke li > span { overflow-wrap: anywhere; }
+.broke li[data-own] { color: var(--k-text-2); }
+.broke li[data-own] code i { color: var(--k-warn-ink); }
+.broke li[aria-current] { background: var(--k-bad-ground); }
+/* The file has the line, and the button goes under it. */
+@media (max-width: 600px) { .broke > header { flex-wrap: wrap; height: auto; gap: 0 var(--k-beside); padding-block: 8px; } .broke header code { order: 1; flex: 1 1 100%; margin-right: 8px; } .broke header > button:not([data-kind]) { margin-left: auto; } }

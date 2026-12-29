@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/cli",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "type": "module",
   "description": "Self-hosted telemetry for Node apps: logs, traces, tasks, alerts, a status page and MCP, on OpenTelemetry and ClickHouse.",
   "bin": {
@@ -35,7 +35,7 @@
     "test:package": "bun test ./test/package/package.e2e.ts",
     "test:e2e": "bun run test:e2e:places && bun run test:e2e:looks && bun run test:e2e:waits && bun run test:e2e:others",
     "test:e2e:places": "bun test ./test/e2e/places.e2e.ts",
-    "test:e2e:looks": "bun test ./test/e2e/looks.e2e.ts ./test/e2e/code.e2e.ts",
+    "test:e2e:looks": "bun test ./test/e2e/looks.e2e.ts ./test/e2e/code.e2e.ts ./test/e2e/room.e2e.ts",
     "test:e2e:waits": "bun test ./test/e2e/page-waits.e2e.ts ./test/e2e/movement.e2e.ts",
     "test:e2e:others": "bun test --timeout=60000 ./test/e2e/sign-in.e2e.ts ./test/e2e/many-runs.e2e.ts ./test/e2e/own-buttons.e2e.ts ./test/e2e/builder.e2e.ts ./test/e2e/little-to-say.e2e.ts ./test/e2e/events.e2e.ts ./test/e2e/waits.e2e.ts ./test/e2e/kit-things.e2e.ts ./test/e2e/web-page.e2e.ts ./test/e2e/hands.e2e.ts ./test/e2e/sec-browser.e2e.ts",
     "test:e2e:site": "bun test ./test/e2e/site.e2e.ts",

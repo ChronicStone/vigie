@@ -64,7 +64,7 @@ function Long({ view }: { view: Node }): ReactNode {
 }
 
 /** Its words alone, where only text fits. */
-export function textOf(view: View): string {
+function textOf(view: View): string {
   if (!isNode(view)) return view || view === 0 ? String(view) : "";
   switch (view.t) {
     case "text": case "badge": case "code": case "sql": case "callout": return view.text;

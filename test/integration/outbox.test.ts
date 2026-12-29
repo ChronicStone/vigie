@@ -48,7 +48,9 @@ test.skipIf(!CH)("a process is one worker, alive for as long as the process says
   expect(workers[1]!.last).toBe(NOW - 30 * MINUTE);
   const file = await forVigie(() => workerFile({ ...period, name: NEW }));
   expect(file.memory?.some((mb) => mb === 100)).toBe(true);
-  expect(file.logs).toHaveLength(3);
+  // The start of a run that ended is not a line of its own.
+  expect(file.logs.map(({ kind }) => kind).toSorted()).toEqual(["", "report.build"]);
+  expect({ runs: file.runs, failed: file.failed, since: file.since }).toEqual({ runs: 1, failed: 0, since: NOW - 28 * MINUTE });
 });
 
 test.skipIf(!CH)("the try that its worker lost is one try, which lasted until the task was taken back", async () => {

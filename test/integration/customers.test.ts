@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { customerFile, customerStory } from "../../server/api/customer.ts";
+import { customerCalls, customerFile, customerStory } from "../../server/api/customer.ts";
 import { customerList } from "../../server/api/customers.ts";
 import { registry } from "../../server/extensions/index.ts";
 import { exec } from "../../server/lib/clickhouse.ts";
@@ -43,8 +43,8 @@ afterAll(async () => {
 describe.skipIf(!CH)("customers", () => {
   test("an account is one line, with what only named a person of theirs", async () => {
     const list = await customerList(scope);
-    expect(list.rows.map(({ id, of, name, requests }) => [id, of, name, requests])).toEqual([["acc_hotel", "accounts", "Hotel Moreau", 3], ["acc_inn", "accounts", "acc_inn", 1], ["bo", "people", "bo", 1]]);
-    expect(list.rows[0]!.trouble).toMatchObject({ kind: "service", says: "The price is missing", waits: false, times: 1 });
+    expect(list.rows.map(({ id, of, name, requests }) => [id, of, name, requests])).toEqual([["bo", "people", "bo", 1], ["acc_hotel", "accounts", "Hotel Moreau", 3], ["acc_inn", "accounts", "acc_inn", 1]]);
+    expect(list.rows[1]!.trouble).toMatchObject({ kind: "service", says: "The price is missing", waits: false, times: 1 });
     expect(list.counts).toEqual({ all: 3, trouble: 2, here: 0 });
   });
 
@@ -56,10 +56,12 @@ describe.skipIf(!CH)("customers", () => {
   });
 
   test("a program with a key is not somebody on the site", async () => {
-    const [hotel] = (await customerList(scope)).rows;
+    const hotel = (await customerList(scope)).rows.find(({ id }) => id === "acc_hotel");
     expect(hotel!.isHere).toBe(false);
-    expect(hotel!.visits).toHaveLength(1);
-    expect(Math.round((now - hotel!.visits[0]![1]) / MINUTE)).toBe(37);
+    // It asked for something all the same.
+    expect(hotel!.visits).toHaveLength(2);
+    // Until the end of the minute they were last there in.
+    expect(Math.ceil((now - hotel!.visits[0]![1]) / MINUTE)).toBe(37);
   });
 
   test("is found by a name, an e-mail and a person", async () => {
@@ -72,7 +74,9 @@ describe.skipIf(!CH)("customers", () => {
   test("one of them: who, with what, with which key, and what went wrong", async () => {
     const file = await customerFile({ ...scope, of: "accounts", id: "acc_hotel" });
     expect(file).toMatchObject({ name: "Hotel Moreau", plan: "Business", requests: 3, errors: 1, isHere: false, people: [{ id: "ada", name: "Ada Moreau" }], keys: [{ key: "key_1", calls: 1, refused: 0 }] });
-    expect(file.devices).toMatchObject([{ name: "Firefox, Linux", share: 1 }]);
+    expect(file).toMatchObject({ comes: [{ name: "Linux", n: 2 }, { name: "API key", n: 1 }], calls: { writes: 0, reads: 3, refused: 0 }, asks: [{ name: "Orders", n: 3 }] });
+    expect(file.hours.reduce((sum, { n }) => sum + n, 0)).toBe(3);
+    expect((await customerCalls({ ...scope, of: "accounts", id: "acc_hotel", which: "reads" })).map(({ route, times }) => [route, times])).toEqual([["/orders", 3]]);
     const ada = await customerFile({ ...scope, of: "people", id: "ada" });
     expect(ada).toMatchObject({ name: "Ada Moreau", account: { id: "acc_hotel", name: "Hotel Moreau" }, email: "ada@moreau.example", errors: 1 });
     await expect(customerFile({ ...scope, of: "accounts", id: "acc_none" })).rejects.toThrow("Nobody by this id");

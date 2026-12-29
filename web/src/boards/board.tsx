@@ -5,17 +5,19 @@ import type { Doc } from "../../../server/boards/steps.ts";
 import { deleteDashboardFn } from "@web/fns/admin.ts";
 import { boardFn, dropDraftFn, saveBoardFn, useVersionFn } from "@web/fns/boards.ts";
 import { markersFn } from "@web/fns/sending.ts";
-import { errorStatus, errorText, useAct, useFn } from "@web/lib/api.ts";
+import { errorStatus, useAct, useFn } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
 import { projects } from "@web/lib/project.ts";
 import { useScope, useSetScope, type RootSearch } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Button, ButtonLink, ChartGroup, Confirm, Empty, MenuItem, type ChartEvent, toast, usePlan } from "../kit/index.ts";
+import { Answer, Button, ButtonLink, ChartGroup, Confirm, Empty, MenuItem, type ChartEvent, usePlan } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { OneShade } from "../question/inks.tsx";
 import { ShareButton } from "../sharing/share.tsx";
-import { BarMenu, BarTools, PageName } from "../shell/bar.tsx";
+import { BarLeave, BarMenu, BarTools, PageName } from "../shell/bar.tsx";
+import { refused } from "../shell/refused.ts";
 import { CopyToEdit, download } from "./elsewhere.tsx";
+import type { BoardSearch } from "./search.ts";
 import { FIRST, type Plan, planOf, Reading, ToCome } from "./sheet.tsx";
 
 // A dashboard is read a hundred times for each time it is changed: what changes it comes when it is opened.
@@ -25,7 +27,6 @@ const Versions = lazy(async () => ({ default: (await import("./versions.tsx")).V
 const Rename = lazy(async () => ({ default: (await import("./dialogs.tsx")).Rename }));
 const CopyTo = lazy(async () => ({ default: (await import("./dialogs.tsx")).CopyTo }));
 
-export type BoardSearch = { edit?: true; /** Selected when the builder opens. */ chart?: string; /** The one that is looked at. */ version?: number };
 type Move = (next: BoardSearch) => void;
 export type Kept = { id: string; title: string; board: string; phone: string[] | null; period: PeriodJson | null; mine: boolean; /** 0: only a draft so far. */ version: number; draft: boolean };
 
@@ -57,7 +58,7 @@ export function Dashboard({ id, search, onSearch }: { id: string; search: BoardS
   // The menu hardly moves: it is asked once, not at every tick of the clock.
   const markers = useFn(markersFn, { env: scope.env, from: scope.from, to: scope.to }, { refetchInterval: false });
   const events = useMemo<ChartEvent[]>(() => (markers.data ?? []).map(({ at, title: label }) => ({ at, label })).toSorted((a, b) => a.at - b.at), [markers.data]);
-  const change = () => onSearch({ edit: true });
+  const change = () => onSearch({ edit: true, chart: search.chart });
   const waiting = <><PageName>{page?.title ?? "Dashboard"}</PageName>{page && !search.edit && !search.version && <Tools id={id} page={page} onEdit={change} />}<ToCome plan={plan} /></>;
   if (asked.error && errorStatus(asked.error) === 404) return <><PageName>Dashboard</PageName><Empty behind={<InPeriod><ToCome plan={FIRST} /></InPeriod>} action={<ButtonLink render={<Go to="/dashboards" />}>All dashboards</ButtonLink>}>This dashboard is gone</Empty></>;
   return (
@@ -75,7 +76,7 @@ function Opened({ board, kept, plan, search: { edit, chart, version }, onSearch 
   const { id, title, mine } = board;
   const isNew = board.version === 0 && board.draft;
   const isEmpty = kept.sheet.length === 0;
-  const change = () => onSearch({ edit: true });
+  const change = () => onSearch({ edit: true, chart });
   const narrow = useNarrow();
   const isEditing = mine && (edit === true || isNew);
   // Leave and Save go with the editor: the keys go on in the page.
@@ -113,10 +114,10 @@ function Tools({ id, page: { mine, version, isEmpty }, board, onEdit, onVersions
 /** What can be done with a version that is looked at. */
 function Back({ board: { id, mine, version: now }, version, onLeave }: { board: Kept; version: number; onLeave: () => void }) {
   const back = useAct(useVersionFn);
-  const use = () => back.mutate({ id, version }, { onSuccess: onLeave, onError: (error) => toast(errorText(error)) });
+  const use = () => back.mutate({ id, version }, { onSuccess: onLeave, onError: refused });
   return (
-    <BarTools alone>
-      <Button onClick={onLeave}>Leave</Button>
+    <BarTools alone last>
+      <BarLeave onPress={onLeave}>Leave</BarLeave>
       {mine && version !== now && <Button kind="primary" working={back.isPending} onClick={use}>Use this version</Button>}
     </BarTools>
   );
@@ -129,7 +130,7 @@ function More({ board: { id, title, board, period, mine, draft }, onEdit, onVers
   const undraft = useAct(dropDraftFn);
   const go = useGo();
   const close = () => setAsked(null);
-  const failed = { onError: (error: Error) => toast(errorText(error)) };
+  const failed = { onError: refused };
   const copy = () => save.mutate({ title: `${title} copy`, board: JSON.parse(board) as Doc, ...(period && { period }) }, { ...failed, onSuccess: (made) => go(`/dashboards/${made.id}`) });
   return (
     <>

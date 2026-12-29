@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { Project } from "@web/lib/project.ts";
 
-export interface Session {
+interface Session {
   projects?: Project[];
   mode?: "local" | "server";
   actor?: { name: string } | null;

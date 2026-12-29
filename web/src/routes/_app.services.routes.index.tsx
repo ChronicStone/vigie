@@ -1,24 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import { z } from "@web/lib/search.ts";
-import type { RoutePage, RouteRow, TurnedAway } from "@server/api/routes.ts";
-import { routeListFn, routePageFn, turnedAwayFn } from "@web/fns/routes.ts";
+import type { RouteRow, TurnedAway } from "@server/api/routes.ts";
+import { routeCallFn, routeListFn, turnedAwayFn } from "@web/fns/routes.ts";
 import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { Go, useGo } from "@web/lib/go.tsx";
-import { at as when, count, length, rate, share } from "@web/lib/say.ts";
+import { at as when, count, length, share } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
+import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
-import { Answer, Bar, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Name, Segmented, Shares, Split, State, Table, ThingMenu, Unmatched, usePlan, type Columns } from "../kit/index.ts";
-import { useNarrow } from "../kit/media.ts";
-import { spentOn } from "../services/parts.tsx";
-import { Culprit, Fault, isWrong, nameOf, OneCall, Opening, routeOf, STORY, storyOf, type Story } from "../services/route.tsx";
+import { Amount, Answer, Block, ButtonLink, columnsOf, Empty, Field, Hole, Ident, longestOf, Meter, Name, State, Table, Tabs, ThingMenu, TimeLanes, Unmatched, type Columns } from "../kit/index.ts";
+import { useNarrow, useSlim } from "../kit/media.ts";
+import { CallLanes } from "../services/call.tsx";
+import { Fault, isWrong, nameOf, routeOf } from "../services/route.tsx";
 
 const VIEWS = ["trouble", "slow", "busy", "refused", "unknown"] as const;
 const search = z.object({
   by: z.enum(VIEWS).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
-  /** The route in the rail. */
+  /** The route under the list. */
   at: z.string().optional().catch(undefined),
 });
 export const Route = createFileRoute("/_app/services/routes/")({ validateSearch: search, staticData: { tools: ["services", "period", "live"] }, component: RoutesPage });
@@ -29,79 +30,81 @@ function columnsFor(rows: readonly RouteRow[], by: string, narrow: boolean): Col
   const [troubled, busy] = [narrow && by === "trouble", by === "busy"];
   return [
     // What failed has a column of its own. A phone has one figure, the one the list is about.
-    row.accessor("route", { header: "Route", cell: ({ row: { original } }) => <Name of={routeOf(original)} plain bare after={!narrow && original.fault && original.fault.kind !== "failing" ? <Fault fault={original.fault} /> : undefined} />, meta: { width: "minmax(220px, 2.6fr)", phone: "minmax(200px, 1fr)", waits: "call" } }),
-    row.accessor("perMinute", { header: "Requests/min", cell: (cell) => rate(cell.getValue()), meta: { width: "116px", align: "end", phone: busy ? "116px" : false, roomy: !busy } }),
-    row.accessor("failed", { header: "Failed", cell: ({ row: { original: { failed, fault } } }) => (failed ? <State tone={fault?.kind === "failing" ? "bad" : undefined}>{share(failed)}</State> : "0%"), meta: { width: "94px", align: "end", phone: false, roomy: busy } }),
-    row.accessor("took", { header: "Time", enableSorting: false, cell: ({ row: { original: { parts, p95 } } }) => <Shares parts={scaled(parts, p95)} of={most} format={length} />, meta: { width: "minmax(96px, 1fr)", phone: false, waits: "bar" } }),
-    ...(troubled ? [row.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, p95 } } }) => (fault ? <Fault fault={fault} /> : length(p95)), meta: { align: "end", phone: "112px" } })] : []),
-    row.accessor("p95", { header: "p95", cell: (cell) => length(cell.getValue()), meta: { width: "94px", align: "end", phone: troubled || busy ? false : "84px" } }),
+    row.accessor("route", { header: "Route", cell: ({ row: { original } }) => <Name of={routeOf(original)} plain bare after={!narrow && original.fault && original.fault.kind !== "failing" ? <Fault fault={original.fault} /> : undefined} />, meta: { width: "minmax(220px, 1fr)", phone: "minmax(200px, 1fr)", waits: "call" } }),
+    row.accessor("calls", { header: "Requests", cell: (cell) => <strong>{count(cell.getValue())}</strong>, meta: { width: "104px", align: "end", phone: busy ? "104px" : false, roomy: !busy } }),
+    row.accessor("failed", { header: "Failed", cell: ({ row: { original: { failed, fault } } }) => (failed ? <State tone={fault?.kind === "failing" ? "bad" : undefined}>{share(failed)}</State> : "0%"), meta: { width: "94px", align: "end", quiet: true, phone: false, roomy: busy } }),
+    row.accessor((one) => one.p95, { id: "took", header: "", enableSorting: false, cell: ({ row: { original: { p95 } } }) => <Meter value={p95} of={most} label="p95" />, meta: { width: "192px", phone: false, waits: "bar" } }),
+    ...(troubled ? [row.display({ id: "wrong", header: "", cell: ({ row: { original: { fault, p95 } } }) => (fault ? <Fault fault={fault} /> : length(p95)), meta: { align: "end", phone: "128px" } })] : []),
+    row.accessor("p95", { header: "p95", cell: (cell) => <strong><Amount>{length(cell.getValue())}</Amount></strong>, meta: { width: "94px", align: "end", phone: troubled || busy ? false : "84px" } }),
   ];
 }
-/** The bar is as long as the p95, cut as an average call is. */
-function scaled(parts: RouteRow["parts"], p95: number) {
-  const all = spentOn(parts);
-  const whole = all.reduce((sum, { value }) => sum + value, 0);
-  return all.map((part) => ({ ...part, value: whole ? (part.value / whole) * p95 : 0 }));
-}
-const ORDER = { trouble: undefined, slow: { column: "p95", desc: true }, busy: { column: "perMinute", desc: true } } as const;
+const ORDER = { trouble: undefined, slow: { column: "p95", desc: true }, busy: { column: "calls", desc: true } } as const;
+
+const RANKS = { slow: "p95", busy: "calls" } as const;
 
 function RoutesPage() {
   const { at: { by = "trouble", q = "", at }, step, set } = useAddress(Route);
   const go = useGo();
   const narrow = useNarrow();
-  const [open, setOpen] = useState(false);
+  const slim = useSlim();
   const asked = useScoped(routeListFn, {});
   const { data } = asked;
   const rows = useMemo(() => data?.rows.filter(({ id }) => id.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
-  const columns = useMemo(() => columnsFor(data?.rows ?? [], by, narrow), [data, by, narrow]);
-  const here = rows?.find(({ id }) => id === at) ?? rows?.[0];
-  const bar = (
-    <Bar end={<Segmented label="Which routes" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} options={[{ value: "trouble", label: "Trouble" }, { value: "slow", label: "Slowest" }, { value: "busy", label: "Busiest" }, { value: "refused", label: "Refused" }, { value: "unknown", label: "No route" }]} />}>
-      <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />
-    </Bar>
-  );
-  if (by === "refused" || by === "unknown") return <>{bar}<Away which={by} q={q} /></>;
-  return (
-    <Split label="This route" open={open && here !== undefined} onClose={() => setOpen(false)} rail={rows?.length === 0 || (asked.error && !data) ? null : <Rail route={here} called={here ? nameOf(here) : at} />}>
-      {bar}
-      <Table
-        of={asked}
-        key={by}
-        label="Routes"
-        tall
-        columns={columns}
-        rows={rows}
-        rowId={(one) => one.id}
-        selected={here?.id}
-        onSelect={(id) => { set({ at: id }); setOpen(true); }}
-        onOpen={(id) => { const found = rows?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, search); } }}
-        isBad={(one) => isWrong(one.fault)}
-        defaultSort={ORDER[by]}
-        empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Nothing one="request" part="request" kind="service" />}
-      />
-    </Split>
-  );
-}
-
-function Rail({ route, called }: { route: RouteRow | undefined; called: string | undefined }) {
-  const asked = useScoped(routePageFn, { method: route?.method ?? "", route: route?.route ?? "" }, { enabled: route !== undefined });
-  const story = usePlan("route beside", asked.data && storyOf(asked.data, true), STORY);
-  return <Answer of={asked} waiting={<Beside row={route} called={called} story={story} />}>{(page) => <Beside row={route} called={called} page={page} story={story} />}</Answer>;
-}
-/** What the list says of it is there before its own answer. Its figure says what is wrong, so no tag repeats it. */
-function Beside({ row, called, page, story }: { row: RouteRow | undefined; called: string | undefined; page?: RoutePage; story: Story }) {
-  const fault = page ? page.fault : (row?.fault ?? null);
-  const of = row && routeOf(row);
+  const before = useBefore(routeListFn, {}, { part: "request", isEmpty: data?.rows.length === 0 });
+  const all = before?.data.rows ?? data?.rows;
+  const columns = useMemo(() => columnsFor(all ?? [], by, narrow), [all, by, narrow]);
+  // The first of the list is read, and each tab has an order of its own.
+  const first = by === "slow" || by === "busy" ? rows?.reduce<RouteRow | undefined>((most, one) => (!most || one[RANKS[by]] > most[RANKS[by]] ? one : most), undefined) : rows?.[0];
+  const here = rows?.find(({ id }) => id === at) ?? first;
+  const list = {
+    list: true,
+    title: by === "refused" ? "Refused requests" : by === "unknown" ? "Addresses without a route" : "Routes",
+    tabs: <Tabs label="Which routes" value={by} onChange={(next) => step({ by: next === "trouble" ? undefined : next, at: undefined })} tabs={[{ value: "trouble", label: "Trouble" }, { value: "slow", label: "Slowest" }, { value: "busy", label: "Busiest" }, { value: "refused", label: "Refused" }, { value: "unknown", label: "No route" }]} />,
+    actions: <Field label="Find a route" hideLabel icon="search" type="search" placeholder="Find a route" shortcut="/" value={q} onValueChange={(next: string) => set({ q: next || undefined, at: undefined })} />,
+  };
+  if (by === "refused" || by === "unknown") return <Block {...list}><Away which={by} q={q} /></Block>;
+  const read = (id: string) => { const found = all?.find((one) => one.id === id); if (found) { const { to, search } = toOf(routeOf(found)); go(to, { ...search, ...before?.period }); } };
   return (
     <>
-      <Block kind="service" tone={isWrong(fault) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} actions={of && <><ThingMenu of={of} /><ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>Open</ButtonLink></>}>
-        <Opening route={page} />
+      <Block {...list}>
+        <Table
+          of={asked}
+          key={by}
+          label="Routes"
+          tall
+          columns={columns}
+          rows={rows}
+          before={before && { rows: before.data.rows, says: before.says, onOpen: read }}
+          rowId={(one) => one.id}
+          selected={slim ? undefined : here?.id}
+          onSelect={slim ? undefined : (id) => set({ at: id })}
+          onOpen={read}
+          defaultSort={ORDER[by]}
+          empty={q ? <Unmatched text={q} onClear={() => set({ q: undefined })} /> : <Nothing one="request" part="request" kind="service" />}
+        />
       </Block>
-      <OneCall route={page} story={story} />
-      <Culprit route={page} story={story} short />
+      {/* Where there is no room for both, a press opens its page. */}
+      {!slim && rows?.length !== 0 && !(asked.error && !data) && <Under route={here} called={here ? nameOf(here) : at} />}
     </>
   );
 }
+
+/** The route that is chosen, under the list: what its slowest request waited for, or the last that failed when it fails. */
+function Under({ route, called }: { route: RouteRow | undefined; called: string | undefined }) {
+  const fails = route?.fault?.kind === "failing";
+  const asked = useScoped(routeCallFn, { method: route?.method ?? "", route: route?.route ?? "", ...(fails && { failed: true }) }, { enabled: route !== undefined });
+  const of = route && routeOf(route);
+  const block = (drawn: ReactNode, acts?: ReactNode) => (
+    <Block kind="service" tone={isWrong(route?.fault ?? null) ? "bad" : undefined} title={called ? <Ident>{called}</Ident> : <Hole w={210} />} link={of && <Go {...toOf(of)} />} tag={<Fault fault={route?.fault ?? null} />}
+      actions={of && <><ThingMenu of={of} kind="secondary" />{acts}<ButtonLink render={<Go {...toOf(of)} />}>Open route</ButtonLink></>}>{drawn}</Block>
+  );
+  return (
+    <Answer of={asked} waiting={block(<TimeLanes waiting label={ONE} />, <Hole w={104} as="control" />)}>
+      {(call) => block(<CallLanes label={ONE} call={call} />, call?.lanes && <ButtonLink icon="traces" render={<Go {...toOf({ is: "trace", id: call.trace })} />}>Open trace</ButtonLink>)}
+    </Answer>
+  );
+}
+const ONE = "One request";
 
 const away = columnsOf<TurnedAway>();
 const AWAY: Columns<TurnedAway> = [

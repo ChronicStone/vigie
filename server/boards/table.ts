@@ -1,5 +1,6 @@
 import type { Cell, Drawing, Line } from "./draw.ts";
 import type { Look } from "./board.ts";
+import { without } from "../lib/asked.ts";
 
 type Row = Record<string, Cell>;
 const isNumber = (value: Cell | undefined) => value !== null && value !== undefined && value !== "" && typeof value !== "boolean" && Number.isFinite(Number(value));
@@ -20,7 +21,7 @@ export function ofRows(rows: readonly Row[], columns: readonly string[], as: Loo
   if (as !== "table") {
     const value = columns.find((name) => rows.every((row) => isNumber(row[name]) || row[name] === null));
     const name = columns.find((each) => each !== value);
-    if (value && name) return { is: "list", rows: rows.map((row, i) => ({ id: String(i), label: String(row[name] ?? "") || "Not said", value: isNumber(row[value]) ? Number(row[value]) : null, bad: false })), more: false };
+    if (value && name) return { is: "list", rows: rows.map((row, i) => ({ id: String(i), label: String(row[name] ?? "") || without(spoken(name)), value: isNumber(row[value]) ? Number(row[value]) : null, bad: false })), more: false };
   }
   return { is: "rows", columns: [...columns], rows: [...rows] };
 }
@@ -42,7 +43,7 @@ function linesOf(rows: readonly Row[], columns: readonly string[], at: string, [
     // One row for each moment and each name: every name is a line.
     const held = new Map<string, (number | null)[]>();
     for (const row of rows) {
-      const name = String(row[told] ?? "") || "Not said";
+      const name = String(row[told] ?? "") || without(spoken(told));
       if (!held.has(name)) held.set(name, empty());
       if (isNumber(row[numbers[0]!])) held.get(name)![slot(row)] = Number(row[numbers[0]!]);
     }

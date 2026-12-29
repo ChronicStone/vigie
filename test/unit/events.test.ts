@@ -7,8 +7,8 @@ import { parseSearch } from "../../server/api/log-search.ts";
 import { apartFrom } from "../../server/api/events.ts";
 import { HERE } from "../../server/ingest/origin.ts";
 import { normalizeLogs } from "../../server/ingest/normalize.ts";
-import { withLimit } from "../../web/src/events/list.tsx";
-import { amount, kindName, labelOf, saysOf, traitSaid } from "../../web/src/events/words.ts";
+import { besideKind, kindIn } from "../../web/src/lib/query.ts";
+import { amount, FROM_BROWSER, isFromBrowser, kindName, labelOf, saysOf, traitSaid } from "../../web/src/logs/words.ts";
 import { otlp, renders, SLOW } from "../support/renders.ts";
 
 const sent = renders(Date.UTC(2026, 11, 25, 11), 1000);
@@ -27,6 +27,14 @@ describe("what arrives", () => {
     expect(said({ ...HERE, page: true }, { "vigie.sentBy": "server" })).toBe("browser");
     expect(said(HERE, { "vigie.sentBy": "browser" })).toBeUndefined();
   });
+  test("what came with the key of a page is marked, whatever it says of itself, and what a server sent is not", async () => {
+    const isMarked = (origin: typeof HERE, fields: Record<string, unknown>) => isFromBrowser(normalizeLogs(otlp([{ ...sent[0]!, fields }]), origin)[0].LogAttributes);
+    expect(isMarked({ ...HERE, page: true }, { "vigie.sentBy": "server" })).toBe(true);
+    expect(isMarked(HERE, { "vigie.sentBy": "browser" })).toBe(false);
+    expect(isMarked(HERE, {})).toBe(false);
+    // The guide sends people to look for these very words.
+    expect(await Bun.file("site/content/docs/02.guides/06.logs.md").text()).toContain(`**${FROM_BROWSER}**`);
+  });
   test("what a page says of the app keeps its words beside the rest, and is no request, job or event of the app", () => {
     const said = (name: string, fields: Record<string, unknown>) => normalizeLogs(otlp([{ ...sent[0]!, name, fields }]), { ...HERE, page: true })[0];
     expect(said("task.started", { method: "GET", task: { id: "1", kind: "mail" }, durationMs: 5, vigie: { fingerprint: "x" }, "page.view": "a", status: 200, cart: null })).toMatchObject({ InstanceId: "", ServiceVersion: "", LogAttributes: { "page.version": sent[0]!.version, "page.method": "GET", "page.task.id": "1", "page.task.kind": "mail", "page.vigie.fingerprint": "x", "page.view": "a", status: "200" }, Kinds: { cart: "null" } });
@@ -44,7 +52,10 @@ describe("a search", () => {
     expect(found("page!=*")).toBe(0);
     expect(found("kind:ssr.render engine:new")).toBe(events.filter(({ fields }) => fields.engine === "new").length);
   });
-  test("one limit for a field", () => expect([withLimit("engine:new firstByte>300", "firstByte", 845), withLimit("engine:new firstByte>300", "firstByte", null)]).toEqual(["engine:new firstByte>845", "engine:new"]));
+  test("the kind it keeps, when it keeps one", () => {
+    expect(["kind:request status:500", "kind=ssr.render", "kind:log", "status:500", "kind:request kind:task", 'a:"kind:request"'].map(kindIn)).toEqual(["request", "ssr.render", undefined, undefined, undefined, undefined]);
+    expect(besideKind("a kind:request status:500")).toBe("a status:500");
+  });
 });
 
 describe("what a table of them shows", () => {
@@ -136,5 +147,5 @@ describe("in words", () => {
   test("a kind by its last part, whole when two end alike", () => expect([kindName("ssr.render"), kindName("ssr.hydrated"), kindName("import.entry"), kindName("a.export", ["a.export", "b.export"]), kindName("orders.create"), kindName("task.receipts.email"), kindName("request"), kindName("task"), kindName("page.viewed")]).toEqual(["Renders", "Hydrated", "Entries", "a.export", "orders.create", "receipts.email", "Requests", "Runs", "Page views"]));
   test("a value beside its field", () => expect([saysOf("engine", "new"), saysOf("cache", "miss"), saysOf("version", "2.4.0"), saysOf("streamed", "false"), saysOf("level", "error")]).toEqual(["New engine", "Cache miss", "Release 2.4.0", "No streamed", "Failed"]));
   test("a number in what it counts", () => expect([amount("firstByte", 1053), amount("stages.route", 0.4), amount("took", 95_000), amount("html", 107_911), amount("total", 1234.5)]).toEqual(["1.05 s", "0.4 ms", "1 min 35 s", "105 KB", "1,235"]));
-  test("a limit, and what was not sent", () => expect([traitSaid({ field: "queries", op: "gte", value: "40" }), traitSaid({ field: "coupon", op: "missing", value: "*" })]).toEqual(["≥ 40", "none"]));
+  test("a limit, and what was not sent", () => expect([traitSaid({ field: "queries", op: "gte", value: "40" }), traitSaid({ field: "coupon", op: "missing", value: "*" })]).toEqual(["40 or more", "none"]));
 });

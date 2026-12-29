@@ -1,13 +1,15 @@
-.ticker { position: relative; display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); box-sizing: border-box; height: 100%; grid-template-rows: auto auto minmax(12px, 1fr); gap: 2px 12px; align-items: baseline; min-width: 0; padding-top: 16px; font-variant-numeric: tabular-nums; }
-.ticker > span:first-child { display: -webkit-box; grid-column: 1 / -1; margin: 0 var(--k-edge); overflow: hidden; color: var(--k-text-2); line-height: var(--k-lead); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.ticker:has(> [data-more]) > span:first-child { margin-right: 40px; }
+.ticker { position: relative; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; box-sizing: border-box; height: 100%; grid-template-rows: auto auto minmax(12px, 1fr); gap: 2px 12px; align-items: baseline; min-width: 0; padding-top: 16px; font-variant-numeric: tabular-nums; }
+.ticker > span:first-child { display: -webkit-box; margin: 0 0 0 var(--k-edge); overflow: hidden; color: var(--k-text); line-height: var(--k-lead); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .ticker[data-room] > span:first-child { -webkit-line-clamp: 4; }
 .ticker[data-bad] > span:first-child { color: var(--k-bad-ink); }
 .ticker a { color: inherit; text-decoration: none; }
 @media (hover: hover) { .ticker a:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
-.ticker a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
-.ticker b { padding-left: var(--k-edge); color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
-.ticker em { padding-right: var(--k-edge); overflow: hidden; color: var(--k-muted); font-style: normal; white-space: nowrap; }
+.ticker a:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
+.ticker b { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
+/* How it moved, at the end of the line of its name. The menu takes that place under the pointer. */
+.ticker em { grid-row: 1; grid-column: 2; padding-right: var(--k-edge); overflow: hidden; color: var(--k-muted); font-style: normal; white-space: nowrap; }
+@media (hover: hover) { .ticker:has(> [data-more]):is(:hover, :focus-within) em { opacity: 0; } }
+@media (hover: none) { .ticker:has(> [data-more]) em { padding-right: 40px; } }
 .ticker > p { grid-column: 1 / -1; margin: 0; padding: 0 var(--k-edge); color: var(--k-text-2); line-height: var(--k-lead); }
 .curve { display: flex; grid-column: 1 / -1; align-self: stretch; min-height: 0; margin-top: 8px; }
 .curve > [data-edge] { width: 100%; height: 100%; }

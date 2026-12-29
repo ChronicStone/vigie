@@ -1,5 +1,6 @@
 import { dayMonth, hm } from "./format.ts";
 
+const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const SAID = /^(?:(?<word>today|yesterday)|(?<day>\d{1,2}) (?<month>[a-z]{3,9})(?: (?<year>\d{4}))?)?(?:(?:^| )(?<hour>\d{1,2}):(?<minute>\d{2}))?$/;
 
@@ -31,4 +32,13 @@ export function written(at: number, now = Date.now()) {
   const day = new Date(at);
   const year = day.getFullYear();
   return `${dayMonth(at)}${year === nearest(day.getMonth(), day.getDate(), now) ? "" : ` ${year}`} ${hm(at)}`;
+}
+
+/** What is left before an end: "8 min", "5 h", "78 days". */
+export function left(until: number, now = Date.now()) {
+  const ms = until - now;
+  if (ms <= 0) return "Ended";
+  if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))} min`;
+  if (ms < 2 * DAY) return `${Math.round(ms / HOUR)} h`;
+  return `${Math.round(ms / DAY)} days`;
 }

@@ -34,6 +34,8 @@ export function cut(text: string, pattern: RegExp, read: (match: RegExpExecArray
 const FRAME = /^(?<indent>\s*)at (?:(?<wait>async )?(?<name>(?:new )?[^()]+?) \()?(?<wait2>async )?(?<folder>(?:[^\s()]*\/)?)(?<file>[^\s()/:]+(?::[^\s():\d][^\s():]*)*)(?::(?<line>\d+))?(?::(?<column>\d+))?\)?$/;
 const HEAD = /^(?<lead>Uncaught |Caused by: |\s*\[cause\]: )?(?<name>[A-Za-z_$][\w$.]*)(?<code> \[\w+\])?: (?<message>.*)$/;
 const FOREIGN = /node_modules|\bnode:|\binternal\/|^\s*at .*<anonymous>|\bbun:|\(native/;
+/** A line of a stack in a library, and not in the app. */
+export const isForeign = (line: string) => FOREIGN.test(line);
 
 /** `Payment.charge`: a class and what it does. */
 function calledIn(name: string): Piece[] {
@@ -41,13 +43,13 @@ function calledIn(name: string): Piece[] {
   return type ? [{ text: type, ink: "code-type" }, { text: ".", ink: "code-mark" }, { text: rest.slice(1), ink: "code-function" }] : [{ text: name, ink: "code-function" }];
 }
 
-export type StackLine = { /** A frame of a library or of the runtime: true, false, or null when the line is not a frame. */ foreign: boolean | null; pieces: Piece[] };
+type StackLine = { /** A frame of a library or of the runtime: true, false, or null when the line is not a frame. */ foreign: boolean | null; pieces: Piece[] };
 
 /** An error as the runtime prints it. Your own frames are bright: where, in which file, at which line. Those of libraries are dim. In a narrow block a frame is its function, its file and its line. */
 export function readStack(text: string): StackLine[] {
   return text.replace(/\n+$/, "").split("\n").map((line, index): StackLine => {
     if (/^\s*at /.test(line)) {
-      const foreign = FOREIGN.test(line);
+      const foreign = isForeign(line);
       const at = FRAME.exec(line)?.groups;
       if (!at) return { foreign, pieces: [{ text: line, ink: foreign ? "code-comment" : undefined }] };
       const pieces: Piece[] = [
@@ -81,7 +83,7 @@ export function sqlLines(statement: string): string {
     .join("");
 }
 
-const PLAIN_SQL = /(?<parameter>\$\d+|\{\w+:\w+\}|(?<!:):\w+|\?)|(?<word>[A-Za-z_][\w.]*)(?=(?<call>\s*\()?)|(?<mark>[^\s\w]+)/g;
+const PLAIN_SQL = /(?<ours>\$__\w+)|(?<parameter>\$\d+|\{\w+:\w+\}|(?<!:):\w+|\?)|(?<word>[A-Za-z_][\w.]*)(?=(?<call>\s*\()?)|(?<mark>[^\s\w]+)/g;
 
 /** The words of the language itself. The grammar knows hundreds more, and people call their columns by them: status, name, type, date. */
 const KEYWORDS = new Set("select insert into update delete from where and or not null is in as on using join left right inner outer full cross natural group order by having limit offset union all intersect except distinct case when then else end exists between like ilike asc desc nulls with recursive values set returning conflict do nothing create alter drop truncate table index view materialized concurrently unique primary foreign references constraint default check cascade begin commit rollback savepoint release transaction explain analyze vacuum grant revoke for skip locked nowait window partition over rows range preceding following unbounded filter within lateral interval final prewhere settings cast collate escape true false if column add rename replace temporary trigger function procedure execute returns merge matched call lock listen notify show copy".split(" "));
@@ -128,7 +130,7 @@ export function readSql(lines: Piece[][]): Piece[][] {
       if (piece.ink) return [piece];
       const dollar = piece.text.endsWith("$") && line[index + 1]?.ink === "sql-number";
       const text = dollar ? piece.text.slice(0, -1) : piece.text;
-      const pieces = cut(text, PLAIN_SQL, ({ 0: all, groups = {} }) => [{ text: all, ink: groups.parameter ? "sql-param" : groups.mark ? "sql-operator" : word(all, Boolean(groups.call) || /^\s*\(/.test(next) && text.trimEnd().endsWith(all)) }]);
+      const pieces = cut(text, PLAIN_SQL, ({ 0: all, groups = {} }) => [{ text: all, ink: groups.ours ? "sql-function" : groups.parameter ? "sql-param" : groups.mark ? "sql-operator" : word(all, Boolean(groups.call) || /^\s*\(/.test(next) && text.trimEnd().endsWith(all)) }]);
       return dollar ? [...pieces, { text: "$", ink: "sql-param" }] : pieces;
     }),
   );
@@ -140,3 +142,11 @@ export const readJson = (text: string): Piece[] => cut(text, JSON_WORD, ({ 0: al
 
 /** What is written of a piece. A statement and a command of a cache are in small letters everywhere, however an app or a person typed them. */
 export const written = ({ text, ink }: Piece): string => (ink === "sql-keyword" || ink === "cache-command" || (ink === "sql-function" && text === text.toUpperCase()) ? text.toLowerCase() : text);
+
+const DECLARED = /(?<string>"[^"]*")|(?<number>-?\d+(?:\.\d+)?)|\s*(?<called>[A-Za-z_$][\w$]*(?=\())|\s*(?<word>[A-Za-z_$][\w$]*)|\s*[^\s\w"$]+\s*/g;
+const KEYWORD = /^(?:import|from|true|false|null)$/;
+/** What an app declared, and the few lines that declare it: `every: "15m",`. It needs no grammar, which would weigh more than the page it is on. */
+export const readDeclared = (code: string): Piece[][] => code.split("\n").map((line) => cut(line, DECLARED, ({ 0: text, groups = {} }) => {
+  const { string, number, called, word } = groups;
+  return [{ text, ink: string ? "code-string" : number ? "code-number" : called ? "code-function" : !word ? "code-mark" : KEYWORD.test(word) ? "code-keyword" : "code-variable" }];
+}));

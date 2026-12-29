@@ -4,8 +4,13 @@
 .kind[data-off] { color: var(--k-muted); }
 .kind[data-off] > svg { opacity: 0.4; }
 
+.on { display: block; color: var(--k-blue-ink); }
+.hours { padding: var(--k-pad) var(--k-edge) var(--k-gap); border-bottom: 1px solid var(--k-line); }
+/* An hour of the day: five signs. */
+.hour { width: 96px; }
+
 /* What a person wrote is whole: on two lines when it must. */
-.wrote { display: -webkit-box; overflow: hidden; line-height: var(--k-lead); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wrote { display: -webkit-box; margin: 0; overflow: hidden; line-height: var(--k-lead); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* A row that has two lines already keeps one for each. */
 [data-two] .wrote { display: block; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -24,13 +29,13 @@
 }
 
 /* Who has an incident, and what was written about it. */
-.holder { display: flex; align-items: center; gap: var(--k-gap); margin-left: auto; color: var(--k-text-2); }
 .nobody { color: var(--k-muted); }
-/* What was done, after the face of who did it. */
-.deed { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; }
-.deed > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Since when it fires, for the one that is not over. */
-.now { color: var(--k-bad-ink); }
+.now { color: var(--k-bad-ink); font-weight: inherit; }
+/* At the other end of the buttons: it leaves for another page. */
+.last { display: flex; margin-left: auto; }
+/* How far past its limit, beside the two of them. */
+.way { flex: 0 1 44%; }
 /* What was tried and its button, on one line at any width. */
 .tried { display: flex; flex: 1; gap: var(--k-gap); min-width: 0; }
 .tried > span { flex: 1; min-width: 0; }
@@ -40,3 +45,7 @@
 /* How long each has waited, against the first: it ends at now. */
 .since { display: flex; width: 100%; }
 .since > * { flex: 1; scale: -1 1; }
+
+/* One it does not tell steps back, with its icon. */
+.whom[data-off] { color: var(--k-muted); }
+.whom[data-off] svg { color: var(--k-faint) !important; }

@@ -2,7 +2,7 @@ import { pathOf } from "../../../server/lib/path-of.ts";
 
 /** What a model writes, cut in parts to draw. It writes markdown: only what an answer needs of it is read, the rest stays as it was written. */
 export type Said = { kind: "text" | "strong" | "code"; text: string } | { kind: "link"; text: string; to: string };
-export type Part = { kind: "text"; said: Said[] } | { kind: "title"; said: Said[] } | { kind: "list"; ordered: boolean; items: Said[][] } | { kind: "code"; lang: string; text: string };
+export type Part = { kind: "text"; said: Said[] } | { kind: "title"; said: Said[] } | { kind: "list"; ordered: boolean; items: Said[][] } | { kind: "table"; heads: string[]; rows: Said[][][] } | { kind: "code"; lang: string; text: string };
 
 /** The path of a page of this Vigie. Null for any other address: words from telemetry can steer a model, so its links lead nowhere else. */
 export function pageOf(address: string, origin: string) {
@@ -32,7 +32,10 @@ function saidIn(line: string, origin: string): Said[] {
   return said;
 }
 
-/** A line of a list, a title, a fence, or a line of text. An answer is read again at each word that comes, so a part may be unfinished. */
+/** A bar that is written in a cell comes as `\|`. */
+const cellsIn = (line: string) => line.trim().replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll("\\|", "|"));
+
+/** A line of a list, of a table, a title, a fence, or a line of text. An answer is read again at each word that comes, so a part may be unfinished. */
 export function partsOf(answer: string, origin: string): Part[] {
   const parts: Part[] = [];
   let code: { lang: string; lines: string[] } | null = null;
@@ -61,12 +64,14 @@ export function partsOf(answer: string, origin: string): Part[] {
     }
     const title = /^#{1,6}\s+(.*)/.exec(line);
     if (title) { close(); parts.push({ kind: "title", said: saidIn(title[1]!, origin) }); continue; }
-    // A table keeps its columns.
-    if (line.startsWith("|")) {
+    if (/^\s*\|/.test(line)) {
       close();
       const last = parts.at(-1);
-      if (last?.kind === "code" && last.lang === "table") last.text += `\n${line}`;
-      else parts.push({ kind: "code", lang: "table", text: line });
+      // The line of dashes under its heads.
+      if (last?.kind === "table" && /^[\s|:-]+$/.test(line)) continue;
+      const cells = cellsIn(line).map((cell) => saidIn(cell, origin));
+      if (last?.kind === "table") last.rows.push(last.heads.map((_, i) => cells[i] ?? []));
+      else parts.push({ kind: "table", heads: cells.map((cell) => cell.map(({ text }) => text).join("")), rows: [] });
       continue;
     }
     if (line.trim()) open.push(line.trim());

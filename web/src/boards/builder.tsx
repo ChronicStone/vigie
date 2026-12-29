@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { newId, type Tile } from "../../../server/boards/board.ts";
+import { chartAt, newId, type Tile } from "../../../server/boards/board.ts";
 import type { Metric } from "../../../server/boards/catalog.ts";
 import { inKeys } from "../../../server/boards/names.ts";
 import type { Doc } from "../../../server/boards/steps.ts";
@@ -21,9 +21,9 @@ const TEN = 600_000;
 const isTyping = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest("input, textarea, [contenteditable], [data-keys-stay-here], [role=dialog], [role=listbox]"));
 
 /** The board and its rail: what is selected above, everything that can be drawn below. */
-export function Builder({ draft, doc, first, around }: { draft: ReturnType<typeof useDraft>; doc: Doc; /** Selected when it opens. */ first?: string; around: Around }) {
+export function Builder({ draft, doc, first, around }: { draft: ReturnType<typeof useDraft>; doc: Doc; /** Selected when it opens. */ first?: string | number; around: Around }) {
   const { take: onDo, undo, redo } = draft;
-  const [wanted, choose] = useState<string[]>(first ? [first] : []);
+  const [wanted, choose] = useState<string[]>(() => { const one = first === undefined ? undefined : chartAt(doc, first); return one === undefined ? [] : [one]; });
   const [said, say] = useState("");
   const keys = useMemo(() => [...new Set(Object.values(doc.tiles).flatMap((tile) => ("ask" in tile ? [inKeys(tile.ask).from] : [])))].toSorted(), [doc.tiles]);
   const listed = useFn(metricsFn, { ...around, keys }, { staleTime: TEN, refetchInterval: false, moves: ["keys"] }).data;

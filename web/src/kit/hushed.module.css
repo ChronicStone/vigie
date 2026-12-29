@@ -1,3 +1,9 @@
 .hushed { --k-control: var(--k-control-in); position: absolute; top: calc((var(--k-block-head) - 1px - var(--k-control)) / 2); right: 8px; opacity: 0; }
-[data-more-in]:is(:hover, :focus-within) > .hushed, [data-more-in]:is(:hover, :focus-within) > header > .hushed, .hushed:has([aria-expanded="true"]) { opacity: 1; }
-@media (hover: none) { .hushed { opacity: 1; } }
+/* It comes over the end of a header, on its ground. */
+header > .hushed { --under: var(--k-head); inset: 0 0 0 auto; display: flex; align-items: center; padding: 0 8px 0 40px; background: linear-gradient(90deg, transparent, var(--under) 12px); pointer-events: none; }
+header > .hushed > * { pointer-events: auto; }
+[data-tone="bad"] > header > .hushed { --under: var(--k-bad-head); }
+/* The figures there follow the chart that is read under them: it comes over them only when the pointer is on the header. */
+[data-more-in]:is(:hover, :focus-within) > .hushed, [data-more-in]:hover > header:has(> [data-aside]:empty) > .hushed, [data-more-in] > header:hover > .hushed, [data-more-in]:focus-within > header > .hushed, .hushed:has([aria-expanded="true"]) { opacity: 1; }
+/* Where it always shows it has its own room, and comes over nothing. */
+@media (hover: none) { .hushed { opacity: 1; } header > .hushed { padding-left: 0; } }

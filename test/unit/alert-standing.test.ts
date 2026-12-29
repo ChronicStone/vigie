@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AlertRule } from "../../sdk/v1.ts";
 import { againstOf, type Checked, saidAfter, sortOf, spentBy, standsOf } from "../../server/api/alert-standing.ts";
 import { aboutAsked } from "../../server/lib/asked.ts";
-import { limitSaid, nowSaid } from "../../web/src/alerts/against.ts";
+import { filled, limitSaid, nowSaid } from "../../web/src/lib/limit.ts";
 
 /** How far each kind of alert is from its limit, all on one measure: 1 is on it. */
 const now = Date.UTC(2026, 11, 26, 12);
@@ -14,11 +14,24 @@ describe("how much of the way a number has gone", () => {
   const spent = (value: number, goal: number, under = false, share = false, mean?: number) => Number(spentBy({ now: value, goal, under, share, ...(mean !== undefined && { mean }) }).toFixed(2));
   test("over a value", () => expect([spent(0, 5), spent(4, 5), spent(5, 5), spent(14.3, 5)]).toEqual([0, 0.8, 1, 2.86]));
   test("a limit of zero is passed by the first one", () => expect([spent(0, 0), spent(1, 0)]).toEqual([0, 1.3]));
-  test("under a value: the less there is, the further it went", () => expect([spent(200, 100, true), spent(100, 100, true), spent(50, 100, true), spent(0, 100, true)]).toEqual([0.5, 1, 2, 1.3]));
-  test("at least one: with one, all is well", () => expect([spent(0, 1, true), spent(1, 1, true)]).toEqual([1.3, 0]));
+  test("under a value: the less there is, the further it went", () => expect([spent(200, 100, true), spent(100, 100, true), spent(50, 100, true), spent(0, 100, true)]).toEqual([0.5, 1, 2, 5]));
+  test("at least one: with one, all is well", () => expect([spent(0, 1, true), spent(1, 1, true)]).toEqual([5, 0]));
   test("under a share: what is missing counts", () => expect([spent(99, 85, true, true), spent(86, 85, true, true), spent(70, 85, true, true)]).toEqual([0.07, 0.93, 2]));
   test("a fall against before", () => expect([spent(-10, -20, true), spent(-20, -20, true), spent(5, -20, true)]).toEqual([0.5, 1, 0]));
   test("far from usual: from the mean on, not from zero", () => expect([spent(100, 200, false, false, 100), spent(150, 200, false, false, 100), spent(40, 200, false, false, 100)]).toEqual([0, 0.5, 0]));
+});
+
+describe("how much of its bar is lit", () => {
+  const past = (spent: number) => Number(((filled(spent) - filled(1)) / (1 - filled(1))).toFixed(2));
+  test("the limit is at the same place on all of them, and what is before it is the way there", () => {
+    expect(filled(0)).toBe(0);
+    expect(filled(0.5)).toBeCloseTo(filled(1) / 2);
+    expect(filled(null)).toBe(0);
+  });
+  test("past it, how many times over: a little is one block, twice is half, five times is full", () => {
+    expect([past(1.01), past(1.1), past(2), past(3.5), past(5), past(400)]).toEqual([0.17, 0.17, 0.5, 0.75, 1, 1]);
+  });
+  test("two that are not as far over never look the same, but at the end", () => expect([1.5, 2, 3, 4, 5].map(past)).toEqual([0.25, 0.5, 0.67, 0.83, 1]));
 });
 
 describe("each kind says its limit and what it is now", () => {

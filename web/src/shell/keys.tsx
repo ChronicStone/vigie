@@ -1,28 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { Dialog, Kbd } from "../kit/index.ts";
-import css from "./keys.module.css";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useGo } from "./go.tsx";
 import { JUMPS } from "./places.ts";
 
-/** Keys that work on every page. The list on "?" is drawn from this and from the places, so it cannot lie. */
-const EVERYWHERE = [["mod+K", "Find anything"], ["/", "Find on this page"], ["j", "Next row"], ["k", "Previous row"], ["Enter", "Open the row"], ["?", "This list"]] as const;
-/** In the hands of who edits a dashboard. The first arrow takes the first chart. */
-const ON_BOARD = [["Arrows", "Go to a chart"], ["shift+Arrows", "Take one more"], ["alt+Arrows", "Move it"], ["alt+shift+Arrows", "Resize it"], ["Backspace", "Remove it"], ["mod+D", "Copy it"], ["mod+Z", "Undo"]] as const;
+/** Most never ask for it: it comes the first time it is opened. */
+const KeyList = lazy(() => import("./key-list.tsx"));
 const LETTER_WAIT = 900;
 
 const typing = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable], [role=textbox]"));
 
 /** The first list of the page takes the key, wherever one stood. In it, it answers by itself. */
 function walk(event: KeyboardEvent) {
-  const list = [...document.querySelectorAll<HTMLElement>("main [role=grid][tabindex='0'], main [role=treegrid] button[role=row]")].find((one) => one.checkVisibility());
-  if (!list || list.closest("[role=grid], [role=treegrid]")?.contains(event.target as Node)) return false;
+  const list = [...document.querySelectorAll<HTMLElement>("main [role=grid][tabindex='0']")].find((one) => one.checkVisibility());
+  if (!list || list.contains(event.target as Node)) return false;
   list.focus();
-  if (list.getAttribute("role") === "grid") list.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
+  list.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, bubbles: true, cancelable: true }));
   return true;
 }
 
 export function Keys({ onFind }: { onFind: () => void }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<boolean>();
   const go = useGo();
   const jumping = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -59,12 +55,5 @@ export function Keys({ onFind }: { onFind: () => void }) {
       window.removeEventListener("keydown", onKey, true);
     };
   }, [go, onFind]);
-  return (
-    <Dialog open={open} onOpenChange={setOpen} kind="settings" title="Keyboard">
-      <div className={css.keys}>
-        <dl>{[...(open && document.querySelector("[data-board]") ? ON_BOARD : []), ...EVERYWHERE].map(([keys, what]) => <div key={keys}><dt>{what}</dt><dd><Kbd keys={keys} /></dd></div>)}</dl>
-        <dl>{[...JUMPS].map(([key, { label }]) => <div key={key}><dt>{label}</dt><dd><Kbd keys="G" /> <Kbd keys={key.toUpperCase()} /></dd></div>)}</dl>
-      </div>
-    </Dialog>
-  );
+  return open !== undefined && <Suspense fallback={null}><KeyList open={open} onOpenChange={setOpen} /></Suspense>;
 }

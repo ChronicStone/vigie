@@ -27,6 +27,9 @@ export function orderOf(names: readonly string[], layout?: Layout, general?: Lay
   return layout.blocks.flatMap((block, i) => place(block, [...layout.at, i]));
 }
 
+/** Of the blocks a page only draws where the project places them, the ones it does place. */
+export const placedIn = (names: readonly string[], layouts: readonly (Layout | undefined)[]) => names.filter((name) => layouts.some((layout) => layout && builtIn(layout.blocks).includes(name)));
+
 /** What is drawn as one: facts, names, links and buttons that follow each other, numbers side by side, or one question. */
 export type Piece =
   | { is: "built"; name: string }
@@ -52,3 +55,7 @@ export function piecesOf(order: readonly Placed[]): Piece[] {
 }
 
 export { measureName, spoken } from "@web/lib/spoken.ts";
+/** "Order 7788" under Order is 7788. */
+export const shortOf = (name: string, one: string) => (name.startsWith(`${one} `) && name.length > one.length + 1 ? name.slice(one.length + 1) : name);
+/** Whose it is, by the name the project gives it: read before the rest, in a list and on its page. */
+export const isWho = (label: string) => /^(?:customer|client|account|buyer)$/i.test(label);

@@ -18,8 +18,7 @@ function Public() {
   const asked = useQuery({ queryKey: ["status-page", project], queryFn: () => statusPageFn({ data: { project } }), refetchInterval: 60_000, retry: false });
   const model = asked.data;
   useEffect(() => { document.title = model ? `${headline(model)} · ${model.title}` : "Status"; }, [model]);
-  if (model) return <Kit theme={theme}><div className={css.alone}><main><StatusPage model={model} now={asked.dataUpdatedAt} name="h1" /></main></div></Kit>;
-  if (!asked.error) return <Kit theme={theme}><div className={css.alone} aria-busy="true" /></Kit>;
+  if (model || !asked.error) return <Kit theme={theme}><div className={css.alone}><main><StatusPage model={model} now={asked.dataUpdatedAt} /></main></div></Kit>;
   const isPrivate = /private/.test(asked.error.message);
   return isPrivate ? <Ashore title="This status page is private" footer={<ButtonLink render={<a href="/login?next=/status" />}>Sign in</ButtonLink>} /> : <Ashore title="This page does not answer" footer={<Button icon="retry" working={asked.isFetching} onClick={() => void asked.refetch()}>Try again</Button>} />;
 }

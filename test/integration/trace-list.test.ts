@@ -63,14 +63,32 @@ describe.skipIf(!CH)("the store cuts a name as the page does", () => {
 });
 
 describe.skipIf(!CH)("the traces page", () => {
-  const found = async (q: string) => (await traceField({ ...window, q })).traces;
+  const found = async (q: string) => (await traceField({ ...window, q })).sums.all.traces;
 
   test("the picture holds every trace once, and says when nothing was ever received", async () => {
     const field = await traceField(window);
-    expect(field).toMatchObject({ traces: 51, failed: 4, never: false });
-    expect(field.cells.every(([x]) => x >= 0 && x < field.across)).toBe(true);
-    expect(await traceField({ ...window, q: "nothing-like-this" })).toMatchObject({ traces: 0, never: false });
-    expect(await traceField({ ...window, env: "STG" })).toMatchObject({ traces: 0, never: true });
+    expect(field).toMatchObject({ sums: { all: { traces: 51, failed: 4 } }, never: false });
+    const cells = Object.values(field.cells).flat();
+    expect(cells.every(([x]) => x >= 0 && x < field.across)).toBe(true);
+    expect(cells.reduce((sum, [, , traces]) => sum + traces, 0)).toBe(51);
+    expect(await traceField({ ...window, q: "nothing-like-this" })).toMatchObject({ sums: { all: { traces: 0, p50: 0 } }, never: false });
+    expect(await traceField({ ...window, env: "STG" })).toMatchObject({ sums: { all: { traces: 0 } }, never: true });
+  });
+
+  test("requests, jobs and the rest are told apart, each with its own figures", async () => {
+    const at = { ...window, env: "KINDS" };
+    const one = (trace: string, name: string, ms: number, attrs: Record<string, string>) => span({ trace, id: "a", name, at: NOW - 1_800_000, ms, attrs }).replace("'PRD'", "'KINDS'");
+    await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[
+      one("quick", "GET /v1/cart", 40, call("GET", "/v1/cart", "200", "cus_1")), one("gone", "GET /v1/cart", 40, call("GET", "", "404", "cus_1")), one("mail", "task receipts.email", 900, { "task.kind": "receipts.email" }), one("page", "load /basket", 2000, {}),
+    ].join(", ")}`);
+    const { sums, cells } = await traceField(at);
+    expect(sums.all).toMatchObject({ traces: 4, failed: 0, refused: 1 });
+    expect(sums.request).toMatchObject({ traces: 2, refused: 1, p50: 40, p95: 40 });
+    expect(sums.job).toMatchObject({ traces: 1, refused: 0, p50: 900 });
+    expect([cells.request, cells.job, cells.other].map((some) => some.reduce((sum, [, , traces]) => sum + traces, 0))).toEqual([2, 1, 1]);
+    expect((await traceLines({ ...at, is: "job" })).rows.map(({ id }) => id)).toEqual(["mail"]);
+    // One that has no route is named after its span, without the method, which is said beside it.
+    expect((await traceLines({ ...at, is: "request" })).rows.map(({ method, name }) => [method, name])).toEqual([["GET", "/v1/cart"], ["GET", "/v1/cart"]]);
   });
 
   test("reads what is typed", async () => {
@@ -96,6 +114,7 @@ describe.skipIf(!CH)("the traces page", () => {
     expect(rows.map(({ id }) => id)).toEqual(["pay3", "pay2", "pay1", "pay0"]);
     expect(rows[0]).toMatchObject({ method: "POST", name: "/v1/orders/:id/checkout", bad: true, why: "402 card_declined", host: "api-2", customer: { id: "cus_1" } });
     expect(rows[0]!.parts.map(([kind]) => kind)).toEqual(["code", "database", "provider"]);
+    expect(rows[0]!.spans).toBe(3);
     expect(rows[0]!.parts.reduce((sum, [, share]) => sum + share, 0)).toBeCloseTo(1);
   });
 
@@ -120,7 +139,7 @@ describe.skipIf(!CH)("the traces page", () => {
   });
 
   test("the store names a step as the trace page does", async () => {
-    const rows = await query<{ k: string; s: string; name: string; kind: string; attrs: Record<string, string>; statement: string; peer: string; httpStatus: number }>(`SELECT ${KIND} AS k, ${STEP} AS s, SpanName AS name, SpanKind AS kind, SpanAttributes AS attrs, DbStatement AS statement, PeerHost AS peer, HttpStatus AS httpStatus FROM spans`);
+    const rows = await query<{ k: string; s: string; name: string; kind: string; attrs: Record<string, string>; statement: string; peer: string; httpStatus: number }>(`SELECT ${KIND} AS k, ${STEP} AS s, SpanName AS name, SpanKind AS kind, SpanAttributes AS attrs, DbStatement AS statement, PeerHost AS peer, HttpStatus AS httpStatus FROM spans WHERE Environment = 'PRD'`);
     expect(rows).toHaveLength(spans.length);
     for (const row of rows) {
       expect(row.k).toBe(kindOf(row));

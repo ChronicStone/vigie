@@ -1,4 +1,5 @@
 import { isPermission, PERMISSIONS } from "../access/permissions.ts";
+import { dayStart } from "../lib/by-day.ts";
 import { HttpError } from "../lib/http-error.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { type AuditFilter, auditCount, auditPage, type AuditRow, type Change } from "../state/audit.ts";
@@ -28,9 +29,16 @@ const MOST = 40;
 export type AuditActor = { id: string; name: string; type: AuditRow["actor_type"] };
 const actors = () => db.query<AuditActor, []>(`SELECT actor_id AS id, actor_name AS name, actor_type AS type, max(id) AS last FROM audit_event WHERE actor_id IS NOT NULL GROUP BY actor_id ORDER BY last DESC LIMIT ${MOST}`).all().map(({ id, name, type }) => ({ id, name, type }));
 
-export function auditList({ before, limit = 100, ...filter }: AuditFilter & { before?: number; limit?: number }) {
+const DAY = 86_400_000;
+/** All that a day holds of it, when a page stops inside that day. */
+function lastDay(filter: AuditFilter, at: number, zone: string) {
+  const from = dayStart(at, zone);
+  return auditCount({ ...filter, from: Math.max(from, filter.from ?? 0), to: Math.min(dayStart(from + 1.5 * DAY, zone) - 1, filter.to ?? Number.MAX_SAFE_INTEGER) });
+}
+
+export function auditList({ before, limit = 100, zone, ...filter }: AuditFilter & { before?: number; limit?: number; /** Where its reader lives. */ zone?: string }) {
   const { rows, next } = auditPage({ ...filter, before, limit });
-  return { rows: rows.map(lineOf(placesOf())), next, ...(before === undefined && { refused: auditCount({ ...filter, kind: "refused" }), actors: actors() }) };
+  return { rows: rows.map(lineOf(placesOf())), next, ...(zone && next !== null && { lastDay: lastDay(filter, rows.at(-1)!.at, zone) }), ...(before === undefined && { refused: auditCount({ ...filter, kind: "refused" }), actors: actors() }) };
 }
 
 type Difference = { field: string; before: string | null; after: string | null };

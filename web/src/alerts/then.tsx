@@ -2,12 +2,14 @@ import type { AlertRule } from "@sdk";
 import type { AlertPage } from "@server/api/alerts.ts";
 import { alertTargetsFn, updateAlertFn } from "@web/fns/alerts.ts";
 import { saveTriggerFn, triggerChoicesFn, turnTriggerFn } from "@web/fns/triggers.ts";
-import { errorText, useAct, useFn } from "@web/lib/api.ts";
+import { useAct, useFn } from "@web/lib/api.ts";
 import { count } from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Empty, type Kind, Line, Lines, Named, State, Switch, toast, Tooltip, usePlan } from "../kit/index.ts";
+import css from "./alerts.module.css";
 import { useShellData } from "../shell/data.ts";
 import { Go } from "../shell/go.tsx";
+import { refused } from "../shell/refused.ts";
 
 type Channel = AlertPage["channels"][number];
 /** One it can tell, or start: on, off, or turned on somewhere else. */
@@ -19,13 +21,13 @@ const agentTrigger = (alert: string, name: string, agent: string) => ({ name: na
 
 /** Whom an alert tells and which agents it starts. `agents`: those of one that is not saved yet, started once it is. */
 export function useThen({ rule, change, saved, agents, setAgents }: { rule: AlertRule | undefined; /** Tells others: at once when it is saved, with the rest while it is not. */ change: (notify: string[] | undefined) => void; saved?: AlertPage; agents: readonly string[]; setAgents: (next: readonly string[]) => void }): Then {
-  const targets = useFn(alertTargetsFn, undefined, { staleTime: 60_000, enabled: saved === undefined }).data;
+  const targets = useFn(alertTargetsFn, undefined, { staleTime: 60_000, enabled: saved === undefined && rule !== undefined }).data;
   const choices = useFn(triggerChoicesFn, undefined, { staleTime: 60_000 }).data;
   const mayStart = useShellData().data?.me.may.includes("project:manage") ?? false;
   const [save, turn] = [useAct(saveTriggerFn), useAct(turnTriggerFn)];
   const channels = saved?.channels ?? targets?.channels;
   if (!rule || !channels) return { ones: undefined, names: NONE };
-  const told = { onError: (error: Error) => toast(errorText(error)) };
+  const told = { onError: refused };
   const people = tellsOf(rule, channels, saved);
   const starts = saved?.starts ?? NONE;
   const ones: One[] = [
@@ -50,7 +52,7 @@ export function useThen({ rule, change, saved, agents, setAgents }: { rule: Aler
   ];
   return { ones, names: ones.filter(({ isOn }) => isOn).map(({ name }) => name) };
 }
-const kindOf = ({ kind }: Channel): One["kind"] => (kind === "E-mail" ? "mail" : kind === "Webhook" ? "provider" : "message");
+export const kindOf = ({ kind }: { kind: string | null }): One["kind"] => (/^e-?mail$/i.test(kind ?? "") ? "mail" : /^webhook$/i.test(kind ?? "") ? "provider" : "message");
 /** Those it names, or all of them: a name that is gone tells everybody rather than nobody. `others`: those another trigger tells. */
 function tellsOf({ notify }: AlertRule, channels: readonly Channel[], saved?: AlertPage) {
   const chosen = new Set([notify ?? []].flat());
@@ -66,30 +68,33 @@ export function useStarts() {
 /** The channels of an alert change nothing of what it measures: they are kept at once. */
 export function useTelling(saved: AlertPage | undefined) {
   const update = useAct(updateAlertFn);
-  return (part: Pick<AlertRule, "notify" | "quiet">) => saved && update.mutate({ id: saved.id, rule: { ...saved.rule, ...part } }, { onError: (error) => toast(errorText(error)) });
+  return (part: Pick<AlertRule, "notify" | "quiet">) => saved && update.mutate({ id: saved.id, rule: { ...saved.rule, ...part } }, { onError: refused });
 }
 
 /** In its cell: whole names, then how many more. */
-export const thenSaid = ({ ones, names }: Then, room = 2) => (!ones ? undefined : !names.length ? "Nobody" : names.length <= room ? names.join(", ") : `${names.slice(0, room - 1).join(", ")}, ${count(names.length - room + 1)} more`);
+const thenSaid = ({ ones, names }: Then, room = 2) => (!ones ? undefined : !names.length ? "Nobody" : names.length <= room ? names.join(", ") : `${names.slice(0, room - 1).join(", ")}, ${count(names.length - room + 1)} more`);
+
+/** The same, and what did not reach one of them. */
+export const thenIn = (of: Then) => { const [said, bad] = [thenSaid(of), of.ones?.some(({ isOn, refused }) => isOn && refused !== undefined)]; return said && bad ? <>{said} <State tone="bad">Not sent</State></> : said; };
 
 /** Everyone it can tell, each with its switch. */
 export function ThenLines({ of: { ones } }: { of: Then }) {
   const { some } = usePlan("whom an alert tells", ones && { some: ones.length > 0 }, { some: true });
-  if (!ones && some) return <Lines label="Then" waiting />;
+  if (!ones && some) return <Lines label="Then" snug waiting />;
   if (!ones?.length) return <Empty>{ones ? "No channel yet" : "\u00a0"}</Empty>;
   return (
-    <Lines label="Then">
+    <Lines label="Then" snug>
       {ones.map(({ name, kind, isOn, refused, by, turn }, nth) => (
         <Line
           key={`${kind} ${name}`}
           nth={nth}
-          name={<Named kind={kind} bad={refused !== undefined}>{name}</Named>}
+          name={<span className={css.whom} data-off={!isOn || undefined}><Named kind={kind} bad={isOn && refused !== undefined}>{name}</Named></span>}
           note={by && kind !== "agent" ? by : undefined}
-          state={refused ? <Tooltip content={refused}><span><State tone="bad">Not sent</State></span></Tooltip> : undefined}
+          state={refused && isOn ? <Tooltip content={refused}><span><State tone="bad">Not sent</State></span></Tooltip> : undefined}
           {...(by && kind === "agent" ? { figure: "Every alert", to: toOf({ is: "trigger", id: by }) } : { control: <Switch hideLabel on={isOn} disabled={!turn} onChange={(on) => turn?.(on)}>{name}</Switch> })}
         />
       ))}
     </Lines>
   );
 }
-export const ThenBlock = ({ of }: { of: Then }) => <Block kind="message" title="Then" actions={<ButtonLink kind="quiet" render={<Go to="/settings/channels" />}>Add</ButtonLink>}><ThenLines of={of} /></Block>;
+export const ThenBlock = ({ of }: { of: Then }) => <Block kind="message" title="Then" actions={<ButtonLink render={<Go to="/settings/channels" />}>Add</ButtonLink>}><ThenLines of={of} /></Block>;

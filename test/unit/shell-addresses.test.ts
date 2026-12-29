@@ -62,8 +62,8 @@ describe("addresses", () => {
 });
 
 describe("places", () => {
-  test("twelve, and every page belongs to one", () => {
-    expect(EVERY.length).toBe(12);
+  test("fifteen, and every page belongs to one", () => {
+    expect(EVERY.length).toBe(15);
     expect(PAGES.filter((page) => page !== "/requests/$id" && !whereIs(page))).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe("places", () => {
     expect(links.filter((link) => !PAGES.includes(link))).toEqual([]);
   });
 
-  test("a thing is found under the tab of its list", () => {
+  test("a thing is found under the row of its list", () => {
     const seen = (path: string) => { const at = whereIs(path); return [at?.place.label, at?.view?.label, at?.one]; };
     expect(seen("/jobs")).toEqual(["Jobs", "Queues", false]);
     expect(seen("/jobs/runs")).toEqual(["Jobs", "Runs", false]);
@@ -82,6 +82,12 @@ describe("places", () => {
     expect(seen("/flows/shipping/7781")).toEqual(["Flows", undefined, true]);
     expect(seen("/services/routes/one")).toEqual(["Services", "Routes", true]);
     expect(seen("/issues/3f2a")).toEqual(["Issues", undefined, true]);
+    expect(seen("/alerts/a1")).toEqual(["Alerts", "List", true]);
+    // They have addresses under another place, and a row of their own.
+    expect(seen("/alerts/triggers")).toEqual(["Automations", undefined, false]);
+    expect(seen("/alerts/triggers/a1")).toEqual(["Automations", undefined, true]);
+    expect(seen("/services/releases/2.4.0")).toEqual(["Releases", undefined, true]);
+    expect(seen("/status-page")).toEqual(["Status page", undefined, false]);
     expect(seen("/")).toEqual(["Home", undefined, false]);
     expect(seen("/settings/keys")).toEqual(["Settings", "Keys", false]);
     expect(seen("/settings/people/a1")).toEqual(["Settings", "People", false]);
@@ -90,9 +96,9 @@ describe("places", () => {
   });
 
   test("each key goes to one place", () => {
-    const keys = EVERY.flatMap((place) => [place.key, ...(place.views ?? []).flatMap((view) => view.key ?? [])]);
+    const keys = EVERY.flatMap((place) => [...(place.key ?? []), ...(place.views ?? []).flatMap((view) => view.key ?? [])]);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(JUMPS.get("r")?.to).toBe("/services/routes");
+    expect(Object.fromEntries([...JUMPS].map(([key, { to }]) => [key, to]))).toEqual({ h: "/", i: "/issues", a: "/alerts", l: "/logs", t: "/traces", e: "/explore", d: "/dashboards", s: "/services/list", r: "/services/routes", q: "/services/database", j: "/jobs", w: "/jobs/workers", b: "/web", v: "/web/visits", f: "/flows", c: "/customers", ",": "/settings/people" });
   });
 
   test("the name of one thing comes from its address", () => {

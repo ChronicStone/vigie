@@ -1,8 +1,8 @@
 import { ownNames } from "../lib/own-names.ts";
-import { limits } from "../access/reading.ts";
-import { isHeld } from "../answers/blocked.ts";
+import { hasSlot, isHeld } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
+import { slots } from "./app-runs.ts";
 import { bucketTimes, dt, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 import { keep } from "./keep.ts";
 import { failingSince, type Trouble } from "./map-trouble.ts";
@@ -25,7 +25,9 @@ export type Place = {
   oldest?: number;
   noun?: string;
   /** Of a worker: its processes, those that stopped first. */
-  processes?: { name: string; last: number; calls: number[]; stopped: boolean }[];
+  processes?: { name: string; last: number; calls: number[]; stopped: boolean; /** How many runs it has now, of how many it takes. */ running: number; slots: number }[];
+  /** Of a service: how many processes answer now. */
+  machines?: number;
   /** "31 of 48 connections" */
   fact?: string;
   trouble?: Trouble;
@@ -161,7 +163,7 @@ const HANDLERS = 600_000;
  * requests of a route tell it, and it changes with a release at most: it is a third of the map, read once in ten minutes.
  */
 const readHandlers = (scope: Scope, params: object) =>
-  keep(`handlers ${scope.env} ${JSON.stringify(limits())} ${Math.round((scope.to - scope.from) / HANDLERS)} ${Math.floor(scope.to / HANDLERS)}`, HANDLERS, () => query<{ service: string; route: string; module: string }>(
+  keep(`handlers ${scope.env} ${Math.round((scope.to - scope.from) / HANDLERS)} ${Math.floor(scope.to / HANDLERS)}`, HANDLERS, () => query<{ service: string; route: string; module: string }>(
     `WITH asked AS (
       SELECT ServiceName AS service, toString(HttpRoute) AS route, arrayJoin(groupArraySorted(20)((cityHash64(SpanId), SpanId, toString(SpanAttributes['vigie.module'])))) AS one, one.2 AS id, one.3 AS written
       FROM spans WHERE ${where(scope)} AND SpanKind = 'Server' GROUP BY service, route
@@ -240,6 +242,13 @@ const readFacts = (scope: Scope, params: object) =>
     query<{ found: number; asked: number }>(`SELECT countIf(SpanAttributes['cache.hit'] = 'true') AS found, countIf(SpanAttributes['cache.hit'] != '') AS asked FROM spans WHERE ${kept(scope)} AND SpanAttributes['cache.hit'] != ''`, { params: params as never }),
   ]);
 
+/** How long the slowest of each service, and of each thing that is called, take. Two halves cannot be put together: it is read for the whole of each. */
+const readSlow = (scope: Scope, params: object) =>
+  Promise.all([
+    query<{ id: string; p95: number }>(`SELECT ServiceName AS id, quantileTDigest(0.95)(DurationMs) AS p95 FROM logs WHERE ${where(scope)} AND Kind = 'request' GROUP BY id`, { params: params as never }),
+    query<{ id: string; p95: number }>(`SELECT ${CALLEE} AS id, quantileTDigest(0.95)(Duration) / 1e6 AS p95 FROM spans WHERE ${kept(scope)} AND ${OUTBOUND} GROUP BY id`, { params: params as never }),
+  ]);
+
 /** More processes of one service than this stopped: they are one row. */
 const FEW = 3;
 
@@ -248,7 +257,7 @@ export async function trafficMap(input: ScopeInput): Promise<TrafficMap> {
   const { scope, times, step, params: base } = mapScope({ ...input, from: Math.max(input.from, input.to - DAY), services: undefined });
   const one = await sampling(scope, base);
   const params = { ...base, one };
-  const [requests, handlers, called, jobs, { queues, runs }, beats, between, producers, [pool, cache]] = await Promise.all([
+  const [requests, handlers, called, jobs, { queues, runs }, beats, between, producers, [pool, cache], [slowServices, slowCallees]] = await Promise.all([
     readRequests(scope, params),
     readHandlers(scope, params),
     readCalls(scope, params),
@@ -258,6 +267,7 @@ export async function trafficMap(input: ScopeInput): Promise<TrafficMap> {
     readBetween(scope, params),
     readProducers(scope, params),
     readFacts(scope, params),
+    readSlow(scope, params),
   ]);
 
   const places = new Map<string, Place>();
@@ -312,7 +322,7 @@ export async function trafficMap(input: ScopeInput): Promise<TrafficMap> {
     const own = beats.filter((beat) => beat.service === of);
     const gone = own.filter(({ instance }) => holding.has(instance));
     const live = own.filter((beat) => !gone.includes(beat) && scope.to - beat.last < Math.max(5 * 60_000, step));
-    const processes = (those: Beat[], stopped: boolean) => those.map(({ instance, last }) => ({ name: instance, last, calls: Array<number>(times.length).fill(0), stopped }));
+    const processes = (those: Beat[], stopped: boolean) => those.map(({ instance, last }) => ({ name: instance, last, calls: Array<number>(times.length).fill(0), stopped, running: runs.filter((run) => run.worker === instance && hasSlot(run)).length, slots: slots() ?? 0 }));
     const several = (many: number, rest: string) => (worksOn.size === 1 ? `${many} workers` : rest);
     const apart = gone.length > FEW ? [gone] : gone.map((beat) => [beat]);
     for (const those of apart) {
@@ -373,6 +383,8 @@ export async function trafficMap(input: ScopeInput): Promise<TrafficMap> {
     const key = `${by}>${to.id}`;
     through.set(key, { queue: idOf.queue(by), to: to.id, calls: (through.get(key)?.calls ?? 0) + calls * one });
   }
+  for (const { id, p95 } of slowServices) { const known = places.get(idOf.service(id)); if (known) Object.assign(known, { p95, machines: beats.filter((beat) => beat.service === id && scope.to - beat.last < Math.max(5 * 60_000, step)).length }); }
+  for (const { id, p95 } of slowCallees) { const known = places.get(calleeOf(id).id); if (known) known.p95 = p95; }
   const database = [...places.values()].find(({ kind }) => kind === "database");
   if (database && pool[0]?.all) database.fact = `${Math.round(pool[0].used)} of ${Math.round(pool[0].all)} connections`;
   const known = [...places.values()].find(({ kind }) => kind === "cache");

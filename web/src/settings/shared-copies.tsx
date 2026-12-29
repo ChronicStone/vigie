@@ -1,29 +1,29 @@
 import { useState } from "react";
 import type { SharedRow } from "@server/api/snapshots.ts";
 import { endShareFn, snapshotsFn } from "../fns/sharing.ts";
-import { Answer, Button, Card, Confirm, CopyButton, Hole, MenuItem, Nothing, Opens, Part, PixelIcon, usePlan, type Kind } from "../kit/index.ts";
+import { Answer, Block, Button, Confirm, CopyButton, MenuItem, PixelIcon, Sheet, Things, usePlan, type Kind } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { useDo } from "./again.tsx";
 import { Facts, ReadDialog, Shown } from "./form.tsx";
-import { CardToCome } from "./to-come.tsx";
 import { date, left, moment } from "./words.ts";
 
 const DRAWN: Record<SharedRow["kind"], Kind> = { trace: "traces", issue: "issue", chart: "chart", dashboard: "boards" };
+const OF: Record<SharedRow["kind"], string> = { trace: "Trace", issue: "Issue", chart: "Chart", dashboard: "Dashboard" };
 const forWhom = ({ audience }: SharedRow) => (audience === "anyone" ? "Anyone with the link" : "The team");
 
-/** The frozen copies whose link still opens. */
+/** The frozen copies whose link still opens. With none there is nothing to end. */
 export function SharedCopies() {
   const asked = useFn(snapshotsFn, {});
-  const { n } = usePlan("shared copies", asked.data && { n: asked.data.length }, { n: 0 });
+  const { isAny } = usePlan("shared copies", asked.data && { isAny: asked.data.length > 0 }, { isAny: false });
   const [opened, setOpened] = useState<string | null>(null);
   const copy = asked.data?.find(({ id }) => id === opened);
+  const list = (rows?: SharedRow[]) => <Things label="Shared copies" rows={rows} rowId={({ id }) => id} icon="traces" lanes={[470, 220, 260, 120]} thing={(row) => ({ icon: DRAWN[row.kind], name: row.title, under: OF[row.kind], lanes: [["Opens for", <b key="for">{forWhom(row)}</b>], ["Shared by", `By ${row.by}`], ["Ends", `${left(row.ends)} left`]], phone: { under: forWhom(row), end: `${left(row.ends)} left` }, open: () => setOpened(row.id) })} />;
+  if (!isAny && !asked.error) return asked.isPending && <span data-wait="" hidden />;
   return (
-    <Part title="Shared copies" count={n ? (asked.data ? n : <Hole w={8} />) : undefined}>
-      <Answer of={asked} waiting={<CardToCome n={n} side={120} state={72} />}>
-        {(rows) => (rows.length ? <Card>{rows.map((row) => <Opens key={row.id} mark={<PixelIcon kind={DRAWN[row.kind]} size={18} plain />} name={row.title} side={forWhom(row)} state={`${left(row.ends)} left`} onOpen={() => setOpened(row.id)} />)}</Card> : <Nothing>No link opens a copy</Nothing>)}
-      </Answer>
+    <Sheet><Block kind="copies" title="Shared copies" meta={asked.data?.length}>
+      <Answer of={asked} waiting={list()}>{list}</Answer>
       {copy && <Copy copy={copy} onClose={() => setOpened(null)} />}
-    </Part>
+    </Block></Sheet>
   );
 }
 

@@ -13,7 +13,6 @@ import type { AlertRule, AlertWhen, RuleDefinition } from "../../sdk/v1.ts";
 import { can } from "../access/can.ts";
 import { allow } from "../access/door.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
-import { forEveryone } from "../access/asking.ts";
 import { nowReading } from "../access/reading.ts";
 import { type Doer } from "../access/types.ts";
 import { config } from "../config.ts";
@@ -23,6 +22,7 @@ import { problemOf } from "../query/index.ts";
 import { withItsMetric } from "../query/metric-names.ts";
 import { muteRuleFor } from "../state/issues.ts";
 import { declareRelease } from "../state/releases.ts";
+import { keep } from "./keep.ts";
 import { inFull } from "./made-metrics.ts";
 import { madeByOf } from "./markers.ts";
 import { checkConsoleSql } from "./metrics.ts";
@@ -213,13 +213,14 @@ export function updateIssue(input: { fp: string; status?: "open" | "resolved" | 
     db.query("INSERT INTO issue_activity (fingerprint, at, actor, action, note) VALUES (?, ?, ?, ?, ?)").run(fp, Date.now(), actor.name, shown, text ?? null);
     audit(actor, logged, { ...onIssue(issue), changes: changed(issue, changes) });
   };
-  if (input.status === "resolved") {
+  // What it is already is not written a second time.
+  if (input.status === "resolved" && issue.status !== "resolved") {
     db.query("UPDATE issues SET status = 'resolved', regressed = 0, resolved_at = ? WHERE fingerprint = ?").run(Date.now(), fp);
     note("Resolved", "Resolved an issue", { status: input.status });
   } else if (input.status === "archived") {
     db.query("UPDATE issues SET status = 'archived', archived_until = ? WHERE fingerprint = ?").run(Date.now() + (input.days ?? 1) * 86_400_000, fp);
     note(`Archived for ${input.days ?? 1} day`, "Archived issue", { status: input.status });
-  } else if (input.status === "open") {
+  } else if (input.status === "open" && issue.status !== "open") {
     db.query("UPDATE issues SET status = 'open', archived_until = NULL WHERE fingerprint = ?").run(fp);
     note("Reopened", "Reopened an issue", { status: input.status });
   }
@@ -227,7 +228,7 @@ export function updateIssue(input: { fp: string; status?: "open" | "resolved" | 
     db.query("UPDATE issues SET priority = ? WHERE fingerprint = ?").run(input.priority ?? (issue.environment === "PRD" ? "high" : "medium"), fp);
     note(input.priority ? GAVE + input.priority : TOOK_BACK, "Changed an issue's priority", { priority: input.priority });
   }
-  if (input.assignee !== undefined) {
+  if (input.assignee !== undefined && (input.assignee || null) !== issue.assignee) {
     db.query("UPDATE issues SET assignee = ? WHERE fingerprint = ?").run(input.assignee || null, fp);
     note(input.assignee ? `Assigned to ${input.assignee}` : "Unassigned", "Assigned an issue", { assignee: input.assignee || null });
   }
@@ -329,20 +330,11 @@ async function sloValue(good: string, total: string, from: number, to: number, e
   return { good: Number(g?.v ?? 0), total: Number(t?.v ?? 0) };
 }
 
-const sloCache = new Map<string, { at: number; value: ReturnType<typeof computeSlos> }>();
-
 /** Objectives cover 30 days and move slowly: one minute of cache spares about 120 queries per open. */
 export function slos(input: { env: string }) {
-  // Each project has its own, and one page that leaves must not fail it for the others.
   const what = nowReading();
   if (what === "nothing" || (typeof what === "object" && what.environments && !what.environments.has(input.env))) return Promise.resolve([]);
-  const key = `${typeof what === "string" ? what : what.project.id}:${input.env}`;
-  const cached = sloCache.get(key);
-  if (cached && Date.now() - cached.at < 60_000) return cached.value;
-  const value = forEveryone(() => computeSlos(input));
-  sloCache.set(key, { at: Date.now(), value });
-  value.catch(() => sloCache.delete(key));
-  return value;
+  return keep(`budgets ${input.env}`, 60_000, () => computeSlos(input));
 }
 
 function computeSlos(input: { env: string }) {

@@ -4,7 +4,7 @@ import { shareFn, sharingFn } from "@web/fns/sharing.ts";
 import { errorText, useAct, useFn } from "@web/lib/api.ts";
 import { times } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { useOwnLink } from "../shell/bar.tsx";
+import { OwnLink } from "../shell/bar.tsx";
 import { Button, Dialog, Select, Segmented, Switch, useCopied } from "../kit/index.ts";
 
 const KEPT = [1, 7, 30, 90, 365];
@@ -16,14 +16,13 @@ const spoken = (days: number) => (days === 365 ? "1 year" : times(days, "day"));
  */
 export function ShareButton({ page, what }: { page: SharedPage; /** "this trace" */ what: string }) {
   const { env, from, to } = useScope();
-  useOwnLink();
   const [open, setOpen] = useState(false);
   const [said, copy] = useCopied();
   const rules = useFn(sharingFn, { env }, { staleTime: 60_000, refetchInterval: false }).data;
-  if (!rules?.on) return <Button onClick={() => copy(location.href)}>{said || "Copy link"}</Button>;
+  if (!rules?.on) return <OwnLink onPress={() => copy(location.href)}>{said || "Copy link"}</OwnLink>;
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{said || "Copy link"}</Button>
+      <OwnLink onPress={() => setOpen(true)}>{said || "Copy link"}</OwnLink>
       <Choices key={String(open)} open={open} onOpenChange={setOpen} what={what} rules={rules} onLive={() => { copy(location.href); setOpen(false); }} onCopied={copy} ask={{ page, env, from: Math.floor(from), to: Math.ceil(to) }} />
     </>
   );

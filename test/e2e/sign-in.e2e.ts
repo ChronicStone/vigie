@@ -102,7 +102,7 @@ test("a wrong password says so, a right one opens, and who signs out leaves no n
     localStorage.setItem("vigie-last", JSON.stringify({ "chart names revenue": ["Maison Verdier"] }));
   });
   await page.reload();
-  await page.getByRole("button", { name: /settings and theme$/i }).click();
+  await page.getByRole("button", { name: /account and theme$/i }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
   await page.getByLabel("Password").waitFor();
@@ -149,7 +149,7 @@ test("someone turned off is out at once", async () => {
   await ada.goto("/settings/people");
   await ada.getByRole("button", { name: `More about ${NOOR.name}` }).click();
   await ada.getByRole("menuitem", { name: "Turn off" }).click();
-  await ada.getByRole("table", { name: "People" }).getByText("Turned off", { exact: true }).waitFor();
+  await ada.getByRole("list", { name: "People" }).getByRole("listitem").filter({ hasText: NOOR.name }).getByText("Turned off", { exact: true }).waitFor();
   await expect(whoIs(noor)).resolves.toBeUndefined();
   await noor.goto("/logs");
   await noor.waitForURL(/\/login/);

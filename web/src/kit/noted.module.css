@@ -1,0 +1,7 @@
+.noted { display: flex; align-items: baseline; gap: var(--k-beside); min-width: 0; }
+.noted > b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.noted > b > a { color: inherit; text-decoration: none; }
+.noted > b > a:focus-visible { border-radius: var(--k-radius-chip); outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .noted > b > a:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.noted > span { flex: none; color: var(--k-muted); font-size: var(--k-text-small); line-height: 1; }
+.noted > [data-soon][data-soon] { color: var(--k-warn-ink); }

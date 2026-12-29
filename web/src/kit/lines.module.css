@@ -1,5 +1,11 @@
 .lines { container-type: inline-size; min-width: 0; margin: 0; padding: 0; list-style: none; }
+/* Under the figures it explains. */
+div:has(> [data-piece="figures"]) + .lines { border-top: 1px solid var(--k-line); }
+.lines[data-snug] { --k-row: var(--k-row-snug); }
 .lines > li + li { border-top: 1px solid var(--k-hair); }
+/* The gaps are the lines, so they hold however the facts wrap. */
+.lines[data-across] { display: flex; flex-wrap: wrap; gap: 1px; background: var(--k-line); }
+.lines[data-across] > li { flex: 1 1 300px; min-width: 0; border: 0; background: var(--k-ground); }
 .line { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: var(--k-row); margin: 0; padding: 0 var(--k-edge); border: 0; border-radius: 0; background: none; color: var(--k-text); font: inherit; text-align: start; text-decoration: none; }
 .line[data-press] { cursor: pointer; }
 @media (hover: hover) { .line[data-press]:hover { background: var(--k-hover); } }
@@ -9,11 +15,40 @@
 .line[data-on], .line[data-on]:hover { background: var(--k-selected); }
 .line[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
-.headed { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; box-sizing: border-box; height: var(--k-row-head); margin: 0; padding: 0 var(--k-edge); border-block: 1px solid var(--k-line); background: var(--k-band); color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
-.headed:first-child { border-top: 0; }
+.case { position: relative; }
+.case [data-press]::after { content: ""; position: absolute; inset: 0; }
+@media (hover: hover) { .case:has([data-press]:hover) { background: var(--k-hover); } }
+.case [data-press]:focus-visible { outline: 0; }
+.case [data-press]:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+
+.drawn { display: grid; gap: 8px; width: 100%; min-width: 0; }
+.drawn > span:first-child { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto 82px; align-items: baseline; }
+.drawn > span:first-child > span { overflow: hidden; color: var(--k-lit); text-overflow: ellipsis; white-space: nowrap; }
+.drawn > span:first-child > small { margin-left: 12px; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+.drawn[data-bad] > span:first-child > small { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.drawn > span:first-child > i { grid-column: 3; margin-left: 12px; color: var(--k-text-2); font-style: normal; }
+.drawn > span:first-child > b { overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-align: right; white-space: nowrap; }
+
+.two { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.two > span { display: flex; align-items: center; justify-content: space-between; gap: var(--k-gap); min-width: 0; }
+.two > span + span { color: var(--k-muted); font-size: var(--k-text-small); }
+.two > span + span > [role="meter"]:only-child { flex: 1; }
+.two[data-bad] > span + span { color: var(--k-bad-ink); }
+.said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two b { flex: none; color: var(--k-lit); font-weight: inherit; }
+
+.headed { position: sticky; top: 0; z-index: 1; margin: 0; }
 .under { padding-bottom: 4px; background: var(--k-selected); color: var(--k-text-2); }
 .under > p { margin: 0; padding: 4px var(--k-edge) 0; }
 .under > dl { padding-block: 8px 12px; }
+/* What it did over the period, drawn to the edges: the lines share the height there is. */
+.under:has(> [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; padding: 0; background: none; }
+.lines:has(> li > .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
+.lines > li:has(> .under > [data-axes]) { display: flex; flex: 1 0 auto; flex-direction: column; }
+/* How much of it there is goes with its line. */
+.under:has(> :is([role="meter"], [data-hole])) { padding: 0 var(--k-edge) 12px; background: none; }
+.under > [role="meter"] { display: block; width: 100%; }
+.under > [data-hole] { display: block; height: 7px; margin-block: 4px; }
 
 /* The name takes what it needs, the note gives way first. The figure stands on the last edge, alone or not. */
 .name { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -21,35 +56,36 @@
 .name > span { overflow: hidden; text-overflow: ellipsis; }
 .line[data-whole][data-whole] { height: auto; min-height: var(--k-row); padding-block: 8px; }
 .line[data-two][data-two] { height: calc(var(--k-lead) * 2 + 16px); }
-.line[data-whole] .name > span { overflow-wrap: anywhere; white-space: normal; }
+.line[data-whole] .name span { overflow-wrap: anywhere; white-space: normal; }
 .note { flex: 0 999 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
 .state { flex: 0 0 auto; min-width: 0; margin-left: auto; color: var(--k-text-2); white-space: nowrap; }
-/* A drawing among them has one width, so that they are compared. */
-.state:has(> :is([role="meter"], [data-piece="area"])) { width: 30%; min-width: 72px; }
+.state > svg { display: block; }
+/* A drawing among them has one width, so that they are compared. The name goes first: under three pieces it is not drawn, and the name has its room. */
+.state:has(> :is([role="meter"], [data-piece="area"])) { --room: calc(100cqi - 2 * var(--k-edge) - 176px); width: clamp(0px, (var(--room) - 27px) * 999, min(30%, var(--room))); overflow-x: clip; }
 /* Where something stands before it, the two make columns. Alone it leaves its room to the name. */
 :is(.state, .note) + .figure { min-width: 56px; }
 /* A drawing whose length says something keeps it while the name is whole. */
-.state:has(> [data-strip]) { flex: 0 1 auto; max-width: 62%; }
 .figure { flex: none; margin-left: auto; color: var(--k-text-2); text-align: end; white-space: nowrap; }
+.figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .state + .figure { margin-left: 0; }
+.line[data-whole] .figure + .control { margin-left: 0; }
 .control { --k-control: var(--k-control-in); display: flex; flex: none; gap: 4px; margin-left: auto; }
 /* The dots of a menu stand on the edge, not their target. */
 .control:has(> [data-kind="quiet"]) { margin-right: -8px; }
 [data-wait] .figure { display: flex; justify-content: flex-end; }
 .line[data-bad] .figure { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 
-/* In a card a line is as high as the rest of the card. */
-[data-flat] .lines { --k-row: var(--k-row-card); }
-[data-flat] .lines > li + li { border-top-color: var(--k-card-line); }
 
 /* No room for both: the note goes under the name, for all of them, so they keep one height. */
 @container (max-width: 380px) {
   .lines:has(.note) .line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-content: center; gap: 0 12px; height: 56px; }
+  .lines:has(.note) .line[data-whole] { height: auto; min-height: 56px; }
   .lines:has(.note) :is(.state, .figure, .control) { grid-row: 1 / 3; margin-left: 0; align-self: center; }
   .lines:has(.note) .name { grid-row: 1 / 3; grid-column: 1; }
   .lines:has(.note) .name:has(+ .note) { grid-row: 1; }
   .lines:has(.note) .state { grid-column: 2; }
   .lines:has(.note) :is(.figure, .control) { grid-column: 3; }
+  .lines:has(.note) .figure:has(+ .control) { grid-column: 2; }
   .lines .note { grid-row: 2; grid-column: 1; font-size: var(--k-text-small); }
 }
 @media (forced-colors: active) { .line[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } }

@@ -1,62 +1,138 @@
 /* How they stand follows the room they have, beside a list or across a page, and not the window. */
 .room { flex: none; container: figures / inline-size; }
-/* The gaps are the lines, so they hold however the figures wrap. */
-.figures { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
-/* At the end of a block, the line is the block's. */
-header + .room:last-child > .figures { border-bottom: 0; }
-/* Names may be long: a cell with one takes the room it needs, and is never cut. */
-.figures:not(:has(> [data-trend])) { grid-auto-columns: minmax(min-content, 1fr); }
-/* Seven leave little room each: one with a note takes some from those without. */
-.figures[data-figures="7"] { grid-auto-columns: auto; }
-.figures[data-figures="7"] .trend { contain: inline-size; }
-.figure { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--k-gap); align-items: baseline; align-content: start; min-width: 0; margin: 0; padding: 16px var(--k-edge); border: 0; border-radius: 0; background: var(--k-ground); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
-.figure[data-trend] { padding-bottom: 0; }
+.figures { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-content: start; min-width: 0; margin: 0; border: 0; background: var(--k-ground); color: var(--k-text); font: var(--k-weight-plain) var(--k-text-body) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: left; }
 button.figure { cursor: pointer; }
-@media (hover: hover) { button.figure:hover { background: color-mix(in srgb, var(--k-lit) 3%, var(--k-ground)); } }
-.figure[data-on] { background: color-mix(in srgb, var(--k-lit) 6%, var(--k-ground)); }
+@media (hover: hover) { button.figure:hover { background: linear-gradient(var(--k-hover), var(--k-hover)) var(--k-ground); } }
+.figure[data-on], button.figure[data-on]:hover { background: var(--k-selected); }
 .figure:focus-visible { z-index: 1; outline: 2px solid var(--k-focus); outline-offset: -2px; }
 
-.label { grid-column: 1 / -1; overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
-/* The one that is wrong, when it is what is drawn below. */
-.figure[aria-selected="true"][data-tone="bad"] .label { color: var(--k-bad-ink); }
-.label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; border-radius: var(--k-radius-mark); }
-.figure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
-.figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-small); font-style: normal; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.trend { grid-column: 1 / -1; margin: 8px calc(-1 * var(--k-edge)) 0; }
-button.figure .trend { opacity: 0.55; }
-button.figure:is([aria-selected="true"], :hover) .trend { opacity: 1; }
-:where([data-kit="light"]) button.figure[aria-selected="true"] .trend { opacity: 0.75; }
+.label { overflow: hidden; font-size: var(--k-text-small); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.label i { display: inline-block; width: var(--k-mark); height: var(--k-mark); margin-right: 8px; }
+.figure b { color: var(--k-lit); font-weight: var(--k-weight-strong); letter-spacing: var(--k-track-figure); white-space: nowrap; }
+.figure em { overflow: hidden; color: var(--k-muted); font-size: var(--k-text-caption); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+/* The one that is wrong. What it was before stays quiet. */
+.figure[data-tone="bad"] b { color: var(--k-bad-ink); }
 
-@container figures (max-width: 948px) {
-  .figures:is([data-figures="5"], [data-figures="6"]) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .figures[data-figures="5"] .figure:last-child { grid-column: span 2; }
+/* ---- With a curve: a block for each, and the curve on its bottom edge ---- */
+.figures[data-cards] { gap: var(--k-between); }
+.figures[data-cards] > .figure { position: relative; container-type: inline-size; padding: 8px 0 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
+.figures[data-cards] > .figure[data-on] { border-color: var(--k-axis); }
+.figures[data-cards] .label { padding-left: 12px; }
+.figures[data-cards] em { padding-right: 12px; text-align: right; }
+.figures[data-cards] b { grid-row: 2; grid-column: 1 / -1; padding: 0 12px; font-size: var(--k-text-figure); line-height: var(--k-lead-figure); }
+.trend { grid-row: 4; grid-column: 1 / -1; margin-top: 8px; }
+/* One card among the curves ends on a meter: it stands where they do. */
+.figures[data-cards] .beside { grid-row: 4; grid-column: 1 / -1; margin: 24px 12px 0; }
+
+/* ---- Without: facts, side by side in one block. The gaps are the lines, so they hold however the figures wrap ---- */
+/* Names may be long: a cell with one takes the room it needs, and is never cut. */
+.figures:not([data-cards]) { grid-auto-columns: minmax(min-content, 1fr); gap: 1px; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-line); }
+.figures:not([data-cards]) > .figure { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 8px; min-height: 72px; padding: 12px 12px 12px var(--k-edge); }
+.figures:not([data-cards]) .label { flex: 1 0 100%; color: var(--k-text-2); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
+.figures:not([data-cards]) b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
+.figures:not([data-cards]) em:empty { display: none; }
+/* Beside an amount, an hour or a name is a word of the block. */
+[data-piece="block"] .figures:not([data-cards]) > [data-word] b { font-size: var(--k-text-body); line-height: var(--k-lead-name); letter-spacing: 0; }
+
+/* One has a drawing after it: it takes the room of two or three, and what is said in words that of one and a half. */
+.figures:not([data-cards]):has(> [data-wide]) { display: flex; }
+.figures:has(> [data-wide]) > .figure { flex: 1 0 0; min-width: min-content; }
+.figures:has(> [data-wide]) > [data-wide] { flex-grow: 2.6; }
+.figures:has(> [data-wide]) > [data-word] { flex-grow: 1.5; }
+.figures:has(> [data-wide]) > [data-word] b { font-size: var(--k-text-body); line-height: var(--k-lead-name); letter-spacing: 0; }
+.beside { flex: 1 1 0; min-width: 0; margin-left: var(--k-gap); text-align: right; }
+.label small { float: right; font-size: inherit; font-weight: var(--k-weight-plain); }
+.label strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.label strong[data-bad] { color: var(--k-bad-ink); }
+
+/* In a block already, or in the header of a thing, only the lines between them are left. */
+:is([data-piece="block"], [data-piece="object"]) .figures[data-figures] { gap: 1px; border: 0; border-radius: 0; background: var(--k-line); }
+:is([data-piece="block"], [data-piece="object"]) .figures > .figure { border: 0; border-radius: 0; }
+:is([data-piece="block"], [data-piece="object"]) .figures[data-cards] :is(.label, b) { padding-left: var(--k-edge); }
+:is([data-piece="block"], [data-piece="object"]) .figures[data-cards] em { padding-right: var(--k-edge); }
+
+/* What is drawn under them stands under a line. */
+[data-piece="object"] .room:has(+ [data-piece="chart"]) { border-bottom: 1px solid var(--k-line); }
+
+/* The column beside a chart: each name and its figure on one line, and all of them as high as the chart. */
+.room:has(> [data-list]) { flex: 1; }
+.room > .figures[data-list] { grid-auto-flow: row; grid-auto-rows: minmax(var(--k-row-item), 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; }
+.room > .figures[data-list] > .figure { flex-wrap: nowrap; align-items: center; min-height: 0; padding-block: 0; padding-right: var(--k-edge); }
+.room > .figures[data-list] .label { flex: 1 1 0; color: inherit; font-size: var(--k-text-body); font-weight: var(--k-weight-plain); line-height: var(--k-lead); }
+
+/* One line while they fit on it, all as wide. Then lines that are all full: five are three and two, seven four and three. No cell can grow there, so a long name goes on under itself. */
+@container figures (560px < width <= 760px) {
+  .figures[data-figures="5"] { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .figures[data-figures="5"] > .figure { grid-column: span 2; }
+  .figures[data-figures="5"] > .figure:nth-child(n + 4) { grid-column: span 3; }
+  .figures[data-figures="5"]:not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
-@container figures (max-width: 1100px) {
-  .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .figures[data-figures="7"] .figure:last-child { grid-column: span 2; }
+@container figures (560px < width <= 948px) {
+  .figures[data-figures="6"] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figures[data-figures="6"]:not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
-/* "347 ms" and "usually 271 ms" take 226 px: with less for each, the note goes under its figure, whole. */
-@container figures (948px < width <= 1150px) {
-  .figures[data-figures="5"] em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted][data-figures="5"] em:empty::before { content: "\00a0"; }
+@container figures (560px < width <= 1240px) {
+  .figures[data-figures="7"] { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .figures[data-figures="7"] > .figure { grid-column: span 3; }
+  .figures[data-figures="7"] > .figure:nth-child(n + 5) { grid-column: span 4; }
+  .figures[data-figures="8"] { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .figures:is([data-figures="7"], [data-figures="8"]):not([data-cards]) > .figure { align-content: start; b { white-space: normal; } }
 }
-@container figures (948px < width <= 1200px) {
-  .figures[data-figures="6"] em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted][data-figures="6"] em:empty::before { content: "\00a0"; }
-}
-@container figures (max-width: 920px) {
-  .figures:is([data-figures="4"], [data-figures="7"]) em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted]:is([data-figures="4"], [data-figures="7"]) em:empty::before { content: "\00a0"; }
-}
-@container figures (max-width: 600px) {
-  .figures em { grid-column: 1 / -1; text-align: left; white-space: normal; }
-  .figures[data-noted] em:empty::before { content: "\00a0"; }
-}
-@container figures (max-width: 560px) {
+@container figures (300px < width <= 560px) {
+  /* One of them may take two lines: their names stay on one. */
+  .figures:not([data-cards]) > .figure { align-content: start; }
   .figures[data-figures] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .figure b { white-space: normal; }
-  .figures .figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .figures .figure b { white-space: normal; }
+  .figures:not([data-cards]):has(> [data-wide]) { display: grid; }
+  .figures:not([data-cards]) > [data-wide] { grid-column: 1 / -1; }
+  .figures .figure:last-child:nth-child(odd):not([data-wide] ~ *), .figures:not([data-cards]) > [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even) { grid-column: 1 / -1; }
+  /* One alone before one that takes the whole width does too: no cell is left empty. */
+  .figures:not([data-cards]) > :is(.figure:nth-child(odd):not([data-wide], [data-wide] ~ *), [data-wide]:first-child ~ .figure:nth-child(even):not([data-wide])):has(+ [data-wide]) { grid-column: 1 / -1; }
 }
+/* In the header of a thing on a phone, what has a line for itself is said on that line: its name, and what it is at the end. */
+@media (max-width: 600px) {
+  [data-piece="object"] .figures:not([data-cards]) > :is([data-wide], .figure:last-child:nth-child(odd):not([data-wide] ~ *), [data-wide]:nth-child(odd) ~ .figure:last-child:nth-child(even), :is(.figure:nth-child(odd):not([data-wide], [data-wide] ~ *), [data-wide]:first-child ~ .figure:nth-child(even):not([data-wide])):has(+ [data-wide])) {
+    flex-wrap: nowrap; align-items: center; align-content: center; min-height: var(--k-row);
+    padding-block: 0;
+    .label { flex: 1 1 0; color: var(--k-text); font-size: var(--k-text-body); line-height: var(--k-lead); }
+    b { font-size: var(--k-text-body); line-height: var(--k-lead); letter-spacing: 0; }
+    .beside { flex: none; }
+  }
+}
+/* One amount and two hours have room beside each other in a rail. */
+@container figures (340px < width <= 560px) {
+  .figures[data-figures="3"]:has(> [data-word] + [data-word]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figures[data-figures="3"]:has(> [data-word] + [data-word]) > .figure:last-child:nth-child(odd) { grid-column: auto; }
+}
+/* A column beside a chart: they share its height. */
+@container figures (width <= 300px) {
+  .figures[data-figures] { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); height: 100%; }
+  .figures[data-cards] > .figure { grid-template-rows: auto auto auto 1fr; }
+  .figures[data-cards] .trend { display: flex; flex-direction: column; justify-content: flex-end; }
+}
+/* A narrow card: the note stands at the end of the line of its figure. In the narrowest it has the line under it, whole, and the others keep the same line empty. */
+@container (max-width: 260px) {
+  .figures[data-cards] :is(.label, b) { grid-column: 1; }
+  .figures[data-cards] .label { grid-column-end: -1; padding-right: 12px; }
+  .figures[data-cards] em { grid-row: 2; grid-column: 2; align-self: baseline; }
+}
+@container (max-width: 182px) {
+  .figures[data-cards] b { grid-column-end: -1; }
+  .figures[data-cards] em { display: none; }
+  .figures[data-cards][data-noted] em { display: block; grid-row: 3; grid-column: 1 / -1; height: var(--k-lead-caption); padding: 0 12px; line-height: var(--k-lead-caption); text-align: left; }
+}
+/* In that column a name and its note share a line, so that five of them have their curve in the height of a chart. */
+@container figures (150px < width <= 300px) {
+  .figures[data-cards] > .figure { grid-template-rows: auto auto minmax(0, 1fr); }
+  .figures[data-cards] .label { grid-column: 1; padding-right: 0; }
+  .figures[data-cards] :is(em, em:not(:empty)) { display: block; grid-row: 1; grid-column: 2; height: auto; padding: 0 12px 0 0; line-height: var(--k-lead); text-align: right; }
+  .figures[data-cards] b { grid-column: 1 / -1; }
+  .figures[data-cards] .trend { grid-row: 3; min-height: 0; margin-top: 0; }
+  .figures[data-cards] .trend > * { flex: 0 1 auto; }
+}
+/* In the column beside a chart each has its own line, however wide the column is. */
+.room > .figures[data-list] > .figure:nth-child(n) { grid-column: 1 / -1; }
 @media (forced-colors: active) {
   .figure[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

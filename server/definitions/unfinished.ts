@@ -18,11 +18,11 @@ export async function unfinished(entity: Pick<EntityJson, "ids">, id: string, ta
     .toSorted((a, b) => Number(b.late) - Number(a.late) || WORST.indexOf(a.state) - WORST.indexOf(b.state) || a.since - b.since);
 }
 
-/** Those with a job that a worker took and has said nothing of since. */
-export async function heldOf(entity: Pick<EntityJson, "ids">, env: string): Promise<Set<string>> {
+/** Those with a job that a worker took and has said nothing of since, and which job. */
+export async function heldOf(entity: Pick<EntityJson, "ids">, env: string): Promise<Map<string, string>> {
   const now = Date.now();
   const keys = placesOf(entity).filter(({ attribute }) => attribute === "task.key");
-  if (!keys.length) return new Set();
+  if (!keys.length) return new Map();
   const runs = await openRuns(scopeOf({ env, from: now - 86_400_000, to: now }));
-  return new Set(runs.filter(({ state }) => state === "held").flatMap(({ key }) => keys.flatMap((place) => idIn(place, key) ?? [])));
+  return new Map(runs.filter(({ state }) => state === "held").flatMap(({ key, kind }) => keys.flatMap((place) => { const id = idIn(place, key); return id === undefined ? [] : [[id, kind] as const]; })));
 }

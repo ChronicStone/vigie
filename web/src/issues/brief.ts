@@ -1,6 +1,6 @@
 import type { IssuePage } from "@server/api/issues.ts";
 import { handed } from "@web/lib/handed.ts";
-import { count } from "./when.ts";
+import { count } from "@web/lib/say.ts";
 
 /** The release it began with, only when the one before ran the same work without it. */
 export const beganWith = ({ since, releases }: Pick<IssuePage, "since" | "releases">) => {

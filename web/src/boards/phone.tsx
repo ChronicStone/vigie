@@ -39,7 +39,7 @@ export function PhoneOrder({ doc, onDo }: { doc: Doc; onDo: Doing }) {
     <div className={css.order} style={{ height: ids.length * HIGH }} role="list">
       {/* In one order in the page, whatever the hand does: an element that moves in it loses its movement. */}
       {ids.toSorted().map((id) => (
-        <div key={id} role="listitem" data-held={held?.id === id || undefined} style={{ transform: `translateY(${held?.id === id ? held.y : shown.indexOf(id) * HIGH}px)` }}>
+        <div key={id} role="listitem" data-held={held?.id === id || undefined} data-last={shown.at(-1) === id ? "" : undefined} style={{ transform: `translateY(${held?.id === id ? held.y : shown.indexOf(id) * HIGH}px)` }}>
           <button type="button" aria-label={`Move ${doc.tiles[id]!.title}`} onPointerDown={(event) => take(event, id)} onKeyDown={(event) => step(event, id)}><Icon name="drag" /></button>
           <span>{doc.tiles[id]!.title || "Chart"}</span>
           <Curve tile={doc.tiles[id]!} />

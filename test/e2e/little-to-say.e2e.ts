@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Page } from "playwright-core";
+import type { Page, Route } from "playwright-core";
 import { answering, SIGNATURE } from "../../sdk/app.ts";
 import { complaintsOf, createOwner, createProject, ENVIRONMENT, type Running, start } from "./running.ts";
 
@@ -82,20 +82,35 @@ test("an alert that waits for more events than ever came says so on its page", a
   expect(complaintsOf(page)).toEqual([]);
 });
 
-test("a first line that comes while Home is looking is on Home, which never says there is nothing in a period it is in", async () => {
+const print = (project: string, ago = "0 SECOND") => vigie.sql(`INSERT INTO logs (Timestamp, Project, ServiceName, Environment, SeverityText, Body, LogAttributes) VALUES (now64() - INTERVAL ${ago}, '${project}', 'till', '${ENVIRONMENT}', 'info', '', map('operation', 'ticket.printed'))`);
+/** The block waits under this name too: its figure is what came. */
+const oneEvent = () => page.getByRole("region", { name: "Events" }).getByText("1", { exact: true }).first().waitFor({ timeout: 25_000 });
+
+test("the first line of all takes the place of the one that connects an app, with nothing pressed", async () => {
+  await createProject(page, "Booth");
+  await home("booth");
+  await page.locator("main").getByText("No app connected").waitFor();
+  await print("booth");
+  await oneEvent();
+  expect(await page.locator("main").innerText()).not.toMatch(/No app connected|Nothing in this period/);
+  expect(complaintsOf(page)).toEqual([]);
+});
+
+test("a line that comes while Home is looking is on Home, which never says there is nothing in a period it is in", async () => {
   await createProject(page, "Kiosk");
-  const send = () => vigie.sql(`INSERT INTO logs (Timestamp, Project, ServiceName, Environment, SeverityText, Body, LogAttributes) VALUES (now64(), 'kiosk', 'till', '${ENVIRONMENT}', 'info', '', map('operation', 'ticket.printed'))`);
+  // An app that sent something once: Home is drawn, and finds nothing in its period.
+  await print("kiosk", "3 DAY");
   // The figures are read, and only then the line comes: when the last one came is asked after it.
   let isSent = false;
   await page.route(/\/_serverFn\//, async (route) => {
     const first = await route.fetch();
     if (isSent || !(await first.text()).includes('"sends"')) return route.fulfill({ response: first });
     isSent = true;
-    await send();
+    await print("kiosk");
     return route.fulfill({ response: await route.fetch() });
   });
   await home("kiosk");
-  await page.getByRole("region", { name: "Events" }).waitFor({ timeout: 25_000 }).catch(() => {});
+  await oneEvent().catch(() => {});
   const says = await page.locator("main").innerText();
   // One may be on its way still: what comes of it is not looked at.
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -130,43 +145,157 @@ test("the periods run from the shortest to the longest, on a phone too, where al
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/dashboards/database?${new URLSearchParams({ project: "default", env: ENVIRONMENT, range: "1h" })}`);
   expect(await listed()).toEqual(["Last 15 minutes", "Last hour", "Last 6 hours", "Last 24 hours", "Last 7 days", "Last 30 days"]);
-  // The widest period, beside a name that stays whole and a search: the bar keeps its margin.
-  await page.goto(`/customers?${new URLSearchParams({ project: "default", env: ENVIRONMENT, from: String(+new Date(2026, 10, 28, 3)), to: String(+new Date(2026, 11, 28, 4)) })}`);
+  // The widest period, beside a name that stays whole: the bar keeps its margin.
+  await page.goto(`/services/providers?${new URLSearchParams({ project: "default", env: ENVIRONMENT, from: String(+new Date(2026, 10, 28, 3)), to: String(+new Date(2026, 11, 28, 4)) })}`);
   await page.getByRole("button", { name: /^Period, / }).waitFor();
-  expect(await page.locator("header").first().evaluate((bar) => Math.round(innerWidth - Math.max(...[...bar.querySelectorAll("button")].map((one) => one.getBoundingClientRect().right))))).toBe(12);
+  await page.waitForTimeout(400);
+  expect(await page.locator("header:has(h1)").evaluate((bar) => Math.round(innerWidth - Math.max(...[...bar.querySelectorAll("button")].map((one) => one.getBoundingClientRect().right))))).toBe(8);
   await page.setViewportSize({ width: 1440, height: 1500 });
   complaintsOf(page);
 });
 
 test("an app that only sends events of its own has them on Home, and is not asked to connect", async () => {
   await home("atelier");
-  await page.getByRole("link", { name: "Connect an app" }).waitFor();
+  const toConnect = page.locator("main").getByRole("link", { name: /^Connect / });
+  await toConnect.first().waitFor();
   await vigie.sql(`INSERT INTO logs (Timestamp, Project, ServiceName, Environment, SeverityText, Body, LogAttributes) SELECT now64() - number * 17 - (number % 7) * 40, 'atelier', 'till', '${ENVIRONMENT}', 'info', '', map('operation', 'ticket.printed') FROM numbers(150)`);
   await home("atelier");
   await page.getByRole("region", { name: "Events" }).waitFor();
   await page.waitForLoadState("networkidle");
-  expect(await page.getByRole("link", { name: "Connect an app" }).count()).toBe(0);
+  expect(await toConnect.count()).toBe(0);
   await shoot("own-events");
   expect(complaintsOf(page)).toEqual([]);
 });
 
-test("an empty page is dark, with what is missing in the middle of it, and a search keeps it lit", async () => {
+test("an empty page says what is missing in one line at its top, over the page to come, and a search changes nothing around it", async () => {
   const where = async () => page.evaluate(() => {
-    const [veil, panel] = [document.querySelector<HTMLElement>("[data-nothing]")!, document.querySelector<HTMLElement>("[data-nothing] > section")!];
-    const [around, box] = [veil.getBoundingClientRect(), panel.getBoundingClientRect()];
+    const band = document.querySelector<HTMLElement>("[data-nothing]")!;
+    const box = band.getBoundingClientRect();
     const main = document.querySelector("#main")!.getBoundingClientRect();
-    return { off: [box.left + box.width / 2 - (around.left + around.width / 2), box.top + box.height / 2 - (around.top + around.height / 2)].map(Math.round), inside: box.left >= main.left && box.right <= main.right && box.bottom <= innerHeight, veil: getComputedStyle(veil).backgroundColor, covers: [Math.round(around.left - main.left), Math.round(around.right - main.right), Math.round(around.bottom - innerHeight)] };
+    // What is on top at its place and under it: nothing lies over the page.
+    const under = document.elementFromPoint(box.left + box.width / 2, Math.min(innerHeight - 40, box.bottom + 80));
+    return { bands: document.querySelectorAll("[data-nothing]").length, sides: [box.left - main.left, main.right - box.right].map(Math.round), top: Math.round(box.top - main.top), height: Math.round(box.height), fits: band.scrollWidth <= band.clientWidth, still: document.querySelectorAll("main [inert][data-still] [data-wait]").length > 0, covered: under?.closest("#main") === null, floats: ["absolute", "fixed"].includes(getComputedStyle(band).position) };
   });
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+  for (const [viewport, gutter] of [[{ width: 1440, height: 900 }, 12], [{ width: 375, height: 812 }, 8]] as const) {
     await page.setViewportSize(viewport);
     await page.goto(`/web?${new URLSearchParams({ project: "atelier", env: ENVIRONMENT })}`);
     await page.getByRole("heading", { name: /^No site connected/ }).waitFor();
-    expect(await where()).toMatchObject({ off: [0, 0], inside: true, covers: [0, 0, 0] });
-    expect((await where()).veil).not.toBe("rgba(0, 0, 0, 0)");
+    const empty = await where();
+    expect(empty).toMatchObject({ bands: 1, fits: true, still: true, covered: false, floats: false });
+    expect(Math.max(...empty.sides, empty.top)).toBeLessThanOrEqual(gutter);
+    expect(empty.height).toBeLessThanOrEqual(viewport.width > 600 ? 56 : 130);
     await shoot(`empty-${viewport.width}`);
     await page.goto(`/logs?${new URLSearchParams({ project: "default", env: ENVIRONMENT, q: "zzzzzz" })}`);
     await page.getByRole("heading", { name: /^Nothing matches/ }).waitFor();
-    expect(await where()).toMatchObject({ inside: true, veil: "rgba(0, 0, 0, 0)" });
+    expect(await where()).toMatchObject({ bands: 1, fits: true, still: false, covered: false, floats: false });
   }
+  await page.setViewportSize({ width: 1440, height: 1500 });
   expect(complaintsOf(page)).toEqual([]);
+});
+
+const troubles = () => page.locator("[data-piece=band][data-tone=bad]").allInnerTexts().then((all) => all.map((one) => one.replaceAll(/\s*\n\s*/g, " ")));
+/** What is said once it is that, or at the end of the time given. */
+const comesTo = async (said: (all: string[]) => boolean, most = 100) => { for (let tries = 0; tries < most && !said(await troubles()); tries++) await page.waitForTimeout(200); await page.waitForTimeout(300); return troubles(); };
+const nameOf = (url: string) => new URL(url).pathname;
+
+test("when nothing of a page comes it is said once and one press asks for all of it, and one question alone that fails is said by name in the blocks it was for", async () => {
+  /** What the page at `address` asks. */
+  const asks = async (address: string) => {
+    const all = new Set<string>();
+    const hear = (request: { url(): string }) => { if (request.url().includes("/_serverFn/")) all.add(nameOf(request.url())); };
+    page.on("request", hear);
+    await page.goto(`${address}?${new URLSearchParams({ project: "default", env: ENVIRONMENT })}`);
+    await page.waitForLoadState("networkidle");
+    page.off("request", hear);
+    return all;
+  };
+  const ofFrame = await asks("/settings/account");
+  const ofHome = [...(await asks("/"))].filter((name) => !ofFrame.has(name));
+  expect(ofHome.length).toBeGreaterThan(3);
+  let refused: readonly string[] = ofHome;
+  const answers = (route: Route) => (refused.includes(nameOf(route.request().url())) ? route.fulfill({ status: 500, body: "x" }) : route.fallback());
+  await page.route(/\/_serverFn\//, answers);
+  await page.reload();
+  expect(await comesTo((all) => all.length === 1)).toEqual(["Vigie does not answer Try again"]);
+  await shoot("nothing-answers");
+  refused = [];
+  await page.getByRole("button", { name: "Try again" }).click();
+  expect(await comesTo((all) => all.length === 0)).toEqual([]);
+  await page.waitForLoadState("networkidle");
+  expect(await page.locator("main [data-still]").count()).toBe(0);
+  const wrong: string[] = [];
+  for (const name of ofHome) {
+    refused = [name];
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    const said = await comesTo((all) => all.length > 0, 8);
+    if (new Set(said).size < said.length || said.some((one) => !one.endsWith("did not load Try again"))) wrong.push(`${name}: ${said.join(" / ")}`);
+  }
+  expect(wrong).toEqual([]);
+  await page.unroute(/\/_serverFn\//, answers);
+  complaintsOf(page);
+}, 120_000);
+
+test("what is read beside the map and did not load says so once in its own panel, which keeps its name and Close", async () => {
+  const asks = async (pick?: string) => {
+    const all = new Set<string>();
+    const hear = (request: { url(): string }) => { if (request.url().includes("/_serverFn/")) all.add(nameOf(request.url())); };
+    page.on("request", hear);
+    await page.goto(`/map?${new URLSearchParams({ project: "default", env: ENVIRONMENT, ...(pick && { pick }) })}`);
+    await page.locator("[data-block]").first().waitFor();
+    await page.waitForLoadState("networkidle");
+    page.off("request", hear);
+    return all;
+  };
+  const ofMap = await asks();
+  let refused = [...(await asks("provider:api.paynest.example"))].filter((name) => !ofMap.has(name));
+  expect(refused).toHaveLength(1);
+  const answers = (route: Route) => (refused.includes(nameOf(route.request().url())) ? route.fulfill({ status: 500, body: "x" }) : route.fallback());
+  await page.route(/\/_serverFn\//, answers);
+  await page.reload();
+  const [said, ...others] = await comesTo((all) => all.length > 0);
+  expect([said?.startsWith("This did not load"), others]).toEqual([true, []]);
+  const panel = page.getByRole("complementary", { name: "Beside the map" });
+  expect(await panel.locator("h2").first().innerText()).toBe("Paynest");
+  refused = [];
+  await panel.getByRole("button", { name: "Try again" }).click();
+  expect(await comesTo((all) => all.length === 0)).toEqual([]);
+  expect(await panel.getByRole("list", { name: "Last calls" }).getByRole("listitem").count()).toBeGreaterThan(0);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await panel.waitFor({ state: "detached" });
+  await page.unroute(/\/_serverFn\//, answers);
+  complaintsOf(page);
+});
+
+test("what is pressed and refused is said in its block, where it can be pressed again or put away", async () => {
+  const take = page.getByRole("button", { name: "Take it" });
+  // The first one that is nobody's.
+  for (let down = 1; down < 6 && !(await take.count()); down++) {
+    await page.goto(`/issues?${new URLSearchParams({ project: "default", env: ENVIRONMENT })}`);
+    await page.locator("main [role=row] [role=gridcell]").first().waitFor();
+    await page.waitForLoadState("networkidle");
+    for (let i = 0; i < down; i++) await page.keyboard.press("j");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/issues\/\w+/);
+    await page.waitForLoadState("networkidle");
+  }
+  let presses = 0;
+  const away = (route: Route) => (route.request().method() === "POST" ? (presses++, route.abort()) : route.fallback());
+  await page.route(/\/_serverFn\//, away);
+  await take.click();
+  expect(await comesTo((all) => all.length === 1)).toEqual(["Vigie does not answer Try again"]);
+  // In the block that holds the button, and nowhere else.
+  expect(await page.locator("[data-piece=object]").filter({ has: take }).locator("[data-piece=band]").count()).toBe(1);
+  await shoot("refused");
+  const [again, before] = [page.locator("[data-piece=band]").getByRole("button", { name: "Try again" }), presses];
+  const wide = (await again.boundingBox())!.width;
+  await again.click();
+  expect((await again.boundingBox())!.width).toBe(wide);
+  await page.waitForTimeout(500);
+  expect(presses).toBe(before + 1);
+  await page.locator("[data-piece=band]").getByRole("button", { name: "Close" }).click();
+  expect(await troubles()).toEqual([]);
+  expect(await take.count()).toBe(1);
+  await page.unroute(/\/_serverFn\//, away);
+  complaintsOf(page);
 });

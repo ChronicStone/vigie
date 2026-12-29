@@ -55,7 +55,7 @@ const RUN = 4;
 /** In ms. Less than this between a call that failed and the next is the code at work, not a pause. */
 const PAUSE = 100;
 const MODEL = ["gen_ai.request.model", "gen_ai.response.model", "ai.model.id"] as const;
-const failed = (span: Pick<StepSpan, "status" | "httpStatus" | "kind">) => span.status === "Error" || (span.httpStatus >= 400 && (span.httpStatus >= 500 || span.kind !== "Server"));
+export const failed = (span: Pick<StepSpan, "status" | "httpStatus" | "kind">) => span.status === "Error" || (span.httpStatus >= 400 && (span.httpStatus >= 500 || span.kind !== "Server"));
 
 export function kindOf(span: Pick<StepSpan, "attrs" | "statement" | "peer" | "httpStatus" | "kind">): StepKind {
   if (span.attrs["db.system"] === "redis") return "cache";

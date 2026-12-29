@@ -1,10 +1,12 @@
 .step { position: relative; display: block; flex: none; width: 100%; height: var(--tall); margin-top: auto; overflow: clip; }
 .step > svg { display: block; width: 100%; height: 100%; }
-.mini { display: block; }
-.area { fill: var(--fill, var(--k-fill)); fill-opacity: var(--k-step-area); }
-.line { fill: none; stroke: var(--c, var(--k-data-1)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
-.rest { fill: none; stroke: var(--k-line); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
-.trend { display: block; }
-.bars { display: block; fill: var(--k-data-2); }
-.bars[data-bad] { fill: var(--k-fill-bad); }
-.bars [data-none] { fill: var(--k-track); }
+.area { fill: var(--soft, var(--k-blue-soft)); }
+.line { fill: none; stroke: var(--c, var(--k-blue)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
+/* At zero nothing happened: the line goes on, and is not lit. */
+.rest { fill: none; stroke: var(--dim, var(--k-blue-dim)); stroke-width: var(--k-chart-line); vector-effect: non-scaling-stroke; }
+.trend, .mini, .bars { display: block; }
+.bars { fill: var(--k-blue); }
+.bars[data-bad] { fill: var(--k-bad); }
+.bars[data-warn] { fill: var(--k-warn); }
+.bars[data-quiet] { fill: var(--k-muted); }
+.bars [data-none] { fill: var(--k-unlit); }

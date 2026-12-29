@@ -1,0 +1,63 @@
+/* The names, one scale, and how long it all took. */
+.lanes { --names: clamp(172px, 26cqi, 236px); container-type: inline-size; min-width: 0; }
+.head, .lane { display: grid; grid-template-columns: var(--names) minmax(0, 1fr) 100px; align-items: center; }
+.head { height: var(--k-row-head); border-bottom: 1px solid var(--k-line); }
+:not(header) + .lanes { border-top: 1px solid var(--k-line); }
+.about { display: flex; gap: var(--k-gap); min-width: 0; padding-left: var(--k-edge); overflow: hidden; color: var(--k-text); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.about small { color: var(--k-muted); font-size: inherit; }
+.scale { position: relative; height: var(--k-lead); color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; line-height: var(--k-lead); }
+.scale em { position: absolute; font-style: normal; white-space: nowrap; translate: -50% 0; }
+.scale em[data-end="first"] { translate: 0 0; }
+.scale em[data-end="last"] { translate: -100% 0; }
+.took { padding-right: var(--k-edge); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+
+.body { position: relative; }
+.lines { position: absolute; inset: 0 90px 0 var(--names); pointer-events: none; }
+.lines > u { position: absolute; inset-block: 0; width: 1px; background: var(--k-grid); }
+.lane { position: relative; height: calc(var(--k-row-tall) - 1px); color: var(--k-text); text-decoration: none; }
+.lane + .lane { border-top: 1px solid var(--k-hair); }
+.lane[data-press] { cursor: pointer; }
+@media (hover: hover) { .lane[data-press]:hover { background: var(--k-hover); } }
+.lane[data-press]:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+.rest { display: flex; align-items: center; height: var(--k-row-head); border-top: 1px solid var(--k-hair); }
+/* Where they have no room for both, the count goes on a line that is not seen: the name is whole. */
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--k-gap); min-width: 0; height: var(--k-lead); padding: 0 12px 0 var(--k-edge); overflow: hidden; line-height: var(--k-lead); white-space: nowrap; }
+.name > svg { color: var(--hue); }
+.lane[data-kind="code"] .name > svg { color: var(--k-text-2); }
+.name b { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 24px); overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-plain); text-overflow: ellipsis; }
+.name small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
+
+.track { position: relative; height: 24px; }
+.track > i, .track path { --drawn: color-mix(in srgb, var(--hue) var(--full, 100%), var(--k-ground)); }
+/* White words need a darker bar than a drawing does, on a light page. */
+.track > i { --drawn: color-mix(in srgb, light-dark(color-mix(in srgb, var(--hue), var(--k-lit) 14%), var(--hue)) var(--full, 100%), var(--k-ground)); }
+.track [data-look="longest"] { --drawn: var(--k-lit); }
+.track [data-look="bad"] { --drawn: var(--k-bad); }
+.track > i { position: absolute; inset-block: 0; display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: center; box-sizing: border-box; overflow: hidden; background: var(--drawn); box-shadow: inset -1px 0 var(--k-ground); color: var(--k-ground); font-size: var(--k-text-small); font-style: normal; line-height: var(--k-lead); white-space: nowrap; }
+.track > i > s { width: 0; height: 24px; }
+/* A unit steps back into its bar, as it does into the ground elsewhere. On a colour of a light page there is no room to: it is only thinner. */
+/* The room is that of the words: a bar without any is as short as what it took. */
+.track > i > b { padding: 0 8px; --k-unit: color-mix(in srgb, currentColor 76%, var(--drawn)); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+.track > i:not([data-look="longest"]) > b { --k-unit: light-dark(currentColor, color-mix(in srgb, currentColor 76%, var(--drawn))); }
+.track > i > em { flex: 1 0 auto; padding-left: 8px; font-family: var(--k-mono); font-style: normal; font-weight: var(--k-weight-strong); }
+/* On a colour a name has one ink, that of the words beside it. */
+.track > i > em [data-ink][data-ink] { color: inherit; }
+/* The grey of the code is too near the ground for its words. */
+.lane[data-kind="code"] .track > i:not([data-look="longest"], [data-look="bad"]) { color: var(--k-lit); }
+/* A paler bar is too light for white words on a light page. */
+.track > i:is([data-look="75"], [data-look="55"]) { color: light-dark(var(--k-lit), var(--k-canvas)); }
+/* An edge around each, so that the shortest is still seen. */
+.track > svg { position: absolute; inset: 1px 0; width: 100%; height: calc(100% - 2px); overflow: visible; }
+.track path { fill: var(--drawn); stroke: var(--drawn); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.spot { position: absolute; inset-block: 0; min-width: 1px; }
+/* As high as the one that was here before it. */
+.gone { height: calc(var(--k-row-head) + var(--rows) * var(--k-row-tall)); }
+
+/* Too narrow for the names beside the scale: each one stands over its lane. */
+@container (max-width: 560px) {
+  .head { grid-template: "about took" var(--k-row-head) "scale scale" var(--k-row-line) / minmax(0, 1fr) auto; height: auto; }
+  .lane { grid-template: "name took" 32px "track track" 24px / minmax(0, 1fr) auto; height: auto; padding-bottom: 12px; }
+  .about { grid-area: about; } .scale { grid-area: scale; margin-inline: var(--k-edge); } .name { grid-area: name; } .track { grid-area: track; margin-inline: var(--k-edge); } .took { grid-area: took; }
+  .lines { inset: 0 var(--k-edge); }
+}
+@media (forced-colors: active) { .track > *, .track path { forced-color-adjust: none; } }

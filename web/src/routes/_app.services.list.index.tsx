@@ -5,11 +5,12 @@ import { useAddress } from "@web/lib/address.ts";
 import { useScoped } from "@web/lib/api.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
 import { count, length, rate, share, times } from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { z } from "@web/lib/search.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { typed } from "@web/lib/words.ts";
-import { Answer, Block, ButtonLink, columnsOf, Hole, Measure, Named, Note, Sheet, StepArea, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
-import { heldBy, Lives, lostOf, Machines, type Said, saidOf, serviceOf, ServiceTag, spanOf, tagWide, workerOf } from "../services/service.tsx";
+import { Amount, Answer, Block, Chart, ChartGroup, columnsOf, Hole, Measure, Named, Sheet, Table, Unmatched, usePlan, type Columns } from "../kit/index.ts";
+import { heldBy, kindOf, lostOf, Machines, type Said, saidOf, serviceOf, ServiceTag, spanOf, tagWide } from "../services/service.tsx";
 import { BarTools } from "../shell/bar.tsx";
 import { Find } from "../shell/find.tsx";
 import { Nothing } from "../shell/nothing.tsx";
@@ -17,16 +18,13 @@ import { Nothing } from "../shell/nothing.tsx";
 const search = z.object({ q: typed });
 export const Route = createFileRoute("/_app/services/list/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: ServicesPage });
 
-/** More of them than this are a list, and more machines than this are in the table under it. */
-const [BLOCKS, LANES] = [6, 4];
-/** What stands in the block of a service: how wide its tag is, how many machines it has a line for, if it lost one. */
-type Drawn = { tag: number; lanes: number; more: boolean; lost: boolean };
+/** More of them than this are a list. */
+const BLOCKS = 6;
 /** What stands on the page, for the next time it waits. */
-type Plan = { services: Drawn[]; stores: number; rest: { p95: boolean; machines: boolean } | null; machines: Said | null };
-const CALM: Drawn = { tag: 0, lanes: 2, more: false, lost: false };
-const FIRST: Plan = { services: [CALM, CALM], stores: 1, rest: null, machines: { service: true, state: false, runtime: true } };
+type Plan = { /** How wide the tag of each is. */ services: number[]; stores: number; rest: { p95: boolean; machines: boolean } | null; machines: Said | null };
+/** The first time: what serves, what works and what is seen, over a database and a cache. */
+const FIRST: Plan = { services: [0, 0, 0], stores: 2, rest: null, machines: { service: true, state: false, runtime: true, release: null } };
 
-const thereOf = ({ machines }: ServiceRow) => machines.filter(({ stopped }) => !stopped);
 /** The ones that work have a block, those in trouble first. The rest is a list. */
 function sortedOf({ services, machines, stores, ...shared }: ServiceBoard, wanted = "") {
   const has = (name: string) => name.toLowerCase().includes(wanted);
@@ -36,7 +34,7 @@ function sortedOf({ services, machines, stores, ...shared }: ServiceBoard, wante
 }
 type Sorted = ReturnType<typeof sortedOf>;
 const planOf = ({ drawn, rest, machines, stores }: Sorted): Plan => ({
-  services: drawn.map((one) => ({ tag: tagWide(one.fault), lanes: Math.min(LANES, thereOf(one).length), more: thereOf(one).length > LANES, lost: lostOf(one.fault) !== null })),
+  services: drawn.map(({ fault }) => tagWide(fault)),
   stores: stores.length,
   rest: rest.length ? { p95: rest.some(({ p95 }) => p95 !== null), machines: rest.some(({ machines }) => machines.length > 0) } : null,
   machines: machines.length ? saidOf(machines) : null,
@@ -44,18 +42,19 @@ const planOf = ({ drawn, rest, machines, stores }: Sorted): Plan => ({
 
 function ServicesPage() {
   const { at: { q = "" }, set } = useAddress(Route);
+  const { from, to, custom } = useScope();
   const asked = useScoped(serviceBoardFn, {});
   // What is kept for the next wait is the whole page, not what was looked for in it.
   const kept = usePlan("services", asked.data && planOf(sortedOf(asked.data)), FIRST);
   const board = (now?: Sorted) => {
     const plan = now ? planOf(now) : kept;
     return (
-      <Sheet>
-        {plan.services.map((to, nth, all) => <Service key={now?.drawn[nth]?.name ?? nth} one={now?.drawn[nth]} plan={to} span={spanOf(nth, all.length)} now={now?.now} />)}
+      <ChartGroup period={[from, to]} now={custom ? undefined : to}><Sheet>
+        {plan.services.map((tag, nth, all) => <Service key={now?.drawn[nth]?.name ?? nth} one={now?.drawn[nth]} board={now} tag={tag} span={spanOf(nth, all.length)} />)}
         {Array.from({ length: plan.stores }, (_, nth) => <Store key={now?.stores[nth]?.system ?? nth} one={now?.stores[nth]} board={now} span={spanOf(nth, plan.stores)} />)}
         {plan.rest && <Block span={12} kind="service" title={plan.services.length ? "Also running" : "Running"} meta={now && count(now.rest.length)}><Rest rows={now?.rest} has={plan.rest} /></Block>}
         {plan.machines && <Machines span={12} machines={now?.machines} does={now?.does ?? NONE} said={plan.machines} />}
-      </Sheet>
+      </Sheet></ChartGroup>
     );
   };
   return (
@@ -75,32 +74,36 @@ function ServicesPage() {
 const NONE = new Map<never, never>();
 const WORK: Record<ServiceRow["work"], string> = { calls: "requests", jobs: "jobs", events: "events" };
 
-function Service({ one, plan, span, now = 0 }: { /** Left out while it is on its way. */ one: ServiceRow | undefined; plan: Drawn; span: 4 | 6 | 12; now: number | undefined }) {
-  const to = one && toOf(serviceOf(one.name));
+/** What there was in each minute, whatever the length of a step: the same figure as over it. */
+const aMinute = (values: readonly (number | null)[], step: number) => values.map((value) => value && value / (step / 60_000));
+function Pulse({ name, of, height }: { name: string; /** Left out while it is on its way. */ of?: { values: readonly (number | null)[]; start: number; step: number }; height: number }) {
+  if (!of) return <Chart waiting quiet title={name} height={height} />;
+  return <Chart quiet title={name} start={of.start} step={of.step} height={height} format={rate} series={[{ id: "work", label: name, tone: 1, values: aMinute(of.values, of.step), fill: true }]} />;
+}
+
+function Service({ one, board, tag, span }: { /** Left out while it is on its way. */ one: ServiceRow | undefined; board: Sorted | undefined; tag: number; span: 4 | 6 | 12 }) {
   const lost = lostOf(one?.fault);
   return (
     <Block
-      span={span} kind="service" tone={one?.fault ? "bad" : undefined} title={one?.name ?? <Hole w={104} />} link={to && <Go {...to} />}
-      tag={one?.fault ? <ServiceTag fault={one.fault} now={now} /> : plan.tag > 0 && <Hole w={plan.tag} as="tag" />}
-      ruled footer={plan.lost && (lost ? <ButtonLink render={<Go {...toOf(workerOf(lost.machine))} />}>{`Open ${lost.machine}`}</ButtonLink> : <Hole w={112} as="control" />)}
+      span={span} kind={kindOf(one?.work)} tone={one?.fault ? "bad" : undefined} title={one?.name ?? <Hole w={104} />} opens={Boolean(one)} link={one && <Go {...toOf(serviceOf(one.name))} />}
+      tag={one?.fault ? <ServiceTag fault={one.fault} now={board!.now} /> : tag > 0 && <Hole w={tag} as="tag" />}
     >
-      {one ? <Measure value={rate(one.perMinute)} label={`${WORK[one.work]} a minute`} aside={lost ? heldBy(lost) : one.p95 !== null && `p95 ${length(one.p95)}`} /> : <Measure />}
-      {plan.lanes > 0 && <Lives service={one?.name} does={one?.work} machines={one && thereOf(one)} lines={plan.lanes} />}
-      {plan.more && <Note>{one && times(thereOf(one).length - LANES, "more machine")}</Note>}
-      {!plan.lost && (one ? <StepArea values={one.series} height={56} /> : <StepArea waiting height={56} />)}
+      {one ? <Measure value={rate(one.perMinute)} label={`${WORK[one.work]}/min`} aside={lost ? <strong>{heldBy(lost)}</strong> : one.p95 !== null && <>p95 <strong><Amount>{length(one.p95)}</Amount></strong></>} /> : <Measure />}
+      <Pulse name={one ? `${WORK[one.work]} a minute` : ""} of={one && board && { values: one.series, start: board.start, step: board.step }} height={208} />
     </Block>
   );
 }
 
 function Store({ one, board, span }: { one: Sorted["stores"][number] | undefined; board: Sorted | undefined; span: 4 | 6 | 12 }) {
-  if (!one || !board) return <Block span={span} kind="database" title={<Hole w={72} />}><Measure /><StepArea waiting height={64} /></Block>;
-  const { pool, found, stores } = board;
+  if (!one || !board) return <Block span={span} kind="database" title={<Hole w={72} />}><Measure /><Pulse name="" height={128} /></Block>;
+  const { pool, found, stores, shared } = board;
   const isCache = one.kind === "cache";
-  const aside = isCache ? found !== null && `${share(found)} found` : pool && stores.filter(({ kind }) => kind === "database").length === 1 && `${count(pool.used)} of ${times(pool.open, "connection")}`;
+  const work = isCache ? "reads" : "queries";
+  const aside = isCache ? found !== null && <><strong>{share(found)}</strong> found</> : pool && stores.filter(({ kind }) => kind === "database").length === 1 && <><strong>{count(pool.used)}</strong> of {times(pool.open, "connection")}</>;
   return (
-    <Block span={span} kind={isCache ? "cache" : "database"} title={one.name} link={<Go {...(isCache ? toOf({ is: "dashboard", id: "cache" }) : { to: "/services/database" })} />}>
-      <Measure value={rate(one.perMinute)} label={isCache ? "reads a minute" : "queries a minute"} aside={aside} />
-      <StepArea values={one.series} height={64} />
+    <Block span={span} kind={isCache ? "cache" : "database"} title={one.name} opens link={<Go {...(isCache ? toOf({ is: "dashboard", id: "cache" }) : { to: "/services/database" })} />}>
+      <Measure value={rate(one.perMinute)} label={`${work}/min`} aside={aside} />
+      <Pulse name={`${work} a minute`} of={{ values: one.series, ...shared }} height={128} />
     </Block>
   );
 }

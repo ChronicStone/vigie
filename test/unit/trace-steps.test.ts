@@ -1,7 +1,7 @@
 /** What a trace says about itself, from its spans and from the others like it. Everything here is invented. */
 import { describe, expect, test } from "bun:test";
 import { type Sample, stepsOf, type StepSpan } from "../../server/answers/trace-steps.ts";
-import { atOnce, diffOf, mainStep, pathOf, sharesOf, shownSteps, standing, tickLabel, ticksOf } from "../../web/src/traces/reading.ts";
+import { among, atOnce, diffOf, mainStep, pathOf, saidOn, scaleOf, sharesOf, shownSteps, writtenOn } from "../../web/src/traces/reading.ts";
 import { tookOf } from "../../web/src/lib/steps.ts";
 
 const span = (id: string, parent: string, start: number, duration: number, more: Partial<StepSpan> = {}): StepSpan => ({ id, parent, name: id, kind: "Internal", service: "shop-api", version: "r2", start, duration, status: "Unset", message: "", attrs: {}, statement: "", hash: "0", peer: "", httpStatus: 0, taskKind: "", ...more });
@@ -80,12 +80,31 @@ test("the wait in the queue comes before the job, and what it queued after", () 
 });
 
 describe("read by a person", () => {
-  test("the axis counts in round steps, closer when there is room", () => {
-    expect(ticksOf([0, 319], 480).ticks).toEqual([0, 50, 100, 150, 200, 250]);
-    expect(ticksOf([0, 319], 160).ticks).toEqual([0, 200]);
-    expect([0, 20, 1500, 60_000, 90_000].map((at) => tickLabel(at, 500))).toEqual(["0", "20 ms", "1.5 s", "1 min", "1 min 30 s"]);
+  test("the scale holds the whole trace in three to five round parts, and says its unit once", () => {
+    const whole = (ms: number) => { const { ticks, step } = scaleOf(ms, null, 480); return saidOn(ticks, step); };
+    expect(whole(115.3)).toEqual(["0", "40", "80", "120 ms"]);
+    expect(whole(313)).toEqual(["0", "80", "160", "240", "320 ms"]);
+    expect(whole(1450)).toEqual(["0", "0.5", "1", "1.5 s"]);
+    expect(whole(0.7)).toEqual(["0", "0.25", "0.5", "0.75 ms"]);
+    expect(whole(175_000)).toEqual(["0", "1", "2", "3 min"]);
+    expect(whole(5 * 3_600_000)).toEqual(["0", "1", "2", "3", "4", "5 h"]);
+    for (const ms of [0.02, 3, 17, 99, 641, 9_999, 61_000, 7_300_000, 200_000_000]) { const { to, ticks } = scaleOf(ms, null, 480); expect(to).toBeGreaterThanOrEqual(ms * 0.99); expect(to).toBeLessThan(ms * 1.6); expect(ticks.length).toBeLessThan(7); }
   });
-  test("this one stands apart from the others", () => expect(standing([10, 11, 12, 11], 100, 10)).toEqual({ bars: [1, 3, 0, 0, 0, 0, 0, 0, 0, 0], mine: 9 }));
+  test("a moment that would touch the next one is not written, and the last one always is", () => {
+    const written = (room: number) => writtenOn(["0", "40", "80", "120", "160 ms"], [0, 0.25, 0.5, 0.75, 1].map((part) => part * room), room);
+    expect(written(480)).toEqual(["0", "40", "80", "120", "160 ms"]);
+    expect(written(240)).toEqual(["0", "40", "80", "", "160 ms"]);
+    expect(written(80)).toEqual(["0", "", "", "", "160 ms"]);
+  });
+  test("a closer look keeps its own edges, more moments when there is room", () => {
+    expect(scaleOf(319, [100, 200], 480)).toMatchObject({ from: 100, to: 200, ticks: [100, 120, 140, 160, 180] });
+    expect(scaleOf(319, [100, 200], 160).ticks.length).toBeLessThan(4);
+  });
+  test("what the others took: half of them, all but one in twenty, and the longest", () => {
+    expect(among([12, 10, 90, 11])).toEqual({ p50: 11, p95: 90, most: 90 });
+    expect(among(Array.from({ length: 100 }, (_, i) => 100 - i))).toEqual({ p50: 50, p95: 95, most: 100 });
+    expect(among([])).toEqual({ p50: 0, p95: 0, most: 0 });
+  });
   test("one question for all, only when one value tells them apart", () => {
     expect(atOnce("SELECT * FROM account WHERE id = $1 LIMIT 1")).toBe("SELECT * FROM account WHERE id = ANY($1)");
     expect(atOnce("SELECT * FROM price WHERE product_id = $1 AND list_id = $2")).toBeNull();

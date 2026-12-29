@@ -1,4 +1,5 @@
-import { type AppStepJson, type FlowJson, type ManifestJson } from "../../sdk/json/index.ts";
+import { type AppStepJson, type FlowJson, type Labels, type ManifestJson } from "../../sdk/json/index.ts";
+import { type Clock } from "../api/clock.ts";
 import { type Actor } from "../api/http.ts";
 import { asked } from "./asked.ts";
 import { type Moment } from "./one.ts";
@@ -6,7 +7,7 @@ import { boundsOf } from "./show.ts";
 import { definitionsOf } from "./store.ts";
 import { type Journey, type Understood } from "./understood.ts";
 
-export type FlowStep = { name: string; /** How many got to it. */ reached: number; running: number; stuck: number; failed: number };
+export type FlowStep = { name: string; /** How many got to it. */ reached: number; running: number; stuck: number; failed: number; /** How many of those that began at each moment got to it. Null: not asked. */ passed: number[] | null };
 export type FlowNow = {
   id: string;
   title: string;
@@ -44,32 +45,40 @@ export function waitsFor({ says, steps }: FlowSeen, step: string): string {
   return (after.find(({ optional }) => !optional) ?? after[0] ?? steps.at(-1)!).name;
 }
 
-/** Where the things a flow follows are, step by step, for those that began in the period. With `since`, for those that were under way in it. */
-export async function flowNow(project: string, id: string, moment: Moment, by: Actor): Promise<FlowNow | null> {
+/** Where the things a flow follows are, step by step, for those that began in the period. With `since`, for those that were under way in it. With `clock`, moment by moment as well. */
+export async function flowNow(project: string, id: string, moment: Moment, by: Actor, clock?: Pick<Clock, "start" | "step" | "count">): Promise<FlowNow | null> {
   const { manifest } = definitionsOf(project);
   const flows = flowsIn(manifest);
   if (!Object.hasOwn(flows, id)) return null;
   const flow = flows[id]!;
   const bounds = boundsOf(project, moment, by);
-  const [places, took] = await Promise.all([
+  const [places, took, came] = await Promise.all([
     asked("groups", { from: flow.from, measure: "count", by: ["state", "step"], top: 200 }, bounds),
     asked("one", { from: flow.from, where: [{ state: "done" }], measure: { p50: flow.took } }, bounds),
+    clock && asked("time", { from: flow.from, measure: "count", by: ["state", "step"], top: 200, over: `${clock.step / 60_000}m` }, bounds),
   ]);
   const groups = places?.groups ?? [];
   const count = (state?: string, step?: string) => groups.reduce((sum, { by: at, value }) => sum + ((!state || at.state === state) && (!step || (at.state !== "done" && waitsFor(flow, String(at.step)) === step)) ? (value ?? 0) : 0), 0);
   const started = count();
   // One that waits for a step has been through all those before it.
   let left = started;
+  const at = (test: (by: Labels) => boolean) => {
+    const values = new Array<number>(clock!.count).fill(0);
+    for (const { by: held, points } of came?.series ?? []) if (test(held)) for (const { at, value } of points) { const slot = Math.round((at - clock!.start) / clock!.step); if (slot in values) values[slot]! += value ?? 0; }
+    return values;
+  };
+  let going = clock && at(() => true);
   const steps = flow.steps.map(({ name, title }): FlowStep => {
     const [running, stuck, failed] = [count("running", name), count("stuck", name), count("failed", name)];
     left -= running + stuck + failed;
-    return { name: title ?? spoken(name), reached: Math.max(0, left), running, stuck, failed };
+    if (going) { const here = at((by) => by.state !== "done" && waitsFor(flow, String(by.step)) === name); going = going.map((n, i) => Math.max(0, n - here[i]!)); }
+    return { name: title ?? spoken(name), reached: Math.max(0, left), running, stuck, failed, passed: going ?? null };
   });
   // What begins it is a step as well: it says how many there are to follow.
   const begins = flow.says === "came to" ? manifest.journeys[flow.from]!.steps[0]! : undefined;
   const first = begins ? (begins.label ?? spoken(begins.name)) : Object.hasOwn(manifest.signals, flow.start.from) ? manifest.signals[flow.start.from]!.title : undefined;
-  steps.unshift({ name: first ?? spoken(flow.start.from), reached: started, running: 0, stuck: 0, failed: 0 });
+  steps.unshift({ name: first ?? spoken(flow.start.from), reached: started, running: 0, stuck: 0, failed: 0, passed: clock ? at(() => true) : null });
   return { id, title: flow.title ?? spoken(id), by: flow.by, started, done: count("done"), running: count("running"), stuck: count("stuck"), failed: count("failed"), usual: took?.value ?? null, steps };
 }
 
-export const flowsNow = async (project: string, moment: Moment, by: Actor, which: (flow: FlowJson) => boolean) => (await Promise.all(Object.entries(flowsIn(definitionsOf(project).manifest)).filter(([, flow]) => which(flow)).map(([id]) => flowNow(project, id, moment, by)))).filter((flow) => flow !== null);
+export const flowsNow = async (project: string, moment: Moment, by: Actor, which: (flow: FlowJson) => boolean, clock?: Pick<Clock, "start" | "step" | "count">) => (await Promise.all(Object.entries(flowsIn(definitionsOf(project).manifest)).filter(([, flow]) => which(flow)).map(([id]) => flowNow(project, id, moment, by, clock)))).filter((flow) => flow !== null);

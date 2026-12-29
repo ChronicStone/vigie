@@ -1,11 +1,20 @@
 .chart { display: flex; flex-direction: column; flex: 1; min-width: 0; margin: 0; padding: 12px var(--k-edge); }
 /* With a scale, its lines touch the edges of the block. Words keep their margin. */
 .chart[data-axes] { padding-inline: 0; }
+/* Its hours stand on the edge of the block. */
+.chart[data-low] { padding-bottom: 0; }
+/* Without them it is the ground of its block, from edge to edge. */
+.chart:not([data-axes]) { padding: 0; }
 .chart[data-axes] > .legend { padding-inline: var(--k-edge); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0 var(--k-pad); }
+/* In a header it is one line, or it is over the drawing. */
+header .legend { flex-wrap: nowrap; }
+header .legend > * { flex: none; }
+/* Names alone: nothing to press. */
+.legend > span, .past { display: flex; align-items: center; gap: 8px; height: var(--k-control-in); color: var(--k-text-2); font-size: var(--k-text-small); }
 .legend b { color: var(--k-text); font-weight: var(--k-weight-strong); }
-.legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
+.legend button { position: relative; display: flex; max-width: 100%; align-items: center; gap: 8px; height: var(--k-control-in); padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-muted); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
 /* On a phone one name can be wider than the chart. Its figure stays whole. */
 .legend button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .legend button > b { flex: none; }
@@ -13,9 +22,15 @@
 .legend button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: currentColor; }
 @media (hover: hover) { .legend button:hover { color: var(--k-lit); } }
 .legend button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-.legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); border-radius: var(--k-radius-mark); background: var(--tone); }
+.legend i:not([data-hole]), .tip i, .named > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--tone); }
+
+.past:has(+ button) { margin-right: var(--k-gap); }
+/* A line in the drawing is a line in its legend. */
+.past > i:not([data-hole]) { width: 16px; height: 0; border-top: 1px dashed var(--k-compare); background: none; }
+.legend i[data-level] { height: var(--k-chart-line); }
 
 .named { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.named > i + * { flex: 1; min-width: 0; }
 .named[data-off] { color: var(--k-muted); }
 .named[data-off] > i { background: none; box-shadow: inset 0 0 0 1px var(--tone); }
 
@@ -24,51 +39,58 @@
 .plot { position: relative; flex: 1; font-size: var(--k-text-small); cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .plot[data-open] { cursor: pointer; }
 .plot[aria-busy] { cursor: default; }
-.plot:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-key); }
+.plot:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; border-radius: var(--k-radius-chip); }
 /* A pixel that follows the curve never makes the page scroll. */
 .drawn { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 12px; pointer-events: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
 .layer text { fill: var(--k-muted); font-size: var(--k-text-small); }
-.layer .strong { fill: var(--k-text-2); }
-.layer .number { paint-order: stroke; stroke: var(--k-ground); stroke-width: 5px; stroke-linejoin: round; }
-/* Over steps that touch, a digit is read as it is: a ground of its own would cut the drawing. */
-.layer[data-over="count"] .number { fill: var(--k-text-2); stroke: none; }
-.layer .name { fill: var(--k-text-2); paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
-.layer .name[data-event] { fill: var(--k-text); font-size: var(--k-text-small); }
+.layer .strong { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
+.layer .name { fill: var(--k-muted); paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
+.layer .name[data-limit] { fill: var(--k-lit); }
+.layer .few { fill: var(--tone); paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
+.layer .said { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
+.said tspan { fill: var(--k-muted); font-weight: var(--k-weight-plain); }
 /* A commit has no parts, and is code all the same. */
 .layer .name[data-code] { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
 .layer .name tspan[data-ink] { fill: currentColor; }
-.hole { fill: var(--k-track); }
+.hole { fill: var(--k-unlit); }
+[data-still] .hole { opacity: 0.5; }
 .grid { stroke: var(--k-grid); }
 .axis { stroke: var(--k-axis); }
 
 .series { transition: opacity var(--k-release) var(--k-ease); }
-.series[data-dim] { opacity: var(--k-chart-dim); }
-.line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); stroke-linecap: round; stroke-linejoin: round; }
-.series[data-bad] { --k-chart-line: 1.75px; --k-chart-shade: 0.31; }
-.solid { fill: var(--fill); transition: opacity var(--k-release) var(--k-ease); }
-.solid[data-dim] { opacity: var(--k-chart-dim); }
-.cap { fill: var(--tone); }
-.area { fill: var(--tone); fill-opacity: var(--k-chart-area); }
-.count[data-part] { opacity: 0.4; }
-.shade { stop-color: var(--tone); stop-opacity: var(--k-chart-shade); }
-.shade[data-end] { stop-opacity: 0; }
-.before { fill: none; stroke: var(--k-muted); stroke-width: var(--k-chart-line); stroke-dasharray: 1.5 4.5; stroke-linecap: round; }
-.plate { fill: var(--k-ground); }
-.limit { stroke: var(--k-muted); stroke-dasharray: 6 4; }
-/* Across bars, muted would be lost. */
-.limit[data-over] { stroke: var(--k-lit); }
-.limit[data-bad] { stroke: var(--k-bad); stroke-dasharray: none; }
-.name[data-bad] { fill: var(--k-bad-ink); }
-/* One that is set by hand is a whole line, with its grip in the middle. */
-.limit[data-pulled] { stroke: var(--k-lit); stroke-dasharray: none; }
-.name[data-pulled] { fill: var(--k-lit); }
-.wrong { fill: var(--k-bad-ground); fill-opacity: 0.55; }
-.pull { position: absolute; left: 0; right: 0; height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: none; transform: translateY(-50%); cursor: ns-resize; touch-action: none; }
-.pull > i { position: absolute; inset: 0; width: 28px; height: 6px; margin: auto; border-radius: var(--k-radius-mark); background: var(--k-lit); }
+.layer:not([data-lead]) .series[data-dim] { opacity: var(--k-chart-dim); }
+.line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
+/* Where two cross the one under it stops, and both can be followed. */
+.clear { fill: none; stroke: var(--k-ground); stroke-width: 6px; }
+.solid { fill: var(--tone); }
+.wash { fill: var(--soft); }
+.series [data-part] { opacity: 0.4; }
+.peak { fill: var(--k-lit); }
+.before { fill: none; stroke: var(--k-compare); stroke-width: 1.5px; stroke-dasharray: 4 3; }
+.limit { stroke: var(--k-lit); stroke-dasharray: 4 3; }
+.limit[data-was] { stroke: var(--k-muted); stroke-dasharray: 2 4; }
+.limit[data-bad] { stroke: var(--k-bad); stroke-width: var(--k-chart-line); stroke-dasharray: none; }
+.layer .name[data-bad], .layer .name[data-bad] tspan[data-ink] { fill: var(--k-bad-ink); }
+/* Over the blue, which would mix with the red. */
+.wrong { fill: color-mix(in srgb, var(--k-bad-ground) 55%, var(--k-ground)); }
+.over { fill: var(--k-bad); }
+.leading { fill: color-mix(in srgb, var(--k-blue) 45%, var(--k-ground)); }
+/* The handle of a limit: its value, on its line. */
+.pull { position: absolute; right: var(--k-edge); height: 28px; margin: 0; padding: 0; border: 0; outline: 0; background: none; transform: translateY(-50%); cursor: ns-resize; touch-action: none; }
+.pull > i { display: flex; align-items: center; gap: var(--k-in); height: 100%; padding: 0 var(--k-gap); border-radius: var(--k-radius-control); background: var(--k-lit); color: var(--k-primary-ink); font: var(--k-weight-name) var(--k-text-small) / 1 var(--k-sans); white-space: nowrap; }
+.pull svg { fill: var(--k-muted); }
 .pull:focus-visible > i { outline: 2px solid var(--k-focus); outline-offset: 2px; }
-.event { stroke: var(--k-event); stroke-dasharray: 2 3; }
+.event { stroke: var(--k-lit); stroke-dasharray: 3 3; }
+.event[data-bad] { stroke: var(--k-bad); }
+
+/* Each thing a dot. What it happened beside stands back: the dots are read. */
+.scatter { position: relative; flex: 1; min-height: 296px; margin-bottom: 12px; font-size: var(--k-text-small); }
+.came { stroke: var(--k-axis); }
+.dotted { fill: var(--k-data-7); }
+.dotted[data-of="1"] { fill: var(--k-compare); }
+.dotted[data-of="2"] { fill: var(--k-blue); }
 
 .hair, .column, .picked, .edges, .dot { visibility: hidden; }
 .hair { stroke: var(--k-lit); stroke-opacity: 0.35; }
@@ -77,15 +99,16 @@
 .column[data-mine] { fill-opacity: 0.14; }
 .picked { fill: var(--k-lit); fill-opacity: 0.1; }
 .edges { stroke: var(--k-lit); }
-.dot { fill: var(--tone); stroke: var(--k-ground); stroke-width: 2px; }
+.dot { fill: var(--k-lit); stroke: var(--k-ground); stroke-width: 2px; }
 
-.tip { position: absolute; inset: 0 auto auto 0; z-index: 5; min-width: 150px; padding: 8px 12px; border-radius: var(--k-radius-float); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }
+.tip { position: absolute; inset: 0 auto auto 0; z-index: 5; min-width: 150px; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); white-space: nowrap; pointer-events: none; visibility: hidden; }
 .tip[data-on] { visibility: visible; }
 .tip p { display: flex; align-items: center; gap: var(--k-gap); margin: 0; }
 .tip p[hidden] { display: none; }
 .tip b { margin-left: auto; padding-left: 20px; color: var(--k-text); font-weight: var(--k-weight-strong); }
 .tip p:first-child b { margin: 0; padding: 0; }
 .tip p:first-child span { margin-left: auto; padding-left: 20px; color: var(--k-muted); }
+.tip [data-lead] { color: var(--k-lit); }
 .tip .faint, .tip .faint b { color: var(--k-muted); }
 
 @media (forced-colors: active) {

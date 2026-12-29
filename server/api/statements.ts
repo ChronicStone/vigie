@@ -1,11 +1,10 @@
-import { ownNames } from "../lib/own-names.ts";
 import { databaseFigures } from "../database-figures.ts";
 import { query } from "../lib/clickhouse.ts";
-import { tableOf } from "../lib/said-calls.ts";
+import { engineName, tableOf } from "../lib/said-calls.ts";
 import { minuteWhere, previousMinutes } from "./backend.ts";
-import { bucketOf, bucketTimes, dt, HttpError, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
+import { bucketOf, bucketTimes, dt, HttpError, MS, type Scope, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 import { type Place } from "./parts.ts";
-import { changeOf, codeAt, FEWEST, heardWhole, lateOf, linedOn, MANY_QUERIES, minutesOf, momentsFor, MS, type RouteFault, type Side } from "./routes.ts";
+import { changeOf, codeAt, FEWEST, heardWhole, lateOf, linedOn, MANY_QUERIES, minutesOf, momentsFor, type RouteFault, type Side } from "./routes.ts";
 
 const P95 = "quantilesTDigestMerge(0.5, 0.95)(Quantiles)[2]";
 const HASH = "toUInt64OrZero({hash:String})";
@@ -23,9 +22,10 @@ type Facts = { calls: number; failed: number; each: number; usual: number; lateC
  * ten times or more, for 30 ms in all. Slower: its median is half as long again as earlier in the period, by 20 ms or more.
  * Stuck: a run took a second or more, over twenty times the usual one. It waited for something, a lock most often, and we never say which.
  */
+const isRepeated = (times: number, each: number) => times >= MANY_QUERIES && times * each >= 30;
 export function statementFault(one: Facts): StatementFault | null {
   if (one.lateFailed >= 3 && one.lateFailed >= one.lateCalls * 0.01) return { kind: "failing", n: one.failed };
-  if (one.times >= MANY_QUERIES && one.times * one.each >= 30) return { kind: "queries", n: one.times };
+  if (isRepeated(one.times, one.each)) return { kind: "queries", n: one.times };
   if (one.lateCalls >= FEWEST && one.calls - one.lateCalls >= FEWEST && one.lateUsual >= one.beforeUsual * 1.5 && one.lateUsual - one.beforeUsual >= 20) return { kind: "slower", times: one.lateUsual / one.beforeUsual };
   if (one.longest >= 1000 && one.longest >= one.usual * 20) return { kind: "stuck", took: one.longest, n: one.held };
   return null;
@@ -37,9 +37,6 @@ const LONGEST = "max(Duration) / 1e6 AS longest, count() AS held";
 const LATE = "Minute >= toDateTime64({late:String}, 3)";
 const paramsOf = (scope: Scope) => ({ ...scopeParams(scope), late: dt(lateOf(scope)), latest: dt(Math.max(scope.from, scope.to - LATEST)), prevFrom: dt(scope.from - (scope.to - scope.from)) });
 const LATEST_SPANS = (scope: Scope) => `${where(scope)} AND Timestamp >= toDateTime64({latest:String}, 3) AND DbStatement != ''`;
-
-const ENGINES: Record<string, string> = ownNames({ postgresql: "Postgres", postgres: "Postgres", mysql: "MySQL", mariadb: "MariaDB", sqlite: "SQLite", mssql: "SQL Server", "microsoft.sql_server": "SQL Server", mongodb: "MongoDB", clickhouse: "ClickHouse", cockroachdb: "CockroachDB", redis: "Redis", valkey: "Valkey", memcached: "Memcached", dragonfly: "Dragonfly" });
-export const engineName = (system: string) => ENGINES[system] ?? system;
 
 export async function statementList(input: ScopeInput) {
   const scope = scopeOf(input, 60);
@@ -73,7 +70,7 @@ export async function statementList(input: ScopeInput) {
   const lined = linedOn(slots);
   const connections = pool.toSorted((a, b) => a.t - b.t).at(-1);
   return {
-    engine: ENGINES[engine?.name ?? ""] ?? "The database",
+    engine: engine?.name ? engineName(engine.name) : "The database",
     rows: list,
     calls: calls / minutes, each: calls ? total / calls : 0, failed: rows.reduce((sum, row) => sum + row.failed, 0),
     previous: before?.calls && heardWhole(before.first, scope) ? { calls: before.calls / minutes, each: before.each } : null,
@@ -86,12 +83,25 @@ export type StatementList = Awaited<ReturnType<typeof statementList>>;
 export type StatementRow = StatementList["rows"][number];
 
 export type RunsOrder = "slow" | "failed" | "latest" | "rows";
-const ORDER: Record<RunsOrder, string> = { slow: "ORDER BY Duration DESC", failed: "AND StatusCode = 'Error' ORDER BY Timestamp DESC", latest: "ORDER BY Timestamp DESC", rows: "ORDER BY rows DESC" };
+const ORDER: Record<RunsOrder, { of?: string; by: string }> = { slow: { by: "took DESC" }, failed: { of: "AND StatusCode = 'Error'", by: "at DESC" }, latest: { by: "at DESC" }, rows: { by: "rows DESC, took DESC" } };
 /** Enough calls to say who asks. A busy statement is read on a share of its traces, and counted back. */
 const ENOUGH = 40_000;
+const partOf = (calls: number) => { const some = Math.max(1, Math.ceil(calls / ENOUGH)); return some > 1 ? `AND cityHash64(TraceId) % ${some} = 0` : ""; };
+/** Who runs what `mine` keeps of the spans, the most first: its part of all the calls, and how many times one request does. `calls`: how many there are. */
+export function askersOf(scope: Scope, mine: string, calls: number, params: NonNullable<Parameters<typeof query>[1]>["params"]) {
+  const some = partOf(calls);
+  return query<{ entry: string; job: number; part: number; times: number }>(
+    `SELECT l.entry AS entry, l.job AS job, sum(s.n) / sum(sum(s.n)) OVER () AS part, quantileExact(0.5)(s.n) AS times FROM (SELECT TraceId, count() AS n FROM spans WHERE ${mine} ${some} GROUP BY TraceId) AS s
+     INNER JOIN (SELECT TraceId, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${where(scope)} AND ${ENTRY_LOGS} ${some} AND TraceId IN (SELECT TraceId FROM spans WHERE ${mine} ${some}) GROUP BY TraceId) AS l ON s.TraceId = l.TraceId GROUP BY entry, job ORDER BY part DESC LIMIT 20`,
+    { params },
+  );
+}
+/** So many requests are listed, each by the first of its calls: one that runs it thirty times would fill the list alone. */
+const LISTED = 50;
 
 export async function statementPage(input: ScopeInput & { hash: string; runs?: RunsOrder }) {
   const ONE = `Hash = ${HASH}`;
+  const runsOf = input.runs ?? "slow";
   const whole = scopeOf(input, 60);
   const [{ calls: ran } = { calls: 0 }] = await query<{ calls: number }>(`SELECT sum(Calls) AS calls FROM query_1m WHERE ${minuteWhere(whole)} AND ${ONE}`, { params: { ...paramsOf(whole), hash: input.hash } });
   if (!ran) throw new HttpError(404, "This query did not run in this period.");
@@ -100,21 +110,16 @@ export async function statementPage(input: ScopeInput & { hash: string; runs?: R
   const MINE = `${where(scope)} AND DbStatement != '' AND DbStatementHash = ${HASH}`;
   const [[all], [before], [every], series] = await Promise.all([
     query<Omit<Facts, "times" | "longest" | "held"> & { statement: string; total: number; p95: number }>(`SELECT any(Statement) AS statement, ${P95} AS p95, ${TOTALS(LATE)} FROM query_1m WHERE ${minuteWhere(scope)} AND ${ONE}`, { params }),
-    query<{ first: number; calls: number; each: number }>(`SELECT ${MS("min(Minute)")} AS first, sum(Calls) AS calls, sum(Duration) / greatest(sum(Calls), 1) AS each FROM query_1m WHERE ${previousMinutes(scope)} AND ${ONE}`, { params }),
+    query<{ first: number; calls: number; each: number; share: number }>(`SELECT ${MS(`minIf(Minute, ${ONE})`)} AS first, sumIf(Calls, ${ONE}) AS calls, sumIf(Duration, ${ONE}) / greatest(calls, 1) AS each, sumIf(Duration, ${ONE}) / greatest(sum(Duration), 0.001) AS share FROM query_1m WHERE ${previousMinutes(scope)}`, { params }),
     query<{ total: number }>(`SELECT sum(Duration) AS total FROM query_1m WHERE ${minuteWhere(scope)}`, { params }),
     query<{ t: number; calls: number; failed: number; each: number; p95: number; share: number }>(`SELECT ${bucketOf("Minute")} AS t, sumIf(Calls, ${ONE}) AS calls, sumIf(Errors, ${ONE}) AS failed, sumIf(Duration, ${ONE}) / greatest(calls, 1) AS each, quantilesTDigestMergeIf(0.5, 0.95)(Quantiles, ${ONE})[2] AS p95, sumIf(Duration, ${ONE}) / greatest(sum(Duration), 0.001) AS share FROM query_1m WHERE ${minuteWhere(scope)} GROUP BY t`, { params }),
   ]);
   if (!all?.calls) throw new HttpError(404, "This query did not run in this period.");
-  const some = Math.max(1, Math.ceil(all.calls / ENOUGH));
-  const asked = some > 1 ? `AND cityHash64(TraceId) % ${some} = 0` : "";
+  const asked = partOf(all.calls);
   const [versions, callers, runs, places, [spread], rows, [failure], [long]] = await Promise.all([
     query<Side & { version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at, count() AS calls, countIf(StatusCode = 'Error') AS failed, quantileTDigest(0.95)(Duration) / 1e6 AS p95, count() / uniq(TraceId) AS queries FROM spans WHERE ${MINE} AND ServiceVersion != '' GROUP BY version ORDER BY at DESC LIMIT 10`, { params }),
-    query<{ entry: string; job: number; calls: number; times: number }>(
-      `SELECT l.entry AS entry, l.job AS job, sum(s.n) * ${some} AS calls, quantileExact(0.5)(s.n) AS times FROM (SELECT TraceId, count() AS n FROM spans WHERE ${MINE} ${asked} GROUP BY TraceId) AS s
-       INNER JOIN (SELECT TraceId, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${where(scope)} AND ${ENTRY_LOGS} ${asked} AND TraceId IN (SELECT TraceId FROM spans WHERE ${MINE} ${asked}) GROUP BY TraceId) AS l ON s.TraceId = l.TraceId GROUP BY entry, job ORDER BY calls DESC LIMIT 20`,
-      { params },
-    ),
-    query<{ trace: string; at: number; took: number; failed: number; rows: number }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at, Duration / 1e6 AS took, StatusCode = 'Error' AS failed, toUInt64OrZero(SpanAttributes['db.response.returned_rows']) AS rows FROM spans WHERE ${MINE} ${ORDER[input.runs ?? "slow"]} LIMIT 50`, { params }),
+    askersOf(scope, MINE, all.calls, params),
+    query<{ trace: string; at: number; took: number; failed: number; rows: number }>(`SELECT * FROM (SELECT TraceId AS trace, ${MS("Timestamp")} AS at, Duration / 1e6 AS took, StatusCode = 'Error' AS failed, toUInt64OrZero(SpanAttributes['db.response.returned_rows']) AS rows FROM spans WHERE ${MINE} ${ORDER[runsOf].of ?? ""} ORDER BY ${ORDER[runsOf].by} LIMIT ${LISTED * 100}) ORDER BY ${ORDER[runsOf].by} LIMIT 1 BY trace LIMIT ${LISTED}`, { params }),
     query<Place & { n: number }>(
       `SELECT if(SpanAttributes['code.file.path'] != '', SpanAttributes['code.file.path'], SpanAttributes['code.filepath']) AS path, toUInt32OrZero(if(SpanAttributes['code.line.number'] != '', SpanAttributes['code.line.number'], SpanAttributes['code.lineno'])) AS line,
        any(if(SpanAttributes['code.function.name'] != '', SpanAttributes['code.function.name'], SpanAttributes['code.function'])) AS name, count() AS n FROM spans WHERE ${MINE} AND Timestamp >= toDateTime64({latest:String}, 3) AND path != '' GROUP BY path, line ORDER BY n DESC LIMIT 5`,
@@ -125,8 +130,24 @@ export async function statementPage(input: ScopeInput & { hash: string; runs?: R
     query<{ text: string }>(`SELECT StatusMessage AS text FROM spans WHERE ${MINE} AND StatusCode = 'Error' AND StatusMessage != '' ORDER BY Timestamp DESC LIMIT 1`, { params }),
     query<{ longest: number; held: number }>(`SELECT ${LONGEST} FROM spans WHERE ${MINE} AND Duration >= 1000000000`, { params }),
   ]);
-  const from = runs.length ? await query<{ trace: string; entry: string; job: number }>(`SELECT TraceId AS trace, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${ENTRY_LOGS} AND TraceId IN {traces:Array(String)} GROUP BY trace`, { params: { ...params, traces: runs.map(({ trace }) => trace) } }) : [];
+  const change = changeOf(versions, scope.from);
+  /** Nobody ran it before this release. */
+  const born = versions.length === 1 && !before?.calls && versions[0]!.at > scope.from + 2 * scope.bucket * 1000 ? { version: versions[0]!.version, at: versions[0]!.at } : null;
+  const out = born ?? change;
+  const listed = { params: { ...params, traces: [...new Set(runs.map(({ trace }) => trace))] } };
+  const [from, again, sides] = await Promise.all([
+    runs.length ? query<{ trace: string; entry: string; job: number }>(`SELECT TraceId AS trace, any(${ENTRY}) AS entry, any(Kind = 'task') AS job FROM logs WHERE ${ENTRY_LOGS} AND TraceId IN {traces:Array(String)} GROUP BY trace`, listed) : [],
+    runs.length ? query<{ trace: string; times: number }>(`SELECT TraceId AS trace, count() AS times FROM spans WHERE ${MINE} AND TraceId IN {traces:Array(String)} GROUP BY trace`, listed) : [],
+    out ? query<{ since: number; first: number; calls: number; each: number; share: number }>(`SELECT Minute >= toStartOfMinute(toDateTime64({out:String}, 3)) AS since, ${MS("min(Minute)")} AS first, sumIf(Calls, ${ONE}) AS calls, sumIf(Duration, ${ONE}) / greatest(calls, 1) AS each, sumIf(Duration, ${ONE}) / greatest(sum(Duration), 0.001) AS share FROM query_1m WHERE ${minuteWhere(scope)} GROUP BY since`, { params: { ...params, out: dt(out.at) } }) : [],
+  ]);
   const entries = new Map(from.map((one) => [one.trace, one]));
+  const together = new Map(again.map((one) => [one.trace, one.times]));
+  /** What it did a minute on one side of the release, from the first minute anything was heard there. */
+  const sideOf = (since: 0 | 1) => {
+    const side = sides.find((one) => Number(one.since) === since);
+    return side?.calls ? { perMinute: side.calls / Math.max(1, ((since ? scope.to : out!.at) - side.first) / 60_000), each: side.each, share: side.share } : null;
+  };
+  const after = sideOf(1);
   const minutes = minutesOf(scope);
   const slots = bucketTimes(scope);
   const lined = linedOn(slots);
@@ -136,11 +157,11 @@ export async function statementPage(input: ScopeInput & { hash: string; runs?: R
     perMinute: all.calls / minutes, each: all.each, p95: all.p95, failed: all.failed, calls: all.calls, share: every?.total ? all.total / every.total : 0,
     /** What one run brings back, when the driver says it. */
     rows: known ? rows.reduce((sum, row) => sum + row.rows * row.known, 0) / known : null,
-    previous: before && before.calls >= FEWEST && heardWhole(before.first, scope) ? { perMinute: before.calls / minutes, each: before.each } : null,
+    previous: before && before.calls >= FEWEST && heardWhole(before.first, scope) ? { perMinute: before.calls / minutes, each: before.each, share: before.share } : null,
     fault: statementFault({ ...all, longest: long?.longest ?? 0, held: long?.held ?? 0, times: spread?.times ?? 0 }),
-    change: changeOf(versions, scope.from),
-    /** Nobody ran it before this release. */
-    born: versions.length === 1 && !before?.calls && versions[0]!.at > scope.from + 2 * scope.bucket * 1000 ? { version: versions[0]!.version, at: versions[0]!.at } : null,
+    change, born,
+    /** The last release of the period that runs it, and what it does on each side of it. `before` is null when nobody ran it then. */
+    release: out && after ? { version: out.version, at: out.at, before: sideOf(0), after } : null,
     releases: versions.filter(({ at }) => at > scope.from + scope.bucket * 1000).map(({ version, at }) => ({ version, at })),
     failure: failure?.text ?? null,
     start: slots[0] ?? scope.from, step: scope.bucket * 1000,
@@ -148,9 +169,9 @@ export async function statementPage(input: ScopeInput & { hash: string; runs?: R
       calls: lined(series, (row) => row.calls, 0), failed: lined(series, (row) => row.failed, 0), share: lined(series, (row) => row.share, 0),
       each: lined(series, (row): number | null => (row.calls ? row.each : null), null), p95: lined(series, (row): number | null => (row.calls ? row.p95 : null), null), rows: lined(rows, (row): number | null => row.rows, null),
     },
-    callers: callers.map(({ calls, job, ...one }) => ({ ...one, job: Boolean(job), perMinute: calls / minutes })),
-    /** Which calls these are: the page keeps the last list out while the next one comes. */ listed: input.runs ?? "slow",
-    list: runs.map(({ failed, ...run }) => ({ ...run, failed: Boolean(failed), entry: entries.get(run.trace)?.entry ?? "", job: Boolean(entries.get(run.trace)?.job) })),
+    /** Traces are not kept as long as counts are: each has its part of every call. */ callers: callers.map(({ part, job, ...one }) => ({ ...one, job: Boolean(job), perMinute: (part * all.calls) / minutes, isRepeated: isRepeated(one.times, all.each) })),
+    /** Which calls these are: the page keeps the last list out while the next one comes. */ listed: runsOf,
+    list: runs.map(({ failed, ...run }) => ({ ...run, /** How often the same request, or the same run of a job, ran it. */ times: together.get(run.trace) ?? 1, isRepeated: isRepeated(together.get(run.trace) ?? 1, all.each), failed: Boolean(failed), entry: entries.get(run.trace)?.entry ?? "", job: Boolean(entries.get(run.trace)?.job) })),
     places: await Promise.all(places.slice(0, 2).map(async ({ n, ...place }) => ({ ...place, n, source: await codeAt(place, versions[0]?.version) }))),
   };
 }

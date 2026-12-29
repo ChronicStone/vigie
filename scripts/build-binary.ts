@@ -33,6 +33,8 @@ const build = Bun.spawn(
     "--asset=deploy/clickhouse",
     "--asset=definitions",
     "--asset=demo/shop/vigie",
+    "--asset=demo/shop/app",
+    "--asset=demo/shop/src",
     `--outfile=${resolve(values.outfile)}`,
   ],
   { cwd: root, stdio: ["ignore", "inherit", "inherit"] },

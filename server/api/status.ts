@@ -275,6 +275,7 @@ const measuredBy = ({ rule: text, value }: AlertRow) => {
   return { kind, measure, value, unit: rule.unit ?? "" };
 };
 type Untold = { key: string; name: string; trouble: Trouble; /** How it was announced the last time. */ last: string | null; since: number; outage: number | null; error: string | null; fired: number | null; alert: ReturnType<typeof measuredBy> | null };
+const OFFERED = 6;
 type AlertSpell = { id: number; alert_id: string; started: number };
 /** The page of the people who keep it: what customers see, what is wrong and untold, what they were told. */
 export function statusDesk({ access }: Pick<Doer, "access">, now = Date.now()) {
@@ -297,7 +298,10 @@ export function statusDesk({ access }: Pick<Doer, "access">, now = Date.now()) {
     return fired && alert ? [{ ...shared, since: fired.started, outage: null, error: null, fired: fired.id, alert: measuredBy(alert) }] : [];
   });
   const project = pageProject();
-  return { page: { ...page, components: page.components ?? [] }, sources, isPublic, code, model, told, untold, now, may: { set: !code && can(access, "status-page:manage", { project }), write: can(access, "incidents:write", { project }) }, path: project === DEFAULT_PROJECT ? "/status" : `/status?project=${encodeURIComponent(project)}` };
+  const components = page.components ?? [];
+  // With no part yet, the first ones that something looks at already, as they would be.
+  const offered = components.length ? [] : statusModel({ ...page, components: sources.slice(0, OFFERED).map(({ key, name }) => ({ key, name })) }).components;
+  return { page: { ...page, components }, offered, sources, isPublic, code, model, told, untold, now, may: { set: !code && can(access, "status-page:manage", { project }), write: can(access, "incidents:write", { project }) }, path: project === DEFAULT_PROJECT ? "/status" : `/status?project=${encodeURIComponent(project)}` };
 }
 export type StatusDesk = ReturnType<typeof statusDesk>;
 export type StatusModel = ReturnType<typeof statusModel>;

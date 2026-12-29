@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAddress } from "@web/lib/address.ts";
 import { z } from "@web/lib/search.ts";
-import { CompareEvents } from "../events/compare.tsx";
+import { CompareEvents } from "../logs/compare.tsx";
 
 const search = z.object({
   kind: z.string().optional().catch(undefined),

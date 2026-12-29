@@ -1,9 +1,10 @@
+import { cellsOf } from "@web/lib/cells.ts";
 import { type ReactNode, useState } from "react";
 import type { IssuePage } from "@server/api/issues.ts";
 import { useOpen, Go } from "@web/lib/go.tsx";
-import { at, count, share as percent } from "@web/lib/say.ts";
+import { at, count, share as percent, times } from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Name, Pairs, Read, Stack, Table } from "../kit/index.ts";
+import { Block, Button, ButtonLink, Code, type Columns, columnsOf, Feed, FeedItem, Field, Hole, Ident, Line, Lines, Meter, Name, Pairs, Read, Recorded, Squares, Stack, Table } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
 import { useAddedLinks } from "../kit/slot.tsx";
 import type { IssueActs } from "./act.tsx";
@@ -17,51 +18,50 @@ export type Of = { issue: IssuePage; plan?: undefined } | { issue?: undefined; p
 
 /** What Vigie was told about it, by the name of each fact. */
 export const causeOf = ({ why, fix }: Pick<IssuePage, "why" | "fix">) => [Boolean(why) && (["Why", why] as const), Boolean(fix) && (["What to do", fix] as const)].filter((fact) => fact !== false);
-/** A block named Cause, never a sentence in a heading. */
-export function Cause({ issue, plan }: Of) {
-  const links = useAddedLinks();
-  if (!issue) return plan.cause.length > 0 && <Block kind="issue" title="Cause"><Pairs waiting={plan.cause} /></Block>;
-  const facts = causeOf(issue);
-  if (!facts.length) return null;
-  return <Block kind="issue" title="Cause" footer={links} actions={issue.link && <ButtonLink kind="quiet" render={<a href={issue.link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}><Pairs rows={facts} /></Block>;
-}
-
-const own = (stack: string) => stack.split("\n").filter((line, i) => i === 0 || !/node_modules|node:/.test(line));
-const linesIn = ({ source, stack }: Pick<IssuePage, "source" | "stack">, short: boolean) => (source ? source.lines.filter(({ n }) => !short || Math.abs(n - source.line) <= 2) : []).length || (stack ? (short ? own(stack).slice(0, 4) : stack.split("\n")).length : 0);
-/** Whether Vigie can read the code, and on how many lines it is shown. */
-export const placeOf = (issue: IssuePage) => ({ source: issue.source !== null, whole: linesIn(issue, false), short: linesIn(issue, true), frames: issue.source !== null && framesOf(issue.stack).length > 0 });
-
-/** The line that failed when Vigie can read the code, the stack otherwise. */
-export function Place({ issue, plan, short = false }: Of & { short?: boolean }) {
-  const narrow = useNarrow();
-  if (!issue) {
-    const { source, frames, [short ? "short" : "whole"]: lines } = plan.place;
-    return lines > 0 && <Block kind="file" title={source ? <Hole w={150} /> : "Stack"}><Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />{!short && frames && <Frames />}</Block>;
-  }
-  const { source, stack } = issue;
-  if (!source) return stack ? <Block kind="file" title="Stack"><Stack>{short ? own(stack).slice(0, 4).join("\n") : stack}</Stack></Block> : null;
-  const lines = short ? source.lines.filter(({ n }) => Math.abs(n - source.line) <= 2) : source.lines;
-  const frames = framesOf(stack);
-  return (
-    <Block kind="file" title={<Ident>{`${short || narrow ? source.path.slice(source.path.lastIndexOf("/") + 1) : source.path}:${source.line}`}</Ident>} actions={source.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}>
-      <Code lang="ts" from={lines[0]?.n} hit={source.line}>{lines.map(({ text }) => text).join("\n")}</Code>
-      {!short && frames.length > 0 && <Frames rows={frames} />}
-    </Block>
-  );
-}
 
 type Frame = { name: string; path: string };
-/** What called the line above it, in your own code. */
-const framesOf = (stack: string) => own(stack).slice(2, 10).flatMap((line): Frame[] => {
+/** What ran when it broke, in your own code: the line that failed first, then what called it. */
+const framesOf = (stack: string) => stack.split("\n").slice(1).filter((line) => !/node_modules|node:/.test(line)).slice(0, 10).flatMap((line): Frame[] => {
   const found = line.trim().match(/^at (?:(.*?) \()?([^()]+?)\)?$/);
   return found ? [{ name: found[1] ?? "", path: found[2]! }] : [];
 });
-const frame = columnsOf<Frame>();
-const FRAMES: Columns<Frame> = [
-  frame.accessor("name", { header: "Function", meta: { width: "minmax(120px, 1fr)" } }),
-  frame.accessor("path", { header: "File", meta: { width: "minmax(180px, 2fr)", waits: "name" } }),
-];
-const Frames = ({ rows }: { rows?: Frame[] }) => <Table label="What called it" bare fit columns={FRAMES} rows={rows} rowId={(one) => `${one.name} ${one.path}`} empty="" />;
+/** Whether Vigie can read the code, on how many lines it is shown, and how many frames stand under it. */
+export function placeOf({ source, stack }: IssuePage) {
+  const frames = framesOf(stack).length;
+  if (source) return { source: true, lines: source.lines.length, frames: Math.max(0, frames - 1) };
+  return { source: false, lines: frames || !stack ? 0 : stack.split("\n").length, frames };
+}
+
+/** What one opens an issue for: why, where the project says it, then the line that failed with the code around it, and what called it. */
+export function Place({ issue, plan }: Of) {
+  const links = useAddedLinks();
+  const narrow = useNarrow();
+  const [all, setAll] = useState(false);
+  if (!issue) {
+    const { cause, place: { source, frames, lines } } = plan;
+    return cause.length + frames + lines > 0 && <Block kind="file" title="Stack">{cause.length > 0 && <Pairs waiting={cause} />}{lines > 0 && <Code lang={source ? "ts" : "text"} from={source ? 1 : undefined} waiting={lines} />}{frames > 0 && <Lines label="What called it" waiting={frames} />}</Block>;
+  }
+  const { source, stack, link } = issue;
+  const facts = causeOf(issue);
+  const frames = framesOf(stack);
+  if (!facts.length && !stack && !source && !links) return null;
+  const isWhole = all || (!source && !frames.length);
+  return (
+    <Block kind="file" title={stack || source ? "Stack" : "Cause"} footer={links} actions={
+      <>
+        {source && <Ident>{`${nameOfFile(source.path)}:${source.line}`}</Ident>}
+        {stack && frames.length > 0 && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Own frames" : "All frames"}</Button>}
+        {link && <ButtonLink kind="quiet" render={<a href={link} target="_blank" rel="noreferrer" />}>Read more</ButtonLink>}
+        {source?.url && <ButtonLink kind="quiet" render={<a href={source.url} target="_blank" rel="noreferrer" />}>Open file</ButtonLink>}
+      </>
+    }>
+      {facts.length > 0 && <Pairs rows={facts} />}
+      {source && <Code lang="ts" from={source.lines[0]?.n} hit={source.line}>{source.lines.map(({ text }) => text).join("\n")}</Code>}
+      {isWhole ? stack && <Stack>{stack}</Stack> : frames.length > (source ? 1 : 0) && <div className={source ? css.frames : undefined}><Lines label="What called it">{frames.slice(source ? 1 : 0).map(({ name, path }, i) => <Line key={`${i} ${path}`} name={<Ident>{name || nameOfFile(path)}</Ident>} figure={<Ident>{narrow ? nameOfFile(path) : path}</Ident>} />)}</Lines></div>}
+    </Block>
+  );
+}
+const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 type Release = IssuePage["releases"][number];
 /** A page only sends its errors: how often it works is not known, nor for what it is merged with. */
@@ -82,23 +82,21 @@ export function Releases({ issue, plan }: Of) {
   if (!known) return null;
   const began = issue && beganWith(issue);
   return (
-    <Block kind="release" title={!issue ? <Hole w={88} /> : began ? "Since release" : "Releases"} meta={began && <Ident as="release">{began}</Ident>} actions={issue && <ButtonLink kind="quiet" render={<Go {...(began ? toOf({ is: "release", name: began }) : { to: "/services/releases" })} />}>Open</ButtonLink>}>
+    <Block kind="release" title={!issue ? <Hole w={88} /> : began ? "Since release" : "Releases"} meta={began && <Ident as="release">{began}</Ident>} actions={issue && <ButtonLink render={<Go {...(began ? toOf({ is: "release", name: began }) : { to: "/services/releases" })} />}>Open</ButtonLink>}>
       <Table label="Errors in each release" fit columns={known.shares ? RELEASES : NO_SHARE} rows={issue?.releases.slice(0, FEW)} rowId={(row) => row.version} onOpen={(name) => open({ is: "release", name })} empty="" />
     </Block>
   );
 }
 
-type Shared = IssuePage["common"][number];
-const shared = columnsOf<Shared>();
-const SHARED: Columns<Shared> = [
-  shared.accessor("field", { header: "Field", enableSorting: false, meta: { width: "minmax(110px, 3fr)" } }),
-  shared.accessor("value", { header: "Value", enableSorting: false, meta: { width: "minmax(80px, 2fr)", waits: "word" } }),
-  shared.accessor("share", { header: "Errors", enableSorting: false, cell: (cell) => percent(cell.getValue()), meta: { width: "68px", align: "end" } }),
-  shared.accessor("usual", { header: "Others", enableSorting: false, cell: (cell) => percent(cell.getValue()), meta: { width: "76px", align: "end" } }),
-];
 export function Common({ issue, plan }: Of) {
   if (issue ? !issue.common.length : !plan.common) return null;
-  return <Block kind="logs" title="What they share"><Table label="Fields the errors share, against the same work that went well" fit columns={SHARED} rows={issue?.common} rowId={(row) => `${row.field} ${row.value}`} empty="" /></Block>;
+  return (
+    <Block kind="logs" title="Common attributes" meta="vs all runs">
+      <Lines label="Fields the errors share, against the same work that went well" drawn waiting={issue ? undefined : plan.common}>
+        {issue?.common.map(({ field, value, share, usual }) => <Line key={`${field} ${value}`} name={<span><Ident>{field}</Ident> <Recorded name={field}>{value}</Recorded></span>} figure={<><b>{percent(share)}</b> {`vs ${percent(usual)}`}</>} under={<Meter value={share} of={1} usual={usual} label={`${percent(share)} of the errors, ${percent(usual)} of the others`} />} />)}
+      </Lines>
+    </Block>
+  );
 }
 
 type Customer = IssuePage["customers"][number];
@@ -121,7 +119,6 @@ export function Customers({ issue, plan }: Of) {
   );
 }
 
-const ICON = { release: "release", error: "issue", message: "message", person: "person", agent: "agent" } as const;
 const SHOWN = 7;
 export const momentsOf = ({ timeline }: IssuePage) => Math.min(SHOWN, timeline.length);
 /** What happened to it, and what people wrote about it. */
@@ -135,27 +132,20 @@ export function History({ issue, plan, acts }: Of & { acts: IssueActs }) {
       title="Timeline"
       actions={issue && issue.timeline.length > SHOWN && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}
       ruled
-      footer={<form className={css.write} onSubmit={(event) => { event.preventDefault(); add(); }}><Field label="Note" hideLabel placeholder="Write a note" value={note} maxLength={2000} onValueChange={setNote} /><Button type="submit" working={acts.working}>Add</Button></form>}
+      footer={(issue?.mayChange ?? true) && <form className={css.write} onSubmit={(event) => { event.preventDefault(); add(); }}><Field label="Note" hideLabel placeholder="Write a note" value={note} maxLength={2000} onValueChange={setNote} /><Button type="submit" working={acts.working}>Add</Button></form>}
     >
       {!issue ? <Feed waiting={plan.moments} /> : issue.timeline.length > 0 && <Moments of={all ? issue.timeline : issue.timeline.slice(0, SHOWN)} hot={issue.state !== null} />}
     </Block>
   );
 }
-export const Moments = ({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) => <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} by={one.who} kind={ICON[one.kind]} bad={one.kind === "error" && hot}>{momentOf(one)}</FeedItem>)}</Feed>;
-function momentOf({ who, says, note }: IssuePage["timeline"][number]): ReactNode {
+export function Moments({ of, hot }: { of: IssuePage["timeline"]; /** It fails now. */ hot: boolean }) {
+  const cells = cellsOf(of.map(({ errors = 0 }) => errors));
+  return <Feed>{of.map((one, i) => <FeedItem key={`${one.at} ${i}`} at={at(one.at)} tone={one.who ? "act" : one.kind === "error" && hot ? "bad" : undefined}>{momentOf(one, cells, hot)}</FeedItem>)}</Feed>;
+}
+function momentOf({ who, says, note, errors }: IssuePage["timeline"][number], cells: (n: number) => number, hot: boolean): ReactNode {
+  if (errors) return <span className={css.counted}><span><Read>{says}</Read></span><Squares of={Array<"bad" | "good">(cells(errors)).fill(hot ? "bad" : "good")} says={times(errors, "error")} isSaid /></span>;
   if (!who) return <Read>{says}</Read>;
   return <><b>{who}</b> {note && says === "Commented" ? note : <>{did(says)}{note && `: ${note}`}</>}</>;
 }
 /** After a name: "set the priority to high". */
 const did = (says: string) => (says === "Priority removed" ? "removed the priority" : says.replace(/^Priority set to /, "Set the priority to ").replace(/^./, (first) => first.toLowerCase()));
-
-/** Where it happened: a job, a route, or what the app called it. */
-export function whereOf({ kind, work }: Pick<IssuePage, "kind" | "work">): Subject | undefined {
-  if (kind === "queue") return { is: "job", name: work };
-  const [method = "", route] = work.split(" ");
-  return route?.startsWith("/") ? { is: "route", method, route } : undefined;
-}
-export function Where({ issue }: { issue: Pick<IssuePage, "kind" | "work"> }) {
-  const of = whereOf(issue);
-  return of ? <Name of={of} bare inline /> : <Read>{issue.work}</Read>;
-}

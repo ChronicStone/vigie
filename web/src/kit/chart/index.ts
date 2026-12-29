@@ -1,6 +1,9 @@
-export { Chart, type ChartProps, type ChartSeries, type Tone as ChartTone } from "./chart.tsx";
-export { ChartGroup, ResetZoom, useCursor, type ChartEvent, type ChartGroupProps } from "./group.tsx";
+export { Chart, Past, type ChartProps, type ChartSeries } from "./chart.tsx";
+export { ChartAfter } from "./after.tsx";
+export { ChartGroup, useCursor, type ChartEvent } from "./group.tsx";
 export { Heat } from "./heat.tsx";
-export { Shade } from "./shade.tsx";
-export type { Combine, Values } from "./buckets.ts";
+export { Target } from "./target.tsx";
+export { Shade, shadeWidth } from "./shade.tsx";
+export { Scatter, type Dotted } from "./scatter.tsx";
+export type { Values } from "./buckets.ts";
 export type { Span } from "./scale.ts";

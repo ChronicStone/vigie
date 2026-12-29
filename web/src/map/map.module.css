@@ -1,37 +1,143 @@
-/* Five ruled columns, and the traffic between them. Every colour is the kit's. */
-.page { --k-rail: 380px; display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.room { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
-.room[data-phone] { flex: none; overflow: visible; }
-.sheet { position: relative; flex: 1 0 auto; min-height: 0; overflow: hidden; }
-.sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.sheet [data-paint="blue"] { color: var(--k-fill); }
-.sheet [data-paint="red"] { color: var(--k-fill-bad); }
-.sheet [data-paint="lit"] { color: var(--k-lit); }
+/* The canvas of the map: a ground, wires drawn on it, and blocks. plan.ts places them by these heights: a head of 42 px with its edge, a course of 52, figures of 54, lines of 32. Every colour is the kit's. */
+.page { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--k-canvas); }
+.room { --z: 1; position: absolute; inset: 0; overflow: clip; outline: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.room[data-held] { cursor: grabbing; }
+.room > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.room > [data-paint="ground"] { color: var(--k-line); }
+.room > [data-paint="wire"] { color: var(--k-axis); }
+.room > [data-paint="blue"] { color: var(--k-blue); }
+.room > [data-paint="bad"] { color: var(--k-bad); }
+.room > [data-paint="badWire"] { color: var(--k-bad-dim); }
+.room > [data-paint="port"] { color: var(--k-text-2); }
+.room > [data-paint="wireDim"] { color: color-mix(in srgb, var(--k-axis) 60%, var(--k-canvas)); }
+.room > [data-paint="blueDim"] { color: color-mix(in srgb, var(--k-blue) 36%, var(--k-canvas)); }
+.room > [data-paint="badDim"] { color: color-mix(in srgb, var(--k-bad) 36%, var(--k-canvas)); }
+.layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 
-.band { position: absolute; background: var(--k-ground); box-shadow: 0 0 0 1px var(--k-line); }
-.band > header { display: flex; align-items: center; height: 40px; padding-right: 4px; border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.band > header button:first-child { display: flex; flex: 1; align-items: center; gap: var(--k-beside); min-width: 0; height: 39px; padding: 0 8px 0 12px; border: 0; background: none; color: var(--k-lit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: opacity var(--k-release); }
-.band > header > b { display: flex; align-items: center; gap: var(--k-beside); padding: 0 12px; color: var(--k-lit); }
-.band > header b { overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
-.band :is(.row > i:last-child, header button > i) { margin-left: auto; color: var(--k-muted); font-style: normal; font-variant-numeric: tabular-nums; }
+/* ---- A block ---- */
+.block { position: absolute; display: flex; flex-direction: column; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); content-visibility: auto; contain: strict; }
+.block > *, .column > * { transition: opacity var(--k-release); }
+/* The ground does not show through what is dimmed. */
+.block[data-dim] > *, .column > [data-dim] > *, .column[data-dim] > .head > * { opacity: 0.32; }
+.block[data-on] { border-color: var(--k-lit); }
+.head, .line, .part button { display: flex; flex: none; align-items: center; gap: var(--k-beside); width: 100%; padding: 0 12px; border: 0; background: none; color: var(--k-lit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.head { height: 40px; line-height: var(--k-lead); }
+.head:not(:last-child) { height: 41px; border-bottom: 1px solid var(--k-line); }
+.head:not(:last-child) + .facts { height: 53px; }
+.head > span { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--k-weight-name); text-overflow: ellipsis; }
+.head > b, .line > b, .part b { flex: none; margin-left: auto; font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; }
+.block small, .column small { color: var(--k-muted); font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+.block[data-bad] > .head, .head[data-bad] { background: var(--k-bad-head); }
+.block[data-bad] > .head > b, .head[data-bad] > b, .line[data-bad] > b, .line[data-bad] small, .facts [data-tone="bad"], .part[data-bad] > p > b { color: var(--k-bad-ink); }
+.facts [data-tone="warn"] { color: var(--k-warn-ink); }
+.course { flex: none; display: block; height: 52px; }
+.course [data-is="area"] { fill: var(--k-blue-soft); }
+.course [data-is="dots"] { fill: var(--k-blue-dots); mask: conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 5px 5px, conic-gradient(at 2px 2px, transparent 75%, #000 0) 0 0 / 10px 10px; mask-composite: intersect; }
+.course [data-is="line"] { fill: none; stroke: var(--k-blue); stroke-width: 1.5px; }
+.course [data-is="best"] { fill: var(--k-lit); }
+.facts { display: flex; flex: none; align-items: center; gap: 24px; height: 54px; margin: 0; padding: 0 12px; }
+.course + .facts { border-top: 1px solid var(--k-line); }
+.facts:not(:last-child) { border-bottom: 1px solid var(--k-line); }
+.facts > div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.facts dt { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
+.facts dd { margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); line-height: var(--k-lead); white-space: nowrap; }
+/* One square of 10 px for each place at work, and the edge of one for each that is free. */
+.slots { --cell: 13px; position: relative; flex: none; width: calc(var(--n) * var(--cell) - 3px); height: 10px; background: linear-gradient(90deg, var(--k-blue) 10px, transparent 0) 0 0 / var(--cell) 100% no-repeat; background: repeating-linear-gradient(90deg, var(--k-unlit) 0 10px, transparent 0 var(--cell)); }
+.slots::before { content: ""; position: absolute; inset: 1px; background: repeating-linear-gradient(90deg, var(--k-ground) 0 8px, transparent 0 var(--cell)); }
+.slots::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--taken) * var(--cell)); background: repeating-linear-gradient(90deg, var(--k-blue) 0 10px, transparent 0 var(--cell)); }
+.slots[data-bad] { background: repeating-linear-gradient(90deg, var(--k-bad) 0 10px, transparent 0 var(--cell)); }
+.line { height: 32px; font-size: var(--k-text-small); }
+.line:not(:last-child) { border-bottom: 1px solid var(--k-hair); }
+.line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.line > b { margin-left: 0; color: var(--k-text); font-weight: var(--k-weight-name); }
+.line[data-more] { color: var(--k-muted); }
+.line[data-more] > b { color: inherit; }
+.line[data-bad] { background: var(--k-bad-head); }
+.waits { flex: none; width: calc(var(--n) * 7px - 2px); height: 5px; background: repeating-linear-gradient(90deg, var(--k-blue) 0 5px, transparent 0 7px); }
+.line[data-bad] > .waits { background: repeating-linear-gradient(90deg, var(--k-bad) 0 5px, transparent 0 7px); }
+.room button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .room button:not([data-bad]):hover { background-color: var(--k-hover); } }
 
-.row { display: flex; align-items: center; gap: var(--k-beside); width: 100%; padding: 0 12px; border: 0; border-bottom: 1px solid var(--k-hair); background: none; color: var(--k-text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: opacity var(--k-release), background var(--k-release); }
-.row:last-child { border-bottom: 0; }
-.row > span { overflow: hidden; text-overflow: ellipsis; }
-.row > span[data-line] { flex: 1; min-width: 0; text-overflow: clip; }
-.row > i:last-child { flex: none; padding-left: 8px; }
-.row[data-bad] { background: var(--k-bad-head); color: var(--k-lit); }
-.band .row[data-bad] > i:last-child { color: var(--k-bad-ink); }
-.sheet :is(.row, .band > header button)[data-dim] { opacity: 0.22; }
-.sheet button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
-@media (hover: hover) { button.row:not([data-bad]):hover { background: var(--k-band); } }
+/* ---- What runs along the streets ---- */
+.column { position: absolute; border: 1px solid var(--k-line); border-right-width: 0; background: var(--k-ground); }
+.column[data-last] { border-right-width: 1px; border-radius: 0 var(--k-radius-block) var(--k-radius-block) 0; }
+.column:not([data-last] + .column):first-of-type { border-radius: var(--k-radius-block) 0 0 var(--k-radius-block); }
+.column[data-on] { background: var(--k-selected); }
+.column > .head { position: relative; z-index: 1; height: 41px; border-bottom: 1px solid var(--k-line); background-color: var(--k-ground); }
+.column > .head[data-bad] { background-color: var(--k-bad-head); }
+.column > .facts { flex-direction: column; align-items: start; gap: 0; height: auto; padding-block: 8px; border: 0; }
+.column > .facts > div { flex: none; padding-block: 8px; }
+.part { position: absolute; right: 0; left: 0; overflow: clip; font-size: var(--k-text-small); content-visibility: auto; contain: strict; }
+.part[data-first] { border-top: 1px solid var(--k-line); }
+.part[data-bad] { background: var(--k-bad-head); }
+.part > p { display: flex; align-items: center; gap: var(--k-gap); height: 25px; margin: 0; padding: 0 12px; white-space: nowrap; }
+.part span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.part > p > span { color: var(--k-lit); }
+.part > p > b { color: var(--k-lit); }
+.part button { height: 25px; }
+.part button > b { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 
-.wire { position: absolute; height: 4px; }
+/* ---- From far ---- */
+/* The same block at the same place says its name and its figure, as large as they can be read. */
+.room[data-far] .block > :not(.head) { opacity: 0; }
+.room[data-far] .block > .head { position: absolute; inset: 0; z-index: 1; gap: calc(4px / var(--z)); height: auto; padding: 0 calc(4px / var(--z)); border: 0; background-color: var(--k-ground); font-size: min(12px / var(--z), (var(--wide) * 1px - 16px / var(--z)) / (var(--letters) * 0.6)); line-height: calc(14px / var(--z)); }
+.room[data-far] .block[data-bad] > .head { background-color: var(--k-bad-head); }
+.room[data-far] .block > .head small, .room[data-far] .block > .head > svg, .room[data-far] .block[data-small] > .head > b { display: none; }
+.room[data-far] .block[data-long] > .head { flex-direction: column; align-items: start; justify-content: center; }
+.room[data-far] .block[data-long] > .head > :is(span, b) { flex: none; margin: 0; }
 
-/* ---- On a phone ---- */
-.chain + .chain { border-top: 1px solid var(--k-line); }
-.chain li { position: relative; }
-/* What leads to what. */
-.chain li + li::before { content: ""; position: absolute; top: -9px; left: calc(var(--k-edge) + 5px); z-index: 1; width: 4px; height: 18px; background: repeating-linear-gradient(var(--k-fill) 0 4px, transparent 4px 7px); }
-.chain li[data-wait] + li[data-wait]::before { display: none; }
-.chain li:has([data-bad]) + li:has([data-bad])::before { background: repeating-linear-gradient(var(--k-fill-bad) 0 4px, transparent 4px 7px); }
+.room[data-far] :is(.part > *, .column > .facts) { opacity: 0; }
+.room[data-far] .part { border-color: transparent; }
+.room[data-far] .column > .head { height: calc(32px / var(--z)); padding: 0 calc(4px / var(--z)); font-size: min(12px / var(--z), (var(--wide) * 1px - 10px / var(--z)) / (var(--letters) * 0.6)); line-height: calc(16px / var(--z)); }
+.room[data-far] .column > .head > :is(svg, b) { display: none; }
+
+/* ---- Over the canvas ---- */
+.zoom { position: absolute; bottom: 16px; left: 16px; display: flex; height: var(--k-control); overflow: clip; border: 1px solid var(--k-press-line); border-radius: var(--k-radius-control); background: var(--k-press); }
+.zoom > * { border-radius: 0; }
+.zoom > [data-sign] { min-width: 32px; padding: 0; }
+.zoom > :not(:first-child) { border-left: 1px solid var(--k-press-line); }
+.zoom > button { display: grid; place-items: center; min-width: 56px; padding: 0 12px; border-block: 0; border-right: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-name); font-variant-numeric: tabular-nums; cursor: pointer; }
+.zoom > button[data-on] { background: var(--k-press-hover); }
+.zoom button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .zoom > button:hover { background: var(--k-press-hover); } }
+.small { position: absolute; bottom: 16px; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); cursor: pointer; touch-action: none; }
+.small rect { fill: var(--k-unlit); }
+.small [data-along] { fill: var(--k-line); }
+.small [data-bad] { fill: var(--k-bad-dim); }
+.small [data-on] { fill: var(--k-lit); }
+.small [data-bad][data-on] { fill: var(--k-bad); }
+.small [data-frame] { fill: none; stroke: var(--k-lit); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.troubles { display: flex; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; font: inherit; cursor: pointer; }
+.troubles:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+
+/* ---- What is read beside it ---- */
+.sheet { position: absolute; inset: 0 0 0 auto; display: flex; width: 296px; border-left: 1px solid var(--k-line); background: var(--k-ground); transition: transform 200ms cubic-bezier(0.2, 0, 0, 1); }
+@starting-style { .sheet { transform: translateX(100%); } }
+.sheet > section { flex: 1; min-width: 0; border: 0; border-radius: 0; }
+.read { --k-edge: 16px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+/* Two facts on each line. */
+.figures { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+.figures > div { padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-line); }
+.figures > div:nth-child(even) { padding-left: 0; }
+.figures > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.figures > :is(:last-child, :nth-last-child(2):nth-child(odd)) { border-bottom: 0; }
+.figures dt { color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead-caption); }
+.figures dd { display: flex; align-items: baseline; gap: 4px; margin: 2px 0 0; line-height: var(--k-lead); white-space: nowrap; }
+.figures b { color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-strong); }
+.figures small { color: var(--k-muted); font-size: var(--k-text-small); }
+.figures [data-bad] b { color: var(--k-bad-ink); }
+.about > header { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 16px; border-block: 1px solid var(--k-line); color: var(--k-muted); font-size: var(--k-text-small); }
+.about h3 { margin: 0; color: var(--k-text-2); font-size: inherit; font-weight: var(--k-weight-name); }
+.about > header:has(button) { height: 44px; padding-right: var(--k-around); }
+.moment { display: flex; gap: var(--k-beside); }
+@media (max-width: 600px) {
+  /* Two fingers zoom and move, so only the way back to all of it stands there. */
+  .zoom > :not(:last-child) { display: none; }
+  .zoom > button:last-child { border-left: 0; }
+  .zoom { right: 12px; bottom: 12px; left: auto; }
+  .small { display: none; }
+  .sheet { inset: auto 0 0; width: auto; height: 55%; border-top: 1px solid var(--k-line); border-left: 0; }
+  @starting-style { .sheet { transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }

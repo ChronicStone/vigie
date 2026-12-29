@@ -18,16 +18,15 @@ export const tickerOf = ({ kind, unit, currency }: Means) => (value: number) => 
 /** A share that comes near the whole is drawn against the whole. One thing in percent of another can pass 100, and is then drawn as it is. */
 export const wholeOf = ({ unit }: Means, highest: number) => (unit === "%" && highest > 60 && highest <= 100 ? 100 : undefined);
 
-/** One shade for each line, in order: strong, pale, deep, slate. Grey is another day. */
-const TONES = [1, 4, 2, 5, 6, 7, 8] as const;
+/** One shade for each line, in the order of the tokens. */
+export const TONES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 /** What another has replaced: there to be compared with, and quiet. */
-export const QUIET = [3, 7, 5, 8] as const;
+export const QUIET = [7, 8, 6, 5] as const;
 export type Drawn = { line: Line; tone: ChartSeries["tone"]; off: boolean };
 export function drawnOf(lines: readonly Line[], off: ReadonlySet<string>): Drawn[] {
   let [next, before] = [0, 0];
   return lines.map((line) => ({ line, tone: line.trouble ? "bad" : line.old ? QUIET[before++ % QUIET.length]! : TONES[next++ % TONES.length]!, off: off.has(line.id) }));
 }
-export const inkOf = (tone: ChartSeries["tone"]) => (tone === "bad" ? "var(--k-bad)" : `var(--k-data-${tone})`);
 
 /** Lines of very different sizes, such as a page and a report: on one plain axis, the small ones would be flat. */
 export function needTens(means: Means, drawn: readonly Drawn[]): boolean {

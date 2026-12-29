@@ -58,7 +58,7 @@ test.skipIf(!CH)("each clock is on the page with its next run, the one the app h
 });
 
 test.skipIf(!CH)("one of them says who turned it off, and an agent reads the same clocks", async () => {
-  expect(await forVigie(() => scheduleFile({ env: "PRD", to: NOW, id: "crm.pull" }))).toMatchObject({ switch: "crm" });
+  expect(await forVigie(() => scheduleFile({ env: "PRD", to: NOW, id: "crm.pull" }))).toMatchObject({ declared: expect.stringMatching(/^"crm\.pull": \{[^]*  switch: "crm",[^]*\}$/) });
   const all = await forVigie(() => schedules({ env: "PRD", from: NOW - HOUR, to: NOW }));
   const of = (kind: string) => all.find((one) => one.kind === kind)!;
   expect(of("takings.close")).toMatchObject({ clock: `${inHours(3)} UTC`, switchOn: true });

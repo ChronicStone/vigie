@@ -14,7 +14,7 @@ export const useDrawn = (tile: Tile, options?: { enabled?: boolean; staleTime?: 
 /** "Postgres connections" already says of what: its figures need no unit. */
 export const saidOf = (title: string, means: Meaning): Meaning => (means.unit && /^[a-z]{3,}$/i.test(means.unit) && title.toLowerCase().includes(means.unit.toLowerCase()) ? { ...means, unit: undefined } : means);
 
-/** A letter of the figure, one of what follows it, and the margins with the air between the two. */
+/** A letter of the figure, one of its name and of what follows that, and the margins with the air between the two. */
 const [DIGIT, LETTER, AIR] = [13, 7.6, 44];
 /** Its name, how much, against the same time before, and how it moved. Under the cursor of any chart, it says that moment. */
 export function Figure({ name, title, drawn, w = 400, room, more }: { name: string; /** The name, as a link. */ title?: ReactNode; /** Left out: it waits. */ drawn: Drawn | undefined; /** How wide its place is: where all its digits have no room, it says €103.4K. */ w?: number; /** There is room for all of a long name. */ room?: boolean; more?: ReactNode }) {
@@ -28,13 +28,13 @@ export function Figure({ name, title, drawn, w = 400, room, more }: { name: stri
   const isRead = at >= 0 && at < values.length;
   const moved = change !== null && (change === "new" || Math.abs(change) >= 0.005) ? changed(change) : "";
   const whole = writerOf(means)(value);
-  const isTight = whole.length * DIGIT + moved.length * LETTER + AIR > w;
+  const isTight = whole.length * DIGIT + AIR > w;
   const write = (one: number | null) => (isTight && one !== null && means.kind !== "duration" ? tickerOf(means)(one) : writerOf(means)(one));
   const says = write(isRead ? (values[at] ?? null) : value);
   const note = isRead ? moment(start + at * step, step, [start, start + step * values.length], false) : moved;
   return (
     <Ticker name={name} title={title} more={more} room={room} bad={bad} values={values} value={says}
-      // Half of a word says nothing: it is there whole, or it is not.
-      note={says.length * DIGIT + note.length * LETTER + AIR > w ? "" : note} />
+      // Half of a word says nothing: it is there whole beside the name, or it is not.
+      note={(name.length + note.length) * LETTER + AIR > w ? "" : note} />
   );
 }

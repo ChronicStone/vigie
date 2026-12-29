@@ -9,7 +9,7 @@ const moved = <T,>(list: readonly T[], from: number, to: number) => { const next
  * A short list whose order is somebody's choice: the parts of a page, the charts on a phone. Each row is taken by its grip, or moved with the arrows while the grip has the focus. The others make room.
  * The row stays where it is in the page until it is let go, so nothing it holds is drawn again. Without `onOrder` it is only a list.
  */
-export function Order<T>({ label, items, idOf, nameOf, onOrder, children }: { label: string; items: readonly T[]; idOf: (item: T) => string; /** Said: "Move Payments". */ nameOf: (item: T) => string; onOrder?: (next: T[]) => void; children: (item: T, at: number) => ReactNode }) {
+export function Order<T>({ label, items, idOf, nameOf, onOrder, quiet, children }: { label: string; /** Its order is seldom changed: the grip shows under the pointer, in the margin. */ quiet?: boolean; items: readonly T[]; idOf: (item: T) => string; /** Said: "Move Payments". */ nameOf: (item: T) => string; onOrder?: (next: T[]) => void; children: (item: T, at: number) => ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
   const [held, setHeld] = useState<{ from: number; to: number; by: number; tall: number } | null>(null);
   const take = (event: PointerEvent, from: number) => {
@@ -43,7 +43,7 @@ export function Order<T>({ label, items, idOf, nameOf, onOrder, children }: { la
   };
   const shift = (at: number) => (!held ? 0 : at === held.from ? held.by : at > held.from && at <= held.to ? -held.tall : at < held.from && at >= held.to ? held.tall : 0);
   return (
-    <ul ref={list} data-piece="lines" className={css.order} data-moving={held !== null || undefined} aria-label={label}>
+    <ul ref={list} data-piece="lines" className={css.order} data-moving={held !== null || undefined} data-quiet={quiet || undefined} aria-label={label}>
       {items.map((item, at) => (
         <li key={idOf(item)} data-held={held?.from === at || undefined} style={{ "--by": `${shift(at)}px` } as CSSProperties}>
           {onOrder && <button type="button" className={css.grip} aria-label={`Move ${nameOf(item)}`} onPointerDown={(event) => take(event, at)} onKeyDown={(event) => step(event, at)}><Icon name="drag" /></button>}

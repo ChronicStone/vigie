@@ -1,0 +1,19 @@
+/* Where there is less room than they need, fewer of them, and whole ones: what they stand beside is not cut for them. */
+.pips { flex: none; max-width: calc(round(down, 100% + 3px, 10px) - 3px); fill: none; }
+.pips [data-is="good"] { fill: var(--k-blue); }
+.pips [data-is="bad"] { fill: var(--k-bad); }
+.pips [data-is="held"] { stroke: var(--k-blue); }
+.pips [data-is="stopped"] { stroke: var(--k-bad); }
+.pips [data-is="off"] { stroke: var(--k-unlit); }
+
+.squares { display: inline-flex; align-items: center; gap: var(--k-beside); max-width: 100%; color: var(--k-unit, var(--k-muted)); vertical-align: middle; white-space: nowrap; }
+.squares > span { display: flex; flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+
+/* Cells of 7 px every 10, whole ones: `--first` of them, then as far as `--last`. Past a limit what is over it is lit and the rest is dim, short of a least it is what is missing that is dim. */
+.meter { --cell: 10px; position: relative; display: block; margin-block: 4px; min-width: 47px; height: 7px; }
+.meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: round(down, 100% + 3px, var(--cell)); background: linear-gradient(var(--near), var(--near)) 0 0 / calc(max(var(--least), round(var(--first), var(--cell))) - 1px) 100% no-repeat, linear-gradient(var(--far), var(--far)) 0 0 / calc(max(var(--least), round(var(--last), var(--cell))) - 1px) 100% no-repeat, var(--k-track); mask: linear-gradient(90deg, #000 7px, transparent 0) 0 0 / var(--cell) 100%; }
+/* The limit is ink and goes past the bar on both sides. What is usual is only a mark on it. */
+.meter > i { position: absolute; inset-block: -3px; width: 2px; translate: -2.5px; background: var(--k-lit); }
+.meter > i[data-usual] { inset-block: 0; background: var(--k-faint); box-shadow: 0 0 0 1px var(--k-ground); }
+
+@media (forced-colors: active) { .pips, .meter, .meter > i { forced-color-adjust: none; } }

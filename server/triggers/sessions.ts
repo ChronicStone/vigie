@@ -8,6 +8,7 @@ import { type Actor } from "../api/http.ts";
 import { config } from "../config.ts";
 import { authDb } from "../state/auth-db.ts";
 import { db } from "../state/db.ts";
+import { readable } from "../state/readable.ts";
 import { type AgentChannel, type Rights } from "./model.ts";
 
 /** What an agent did, from its start to its end. */
@@ -17,6 +18,10 @@ export type Session = {
   created_at: number; tries: number; next_try: number | null; refused: string | null; sent_at: number | null; heard_at: number | null; last_at: number | null; ended_at: number | null;
   state: State | null; says: string | null; pull: number | null; pull_url: string | null; thread_url: string | null; file: string | null; diff: string | null;
 };
+/** What says where it stands. */
+type Told = Pick<Session, "about" | "agent" | "state" | "refused" | "sent_at" | "heard_at" | "ended_at" | "pull" | "pull_url">;
+/** The last session about each issue, without what it wrote: a diff is long, and a list has many. */
+export const lastOnIssues = (environment: string) => readable().query<Told, [string]>("SELECT about, agent, state, refused, sent_at, heard_at, ended_at, pull, pull_url, max(created_at) FROM agent_session WHERE about_kind = 'issue' AND environment = ? GROUP BY about ORDER BY max(created_at)").all(environment);
 /** What an agent says of itself. The last four end its session. */
 export const STATES = ["working", "tested", "fix", "no cause", "no fix", "needs you"] as const;
 export type State = (typeof STATES)[number];
@@ -32,13 +37,25 @@ export const TOO_LATE = 240 * MINUTE;
 
 export const WAYS = { working: "Working", tested: "Working", fix: "Fix ready", "no cause": "No cause", "no fix": "No fix needed", "needs you": "Needs you" } as const satisfies Record<State, string>;
 /** The one or two words for where it stands. `bad`: someone has to look at the agent, not at the issue. */
-export function standsAt(session: Session, now = Date.now()): { word: string; bad?: true } {
+export function standsAt(session: Told, now = Date.now()): { word: string; bad?: true } {
   if (session.refused) return { word: `Refused, ${session.refused}`, bad: true };
   if (session.state && session.ended_at) return { word: WAYS[session.state] };
   if (session.ended_at || (session.heard_at && now - session.heard_at > KEY_LIVES)) return { word: "Stopped" };
   if (session.heard_at) return { word: "Working" };
   if (session.sent_at) return now - session.sent_at > SILENT ? { word: "Silent", bad: true } : { word: "Sent" };
   return { word: "Waiting" };
+}
+
+export type Result = { word: string; bad?: true; pull?: number; url?: string; release?: string };
+/** What came of it: its own word, until what it did is out and holds. */
+export function resultOf(one: Told, isResolved: boolean, now: number): Result {
+  const stands = standsAt(one, now);
+  const pull = one.pull && one.pull_url ? { pull: one.pull, url: one.pull_url } : {};
+  if (one.state !== "fix" || !one.ended_at) return { ...stands, ...pull };
+  const fix = one.pull && readable().query<{ version: string; state: string }, [number, string]>("SELECT version, state FROM github_fix WHERE number = ? AND issue = ?").get(one.pull, one.about);
+  if (fix && fix.state === "came back") return { word: "Came back", release: fix.version };
+  if (isResolved) return { word: "Fixed", ...(fix ? { release: fix.version } : pull) };
+  return { ...stands, ...pull };
 }
 
 const inUse = db.query<Session, { $channel: string; $lives: number; $silent: number }>(`SELECT * FROM agent_session WHERE channel_id = $channel AND ended_at IS NULL AND refused IS NULL

@@ -1,0 +1,37 @@
+/* Where a phone has less room for them, each one is narrower. */
+.cells { display: block; flex: none; max-width: 100%; }
+/* The dates over a month of them, as wide as they are: a week is seven of thirty. A date has 52 px, or it is not there. */
+.dates { container-type: inline-size; display: block; width: 100%; max-width: 388px; }
+.dates > span { position: relative; display: block; height: var(--k-lead); }
+.dates :is(i, b) { position: absolute; font-style: normal; font-weight: var(--k-weight-plain); white-space: nowrap; }
+.dates i:nth-child(2) { left: 23.4%; }
+.dates i:nth-child(3) { left: 46.9%; }
+.dates i:nth-child(4) { left: 70.3%; }
+.dates b { right: 0; color: var(--k-lit); }
+@container (max-width: 310px) { .dates i:nth-child(even) { display: none; } }
+@container (max-width: 180px) { .dates i:nth-child(3) { display: none; } }
+@container (max-width: 100px) { .dates i { display: none; } }
+.cells path, .map path { fill: var(--k-blue); }
+.cells [data-is="off"] { fill: var(--k-unlit); }
+:is(.map, .cells[data-month]) [data-is="off"] { fill: var(--k-track); }
+.cells [data-is="dim"] { fill: var(--k-blue-dim); }
+:is(.cells, .map) [data-is="bad"] { fill: var(--k-bad); }
+.map [data-is="refused"] { fill: var(--k-warn); }
+.map [data-is="top"] { fill: var(--k-lit); }
+
+/* The names of the days, then their hours, on the rows of the drawing. */
+.map { container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 20px var(--k-edge); color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map:not(:first-child) { border-top: 1px solid var(--k-line); }
+.map > p { position: relative; grid-column: 2; height: var(--k-lead); margin: 0; }
+.map > p span { position: absolute; }
+.map ol { margin: 0; padding: 0; list-style: none; }
+/* The days hold the height, so that the page has it before the drawing is measured. */
+.map li { box-sizing: border-box; display: flex; align-items: center; min-width: 44px; height: 30px; padding-bottom: 4px; }
+@container (max-width: 516px) { .map li { height: 20px; } }
+.plot { position: relative; min-width: 0; }
+.plot svg { position: absolute; }
+.tip { position: absolute; z-index: 5; padding: 8px 12px; border-radius: var(--k-radius-block); background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text-2); translate: 32px -8px; pointer-events: none; }
+.tip[data-after] { translate: calc(-100% - 8px) -8px; }
+.tip b { display: block; color: var(--k-text); font-weight: var(--k-weight-strong); }
+
+@media (forced-colors: active) { .cells, .map svg { forced-color-adjust: none; } }

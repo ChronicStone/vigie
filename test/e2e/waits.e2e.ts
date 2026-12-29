@@ -16,7 +16,7 @@ const open = async (part: string, options: Parameters<KitPage["browser"]["newPag
   await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 400))));
   return page;
 };
-const PIECES = ["figures", "chart", "bars", "table", "timeline", "measure", "pairs", "runs", "code", "card"];
+const PIECES = ["figures", "chart", "bars", "table", "timeline", "measure", "pairs", "runs", "code", "channels"];
 
 /** Where the piece stands, and where each word it already says is. */
 const standOf = (page: Page, moment: string) => page.evaluate((name) => {
@@ -105,11 +105,18 @@ describe("arriving", () => {
     await page.close();
   }, 30_000);
 
-  test("out of sight nothing runs", async () => {
+  test("one light for a whole page, and out of sight nothing runs", async () => {
     const page = await open("hundred", { viewport: { width: 1440, height: 900 } });
-    const running = await page.evaluate(() => document.getAnimations().filter((one) => one.playState === "running").map((one) => (one.effect as KeyframeEffect).target!.getBoundingClientRect().top));
-    expect(running.length).toBeGreaterThan(8);
-    expect(Math.max(...running)).toBeLessThan(900);
+    const running = () => page.evaluate(() => document.getAnimations().filter((one) => one.playState === "running").map((one) => { const { top, bottom } = (one.effect as KeyframeEffect).target!.getBoundingClientRect(); return { top, bottom }; }));
+    expect(await page.locator("[data-light]").count()).toBeGreaterThan(8);
+    for (const slid of [0, 4000]) {
+      await page.locator("[data-light]").last().evaluate((_, by) => (document.scrollingElement!.scrollHeight > innerHeight ? document.scrollingElement! : document.querySelector("main")!).scrollTo(0, by), slid);
+      await page.waitForTimeout(400);
+      const [light, ...others] = await running();
+      expect(others).toEqual([]);
+      expect(light!.top).toBeLessThan(900);
+      expect(light!.bottom).toBeGreaterThan(0);
+    }
     await page.close();
   }, 30_000);
 });

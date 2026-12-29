@@ -1,4 +1,4 @@
-/* Raised: a face lit from above, a ring, a bright top edge, a short shadow. Pressed, the light goes out and the label drops 1 px. */
+/* A flat face with a 1 px edge. Pressed, it darkens and the label drops 1 px. */
 .button {
   position: relative;
   display: inline-flex;
@@ -12,10 +12,10 @@
   padding: 0 12px;
   border: 0;
   border-radius: var(--k-radius-control);
-  background: var(--k-raised);
-  box-shadow: var(--k-raised-edge);
+  background: var(--k-press);
+  box-shadow: inset 0 0 0 1px var(--k-press-line);
   color: var(--k-text);
-  font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans);
+  font: var(--k-weight-name) var(--k-text-small) / var(--k-lead) var(--k-sans);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -25,24 +25,35 @@
 .button:has(> .caret) { justify-content: flex-start; }
 .button:has(> .key) { padding-right: var(--k-in); }
 .button[data-square] { width: var(--k-control); padding: 0; color: var(--k-text-2); }
-.button[data-kind="primary"] { background: var(--k-primary); box-shadow: var(--k-primary-edge); color: var(--k-primary-ink); }
+.button[data-kind="primary"] { background: var(--k-primary); box-shadow: none; color: var(--k-primary-ink); }
 .button:is([data-kind="quiet"], [data-kind="act"], [data-kind="wrong"]) { background: none; box-shadow: none; color: var(--k-text-2); }
-.button[data-kind="act"] { color: var(--k-blue-ink); }
-.button[data-kind="wrong"] { color: var(--k-bad-ink); }
+/* A link goes to the page of what it names. */
+.button:is([data-kind="act"], a[data-kind="quiet"]) { color: var(--k-blue-ink); }
+.button[data-kind="wrong"] { color: var(--k-warn-ink); }
 
 .label { overflow: hidden; text-overflow: ellipsis; }
+/* Without an icon to take the place of, its squares take the place of its word: it stays as wide. */
+.button[data-working]:not([data-icon]) > [role="img"] { position: absolute; }
+.button[data-working]:not([data-icon], [data-square]) > :not([role="img"]) { opacity: 0; }
 .caret { display: flex; margin-left: auto; color: var(--k-muted); }
+/* The bar of a phone with a long period: the words come before the arrows. */
+[data-bare] .caret { display: none; }
 .key { display: flex; }
+@container band (max-width: 320px) {
+  .button[data-folds] { width: var(--k-control); padding: 0; }
+  .button[data-folds] > .label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
+.button[data-kind="primary"] .key > * { color: inherit; }
 
 @media (hover: hover) {
-  .button:hover { background: var(--k-raised-hover); }
+  .button:hover { background: var(--k-press-hover); }
   .button[data-kind="primary"]:hover { background: var(--k-primary-hover); }
   .button[data-kind="quiet"]:hover { background: var(--k-here); color: var(--k-lit); }
   .button:is([data-kind="act"], [data-kind="wrong"]):hover { background: var(--k-here); }
 }
 
 /* Pressed by a hand, by its key, or held down while what it opened is open. [data-kind] is there for its weight: hover must lose. */
-.button[data-kind]:is(:active, [data-held], [data-popup-open]) { background: var(--k-raised-down); }
+.button[data-kind]:is(:active, [data-held], [data-popup-open]) { background: var(--k-press-down); }
 .button[data-kind="primary"]:is(:active, [data-held], [data-popup-open]) { background: var(--k-primary-down); }
 .button[data-kind="quiet"]:is(:active, [data-held], [data-popup-open]) { background: var(--k-here); color: var(--k-lit); }
 .button:is([data-kind="act"], [data-kind="wrong"]):is(:active, [data-held], [data-popup-open]) { background: var(--k-here); }

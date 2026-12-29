@@ -3,12 +3,12 @@ import type { Doer } from "../access/types.ts";
 import { readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { opensRows } from "./app-rows.ts";
-import { minuteWhere } from "./backend.ts";
+import { minuteWhere, previousMinutes } from "./backend.ts";
 import { dbLinks, dbStructure } from "./database.ts";
-import { bucketOf, bucketTimes, HttpError, scopeOf, scopeParams, type ScopeInput } from "./http.ts";
+import { bucketOf, bucketTimes, dt, HttpError, MS, scopeOf, scopeParams, type ScopeInput, where } from "./http.ts";
 import { APPLICATION } from "./place.ts";
-import { linedOn, minutesOf } from "./routes.ts";
-import { statementList } from "./statements.ts";
+import { heardWhole, linedOn, minutesOf } from "./routes.ts";
+import { askersOf, statementList } from "./statements.ts";
 
 type Size = { name: string; rows: number; bytes: number };
 /** Every table of the application, with its size: also those that no query touched. null when they cannot be read. */
@@ -52,7 +52,7 @@ async function aboutTable(table: string, by: Doer) {
 }
 export type AboutTable = Awaited<ReturnType<typeof aboutTable>>;
 
-/** One table: the queries on it in this period, and what the database says about it when it can be asked. */
+/** One table: the queries on it in this period and who runs them, and what the database says about it when it can be asked. */
 export async function tablePage(input: ScopeInput & { table: string }, by: Doer) {
   const scope = scopeOf(input, 60);
   const open = opensRows(input.env, by);
@@ -70,10 +70,21 @@ export async function tablePage(input: ScopeInput & { table: string }, by: Doer)
   if (!queries.length && away) throw away;
   if (!queries.length && !about) throw new HttpError(404, `No query on ${input.table} in this period.`);
   const hashes = (reads: boolean) => queries.filter((one) => one.reads === reads).map(({ hash }) => hash);
-  const series = queries.length
-    ? await query<{ t: number; reads: number; writes: number }>(`SELECT ${bucketOf("Minute")} AS t, sumIf(Calls, has({reads:Array(String)}, toString(Hash))) AS reads, sumIf(Calls, has({writes:Array(String)}, toString(Hash))) AS writes FROM query_1m WHERE ${minuteWhere(scope)} AND has(arrayConcat({reads:Array(String)}, {writes:Array(String)}), toString(Hash)) GROUP BY t`, { params: { ...scopeParams(scope), reads: hashes(true), writes: hashes(false) } })
-    : [];
-  const lined = linedOn(bucketTimes(scope));
+  const minutes = minutesOf(scope);
+  const params = { ...scopeParams(scope), prevFrom: dt(scope.from - (scope.to - scope.from)), reads: hashes(true), writes: hashes(false), all: queries.map(({ hash }) => hash) };
+  const isOne = (which: "reads" | "writes" | "all") => `has({${which}:Array(String)}, toString(Hash))`;
+  const DID = `sumIf(Calls, ${isOne("reads")}) AS reads, sumIf(Calls, ${isOne("writes")}) AS writes, sumIf(Duration, ${isOne("all")}) / greatest(sum(Duration), 0.001) AS share`;
+  type Did = { reads: number; writes: number; share: number };
+  const [series, [before], [seen], callers] = queries.length
+    ? await Promise.all([
+      query<Did & { t: number }>(`SELECT ${bucketOf("Minute")} AS t, ${DID} FROM query_1m WHERE ${minuteWhere(scope)} GROUP BY t`, { params }),
+      query<Did & { first: number }>(`SELECT ${MS("min(Minute)")} AS first, ${DID} FROM query_1m WHERE ${previousMinutes(scope)}`, { params }),
+      query<{ last: number }>(`SELECT ${MS(`maxIf(Minute, ${isOne("all")})`)} AS last FROM query_1m WHERE ${minuteWhere(scope)}`, { params }),
+      askersOf(scope, `${where(scope)} AND DbStatement != '' AND DbStatementHash IN (SELECT toUInt64(arrayJoin({all:Array(String)})))`, queries.reduce((all, { perMinute }) => all + perMinute * minutes, 0), params),
+    ])
+    : [[], [], [], []];
+  const slots = bucketTimes(scope);
+  const lined = linedOn(slots);
   const sum = (reads: boolean) => queries.reduce((all, one) => all + (one.reads === reads ? one.perMinute : 0), 0);
   return {
     name: input.table,
@@ -82,8 +93,14 @@ export async function tablePage(input: ScopeInput & { table: string }, by: Doer)
     reads: sum(true),
     writes: sum(false),
     share: queries.reduce((all, { share }) => all + share, 0),
-    series: { reads: lined(series, (row) => row.reads, 0), writes: lined(series, (row) => row.writes, 0) },
-    minutes: minutesOf(scope),
+    /** Only when something was heard all along the period before. */
+    previous: before && heardWhole(before.first, scope) ? { reads: before.reads / minutes, writes: before.writes / minutes, share: before.share } : null,
+    /** The minute of the last query on it. */
+    last: seen?.last ?? null,
+    callers: callers.map(({ job, ...one }) => ({ ...one, job: Boolean(job) })),
+    series: { reads: lined(series, (row) => row.reads, 0), writes: lined(series, (row) => row.writes, 0), share: lined(series, (row) => row.share, 0) },
+    start: slots[0] ?? scope.from, step: scope.bucket * 1000,
+    minutes,
     about,
     /** It could be asked and did not answer: its columns are not known now. */
     away: away !== null,

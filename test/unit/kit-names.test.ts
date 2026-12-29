@@ -2,9 +2,9 @@ import { shortRelease } from "../../server/lib/short-release.ts";
 import { describe, expect, test } from "bun:test";
 import { kept, readerOf } from "../../web/src/kit/highlighter.ts";
 import { asOf, cutAt, langOf, readName, said, statusInk, type NameOf } from "../../web/src/kit/names.ts";
-import { endOf } from "../../web/src/kit/ident.tsx";
+import { endOf, hasEnd, partsOf } from "../../web/src/kit/ident.tsx";
 import { shapeOf } from "../../web/src/kit/name.tsx";
-import { readLog, readSearch } from "../../web/src/kit/log.ts";
+import { readLog, readSearch, readShape } from "../../web/src/kit/log.ts";
 import { readStatement, written, type Piece } from "../../web/src/kit/reading.ts";
 
 /** `POST writes|/v1/orders/ quiet|:id varies|/checkout lit` */
@@ -73,6 +73,8 @@ describe("the others", () => {
     ["CARD_DECLINED: 'insufficient_funds' from api.paynest.example", undefined, "CARD_DECLINED<error>|: <code-mark>|'insufficient_funds'<code-string>| from |api.<host-part>|paynest.example<host-name>"],
     ["request to https://hooks.tallio.example/v3 failed", "error", "request to |https://hooks.<host-part>|tallio.example<host-name>|/<path-part>|v3<path-name>| failed"],
     ["429 POSTWING_THROTTLED", undefined, "429<status-refused>| |POSTWING_THROTTLED<job-name>"],
+    // A size, not a status and its reason.
+    ["282 KB", undefined, null],
     ["version:1ed5c2dc route:/v1/orders/:id", undefined, "version:1ed5c2dc route:|/v1/orders/<path-part>|:id<path-param>"],
     ["Total of total_cents, by customerId", undefined, "Total of |total_cents<job-name>|, by |customerId<job-name>"],
     ["SELECT cart_line", "sql", "select from<sql-keyword>| |cart_line<sql-table>"],
@@ -153,6 +155,17 @@ test("no character is added or lost, wherever it is cut", () => {
   }
 });
 
+describe("what many lines have in common is read as the lines themselves, and its blanks by their names", () => {
+  test.each([
+    ["mail.<id> failed", "mail<job-family>|.<job-mark>|id<log-varies>| failed"],
+    ["dropped in v7.<n>", "dropped in |v7.<release-version>|n<log-varies>"],
+    ["GET /v1/orders/<id> in <num> ms", "GET<http-get>| |/v1/orders/<path-part>|id<log-varies>| in |num<log-varies>| ms"],
+    ["<any> paid by {who}", "*<log-varies>| paid by |who<log-varies>"],
+    ["no blank here", "no blank here"],
+  ])("%s", (shape, wanted) => expect(told(readShape(shape))).toBe(wanted));
+});
+test("a file in a sentence is a name", () => expect(told(readName("Changed in src/main.ts")!)).toBe("Changed in |src/<code-comment>|main.ts<code-file>"));
+
 test("a log line reads its route as a list does", () => expect(told(readLog("POST /v1/orders/:id/pay 402"))).toStartWith("POST<http-post>| |/v1/orders/<path-part>|:id<path-param>|/pay<path-name>| |402<status-refused>"));
 
 describe("a log line says each thing as the rest of the product does", () => {
@@ -215,6 +228,18 @@ test("a query is read as the statement it is, wherever it is named", () => {
 test("a name that is cut goes on at its last word", () => {
   const ends = (name: string) => name.slice(endOf(name));
   expect(["/v1/orders/:id/checkout", "postwing.example /v2/email/outbound-emails", "paynest.payment.ingest", "/v1/orders/:id", "tallio.customer.sync", "/v1/warehouses/reservation-adjustments", "tsk_2b6a9482720d11aa4"].map(ends)).toEqual(["/checkout", "/outbound-emails", ".ingest", "/orders/:id", ".customer.sync", "-adjustments", "2720d11aa4"]);
+  // A short word at the end is whole when nothing longer stands before it.
+  expect(["parcelo.ship", "invoices.sync", "tax.declare"].map(ends)).toEqual([".ship", ".sync", ".declare"]);
+  expect(["parcelo.ship", "invoices.sync", "connections", "worker-2"].map(hasEnd)).toEqual([true, true, false, false]);
+});
+
+test("what is left of a cut path is never the name of another one: two letters of its start, or its last part alone", () => {
+  expect(partsOf("/products/:slug")).toEqual({ start: "/products", between: "/", end: ":slug", least: 3 });
+  expect(partsOf("accounts.company.refresh")).toEqual({ start: "accounts.company", between: ".", end: "refresh", least: 3 });
+  // All of a short start is there, or none of it.
+  expect(partsOf("/a/orders-of-today")).toMatchObject({ start: "/a", end: "orders-of-today", least: 2 });
+  // No word begins there.
+  expect(partsOf("tsk_2b6a9482720d11aa4")).toMatchObject({ between: "", end: "2720d11aa4" });
 });
 
 test("a release that is a commit is said in seven letters, and any other as it is", () => {
@@ -224,4 +249,9 @@ test("a release that is a commit is said in seven letters, and any other as it i
   expect(said(commit)).toBe(commit);
   expect([commit.toUpperCase(), `2.4.0-${commit}`, `main@${commit.slice(0, 12)}`].map(shortRelease)).toEqual(["9F3C2A7", "2.4.0-9f3c2a7", "main@9f3c2a7"]);
   for (const kept of ["2.4.0", "1ed5c2dc", "202612251430", "2026.12.25-a41c7de", "v11", "release-candidate"]) expect(shortRelease(kept)).toBe(kept);
+});
+
+test("what Vigie fills in a statement is read as a function, in one piece", () => {
+  const inks = readStatement("select a from requests where $__timeFilter(at) and env = $__env and id = $1")[0]!.filter(({ text }) => text.includes("$")).map(({ text, ink }) => [text, ink]);
+  expect(inks).toEqual([["$__timeFilter", "sql-function"], ["$__env", "sql-function"], ["$1", "sql-param"]]);
 });

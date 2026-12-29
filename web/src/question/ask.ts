@@ -16,16 +16,16 @@ type Named = { names: readonly string[] };
 const NUMBERS = new Set(["status", "attempt"]);
 
 /** One value of a field, as a filter. "GET /cart" goes back to its two names. */
-export function filterOf({ names: [first, second] }: Named, value: string): FilterJson {
+function filterOf({ names: [first, second] }: Named, value: string): FilterJson {
   if (second === undefined) return { [first!]: NUMBERS.has(first!) ? Number(value) : value };
   const cut = value.indexOf(" ");
   return { [first!]: value.slice(0, cut), [second]: value.slice(cut + 1) };
 }
 
 /** `as`: a condition that code wrote and that is no single value, "tallio.*". It stays as it was written until another value is chosen. */
-export type Kept = { field: MetricField; value: string; as?: FilterJson };
+type Kept = { field: MetricField; value: string; as?: FilterJson };
 /** `how`: "count", "fail", or a way and a field, "p95 duration". `per`: in each of them, and not in all. */
-export type Half = { metric: Metric; how: string; only: Kept[] };
+type Half = { metric: Metric; how: string; only: Kept[] };
 export type Choice = Half & { by: MetricField | null; per?: "request" | "task"; /** The second metric, and what is made of the two. */ other?: Other };
 export type Other = Half & { as: Two };
 /** A / B, the same in percent, A - B. */
@@ -146,7 +146,7 @@ export function readOf(asked: AskJson, metrics: readonly Metric[]): { called?: s
   const [metric, ask] = [metricOf(asked, metrics), inKeys(asked)];
   const only = (ask.where ?? []).map((each) => ("$sql" in each ? "SQL" : saidOf(Object.values(each)))).join(", ");
   const nameOf = (field: string) => metric?.fields.find(({ names }) => names.includes(field))?.label ?? capital(field);
-  return { ...(otherOf(asked) ? { called: aboutAsked(asked).watches } : metric && { called: calledBy({ metric, how: howOf(ask.measure) }) }), ...(only && { only }), ...(ask.by?.length && { by: ask.by.map(nameOf).join(", ") }) };
+  return { ...(otherOf(asked) ? { called: aboutAsked(asked).watches } : metric && { called: calledBy({ metric, how: howOf(ask.measure) }) }), ...(only && { only }), ...(ask.by?.length && { by: [...new Set(ask.by.map(nameOf))].join(", ") }) };
 }
 
 const halfOf = ({ metric, how, only }: Half) => ({ from: metric.key, ...(only.length && { where: only.map(({ field, value, as }) => as ?? filterOf(field, value)) }), measure: measureOf(how, metric) });

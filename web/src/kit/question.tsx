@@ -1,9 +1,9 @@
 import { AGAINST, type Against } from "./against.ts";
-import { Popover } from "@base-ui/react/popover";
+import { useRender } from "@base-ui/react/use-render";
 import { Fragment, type ReactNode } from "react";
 import { Button } from "./button.tsx";
 import { asField } from "./ident.tsx";
-import { useLayer } from "./kit.tsx";
+import { useWhenAsked } from "./later.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { Cell, Pick, type Choices } from "./pick.tsx";
 import css from "./question.module.css";
@@ -16,6 +16,8 @@ const idOf = (part: string, value: string) => JSON.stringify([part, value]);
 export type QuestionProps = {
   /** line: over what it draws, as in Explore. rows: in a rail, one under the other. */
   layout: "line" | "rows";
+  /** As `Asks`. */
+  tall?: boolean;
   /** What is drawn, and all that could be. */
   show: { id: string; label: string; groups: Choices[]; onChange: (id: string) => void; onTyped?: (text: string) => void };
   /** How it is measured, when it is chosen apart: "Count", "Slowest 5%". */
@@ -26,12 +28,14 @@ export type QuestionProps = {
   by: null | { id: string | undefined; parts: readonly { id: string; label: string }[]; onChange: (id: string | undefined) => void };
   /** null: what is drawn has no other day beside it. */
   against: { value: Against | undefined; onChange: (next: Against | undefined) => void } | null;
+  /** At its right end: how the answer is drawn. */
+  end?: ReactNode;
   /** What this place asks after it, in the same line: `<QuestionPart label="Limit" value="Over 5%">`, or a Menu whose trigger is a `<Cell>`. */
   children?: ReactNode;
 };
 
 /** One question, asked one way wherever it is asked: Show, Only, Split by, Against. What comes after is of the place: how it is drawn, a limit. */
-export function Question({ layout, show, how, only, by, against, children }: QuestionProps) {
+export function Question({ layout, tall, show, how, only, by, against, end, children }: QuestionProps) {
   const isLine = layout === "line";
   const chosen = Object.entries(only?.chosen ?? {});
   const [first] = chosen;
@@ -61,26 +65,19 @@ export function Question({ layout, show, how, only, by, against, children }: Que
       </Menu>
     )],
   ] as const;
-  if (isLine) return <Asks>{parts.map(([label, control]) => <Fragment key={label}>{control}</Fragment>)}{children}</Asks>;
+  if (isLine) return <Asks tall={tall} end={end}>{parts.map(([label, control]) => <Fragment key={label}>{control}</Fragment>)}{children}</Asks>;
   return <>{parts.map(([label, control]) => control && <Row key={label} label={label}>{control}</Row>)}{children}</>;
 }
 
 /** The line of cells by itself, for what is asked without these four: an address, or a question that has not come yet, whose cells hold a `<Hole>`. */
-export const Asks = ({ children }: { children: ReactNode }) => <div className={css.ask}>{children}</div>;
+export const Asks = ({ tall, end, children }: { /** As its question. */ end?: ReactNode; /** Each part on two lines, its name over what is chosen: where the question is the page, and has seven of them. */ tall?: boolean; children: ReactNode }) => <div className={css.ask} data-tall={tall || undefined}>{children}{end && <div className={css.end}>{end}</div>}</div>;
 
 /** One more cell of the question, whose answer is not a list: it opens on what sets it, as Rows. "Limit: Over 5%", "For: 5 min". */
-export function QuestionPart({ label, value, layout = "line", isQuiet = false, children }: { label: string; value: ReactNode; /** As its question. */ layout?: QuestionProps["layout"]; /** It is not set. */ isQuiet?: boolean; children: ReactNode }) {
-  const layer = useLayer();
-  const part = (
-    <Popover.Root>
-      <Popover.Trigger render={layout === "line" ? <Cell label={label} value={value} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>} />
-      <Popover.Portal container={layer}>
-        <Popover.Positioner className={css.place} align="start" sideOffset={6} collisionPadding={8}>
-          <Popover.Popup className={css.sets} data-keys-stay-here="" aria-label={label}>{children}</Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+export function QuestionPart({ label, value, layout = "line", isQuiet = false, isMoved, children }: { /** It is not what is kept. */ isMoved?: boolean; label: string; value: ReactNode; /** As its question. */ layout?: QuestionProps["layout"]; /** It is not set. */ isQuiet?: boolean; children: ReactNode }) {
+  const [parts, press] = useWhenAsked();
+  const opens = layout === "line" ? <Cell label={label} value={value} data-moved={isMoved || undefined} /> : <Button caret aria-label={label}><span className={css.said} data-quiet={isQuiet || undefined}>{value}</span></Button>;
+  const shown = useRender({ render: opens, props: { "aria-haspopup": "dialog", "aria-expanded": false, ...press }, enabled: !parts });
+  const part = parts ? <parts.Sets label={label} trigger={opens} pressed>{children}</parts.Sets> : shown;
   return layout === "line" ? part : <Row label={label}>{part}</Row>;
 }
 

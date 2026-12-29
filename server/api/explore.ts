@@ -16,7 +16,7 @@ import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { told } from "./alerts.ts";
 import { expanded, isMade, madeMetric, madeMetrics } from "./made-metrics.ts";
-import { type About, aboutAsked } from "../lib/asked.ts";
+import { type About, aboutAsked, without } from "../lib/asked.ts";
 import { halvesOf, narrowed, otherOf } from "../lib/two.ts";
 import { aboutFailures, isBadPart } from "../answers/failing.ts";
 import { asBefore, inKeys } from "../boards/names.ts";
@@ -74,11 +74,15 @@ const everything = ({ bounds, metrics }: { bounds: Bounds; metrics: Metrics }, h
 const MADE = "Made on screen";
 const servicesOf = ({ services }: Pick<ScopeInput, "services">) => { const names = (services ?? "").split(",").filter(Boolean); return names.length ? [{ service: names }] : []; };
 
-/** What Vigie heard something of in the last day of the period. */
+/** What Vigie heard something of in the last day of the period. When that is nothing at all, in the month before: a quiet night does not take the questions away. */
 export async function heardLately({ bounds }: Pick<Awaited<ReturnType<typeof looking>>, "bounds">, { from, to }: ScopeInput): Promise<ReadonlySet<string>> {
-  const lately = { ...bounds, time: { ...bounds.time, from: Math.max(from, to - DAY) } };
-  const counted = await Promise.all(RECORDED.map(async (one) => [one, await answer({ from: one, measure: "count" }, lately)] as const));
-  return new Set(counted.flatMap(([one, { state, ...told }]) => (state === "measured" && "data" in told && told.data.shape === "one" && told.data.value ? [one] : [])));
+  const heard = async (since: number) => {
+    const lately = { ...bounds, time: { ...bounds.time, from: since } };
+    const counted = await Promise.all(RECORDED.map(async (one) => [one, await answer({ from: one, measure: "count" }, lately)] as const));
+    return new Set(counted.flatMap(([one, { state, ...told }]) => (state === "measured" && "data" in told && told.data.shape === "one" && told.data.value ? [one] : [])));
+  };
+  const lately = await heard(Math.max(from, to - DAY));
+  return lately.size ? lately : heard(to - 30 * DAY);
 }
 
 /** What it can be narrowed to: the values seen most, of each thing it can be split by. */
@@ -109,7 +113,9 @@ function measureNamed(here: Awaited<ReturnType<typeof looking>>, id: string): Me
 
 // ── One question ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const STEPS = [10_000, 30_000, MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, 60 * MINUTE, 180 * MINUTE, 360 * MINUTE, DAY];
+const STEPS = [10_000, 30_000, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 30 * MINUTE, 60 * MINUTE, 180 * MINUTE, 240 * MINUTE, 360 * MINUTE, DAY];
+/** Of lines that cross: more of them, and none can be followed. */
+const FOLLOWED = 48;
 export const stepOf = ({ from, to }: Pick<ScopeInput, "from" | "to">, most = 150) => STEPS.find((step) => (to - from) / step <= most) ?? 7 * DAY;
 export const duration = (ms: number) => (ms % DAY === 0 ? `${ms / DAY}d` : `${ms / 1000}s`) as `${number}s`;
 
@@ -181,7 +187,7 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
   /** A metric that nothing sent in this period: it was here before, and may be again. */
   const isSilent = halvesOf(ask).some(({ from }) => !isKnown(here.bounds.vocabulary, from));
   const adds = addsUp(ask);
-  const step = stepOf(input);
+  const step = stepOf(input, split ? FOLLOWED : undefined);
   const over = duration(step);
   const top = Math.min(MOST, input.top ?? ("ask" in input ? input.ask.top : undefined) ?? LINES);
   const { time } = here.bounds;
@@ -205,7 +211,9 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
     return { ...about, step, start: Math.floor(input.from / step) * step, per: null, lines: [], more: false, past: null, nothing: isSilent ? "silent" : told.state === "no data" ? told.because : told.state === "failed" ? null : "silent", problem: told.state === "failed" && !isSilent ? told.problem : null, sql: told.state === "failed" ? null : written(undefined), cost };
   }
 
-  const { series, more } = told.data;
+  const { more } = told.data;
+  // The end of the period cuts the last step as now does.
+  const series = told.data.series.map((one) => ({ ...one, points: one.points.map((point) => (point.at + step > input.to ? { ...point, open: true as const } : point)) }));
   const start = series[0]!.points[0]!.at;
   const highest = Math.max(0, ...series.flatMap(({ points }) => points.map(({ value }) => Math.abs(value ?? 0))));
   // Counting what does not exist gives zeros. Of failures, they are an answer.
@@ -220,7 +228,7 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
     const open = points.findIndex((point) => point.open);
     const was = before?.get(name) ?? (earlier && adds && before ? values.map(() => 0) : undefined);
     const shape = shapeOf(values, { start, step, closed: open < 0 ? values.length : open, before: earlier ? (was ?? values.map(() => null)) : undefined, ...(ask.measure === "count" && !otherOf(ask) && per && { enough: (average, ms) => (average / PER[per]) * ms >= FEW }) });
-    return { id: name || "all", label: split ? name || "Not said" : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
+    return { id: name || "all", label: split ? name || without(split.label) : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
   });
   const lines = split?.id === "release" ? newestFirst(input.env, found, { start, step }) : found;
   const reference = split ? (whole?.state === "measured" && whole.data.shape === "time" ? read(whole.data.series[0]?.points ?? []) : null) : (before?.get("") ?? null);

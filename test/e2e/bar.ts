@@ -19,6 +19,8 @@ export const offOf = (page: Page): Promise<string[]> =>
     const token = (name: string) => { probe.style.color = `var(${name}, #000)`; return colour(getComputedStyle(probe).color); };
     // A name of code carries the inks of reading, exactly those. Nothing else may.
     const inks = [...tokens, "k-read-added", "k-read-removed"].map((one) => token(`--${one}`));
+    // One state, said in a word: it is well, or it needs an eye. The other words are blue, or red.
+    const states = ["--k-ok-ink", "--k-warn-ink"].map(token);
     const ground = token("--k-ground");
     probe.remove();
     const under = (element: Element | null) => {
@@ -47,7 +49,8 @@ export const offOf = (page: Page): Promise<string[]> =>
       texts.push({ element, said, left: box.left, right: box.right, top: box.top });
       const isCode = !!element.closest("pre, code, [data-code]");
       const isKey = !!element.closest("kbd") || (box.width < 24 && box.height < 24 && said.length < 3);
-      if (!["13px", "14px", "18px", "22px"].includes(style.fontSize) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
+      // 40 is the figure a page is about, `<Measure main>`: one on a page, and nothing else.
+      if (!["12px", "13px", "14px", "16px", "18px", "22px", "26px"].includes(style.fontSize) && !(style.fontSize === "40px" && element.closest("[data-piece=measure][data-main]")) && !isKey && !(innerWidth <= 600 && element.matches("input, textarea"))) out.push(`SIZE ${style.fontSize} "${said}"`);
       if (isCode && style.textOverflow !== "ellipsis" && !element.closest("[role=row], tr")) for (let up: HTMLElement | null = element; up && up !== main; up = up.parentElement) if (up.scrollWidth > up.clientWidth + 2 && getComputedStyle(up).overflowX !== "visible") { if (!spilt.has(up)) out.push(`CODE runs off its block "${said}"`); spilt.add(up); break; }
       const ink = colour(style.color);
       const below = under(element);
@@ -56,7 +59,7 @@ export const offOf = (page: Page): Promise<string[]> =>
       const contrast = (high + 0.05) / (low + 0.05);
       const isOff = !!element.closest("[aria-disabled=true], :disabled, [data-off]");
       if (contrast < 4.5 && !isPainted(element) && !isOff) out.push(`FAINT ${contrast.toFixed(1)}:1 "${said}"`);
-      if (!isCode && !isInk(element, ink)) {
+      if (!isCode && !isInk(element, ink) && !states.some((state) => state.every((value, i) => Math.abs(value - ink[i]!) < 3))) {
         const [r, g, b] = mixed as [number, number, number];
         const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
         if (most - least > 40) {
@@ -73,8 +76,9 @@ export const offOf = (page: Page): Promise<string[]> =>
       if (element.textContent!.trim().split(/\s+/).length > 4 || element.closest("p, pre, code, textarea, dt, dd, [role=dialog] form")) continue;
       const range = document.createRange();
       range.selectNodeContents(element);
+      // A small unit beside a big figure begins lower, on the same line.
       const boxes = [...range.getClientRects()].filter(({ width }) => width > 1);
-      if (new Set(boxes.map(({ top }) => Math.round(top))).size < 2 || boxes.at(-1)!.top - boxes[0]!.top < 10) continue;
+      if (new Set(boxes.map(({ top }) => Math.round(top))).size < 2 || boxes.at(-1)!.top < boxes[0]!.bottom - 4) continue;
       const mine = element.getBoundingClientRect();
       const row = element.closest("[role=row], tr, li, header, a, button, label") ?? element.parentElement!.parentElement;
       if (texts.some((other) => other.element !== element && row?.contains(other.element) && !element.contains(other.element) && !other.element.contains(element) && other.left >= mine.right - 1 && other.left - mine.right < 60 && other.top + 8 > mine.top && other.top < mine.bottom)) out.push(`BREAKS IN TWO "${said}"`);
@@ -91,7 +95,7 @@ export const offOf = (page: Page): Promise<string[]> =>
       if (odd >= 0) out.push(`ROW ${heights[odd]} px among ${usual} "${lines[odd]!.innerText.replace(/\s+/g, " ").slice(0, 40)}"`);
     }
     // One white button in what is seen at once.
-    const whites = [...main.querySelectorAll<HTMLElement>("button[data-kind=primary], a[data-kind=primary]")].filter((element) => { const { width, top } = element.getBoundingClientRect(); return width > 20 && top < innerHeight && top >= 0 && element.checkVisibility(); });
+    const whites = [...main.querySelectorAll<HTMLElement>("button[data-kind=primary], a[data-kind=primary]")].filter((element) => { const { width, top } = element.getBoundingClientRect(); return width > 20 && top < innerHeight && top >= 0 && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }); });
     if (whites.length > 1) out.push(`TWO MAIN BUTTONS ${whites.map((element) => `"${element.innerText.trim()}"`).join(", ")}`);
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`SIDEWAYS ${document.documentElement.scrollWidth - innerWidth} px`);
     return [...new Set(out)];

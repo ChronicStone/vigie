@@ -2,18 +2,26 @@
 .ident .whole { --end: calc((var(--letters) + 0.5) * 1ch); }
 .ident { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
 .lead { display: inline-block; width: var(--lead); color: var(--k-muted); }
-/* On a phone the path of a row takes the place of its method, or it would be cut. */
-@media (max-width: 600px) { [role="gridcell"] .ident { --lead: 0px !important; } [role="gridcell"] .lead { display: none; } }
+/* On a phone the path of a row takes the place of its method, or it would be cut. A row of two lines has room for both. */
+@media (max-width: 600px) { [role="grid"]:not([data-pair]) [role="gridcell"]:not([data-under]) .ident { --lead: 0px !important; } [role="grid"]:not([data-pair]) [role="gridcell"]:not([data-under]) .lead { display: none; } }
 /* Said twice for its weight, as the inks are. */
-:is(.read, .whole, .start, .end):is(span) { color: inherit; font: inherit; }
+:is(.read, .whole, .start, .mark, .end):is(span) { color: inherit; font: inherit; }
 /* What is read as code is in the face of code, in a list as in a title: that is half of the cue. Its letters are wider than those of a sentence: in a body of 14 it is small, in a title it has the size of the title. There is no fifth size. */
 :is(.read, .whole)[data-name][data-name], .read[data-read][data-read], [data-says] [data-ink][data-ink] { --end: calc((var(--letters, 10) + 0.5) * 1ch); font-size: calc(1em - clamp(0px, (var(--k-text-name) - 1em) * 99, 1em - var(--k-text-small))); font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
 
+/* Its colour is that of the words around it. */
+.field { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
+
 /* On one line the start gives way, never the end. The pixel is for Safari and Firefox, whose rounding would cut a name that fits. */
-:is([role="gridcell"], h2, [data-line]) :is(.whole, .start, .end) { display: inline-block; vertical-align: top; white-space: pre; }
+:is([role="gridcell"], h2, [data-line]) :is(.whole, .start, .mark, .end) { display: inline-block; vertical-align: top; white-space: pre; }
 :is([role="gridcell"], h2, [data-line]) .whole { max-width: calc(100% - var(--lead, 0px)); overflow: hidden; }
-:is([role="gridcell"], h2, [data-line]) .start { max-width: calc(100% - var(--end, var(--tail)) + 1px); overflow: hidden; text-overflow: ellipsis; }
-:is([role="gridcell"], h2, [data-line]) .end { width: var(--end, var(--tail)); }
+:is([role="gridcell"], h2, [data-line]) .whole { --room: 100% - var(--tail) + 1px; --letter: 0.6em; /* No dot is narrower. */ --mark: calc(var(--between) * 0.2em); }
+/* In mono it is cut after a whole letter, or what is left of one would read as a space before the end. */
+:is([role="gridcell"], h2, [data-line]) .whole[data-name] { --letter: (1ch + var(--k-track-code)); --mark: calc(var(--between) * var(--letter)); --tail: var(--end) !important; --room: round(down, 100% - var(--end) + 1px, var(--letter)) + 0.5px; }
+/* Less than the least of it is none of it, and none of what stands between: the last part alone is no other name. */
+:is([role="gridcell"], h2, [data-line]) .start { max-width: min(var(--room), max(0px, (var(--room) - (var(--least) - 0.5) * var(--letter)) * 999)); overflow: hidden; text-overflow: ellipsis; }
+:is([role="gridcell"], h2, [data-line]) .mark { max-width: max(0px, (var(--room) - (var(--least) - 0.5) * var(--letter)) * 999); overflow: hidden; }
+:is([role="gridcell"], h2, [data-line]) .end { width: calc(var(--tail) - var(--mark)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 /* A line of a language is cut where the row ends. */
 :is([role="gridcell"], h2, [data-line]) .line { display: inline-block; max-width: calc(100% - var(--lead, 0px)); overflow: hidden; vertical-align: top; text-overflow: ellipsis; white-space: pre; }
 

@@ -58,6 +58,8 @@ const SHOWN = 30;
 const STRIP: Record<Outcome, "ok" | "bad" | "skip"> = { ok: "ok", failed: "bad", missed: "bad", stuck: "bad", running: "skip" };
 const every = (seconds: number) => (seconds % 86_400 === 0 ? `${seconds / 86_400}d` : seconds % HOUR === 0 ? `${seconds / HOUR}h` : `${Math.round(seconds / 60)}m`);
 
+/** One run, as a drawing of the last ones takes it. */
+export const drawnRun = ({ at, took, outcome }: { at: number; took: number | null; outcome: string }) => ({ id: "", at, took: took ?? (outcome === "missed" ? null : 0), bad: outcome === "failed" || outcome === "stuck", missed: outcome === "missed" });
 /** Every heartbeat of an environment with its last runs, those in trouble first. */
 export function heartbeats({ env }: { env: string }) {
   const beats = readable().query<Heartbeat, [string]>("SELECT * FROM heartbeats WHERE environment = ? ORDER BY state IN ('late', 'failed') DESC, name").all(env);
@@ -76,6 +78,9 @@ export function heartbeats({ env }: { env: string }) {
   });
 }
 export type HeartbeatRow = ReturnType<typeof heartbeats>[number];
+
+/** The last runs of the one an alert watches. */
+export const runsWatched = (alert: string) => readable().query<Run, [string]>("SELECT heartbeat_runs.* FROM heartbeat_runs JOIN heartbeats ON heartbeats.id = heartbeat_id WHERE alert_id = ? AND outcome != 'running' ORDER BY heartbeat_runs.id DESC LIMIT 14").all(alert).toReversed().map(({ at, ended, outcome }) => drawnRun({ at, took: ended === null ? null : ended - at, outcome }));
 
 /** The same, as the rows of Schedules, where they are shown beside the jobs that report themselves. */
 export const heartbeatSchedules = (env: string) =>

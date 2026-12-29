@@ -2,64 +2,46 @@
  "row": {
   "access/connect.module.css": 1,
   "alerts/alerts.module.css": 1,
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 2,
-  "settings/settings.module.css": 1,
   "status/status.module.css": 3,
   "triggers/triggers.module.css": 1
  },
  "hover": {
   "access/connect.module.css": 1,
-  "ask/panel.module.css": 1,
-  "boards/list.module.css": 1,
   "shell/side.module.css": 1,
-  "status/status.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "status/status.module.css": 1
  },
  "chosen": {
   "boards/builder.module.css": 1,
   "shell/finder.module.css": 1
  },
  "focus": {
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
-  "boards/list.module.css": 1,
-  "customers/customers.module.css": 1,
-  "settings/form.module.css": 3,
-  "settings/nav.module.css": 1,
+  "settings/form.module.css": 2,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 1,
-  "triggers/triggers.module.css": 4
+  "triggers/triggers.module.css": 1
  },
  "heads": {
   "access/connect.module.css": 1,
   "status/status.module.css": 2
  },
- "bar": {
-  "shell/side.module.css": 1
- },
+ "bar": {},
  "square": {
-  "settings/storage.module.css": 1,
-  "shell/side.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "shell/side.module.css": 1
  },
  "button": {
   "access/ask-form.module.css": 1,
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 5,
   "settings/form.module.css": 1,
-  "shell/bar.module.css": 1,
   "shell/base.css": 1,
   "shell/finder.module.css": 1,
-  "shell/side.module.css": 1,
-  "triggers/triggers.module.css": 1
+  "shell/side.module.css": 1
  },
  "scroll": {
-  "ask/panel.module.css": 1,
   "boards/builder.module.css": 4,
-  "settings/nav.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/shell.module.css": 1,
@@ -67,52 +49,34 @@
  },
  "mono": {
   "access/second-factor.module.css": 2,
-  "ask/panel.module.css": 2,
   "settings/comment.module.css": 1,
   "settings/form.module.css": 3,
-  "settings/privacy.module.css": 2,
   "settings/settings.module.css": 1,
-  "triggers/triggers.module.css": 2
+  "triggers/triggers.module.css": 1
  },
  "underline": {
   "ask/panel.module.css": 1,
-  "customers/customers.module.css": 1,
   "definitions/definitions.module.css": 1,
   "settings/comment.module.css": 1,
   "settings/form.module.css": 2,
   "settings/settings.module.css": 2,
-  "triggers/triggers.module.css": 2
+  "triggers/triggers.module.css": 1
  },
  "title": {
   "access/ashore.module.css": 1,
   "access/door.module.css": 1,
-  "ask/panel.module.css": 2,
+  "ask/panel.module.css": 1,
   "boards/builder.module.css": 3,
-  "boards/list.module.css": 1,
-  "settings/storage.module.css": 1,
   "shell/bar.module.css": 1,
   "shell/finder.module.css": 1,
   "shell/side.module.css": 1,
   "status/status.module.css": 2
  },
- "width": {
-  "access/ashore.module.css": 1,
-  "shell/bar.module.css": 1
- },
- "moves": {
-  "ask/panel.module.css": 1,
-  "boards/list.module.css": 1
- },
+ "width": {},
+ "moves": {},
  "format": {
-  "boards/small.tsx": 1,
-  "routes/_app.settings.audit.tsx": 1,
-  "routes/_app.settings.people.index.tsx": 1,
-  "settings/hidden.tsx": 4,
-  "settings/left-out.tsx": 1,
   "settings/project-people.tsx": 1,
-  "settings/words.ts": 3,
-  "triggers/editor.tsx": 5,
-  "triggers/past.tsx": 3
+  "settings/words.ts": 3
  },
  "plural": {
   "boards/body.tsx": 2,
@@ -121,31 +85,25 @@
   "customers/blocks.tsx": 1,
   "definitions/blocks.tsx": 3,
   "definitions/things.tsx": 2,
-  "routes/_app.jobs.runs.$id.tsx": 1,
   "routes/_app.settings.agents.tsx": 1,
   "routes/connect.tsx": 1,
   "settings/people-dialogs.tsx": 1,
-  "settings/words.ts": 1,
-  "triggers/editor.tsx": 2,
-  "triggers/past.tsx": 1
+  "settings/words.ts": 1
  },
  "address": {
   "definitions/blocks.tsx": 1,
   "definitions/frame.tsx": 1,
   "definitions/menu.ts": 1,
   "definitions/view.tsx": 1,
-  "jobs/links.ts": 8,
-  "routes/_app.alerts.triggers.index.tsx": 3,
-  "routes/_app.approvals.$id.tsx": 1,
+  "jobs/links.ts": 5,
+  "routes/_app.alerts.triggers.index.tsx": 1,
   "routes/_app.dashboards.pages.$id.tsx": 1,
   "routes/_app.entities.$entity.$id.tsx": 1,
   "routes/_app.settings.channels.tsx": 1,
-  "routes/login.tsx": 1,
-  "triggers/editor.tsx": 1
+  "routes/login.tsx": 1
  },
  "patch": {
   "fns/boards.ts": 1,
-  "routes/_app.alerts.incidents.index.tsx": 1,
   "routes/_app.alerts.triggers.$id.tsx": 2,
   "routes/_app.alerts.triggers.connect.tsx": 1,
   "routes/_app.alerts.triggers.index.tsx": 1,
@@ -159,56 +117,29 @@
   "settings/github-dialogs.tsx": 1,
   "settings/started.tsx": 1
  },
- "shape": {
-  "boards/hands.tsx": 1
- },
+ "shape": {},
  "style": {
-  "customers/day.tsx": 1,
   "definitions/frame.tsx": 1,
-  "routes/_app.alerts.triggers.connect.tsx": 1,
-  "routes/_app.alerts.triggers.index.tsx": 1,
-  "routes/_app.settings.storage.tsx": 1,
-  "shell/mark.tsx": 1,
-  "triggers/past.tsx": 2
+  "shell/mark.tsx": 1
  },
  "raw": {
-  "access/ashore.tsx": 1,
   "access/code-form.tsx": 1,
-  "ask/panel.tsx": 1,
   "boards/chosen.tsx": 1,
   "boards/did.tsx": 1,
   "boards/elsewhere.tsx": 1,
-  "customers/day.tsx": 2,
-  "routes/_app.alerts.triggers.connect.tsx": 1,
-  "routes/_app.settings.agents.tsx": 1,
-  "routes/_app.settings.audit.tsx": 1,
-  "routes/_app.settings.keys.tsx": 1,
-  "routes/_app.settings.people.index.tsx": 2,
-  "routes/_app.settings.projects.$slug.tsx": 1,
   "settings/audit-dialog.tsx": 1,
   "settings/marks.tsx": 1,
-  "settings/project-people.tsx": 2,
+  "settings/project-people.tsx": 1,
   "shell/finder.tsx": 2,
   "shell/mark.tsx": 1,
-  "shell/side.tsx": 3,
-  "status/page.tsx": 1,
-  "triggers/cells.tsx": 1,
-  "triggers/days.tsx": 1,
-  "triggers/past.tsx": 2
+  "shell/side.tsx": 3
  },
  "pointer": {
   "ask/panel.tsx": 1,
   "boards/board.tsx": 1,
   "boards/chosen.tsx": 2,
-  "jobs/many.tsx": 1,
-  "routes/_app.alerts.triggers.connect.tsx": 2,
-  "routes/_app.issues.index.tsx": 1,
-  "shell/act.tsx": 1,
   "shell/find.tsx": 1,
-  "shell/finder.tsx": 2,
-  "shell/kept.tsx": 1,
-  "status/parts.tsx": 1,
-  "triggers/past.tsx": 5
+  "shell/finder.tsx": 2
  },
  "copy": {},
  "sentence": {
@@ -216,10 +147,10 @@
   "flows/road.tsx": 1,
   "jobs/causes.tsx": 1,
   "jobs/heartbeat.tsx": 1,
-  "jobs/queue.tsx": 1,
   "routes/_app.flows.index.tsx": 1,
   "routes/_app.settings.agents.tsx": 1,
-  "routes/_app.settings.github.tsx": 2,
+  "routes/_app.settings.github.tsx": 1,
+  "routes/_app.settings.people.index.tsx": 1,
   "routes/connect.tsx": 1,
   "traces/apart-rail.tsx": 1
  },
@@ -230,15 +161,12 @@
   "alerts/incident.tsx": 2,
   "boards/board.tsx": 1,
   "connect/key.tsx": 1,
-  "definitions/blocks.tsx": 1,
   "definitions/dashboard.tsx": 1,
   "definitions/thing.tsx": 1,
   "flows/road.tsx": 2,
-  "home/lists.tsx": 1,
   "issues/act.tsx": 1,
   "jobs/heartbeat.tsx": 4,
-  "kit/slot.tsx": 3,
-  "logs/line-rail.tsx": 1,
+  "kit/slot.tsx": 2,
   "settings/again.tsx": 4,
   "settings/agent-dialog.tsx": 1,
   "settings/company-dialog.tsx": 1,
@@ -247,10 +175,9 @@
   "settings/role-dialogs.tsx": 1,
   "settings/roles.ts": 1,
   "sharing/frozen.tsx": 3,
-  "shell/finder.tsx": 2,
+  "shell/finder.tsx": 1,
   "shell/night.tsx": 1,
   "shell/side.tsx": 1,
-  "triggers/editor.tsx": 2,
-  "triggers/past.tsx": 1
+  "triggers/editor.tsx": 2
  }
 }

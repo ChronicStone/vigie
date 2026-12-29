@@ -1,36 +1,39 @@
+import { useMemo } from "react";
 import type { VisitFile, VisitStep } from "@server/api/visits.ts";
-import { Go } from "@web/lib/go.tsx";
+import { processFileFn } from "@web/fns/processes.ts";
 import * as say from "@web/lib/say.ts";
-import { toOf } from "@web/lib/subject.ts";
-import { type Asked, Block, ButtonLink, columnsOf, type Columns, Empty, Hole, Ident, Measure, Pairs, State, Table, Tag } from "../kit/index.ts";
-import css from "./flows.module.css";
-import { came, kindOfKey } from "./seen.ts";
+import { type Asked, Block, columnsOf, type Columns, Compared, Empty, type GroupHead, Ident, State, Table, usePlan } from "../kit/index.ts";
+import { useBefore } from "../shell/before.ts";
+import { Nothing } from "../shell/nothing.tsx";
 
-type Way = VisitStep["left"][number] & { id: string; step: string; share: number };
+type Way = VisitStep["left"][number] & { id: string; step: string; /** Of those that came to the step. */ share: number; /** Of the most that went one way. */ part: number };
 const row = columnsOf<Way>();
-const COLUMNS = (whole: boolean): Columns<Way> => [
+/** `why`: at least one of them says why it went. */
+const columnsFor = (why: boolean): Columns<Way> => [
   row.accessor("label", { header: "Went to", cell: ({ row: { original } }) => <span title={original.key}>{original.label.includes("/") ? <Ident>{original.label}</Ident> : original.label}</span>, meta: { width: "minmax(160px, 1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
-  row.accessor("why", { header: "Because", cell: ({ row: { original } }) => original.why && <State tone={original.failed ? "bad" : "quiet"}>{original.why}</State>, meta: { width: "minmax(120px, 1fr)", phone: "under" } }),
-  ...(whole ? [row.accessor("step", { header: "After", cell: (cell) => <span className={css.quiet}>{cell.getValue()}</span>, meta: { width: "minmax(110px, 0.6fr)", phone: false } })] : []),
-  row.accessor("share", { header: "Of those", cell: (cell) => <span className={css.quiet}>{say.share(cell.getValue(), "short")}</span>, meta: { width: "88px", align: "end", phone: false } }),
-  row.accessor("count", { header: "Left", cell: (cell) => say.count(cell.getValue()), meta: { width: "80px", align: "end", phone: "72px" } }),
+  ...(why ? [row.accessor("why", { header: "Because", cell: ({ row: { original } }) => original.why && <State tone={original.failed ? "bad" : "quiet"}>{original.why}</State>, meta: { width: "minmax(120px, 1fr)", phone: "under" as const } })] : []),
+  row.accessor("share", { header: "Of those", cell: (cell) => say.share(cell.getValue(), "short"), meta: { width: "88px", align: "end", phone: false } }),
+  row.accessor("count", { header: "Left", cell: ({ row: { original: { count, part } } }) => <Compared share={part}>{say.count(count)}</Compared>, meta: { width: "272px", align: "end", phone: "72px", waits: "compared" } }),
 ];
+const stepOf = ({ step }: Way) => `After ${step}`;
 
-/** Where those went who went no further, after each step or after one. */
-export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file?: VisitFile; at?: string }) {
-  const rows = file?.steps.filter(({ name }) => !at || name === at).flatMap((step) => step.left.map((way): Way => ({ ...way, id: `${step.name} ${way.key} ${way.why}`, step: step.label, share: way.count / (step.reached || 1) })));
-  return <Table label="Where they left" of={asked} columns={COLUMNS(!at)} rows={rows} rowId={({ id }) => id} defaultSort={{ column: "count", desc: true }} isBad={(one) => one.failed} empty={<Empty kind="steps">{file && !file.began ? "Nobody came in this period" : "Nobody left"}</Empty>} />;
+function waysOf({ steps: all }: VisitFile, at?: string) {
+  const steps = all.filter(({ name }) => !at || name === at);
+  const most = Math.max(1, ...steps.flatMap(({ left }) => left.map(({ count }) => count)));
+  return steps.flatMap((step) => step.left.map((way): Way => ({ ...way, id: `${step.name} ${way.key} ${way.why}`, step: step.label, share: way.count / (step.reached || 1), part: way.count / most })));
 }
 
-/** The step they are lost at, or the one that was pressed: what part of them comes to it, and what part usually does. */
-export function StepOfVisits({ file, step }: { file?: VisitFile; step?: VisitStep }) {
-  const before = file && step ? file.steps[file.steps.indexOf(step) - 1] : undefined;
-  const left = step?.left.reduce((sum, { count }) => sum + count, 0) ?? 0;
-  const issue = step?.drop ? file?.issue : null;
-  return (
-    <Block kind={step ? kindOfKey(step.key) : "steps"} tone={step?.drop ? "bad" : undefined} title={step?.label ?? <Hole w={72} />} tag={step?.drop && <Tag>Drop</Tag>} footer={issue && <ButtonLink kind="primary" render={<Go {...toOf({ is: "issue", id: issue })} />}>Open issue</ButtonLink>}>
-      <Measure value={step && (step.share === null ? say.count(step.reached) : say.share(step.share))} label={step && (before ? `of those at ${before.label}` : "came to it")} aside={step?.usual != null ? `usually ${say.share(step.usual)}` : undefined} />
-      {step && file ? <Pairs rows={[["Came", came(step.reached, file.follow)], left > 0 && ["Left", say.count(left)], step.here > 0 && ["Still here", say.count(step.here)]]} /> : <Pairs waiting={["Came", "Left"]} />}
-    </Block>
-  );
+/** Where those went who went no further, after each step or after one, and what part of them usually goes on. */
+export function WhereTheyLeft({ asked, file, at }: { asked: Asked<unknown>; file?: VisitFile; at?: string }) {
+  const rows = file && waysOf(file, at);
+  const nobody = file?.began === 0;
+  const before = useBefore(processFileFn, { id: file?.id ?? "" }, { part: "view", isEmpty: nobody });
+  const past = before?.data.visits;
+  const why = usePlan("where they left", rows && { why: rows.some((one) => one.why) }, { why: false }).why;
+  const columns = useMemo(() => columnsFor(why), [why]);
+  const heads = Object.fromEntries((file?.steps ?? []).map((step, i, all): [string, GroupHead] => {
+    const next = all[i + 1];
+    return [`After ${step.label}`, { tone: next?.drop ? "bad" : "new", count: step.left.reduce((sum, { count }) => sum + count, 0), note: next?.usual != null && next.share !== null ? `${say.share(next.share)} went on, usually ${say.share(next.usual)}` : step.here ? `${say.count(step.here)} still here` : undefined }];
+  }));
+  return <Block list kind="person" title="Left"><Table low label="Where they left" of={asked} columns={columns} rows={rows} group={stepOf} heads={heads} rowId={({ id }) => id} before={before && past && { rows: waysOf(past, at), says: before.says }} empty={nobody ? <Nothing one="visit" part="view" kind="steps" /> : <Empty kind="steps">Nobody left</Empty>} /></Block>;
 }

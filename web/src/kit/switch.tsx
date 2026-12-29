@@ -18,10 +18,10 @@ export function Switch({ on, hideLabel, onChange, disabled, children }: Props) {
 }
 
 /** One of several that can be on together, or something to agree to before a save. */
-export function Checkbox({ on, onChange, disabled, children }: Omit<Props, "hideLabel">) {
+export function Checkbox({ on, onChange, disabled, fixed, children }: Omit<Props, "hideLabel"> & { /** It says what is, and is not changed here. What stands beside it says why. */ fixed?: boolean }) {
   return (
-    <label className={css.line} data-off={disabled || undefined}>
-      <BaseCheckbox.Root className={css.box} checked={on} onCheckedChange={onChange} disabled={disabled}><BaseCheckbox.Indicator className={css.tick}><Icon name="check" size={12} /></BaseCheckbox.Indicator></BaseCheckbox.Root>
+    <label className={css.line} data-off={disabled || undefined} data-fixed={fixed || undefined}>
+      <BaseCheckbox.Root className={css.box} checked={on} onCheckedChange={onChange} disabled={disabled} readOnly={fixed}><BaseCheckbox.Indicator className={css.tick}><Icon name="check" size={12} /></BaseCheckbox.Indicator></BaseCheckbox.Root>
       <span>{children}</span>
     </label>
   );

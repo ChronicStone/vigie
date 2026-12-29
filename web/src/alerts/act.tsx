@@ -2,12 +2,13 @@ import { useState } from "react";
 import type { AlertPage } from "@server/api/alerts.ts";
 import { judgeAlertFn, quietAlertFn, updateAlertFn, workIncidentFn } from "@web/fns/alerts.ts";
 import { deleteAlertFn, pauseAlertFn, testAlertFn } from "@web/fns/reliability.ts";
-import { errorText, useAct } from "@web/lib/api.ts";
+import { useAct } from "@web/lib/api.ts";
 import { clock } from "@web/lib/say.ts";
-import { Button, copyText, Confirm, Dialog, Field, IconButton, Menu, MenuItem, MenuLine, toast } from "../kit/index.ts";
+import { Button, copyText, Confirm, Dialog, Field, IconButton, Menu, MenuItem, MenuLine, refuse, toast } from "../kit/index.ts";
 import { useShellData } from "../shell/data.ts";
 import { useGo } from "../shell/go.tsx";
 import { BarMenu } from "../shell/bar.tsx";
+import { refused } from "../shell/refused.ts";
 import { toOf } from "@web/lib/subject.ts";
 import type { Watched } from "./watched.ts";
 
@@ -20,7 +21,7 @@ export function useAlertActs({ id, open }: { id: string; open: { id: number } | 
   const test = useAct(testAlertFn);
   const update = useAct(updateAlertFn);
   const me = useShellData().data?.me.name;
-  const told = { onError: (error: Error) => toast(errorText(error)) };
+  const told = { onError: refused };
   return {
     pausing: pause.isPending, quieting: quiet.isPending, taking: work.isPending, saving: update.isPending,
     pause: (paused: boolean) => pause.mutate({ id, paused }, told),
@@ -29,7 +30,8 @@ export function useAlertActs({ id, open }: { id: string; open: { id: number } | 
     judge: (verdict: "right" | "expected") => judge.mutate({ id, verdict }, told),
     test: () => test.mutate({ id }, { onError: told.onError, onSuccess: ({ sent, results }) => {
       const failed = results.find(({ error }) => error);
-      toast(failed ? `${failed.name}: ${failed.error}` : sent ? "Test sent" : "Nobody to tell");
+      if (failed) refuse({ says: `${failed.name}: ${failed.error}` });
+      else toast(sent ? "Test sent" : "Nobody to tell");
     } }),
     update,
   };
@@ -44,6 +46,7 @@ export function MoreActs({ alert, acts, code, opens, isQuietBeside = false }: { 
   const last = alert.caught.at(-1);
   const items = (
     <>
+      {alert.team && <><MenuItem disabled onSelect={() => {}}>{`Team ${alert.team}`}</MenuItem><MenuLine /></>}
       {opens && <><MenuItem onSelect={() => { const { to, search } = toOf(opens.of); go(to, search); }}>{opens.says}</MenuItem><MenuLine /></>}
       <MenuItem onSelect={acts.test}>Send a test</MenuItem>
       {code && <MenuItem onSelect={() => copyText(code())}>Copy as code</MenuItem>}
@@ -57,8 +60,8 @@ export function MoreActs({ alert, acts, code, opens, isQuietBeside = false }: { 
   return (
     <>
       {code ? <BarMenu>{items}</BarMenu> : <Menu align="end" trigger={<IconButton icon="more" label="More" kind="quiet" />}>{items}</Menu>}
-      {asks === "rename" && <Rename name={alert.name} working={acts.saving} onClose={() => setAsks(null)} onSave={(name) => acts.update.mutate({ id: alert.id, name }, { onSuccess: () => setAsks(null), onError: (error) => toast(errorText(error)) })} />}
-      <Confirm open={asks === "delete"} onOpenChange={(open) => !open && setAsks(null)} title={`Delete "${alert.name}"?`} action="Delete" keep="Keep it" onConfirm={() => remove.mutate({ id: alert.id }, { onSuccess: () => go("/alerts"), onError: (error) => toast(errorText(error)) })}>
+      {asks === "rename" && <Rename name={alert.name} working={acts.saving} onClose={() => setAsks(null)} onSave={(name) => acts.update.mutate({ id: alert.id, name }, { onSuccess: () => setAsks(null), onError: refused })} />}
+      <Confirm open={asks === "delete"} onOpenChange={(open) => !open && setAsks(null)} title={`Delete "${alert.name}"?`} action="Delete" keep="Keep it" onConfirm={() => remove.mutate({ id: alert.id }, { onSuccess: () => go("/alerts"), onError: refused })}>
         {alert.caught.length ? "What it caught goes with it." : "It never fired."}
       </Confirm>
     </>
@@ -68,7 +71,7 @@ export function MoreActs({ alert, acts, code, opens, isQuietBeside = false }: { 
 export function Rename({ name, working, onClose, onSave }: { name: string; working?: boolean; onClose: () => void; onSave: (name: string) => void }) {
   const [text, setText] = useState(name);
   const [error, setError] = useState<string>();
-  const save = () => (text.trim() ? onSave(text.trim()) : setError("Give it a name"));
+  const save = () => (working ? undefined : text.trim() ? onSave(text.trim()) : setError("Give it a name"));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} kind="bell" title="Rename" actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button kind="primary" working={working} onClick={save}>Save</Button></>}>
       <Field label="Name" value={text} error={error} maxLength={120} onValueChange={(next: string) => { setText(next); setError(undefined); }} onEnter={save} />

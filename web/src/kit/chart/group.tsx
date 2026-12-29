@@ -1,14 +1,17 @@
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Button } from "../button.tsx";
 import { Clock } from "./clock.ts";
 import type { Span } from "./scale.ts";
 import type { Tone } from "./chart.tsx";
 
-/** Something that happened at one moment, on every chart: a release, a worker that stops answering. */
-export interface ChartEvent { at: number; label: string; tone?: Tone }
+/** Something that happened at one moment, on every chart: a release, a worker that stops answering. `says`: what to read of it, after its name. */
+export interface ChartEvent { at: number; label: string; says?: string; tone?: Tone }
+export const sayEvent = ({ label, says }: ChartEvent) => (says ? `${label} ${says}` : label);
 
 interface Group {
   clock: Clock;
+  /** What was asked, whatever part of it is being read. */
+  period: Span;
+  guessed: boolean;
   events: readonly ChartEvent[];
   now?: number;
   zoomed: boolean;
@@ -22,9 +25,11 @@ export function useChartGroup() {
   return group;
 }
 
-export interface ChartGroupProps {
+interface ChartGroupProps {
   /** The period the reader picked. A zoom narrows it until it is reset or another length is picked. */
   period: Span;
+  /** While it waits: how far back it goes comes with the answer, so its days are dots and only Now is said. */
+  guessed?: boolean;
   /** Most important last, like they happened. */
   events?: readonly ChartEvent[];
   /** Set while the page is live: the right edge then says Now. */
@@ -37,7 +42,7 @@ export interface ChartGroupProps {
 const NONE: readonly ChartEvent[] = [];
 
 /** Every chart inside shares one period, one cursor and one zoom. */
-export function ChartGroup({ period, events = NONE, now, onZoom, children }: ChartGroupProps) {
+export function ChartGroup({ period, guessed = false, events = NONE, now, onZoom, children }: ChartGroupProps) {
   const [from, to] = period;
   const [zoom, setZoom] = useState<{ span: Span; length: number } | null>(null);
   const [clock] = useState(() => new Clock(period));
@@ -49,21 +54,17 @@ export function ChartGroup({ period, events = NONE, now, onZoom, children }: Cha
   const group = useMemo<Group>(
     () => ({
       clock, events, now,
+      period: [from, to],
+      guessed,
       zoomed: span !== null,
       zoom: (next) => {
         setZoom(next && { span: next, length: to - from });
         onZoom?.(next);
       },
     }),
-    [clock, events, now, span, from, to, onZoom],
+    [clock, events, now, span, from, to, guessed, onZoom],
   );
   return <Context value={group}>{children}</Context>;
-}
-
-/** The way back from a zoom. Nothing is drawn while there is none. */
-export function ResetZoom() {
-  const { zoomed, zoom } = useChartGroup();
-  return zoomed ? <Button kind="quiet" icon="zoom" onClick={() => zoom(null)}>Reset zoom</Button> : null;
 }
 
 const nobody = () => () => {};

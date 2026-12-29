@@ -4,7 +4,7 @@ import { z } from "@web/lib/search.ts";
 import { MapPage, type Where } from "../map/map.tsx";
 
 const text = z.string().optional().catch(undefined);
-const search = z.object({ in: text, pick: text, way: text, thing: text });
+const search = z.object({ pick: text, way: text, thing: text, at: text });
 
 export const Route = createFileRoute("/_app/map")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: Page });
 

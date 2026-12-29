@@ -197,7 +197,10 @@ test("a visitor of the status page reads names, and no id of an alert or an addr
   as(runsShop, () => { saveStatusConfig({ title: "Shop", description: "", components: [{ key: "alert:payments-stripe-webhook-secret", name: "Payments" }], show: { active: true, history: true, uptime: true, past: true }, days: 30 }, runsShop); setStatusPage({ public: true }, runsShop); });
   const page = statusPage(null);
   expect([page.components.map(({ key, name }) => [key, name]), page.active.map(({ id, title }) => [id, title])]).toEqual([[["part1", "Payments"]], [["now1", "Payments degraded"]]]);
-  for (const inner of ["ACME", "stripe", "4711"]) expect(JSON.stringify(page)).not.toContain(inner);
+  const read = JSON.stringify(page);
+  for (const inner of ["ACME", "stripe"]) expect(read).not.toContain(inner);
+  // The incident, whatever word it is in. A time or a share may have the same digits by chance.
+  expect(read).not.toMatch(/(?<![\d.])4711(?![\d.])/);
 });
 
 test("someone late for two-factor is treated as signed out on shared copies too", async () => {

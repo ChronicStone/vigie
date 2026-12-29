@@ -15,10 +15,17 @@
 /* Its ground goes to the edges of the block. */
 .line { display: block; margin: 0 calc(-1 * var(--k-edge)); padding: 0 var(--k-edge); }
 .code[data-numbered] .line { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding-left: 0; }
+/* Past line 999 a number still stands clear of the edge. */
+.code[data-numbered="far"] .line { grid-template-columns: 56px minmax(0, 1fr); }
+/* It is what its block is for: its lines have air. */
+[data-fills] > .code[data-numbered] { line-height: calc(var(--k-lead) + 4px); }
+[data-fills] > .code[data-numbered] .line { grid-template-columns: 56px minmax(0, 1fr); }
 .number { padding-right: 16px; color: var(--k-muted); text-align: right; user-select: none; }
 .line[data-hit] { background: var(--k-bad-ground); }
 .line[data-hit] .number { color: var(--k-bad-ink); }
 
+/* A word of a command goes to the next line whole. Longer than the line, it fills it. */
+.word { display: inline-block; max-width: 100%; text-indent: 0; vertical-align: top; word-break: break-all; }
 .sign { display: inline-block; width: 2ch; text-indent: 0; user-select: none; }
 /* Words go on under themselves at every width. */
 .code[data-wraps] > code { width: auto; }
@@ -28,7 +35,7 @@
 /* So does code where the page is narrow: a line of source is often as long as a tablet is wide. */
 @container (max-width: 900px) {
   .code > code { width: auto; }
-  .line > span:last-child { display: block; padding-left: 2ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .line > span:last-child { display: block; padding-left: calc(var(--in, 0ch) + 2ch); text-indent: calc(-2ch - var(--in, 0ch)); white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @container (max-width: 560px) {
   /* A frame says its function, its file and its line. The rest has no width, so it is still copied. */
@@ -37,10 +44,16 @@
 }
 .line[data-sign="+"] { background: var(--k-read-added); }
 .line[data-sign="-"] { background: var(--k-read-removed); }
+/* In Settings what a change put there is new, not good. */
+:global([data-set][role="dialog"]) .line[data-sign="+"] { background: var(--k-blue-tag); }
 .line[data-sign="+"] .sign { color: var(--k-lit); }
 .line[data-sign="-"] .sign { color: var(--k-bad-ink); }
 
 .inline { color: inherit; font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+/* What does not fit goes to a second line, which is not seen. */
+.beside { display: flex; flex-wrap: wrap; column-gap: 16px; height: var(--k-lead); overflow: hidden; color: var(--k-muted); font: inherit; }
+.beside > * { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.beside > code { color: var(--k-text); }
 .inline[data-wraps] { overflow-wrap: anywhere; }
 /* What was looked for keeps its ink, on a ground of its own. */
 :where([data-read], [data-says], [data-name]) mark { background: color-mix(in oklab, var(--k-blue) 34%, transparent); color: inherit; }
@@ -110,3 +123,5 @@
 [data-ink][data-ink="release-build"] { color: var(--release-build); }
 /* In a stack, the file is what one looks for. */
 .code [data-ink="code-file"] { font-weight: var(--k-weight-strong); }
+/* A shape is read by its first words. On a phone it has two lines, in a row made for two. */
+@media (max-width: 600px) { .shape { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: var(--k-lead); white-space: normal; overflow-wrap: anywhere; } }

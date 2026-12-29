@@ -1,59 +1,74 @@
 import type { ThingId } from "@server/api/process-board.ts";
-import { Go, useGo, useOpen } from "@web/lib/go.tsx";
+import { flowsLastFn } from "@web/fns/processes.ts";
+import { useFn } from "@web/lib/api.ts";
+import { Go, useOpen } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
+import { useScope } from "@web/lib/scope.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Block, ButtonLink, columnsOf, type Columns, type Figure, Figures, type FigureToCome, Hole, Ident, MiniBars, Name, Reached, State, Table, Tag } from "../kit/index.ts";
+import { Block, columnsOf, type Columns, Hole, Ident, Line, Lines, placesOf, Reached, type ReachedPlace, type ReachedStep, State, Table, Tag } from "../kit/index.ts";
 import { useNarrow } from "../kit/media.ts";
+import { Nothing, since } from "../shell/nothing.tsx";
 import css from "./flows.module.css";
 import type { Seen } from "./seen.ts";
 
-/** What the wait of a flow keeps of it: its names, and how loud it was. */
-export type Place = { title: string; isBad: boolean; figures: FigureToCome[]; steps: string[] };
-export const toCome = (figures: readonly Figure[]) => figures.map(({ id, label, trend }): FigureToCome => ({ id, label, ...(trend && { trend: true }) }));
-export const placeOf = ({ title, isBad, figures, steps }: Seen): Place => ({ title, isBad, figures: isBad ? toCome(figures) : [], steps: steps.map(({ label }) => label) });
-export const CALM: Place = { title: "", isBad: false, figures: [], steps: ["", "", ""] };
-export const LOUD: Place = { title: "", isBad: true, figures: ["Under way", "Stuck", "Late", "Finished"].map((label) => ({ id: label, label, trend: true })), steps: ["", "", "", "", ""] };
+/** What the wait of a flow keeps of it. `lost`: how many are named under its steps, as `called`. */
+export type Place = { title: string; isBad: boolean; steps: number | ReachedPlace[]; lost: number; called: string };
+export const placeOf = ({ title, tag, steps }: Seen, lost: readonly Found[] = []): Place => ({ title, isBad: tag !== null, steps: placesOf(steps), lost: lost.length, called: lost.some(({ failed }) => failed) ? "Failed" : "Late" });
+export const FIRST: Place = { title: "", isBad: true, steps: 5, lost: 0, called: "" };
 
-const names = (steps: readonly string[]) => (steps.every(Boolean) ? steps : steps.length);
-/** One flow in the list. The same drawing for all of them: tall under its figures when something is wrong, low with one line when nothing is. */
-export function FlowBlock({ flow, place, half }: { flow?: Seen; place: Place; /** Another one stands beside it. */ half: boolean }) {
-  const go = useGo();
-  const { isBad } = place;
+const Said = ({ of }: { of?: Seen["said"] }) => <span className={css.said}>{of ? of.map(({ n, of: what }) => <span key={what}><b>{n}</b> {what}</span>) : <><Hole w={88} /><Hole w={88} /></>}</span>;
+
+/** One flow, in full: at each step how many came day by day, and who stands there. */
+export function FlowBlock({ flow, place }: { flow?: Seen; place: Place }) {
   const narrow = useNarrow();
-  const link = flow && toOf({ is: "flow", id: flow.id });
   return (
-    <Block
-      span={half ? 6 : undefined}
-      kind="steps"
-      tone={flow && isBad ? "bad" : undefined}
-      title={flow?.title ?? (place.title || <Hole w={120} />)}
-      tag={isBad && (flow?.tag ? <Tag>{flow.tag.says}</Tag> : <Hole w={96} as="tag" />)}
-      link={link && <Go {...link} />}
-      meta={isBad ? undefined : (flow ? (narrow ? flow.said[0] : flow.said.join(", ")) : <Hole w={narrow ? 72 : 140} />)}
-      actions={link && isBad && <ButtonLink kind="quiet" render={<Go {...link} />}>Open</ButtonLink>}
-    >
-      {isBad && (flow ? <Figures label={flow.title} figures={flow.figures} /> : <Figures waiting label={place.title} figures={place.figures} />)}
-      <Reached label={`Steps of ${place.title}`} tall={isBad ? 84 : 32} steps={flow?.steps} waiting={names(place.steps)} onPick={link && ((step) => go(link.to, { at: step }))} />
+    <Block kind="steps" tone={flow?.tag ? "bad" : undefined} title={flow?.title ?? (place.title || <Hole w={120} />)} tag={flow ? flow.tag && <Tag>{flow.tag}</Tag> : place.isBad && <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens actions={!narrow && <Said of={flow?.said} />}>
+      <Reached label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={place.steps} />
     </Block>
   );
 }
 
-const row = columnsOf<Seen>();
-const COLUMNS: Columns<Seen> = [
-  row.accessor("title", { header: "Flow", cell: ({ row: { original } }) => <Name of={{ is: "flow", id: original.id, name: original.title }} plain />, meta: { width: "minmax(180px, 1fr)", waits: "name" } }),
-  row.accessor((one) => one.steps.length, { id: "steps", header: "Steps", enableSorting: false, cell: ({ row: { original } }) => <MiniBars values={original.steps.map(({ reached }) => reached)} />, meta: { width: "120px", phone: false, waits: "bar" } }),
-  row.accessor("began", { header: "Began", cell: (cell) => say.count(cell.getValue()), meta: { width: "96px", align: "end", phone: "80px" } }),
-  row.accessor("done", { header: "Finished", cell: (cell) => say.count(cell.getValue()), meta: { width: "96px", align: "end", phone: "80px" } }),
-];
-/** Those nothing goes through now, when there are many. */
-export function QuietFlows({ flows }: { flows?: Seen[] }) {
+/** Another one where something is wrong: its steps one under the other, then the first of those that are lost in it. */
+export function LostBlock({ flow, place, lost, now }: { flow?: Seen; place: Place; lost?: Found[]; now: number }) {
+  return (
+    <Block kind="steps" tone={flow ? "bad" : undefined} title={flow?.title ?? place.title} tag={flow ? <Tag>{flow.tag}</Tag> : <Hole w={64} as="tag" />} link={flow && <Go {...toOf({ is: "flow", id: flow.id })} />} opens>
+      <Reached as="rows" label={`Steps of ${place.title}`} ends={flow?.ends} steps={flow?.steps} waiting={place.steps} />
+      {place.lost > 0 && <Lines label={place.called} headed={{ tone: lost && "bad", count: flow?.lost }} waiting={lost ? false : place.lost}>{lost?.map((one, nth) => <Line key={one.key} nth={nth} name={<Ident>{one.name}</Ident>} note={one.customer} figure={say.since(one.at, now)} to={subjectOf(one.process, one)} />)}</Lines>}
+    </Block>
+  );
+}
+
+/** How many squares the highest day of all of them has. */
+const HIGH = 24;
+/** One where all is well is one step: how many came to its end. */
+export const healthyOf = ({ id, title, steps, done, underWay }: Seen): ReachedStep => ({ ...steps.at(-1)!, id, label: title, code: undefined, reached: done || underWay, unit: done || !underWay ? "finished" : "under way", held: undefined, half: undefined });
+/** The flows where all is well, one row each: how many came to its end, day by day. */
+export function HealthyBlock({ flows, places }: { flows?: Seen[]; places: readonly ReachedPlace[] }) {
   const open = useOpen();
-  return <Block kind="steps" title="Quiet" meta={flows && say.count(flows.length)}><Table label="Quiet flows" fit columns={COLUMNS} rows={flows} rowId={({ id }) => id} onOpen={(id) => open({ is: "flow", id })} empty="None" /></Block>;
+  return (
+    <Block kind="steps" title="Healthy" actions={<Count of={flows?.length} />}>
+      <Reached as="rows" label="Healthy" high={Math.max(5, Math.floor(HIGH / places.length))} ends={flows?.[0]?.ends} steps={flows?.map(healthyOf)} waiting={places} onPick={(id) => open({ is: "flow", id })} />
+    </Block>
+  );
+}
+
+const Count = ({ of }: { of?: number }) => <span>{of === undefined ? <Hole w={16} /> : <b className={css.lit}>{say.count(of)}</b>}</span>;
+/** Those nothing went through, and when something last did. */
+export function QuietBlock({ flows, names, over, isAll }: { flows?: Seen[]; names: readonly string[]; /** For how long: "7 days". */ over: string; /** There are no others: the page has nothing else to say. */ isAll: boolean }) {
+  const { env } = useScope();
+  const last = useFn(flowsLastFn, { env }, { enabled: flows !== undefined, refetchInterval: false });
+  const saidOf = (id: string) => { const at = last.data?.[id]; return last.isPending ? <Hole w={96} /> : at ? `last ran ${since(at)}` : at === 0 ? "not in 30 days" : undefined; };
+  const lines = <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} note={saidOf(id)} to={{ is: "flow", id }} />)}</Lines>;
+  return (
+    <Block kind="steps" title={isAll ? "Flows" : "Quiet"} meta={isAll ? undefined : `nothing in ${over}`} actions={<Count of={flows?.length} />}>
+      {isAll && flows ? <Nothing one="flow ran" part="flow" kind="steps" waiting={lines} page={lines} /> : lines}
+    </Block>
+  );
 }
 
 /** Its own page when the project describes such things, or else its road in this flow. */
 export const subjectOf = (flow: string, { key, thing }: { key: string; thing: ThingId | null }): Subject => (thing ? { is: "entity", of: thing.entity, id: thing.id } : { is: "road", flow, id: key });
-export type Found = { process: string; title: string; key: string; name: string; customer: string; thing: ThingId | null; step: string; failed: boolean; at: number };
+type Found = { process: string; title: string; key: string; name: string; customer: string; thing: ThingId | null; step: string; failed: boolean; at: number };
 const found = columnsOf<Found>();
 const FOUND: Columns<Found> = [
   found.accessor("name", { header: "Name", cell: (cell) => <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(150px, 0.8fr)" } }),

@@ -1,107 +1,129 @@
-import type { ReactNode } from "react";
+import { useMemo } from "react";
 import type { QueueFile } from "@server/api/queue-file.ts";
-import { Go } from "@web/lib/go.tsx";
+import type { RunState } from "@server/api/runs.ts";
+import { runTotalsFn } from "@web/fns/jobs.ts";
+import { useScoped } from "@web/lib/api.ts";
+import { Go, useGo } from "@web/lib/go.tsx";
 import * as say from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
-import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Team } from "../shell/team.tsx";
-import { Beats, Block, ButtonLink, Chart, ChartGroup, Code, Hole, Measure, ObjectHeader, Pairs, Stack, Tag, ThingMenu, usePlan } from "../kit/index.ts";
-import { RunButton } from "../shell/act.tsx";
+import { type Subject, toOf, whoIs } from "@web/lib/subject.ts";
+import { Amount, ButtonLink, Chart, type ChartEvent, ChartGroup, type ChartSeries, Hole, Line, type LineProps, Lines, MenuItem, Named, ObjectHeader, Tag, ThingMenu, usePlan, Within } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
+import { RunButton, useCanAct } from "../shell/act.tsx";
+import { RunsOfQueue } from "./few.tsx";
+import { ManyButtons } from "./many.tsx";
 import { endedAt, isStuck, stateOf } from "./words.ts";
 
-const opens = (of: Subject, label = "Open") => <ButtonLink kind="quiet" render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
+const opens = (of: Subject, label = "Open") => <ButtonLink render={<Go {...toOf(of)} />}>{label}</ButtonLink>;
+const sum = (values: readonly (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
 
-/** How wide a letter of a tag is, more or less: on a phone a long one has a line of its own. */
+type Plan = { state: number; /** How many letters say how it goes. */ said: number; acts: number; facts: number };
+/** The first of the list needs a person more often than not: who is in its way, and the alert that rings for it. */
+const FIRST: Plan = { state: 0, said: 18, acts: 0, facts: 2 };
+const HEIGHT = 264;
+/** Whoever is in the way, and what comes next. What else there is to open is in the menu. */
+const FACTS = 2;
+/** How wide a letter of a tag is, more or less. */
 const LETTER = 6.6;
-/** Its name is in its address, so it is there at once. Its state and what can be done come with its file. `more`: the way to what is around it, where there is no rail. */
-export function QueueHead({ kind, file, more }: { kind: string; file?: QueueFile; more?: ReactNode }) {
-  const state = file && stateOf(file.queue, file.now, true);
-  const blocked = file?.queue.blocker?.run;
-  const plan = usePlan(`queue ${kind}`, file && { state: state?.length ?? 0, acts: Boolean(blocked) }, { state: 0, acts: false });
+
+const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
+/** How long a bar is, in the words of the title. Steps of the file go into each a whole number of times. */
+const everyOf = (long: number, narrow: boolean) => (long <= 90 * MINUTE ? [narrow ? 5 * MINUTE : MINUTE, narrow ? "5 min" : "minute"] as const : long <= 7 * HOUR ? [10 * MINUTE, "10 min"] as const : long <= 8 * DAY ? (narrow && long > 2 * DAY ? [6 * HOUR, "6 h"] as const : [HOUR, "hour"] as const) : [DAY, "day"] as const);
+
+/** One queue: how it stands, who is in its way, how its runs went, and the runs themselves. Its name is known at once, the rest comes with its file. */
+export function QueueRead({ kind, isChosen, file, state, onState }: { kind?: string; /** Somebody asked for it. The first of the list waits by its own plan: which one it will be is not known yet. */ isChosen: boolean; file?: QueueFile; state?: RunState; onState: (state: RunState) => void }) {
+  const { custom, to, params } = useScope();
+  const narrow = useNarrow();
+  const totals = useScoped(runTotalsFn, { kind: kind ?? "" }, { enabled: kind !== undefined });
+  const said = file && stateOf(file.queue, file.now);
+  const all = file && factsOf(file);
+  const facts = all?.slice(0, FACTS);
+  const [go, canAct] = [useGo(), useCanAct()];
   const stuck = file !== undefined && isStuck(file.queue);
-  return (
-    <ObjectHeader
-      kind="queue"
-      tone={stuck ? "bad" : undefined}
-      name={kind}
-      tag={<>{state ? <Tag tone={stuck ? "bad" : "quiet"}>{state}</Tag> : !file && plan.state > 0 && <Hole w={Math.round(plan.state * LETTER) + 16} as="tag" />}<Team job={kind} /></>}
-      menu={<ThingMenu of={{ is: "job", name: kind }} isOpen kind="secondary" />}
-      actions={
-        <>
-          {more}
-          {blocked ? <><ButtonLink render={<Go {...toOf({ is: "run", id: blocked })} />}>Open run</ButtonLink><RunButton id={blocked} about={kind} verb="requeue" on={{ job: kind, stands: "held" }} kind="primary">Hand over</RunButton></> : !file && plan.acts && <><Hole w={84} as="control" /><Hole w={92} as="control" /></>}
-        </>
-      }
-    >
-      {file?.every}
-    </ObjectHeader>
-  );
-}
-
-/** Which blocks there are around it, and how many lanes and lines they have. */
-type Plan = { provider: boolean; workers: number; /** How many alerts it makes ring. */ alerts: number; last: boolean; time: boolean; error: number; why: string[] };
-const FIRST: Plan = { provider: false, workers: 0, alerts: 0, last: false, time: true, error: 0, why: [] };
-const textOf = ({ stack, name, message }: NonNullable<QueueFile["last"]>) => stack || `${name}: ${message}`;
-const whyOf = ({ why, fix }: NonNullable<QueueFile["last"]>) => ([["Why", why], ["What to do", fix]] as const).filter(([, said]) => said !== "");
-const planOf = ({ queue, provider, worker, last, alerts }: QueueFile): Plan => ({
-  provider: provider !== null,
-  workers: worker?.rows.length ?? 0,
-  alerts: alerts.length,
-  last: Boolean(queue.stopped?.run),
-  time: !isStuck(queue) && queue.finished > 0,
-  error: last ? textOf(last).split("\n").length : 0,
-  why: last ? whyOf(last).map(([name]) => name) : [],
-});
-const HOUR = 3_600_000;
-const ASKED = [{ id: "asked", label: "Asked", tone: 1 }, { id: "refused", label: "Refused", tone: "bad" }] as const;
-
-/** Who is in the way, or how long its runs take when nobody is, and the last thing that went wrong. Without a file, the blocks of last time wait. */
-export function QueueAround({ kind, file }: { kind: string; file?: QueueFile }) {
-  const { live, to, params } = useScope();
-  const plan = usePlan(`around ${kind}`, file && planOf(file), FIRST);
-  const end = live ? to : undefined;
-  const { queue, provider, worker, durations, last, alerts, now = to } = file ?? {};
-  const { blocker, stopped } = queue ?? {};
+  const { queue, start = 0, step = MINUTE, again = [] } = file ?? {};
+  const oldest = queue && (queue.held?.oldest ?? queue.oldest);
+  const long = params.to - params.from;
+  const lasts = say.length(Math.round(long / MINUTE) * MINUTE);
+  const goes = queue ? [...(oldest ? [`Oldest ${say.since(0, oldest)}`] : []), `${say.count(queue.finished)} finished in ${lasts}`] : [];
+  const plan = usePlan(isChosen ? `queue ${kind}` : "the first queue", file && facts && { state: said?.length ?? 0, said: goes.join("  ").length, acts: actsOn(file.queue, canAct), facts: facts.length }, FIRST);
+  const series = useMemo(() => file && seriesOf(file), [file]);
+  const [every, each] = everyOf(long, narrow);
   return (
     <>
-      {plan.provider && (
-        <Block kind="provider" tone={provider ? "bad" : undefined} title={provider?.name ?? <Hole w={96} />} tag={provider ? <Tag>{blocker!.why}</Tag> : <Hole w={88} as="tag" />} actions={provider ? opens({ is: "provider", name: provider.host }) : <Hole w={52} as="control" />}>
-          <Measure value={provider && say.count(provider.now)} label="asked a minute" aside={provider?.allowed ? `${say.count(provider.allowed)} went through` : "none went through"} />
-          <ChartGroup period={provider ? [provider.start, provider.start + provider.asked.length * provider.step] : [params.from, params.to]} now={end}>
-            {provider ? <Chart title="Asked a minute" kind="bars" start={provider.start} step={provider.step} height={140} limit={provider.allowed ? { value: provider.allowed, label: "" } : undefined} series={ASKED.map((one) => ({ ...one, values: provider[one.id] }))} /> : <Chart waiting title="Asked a minute" height={140} series={ASKED} />}
-          </ChartGroup>
-        </Block>
-      )}
-      {plan.workers > 0 && (
-        <Block kind="worker" title="Workers" meta={plan.workers} actions={worker ? opens({ is: "worker", name: blocker!.name }) : <Hole w={52} as="control" />}>
-          {worker ? <Beats from={worker.from} to={worker.to} now rows={worker.rows.map((row) => ({ name: row.name, beats: row.beats, bad: row.silent, note: row.silent ? `silent ${say.since(row.last, now)}` : `${say.rate(row.perMinute)} a minute` }))} /> : <Beats waiting={plan.workers} from={to - HOUR} to={to} now />}
-        </Block>
-      )}
-      {Array.from({ length: plan.alerts }, (_, i) => {
-        const one = alerts?.[i];
-        return <Block key={one?.incident ?? i} kind="bell" tone={one && "bad"} title={one?.name ?? <Hole w={132} />} tag={one ? <Tag>{say.since(one.since, now)}</Tag> : <Hole w={64} as="tag" />} actions={one ? opens({ is: "incident", id: String(one.incident) }) : <Hole w={52} as="control" />} />;
-      })}
-      {plan.last && (
-        <Block kind="run" tone={stopped ? "bad" : undefined} title="Last run" meta={stopped && endedAt(stopped.at)} actions={stopped?.run && opens({ is: "run", id: stopped.run })}>
-          {stopped ? <Pairs rows={[["By", <Go key="worker" {...toOf({ is: "worker", name: stopped.worker })}>{stopped.worker}</Go>], ["Now", "It answers"]]} /> : <Pairs waiting={["By", "Now"]} />}
-        </Block>
-      )}
-      {plan.time && (
-        <Block kind="run" title="Time of a run">
-          <Measure {...(queue && say.read(say.length(queue.usual)))} label="half take less" />
-          <ChartGroup period={durations ? [durations.start, durations.start + durations.half.length * durations.step] : [params.from, params.to]} now={end}>
-            {durations ? <Chart quiet title="Time of a run" start={durations.start} step={durations.step} height={140} format={say.length} series={[{ id: "half", label: "Half take less", tone: 1, fill: true, values: durations.half }]} /> : <Chart waiting title="Time of a run" height={140} />}
-          </ChartGroup>
-        </Block>
-      )}
-      {plan.error > 0 && (
-        <Block kind="issue" title="Last error" meta={last && endedAt(last.at)} actions={last?.issue && opens({ is: "issue", id: last.issue }, "Open issue")}>
-          {last ? <Stack>{textOf(last)}</Stack> : <Code lang="text" waiting={plan.error} />}
-          {plan.why.length > 0 && (last ? <Pairs rows={whyOf(last)} /> : <Pairs waiting={plan.why} />)}
-        </Block>
-      )}
+      <ObjectHeader
+        kind="queue"
+        tone={stuck ? "bad" : undefined}
+        name={kind}
+        tag={said ? <Tag tone={stuck ? "bad" : "quiet"}>{said}</Tag> : !file && plan.state > 0 && <Hole w={Math.round(plan.state * LETTER) + 16} as="tag" />}
+        menu={kind && <ThingMenu of={{ is: "job", name: kind }} isOpen kind="secondary">{all?.slice(FACTS).map(({ id, says, icon, to: of }) => of && <MenuItem key={id} icon={icon} onSelect={() => go(toOf(of).to, toOf(of).search)}>{says}</MenuItem>)}</ThingMenu>}
+        actions={file ? <Acts file={file} /> : Array.from({ length: plan.acts }, (_, nth) => <Hole key={nth} w={92} as="control" />)}
+        facts={
+          <>
+            {(facts ? facts.length > 0 : plan.facts > 0) && <Lines across label="Around this queue" waiting={facts ? false : plan.facts}>{facts?.map((fact, nth) => <Line key={fact.id} nth={nth} {...fact} />)}</Lines>}
+            <Within title={`Runs per ${each}`} meta={lasts}>
+              <ChartGroup period={[params.from, params.to]} now={custom ? undefined : to} events={file && eventsOf(file, start + again.length * step)}>
+                {series ? <Chart key="runs" title="Runs" kind="bars" parts names="all" every={every} start={start} step={step} height={HEIGHT} series={series} /> : <Chart key="to come" waiting title="Runs" kind="bars" height={HEIGHT} series={[PARTS.again, PARTS.finished]} />}
+              </ChartGroup>
+            </Within>
+          </>
+        }
+      >
+        {queue ? <>{oldest ? <span>Oldest <b><Amount>{say.since(0, oldest)}</Amount></b></span> : null}<span><b>{say.count(queue.finished)}</b> finished in {lasts}</span></> : <Hole w={Math.round(plan.said * LETTER)} />}
+      </ObjectHeader>
+      <RunsOfQueue kind={kind} isChosen={isChosen} isStuck={stuck} asked={totals} state={state} onState={onState} />
     </>
   );
 }
-/** Nothing is known around it: a queue that never ran in this period and has nobody in its way. */
-export const isAlone = (file: QueueFile) => Object.values(planOf(file)).every((one) => !one || (Array.isArray(one) && !one.length));
+
+/** How many buttons there are: a wait has as many. */
+const actsOn = ({ blocker, stopped, waiting }: QueueFile["queue"], canAct: boolean) => (blocker?.run ? 1 + Number(canAct) : Number(blocker?.kind === "provider") + Number(canAct && Boolean(blocker || stopped) && waiting > 0));
+/** What solves it is white, and stands last. */
+function Acts({ file: { queue } }: { file: QueueFile }) {
+  const canAct = useCanAct();
+  const { id, blocker, waiting } = queue;
+  if (blocker?.run) return <>{opens({ is: "run", id: blocker.run }, "Open run")}<RunButton id={blocker.run} about={id} verb="requeue" on={{ job: id, stands: "held" }} kind="primary">Hand over</RunButton></>;
+  const provider = blocker?.kind === "provider" ? whoIs(blocker) : undefined;
+  return <>{provider && opens(provider, "Open provider")}{canAct && (blocker || queue.stopped) && waiting > 0 && <ManyButtons main="first" verbs={["run-now"]} count={waiting} which={{ filter: { state: "waiting", kind: id } }} />}</>;
+}
+
+type Fact = LineProps & { to?: Subject; id: string; /** In the menu, where there is no room beside the first two. */ says: string; icon: "run" | "issue" | "alert" | "clock" };
+/** Whoever is in the way, the last error, whose page has its advice, when it is tried again, and what rings because of it: each one opens its page. Each run says when it is tried again, in the list under them. */
+export function factsOf({ queue, provider, alerts, last, again, next, every, now }: QueueFile): Fact[] {
+  const { blocker, stopped } = queue;
+  const who = blocker && whoIs(blocker);
+  const inTheWay = blocker && { id: "blocker", says: blocker.name, icon: "run" as const, name: <Named kind={blocker.kind} bad>{blocker.name}</Named>, note: provider ? `${say.count(provider.allowed)} of ${say.count(provider.now)} a minute go through` : blocker.why, figure: say.since(blocker.since, now) };
+  const refused = sum(again);
+  const error = last && { id: "last", says: "Last error", icon: "issue" as const, name: <Named kind="issue" bad>{last.message || last.name}</Named>, note: refused && !inTheWay ? `${say.count(refused)} refused` : undefined, figure: endedAt(last.at), to: last.issue ? { is: "issue" as const, id: last.issue } : { is: "run" as const, id: last.run } };
+  const [first, ...causes] = [
+    ...(inTheWay ? [who ? { ...inTheWay, to: who } : inTheWay] : []),
+    ...(error ? [error] : []),
+    ...(stopped?.run ? [{ id: "stopped", says: "Last run", icon: "run" as const, name: <Named kind="run">Last run</Named>, note: stopped.worker, figure: endedAt(stopped.at), to: { is: "run" as const, id: stopped.run } }] : []),
+  ];
+  return [
+    ...(first ? [first] : []),
+    ...causes.filter((cause) => cause === error),
+    ...(next || every ? [{ id: "next", says: "Next retry", icon: "clock" as const, name: <Named kind="clock">{next ? "Next retry" : every}</Named>, ...(next && { note: say.ahead(next, now), figure: say.at(next) }) }] : []),
+    ...alerts.map((one) => ({ id: `alert ${one.incident}`, says: one.name, icon: "alert" as const, name: <Named kind="alert" bad>{one.name}</Named>, figure: say.since(one.since, now), to: { is: "incident" as const, id: String(one.incident) } })),
+    ...causes.filter((cause) => cause !== error),
+  ];
+}
+
+const PARTS = {
+  again: { id: "again", label: "Refused", tone: 7 },
+  finished: { id: "finished", label: "Finished", tone: 1 },
+  failed: { id: "failed", label: "Failed", tone: "bad" },
+  waiting: { id: "waiting", label: "Waiting", tone: "bad", level: true },
+} as const;
+/** A bar is every try of its time: refused, finished, and what failed. What waits is a line over them, from the first that still does: runs that come and go in a second are no queue. */
+function seriesOf({ queue, again, start, step, now }: QueueFile): ChartSeries[] {
+  const { trend, waiting: waits } = queue;
+  const since = now - queue.oldest;
+  return [
+    ...(isStuck(queue) || queue.late ? [{ ...PARTS.waiting, whole: waits, values: trend.waiting.map((value, i) => (start + (i + 1) * step < since ? null : i === trend.waiting.length - 1 ? waits : value)) }] : []),
+    ...(sum(again) ? [{ ...PARTS.again, values: again }] : []),
+    { ...PARTS.finished, whole: queue.finished, values: trend.finished },
+    ...(sum(trend.gaveUp) ? [{ ...PARTS.failed, whole: queue.gaveUp, values: trend.gaveUp }] : []),
+  ];
+}
+/** Once nothing goes through, since when is what one looks for. */
+const eventsOf = ({ queue }: QueueFile, end: number): ChartEvent[] => (isStuck(queue) && queue.lastFinished && queue.lastFinished < end - 10 * MINUTE ? [{ at: queue.lastFinished, label: "Last finished", says: say.at(queue.lastFinished, "full") }] : []);

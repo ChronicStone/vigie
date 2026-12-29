@@ -12,7 +12,8 @@ type SaidBy<R extends Page> = R["types"]["searchSchema"] & RootSearch;
 export function useAddress<R extends Page>(route: R) {
   const at = route.useSearch() as SaidBy<R>;
   const navigate = useNavigate();
-  const go = useCallback((patch: Partial<SaidBy<R>>, replace: boolean) => void navigate({ to: ".", replace, search: (now: object) => ({ ...now, ...patch }) } as never), [navigate]);
+  // The router would put the lists back where they stood before the step, and the row the keys had just reached with them.
+  const go = useCallback((patch: Partial<SaidBy<R>>, replace: boolean) => void navigate({ to: ".", replace, resetScroll: false, search: (now: object) => ({ ...now, ...patch }) } as never), [navigate]);
   const step = useCallback((patch: Partial<SaidBy<R>>) => go(patch, false), [go]);
   const set = useCallback((patch: Partial<SaidBy<R>>) => go(patch, true), [go]);
   return { at, step, set };

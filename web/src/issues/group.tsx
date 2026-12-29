@@ -4,7 +4,7 @@ import type { IssuePage } from "@server/api/issues.ts";
 import { issueListFn, mergeIssuesFn, splitIssueFn } from "@web/fns/issues.ts";
 import { errorText, useAct, useScoped } from "@web/lib/api.ts";
 import { at, count } from "@web/lib/say.ts";
-import { Answer, Block, Button, Checkbox, columnsOf, Dialog, Empty, Field, Hole, Table, usePlan, type Columns } from "../kit/index.ts";
+import { Answer, Block, Button, Checkbox, columnsOf, Dialog, Empty, Field, Hole, Table, usePlanOf, type Columns } from "../kit/index.ts";
 import css from "./issues.module.css";
 
 /** One line of what an issue is made of: something it says, or an issue that was merged into it. */
@@ -19,17 +19,17 @@ const firstOf = (message: string) => message.trim().split("\n")[0] ?? "";
 
 const line = columnsOf<Part>();
 const SAYS: Columns<Part> = [
-  line.accessor("says", { header: "Message", enableSorting: false, cell: ({ row: { original } }) => <span className={css.title}><span title={original.says}>{original.says}</span>{original.by && <small>{`merged by ${original.by}`}</small>}</span>, meta: { width: "minmax(0, 1fr)" } }),
+  line.accessor("says", { header: "Message", enableSorting: false, cell: ({ row: { original } }) => <span title={original.says}>{original.says}</span>, meta: { width: "minmax(0, 1fr)" } }),
   line.accessor("n", { header: "Errors", enableSorting: false, cell: (cell) => count(cell.getValue()), meta: { width: "80px", align: "end" } }),
   line.accessor("last", { header: "Last", enableSorting: false, cell: (cell) => (cell.getValue() ? at(cell.getValue()) : ""), meta: { width: "76px", align: "end" } }),
 ];
 const FEW = 5;
 
 /** Why these errors are one issue: what each of them says. An issue that always says the same needs no list of one. */
-export function Group({ makeup }: { makeup: IssueMakeup | undefined }) {
+export function Group({ fp, makeup }: { fp: string; makeup: IssueMakeup | undefined }) {
   const [all, setAll] = useState(false);
   const lines = makeup && linesOf(makeup);
-  const says = usePlan("issue says", lines && lines.length > 1, false);
+  const says = usePlanOf("issue says", fp, lines && lines.length > 1);
   if (!says) return null;
   return (
     <Block kind="message" title="What it says" meta={makeup && lines && count(Math.max(makeup.total, lines.length))} actions={lines && lines.length > FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>

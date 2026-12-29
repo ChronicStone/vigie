@@ -2,18 +2,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { deleteTeamFn, nameTeamFn, setTeamMemberFn } from "../fns/people.ts";
 import { peoplePageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Checkbox, type Column, Confirm, Dots, Face, Field, Head, Hole, MenuItem, Nothing, Part, Parts, Read, Rows, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Checkbox, Confirm, Field, MenuItem, NothingYet, Parts, Read, Sheet, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
-import { AccessCard } from "../settings/access-card.tsx";
+import { AccessBlock } from "../settings/access-block.tsx";
 import { useDo } from "../settings/again.tsx";
 import form from "../settings/form.module.css";
 import { FormDialog, ReadDialog } from "../settings/form.tsx";
 import type { People } from "../settings/people.ts";
-import { counted } from "../settings/words.ts";
-import { PageName } from "../shell/bar.tsx";
+import { counted, seen } from "../settings/words.ts";
+import { BarNew, BarTools, PageName } from "../shell/bar.tsx";
 
 export const Route = createFileRoute("/_app/settings/people/team/$id")({ component: TeamPage });
+
+const PEOPLE = { label: "People", to: "/settings/people" };
 
 function TeamPage() {
   const { id } = Route.useParams();
@@ -22,14 +24,13 @@ function TeamPage() {
     <Answer of={asked} waiting={<Page key={id} id={id} />}>
       {(data) => {
         const team = data.teams.find((one) => one.id === id);
-        return team ? <Page key={id} id={id} team={team} data={data} /> : <Nothing action={<ButtonLink render={<Go to="/settings/people" />}>People</ButtonLink>}>This team is gone</Nothing>;
+        return team ? <Page key={id} id={id} team={team} data={data} /> : <Sheet><PageName up={PEOPLE}>Team</PageName><Block kind="people" title="Team"><NothingYet icon="people" action={<ButtonLink render={<Go to="/settings/people" />}>All people</ButtonLink>}>This team is gone</NothingYet></Block></Sheet>;
       }}
     </Answer>
   );
 }
 
 type Team = People["teams"][number];
-type Member = Team["people"][number];
 
 function Page({ id, team, data }: { id: string } & ({ team: Team; data: People } | { team?: undefined; data?: undefined })) {
   const [opened, setOpened] = useState<"name" | "delete" | "people" | null>(null);
@@ -38,24 +39,24 @@ function Page({ id, team, data }: { id: string } & ({ team: Team; data: People }
   const member = useDo(setTeamMemberFn);
   const { n } = usePlan(`team ${id}`, team && { n: team.people.length }, { n: 1 });
   const close = () => setOpened(null);
-  const members: Column<Member>[] = [
-    { head: "Person", width: "minmax(0, 1fr)", cell: ({ name, email }) => <Face name={name} under={email} />, waits: <Face name={undefined} under={<Hole w={152} />} /> },
-    { head: "More", isBare: true, width: "76px", align: "end", cell: ({ id: person, name }) => <Dots label={`More about ${name}`}><MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem></Dots>, waits: <Hole w={16} /> },
-  ];
+  const known = new Map(data?.people.map((one) => [one.id, one]));
+  const lastSeen = (id: string) => { const one = known.get(id); return one && (one.isOff ? <span data-soon="">Turned off</span> : seen(one.seen)); };
   return (
-    <Parts>
-      {team && <PageName>{team.name}</PageName>}
-      <Head name={team?.name} under={team ? `Team, ${counted(team.people.length, "person", "people")}` : <Hole w={96} />}><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></Head>
-      <AccessCard to={{ team: id }} held={team?.access} data={data} />
-      <Part title="People" count={team ? team.people.length : <Hole w={8} />} act={<Button kind="act" onClick={() => setOpened("people")}>Add people</Button>}>
-        {n ? <Rows label="People of this team" size="face" columns={members} rows={team?.people} waiting={n} rowId={({ id: person }) => person} open={({ id: person }) => <Go to={`/settings/people/${person}`} />} /> : <Nothing>{team ? "Nobody yet" : <Hole w={72} />}</Nothing>}
-        {member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>}
-      </Part>
+    <Sheet beside>
+      <PageName up={PEOPLE}>{team?.name}</PageName>
+      <BarTools><Button onClick={() => setOpened("name")}>Rename</Button></BarTools>
+      <BarNew kind="secondary" whole onPress={() => setOpened("delete")}>Delete</BarNew>
+      <Parts>
+        <Block kind="people" title="People" meta={team?.people.length || undefined} actions={<Button onClick={() => setOpened("people")}>Add people</Button>} footer={member.wrong && <p className={form.refused} role="alert">{member.wrong}</p>} ruled>
+          {n ? <Things label="People of this team" lanes={[536, 86]} rows={team?.people} rowId={({ id: person }) => person} thing={({ id: person, name, email }) => ({ who: name, tone: known.get(person)?.isOff ? "quiet" : undefined, name, under: email, lanes: [["Seen", lastSeen(person)]], phone: { end: lastSeen(person) }, open: <Go to={`/settings/people/${person}`} />, menu: <MenuItem onSelect={() => member.run({ id, person, member: false })}>Take out of the team</MenuItem> })} /> : <NothingYet icon="people">Nobody yet</NothingYet>}
+        </Block>
+      </Parts>
+      <Parts><AccessBlock to={{ team: id }} held={team?.access} data={data} /></Parts>
       {team && opened === "name" && <Rename team={team} onClose={close} />}
       {team && opened === "people" && <Members team={team} people={data.people} onClose={close} />}
       {team && <Confirm open={opened === "delete"} onOpenChange={(open) => { if (!open) close(); drop.reset(); }} title={`Delete ${team.name}?`} action="Delete" keep="Keep" working={drop.working} onConfirm={() => drop.run({ id }, () => go("/settings/people"))}>{drop.wrong || `${counted(team.people.length, "person loses", "people lose")} what this team gives. Their own access stays.`}</Confirm>}
       {drop.again}{member.again}
-    </Parts>
+    </Sheet>
   );
 }
 

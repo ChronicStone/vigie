@@ -15,11 +15,14 @@ const HARD = "HARD";
 /** So many tabs read at once. */
 const TABS = 6;
 
+const hard = hardEvents(HARD) as Record<string, unknown>[];
+const broke = hard.find((event) => event["task.id"] && JSON.stringify(event.error)?.includes("node_modules"))!;
+
 let vigie: Running;
 let pages: Page[];
 beforeAll(async () => {
   vigie = await start({ hours: 6, also: HARD });
-  await vigie.send(hardEvents(HARD));
+  await vigie.send(hard);
   const first = await vigie.open({ colorScheme: "dark" });
   await createOwner(first, vigie.setupCode);
   await first.evaluate(() => localStorage.setItem("vigie.theme", "system"));
@@ -102,6 +105,17 @@ const all: { environment: string; address: string; line: string; where: string }
 const SAME = /^\/(?:settings|services\/connect|alerts\/triggers\/connect)/;
 /** They open the most: first, so that no tab ends alone. */
 const LONG = /^\/(?:logs|traces|explore|services\/database|services\/providers|issues)$/;
+// Which run the lists lead to is not always one that broke: this one did, with the frames of a library under its own.
+test("where a job broke, each frame of it", async () => {
+  const [page] = pages as [Page];
+  const line = page.getByRole("grid", { name: "Logs of a run" }).getByRole("row").last();
+  do { await page.goto(inPrd(vigie, `/jobs/runs/${broke["task.id"]}`, HARD)); await settled(page); } while (!(await line.count()));
+  await line.click();
+  await page.getByRole("button", { name: "3 more frames" }).click();
+  await settled(page);
+  expect((await readingInBoth(page, TOKENS)).map(({ theme, line: off }) => `${theme}: ${off}`)).toEqual([]);
+});
+
 test("every word of code, with the demo and with the hardest data", async () => {
   const began = performance.now();
   const left: { environment: string; route: string; address: string }[] = [];

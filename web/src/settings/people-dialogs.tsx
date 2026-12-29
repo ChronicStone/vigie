@@ -7,6 +7,7 @@ import { createTeamFn } from "../fns/people.ts";
 import { changeReachFn, invitePersonFn } from "../fns/settings.ts";
 import { Button, ButtonLink, CopyButton, Field, MenuItem } from "../kit/index.ts";
 import { Go } from "../lib/go.tsx";
+import { labelIn } from "./access.ts";
 import { useDo } from "./again.tsx";
 import { Facts, FormDialog, ReadDialog, Shown } from "./form.tsx";
 import type { People } from "./people.ts";
@@ -14,7 +15,7 @@ import { ReachFields } from "./reach-fields.tsx";
 import { date } from "./words.ts";
 
 /** A link that opens one door, once. It is not kept anywhere, so it is only here now. */
-export function LinkDialog({ title, lasts, url, onClose }: { title: string; lasts: string; url: string; onClose: () => void }) {
+function LinkDialog({ title, lasts, url, onClose }: { title: string; lasts: string; url: string; onClose: () => void }) {
   return <ReadDialog title={title} onClose={onClose} actions={<CopyButton kind="primary" text={url}>Copy the link</CopyButton>}><Shown label={`Works once, ${lasts}`} code>{url}</Shown></ReadDialog>;
 }
 
@@ -51,7 +52,7 @@ export function InvitedDialog({ invite, data, onClose }: { invite: InvitedRow; d
   return (
     <>
       <ReadDialog title={invite.email} onClose={onClose} wrong={cancel.wrong || renew.wrong} actions={<><Button working={cancel.working} onClick={() => cancel.run({ id: invite.id }, onClose)}>Cancel the invitation</Button>{reach && <Button kind="primary" working={renew.working} onClick={() => renew.run({ email: invite.email, reach }, (made) => setUrl(made.url))}>Create a new link</Button>}</>}>
-        <Facts rows={[["Role", role ?? "None"], reach && ["In", `${project?.name ?? "Every project"}${reach.environments ? `, ${reach.environments.map((key) => project?.environments.find((one) => one.key === key)?.label ?? key).join(" and ")}` : ""}`], ["Invited by", `${invite.by}, ${date(invite.at)}`], ["Works until", date(invite.expires)]]} />
+        <Facts rows={[["Role", role ?? "None"], reach && ["In", `${project?.name ?? "Every project"}${reach.environments ? `, ${reach.environments.map((key) => labelIn(project, key)).join(" and ")}` : ""}`], ["Invited by", `${invite.by}, ${date(invite.at)}`], ["Works until", date(invite.expires)]]} />
       </ReadDialog>
       {cancel.again}{renew.again}
     </>

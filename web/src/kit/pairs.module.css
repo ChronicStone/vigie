@@ -1,0 +1,29 @@
+/* A line between them, and none at the end of the block. */
+.pairs { flex: none; margin: 0; padding: 0; font-size: var(--k-text-small); list-style: none; }
+.pairs > * { position: relative; display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 var(--k-pad); min-height: 37px; padding: 8px var(--k-edge); border-bottom: 1px solid var(--k-line); }
+.pairs:last-child > :last-child { min-height: 36px; border-bottom: 0; }
+/* In a block that ends its column the lines share the room there is. */
+[data-piece="block"][data-fills] > .pairs:last-child { display: flex; flex: 1; flex-direction: column; }
+[data-piece="block"][data-fills] > .pairs:last-child > * { flex: 1 0 auto; }
+:not(header) + .pairs { border-top: 1px solid var(--k-line); }
+[data-piece="pairs"] + .pairs { border-top: 0; }
+/* Beside its name a value is only as wide as it is, so it ends on the edge. Under it, it has the whole line. */
+.pairs :is(dt, button > span) { flex: 99999 0 auto; max-width: 100%; color: var(--k-muted); overflow-wrap: anywhere; }
+.pairs :is(dd, b) { flex: 1 1 auto; min-width: 0; max-width: 100%; margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
+/* A name in mono sits on its line, and does not make it one pixel taller. */
+.pairs dd > :is(span, code, a) { vertical-align: top; }
+
+.open { border-radius: var(--k-radius-chip); color: inherit; text-decoration: none; }
+.open:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
+@media (hover: hover) { .open:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* Facts that are pressed: the whole line is one target, but for the value that opens a page. */
+.pairs > li { padding-block: 0; }
+.pairs button { display: flex; flex: 99999 0 auto; flex-wrap: wrap; gap: 0 var(--k-pad); max-width: 100%; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+.pairs button:only-child { flex-shrink: 1; width: 100%; }
+.pairs button[data-press] { cursor: pointer; }
+.pairs button::before { content: ""; position: absolute; inset: 0; }
+.pairs li > b { position: relative; }
+.pairs button:focus-visible { outline: 0; }
+.pairs button:focus-visible::before { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .pairs > li:has(button[data-press]):hover { background: var(--k-hover); } }

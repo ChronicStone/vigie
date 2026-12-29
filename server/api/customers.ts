@@ -1,16 +1,14 @@
 import type { Process } from "../../sdk/v1.ts";
 import { type Visit, visitsOf, worstFirst } from "../answers/visits.ts";
-import { identity } from "../access/personal.ts";
 import { followed } from "../definitions/followed.ts";
 import { accountFacts, accountName, peopleLike, personName } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { issueSql, TIMES } from "../state/grouping.ts";
 import { readable } from "../state/readable.ts";
-import { clockOf, paramsOf, SLOT } from "./clock.ts";
+import { clockOf, DAY, paramsOf, SLOT } from "./clock.ts";
 import { scopeOf, scopeParams, where, type ScopeInput } from "./http.ts";
 import { type Households, households } from "./households.ts";
 import { titleOf } from "./issues.ts";
-import { projectHere } from "./place.ts";
 import { shortKey, stepsOf, thingOf } from "./process-board.ts";
 import { accountsWith, type Thing, thingsOf, thingsOfAccount } from "./things.ts";
 import { FOLLOWED, readQueues, stillFailed } from "./queues.ts";
@@ -62,15 +60,14 @@ function asOneWay(found: Way[]): Way {
   return { ...now, began: Math.min(...some.map(({ began }) => began)), parts: some.flatMap(({ parts }) => parts) };
 }
 
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const labelOf = (process: Parameters<typeof stepsOf>[0], kind: string) => stepsOf(process).find(({ step }) => step.kind === kind)?.step.label ?? kind;
 const pathTo = (process: string, key: string) => { const thing = thingOf(key); return thing ? `/entities/${encodeURIComponent(thing.entity)}/${encodeURIComponent(thing.id)}` : `/flows/${encodeURIComponent(process)}/${encodeURIComponent(key)}`; };
 
 /** What goes wrong for each customer, and the things of theirs that are on their way. The same for the list and for each page. */
 export function troubles(input: ScopeInput) {
   const { env, from, to, services = "" } = input;
-  // Whoever may not know who people are reads aliases: their answer is never the one of someone else.
-  return keep(`customers ${projectHere() ?? ""} ${identity("person", "-", env)} ${env} ${services} ${Math.round((to - from) / 60_000)} ${Math.floor(to / 15_000)}`, 15_000, () => readTroubles(input));
+  return keep(`customers ${env} ${services} ${Math.round((to - from) / 60_000)} ${Math.floor(to / 15_000)}`, 15_000, () => readTroubles(input));
 }
 
 async function readTroubles(input: ScopeInput) {
@@ -162,30 +159,34 @@ export type CustomerRow = {
   requests: number;
   seen: number;
   isHere: boolean;
+  /** When they asked for something, a program of theirs too. Whoever asked for nothing has the jobs that ran for them. */
   visits: Visit[];
   /** The worst one, and when each of them came. */
-  trouble: (Pick<Trouble, "kind" | "says" | "waits" | "at" | "cause" | "causeTo"> & { times: number }) | null;
+  trouble: (Pick<Trouble, "to" | "kind" | "says" | "waits" | "at" | "cause" | "causeTo"> & { times: number }) | null;
   marks: number[];
 };
 const MOST = 1000;
 type Seen = { id: string; firm: number; requests: number; last: number; asked: number; slots: number[] };
+/** What they asked counts before the jobs that ran for them. */
+const slotsBoth = (a: Seen, b: Seen) => (Boolean(a.requests) === Boolean(b.requests) ? [...new Set([...a.slots, ...b.slots])] : (a.requests ? a : b).slots);
 /** One line for each customer, with what only named a person of theirs. */
 function byHome(seen: readonly Seen[], { accountOf }: Households) {
   const homes = new Map<string, Seen>();
   for (const one of seen) {
     const id = one.firm ? one.id : (accountOf(one.id) ?? one.id);
     const known = homes.get(id);
-    homes.set(id, known ? { id, firm: 1, requests: known.requests + one.requests, last: Math.max(known.last, one.last), asked: Math.max(known.asked, one.asked), slots: [...new Set([...known.slots, ...one.slots])] } : { ...one, id, firm: Number(one.firm || id !== one.id) });
+    homes.set(id, known ? { id, firm: 1, requests: known.requests + one.requests, last: Math.max(known.last, one.last), asked: Math.max(known.asked, one.asked), slots: slotsBoth(known, one) } : { ...one, id, firm: Number(one.firm || id !== one.id) });
   }
   return [...homes.values()];
 }
 
 export async function customerList(input: ScopeInput & { q?: string; only?: "trouble" | "here"; plan?: string }) {
-  const clock = clockOf(input, 150);
+  // A slot is an hour at most while the list draws hours or days: one that goes over midnight would light two days.
+  const clock = clockOf(input, input.to - input.from > 8 * DAY ? 744 : 168);
   const wanted = input.q?.trim().toLowerCase() ?? "";
   const [seen, { found }, homes, theirs] = await Promise.all([
     query<Seen>(
-      `SELECT ${CUSTOMER} AS id, max(AccountId != '') AS firm, countIf(Kind = 'request') AS requests, ${MS("max(Timestamp)")} AS last, if(countIf(${BY_HAND}) = 0, 0, ${MS(`maxIf(Timestamp, ${BY_HAND})`)}) AS asked, groupUniqArrayIf(${SLOT("Timestamp")}, ${BY_HAND}) AS slots
+      `SELECT ${CUSTOMER} AS id, max(AccountId != '') AS firm, countIf(Kind = 'request') AS requests, ${MS("max(Timestamp)")} AS last, if(countIf(${BY_HAND}) = 0, 0, ${MS(`maxIf(Timestamp, ${BY_HAND})`)}) AS asked, if(requests = 0, groupUniqArray(${SLOT("Timestamp")}), groupUniqArrayIf(${SLOT("Timestamp")}, Kind = 'request')) AS slots
        FROM logs WHERE ${where(clock.scope)} AND id != '' GROUP BY id ORDER BY last DESC LIMIT 20000`,
       { params: paramsOf(clock) },
     ),
@@ -203,17 +204,17 @@ export async function customerList(input: ScopeInput & { q?: string; only?: "tro
     const mine = found.get(id) ?? [];
     const [worst] = mine;
     const times = worst ? mine.reduce((sum, one) => sum + (one.cause === worst.cause ? one.times : 0), 0) : 0;
-    const visits = visitsOf(slots, clock, asked);
+    const visits = visitsOf(slots, clock, asked || last);
     return [{
       id, of: firm ? "accounts" : "people", name, isId: name === id, plan: facts?.plan ?? "", worth: facts?.worth?.value ?? null, requests, seen: asked || last, isHere: asked > 0 && input.to - asked < NOW, visits,
-      trouble: worst ? { kind: worst.kind, says: worst.says, waits: worst.waits, at: worst.at, cause: worst.cause, causeTo: worst.causeTo, times } : null, marks: mine.map(({ at }) => at).filter((at) => at >= clock.start),
+      trouble: worst ? { to: worst.to, kind: worst.kind, says: worst.says, waits: worst.waits, at: worst.at, cause: worst.cause, causeTo: worst.causeTo, times } : null, marks: mine.map(({ at }) => at).filter((at) => at >= clock.start),
     }];
   });
   const plans = [...new Set(all.map(({ plan }) => plan).filter(Boolean))].toSorted();
   const here = all.filter(({ plan }) => !input.plan || plan === input.plan);
   const inTrouble = here.filter(({ trouble }) => trouble);
   const onSite = here.filter(({ isHere }) => isHere);
-  const rows = (input.only === "trouble" ? inTrouble : input.only === "here" ? onSite : here).toSorted((a, b) => (a.trouble && b.trouble ? worstFirst(a.trouble, b.trouble) : Number(Boolean(b.trouble)) - Number(Boolean(a.trouble)) || b.seen - a.seen));
+  const rows = (input.only === "trouble" ? inTrouble : input.only === "here" ? onSite : here).toSorted((a, b) => (input.only === "trouble" ? worstFirst(a.trouble!, b.trouble!) : b.seen - a.seen));
   const worth = everyone.map(({ id }) => accountFacts(id)?.worth).find(Boolean);
   return { from: clock.start, to: input.to, counts: { all: here.length, trouble: inTrouble.length, here: onSite.length }, plans, worth: worth ? { label: worth.label, currency: worth.currency ?? "" } : null, rows: rows.slice(0, MOST) };
 }

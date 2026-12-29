@@ -1,9 +1,0 @@
-/* What failed around a release: the line is the moment it went out. */
-.around { display: flex; gap: 1px; width: 100%; height: 24px; }
-.around i { position: relative; display: flex; flex: 1; align-items: end; }
-.around i[data-out]::before { position: absolute; inset-block: 0; left: -1px; width: 2px; background: var(--k-blue); content: ""; }
-.around b { width: 100%; min-height: 2px; background: var(--k-faint); }
-.around i[data-out] b { margin-left: 2px; }
-.around i[data-worse] b { background: var(--k-calm); }
-.around i[data-bad] b { background: var(--k-fill-bad); }
-@media (forced-colors: active) { .around b { forced-color-adjust: none; } }

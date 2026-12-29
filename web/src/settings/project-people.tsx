@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HerePerson, Known } from "@server/api/project-people.ts";
 import { placePersonFn, projectPeopleFn } from "../fns/people.ts";
-import { Answer, Button, type Column, Confirm, Face, Field, Hole, Nothing, Part, Read, Rows, Select } from "../kit/index.ts";
+import { Answer, Block, Button, Confirm, Field, NothingYet, Read, Select, Things } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { whereOf, type Roles } from "./access.ts";
 import { useDo } from "./again.tsx";
@@ -13,7 +13,8 @@ type Held = HerePerson["held"][number];
 
 const through = ({ holder, project }: Held) => (holder.type === "team" ? `Team ${holder.name}` : project ? "" : "Every project");
 /** "prod and staging", when it is not the whole project. */
-const placeOf = ({ environments }: Pick<Held, "environments">, { project }: Data) => (environments === null ? "Every environment" : whereOf(Object.fromEntries(environments.map((key) => [key, "held"])) satisfies Roles, project.environments));
+const EVERYWHERE = "Every environment";
+const placeOf = ({ environments }: Pick<Held, "environments">, { project }: Data) => (environments === null ? EVERYWHERE : whereOf(Object.fromEntries(environments.map((key) => [key, "held"])) satisfies Roles, project.environments));
 
 /** Who can open this project and as what, for whoever runs it, and what they may give there. */
 export function PeopleHere() {
@@ -21,21 +22,25 @@ export function PeopleHere() {
   const [opened, setOpened] = useState<string | null>(null);
   const data = asked.data;
   const person = data?.people.find(({ id }) => id === opened);
-  const columns: Column<HerePerson>[] = [
-    { head: "Person", width: "minmax(0, 1.4fr)", slim: "minmax(0, 1fr)", cell: ({ name, email }) => <Face name={name} under={email} />, waits: <Face name={undefined} under={<Hole w={152} />} /> },
-    { head: "Role", width: "minmax(0, 0.8fr)", slim: "104px", cell: ({ held, isOff }) => <span className={form.lit}>{isOff ? "Turned off" : held[0]!.role.name}</span> },
-    { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ held }) => placeOf(held[0]!, data!) },
-    { head: "Through", width: "minmax(0, 0.8fr)", slim: false, cell: ({ held }) => through(held[0]!) },
-  ];
-  const page = (all?: Data) => (!all || all.people.length ? <Rows label="People of this project" size="face" most={12} columns={columns} rows={all?.people} rowId={({ id }) => id} open={({ id }) => <button type="button" onClick={() => setOpened(id)} />} /> : <Nothing>Nobody can open this project yet</Nothing>);
+  const add = <Button onClick={() => setOpened("new")}>Add a person</Button>;
+  const mayAdd = !data || data.places.length > 0;
+  const page = (all?: Data) => (!all || all.people.length ? (
+    <Things label="People of this project" rows={all?.people} rowId={({ id }) => id} lanes={LANES} thing={({ id, name, email, held, isOff }) => {
+      const role = held[0]!.role.name;
+      const where = placeOf(held[0]!, all!);
+      return { who: name, tone: isOff ? "quiet" : undefined, name, under: email, lanes: [["Role", isOff ? <span key="role" data-soon="">Turned off</span> : <b key="role" title={role}>{role}</b>], ["Where", where]], phone: { under: isOff ? <span data-soon="">Turned off</span> : `${role}, ${where === EVERYWHERE ? where.toLowerCase() : where}` }, open: () => setOpened(id) };
+    }} />
+  ) : <NothingYet icon="people" action={mayAdd && add}>Nobody can open this project yet</NothingYet>);
   return (
-    <Part title="People" count={data ? data.people.length : <Hole w={8} />} act={(!data || data.places.length > 0) && <Button kind="act" onClick={() => setOpened("new")}>Add a person</Button>}>
+    <Block fills kind="people" title="People" meta={data?.people.length || undefined} actions={mayAdd && data?.people.length !== 0 && add}>
       <Answer of={asked} waiting={page()}>{page}</Answer>
       {data && opened === "new" && <Add data={data} onClose={() => setOpened(null)} />}
       {data && person && <One key={person.id} person={person} data={data} onClose={() => setOpened(null)} />}
-    </Part>
+    </Block>
   );
 }
+/** The name, the role, where. */
+const LANES = [290, 130, 220];
 
 const WHOLE = "*";
 type Choice = { place: string; role: string };
@@ -45,7 +50,7 @@ const firstOf = ({ places }: Data): Choice => ({ place: places[0]!.environment ?
 
 /** Where, among the places this person may give, and which of the roles they may give there. */
 function PlaceFields({ data, value, onChange }: { data: Data; value: Choice; onChange: (next: Choice) => void }) {
-  const labelOf = (key: string | null) => (key === null ? "Every environment" : (data.project.environments.find((one) => one.key === key)?.label ?? key));
+  const labelOf = (key: string | null) => (key === null ? EVERYWHERE : (data.project.environments.find((one) => one.key === key)?.label ?? key));
   const rolesAt = (place: string) => data.places.find(({ environment }) => (environment ?? WHOLE) === place)?.roles ?? [];
   const put = (place: string) => onChange({ place, role: rolesAt(place).includes(value.role) ? value.role : rolesAt(place).at(-1)! });
   const nameOf = (id: string) => data.roles.find((role) => role.id === id)?.name ?? id;

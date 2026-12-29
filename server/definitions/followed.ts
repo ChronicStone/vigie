@@ -1,9 +1,10 @@
 import { type Process, type Step } from "../../sdk/v1.ts";
 import { type EntityJson, type FlowJson, type ManifestJson, type SelectionJson, type StepJson } from "../../sdk/json/index.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
+import { stagesOf } from "../answers/road.ts";
 import { projectHere } from "../api/place.ts";
 import { registry } from "../extensions/index.ts";
-import { spoken } from "./flows.ts";
+import { flowsIn, spoken } from "./flows.ts";
 import { placesOf } from "./one.ts";
 import { definitionsOf, type Kept } from "./store.ts";
 
@@ -35,6 +36,18 @@ export function asProcess(id: string, { start, steps, title = spoken(id), jobs }
     keyPrefix: beforeKey(manifest.entities[entity]),
     steps: stages.map((stage) => (stage.length > 1 ? { kind: "", label: "", parallel: stage } : stage[0]!)),
   };
+}
+
+/** What each job is called in what one of these goes through: "receipts.render" is Receipt. Empty when nothing says its steps. */
+export function stepNames(entity: string): ReadonlyMap<string, string> {
+  const { manifest } = definitionsOf(projectHere() ?? DEFAULT_PROJECT);
+  const places = placesOf(manifest.entities[entity] ?? { ids: [] });
+  const ofJobs = followed().filter(({ subject, keyPrefix }) => subject === entity || (keyPrefix && keyPrefix === beforeKey(manifest.entities[entity])));
+  const ofCalls = Object.values(flowsIn(manifest)).filter(({ jobs, field }) => !jobs && places.some(({ attribute }) => attribute === field));
+  return new Map([
+    ...ofCalls.flatMap(({ steps }) => steps.flatMap(({ name, title = spoken(name), on }) => { const job = jobIn(on, manifest); return job ? [[job, title] as const] : []; })),
+    ...ofJobs.flatMap((process) => stagesOf(process).flat().map(({ kind, label }) => [kind, label] as const)),
+  ]);
 }
 
 /** What the key of a run starts with when it is about one of these: "order:". */

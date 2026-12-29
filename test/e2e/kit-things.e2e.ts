@@ -31,6 +31,26 @@ test("a list is one stop for Tab, then j, k and the arrows", async () => {
   expect(await lines.locator("[data-press][tabindex='0']").count()).toBe(1);
 });
 
+test("the head of a group folds what is under it, by a press or by the keys, in a list and in a table", async () => {
+  const blocked = page.getByRole("button", { name: "Blocked" });
+  const under = page.getByRole("list", { name: "Blocked" });
+  expect(await under.getByRole("button").count()).toBe(2);
+  await blocked.focus();
+  await page.keyboard.press("Enter");
+  expect([await blocked.getAttribute("aria-expanded"), await under.count()]).toEqual(["false", 0]);
+  // The keys are still on it, to open it again.
+  await page.keyboard.press("Space");
+  expect([await blocked.getAttribute("aria-expanded"), await under.getByRole("button").count()]).toEqual(["true", 2]);
+  expect(await page.getByRole("list", { name: "Idle" }).count()).toBe(0);
+
+  const table = page.getByRole("grid", { name: "Picked runs" });
+  const all = await table.locator("[aria-selected]").count();
+  await table.getByRole("button", { name: "Today" }).click();
+  expect(await table.locator("[aria-selected]").count()).toBe(all - 5);
+  await table.getByRole("button", { name: "Today" }).click();
+  expect(await table.locator("[aria-selected]").count()).toBe(all);
+});
+
 test("the five actions, in their words and their order", async () => {
   await page.getByRole("list", { name: "Names" }).getByRole("button", { name: "More" }).first().click();
   await page.getByRole("menuitem").first().waitFor();
@@ -54,7 +74,7 @@ test("a copy is taken where the page is served in plain http too, where a browse
   await button.click();
   await other.waitForTimeout(300);
   expect(wrong).toEqual([]);
-  expect(await other.locator("html").getAttribute("data-copied")).toContain("(");
+  expect(await other.locator("html").getAttribute("data-copied")).toContain("select id");
   expect(await other.getByRole("button", { name: "Copied" }).count()).toBe(1);
   // Nothing is left on the page, and who presses with the keys is still where they were.
   expect(await other.locator("textarea[aria-hidden]").count()).toBe(0);
@@ -222,14 +242,34 @@ describe("lanes, ticks, picked rows and dense lines", () => {
     expect(row.y + row.height).toBeLessThanOrEqual(list.y + list.height + 1);
   });
 
+  // The fields of a line stand last, and scroll alone: a value has as many lines as it needs.
   test.each([1440, 768, 375])("at %i each piece waits at the place it will have", async (width) => {
     await open(width);
     await lanes.waitForTimeout(500);
-    const boxes = () => lanes.evaluate(() => [...document.querySelectorAll<HTMLElement>("main [data-piece]")].map((one) => { const { top, height } = one.getBoundingClientRect(); return `${one.dataset.piece} ${Math.round(top)} ${Math.round(height)}`; }));
+    const boxes = () => lanes.evaluate(() => [...document.querySelectorAll<HTMLElement>("main [data-piece]")].filter((one) => !one.closest("[aria-label='What a line holds']")).map((one) => { const { top, height } = one.getBoundingClientRect(); return `${one.dataset.piece} ${Math.round(top)} ${Math.round(height)}`; }));
     const there = await boxes();
     await lanes.getByRole("radio", { name: "Waiting" }).click();
     await lanes.waitForTimeout(300);
     expect(await boxes()).toEqual(there);
     expect(await lanes.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
+});
+
+test("at any width a path is cut to letters of its start and its last part, or to its last part alone", async () => {
+  const cell = page.getByRole("grid", { name: "Names" }).getByRole("gridcell").filter({ has: page.locator("[data-cut][data-name]") }).first();
+  const seen = await cell.evaluate((element) => {
+    const [whole, box] = [element.querySelector<HTMLElement>("[data-cut]")!, element as HTMLElement];
+    const [start, mark, end] = [...whole.children] as HTMLElement[];
+    [start!.textContent, mark!.textContent, end!.textContent] = ["/products", "/", ":slug"];
+    for (const [name, value] of [["--letters", 6], ["--least", 3], ["--between", 1]] as const) whole.style.setProperty(name, String(value));
+    const letter = mark!.getBoundingClientRect().width;
+    return Array.from({ length: 75 }, (_, i) => {
+      box.style.cssText = `box-sizing: content-box; padding: 0; width: ${30 + i * 2}px`;
+      const wide = (one: HTMLElement) => one.getBoundingClientRect().width;
+      const isCut = start!.scrollWidth > start!.clientWidth + 1;
+      const kept = Math.round((wide(start!) - 0.5) / letter);
+      return (isCut ? (wide(start!) < 1 ? "" : `${"/products".slice(0, kept - 1)}…`) : "/products") + (wide(mark!) < 1 ? "" : "/") + (end!.scrollWidth > end!.clientWidth + 1 ? ":…" : ":slug");
+    });
+  });
+  expect([...new Set(seen)]).toEqual([":…", ":slug", "/p…/:slug", "/pr…/:slug", "/pro…/:slug", "/prod…/:slug", "/produ…/:slug", "/produc…/:slug", "/products/:slug"]);
 });

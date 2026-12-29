@@ -1,13 +1,12 @@
-/* A dashboard: a sheet that is always full. What changes it is in builder.module.css, which comes with the builder. Every part is placed by its corner, so that moving one moves nothing else. */
-.sheet { position: relative; flex: none; min-width: 0; background: var(--k-line); }
-.tile { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; contain: layout size style; background: var(--k-ground); }
-.tile > section { flex: 1 1 0; min-height: 0; }
+/* A dashboard: a sheet that is always full. What changes it is in builder.module.css, which comes with the builder. Every part is placed by its corner, so that moving one moves nothing else, and has the frame of a block. */
+.sheet { position: relative; flex: none; min-width: 0; }
+.tile { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); contain: layout size style; background: var(--k-ground); }
+:is(.tile, .card) > section { flex: 1 1 0; min-height: 0; border: 0; border-radius: 0; }
 /* Its name first. What does not fit whole beside it is not there; alone, a long name takes two lines. */
 :is(.tile, .card) header { flex-wrap: wrap; align-content: flex-start; row-gap: 0; overflow: clip; }
 :is(.tile, .card) header::before { content: ""; height: calc(var(--k-block-head) - 1px); margin-right: calc(-1 * var(--k-beside)); }
 :is(.tile, .card) header h2 { display: -webkit-box; max-width: calc(100% - 15px - var(--k-beside)); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :is(.tile, .card) header > [data-aside] { flex-shrink: 0; white-space: nowrap; }
-.cross { position: absolute; top: 0; left: 0; z-index: 3; width: 9px; height: 9px; margin: -4px 0 0 -4px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; pointer-events: none; }
 
 /* What fills a chart takes the height that is left. */
 .fill { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -19,7 +18,7 @@
 .scroll > div { flex: 1; min-height: 0; }
 /* It ends on a whole row. */
 .scroll > [role="grid"] { --rows: var(--k-row); --heads: var(--k-row-head); flex: none; height: calc(var(--heads) + round(down, 100% - var(--heads) + 1px, var(--rows))); }
-.scroll > [data-two] { --rows: var(--k-row-two); }
+.scroll > :is([data-two], [data-pair]) { --rows: var(--k-row-two); }
 .scroll > :has([data-bare]) { --heads: 0px; }
 
 .muted { color: var(--k-muted); }

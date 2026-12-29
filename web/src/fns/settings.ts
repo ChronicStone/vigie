@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { changeReach, invitePerson, mySelf, onePerson, peoplePage, rolesPage } from "@server/api/people-page.ts";
 import { dataPage } from "@server/api/data-page.ts";
+import { timezone } from "@server/contract/schemas.ts";
 import { auditEntry, auditList } from "@server/api/audit-page.ts";
 import { agentCalls, agentsPage, approvalPage } from "@server/api/agents-page.ts";
 import { changeChannel, channelsPage, tellWith, testChannel } from "@server/api/channels-page.ts";
@@ -15,7 +16,6 @@ import { projectsPage } from "@server/api/projects-page.ts";
 import { changeMyName, youPage } from "@server/api/you-page.ts";
 import { serverPage } from "@server/api/server-page.ts";
 import { securityPage } from "@server/api/security-page.ts";
-import { settingsMenu } from "@server/api/settings-menu.ts";
 import { LEAVABLE } from "@server/lib/left-out.ts";
 import { config } from "@server/config.ts";
 import { checkAddressLive, mayUsePrivateAddress } from "@server/lib/checked-url.ts";
@@ -33,7 +33,6 @@ export const changeReachFn = createServerFn({ method: "POST" }).middleware([may(
 export const rolesPageFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => rolesPage(context.actor));
 export const mySelfFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => mySelf(context.actor));
 export const securityPageFn = createServerFn().middleware([may("sign-in:manage")]).handler(({ context }) => securityPage(context.actor));
-export const settingsMenuFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => settingsMenu(context.actor));
 export const keysPageFn = createServerFn().middleware([may("keys:manage")]).handler(({ context }) => keysPage(context.actor));
 export const keyCallsFn = createServerFn().middleware([may("keys:manage")]).validator(idIn).handler(({ data, context }) => keyCalls(data.id, context.actor));
 /** Their own agents, or everyone's for whoever manages them: `agents.ts` checks it. */
@@ -63,7 +62,7 @@ export const addLeaveOutFn = createServerFn({ method: "POST" }).middleware([may(
 export const removeLeaveOutFn = createServerFn({ method: "POST" }).middleware([may("project:manage")]).validator(idIn).handler(({ data, context }) => removeLeaveOut(data, context.actor));
 
 const auditAsked = z.object({ kind: z.enum(["access", "changes", "refused"]).optional(), actor: z.string().max(200).optional(), from: z.number().optional(), to: z.number().optional(), text: z.string().max(200).optional() });
-export const auditListFn = createServerFn().middleware([may("audit:read")]).validator(auditAsked.extend({ before: z.number().int().optional(), limit: z.number().int().min(1).max(100).optional() })).handler(({ data }) => auditList(data));
+export const auditListFn = createServerFn().middleware([may("audit:read")]).validator(auditAsked.extend({ before: z.number().int().optional(), limit: z.number().int().min(1).max(100).optional(), zone: timezone.optional() })).handler(({ data }) => auditList(data));
 export const auditEntryFn = createServerFn().middleware([may("audit:read")]).validator(z.object({ id: z.number().int() })).handler(({ data }) => auditEntry(data.id));
 
 export const youPageFn = createServerFn().middleware([may("telemetry:read")]).handler(({ context }) => youPage(context.actor));

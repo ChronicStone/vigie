@@ -120,5 +120,5 @@ export async function createProject(page: Page, name: string) {
   await page.getByRole("region", { name: "Projects" }).getByRole("button", { name: "New" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill(name);
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.getByRole("heading", { name, level: 2 }).waitFor();
+  await page.getByRole("heading", { name, level: 1 }).waitFor();
 }

@@ -1,6 +1,5 @@
 .root { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.label { margin-bottom: var(--k-in); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead); }
+.label { margin-bottom: var(--k-in); color: var(--k-text); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); }
 .hint, .error { margin: var(--k-in) 0 0; font-size: var(--k-text-small); line-height: var(--k-lead); }
 .hint { color: var(--k-muted); }
 .error { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
-[data-flat] .label { margin-bottom: 8px; color: var(--k-text); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }

@@ -9,18 +9,27 @@
 [data-wait] { animation: k-shows 80ms linear 120ms backwards; }
 /* A wait inside another one comes with it. */
 [data-wait] [data-wait], [data-still] [data-wait] { animation: none; }
-[data-hole] { display: inline-block; flex: none; max-width: 100%; height: 8px; border-radius: var(--k-radius-mark); background: var(--k-track); vertical-align: middle; }
-[data-hole="figure"] { height: 14px; }
-[data-hole="control"] { height: var(--k-control); border-radius: var(--k-radius-control); }
-[data-hole="tag"] { height: var(--k-tag); border-radius: var(--k-radius-key); }
-[data-hole="bar"] { height: 4px; opacity: 0.7; }
+/* Dots, three pixels every six: one row for a word, three for a figure. */
+[data-hole], [data-wire], [data-light] > i::before { background: conic-gradient(at 3px 3px, transparent 75%, var(--ink, var(--k-unlit)) 0) 0 0 / 6px 6px space repeat; }
+[data-hole] { display: inline-block; flex: none; max-width: 100%; height: 3px; vertical-align: middle; }
+[data-hole="figure"] { height: 15px; }
+[data-hole="tag"] { height: 9px; }
+[data-hole="control"] { height: var(--k-control); border-radius: var(--k-radius-control); background: none; box-shadow: inset 0 0 0 1px var(--k-line); }
+/* The blocks of a bar, none of them lit. */
+[data-hole="bar"] { height: 8px; background: repeating-linear-gradient(90deg, var(--k-track) 0 6px, transparent 6px 8px); }
+[data-still] :is([data-hole], [data-wire]) { opacity: 0.5; }
 
-/* The signal is on its way: a dotted line, and one lit pixel that runs along it. The only ornament there is. */
-[data-wire] { position: absolute; inset: auto 0 0; height: 4px; overflow: hidden; contain: strict; background: repeating-linear-gradient(90deg, var(--k-node) 0 4px, transparent 4px 8px) 0 1px / 100% 1px no-repeat; pointer-events: none; }
-[data-wire] > i { position: absolute; inset: 0; background: linear-gradient(var(--k-lit), var(--k-lit)) right 0 top 0 / 4px 4px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 8px top 1px / 4px 2px no-repeat, linear-gradient(var(--k-blue), var(--k-blue)) right 16px top 1px / 4px 2px no-repeat; transform: translateX(-100%); }
-/* Out of sight it stands still. */
-[data-wire][data-seen] > i { animation: k-runs 1600ms linear infinite; }
-[data-still] [data-wire] > i { display: none; }
+/* The baseline of what is to come. */
+[data-wire] { position: absolute; height: 3px; pointer-events: none; }
+/* The light of the wait, once on a page: a column of dots that goes from left to right over the place of what comes, behind its lit pixel. */
+[data-light] { position: absolute; z-index: 1; overflow: hidden; contain: strict; container-type: size; pointer-events: none; }
+[data-light] > i { position: absolute; inset: 0 auto 0 -64px; width: 64px; --ink: var(--k-blue); }
+[data-light][data-seen] > i { animation: k-runs 1600ms steps(var(--steps, 60)) infinite; }
+[data-light] > i::before { content: ""; position: absolute; inset: 0; mask-image: linear-gradient(90deg, transparent, #000); }
+[data-light] > i::after { content: ""; position: absolute; right: -1px; bottom: 0; width: 5px; height: 5px; background: var(--k-lit); }
+[data-light] > b { position: absolute; top: 50%; left: 50%; padding: 4px 12px; background: var(--k-ground); color: var(--k-text-2); font-weight: var(--k-weight-plain); translate: -50% -50%; white-space: nowrap; }
+/* Nothing answers: it goes out. What waits is dim, and the header alone says it. */
+[data-still] [data-light] { display: none; }
 
 /* ---- Arriving: once, and all of it within --k-arrive ---- */
 :is([data-arrives], [data-arrives] *)[data-comes] { animation: k-shows var(--k-appear) var(--k-ease) calc(var(--turn, 0) * 16ms) backwards; }
@@ -37,17 +46,20 @@
 [data-head]::before { content: ""; position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; background: var(--k-lit); }
 
 /* ---- Going somewhere: 160 ms to come, nothing to leave ---- */
-[data-slides] { animation: k-slides var(--k-appear) var(--k-ease) backwards; }
+[data-slides] { --from: 8px; animation: k-slides var(--k-appear) var(--k-ease) backwards; }
+/* The way back comes from the other side. */
+[data-slides="back"] { --from: -8px; }
 
 @keyframes k-shows { from { opacity: 0; } }
-@keyframes k-runs { to { transform: none; } }
+@keyframes k-runs { to { transform: translateX(calc(100cqw + 64px)); } }
 @keyframes k-draws { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px 0 -8px -8px); } }
 @keyframes k-up { from { transform: scaleY(0); } }
 @keyframes k-along { from { transform: scaleX(0); } }
-@keyframes k-slides { from { opacity: 0; transform: translateX(8px); } }
+@keyframes k-slides { from { opacity: 0; transform: translateX(var(--from)); } }
 
 /* Everything is simply there. What is empty still waits its 120 ms. */
 @media (prefers-reduced-motion: reduce) {
   [data-wait] { animation-duration: 0s; }
-  [data-wire][data-seen] > i, [data-slides], :is([data-arrives], [data-arrives] *)[data-comes] { animation: none; }
+  [data-light] > i { transform: translateX(55cqw); }
+  [data-light][data-seen] > i, [data-slides], :is([data-arrives], [data-arrives] *)[data-comes] { animation: none; }
 }

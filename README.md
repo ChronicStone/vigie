@@ -8,15 +8,17 @@
 
 [![CI](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ChronicStone/vigie/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40vigiejs%2Fcli?label=npm&color=0a72ef)](https://www.npmjs.com/package/@vigiejs/cli) [![MIT](https://img.shields.io/badge/licence-MIT-0a72ef)](LICENSE)
 
-[Documentation](https://vigie.chronicstone.dev/docs/start/quickstart) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/self-host/upgrade) · [Changes](CHANGELOG.md)
+[Introduction](https://vigie.chronicstone.dev/docs/start/introduction) · [Quickstart](https://vigie.chronicstone.dev/docs/start/quickstart) · [Upgrade from version 1](https://vigie.chronicstone.dev/docs/self-host/upgrade) · [Changes](CHANGELOG.md)
 
 ## Try it
+
+[Try the demo](https://vigie.chronicstone.dev/docs/start/demo) with a day of orders from a fictional shop. If you already use Vigie locally, [keep the demo apart](https://vigie.chronicstone.dev/docs/start/demo#keep-the-demo-apart).
 
 ```sh
 npx @vigiejs/cli --seed
 ```
 
-You need Node.js 22 or [Bun](https://bun.sh) 1.5. It opens with a day of a made-up shop, on your machine only.
+Use Node.js 22 with npm or [Bun](https://bun.sh) 1.5. Open the local address the CLI prints.
 
 <p><picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="site/public/screens/process-phone-light.webp">
@@ -52,7 +54,7 @@ export const shipping = vigie.flow("shipping", {
 });
 ```
 
-`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/guides/code).
+`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/reference/code).
 
 Around it:
 
@@ -84,7 +86,7 @@ npx @vigiejs/cli init
 - **Full stack**: [Nuxt](https://vigie.chronicstone.dev/docs/start/nuxt), [Next.js](https://vigie.chronicstone.dev/docs/start/nextjs), [SvelteKit, TanStack Start and SolidStart](https://vigie.chronicstone.dev/docs/start/full-stack)
 - **Backend**: [AdonisJS](https://vigie.chronicstone.dev/docs/start/adonis), [NestJS](https://vigie.chronicstone.dev/docs/start/nestjs), [Hono](https://vigie.chronicstone.dev/docs/start/hono), [Elysia](https://vigie.chronicstone.dev/docs/start/elysia), or [anything on Node.js and Bun](https://vigie.chronicstone.dev/docs/start/node)
 - **Frontend**: [any Vite app](https://vigie.chronicstone.dev/docs/start/frontend), whatever its framework
-- **The rest**: [Python](https://vigie.chronicstone.dev/docs/start/opentelemetry#python), [Go and others](https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/start/beside#keep-a-sentry-sdk) with another address
+- **The rest**: [Python](https://vigie.chronicstone.dev/docs/reference/python), [Go](https://vigie.chronicstone.dev/docs/reference/go) and [others](https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/start/beside#keep-a-sentry-sdk) with another address
 
 OpenTelemetry, Sentry or Datadog in your app already? [They keep what they get](https://vigie.chronicstone.dev/docs/start/beside).
 

@@ -4,7 +4,7 @@ import type { Metric } from "../../../server/boards/catalog.ts";
 import type { Change } from "../../../server/boards/steps.ts";
 import { aboutAsked } from "../../../server/lib/asked.ts";
 import { Button, Editor, Field, Pick, PixelIcon, Question, Row, Segmented } from "../kit/index.ts";
-import { kindOf } from "./body.tsx";
+import { kindOf } from "./kind.ts";
 import css from "./builder.module.css";
 import type { Doing } from "./hands.tsx";
 import { Second } from "../question/second.tsx";
@@ -24,8 +24,8 @@ export function Chosen({ tiles, onCopy, onRemove, ...rest }: Omit<Setting, "tile
       <header>
         <PixelIcon kind={alone ? kindOf(tile) : "boards"} head />
         {alone ? <Name key={tile.id} tile={tile} onDo={rest.onDo} /> : <h2>{tiles.length} charts</h2>}
-        <Button kind="act" onClick={onCopy}>Copy</Button>
-        <Button kind="act" onClick={onRemove}>Remove</Button>
+        <Button onClick={onCopy}>Copy</Button>
+        <Button onClick={onRemove}>Remove</Button>
       </header>
       {alone && <Settings key={tile.id} tile={tile} {...rest} />}
     </section>

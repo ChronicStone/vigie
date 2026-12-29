@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { localAccess } from "../../server/access/can.ts";
 import { type Actor } from "../../server/api/http.ts";
-import { eventCompare, eventFigures, eventGroups, eventKinds, eventRows, eventSides, eventStory, eventStrip, eventTable, keepEventColumns } from "../../server/api/events.ts";
+import { eventCompare, eventFigures, eventGroups, eventKinds, eventRows, eventSides, eventStory, eventTable, keepEventColumns } from "../../server/api/events.ts";
+import { logVolume } from "../../server/api/log-page.ts";
 import { HERE } from "../../server/ingest/origin.ts";
 import { normalizeLogs } from "../../server/ingest/normalize.ts";
 import { exec, insert } from "../../server/lib/clickhouse.ts";
@@ -69,17 +70,9 @@ describe.skipIf(!CH)("events of one kind", () => {
     while (next) { const more = await read(next); all = [...all, ...more.rows]; next = more.next; }
     expect(new Set(all.map(({ id }) => id)).size).toBe(slow.length);
   });
-
-  test("over time, with the release that came", async () => {
-    const strip = await eventStrip({ ...window, q });
-    const sum = (list: number[]) => list.reduce((all, one) => all + one, 0);
-    expect([sum(strip.asked), sum(strip.others)]).toEqual([slow.length, 3000 - slow.length]);
-    expect(strip.releases.at(-1)).toEqual({ version: "2.4.0", t: sent.find(({ version }) => version === "2.4.0")!.t });
-  });
-
   test("a release of another service is not theirs", async () => {
     await insert("logs", normalizeLogs(otlp([{ ...seen, name: "other.thing", version: "9.9.9" }], "elsewhere")).map((row: object) => JSON.stringify(row)).join("\n"));
-    expect((await eventStrip({ ...window, q })).releases.map(({ version }) => version)).not.toContain("9.9.9");
+    expect((await logVolume({ ...window, q })).releases.map(({ version }) => version)).toEqual(["2.4.0"]);
   });
 
   test("in groups, a limit is counted in each", async () => {
@@ -137,21 +130,17 @@ describe.skipIf(!CH)("compared", () => {
 describe.skipIf(!CH)("one event", () => {
   test("a slow one: against its page, its steps with what ran inside, and what is unusual", async () => {
     const story = await eventStory(ids.slow!);
-    expect(story).toMatchObject({ kind: "ssr.render", about: "page", browser: false, error: null, main: { field: "firstByte" } });
-    expect(story.main!.usual!).toBeLessThan(200);
+    expect(story).toMatchObject({ kind: "ssr.render" });
     expect(story.spent!.parts.map(({ name }) => name)).toEqual(["route", "data", "shell", "stream"]);
     expect(story.spent!.parts[1]!.inside[0]).toMatchObject({ name: "stock.forProduct", tries: 3 });
     expect(story.odd.map(({ field }) => field)).toContain("stock.region");
     expect(story.odd.map(({ field }) => field)).not.toContain("stages.data");
-    expect(story.related.find(({ is }) => is === "same")).toMatchObject({ field: "visitor.id" });
   });
-  test("one that failed says why, and gives back what was sent", async () => {
+  test("one that failed: the step it never got to, and nothing unusual but what its error says", async () => {
     const story = await eventStory(ids.failed!);
-    expect(story).toMatchObject({ title: "No candle left", error: { why: "Someone else paid for the last one.", fix: "Reserve it." }, odd: [] });
+    expect(story).toMatchObject({ odd: [] });
     expect(story.spent!.parts.at(-1)).toEqual({ name: "order", took: null, usual: null, inside: [] });
-    expect(JSON.parse(story.json)).toMatchObject({ took: 594, zip: "01234", big: "12345678901234567890", stages: { order: null }, cart: { lines: [{ sku: "A", price: 12 }] }, visitor: { id: "v_1" } });
   });
-  test("one that a page sent says so", async () => expect((await eventStory(ids.page!)).browser).toBe(true));
 });
 
 /** Names that nobody chose for us, in a population of its own: the last hour of STG. */

@@ -1,5 +1,4 @@
-/* Sunken: it is filled in. */
-.box { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; height: var(--k-control); padding: 0 var(--k-in) 0 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-text-2); cursor: text; }
+.box { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; height: var(--k-control); padding: 0 var(--k-in) 0 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); color: var(--k-faint); cursor: text; }
 .box[data-lines] { align-items: flex-start; height: auto; padding: 8px 12px; }
 .input { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-plain) var(--k-text-field) / var(--k-lead-field) var(--k-sans); text-overflow: ellipsis; resize: none; }
 .input::placeholder { color: var(--k-muted); opacity: 1; }
@@ -21,7 +20,8 @@
 }
 .box:has([data-invalid]) { box-shadow: var(--k-well-edge-bad); }
 .box:focus-within { box-shadow: var(--k-well-edge-focus); }
-.box:has([data-disabled]) { opacity: 0.45; cursor: default; }
+.box:has([data-disabled]) { background: none; cursor: default; }
+.input:disabled { color: var(--k-muted); -webkit-text-fill-color: currentColor; opacity: 1; }
 
 @media (forced-colors: active) {
   .box { border: 1px solid; }

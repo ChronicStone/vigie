@@ -16,7 +16,7 @@ const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 type Made = { name: string; address: string; cron: string };
 /** The address, once. Only its hash is kept. */
-export function Address({ name, address, cron = "0 3 * * *", onDone }: Partial<Made> & Pick<Made, "name" | "address"> & { onDone: () => void }) {
+function Address({ name, address, cron = "0 3 * * *", onDone }: Partial<Made> & Pick<Made, "name" | "address"> & { onDone: () => void }) {
   const line = `${cron}  /srv/backup.sh && curl -fsS ${address}`;
   return (
     <>

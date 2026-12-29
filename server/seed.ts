@@ -190,7 +190,7 @@ function request(batch: Batch, t: number, environment: string, asked: Asked = {}
   return { ms: duration, status };
 }
 
-type Attempt = { /** Left out, any of those that answer. */ worker?: string; trace: string; kind: string; key: string; taskId: string; number: number; integration: string; fails?: { type: "retry" | "fail"; code: string; why: string; fix: string; errorName: string; message: string; status?: number }; duration: number; host?: string; method?: string; path?: string; status?: number; extra?: Record<string, unknown>; account?: string; user?: string; causedBy?: string; waitMs?: number; nextTry?: number; records?: Task[] };
+type Attempt = { /** Left out, any of those that answer. */ worker?: string; trace: string; kind: string; key: string; taskId: string; number: number; integration: string; fails?: { type: "retry" | "fail"; code: string; why: string; fix: string; errorName: string; message: string; status?: number; /** Its first frame, when it is not the call to the provider. */ thrownAt?: string }; duration: number; host?: string; method?: string; path?: string; status?: number; extra?: Record<string, unknown>; account?: string; user?: string; causedBy?: string; waitMs?: number; nextTry?: number; records?: Task[] };
 
 /** The only thing a worker says before a run ends: that it took it. */
 const started = (a: Pick<Attempt, "kind" | "taskId" | "key" | "number" | "account">, worker: string) => ({ operation: `task.${a.kind}`, action: "task.started", "task.id": a.taskId, "task.key": a.key, "task.attempt": a.number, "workspace.accountId": a.account, workerId: worker, logger: "tasks" });
@@ -240,7 +240,7 @@ function taskAttempt(batch: Batch, t: number, environment: string, a: Attempt): 
     ...a.extra,
   };
   if (a.fails) {
-    Object.assign(attributes, { reason: a.fails.code, "taskOutcome.code": a.fails.code, why: a.fails.why, fix: a.fails.fix, "error.name": a.fails.errorName, "error.message": a.fails.message, "error.stack": `${a.fails.errorName}: ${a.fails.message}\n    at ${a.kind.split(".")[0]}Client.request (app/modules/${a.kind.split(".")[0]}/services/${a.kind.split(".")[0]}.client.ts:${a.fails.errorName === "MailboxUnknown" ? "93:11" : "92:13"})\n    at ${a.kind.replace(/\W/g, "_")}.handle (app/modules/${a.kind.split(".")[0]}/handlers/${a.kind.split(".")[1] ?? "main"}.handler.ts:41:20)\n    at TaskRunner.run (node_modules/@acme/tasks/runner.js:88:5)` });
+    Object.assign(attributes, { reason: a.fails.code, "taskOutcome.code": a.fails.code, why: a.fails.why, fix: a.fails.fix, "error.name": a.fails.errorName, "error.message": a.fails.message, "error.stack": `${a.fails.errorName}: ${a.fails.message}\n    at ${a.fails.thrownAt ?? `${a.kind.split(".")[0]}Client.request (app/modules/${a.kind.split(".")[0]}/services/${a.kind.split(".")[0]}.client.ts:${a.fails.errorName === "MailboxUnknown" ? "93:11" : "92:13"})`}\n    at ${a.kind.replace(/\W/g, "_")}.handle (app/modules/${a.kind.split(".")[0]}/handlers/${a.kind.split(".")[1] ?? "main"}.handler.ts:41:20)\n    at TaskRunner.run (node_modules/@acme/tasks/runner.js:88:5)` });
   }
   add(batch.logs, key, {
     timeUnixNano: ns(t + a.duration),
@@ -260,13 +260,18 @@ const newTask = () => `tsk_${hex(6)}`;
 const STUCK = 7781;
 const orderKey = (number: number) => `order:order_${number}`;
 let order = 0;
+/** The number before the first, for so many orders before the worker stops. With room for a busy day: once the numbers before 7781 are used up, two orders would have the same one. A demo shorter than that trouble has none before it. */
+export function firstOrder(expected: number) {
+  const before = Math.max(0, expected);
+  return Math.max(1000, Math.round(STUCK - before - 4 * Math.sqrt(before)));
+}
 /** Cards asked since the newest release. */
 let charged = 0;
 /** Orders paid since the last time the metrics were sent. */
 let paid = 0;
 const nextOrder = (t: number) => (since(t, TROUBLE.workerLost) ? (order = Math.max(order + 1, STUCK)) : (order = Math.min(order + 1, STUCK - 1)));
 /** A template lost in one release and put back in the next: an issue someone can call fixed. */
-const LOST_TEMPLATE = { type: "fail" as const, code: "TEMPLATE_MISSING", why: "The receipt template for Belgium is not in this release.", fix: "Put receipts/fr-BE.html back.", errorName: "TemplateMissing", message: "Receipt template fr-BE is missing" };
+const LOST_TEMPLATE = { type: "fail" as const, code: "TEMPLATE_MISSING", why: "The receipt template for Belgium is not in this release.", fix: "Put receipts/fr-BE.html back.", errorName: "TemplateMissing", message: "Receipt template fr-BE is missing", thrownAt: "Templates.fill (app/modules/receipts/services/templates.ts:24:13)" };
 const RATE_LIMIT = { type: "retry" as const, code: "PROVIDER_RATE_LIMITED", why: "Parcelo answered 429 after 3 calls in 10 s.", fix: "The retry is scheduled in 1 min. Lower parcelo.ship concurrency if this repeats.", errorName: "ProviderRateLimited", message: "429 from Parcelo", status: 429 };
 const THROTTLED = { type: "retry" as const, code: "POSTWING_THROTTLED", why: "Postwing takes 4 e-mails a minute, and the shop sends more.", fix: "Send fewer a minute, or raise the Postwing quota.", errorName: "Throttling", message: "Maximum sending rate exceeded", status: 429 };
 const NO_MAILBOX = { type: "fail" as const, code: "MAILBOX_UNKNOWN", why: "The mailbox of this customer does not exist.", fix: "Ask the customer for another address.", errorName: "MailboxUnknown", message: "The mailbox does not exist", status: 400 };
@@ -637,9 +642,7 @@ export async function seed(options: SeedOptions) {
   readAt = 0;
   [mails, parcels, charged, paid, freed] = [mailQueue(), parcelQueue(), 0, 0, false];
   const checkouts = CHECKOUT.weight / WORK.reduce((sum, { weight }) => sum + weight, 0);
-  // With room for a busy day: once the numbers before it are used up, two orders would have the same one.
-  const expected = (hours * 60 - TROUBLE.workerLost) * rate * 0.8 * checkouts;
-  order = Math.max(1000, Math.round(STUCK - expected - 4 * Math.sqrt(expected)));
+  order = firstOrder((hours * 60 - TROUBLE.workerLost) * rate * 0.8 * checkouts);
   const deliver = delivery(options.arrived);
   let [produced, measured] = [0, 0];
 

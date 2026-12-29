@@ -8,9 +8,15 @@ import type { Page } from "playwright-core";
 export const ALLOWED: { is: string; said: RegExp; where?: RegExp; why: string }[] = [
   { is: "unit of a duration", said: /^\d+ (?:min|h|d)$/, where: /_option_/, why: "The choices of a control, 1 h, 6 h, 24 h: each is one word to press, and no figure." },
   { is: "unit of a duration", said: /./, where: /< svg|< div\._dots_/, why: "The scale of a chart steps back whole, its numbers too." },
+  { is: "unit of a duration", said: /./, where: / b < dd < div < dl$/, why: "Board Logs, the drawer: the facts under what happened are words in white, 18 ms, 4 of 8, and what is grey is what they are read against, usually 16 ms." },
+  { is: "status", said: /^[1-5]\d\d$/, where: / span < b < button < dd$/, why: "The same facts: 404 has its colour, in the face of the words beside it, 404 Not found." },
+  { is: "name in snake case", said: /./, where: / p < div\._happened_/, why: "Board Logs, the drawer of an error: its message is a title, white and in words, refused the sign-in: invalid_client." },
+  { is: "name in camel case", said: /./, where: / small < button\._head_\S+ < section < div\._fields_/, why: "Board Logs, the drawer of 62 fields: a folded group says its first fields in words, route, size, client." },
+  { is: "name in snake case", said: /./, where: / small < button\._head_\S+ < section < div\._fields_/, why: "The same." },
+  { is: "level", said: /^error$/, where: / p\._measure_/, why: "The word after a figure, 1 error: how many, and not how grave." },
 ];
 
-/** What is off, one line each: PLAIN has no ink, INK has that of another kind, COLOUR is not its token, SANS is not in mono, CAPITALS is a statement that is not in small letters. */
+/** What is off, one line each: FIELD is the name or the value of a recorded field in another look than its own, PLAIN has no ink, INK has that of another kind, COLOUR is not its token, or on a bar not that of the bar, SANS is not in mono, CAPITALS is a statement that is not in small letters. */
 export const readingOf = async (page: Page, tokens: readonly string[]): Promise<string[]> => (await inPage(page, tokens, [undefined]))[0]!.filter(isOff);
 /** The same in the dark, then in the light, of one page that stands still between the two. */
 export const readingInBoth = async (page: Page, tokens: readonly string[]): Promise<{ theme: "dark" | "light"; line: string }[]> => {
@@ -40,7 +46,12 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       const colours = new Map(tokens.map((name) => { probe.style.color = `var(--${name})`; return [name, getComputedStyle(probe).color] as const; }));
       probe.style.color = "var(--k-bad-ink)";
       colours.set("error", getComputedStyle(probe).color);
+      /** A recorded field, wherever it is said (board Logs, the drawer): its name in grey, its value in white, what went wrong in coral, why it was refused in amber. */
+      const FIELD = Object.fromEntries(Object.entries({ grey: "--k-text-2", quiet: "--k-muted", white: "--k-lit", coral: "--k-bad-ink", amber: "--k-warn-ink" }).map(([name, token]) => { probe.style.color = `var(${token})`; return [name, getComputedStyle(probe).color]; }));
       probe.remove();
+
+      /** The pieces it stands in: what to open to mend it. */
+      const where = (element: Element | null) => { const up: string[] = []; for (let at = element; at && up.length < 4; at = at.parentElement) up.push(`${at.localName}${at.classList[0] ? `.${at.classList[0]}` : ""}`); return up.join(" < "); };
 
       type Letter = { ink: string; mono: boolean; colour: string };
       /** The words that are read together, and what each letter wears. */
@@ -62,9 +73,23 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
         const ink = inked?.dataset.ink ?? "";
         const style = getComputedStyle(element);
         const mono = /mono/i.test(style.fontFamily.split(",")[0]!);
+        const bar = element.closest("[data-piece=time-lanes] [data-look]");
+        const named = element.closest("[data-field]");
+        if (named) {
+          // Over a column, that of the one it is sorted by is white.
+          const wears = named.closest("[role=columnheader]") ? [FIELD.quiet, FIELD.white] : [FIELD.grey];
+          if (!mono || !wears.includes(style.color)) out.add(`FIELD name "${text}" in ${style.color}${mono ? "" : ", not in mono"}, ${where(element)}`);
+          continue;
+        }
+        const held = element.closest("[data-piece=field] [data-press]");
+        if (held && !ink) {
+          const wears = element.closest("[data-wrong]") ? FIELD.coral : element.closest("[data-reason]") ? FIELD.amber : FIELD.white;
+          if (!mono || style.color !== wears) out.add(`FIELD value "${text}" in ${style.color}${mono ? "" : ", not in mono"}, ${where(element)}`);
+        }
         if (ink && !colours.has(ink)) out.add(`INK ${ink} is no kind "${text}"`);
-        else if (ink && style.color !== colours.get(ink)) out.add(`COLOUR ${style.color} for ${ink} "${text}"`);
-        if (ink && !mono) out.add(`SANS "${text}"`);
+        // On a bar in the colour of its lane there is one ink for all its words, that of the bar.
+        else if (ink && style.color !== (bar ? getComputedStyle(bar).color : colours.get(ink))) out.add(`COLOUR ${style.color} for ${ink} "${text}"`);
+        if (ink && !mono) out.add(`SANS ${ink.split("-")[0]} "${text}" in "${text}", ${where(element)}`);
         if (ink === "sql-keyword" && /[A-Z]/.test(text)) out.add(`CAPITALS "${text}"`);
         const whole = element.closest("[data-cut]") ?? element.closest("pre, [data-read], [data-name], [data-says]") ?? element;
         const kept = places.get(whole) ?? { text: "", letters: [] };
@@ -84,8 +109,6 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
         places.set(field, { text: field.value, letters: Array.from(field.value, () => ({ ink: field.closest<HTMLElement>("[data-ink]")?.dataset.ink ?? "", mono, colour })) });
       }
 
-      /** The pieces it stands in: what to open to mend it. */
-      const where = (element: Element | null) => { const up: string[] = []; for (let at = element; at && up.length < 4; at = at.parentElement) up.push(`${at.localName}${at.classList[0] ? `.${at.classList[0]}` : ""}`); return up.join(" < "); };
       /** What is said beside a value: the head of its column, or the word before it. */
       const labelOf = (element: Element): string => {
         const cell = element.closest("[role=gridcell], [role=cell], td");
@@ -98,11 +121,12 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       /** What it looks like, and which inks it may wear there. `at`: the group that is looked at. */
       const KINDS: { is: string; looks: RegExp; wears: RegExp; /** The word beside it that makes it one. */ beside?: RegExp }[] = [
         { is: "method", looks: /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)(?= +\/)|^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/g, wears: /^http-/ },
-        { is: "path", looks: /(?<![\w.:/~"'=@<>#-])\/(?:[a-z:[*{][\w:.*[\]{}-]*)(?:\/[\w:.*[\]{}-]*)*/gi, wears: /^(?:path|code)-/ },
+        // "7.2 /min" is a pace.
+        { is: "path", looks: /(?<![\w.:/~"'=@<>#-])(?!\/min\s*$)\/(?:[a-z:[*{][\w:.*[\]{}-]*)(?:\/[\w:.*[\]{}-]*)*/gi, wears: /^(?:path|code)-/ },
         { is: "what varies in a path", looks: /(?<=\/)(?::\w+|\[\w+\])/g, wears: /^path-param$/ },
         { is: "statement", looks: /^\s*(?:select .+ from|select from|insert into|update \S+ set|delete from|create (?:unique )?(?:table|index)|alter table) |^(?:SELECT|INSERT|UPDATE|DELETE) [^\s/]+$/gi, wears: /^sql-/ },
         { is: "host", looks: new RegExp(String.raw`(?<![\w@./-])${HOST}(?![\w.@-])`, "gi"), wears: /^host-/ },
-        { is: "dotted name", looks: new RegExp(String.raw`(?<![\w@./:$-])(?!${HOST}\b)[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+(?![\w@/.+-])`, "g"), wears: /^(?:job|code|host|log)-/ },
+        { is: "dotted name", looks: new RegExp(String.raw`(?<![\w@./:$-])(?!${HOST}\b|v\d)[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+(?![\w@/.+-])`, "g"), wears: /^(?:job|code|host|log)-/ },
         { is: "address", looks: /\bhttps?:\/\/[^\s"'<>]+/g, wears: /^host-/ },
         { is: "status code", looks: /^\s*[1-5]\d\d\s*$|(?<=(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \/\S* )[1-5]\d\d$/g, wears: /^status-/, beside: /^\s*(?:status|answer|answered|status code)\s*$/i },
         { is: "level", looks: /^\s*(?:fatal|error|warn|warning|info|debug|trace)\s*$/g, wears: /^(?:level-|log-field$|json-key$)/ },
@@ -122,6 +146,7 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       ];
       // What steps back as a whole has a grey unit already.
       const READ = new Set(["--k-text", "--k-lit"].map((name) => { const one = place.appendChild(document.createElement("i")); one.style.color = `var(${name})`; const { color } = getComputedStyle(one); one.remove(); return color; }));
+      const LIT = (() => { const one = place.appendChild(document.createElement("i")); one.style.color = "var(--k-lit)"; const { color } = getComputedStyle(one); one.remove(); return color; })();
       const AMOUNT = /^\s*[<>~]?\d[\d.,]*[ \u00a0](?:ms|s|min|h|d)\s*$/;
       const ID = /^\s*(?:(?:[a-z][a-z\d]{1,11}_(?=[a-z\d]*\d)|(?:usr|cus|acct|evt)_)[a-z\d]{4,}|(?=.*\d)(?=.*[a-f])(?:[\da-f]{7,64}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}))\s*$/i;
       for (const [whole, { text, letters }] of places) {
@@ -129,15 +154,20 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
         // The number is read, its unit steps back.
         if (AMOUNT.test(text)) { const said = letters.filter((_, i) => /\S/.test(text[i]!)); if (said.some(({ ink, colour }) => !ink && READ.has(colour))) out.add(`PLAIN unit of a duration "${text.trim()}" in "${labelOf(whole).trim().slice(0, 40)}", ${where(whole)}`); }
         // A language is read by its grammar: a path between quotes is a string there.
+        const isValue = whole.closest("[data-piece=field] [data-press]") !== null;
         const isLanguage = letters.some(({ ink }) => /^(?:sql|json|shell)-|^code-(?:keyword|string|variable)$/.test(ink));
         for (const { is, looks, wears, beside } of KINDS) {
           if (isLanguage && is !== "statement") continue;
+          // Its look was asserted above. These are read at a glance there too.
+          if (isValue && !/^(?:method|path|what varies in a path|statement|address|version|JSON)$/.test(is)) continue;
           if (beside && !(beside.test(labelOf(whole)) || /\//.test(text))) continue;
           for (const match of text.matchAll(looks)) {
             const at = match.index + match[0].search(/\S/);
             const { ink, mono } = letters[at]!;
             const said = `${match[0].trim().slice(0, 60)}`;
             const typed = whole.matches("input, textarea") ? "TYPED" : "PLAIN";
+            // The name of the thing a page or a panel is about, in its own header, is white as every name there.
+            if (!ink && mono && is === "version" && letters[at]!.colour === LIT && whole.closest("header[data-piece=object] h2")?.textContent === text) continue;
             if (!ink) out.add(`${typed} ${is} "${said}" in "${text.trim().replace(/\s+/g, " ").slice(0, 70)}", ${where(whole)}`);
             else if (!wears.test(ink) && ink !== "error") out.add(`INK ${ink} for a ${is} "${said}"`);
             else if (!mono) out.add(`SANS ${is} "${said}"`);

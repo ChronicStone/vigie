@@ -88,7 +88,10 @@ describe.skipIf(!CH)("many rows", () => {
   }, 120_000);
 
   test("the picture still holds every trace once", async () => {
-    expect(await traceField(day)).toMatchObject({ traces: TRACES + 500, failed: TRACES / 10 });
+    const { cells, sums } = await traceField(day);
+    expect(sums.all).toMatchObject({ traces: TRACES + 500, failed: TRACES / 10 });
+    const drawn = Object.values(cells).flat();
+    expect([2, 3].map((nth) => drawn.reduce((sum, cell) => sum + cell[nth]!, 0))).toEqual([TRACES + 500, TRACES / 10]);
   }, 30_000);
 
   test("the newest and the longest come first, a page after the other, each trace once", async () => {
@@ -109,9 +112,9 @@ describe.skipIf(!CH)("many rows", () => {
   }, 30_000);
 
   test("who calls a provider adds up to what it was asked, within a few in a hundred", async () => {
-    const { calls, callers, perMinute } = await providerPage({ ...day, host: "api.pay.example" });
+    const { calls, callers } = await providerPage({ ...day, host: "api.pay.example" });
     expect(calls).toBe(60_000);
-    const share = (entry: string) => callers.find((one) => one.entry === entry)!.perMinute / perMinute;
+    const share = (entry: string) => callers.find((one) => one.entry === entry)!.calls / calls;
     expect(share("GET /v1/pay")).toBeWithin(0.63, 0.7);
     expect(share("GET /v1/cart")).toBeWithin(0.3, 0.37);
   }, 30_000);

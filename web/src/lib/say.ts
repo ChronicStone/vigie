@@ -22,6 +22,8 @@ const pluralOf = (one: string) => (/[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}
 export const noun = (n: number, one: string, many = pluralOf(one)) => (n === 1 ? one : many);
 /** 1 run, 3 runs, 12,345 queries. */
 export const times = (n: number, one: string, many = pluralOf(one)) => `${count(n)} ${noun(n, one, many)}`;
+/** What was asked of a store, a provider or a queue: 31 queries, 4 calls, 1 job. */
+export const asked = (n: number, kind: string) => times(n, kind === "database" ? "query" : kind === "queue" ? "job" : "call");
 /** once, 3 times. */
 export const often = (n: number) => (n === 1 ? "once" : `${count(n)} times`);
 
@@ -46,12 +48,6 @@ export const since = (from: number, now: number) => {
 
 /** How much of a page moved under its reader: 0.02. */
 export const moved = (part: number) => part.toFixed(2);
-/** How long after the start of something: 0:18, 4:10, 1:02:45. For what follows step by step, on one clock. */
-export function after(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
-  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
-}
 
 /** A part of a whole, from 0 to 1: 0.4%, 4.8%, 59.6%. A few among many are never none, and nearly all is never all. `short`: 59%, where a tenth of a point changes nothing. */
 export function share(part: number, how?: "short"): string {
@@ -105,7 +101,8 @@ export function figure(value: number, unit = "", how?: "short"): string {
   if (Object.hasOwn(IN, unit)) return value < 0 ? `−${IN[unit]!(-value, how)}` : IN[unit]!(value, how);
   const big = Math.abs(value);
   const said = big >= 10_000 && how ? short.format(value) : big >= 1000 ? whole.format(value) : cut(value, big >= 10 ? 1 : 2);
-  return unit && unit !== "1" ? `${said} ${unit}` : said;
+  // A percentage touches its figure, whatever it is a part of.
+  return unit && unit !== "1" ? `${said}${unit.startsWith("%") ? "" : " "}${unit}` : said;
 }
 
 /** What was said, with its last unit apart: "1.24 s" is 1.24 and s, "1 min 15 s" is "1 min 15" and s. */
@@ -120,10 +117,16 @@ export function clock(time: number, to: "minute" | "second" | "thousandth" = "mi
   const minute = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return to === "minute" ? minute : `${minute}:${pad(at.getSeconds())}${to === "second" ? "" : `.${pad(at.getMilliseconds(), 3)}`}`;
 }
-/** 24 Dec, and its year when it is another one. */
+/** 2026-12-28 15:26:25.412 +01:00: to be copied, and read anywhere without a doubt. */
+export function stamp(time: number): string {
+  const at = new Date(time);
+  const off = -at.getTimezoneOffset();
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${clock(time, "thousandth")} ${off < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+}
+/** 24 Dec, and its year only when that day came back since: on 1 January, 31 Dec is still yesterday. */
 export function day(time: number, now = Date.now()): string {
   const at = new Date(time);
-  return `${at.getDate()} ${MONTHS[at.getMonth()]}${at.getFullYear() === new Date(now).getFullYear() ? "" : ` ${at.getFullYear()}`}`;
+  return `${at.getDate()} ${MONTHS[at.getMonth()]}${Math.abs(now - time) > 330 * DAY ? ` ${at.getFullYear()}` : ""}`;
 }
 /** 25 to 26 Dec, 28 Nov to 3 Dec: where there is little room. The month is said once, and the year only when these days came back since. */
 export function days(from: number, to: number, now = Date.now()): string {
@@ -135,9 +138,13 @@ export function days(from: number, to: number, now = Date.now()): string {
 export const weekday = (time: number) => WEEK[new Date(time).getDay()]!;
 /** December, or December 2025 in another year. */
 export const month = (time: number, now = Date.now()) => `${LONG[new Date(time).getMonth()]}${new Date(time).getFullYear() === new Date(now).getFullYear() ? "" : ` ${new Date(time).getFullYear()}`}`;
-const isToday = (time: number, now: number) => new Date(time).toDateString() === new Date(now).toDateString();
+export const isToday = (time: number, now = Date.now()) => new Date(time).toDateString() === new Date(now).toDateString();
 /** When, as short as it can be: 13:05 today, 24 Dec before. `full` where there is room or the day matters: 24 Dec, 13:05. */
 export const at = (time: number, how: "short" | "full" = "short", now = Date.now()) => (isToday(time, now) ? clock(time) : how === "short" ? day(time, now) : `${day(time, now)}, ${clock(time)}`);
+/** "18:52:30", and its day when that is not today: "27 Dec 18:52:30". */
+export const moment = (time: number, to: "second" | "thousandth", now = Date.now()) => `${isToday(time, now) ? "" : `${day(time, now)} `}${clock(time, to)}`;
+/** To the second today, which tells one line from the next, its day and its hour before: 18:52:30, 27 Dec, 18:52. */
+export const precise = (time: number, now = Date.now()) => (isToday(time, now) ? clock(time, "second") : at(time, "full", now));
 /** 3 min ago, 2 h ago, Yesterday, 24 Dec. */
 export function ago(time: number | null | undefined, now = Date.now()): string {
   if (!time) return "Never";
@@ -146,6 +153,8 @@ export function ago(time: number | null | undefined, now = Date.now()): string {
   if (gone >= DAY) return gone < 2 * DAY ? "Yesterday" : day(time, now);
   return `${gone < 59_500 ? `${Math.round(gone / 1000)} s` : gone < 3_570_000 ? `${Math.round(gone / 60_000)} min` : `${Math.round(gone / 3_600_000)} h`} ago`;
 }
+/** The same where the head of its column says that it is past: "10 min", "2 h", "Yesterday". */
+export const seen = (time: number, now = Date.now()) => ago(time, now).replace(/ ago$/, "");
 /** in 12 s, in 41 min, in 1 h 20 min. */
 export const ahead = (time: number, now = Date.now()) => (time - now <= 5000 ? "now" : `in ${time - now < 60_000 ? `${Math.round((time - now) / 1000)} s` : length(Math.round((time - now) / 60_000) * 60_000)}`);
 
@@ -156,4 +165,5 @@ export const country = (code: string) => named(countries, code);
 export const language = (code: string) => named(tongues, code);
 const named = (names: Intl.DisplayNames, code: string) => { try { return names.of(code) ?? code; } catch { return code; } };
 /** In the middle of a sentence. "API": a name in capitals keeps them. */
+export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const lowerFirst = (text: string) => (/^[A-Z][^A-Z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);

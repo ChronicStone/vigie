@@ -7,7 +7,7 @@ import type { Actor, ScopeInput } from "../api/http.ts";
 import { type MadeMetric, madeMetrics } from "../api/made-metrics.ts";
 import { halvesOf, otherOf } from "../lib/two.ts";
 import { unitOf } from "../query/unit.ts";
-import { named } from "../query/vocabulary.ts";
+import { isKnown, named } from "../query/vocabulary.ts";
 import { asBefore } from "./names.ts";
 import { spoken } from "./table.ts";
 
@@ -57,7 +57,7 @@ function received(here: Here, { key, id, label, said, ...thing }: Thing, words: 
   const called = said.label === "name" ? (words(id) ?? spoken(id.replaceAll(".", " "))) : label;
   const icon = /^(db|postgres|mysql|redis)/.test(id) ? "database" : /queue|waiting/.test(id) ? "queue" : thing.icon;
   const [value] = thing.fields;
-  return { key: from, label: called, icon, description: thing.description, owner: thing.owner, group: METRICS, fields: [...(value ? [{ ...fieldOf(value), label: "", names: ["value"] }] : []), ...splitsOf(here, from)] };
+  return { key: from, label: called, icon, description: thing.description, owner: thing.owner, group: METRICS, fields: [...(value ? [{ ...fieldOf(value), label: "", names: ["value"] }] : []), ...(isKnown(here.bounds.vocabulary, from) ? splitsOf(here, from) : [])] };
 }
 const fieldOf = ({ id, label, kind, unit, use }: ThingField): MetricField => ({ id, label, kind, unit, use, names: [id] });
 
@@ -91,7 +91,8 @@ export async function metricsHere({ q = "", keys = [], ...input }: ScopeInput & 
   const sees = here.bounds.sees.people === "shown";
   const shown = (thing: Thing): Metric[] => {
     if (!isHere(thing) || oldNames.has(thing.key) || thing.is === "address") return [];
-    if (thing.from === "vigie" && (thing.is === "gauge" || thing.is === "counter" || thing.is === "histogram")) return [received(here, thing, words)];
+    // The catalog remembers those that sent nothing in this period: they are here for the charts that show them already.
+    if (thing.from === "vigie" && (thing.is === "gauge" || thing.is === "counter" || thing.is === "histogram")) return isKnown(here.bounds.vocabulary, `metric:${thing.id}`) || keys.includes(`metric:${thing.id}`) ? [received(here, thing, words)] : [];
     const { key, label, icon, description, owner } = thing;
     // What the app defined stands together, unless it said under what: among all that was heard of its kind, nobody would see it.
     const group = thing.from === "yours" && thing.group.id === thing.is ? YOURS : thing.group;

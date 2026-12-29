@@ -1,5 +1,11 @@
 .none, .quiet { color: var(--k-muted); }
+.next { color: var(--k-muted); }
+.next b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .slow { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.late { color: var(--k-bad-ink); font-weight: inherit; }
+/* What the block comes to, at the end of its header. */
+.sums { white-space: nowrap; }
+.sums > b { margin-left: 12px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .lit { color: var(--k-lit); }
 .whole { flex: none; }
 /* The hours over a column, from one edge of it to the other. */

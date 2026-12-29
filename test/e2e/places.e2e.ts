@@ -143,6 +143,17 @@ describe("one thing", () => {
       }
       expect(wrong).toEqual({});
     });
+  test("an id that nothing can have is gone, and never something that did not load", async () => {
+    const wrong: string[] = [];
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const route of kinds)
+      for (const id of ["labels-wait", "a".repeat(600)]) {
+        await visit(route.replaceAll(/\$\w+/g, id));
+        const said = await page.locator("main").innerText();
+        if (!said.trim() || /did not load|Try again|^Not Found$/.test(said.trim())) wrong.push(`${route} ${id.slice(0, 12)}: ${said.slice(0, 80)}`);
+      }
+    expect(wrong).toEqual([]);
+  });
 });
 
 describe("what slides", () => {
@@ -150,7 +161,8 @@ describe("what slides", () => {
   const slide = (to: number) => page.locator("main").evaluate((main, at) => { main.scrollTop = at; }, to);
   const isNamed = (inBar: boolean) => page.waitForFunction((is) => ((document.querySelector("header h1") as HTMLElement).offsetWidth > 1) === is, inBar);
   beforeEach(async () => {
-    await page.setViewportSize({ width: 375, height: 700 });
+    // Low enough for ten providers to be longer than the screen.
+    await page.setViewportSize({ width: 375, height: 420 });
     await visit("/services/providers");
   });
   const open = async () => {

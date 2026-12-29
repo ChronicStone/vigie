@@ -1,0 +1,19 @@
+.sketch { --tone: var(--k-blue); --soft: var(--k-blue-soft); --dots: var(--k-blue-dots); position: relative; flex: none; min-width: 0; }
+.sketch[data-bad] { --tone: var(--k-bad); --soft: var(--k-bad-soft); --dots: var(--k-bad-dots); }
+.sketch > svg { position: absolute; inset: 0; shape-rendering: crispEdges; }
+.sketch > span:last-child:not([data-wire]) { position: absolute; right: var(--k-edge); bottom: 8px; left: var(--k-edge); display: flex; justify-content: space-between; }
+.sketch text { fill: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; }
+.sketch text:is([data-named]) { paint-order: stroke; stroke: var(--k-ground); stroke-width: 6px; }
+.sketch :is(text[data-lit], tspan) { fill: var(--k-lit); font-weight: var(--k-weight-strong); }
+.line { fill: none; stroke: var(--tone); stroke-width: var(--k-chart-line); }
+.usual { fill: none; stroke: var(--k-faint); stroke-dasharray: 4 3; }
+.grid { stroke: var(--k-grid); }
+.axis { stroke: var(--k-axis); }
+.on { fill: var(--tone); }
+.wrong { fill: var(--k-bad); }
+.lit { fill: var(--k-lit); }
+.none { fill: var(--k-unlit); }
+.gone { stroke: var(--k-bad-dim); stroke-width: 3px; stroke-dasharray: 3 3; }
+.good { fill: var(--k-ok); }
+.rest { fill: var(--k-ok-tag); }
+@media (forced-colors: active) { .sketch > svg { forced-color-adjust: none; } }

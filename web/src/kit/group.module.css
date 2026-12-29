@@ -1,0 +1,23 @@
+/* The head of a group: a quiet band, in the red when what is under it is wrong. --k-named: where the names under it start, when that is not the edge. */
+.head { position: relative; display: flex; align-items: center; gap: var(--k-gap); width: 100%; height: var(--k-row-dense); margin: 0; padding: 0 var(--k-edge) 0 var(--k-named, var(--k-edge)); border: 0; background: var(--k-band); color: var(--k-muted); font: var(--k-weight-name) var(--k-text-small) / var(--k-lead) var(--k-sans); font-variant-numeric: tabular-nums; text-align: start; cursor: pointer; }
+/* Folded, the next one follows at once. */
+.head[aria-expanded="false"] { border-bottom: 1px solid var(--k-line); }
+.head b { overflow: hidden; color: var(--k-lit); font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
+/* The note gives room before the name does. */
+.head small { flex-shrink: 100; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--k-text-caption); font-weight: var(--k-weight-plain); }
+.head svg { margin-left: auto; }
+.head small + svg { margin-left: 0; }
+.head[aria-expanded="false"] > svg { rotate: -90deg; }
+.head:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .head:hover > svg { color: var(--k-lit); } }
+.head[data-tone] { padding-left: calc(var(--k-named, calc(var(--k-edge) + var(--k-mark) + var(--k-gap)))); }
+.head[data-tone]::before { content: ""; position: absolute; left: var(--k-edge); width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); forced-color-adjust: none; }
+.head[data-tone="bad"] { background: var(--k-bad-head); }
+.head[data-tone="bad"]::before { background: var(--k-bad); }
+.head[data-tone="bad"] > span { color: var(--k-bad-ink); }
+.head[data-tone="warn"]::before { background: var(--k-warn); }
+.head[data-tone="new"]::before { background: var(--k-blue); }
+.head[data-tone="good"]::before { background: var(--k-ok); }
+/* What is done about them stands over the head, which is pressed around it. */
+.acts { --k-control: var(--k-row-dense); position: relative; flex: 1; min-width: 0; }
+.acts > span { position: absolute; inset-block: 0; right: calc(var(--k-edge) + 12px); display: flex; align-items: center; }

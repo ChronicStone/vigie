@@ -2,14 +2,17 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { act, offered } from "../definitions/act.ts";
 import { flowNow } from "../definitions/flows.ts";
 import { type At, askAt, filled, type Subject } from "../definitions/show.ts";
+import { followed, stepNames } from "../definitions/followed.ts";
 import { type Moment, seenLately, type Told } from "../definitions/one.ts";
 import { withShipped } from "../definitions/shipped.ts";
 import { definitionsOf, EDITING } from "../definitions/store.ts";
-import { briefsOf, entityOf, thing } from "../definitions/things.ts";
+import { briefsOf, kindsOf, kindsSeen, entityOf, thing } from "../definitions/things.ts";
+import { waysOf } from "../definitions/ways.ts";
 import { heldOf, unfinished, type Unfinished } from "../definitions/unfinished.ts";
 import { milliseconds } from "../query/time.ts";
 import { type Actor } from "./http.ts";
 import { projectHere } from "./place.ts";
+import { stepsOf } from "./process-board.ts";
 
 const here = () => projectHere() ?? DEFAULT_PROJECT;
 
@@ -34,7 +37,9 @@ export async function layouts(actor: Actor) {
       routes: shows(manifest.routes),
       errors: shows(manifest.errors),
       known: { jobs: known(manifest.jobs), routes: known(manifest.routes), errors: known(manifest.errors) },
-      entities: Object.fromEntries(Object.entries(manifest.entities).map(([name, { title, ids, show, load, facts }]) => [name, { title, ids, show, load: Boolean(load), facts: Object.entries(facts ?? {}).map(([label, fact]) => ({ label, ...("kind" in fact && { kind: fact.kind }) })) }])),
+      entities: Object.fromEntries(Object.entries(manifest.entities).map(([name, { title, ids, show, load, facts }]) => [name, { title, ids, show, load: Boolean(load), flows: waysOf(manifest, name, "").map(({ process }) => process), facts: Object.entries(facts ?? {}).map(([label, fact]) => { const kind = "kind" in fact ? fact.kind : kindsSeen(project, name)[label]; return { label, ...(kind && { kind }) }; }) }])),
+      /** How many steps each flow has, so that the page of one waits with as many. */
+      flows: Object.fromEntries(followed().map((flow) => [flow.id, stepsOf(flow).length])),
       dashboards: Object.fromEntries(Object.entries(manifest.dashboards).map(([name, { title, group, period, show }]) => [name, { title, group, period, show }])),
       signals: Object.fromEntries(Object.entries(manifest.signals).map(([name, { title }]) => [name, { title }])),
       components: Object.fromEntries(Object.entries(manifest.components).map(([name, { script }]) => [name, Bun.hash(script).toString(36)])),
@@ -74,11 +79,23 @@ export type ThingPage = Awaited<ReturnType<typeof thingPage>>;
 
 /** In "Order 7781" the number is what an id has too. */
 const idIn = (typed: string) => typed.trim().split(/\s+/).toSorted((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)) || b.length - a.length)[0]!;
-/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. */
-export async function thingList({ q, ...input }: { entity: string; q?: string } & Moment) {
+const PAGE = 50;
+/** The ones that were spoken of in the period, the newest first. One that is looked for is found whenever it was. `page`: so many at a time, from 0; without it the 200 newest. `failed`: only those the red figure of the list counts. */
+export async function thingList({ q, page, failed, ...input }: { entity: string; q?: string; page?: number; failed?: boolean } & Moment, by: Actor) {
   const project = here();
   const entity = entityOf(project, input.entity);
   const now = Date.now();
-  const [rows, held] = await Promise.all([q ? seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q)) : seenLately(entity, input), heldOf(entity, input.env)]);
-  return { title: entity.title ?? null, rows: rows.map((one) => ({ ...one, held: held.has(one.id) })) };
+  const read = async () => {
+    if (q) return seenLately(entity, { env: input.env, from: Math.min(input.from, now - 30 * DAY), to: now }, 200, idIn(q), 0, failed);
+    if (page === undefined) return seenLately(entity, input, 200, "", 0, failed);
+    const rows = await seenLately(entity, input, PAGE, "", page * PAGE, failed);
+    // An old address, when fewer are left.
+    return rows.length || !page ? rows : ((page = 0), seenLately(entity, input, PAGE, "", 0, failed));
+  };
+  const [rows, held, kinds] = await Promise.all([read(), heldOf(entity, input.env), kindsOf(project, input.entity, input.env, by)]);
+  const names = stepNames(input.entity);
+  return {
+    title: entity.title ?? null, of: rows[0]?.of ?? 0, failing: rows[0]?.failing ?? 0, from: (page ?? 0) * PAGE, /** Of what kind each fact is that the project says nothing of: the columns are the same with rows and without. */ kinds,
+    rows: rows.map(({ broke, failing: _, ...one }) => ({ ...one, held: held.has(one.id), /** The step it did not pass, when the project says its steps. */ at: names.get(held.get(one.id) ?? "") ?? broke.flatMap((work) => names.get(work) ?? [])[0] ?? null })),
+  };
 }

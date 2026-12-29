@@ -8,13 +8,16 @@ import { ENTRY, FAILED, KIND, slowestOf, traceSearch, WHY } from "./trace-search
 
 /** A part of the picture: between two moments, between two lengths in ms. */
 export type TraceBox = { from: number; to: number; least: number; most: number };
-export type TraceAsk = ScopeInput & { q?: string; /** Only those that failed. */ failed?: boolean };
+/** What began it: a call to the app, or a job. Neither, for a page that loads or a command: those are in the list of all. */
+export type TraceIs = "request" | "job";
+const IS: Record<TraceIs, string> = { request: "SpanAttributes['http.request.method'] != '' AND TaskKind = ''", job: "TaskKind != ''" };
+export type TraceAsk = ScopeInput & { q?: string; /** Only those that failed. */ failed?: boolean; is?: TraceIs };
 
 /** The spans that began a trace, among those asked for. */
 function asked(ask: TraceAsk, scope: Scope, box?: TraceBox) {
   const over = box ? { ...scope, from: Math.max(scope.from, box.from), to: Math.min(scope.to, box.to) } : scope;
   const search = traceSearch(ask.q ?? "", scope);
-  const parts = [where(over), ENTRY, search.sql, ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : ""].filter(Boolean);
+  const parts = [where(over), ENTRY, search.sql, ask.is ? IS[ask.is] : "", ask.failed ? FAILED : "", box ? "Duration BETWEEN {least:Float64} * 1e6 AND {most:Float64} * 1e6" : ""].filter(Boolean);
   // To ask about what is inside a trace is by far the longest part, and must be asked once.
   return { sql: parts.join(" AND "), costly: search.sql.includes("(SELECT"), params: { ...scopeParams(over), ...search.params, ...(box && { least: box.least, most: box.most }) } as Params };
 }
@@ -65,27 +68,38 @@ async function firstTraces<T extends { id: string }>(one: Asked, order: keyof ty
 const ACROSS = 480;
 /** Rows of the picture for each tenfold of time. */
 const TENFOLD = 36;
+/** Some traces in figures. `refused`: answered 4xx, which is not a failure of the app. The lengths are in ms. */
+export type TraceSum = { traces: number; failed: number; refused: number; p50: number; p95: number };
 export type TraceField = {
   /** How many moments and how many heights for a tenfold the numbers below count in. */
   across: number;
   tenfold: number;
-  /** Where there is at least one trace: its moment, its height, how many, and how many of them failed. */
-  cells: [x: number, y: number, traces: number, failed: number][];
-  traces: number;
-  failed: number;
+  /** Where there is at least one trace, by what they are: its moment, its height, how many, how many of them failed, how many were refused. */
+  cells: Record<TraceIs | "other", [x: number, y: number, traces: number, failed: number, refused: number][]>;
+  sums: Record<TraceIs | "all", TraceSum>;
   never: boolean;
 };
 /** Every trace of the period by when it began and how long it took, as a picture: a million of them weigh what a thousand do. */
 export async function traceField(ask: TraceAsk): Promise<TraceField> {
   const scope = scopeOf(ask);
   const one = asked(ask, scope);
-  const sql = await begunForSum(one, `intDiv((toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}) * ${ACROSS}, {length:Int64}) AS x, toInt32(floor(log10(greatest(toFloat64(Duration), 1e4) / 1e6) * ${TENFOLD})) AS y, ${FAILED} AS bad`);
-  const cells = await query<{ x: number; y: number; n: number; bad: number }>(`SELECT x, y, count() AS n, countIf(bad) AS bad FROM (${sql}) GROUP BY x, y`, { params: { ...one.params, start: scope.from, length: Math.max(1, scope.to - scope.from) } });
-  const traces = cells.reduce((sum, { n }) => sum + n, 0);
+  const sql = await begunForSum(one, `intDiv((toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}) * ${ACROSS}, {length:Int64}) AS x, toInt32(floor(log10(greatest(toFloat64(Duration), 1e4) / 1e6) * ${TENFOLD})) AS y, multiIf(${IS.job}, 'job', ${IS.request}, 'request', 'other') AS is, ${FAILED} AS bad, NOT bad AND HttpStatus BETWEEN 400 AND 499 AS turned, Duration AS ms`);
+  const params = { ...one.params, start: scope.from, length: Math.max(1, scope.to - scope.from) };
+  const [rows, usual] = await Promise.all([
+    query<{ is: TraceIs | "other"; x: number; y: number; n: number; bad: number; turned: number }>(`SELECT is, x, y, count() AS n, countIf(bad) AS bad, countIf(turned) AS turned FROM (${sql}) GROUP BY is, x, y`, { params }),
+    query<{ is: TraceIs | "other" | ""; p50: number; p95: number }>(`SELECT is, quantileTDigest(0.5)(ms) / 1e6 AS p50, quantileTDigest(0.95)(ms) / 1e6 AS p95 FROM (${sql}) GROUP BY is WITH ROLLUP`, { params }),
+  ]);
+  const cells: TraceField["cells"] = { request: [], job: [], other: [] };
+  for (const { is, x, y, n, bad, turned } of rows) cells[is].push([x, y, n, bad, turned]);
+  const sumOf = (some: TraceField["cells"]["job"], is: string): TraceSum => {
+    const { p50 = 0, p95 = 0 } = (some.length > 0 && usual.find((row) => row.is === is)) || {};
+    const [traces, failed, refused] = [2, 3, 4].map((nth) => some.reduce((sum, cell) => sum + cell[nth]!, 0)) as [number, number, number];
+    return { traces, failed, refused, p50, p95 };
+  };
+  const all = sumOf(Object.values(cells).flat(), "");
   return {
-    across: ACROSS, tenfold: TENFOLD, traces, failed: cells.reduce((sum, { bad }) => sum + bad, 0),
-    cells: cells.map(({ x, y, n, bad }) => [x, y, n, bad]),
-    never: traces === 0 && (await query("SELECT 1 AS one FROM spans WHERE Environment = {env:String} LIMIT 1", { params: { env: scope.env } })).length === 0,
+    across: ACROSS, tenfold: TENFOLD, cells, sums: { all, request: sumOf(cells.request, "request"), job: sumOf(cells.job, "job") },
+    never: all.traces === 0 && (await query("SELECT 1 AS one FROM spans WHERE Environment = {env:String} LIMIT 1", { params: { env: scope.env } })).length === 0,
   };
 }
 
@@ -97,16 +111,21 @@ export type TraceLine = {
   bad: boolean; /** "402 card_declined" */ why: string; customer: { id: string; name: string } | null; service: string; host: string; release: string;
   /** What took the time, in the order it first came. Together they are one. */
   parts: [kind: TraceKind, share: number][];
+  /** How many steps it has, itself among them. */
+  spans: number;
   /** What it was about, as the team says it. */
   says?: string;
 };
-const lineOf = (row: Begun, why: string, spent: Spent[], says: string): TraceLine => ({
+/** The method has a column of its own: a name that begins with it says the rest. */
+const nameOf = ({ route, method, name, path }: Begun) => route || (method && name === method && path) || (method && name.startsWith(`${method} `) ? name.slice(method.length + 1) : name.replace(/^task /, ""));
+const lineOf = (row: Begun, why: string, { spent, spans }: Inside, says: string): TraceLine => ({
   ...(says && { says }),
-  id: row.id, t: row.t, duration: row.duration, method: row.method, name: row.route || (row.method && row.name === row.method && row.path) || row.name.replace(/^task /, ""), job: Boolean(row.task), bad: Boolean(row.bad), why: row.bad ? why : "",
-  customer: row.account ? { id: row.account, name: accountName(row.account) || row.account } : null, service: row.service, host: row.host, release: row.release, parts: partsOf(row.duration, spent),
+  id: row.id, t: row.t, duration: row.duration, method: row.method, name: nameOf(row), job: Boolean(row.task), bad: Boolean(row.bad), why: row.bad ? why : "",
+  customer: row.account ? { id: row.account, name: accountName(row.account) || row.account } : null, service: row.service, host: row.host, release: row.release, parts: partsOf(row.duration, spent), spans,
 });
 
 type Spent = { id: string; kind: TraceKind; ms: number; at: number };
+type Inside = { spent: Spent[]; spans: number };
 /** What the steps took, and what is left for the code around them. Steps that ran together share the time there was. */
 export function partsOf(duration: number, spent: readonly Omit<Spent, "id">[]): TraceLine["parts"] {
   const inside = spent.filter(({ ms }) => ms > 0).toSorted((a, b) => a.at - b.at);
@@ -124,21 +143,21 @@ export async function traceLines(ask: TraceAsk & { box?: TraceBox; slowest?: boo
   const rows = await firstTraces<Begun>(asked(ask, scope, ask.box), ask.slowest ? "longest" : "newest", ROW, { offset: Math.max(0, Math.floor(ask.offset ?? 0)), limit });
   const moment = { env: scope.env, from: scope.from, to: Date.now() };
   const [facts, lines] = await Promise.all([factsOf(rows, scope), linesOf("request", rows.filter(({ route }) => route).map(({ id, method, route }) => ({ id, names: [`${method} ${route}`, route] })), moment), loadPeople()]);
-  return { rows: rows.map((row) => lineOf({ ...row, account: row.account || (facts.account.get(row.id) ?? "") }, facts.why.get(row.id) ?? "", facts.spent.get(row.id) ?? [], lines.get(row.id)?.says ?? "")), next: rows.length === limit ? (ask.offset ?? 0) + limit : null };
+  return { rows: rows.map((row) => lineOf({ ...row, account: row.account || (facts.account.get(row.id) ?? "") }, facts.why.get(row.id) ?? "", facts.inside.get(row.id) ?? { spent: [], spans: 1 }, lines.get(row.id)?.says ?? "")), next: rows.length === limit ? (ask.offset ?? 0) + limit : null };
 }
 
 /** Why those traces failed, where their time went, and whose they are when only their logs say it, as for a job. */
 async function factsOf(rows: readonly Begun[], scope: Scope) {
-  if (!rows.length) return { why: new Map<string, string>(), spent: new Map<string, Spent[]>(), account: new Map<string, string>() };
+  if (!rows.length) return { why: new Map<string, string>(), inside: new Map<string, Inside>(), account: new Map<string, string>() };
   const params = { env: scope.env, from: dt(Math.min(...rows.map(({ t }) => t)) - 1000), to: dt(Math.max(...rows.map(({ t, duration }) => t + duration)) + 60_000), ids: rows.map(({ id }) => id) };
   const mine = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND TraceId IN {ids:Array(String)}";
   const orphans = rows.filter(({ account }) => !account).map(({ id }) => id);
   const [spent, why, accounts] = await Promise.all([
-    query<Spent>(`SELECT TraceId AS id, ${KIND} AS kind, sum(Duration) / 1e6 AS ms, toUnixTimestamp64Micro(toDateTime64(min(Timestamp), 6)) AS at FROM spans WHERE ${mine} AND kind != 'code' GROUP BY id, kind`, { params }),
+    query<Spent & { spans: number }>(`SELECT TraceId AS id, ${KIND} AS kind, count() AS spans, sum(Duration) / 1e6 AS ms, toUnixTimestamp64Micro(toDateTime64(min(Timestamp), 6)) AS at FROM spans WHERE ${mine} GROUP BY id, kind`, { params }),
     rows.some(({ bad }) => bad) ? query<{ id: string; why: string }>(`SELECT TraceId AS id, ${WHY} AS why FROM spans WHERE ${mine} GROUP BY id HAVING why != ''`, { params: { ...params, ids: rows.filter(({ bad }) => bad).map(({ id }) => id) } }) : [],
     orphans.length ? query<{ id: string; account: string }>(`SELECT TraceId AS id, any(AccountId) AS account FROM logs WHERE ${mine} AND AccountId != '' GROUP BY id`, { params: { ...params, ids: orphans } }) : [],
   ]);
-  return { account: new Map(accounts.map((one) => [one.id, one.account])), why: new Map(why.map((one) => [one.id, one.why])), spent: Map.groupBy(spent, ({ id }) => id) };
+  return { account: new Map(accounts.map((one) => [one.id, one.account])), why: new Map(why.map((one) => [one.id, one.why])), inside: new Map([...Map.groupBy(spent, ({ id }) => id)].map(([id, kinds]): [string, Inside] => [id, { spent: kinds.filter(({ kind }) => kind !== "code"), spans: kinds.reduce((sum, { spans }) => sum + spans, 0) }])) };
 }
 
 /** The trace a dot stands for: the nearest one in that part of the picture. */

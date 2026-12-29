@@ -1,5 +1,6 @@
 import type { Held } from "@server/access/grants.ts";
 import type { Reach } from "@server/access/reach.ts";
+import { envLabel } from "../lib/scope.ts";
 
 export type Project = { id: string; name: string; environments: { key: string; label: string }[] };
 export type RoleName = { id: string; name: string; level: "org" | "project"; permissions: readonly string[] };
@@ -44,6 +45,9 @@ const mapRoles = (roles: Roles, to: string): Roles => Object.fromEntries(Object.
 export const withRole = (access: Access, role: string): Access => ({ in: Object.fromEntries(Object.entries(access.in).map(([id, held]) => [id, mapRoles(held, role)])), next: mapRoles(access.next, role) });
 /** Every role in it, once. */
 export const rolesIn = ({ in: held, next }: Access) => [...new Set([...Object.values(held), next].flatMap((roles) => Object.values(roles)))];
+
+/** What an environment is called on every page. One that its project has no more is said as the top bar knows it. */
+export const labelIn = (project: Pick<Project, "environments"> | undefined, key: string) => project?.environments.find((one) => one.key === key)?.label ?? envLabel(key);
 
 const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
 /** "Every environment", "prod and staging", "None". */

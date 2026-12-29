@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { z } from "@web/lib/search.ts";
 import { agentRequest, onwardWith } from "@web/access/arrived.ts";
 import { Ashore } from "@web/access/ashore.tsx";
@@ -9,7 +9,7 @@ import css from "@web/access/ask-form.module.css";
 import { CodeForm } from "@web/access/code-form.tsx";
 import { SetSecondFactor } from "@web/access/second-factor.tsx";
 import { beforeQuery, inside, isLate, readBefore, signIn, type Before } from "@web/access/sign-in.ts";
-import { Avatar, Button, ButtonLink, Hole, Pairs, Read, usePlan } from "@web/kit/index.ts";
+import { Button, ButtonLink, Hole, Pairs, Read, Things, usePlan } from "@web/kit/index.ts";
 import { forgetWhoWasHere } from "../shell/kept.ts";
 
 const search = z.object({ next: z.string().optional().catch(undefined), invite: z.string().optional().catch(undefined), reset: z.string().optional().catch(undefined), error: z.string().optional().catch(undefined), error_description: z.string().optional().catch(undefined) });
@@ -42,8 +42,10 @@ function Asked({ before, refetch }: { before: Before; refetch: () => unknown }) 
   const request = agentRequest();
   const [step, setStep] = useState<Step>("in");
   const [isKeeping, setKeeping] = useState(false);
+  // Never behind the app, which sent them here: the two would send them to each other.
+  const [now] = useState(() => Date.now());
   const onward = request ? onwardWith(request) : inside(next);
-  const isIn = before.mode === "local" || Boolean(before.actor && !before.ask && !isLate(before));
+  const isIn = before.mode === "local" || Boolean(before.actor && !before.ask && !isLate(before, now));
   // Someone who is in already has nothing to do here.
   useEffect(() => { if (isIn && !reset) location.replace(onward); }, [isIn, reset, onward]);
   const enter = async () => {
@@ -157,19 +159,18 @@ function NewPassword({ token, onDone }: { token: string; onDone: () => void }) {
 
 function NoAccess({ before, refetch }: { before: Before; refetch: () => unknown }) {
   return (
-    <Ashore title="No access yet" note={`You are signed in as ${before.actor!.name}`} footer={<><Button kind="primary" icon="retry" onClick={() => void refetch()}>Look again</Button><LeaveButton /></>}>
-      <People>{before.ask!.map(({ name, email }) => <p key={email}><Avatar name={name} /><span>{name}</span><a href={`mailto:${email}`}><Read>{email}</Read></a></p>)}</People>
+    <Ashore title="No access yet" note={<>Signed in as <b>{before.actor!.name}</b></>} isAway footer={<><Button kind="primary" onClick={() => void refetch()}>Look again</Button><LeaveButton kind="secondary" /></>}>
+      <div className={css.people}><h2>Ask</h2><Things label="Ask" rows={before.ask!} rowId={({ email }) => email} thing={({ name, email }) => ({ who: name, name, under: <a href={`mailto:${email}`}><Read>{email}</Read></a> })} /></div>
     </Ashore>
   );
 }
-const People = ({ children }: { children: ReactNode }) => <div className={css.people}>{children}</div>;
 
-function LeaveButton() {
+function LeaveButton({ kind = "quiet" }: { kind?: "quiet" | "secondary" }) {
   const [leaving, setLeaving] = useState(false);
   const leave = async () => {
     setLeaving(true);
     await signIn("/sign-out", {}).catch(() => {});
     location.assign("/login");
   };
-  return <Button kind="quiet" working={leaving} onClick={() => void leave()}>Sign out</Button>;
+  return <Button kind={kind} working={leaving} onClick={() => void leave()}>Sign out</Button>;
 }

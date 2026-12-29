@@ -20,6 +20,13 @@ export const reading = <T>(what: Reading, run: () => T): T => current.run(what, 
 /** For Vigie's own work, such as checking every alert. */
 export const forVigie = <T>(run: () => T): T => current.run("everything", run);
 export const nowReading = () => current.getStore() ?? unlessTold;
+/** The same words for all those who may read the same, whatever the order their rights came in: for the name of an answer that is kept. */
+export function whoReads(): string {
+  const what = nowReading();
+  if (typeof what === "string") return what;
+  const { project, environments, people = new Set<string>() } = what;
+  return JSON.stringify([project.id, environments && [...environments].toSorted(), people === "shown" ? people : [...people].toSorted()]);
+}
 /** Something called later, from a stream or a timer, that must read what is readable now. */
 export const stillReading = <A extends unknown[], R>(run: (...args: A) => R) => {
   const what = nowReading();

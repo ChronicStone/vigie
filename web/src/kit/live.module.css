@@ -1,0 +1,9 @@
+.live, .lost { display: flex; align-items: center; gap: var(--k-gap); }
+.live > svg { color: var(--k-faint); }
+.live[data-on] > svg { color: var(--k-blue); }
+.lost > i { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-bad); forced-color-adjust: none; }
+.lost > b { font-weight: inherit; }
+.lost > time { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+
+/* The mark and the hour are enough on a phone. Read aloud, the words are there. */
+@media (max-width: 600px) { .lost > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

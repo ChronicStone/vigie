@@ -1,13 +1,42 @@
-/* The table keeps its place in the column; this only hears a double press and Enter. */
-.list { display: contents; }
-/* The titles take what a list has: beside this one the rail is a little narrower, until someone drags it. */
-.page { display: contents; }
-@media (min-width: 1181px) { .page { --k-rail: 400px; } }
-/* The bars go up to the edge of their narrow column. */
-.trend { display: inline-block; margin-inline-end: -8px; vertical-align: middle; }
 .choices { display: grid; gap: 4px; max-height: 320px; overflow: auto; }
 /* A note is written on the whole line, its button beside it. */
 .write { display: flex; flex: 1; gap: var(--k-beside); min-width: 0; }
 .write > :first-child { flex: 1; min-width: 0; }
 /* When it was last there. */
 .quiet { color: var(--k-text-2); }
+/* Who has it: their letters, then their name. */
+.who { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+/* How many are picked, in the place of the tabs. */
+.picked { flex: none; font-weight: var(--k-weight-strong); }
+/* Nobody, nothing: said, and quiet. */
+.muted { color: var(--k-muted); }
+/* What nobody met today. */
+.rest, .rest * { color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.act { display: flex; align-items: center; justify-content: flex-end; gap: 12px; width: 100%; }
+.act > svg { flex: none; rotate: -90deg; color: var(--k-muted); }
+[role="row"]:is(:hover, [aria-selected="true"]) .act > svg { color: var(--k-lit); }
+/* Beside the tabs, with room for a sentence. */
+.find { flex: 0 1 440px; min-width: 120px; margin-left: 8px; }
+/* Offered on the row under the pointer and on the one the keys are on. Hidden, the Tab key does not stop at it. */
+.take { visibility: hidden; }
+[role="row"]:is(:hover, [aria-selected="true"]) .take, .take:is(:focus-within, [data-going]) { visibility: visible; }
+/* Without a pointer it is always there. */
+@media (hover: none) { .take { visibility: visible; } }
+/* Its errors stand under each other, whatever the length of what is before them. */
+.counted { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.counted > :first-child { min-width: 136px; }
+.small { display: grid; gap: 4px; width: 100%; }
+.said, .on { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+.said > :first-child { flex: 1; min-width: 0; }
+.when { display: grid; flex: none; gap: 2px; justify-items: end; color: var(--k-muted); font-size: var(--k-text-small); }
+.when b { color: var(--k-text); font-weight: var(--k-weight-strong); }
+.on { align-items: end; font-size: var(--k-text-small); }
+@media (max-width: 600px) { .find { flex: 1 1 200px; margin-right: calc(-1 * var(--k-edge)); margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); } }
+/* What it holds up, up to the edge of its cell, and that it is read elsewhere. */
+.held { display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--k-muted); }
+.held > svg { flex: none; rotate: -90deg; }
+@media (hover: hover) { .held:hover { color: var(--k-lit); } }
+/* What is under a name nobody knows yet: it keeps its room, and is drawn once the name says how many lines it has. */
+.guessed { visibility: hidden; }
+/* Under the code: what called it. */
+.frames { border-top: 1px solid var(--k-line); }

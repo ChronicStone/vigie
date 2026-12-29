@@ -87,7 +87,7 @@ function straightSql(process: Process, joins: boolean, looked: boolean) {
 
 type Tried = [key: string, tries: number];
 type Same = ReadonlyMap<string, string>;
-const kindsOf = (process: Process) => stagesOf(process).flat().map(({ kind }) => kind);
+export const kindsOf = (process: Process) => stagesOf(process).flat().map(({ kind }) => kind);
 const mine = (process: Process, open: readonly OpenRun[]) => { const kinds = new Set(kindsOf(process)); return open.filter((run) => run.subject && kinds.has(run.kind) && run.key.startsWith(process.keyPrefix ?? "")); };
 const paramsFor = (process: Process, scope: Scope): Params => ({ ...scopeParams(scope), kinds: kindsOf(process), prefix: process.keyPrefix ?? "" });
 /** Without the app's database, two ids of one thing stay apart, so a step that is missing proves nothing. */
@@ -127,8 +127,8 @@ async function* followedOneByOne(process: Process, scope: Scope, params: Params,
   if (waits.size || old.size) yield together([...old.values()].flat(), [...waits.values()].flat());
 }
 
-/** Everything that went through a process in the period, and everything still in it since a week. `find` is a part of a name, or of whose it is. */
-export async function thingsOf(process: Process, scope: Scope, runs: readonly OpenRun[], { start, step, count }: Slots, find = ""): Promise<{ straight: Straight; others: AsyncGenerator<Thing[]> }> {
+/** Everything that went through a process in the period, and everything still in it since a week. `find` is a part of a name, or of whose it is: "" finds them all. */
+export async function thingsOf(process: Process, scope: Scope, runs: readonly OpenRun[], { start, step, count }: Slots, find?: string): Promise<{ straight: Straight; others: AsyncGenerator<Thing[]> }> {
   const stages = stagesOf(process);
   // Two ids of one thing are only known to be the same with what the app wrote on each line: then all of them are read.
   const since = Math.min(scope.from, scope.to - (process.aliases?.length ? LOOK_BACK : DAY));
@@ -140,8 +140,8 @@ export async function thingsOf(process: Process, scope: Scope, runs: readonly Op
   ]);
   const busy = [...new Set([...open.map(({ subject }) => subject), ...left.map(({ key }) => key), ...same.keys(), ...same.values()])];
   // "7781 acme": the end of a name, and the beginning of whose it is.
-  const words = [find, ...find.split(" ").map((_, i, all) => all.slice(0, i).join(" ")).filter((part) => part.length > 1)];
-  const [found] = await query<Straight & { others: Tried[] }>(straightSql(process, joinsOf(process), Boolean(find)), { params: { ...params, start, step, count, since: scope.from, busy, words, accounts: find ? accountsLike(find.split(" ").at(-1)!) : [] } });
+  const words = find === undefined ? [] : [find, ...find.split(" ").map((_, i, all) => all.slice(0, i).join(" ")).filter((part) => part.length > 1)];
+  const [found] = await query<Straight & { others: Tried[] }>(straightSql(process, joinsOf(process), find !== undefined), { params: { ...params, start, step, count, since: scope.from, busy, words, accounts: find ? accountsLike(find.split(" ").at(-1)!) : [] } });
   return { straight: found!, others: followedOneByOne(process, scope, params, { keys: found!.others, open, left, same }) };
 }
 

@@ -62,6 +62,8 @@ describe.skipIf(!CH)("the story of the demo", () => {
     expect(workers.workers.find(({ name }) => name === "worker-2")).toMatchObject({ silent: true, behind: 13, holds: [{ about: "order_7781", kind: "parcelo.ship" }] });
     const run = await forVigie(() => runFile({ id: parcels!.blocker!.run!, env, to: ended }, actor));
     expect(run).toMatchObject({ state: "HELD", waiting: 13 });
+    // What it had done before its worker went silent, up to now.
+    expect(run.lanes?.lanes.map(({ kind }) => kind)).toContain("code");
     const { road } = await forVigie(() => thingFile({ ...period, process: "order-fulfilment", key: "order:order_7781" }, actor));
     expect(road).toMatchObject({ behind: 13, blocker: { name: "worker-2" } });
     // The tax may still come: it is one of the steps, and counted.

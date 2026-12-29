@@ -1,12 +1,30 @@
-/* What Vigie wrote on a pull request, as GitHub shows it: its lines, its links and its code. */
-.comment { display: grid; gap: 12px; color: var(--k-text-2); line-height: var(--k-lead); overflow-wrap: anywhere; }
-.comment > * { margin: 0; }
-.comment ul { display: grid; gap: 8px; padding: 0; list-style: none; }
-.comment li { display: grid; grid-template-columns: 14px minmax(0, 1fr); }
-.comment li::before { content: ""; width: 4px; height: 4px; margin-top: 8px; background: var(--k-muted); }
+/* What Vigie wrote on a pull request: a title, what got worse in rows, and the code that fails. */
+.comment { display: grid; padding: var(--k-edge); color: var(--k-text-2); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.comment > * { min-width: 0; margin: 0; }
+.comment h3 { color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-strong); line-height: calc(var(--k-lead) + 4px); }
+.comment h3 > a { color: inherit; }
+.comment ul { padding: 8px 0 0; list-style: none; }
+.comment li { display: grid; grid-template-columns: minmax(0, 330fr) minmax(0, 116fr) minmax(0, 104fr) minmax(0, 206fr); align-items: center; box-sizing: border-box; min-height: var(--k-row-set); border-bottom: 1px solid var(--k-hair); }
+.comment li[data-words] { display: block; padding: 16px 0; }
+.comment li > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comment b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.comment code { color: var(--k-lit); font-family: var(--k-mono); font-size: var(--k-text-small); }
+.comment b[data-bad] { color: var(--k-bad-ink); }
+.comment small { color: var(--k-muted); font-size: var(--k-text-body); }
 .comment a { color: var(--k-blue-ink); text-decoration: none; }
-.comment a code { color: inherit; }
+.comment figure { padding-top: 16px; }
+.comment figcaption { padding-bottom: 8px; color: var(--k-text-2); font-family: var(--k-mono); font-size: var(--k-text-small); }
+.comment figure > div { overflow: hidden; border-radius: var(--k-radius-control); background: color-mix(in oklab, var(--k-canvas), var(--k-ground)); }
+.comment figure pre { padding-block: 8px; line-height: calc(var(--k-lead) + 4px); }
+.comment p { padding-top: 12px; }
+/* Under the last row, its line is enough. */
+.comment ul:last-child > li:last-child { border-bottom: 0; }
+/* How a fix goes, after what the release broke. */
+.comment > [data-next] { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--k-line); }
+.comment > ul + [data-next] { margin-top: 0; border-top: 0; }
 @media (hover: hover) { .comment a:hover { text-decoration: underline; text-underline-offset: 3px; } }
-.source { overflow: hidden; border-radius: var(--k-radius-control); background: var(--k-here); }
+@media (max-width: 600px) {
+  .comment li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; }
+  .comment li > :first-child { flex: 1 0 100%; }
+  .comment li > :last-child { flex: 1 1 0; }
+  .comment li > :empty { display: none; }
+}

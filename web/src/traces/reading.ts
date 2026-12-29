@@ -2,7 +2,6 @@ import type { TracePage } from "@server/api/trace-page.ts";
 import type { Step } from "@server/answers/trace-steps.ts";
 import * as say from "@web/lib/say.ts";
 import { FAMILY, shadeOf } from "@web/lib/steps.ts";
-import type { Figure } from "../kit/index.ts";
 
 export type Family = Step["kind"];
 /** Where the time went, each step without what is inside it. A job that ran elsewhere took none of it. */
@@ -15,15 +14,10 @@ export function sharesOf(steps: readonly Step[]) {
 /** Steps that ran at once add up to more than the trace took: then it says how many ran together, never 830%. */
 const partOf = (ms: number, whole: number) => (ms <= whole * 1.005 ? say.share(ms / whole) : `${Math.ceil(ms / whole)} at once`);
 
-/** How long it took, then where the time went. Of one kind alone there is nothing to tell apart. */
-export function figuresOf(trace: Pick<TracePage, "steps" | "lasted" | "took" | "usual">): Figure[] {
-  const whole = trace.took || trace.lasted;
-  const parts = sharesOf(trace.steps).filter(({ kind, ms }) => kind === "queue" || ms > trace.lasted * 0.004).slice(0, 5);
-  if (parts.length < 2) return [];
-  return [
-    { id: "all", label: "Took", ...say.read(say.length(whole)), note: trace.usual ? `usually ${say.length(trace.usual.ms)}` : undefined },
-    ...parts.map(({ kind, ms }) => ({ id: kind, label: FAMILY[kind], ...say.read(say.length(ms)), note: kind === "queue" ? undefined : partOf(ms, whole), mark: `var(--k-step-${shadeOf(kind)})` })),
-  ];
+/** Where its time went, the longest first. What cannot be seen in the bar is not said. */
+export function partsOf(trace: Pick<TracePage, "steps" | "lasted">) {
+  return sharesOf(trace.steps).filter(({ kind, ms }) => kind === "queue" || ms > trace.lasted * 0.01).slice(0, 5)
+    .map(({ kind, ms }) => ({ id: kind, label: FAMILY[kind], value: ms, as: shadeOf(kind), also: partOf(ms, trace.lasted) }));
 }
 
 /** Why it broke and what its own error says to do. */
@@ -57,30 +51,51 @@ export function shownSteps(steps: readonly Step[], { shut, text, kind, only }: {
   });
 }
 
-/** Round moments people can read, between two times in ms: 0, 20, 40 ms, or 0, 1, 2 min. */
-export function ticksOf([from, to]: readonly [number, number], room: number) {
-  const least = (to - from) / Math.max(1.6, Math.min(6, room / 92));
-  const power = 10 ** Math.floor(Math.log10(least));
-  const step = least > 40_000 ? ([1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 1440].map((minutes) => minutes * 60_000).find((one) => one >= least * 0.75) ?? least) : ([1, 2, 5, 10].map((one) => one * power).find((one) => one >= least * 0.75) ?? power * 10);
+const [SECOND, MINUTE, HOUR] = [1000, 60_000, 3_600_000];
+const LONG = [5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14_400, 21_600, 43_200, 86_400].map((seconds) => seconds * SECOND);
+/** Steps a person counts by, around a length in ms: 20, 25, 30, 40, then in minutes and in hours. */
+const roundsNear = (ms: number, rounds = [0.5, 0.6, 0.8, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) => { const power = 10 ** Math.floor(Math.log10(ms)); return ms * 5 > MINUTE ? LONG : rounds.map((one) => one * power); };
+
+/** The scale of the lanes: three to five equal parts that hold the whole trace, or the round moments of the part that is looked at. */
+export function scaleOf(whole: number, zoom: readonly [from: number, to: number] | null, room: number) {
+  if (!zoom) {
+    const fits = [3, 4, 5].flatMap((parts) => roundsNear(whole / parts).map((step) => ({ step, parts, end: step * parts }))).filter(({ end }) => end >= whole * 0.999);
+    const { step, parts, end } = fits.toSorted((a, b) => a.end - b.end || a.parts - b.parts)[0] ?? { step: whole / 3, parts: 3, end: whole };
+    return { from: 0, to: end, step, ticks: Array.from({ length: parts + 1 }, (_, i) => i * step) };
+  }
+  const [from, to] = zoom;
+  const least = (to - from) / Math.max(2, Math.min(5, room / 92));
+  const step = roundsNear(least, [1, 2, 5, 10]).find((one) => one >= least * 0.75) ?? least;
   const ticks: number[] = [];
-  for (let at = Math.ceil(from / step) * step; at <= to - (to - from) * 0.06; at += step) ticks.push(at);
-  return { step, ticks };
+  for (let at = Math.ceil(from / step) * step; at <= to - (to - from) * 0.12; at += step) ticks.push(at);
+  return { from, to, step, ticks };
 }
-/** A moment on the axis: no more digits than its step needs. */
-export function tickLabel(at: number, step: number) {
-  if (at === 0) return "0";
-  if (at >= 60_000) return at % 60_000 ? `${Math.floor(at / 60_000)} min ${Math.round((at % 60_000) / 1000)} s` : `${at / 60_000} min`;
-  const [least, unit, ms] = at >= 1000 ? [step >= 1000 ? 1 : step >= 100 ? 10 : step >= 10 ? 100 : 1000, "s", 1000] : [step >= 1 ? 1 : 100, "ms", 1];
-  return `${Math.round((at / ms) * least) / least} ${unit}`;
+/** What is written on the scale: numbers of one unit, which the last of them says. */
+export function saidOn(ticks: readonly number[], step: number): string[] {
+  const last = ticks.at(-1) ?? 0;
+  const [unit, of] = step >= HOUR ? ["h", HOUR] : step >= MINUTE ? ["min", MINUTE] : last >= SECOND ? ["s", SECOND] : ["ms", 1];
+  return ticks.map((at, i) => `${Number((at / Number(of)).toPrecision(6))}${i === ticks.length - 1 ? ` ${unit}` : ""}`);
 }
 
-/** Where this one stands among the others: how many took how long, and in which column it falls itself. */
-export function standing(spread: readonly number[], mine: number, columns = 48) {
-  const most = Math.max(mine, ...spread) * 1.06 || 1;
-  const bars = Array<number>(columns).fill(0);
-  const at = (ms: number) => Math.min(columns - 1, Math.floor((ms / most) * columns));
-  for (const ms of spread) bars[at(ms)]!++;
-  return { bars, mine: at(mine) };
+/** About the width of a digit, and the least room between two moments. */
+const [DIGIT, APART] = [8.4, 10];
+/** Those of the moments that are written: from the last, which says the unit and ends with the scale, each that does not touch the next one. `places` in pixels. */
+export function writtenOn(said: readonly string[], places: readonly number[], room: number): string[] {
+  let next = Infinity;
+  return said.map((words, i) => ({ words, at: places[i]! })).toReversed().map(({ words, at }) => {
+    const wide = words.length * DIGIT;
+    const start = Math.min(at, room - wide);
+    if (start + wide + APART > next) return "";
+    next = start;
+    return words;
+  }).toReversed();
+}
+
+/** What half of the others stay under, and all but one in twenty, and the longest of all. */
+export function among(spread: readonly number[]) {
+  const sorted = spread.toSorted((a, b) => a - b);
+  const at = (part: number) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * part) - 1)] ?? 0;
+  return { p50: at(0.5), p95: at(0.95), most: sorted.at(-1) ?? 0 };
 }
 
 /** One statement for all of them instead of one for each: only when a single value tells them apart. */

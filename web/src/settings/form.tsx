@@ -1,5 +1,5 @@
 import { useId, type FormEvent, type ReactNode } from "react";
-import { Button, CopyButton, Dialog, Dots } from "../kit/index.ts";
+import { Button, CopyButton, Dialog, IconButton, Menu, Read } from "../kit/index.ts";
 import css from "./form.module.css";
 
 /** A form of Settings: labels over what is filled in, Cancel, and one white button. `more`: the items of its menu, for what is done to the thing as a whole. */
@@ -7,7 +7,7 @@ export function FormDialog({ title, mark, save, more, working, wrong, onSave, on
   const id = useId();
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} kind="settings" mark={mark} title={title} more={more && <More of={title}>{more}</More>} actions={<><Button kind="quiet" onClick={onClose}>Cancel</Button><Button type="submit" form={id} kind="primary" working={working}>{save}</Button></>}>
-      <form id={id} noValidate className={css.form} onSubmit={(event: FormEvent) => { event.preventDefault(); onSave(); }}>
+      <form id={id} noValidate className={css.form} onSubmit={(event: FormEvent) => { event.preventDefault(); if (!working) onSave(); }}>
         {children}
         <Refused>{wrong}</Refused>
       </form>
@@ -25,7 +25,7 @@ export function ReadDialog({ title, mark, side, more, actions, wrong, onClose, c
 }
 
 /** The menu of one thing: three dots. */
-const More = ({ of, children }: { of: string; children: ReactNode }) => <Dots label={`More about ${of}`}>{children}</Dots>;
+const More = ({ of, children }: { of: string; children: ReactNode }) => <Menu align="end" trigger={<IconButton kind="quiet" icon="more" label={`More about ${of}`} />}>{children}</Menu>;
 
 function Refused({ children }: { children?: string }) {
   return children ? <p className={css.refused} role="alert">{children}</p> : null;
@@ -36,7 +36,7 @@ export function Shown({ label, code, tone, children, action }: { label: string; 
   return <div className={css.shown}><span>{label}</span><div data-code={code || undefined} data-tone={tone}><span>{children}</span>{action}</div></div>;
 }
 /** Something to carry to another program. */
-export const Give = ({ label, children }: { label: string; children: string }) => <Shown label={label} code action={<CopyButton text={children}>Copy</CopyButton>}>{children}</Shown>;
+export const Give = ({ label, as, children }: { label: string; /** A command, when the text alone does not say. */ as?: "bash"; children: string }) => <Shown label={label} code action={<CopyButton text={children}>Copy</CopyButton>}><Read as={as}>{children}</Read></Shown>;
 
 export const Divide = () => <hr className={css.divide} />;
 

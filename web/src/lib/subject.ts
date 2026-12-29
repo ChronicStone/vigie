@@ -1,3 +1,5 @@
+import { worded } from "../../../server/lib/search-words.ts";
+
 /** A thing Vigie knows. From it come its address, the search that keeps only it, and the question that draws it. No page writes one of these by hand. */
 export type Subject =
   | { is: "route"; method: string; route: string }
@@ -67,30 +69,28 @@ export function thingOf(fields: readonly string[], value: string): Subject | und
   }
 }
 
-/** A value holds spaces only between quotes, and the search has no way to say a quote. */
-const asked = (value: string) => (/[\s"]/.test(value) || value === "*" ? `"${value.replaceAll('"', "")}"` : value);
 /** The words of the search that keep only it, for "Only this". undefined: nothing of it is in an event. */
 export function filterOf(of: Subject): string | undefined {
   switch (of.is) {
-    case "route": return `route:${asked(of.route)} method:${of.method}`;
-    case "job": return `task.kind:${asked(of.name)}`;
-    case "run": return `task.id:${asked(of.id)}`;
-    case "trace": return `trace:${asked(of.id)}`;
-    case "service": return `service:${asked(of.name)}`;
-    case "release": return `version:${asked(of.name)}`;
-    case "worker": return `workerId:${asked(of.name)}`;
-    case "account": return `workspace.accountId:${asked(of.id)}`;
-    case "person": return `user.id:${asked(of.id)}`;
-    case "page": return `operation:page.viewed route:${asked(of.page)}`;
-    case "visits": return of.value ? `operation:page.viewed page.${of.fact === "from" ? "referrer" : of.fact}:${asked(of.value)}` : undefined;
-    case "field": return `${of.field}:${asked(of.value)}`;
+    case "route": return `route:${worded(of.route)} method:${of.method}`;
+    case "job": return `task.kind:${worded(of.name)}`;
+    case "run": return `task.id:${worded(of.id)}`;
+    case "trace": return `trace:${worded(of.id)}`;
+    case "service": return `service:${worded(of.name)}`;
+    case "release": return `version:${worded(of.name)}`;
+    case "worker": return `workerId:${worded(of.name)}`;
+    case "account": return `workspace.accountId:${worded(of.id)}`;
+    case "person": return `user.id:${worded(of.id)}`;
+    case "page": return `operation:page.viewed route:${worded(of.page)}`;
+    case "visits": return of.value ? `operation:page.viewed page.${of.fact === "from" ? "referrer" : of.fact}:${worded(of.value)}` : undefined;
+    case "field": return `${of.field}:${worded(of.value)}`;
     default: return undefined;
   }
 }
 
 /** What Explore draws of it, as its address says it. */
-export type Question = { show: string; only: Record<string, string> };
-export function questionOf(of: Subject): Question | undefined {
+type Question = { show: string; only: Record<string, string> };
+function questionOf(of: Subject): Question | undefined {
   switch (of.is) {
     case "route": return { show: "requests.p95", only: { route: `${of.method} ${of.route}` } };
     case "job": return { show: "jobs.p95", only: { kind: of.name } };

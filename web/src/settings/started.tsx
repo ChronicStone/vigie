@@ -1,21 +1,16 @@
 import { startedAgentsFn } from "../fns/triggers.ts";
-import { Opens, PixelIcon } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
 import { useShellData } from "../shell/data.ts";
-import { Go } from "../lib/go.tsx";
 import { UNREADABLE } from "./company.ts";
-import { counted } from "./words.ts";
 
 /** The agents that Vigie starts by itself, for whoever runs the project. Nothing of it for anyone else. */
 export function useStarted() {
-  const isMine = useShellData().data?.me.may.includes("project:manage") ?? false;
-  return { isMine, started: useFn(startedAgentsFn, undefined as never, { enabled: isMine }).data };
+  const isMine = useShellData().data?.me.may.includes("project:manage");
+  const { data } = useFn(startedAgentsFn, undefined as never, { enabled: isMine === true });
+  return { isMine, started: isMine === false ? [] : data, isComing: isMine !== false && !data };
 }
 
-type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
-export const startedRow = ({ id, name, trouble, heard, sessions }: Started) => {
-  const isBad = trouble === UNREADABLE || Boolean(trouble && heard);
-  return (
-  <Opens key={id} mark={<PixelIcon kind="agent" size={18} plain={!isBad} bad={isBad} />} name={name} side="Agent" state={trouble ?? counted(sessions, "session")} tone={isBad ? "bad" : "quiet"} render={<Go to="/alerts/triggers/connect" search={{ id }} />} />
-);
-};
+export type Started = Awaited<ReturnType<typeof startedAgentsFn>>[number];
+export const sum = (days: readonly number[]) => days.reduce((all, n) => all + n, 0);
+/** It worked, and does no more. One that was never tried is not there yet. */
+export const failsNow = ({ trouble, heard }: Pick<Started, "trouble" | "heard">) => trouble === UNREADABLE || Boolean(trouble && heard);

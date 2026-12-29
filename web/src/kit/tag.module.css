@@ -1,10 +1,36 @@
-.tag { display: inline-flex; flex: none; align-items: center; height: var(--k-tag); padding: 0 8px; border-radius: var(--k-radius-item); background: var(--tag, var(--k-bad-ground)); color: var(--k-bad-ink); font-size: var(--k-text-small); font-weight: var(--k-weight-strong); line-height: var(--k-lead); white-space: nowrap; }
-.tag[data-tone="quiet"] { background: var(--k-here); color: var(--k-text-2); }
+.tag { display: inline-flex; flex: none; align-items: center; height: var(--k-tag); padding: 0 8px; border-radius: var(--k-radius-chip); background: var(--k-chip); color: var(--k-text-2); font-size: var(--k-text-caption); font-weight: var(--k-weight-name); line-height: var(--k-lead-caption); white-space: nowrap; }
+a.tag { text-decoration: none; }
+a.tag:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; }
+@media (hover: hover) { a.tag:hover > span { text-decoration: underline; text-underline-offset: 3px; } }
+.tag[data-tone="bad"] { background: var(--k-bad-tag); color: var(--k-bad-ink); }
+.tag[data-tone="warn"] { background: var(--k-warn-tag); color: var(--k-warn-ink); }
+.tag[data-tone="good"] { background: var(--k-ok-tag); color: var(--k-ok-ink); }
+.tag[data-tone="new"] { background: var(--k-blue-tag); color: var(--k-blue-ink); }
+/* The name of a thing is read before what is said of it. */
+.tag:has(> svg) { gap: 8px; }
+.tag[data-tone="quiet"]:has(> svg) { color: var(--k-lit); }
+
+/* After a name in a row it is whole or it is not there: "…" alone says nothing. A tall row has room for it under the name. */
+[role="gridcell"]:has(> * + .tag) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--k-beside); max-height: var(--k-tag); }
+[role="gridcell"]:has(> * + .tag) > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-tall] [role="gridcell"]:has(> * + .tag) { max-height: calc(var(--k-tag) * 2 + 4px); }
+
+/* Beside the name of a block it gives way before the name does: for how long goes, and the rest is whole. */
+:has(> h2 ~ .tag time) { container-type: inline-size; }
+h2 ~ .tag:has(time) { flex: 0 1000 auto; min-width: min-content; }
+h2 ~ .tag:has(time) > span { display: flex; flex-wrap: wrap; column-gap: 4px; height: var(--k-lead-caption); overflow: hidden; }
+@container (max-width: 320px) { h2 ~ .tag time { display: none; } }
 
 .state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
-.state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); border-radius: var(--k-radius-mark); box-shadow: inset 0 0 0 1.5px var(--k-faint); forced-color-adjust: none; }
-.state[data-tone="good"]::before { box-shadow: none; background: var(--k-data-2); }
-.state[data-tone="bad"] { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.state[data-tone="bad"]::before { box-shadow: none; background: var(--k-fill-bad); }
+.state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); forced-color-adjust: none; }
+.state[data-tone="bad"] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.state[data-tone="bad"]::before { background: var(--k-bad); }
+.state[data-tone="warn"] { color: var(--k-warn-ink); }
+.state[data-tone="warn"]::before { background: var(--k-warn); }
+.state[data-tone="good"]::before { background: var(--k-ok); }
+.state[data-tone="new"]::before { background: var(--k-blue); }
+.state[data-tone="open"]::before { background: none; box-shadow: inset 0 0 0 1px var(--k-muted); }
 
-.avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-here); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }
+.avatar { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--k-radius-control); background: var(--k-chip); color: var(--k-text); font: normal var(--k-weight-strong) var(--k-text-key) / 1 var(--k-sans); }
+.avatar[data-kind] { background: var(--k-blue-tag); }
+.avatar[data-kind] > svg { color: var(--k-blue); }

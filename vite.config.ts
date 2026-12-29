@@ -151,6 +151,9 @@ function runtimeInDev(): Plugin {
   };
 }
 
+/** What half the pages are made of comes in one file. In fifty small ones each has its own headers and is compressed alone: 40 KB more on a first visit. A chart, or what few pages have, stays apart. */
+const TOGETHER = { name: "common", test: /\/web\/src\/(?:kit|lib|shell)\//, minShareCount: 35 };
+
 export default defineConfig({
   publicDir: resolve(root, "web/public"),
   plugins: [sameEverywhere(), runtimeIsExternal(), noBuilderPaths(), pagesBringTheirOwn(), saysWhatIsInside(), smallToo(), runtimeInDev(), tanstackStart({ srcDirectory: "web/src", spa: { enabled: true, prerender: { outputPath: "/_shell", crawlLinks: false, retryCount: 0 } } }), react()],
@@ -164,6 +167,6 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 900,
     // A page that takes a button from the kit does not bring its charts and tables along.
-    rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\/web\/src\/kit\/.*\.tsx?$/, sideEffects: false }], /* What a server function checks stays on the server. */ manualPureFunctions: ["z", "scoped"] } },
+    rolldownOptions: { output: { codeSplitting: { groups: [TOGETHER] } }, treeshake: { moduleSideEffects: [{ test: /\/web\/src\/kit\/.*\.tsx?$/, sideEffects: false }], /* What a server function checks stays on the server. */ manualPureFunctions: ["z", "scoped"] } },
   },
 });

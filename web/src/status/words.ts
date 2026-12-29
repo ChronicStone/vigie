@@ -8,20 +8,21 @@ const WORST_FIRST: Trouble[] = ["down", "failing", "disturbed", "late", "slow", 
 const and = new Intl.ListFormat("en", { type: "conjunction" });
 const areMany = (name: string) => /[^s]s$/i.test(name.trim());
 /** "Parcels are", "Payment is": a name that ends like a plural is one. */
-export const nameIs = (names: readonly string[]) => `${and.format(names.map((name, i) => (i ? lowerFirst(name) : name)))} ${names.length > 1 || areMany(names[0]!) ? "are" : "is"}`;
+const nameIs = (names: readonly string[]) => `${and.format(names.map((name, i) => (i ? lowerFirst(name) : name)))} ${names.length > 1 || areMany(names[0]!) ? "are" : "is"}`;
 
 /** A failure is looked for each minute: it never lasted less. */
 export const lasted = (ms: number) => length(Math.max(60_000, ms));
 
 const FEW = 3;
-/** What a visitor came for, in one line. */
-export function headline({ components, active }: Pick<StatusModel, "components" | "active">): string {
-  const said = WORST_FIRST.flatMap((trouble) => {
+/** What a visitor came for, in one line. An "e-mail" is never cut at its hyphen. */
+export const headline = (model: Pick<StatusModel, "components" | "active">) => said(model).replaceAll("-", "\u2011");
+function said({ components, active }: Pick<StatusModel, "components" | "active">): string {
+  const wrong = WORST_FIRST.flatMap((trouble) => {
     const names = components.filter((one) => one.trouble === trouble).map(({ name }) => name);
     const shown = names.length > FEW ? [...names.slice(0, FEW - 1), `${names.length - FEW + 1} more`] : names;
     return names.length ? [`${nameIs(shown)} ${IS[trouble]}`] : [];
   });
-  if (said.length) return said.map((one, i) => (i ? lowerFirst(one) : one)).join(", ");
+  if (wrong.length) return wrong.map((one, i) => (i ? lowerFirst(one) : one)).join(", ");
   if (active.length) return active[0]!.title;
   return components.some(({ checked }) => checked) ? "What we check works" : "Nothing is checked yet";
 }

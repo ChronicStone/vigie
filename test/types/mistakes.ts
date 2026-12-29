@@ -8,7 +8,7 @@ import { bank } from "./checkout/events.ts";
 import { payment } from "./checkout/vigie.ts";
 import { customer } from "./features/events.ts";
 import { exported } from "./features/vigie.ts";
-import { type Kind as Drawn } from "../../web/src/kit/pixel.tsx";
+import type { Kind, OwnKind } from "../../web/src/kit/pixel.tsx";
 
 class Cart { total() {} }
 const { carts } = vigie.events("x", { carts: gauge({ waiting: count() }) });
@@ -101,6 +101,7 @@ vigie.events("a", { b: event({ n: field(count(), { unit: "rows" }) }) });
 // @ts-expect-error Vigie says the service of every event
 vigie.events("c", { d: event({ service: text() }) });
 
-/** Each drawing has its name in the SDK, and each name its drawing. */
+/** Each drawing has its name in the SDK, and each name its drawing, but for those Vigie keeps for itself. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-export const drawn: Same<Icon, Drawn> = true;
+export const own: OwnKind extends Kind ? true : never = true;
+export const drawn: Same<Icon, Exclude<Kind, OwnKind>> = true;

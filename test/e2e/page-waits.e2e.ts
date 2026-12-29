@@ -59,11 +59,11 @@ afterAll(async () => {
 });
 
 /** Every row of the menu, and where it stands. */
-const rowsOfMenu = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Places"] li')].filter((one) => one.checkVisibility({ visibilityProperty: true })).map((one) => { const { left, top, height } = one.getBoundingClientRect(); return `${one.querySelector("a")?.title ?? ""} ${[left, top, height].map(Math.round)}`; }));
+const rowsOfMenu = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('aside nav li')].filter((one) => one.checkVisibility({ visibilityProperty: true })).map((one) => { const { left, top, height } = one.getBoundingClientRect(); return `${one.querySelector("a")?.title ?? ""} ${[left, top, height].map(Math.round)}`; }));
 test("the menu of the app stands where it stood, before the server has said anything but who may come in", async () => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/settings/account");
-  await page.locator("nav[aria-label=Places] a").first().waitFor();
+  await page.locator("nav[aria-label=Settings] a").first().waitFor();
   await settled(page);
   const there = await rowsOfMenu();
   expect(there.length).toBeGreaterThan(10);
@@ -73,7 +73,7 @@ test("the menu of the app stands where it stood, before the server has said anyt
   const hold = (route: Route) => { const name = nameOf(route.request().url()); first ||= name; if (name === first) void route.fallback(); else waits.push(route); };
   await page.route(/\/_serverFn\//, hold);
   await page.reload({ waitUntil: "commit" });
-  await page.locator("nav[aria-label=Places]").waitFor({ state: "attached" });
+  await page.locator("nav[aria-label=Settings]").waitFor({ state: "attached" });
   await page.waitForTimeout(500);
   const stood = await rowsOfMenu();
   await page.unroute(/\/_serverFn\//, hold);
@@ -171,7 +171,8 @@ test("what somebody typed and opened while a page waited is there when its answe
   await settled(page);
   held = [];
   await page.reload();
-  const find = page.locator("main input[type=search]");
+  // It is in the bar, over the page. By its label: behind a dialog it has no role any more.
+  const find = page.getByLabel("Find a person");
   await find.fill("ada");
   await page.getByRole("button", { name: "Add a team" }).click();
   await page.getByRole("dialog").getByRole("textbox").first().fill("Night shift");

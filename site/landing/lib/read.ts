@@ -1,6 +1,6 @@
 /** A name of code in its inks, as the app's own <Read> writes it: web/src/kit/ident.tsx. Used at build time and in the browser. */
 import { readLog } from '../../../web/src/kit/log.ts'
-import { isSentence, levelInk, methodInk, type NameOf, readName, said, statusInk } from '../../../web/src/kit/names.ts'
+import { isSentence, methodInk, type NameOf, readName, said, statusInk } from '../../../web/src/kit/names.ts'
 import { type Piece, written } from '../../../web/src/kit/reading.ts'
 
 export const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)
@@ -12,11 +12,9 @@ export const amount = (text: string) => escape(text).replace(AMOUNT, '$1<span cl
 /** A route, a job, a statement, an address, or words with one of them inside. Any other word stays as it is. */
 export function read(text: string, of?: NameOf) {
   const name = said(text, of), pieces = readName(name, of)
-  if (pieces) return `<span ${isSentence(pieces, of) ? 'data-says' : 'data-name'}>${inked(pieces)}</span>`
+  if (pieces) return `<span ${isSentence(pieces) ? 'data-says' : 'data-name'}>${inked(pieces)}</span>`
   return LASTS.test(text) ? amount(text) : escape(text)
 }
-export const level = (text: string) => `<code><span data-ink="${levelInk(text)}">${text}</span></code>`
-export const log = (text: string) => `<code>${inked(readLog(text))}</code>`
 
 const HEADER = /^([A-Za-z][A-Za-z-]*)(: )(.+)$/, STATUS = /^([1-5]\d\d)( .+)$/
 /** A request and what was answered, one line each: the call, its status, its headers, its payload. */

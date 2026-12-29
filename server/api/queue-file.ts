@@ -4,31 +4,31 @@ import { ownWhy } from "../ingest/why.ts";
 import { query } from "../lib/clickhouse.ts";
 import { sourceAround } from "../lib/source.ts";
 import { firingOn } from "./alerts.ts";
-import { paramsOf, SLOT, clockOf, line } from "./clock.ts";
+import { clockOf, FIGURES, line, paramsOf, SLOT } from "./clock.ts";
 import { HttpError, where, type Scope, type ScopeInput } from "./http.ts";
-import { readQueues } from "./queues.ts";
+import { GAVE_UP, readQueues, WENT_THROUGH } from "./queues.ts";
 import { switchedOf } from "./switches.ts";
 import { triesOf } from "./runs.ts";
 import { beatsOf } from "./workers.ts";
 
 const MINUTE = 60_000;
-/** One queue: how it goes, and around it whoever blocks it, or else how long its runs take. */
+/** One queue: how it goes, whoever blocks it, and the last thing that went wrong in it. */
 export async function queueFile(input: ScopeInput & { kind: string }) {
   const { kind, ...rest } = input;
-  const { queues, start, step, now, scope, life, switches } = await readQueues(rest, kind);
+  const { queues, runs, start, step, now, scope, life, switches } = await readQueues(rest, kind);
   const queue = queues[0]!;
   const definition = registry.catalog.tasks[kind];
   if (!definition && !queue.lastRun && !queue.waiting && !queue.running && !queue.held) throw new HttpError(404, "Nothing ran in this queue in this period.");
   const { blocker } = queue;
   const flag = switches.find(({ queues: held }) => held.includes(kind));
-  const [provider, worker, durations, last, switched] = await Promise.all([
+  const [provider, worker, again, last, switched] = await Promise.all([
     blocker?.kind === "provider" ? askedOf(scope, blocker) : null,
     blocker?.kind === "worker" ? beatsOf(scope, [...life.values()].filter((one) => one.last > now - 60 * MINUTE || one.worker === blocker.name), blocker.since) : null,
-    tookOf(input),
+    againOf(input),
     blocker?.kind === "worker" ? null : lastError(scope, kind),
     flag ? switchedOf({ key: flag.key, env: scope.env }) : [],
   ]);
-  return { queue, start, step, now, of: triesOf(), provider, worker, durations, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
+  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind).filter(({ since }) => since <= scope.to) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
 }
 export type QueueFile = Awaited<ReturnType<typeof queueFile>>;
 
@@ -51,10 +51,10 @@ async function askedOf(scope: Scope, { host = "", since, name }: { host?: string
   return { name, host, start, step, asked, refused, now: middle(whole.map((i) => asked[i]!)), allowed: middle(whole.map((i) => asked[i]! - refused[i]!)) };
 }
 
-async function tookOf(input: ScopeInput & { kind: string }) {
-  const clock = clockOf(input, 24);
-  const rows = await query<{ slot: number; half: number }>(`SELECT ${SLOT("Timestamp")} AS slot, quantile(0.5)(DurationMs) AS half FROM logs WHERE ${where(clock.scope)} AND Kind = 'task' AND TaskKind = {kind:String} AND Outcome != 'failed' GROUP BY slot`, { params: { ...paramsOf(clock), kind: input.kind } });
-  return { start: clock.start, step: clock.step, half: line(clock, rows, ({ half }) => half, null) };
+async function againOf(input: ScopeInput & { kind: string }) {
+  const clock = clockOf(input, FIGURES);
+  const rows = await query<{ slot: number; tries: number }>(`SELECT ${SLOT("Timestamp")} AS slot, count() AS tries FROM logs WHERE ${where(clock.scope)} AND Kind = 'task' AND TaskKind = {kind:String} AND NOT (${WENT_THROUGH}) AND NOT (${GAVE_UP}) GROUP BY slot`, { params: { ...paramsOf(clock), kind: input.kind } });
+  return line(clock, rows, ({ tries }) => tries, 0);
 }
 
 /** The last thing that went wrong here, with the line it came from. */

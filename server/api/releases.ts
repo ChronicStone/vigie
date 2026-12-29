@@ -11,8 +11,9 @@ import { readable } from "../state/readable.ts";
 import { thinsRoute } from "../state/left-out.ts";
 import { type MadeBy } from "../state/releases.ts";
 import { EXT_FAILED, EXT_METHOD, EXT_OP } from "./backend.ts";
-import { type Actor, dt, HttpError } from "./http.ts";
+import { type Actor, dt, HttpError, MS } from "./http.ts";
 import { titleOf, workOf } from "./issues.ts";
+import { keep } from "./keep.ts";
 import { type Marker, markers } from "./markers.ts";
 import { githubSite } from "../lib/github.ts";
 import { githubOf } from "../state/github.ts";
@@ -20,7 +21,7 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { projectHere } from "./place.ts";
 import { type Parts, partsOf, type Place, WAITS } from "./parts.ts";
 import { type IssueDb } from "./reliability.ts";
-import { codeAt, FEWEST, linedOn, MANY_QUERIES, MS, type Side, worseThan } from "./routes.ts";
+import { codeAt, FEWEST, linedOn, MANY_QUERIES, type Side, worseThan } from "./routes.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -54,8 +55,13 @@ export function releasesFrom(seen: readonly { version: string; service: string; 
   }).toSorted((a, b) => b.at - a.at);
 }
 
+/** Which versions sent something before or since a moment, and from when to when. */
+const heardIn = (env: string, side: "<" | ">=", at: number) => query<{ version: string; service: string; first: number; last: number }>(`SELECT ServiceVersion AS version, ServiceName AS service, ${MS("min(Timestamp)")} AS first, ${MS("max(Timestamp)")} AS last FROM logs WHERE Environment = {env:String} AND ServiceVersion != '' AND Timestamp ${side} toDateTime64({at:String}, 3) GROUP BY version, service`, { params: { env, at: dt(at) } });
+
+/** Only all the logs there are tell when a version came first. Those of the last hour or two still change and are read each time, the months before them once an hour. */
 export async function allReleases(env: string) {
-  const seen = await query<{ version: string; service: string; first: number; last: number }>(`SELECT ServiceVersion AS version, ServiceName AS service, ${MS("min(Timestamp)")} AS first, ${MS("max(Timestamp)")} AS last FROM logs WHERE Environment = {env:String} AND ServiceVersion != '' GROUP BY version, service`, { params: { env } });
+  const lately = Math.floor(Date.now() / HOUR) * HOUR - HOUR;
+  const seen = (await Promise.all([keep(`versions ${env} ${lately}`, HOUR, () => heardIn(env, "<", lately)), heardIn(env, ">=", lately)])).flat();
   const declared = readable().query<{ version: string; service: string; at: number; declared_by: string | null; made_by: string }, [string]>("SELECT version, service, at, declared_by, made_by FROM deployments WHERE environment = ? ORDER BY at DESC LIMIT 1000").all(env);
   return releasesFrom(seen, declared.map(({ declared_by, made_by, ...one }) => ({ ...one, by: declared_by ?? "", made: JSON.parse(made_by) as MadeBy })));
 }
@@ -163,8 +169,11 @@ async function onlyOnce(window: Window, broken: Broken[]) {
 /** Nothing came after it for its services: what it broke is broken now. */
 const isOut = (one: Release, all: readonly Release[]) => one.last !== null && !all.some((other) => other.at > one.at && other.last !== null && other.services.some((name) => one.services.includes(name)));
 
-const AROUND = 4 * MINUTE;
-type Read = { moved: Moved[]; broken: Broken[]; around: (number | null)[] };
+type Read = { moved: Moved[]; broken: Broken[]; /** Of all its requests, the hour before and since. */ p95: { before: number; after: number } };
+const p95In = async (window: Window) => {
+  const [row] = await query<{ before: number | null; after: number | null }>(`SELECT ${P95}(Quantiles, ${isBefore("Minute")})[2] AS before, ${P95}(Quantiles, ${isWarm("Minute")})[2] AS after FROM req_1m WHERE ${during("Minute")}`, { params: paramsOf(window) });
+  return { before: row?.before || 0, after: row?.after || 0 };
+};
 /** What happened around a release no longer changes once its hour is over. */
 const known = new Map<string, Read>();
 async function readRelease(window: Window, version: string, now: number): Promise<Read> {
@@ -172,12 +181,8 @@ async function readRelease(window: Window, version: string, now: number): Promis
   const key = JSON.stringify([typeof what === "string" ? what : what.project.id, window, version]);
   const found = known.get(key);
   if (found) return found;
-  const [moved, bars] = await Promise.all([
-    movedIn(window),
-    query<{ t: number; n: number }>(`SELECT intDiv(toUnixTimestamp(Minute) * 1000 - {start:Int64}, ${AROUND}) AS t, sumIf(Requests, StatusClass >= 500) AS n FROM req_1m WHERE Minute >= toDateTime64({first:String}, 3) AND Minute < toDateTime64({end:String}, 3) AND Environment = {env:String} AND ServiceName IN {services:Array(String)} GROUP BY t`, { params: { env: window.env, services: window.services, start: window.at - SPAN, first: dt(window.at - SPAN), end: dt(window.at + SPAN) } }),
-  ]);
-  const by = new Map(bars.map(({ t, n }) => [t, n]));
-  const read: Read = { moved, broken: await onlyOnce(window, brokenOf(moved)), around: Array.from({ length: (2 * SPAN) / AROUND }, (_, i) => (window.at - SPAN + i * AROUND > now ? null : (by.get(i) ?? 0))) };
+  const [moved, p95] = await Promise.all([movedIn(window), p95In(window)]);
+  const read: Read = { moved, broken: await onlyOnce(window, brokenOf(moved)), p95 };
   if (window.at + SPAN < now - 2 * MINUTE) {
     if (known.size > 1000) known.delete(known.keys().next().value!);
     known.set(key, read);
@@ -194,8 +199,8 @@ export async function releaseList({ env, services }: { env: string; services?: s
   const project = projectHere();
   const list = await Promise.all(shown.map(async (one) => {
     const window = windowOf(env, one, all, now);
-    const { moved, broken, around } = await readRelease(window, one.version, now);
-    return { ...one, broke: broken.length, around, now: isOut(one, all), unsure: unsureOf(one, moved, broken, window.to, now) };
+    const { moved, broken, p95 } = await readRelease(window, one.version, now);
+    return { ...one, broke: broken.length, p95, now: isOut(one, all), unsure: unsureOf(one, moved, broken, window.to, now) };
   }));
   const since = Math.min(now - 30 * 24 * HOUR, ...shown.map(({ at }) => at));
   const marked = (await markers({ env, from: since, to: now + 365 * 24 * HOUR })).filter(({ id, service }) => id && (!only.length || !service || only.includes(service)));
@@ -233,7 +238,7 @@ export async function releasePage({ env, version }: { env: string; version: stri
   const release = all.find((one) => one.version === version);
   if (!release) throw new HttpError(404, "This release does not exist here.");
   const window = windowOf(env, release, all, now);
-  const { moved, broken } = await readRelease(window, version, now);
+  const { moved, broken, p95 } = await readRelease(window, version, now);
   await loadPeople();
   const start = Math.floor((release.at - SPAN) / STEP) * STEP;
   const times = Array.from({ length: Math.ceil((Math.min(now, release.at + SPAN) - start) / STEP) }, (_, i) => start + i * STEP);
@@ -241,9 +246,8 @@ export async function releasePage({ env, version }: { env: string; version: stri
   const shown = `>= toDateTime64({start:String}, 3)`;
   const IN = (column: string) => `${column} ${shown} AND ${column} < toDateTime64({end:String}, 3) AND Environment = {env:String} AND ServiceName IN {services:Array(String)}`;
   const slot = (column: string) => `toUnixTimestamp(toStartOfInterval(${column}, toIntervalSecond(${STEP / 1000}))) * 1000`;
-  const [series, [p95], machines, fresh, [hit]] = await Promise.all([
+  const [series, machines, fresh, [hit]] = await Promise.all([
     query<{ t: number; calls: number; failed: number; p95: number }>(`SELECT ${slot("Minute")} AS t, sum(Requests) AS calls, sumIf(Requests, StatusClass >= 500) AS failed, quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)[2] AS p95 FROM req_1m WHERE ${IN("Minute")} GROUP BY t`, { params }),
-    query<{ before: number; after: number }>(`SELECT ${P95}(Quantiles, ${isBefore("Minute")})[2] AS before, ${P95}(Quantiles, ${isWarm("Minute")})[2] AS after FROM req_1m WHERE ${during("Minute")}`, { params }),
     query<{ name: string; service: string; first: number; last: number }>(`SELECT InstanceId AS name, any(ServiceName) AS service, ${MS("min(Timestamp)")} AS first, ${MS("max(Timestamp)")} AS last FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({start:String}, 3) AND ServiceVersion = {version:String} AND InstanceId != '' GROUP BY name ORDER BY first LIMIT 100`, { params: { ...params, version } }),
     // New: nobody saw it in the week before.
     query<{ fp: string; n: number; customers: number; first: number }>(`SELECT ${issueSql(env)} AS fp, ${TIMES} AS n, uniqExactIf(if(AccountId != '', AccountId, UserId), AccountId != '' OR UserId != '') AS customers, ${MS("min(Timestamp)")} AS first FROM logs WHERE Environment = {env:String} AND Fingerprint != '' AND Timestamp >= toDateTime64({from:String}, 3) - INTERVAL 7 DAY AND Timestamp < toDateTime64({to:String}, 3) AND ServiceName IN {services:Array(String)} GROUP BY fp HAVING min(Timestamp) >= toDateTime64({at:String}, 3) ORDER BY n DESC LIMIT 50`, { params }),
@@ -261,11 +265,12 @@ export async function releasePage({ env, version }: { env: string; version: stri
   const [calls0, calls] = [total(moved, "before", (side) => side.calls), total(moved, "after", (side) => side.calls)];
   const perCall = (side: "before" | "after", n: number) => (n ? total(moved, side, (each) => each.queries * each.calls) / n : 0);
   const side = (n: number, which: "before" | "after", p: number) => (n ? { failed: total(moved, which, (each) => each.failed), calls: n, p95: p, queries: perCall(which, n) } : null);
+  const near = all.filter((other) => other !== release && other.services.some((name) => release.services.includes(name)));
   return {
     ...release, commitUrl: commitUrl(release.commit, release.url, repositoryUrl()), read: now, from: window.from, to: window.to, now: isOut(release, all), unsure: unsureOf(release, moved, broken, window.to, now),
-    before: side(calls0, "before", p95?.before ?? 0), after: side(calls, "after", p95?.after ?? 0), // Who it hit is in the logs, and they are not kept as long as the summaries.
+    before: side(calls0, "before", p95.before), after: side(calls, "after", p95.after), // Who it hit is in the logs, and they are not kept as long as the summaries.
     customers: release.last === null ? null : (hit?.customers ?? 0),
-    previous: all.find((other) => other.at < release.at && other.services.some((name) => release.services.includes(name)))?.version ?? null,
+    previous: near.find(({ at }) => at < release.at)?.version ?? null, next: near.findLast(({ at }) => at > release.at)?.version ?? null,
     broke, brokeInAll: broken.length, start, step: STEP,
     series: { failed: lined(series, (row) => row.failed / row.calls, 0), p95: lined(series, (row): number | null => row.p95, null) },
     machines, news: news.filter(({ fp }) => !told.has(fp)).map(({ stack: _, ...one }) => one),

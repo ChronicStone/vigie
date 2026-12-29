@@ -22,6 +22,7 @@ import { owner } from "../support/new-server.ts";
 
 const CH = process.env.CLICKHOUSE_URL;
 const now = Date.now();
+const ada = { ...owner, id: "ada", through: "app" as const };
 const kv = (of: Record<string, string>) => Object.entries(of).map(([key, value]) => ({ key, value: { stringValue: value } }));
 const run = (n: number, more: Record<string, string> = {}) => ({ timeUnixNano: `${now - 60_000 * (n + 1)}000000`, traceId: `${n}`.padStart(32, "a"), body: { stringValue: "" }, attributes: kv({ "task.id": `tsk_${n}`, "task.kind": "receipts.email", "task.key": `receipt:${n}`, "task.payload.orderId": `${7700 + n}`, "order.total": `${n * 10}`, outcome: "succeeded", durationMs: "6000", ...more }) });
 
@@ -84,6 +85,9 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(await counted(10)).toEqual({ underWay: 2, late: 2, finished: 0 });
     expect(await counted(17)).toEqual({ underWay: 2, late: 2, finished: 1 });
     expect(await counted(60)).toEqual({ underWay: 2, late: 2, finished: 1 });
+    const long = (await processBoard(last(60 * 24), ada)).processes.find(({ id }) => id === "packing")!;
+    // The columns of a step add up to the figure over them.
+    expect(long.steps.map(({ passed }) => passed!.reduce((sum, n) => sum + n, 0))).toEqual(long.steps.map(({ through }) => through));
     expect((await processFile({ ...last(10), id: "packing" }, ada)).steps.map(({ waits }) => waits.map(({ key }) => key))).toEqual([["9003"], ["9002"]]);
   });
   test("a list counts what ended badly, not a try that was made again and worked", async () => {
@@ -92,9 +96,27 @@ describe.skipIf(!CH)("in the team's own words", () => {
     expect(seen.get("8002")).toMatchObject({ events: 2, failed: 1 });
     expect(seen.get("8003")).toMatchObject({ events: 1, failed: 0 });
   });
+  test("only the ones that failed are as many as the figure says, on each page and when one is looked for", async () => {
+    const list = (more = {}) => thingList({ entity: "order", ...moment, page: 0, ...more }, ada);
+    const [every, failed, found, worked] = await Promise.all([list(), list({ failed: true }), list({ failed: true, page: undefined, q: "Order 8002" }), list({ failed: true, page: undefined, q: "8001" })]);
+    expect(failed).toMatchObject({ of: every.failing, failing: every.failing });
+    expect(failed.rows.map(({ id }) => id)).toEqual(every.rows.filter((one) => one.failed > 0).map(({ id }) => id));
+    expect(failed.rows.map(({ id }) => id).toSorted()).toEqual(["8002", "9002"]);
+    expect(found.rows.map(({ id }) => id)).toEqual(["8002"]);
+    expect(worked.rows).toEqual([]);
+  });
+  test("page by page they are the same ones in the same order, and a page after the last one is the first", async () => {
+    const all = (await seenLately({ ids: ["orderId"] }, moment)).map(({ id }) => id);
+    const paged = await Promise.all([0, 2, 4].map((after) => seenLately({ ids: ["orderId"] }, moment, 2, "", after)));
+    expect(paged.flat().map(({ id }) => id)).toEqual(all.slice(0, 6));
+    expect(paged.flat().every(({ of }) => of === all.length)).toBe(true);
+    const [first, beyond] = await Promise.all([0, 9].map((page) => thingList({ entity: "order", ...moment, page }, ada)));
+    expect(first!.rows.length).toBeGreaterThan(0);
+    expect(beyond).toEqual(first!);
+  });
   test("one that is looked for is found by the number people say, whenever it was", async () => {
     const at = { env: "PRD", from: now - 60_000, to: now };
-    const ids = async (q?: string) => (await thingList({ entity: "order", ...at, ...(q && { q }) })).rows.map(({ id }) => id).toSorted();
+    const ids = async (q?: string) => (await thingList({ entity: "order", ...at, ...(q && { q }) }, ada)).rows.map(({ id }) => id).toSorted();
     expect(await ids()).not.toContain("9002");
     expect(await ids("Order 9002")).toEqual(["9002"]);
     expect(await ids("800")).toEqual(["8001", "8002", "8003"]);
@@ -103,8 +125,8 @@ describe.skipIf(!CH)("in the team's own words", () => {
   test("the number people say opens its page too, when it can be only one", async () => {
     const opened = async (id: string) => (await thingFile({ entity: "order", id, ...moment }, { ...owner, id: "ada", through: "app" })).thing!;
     expect(await opened("4400")).toMatchObject({ id: "order_4400", events: [{ job: "orders.note" }] });
-    expect((await opened("400")).events).toEqual([]);
-    expect((await opened("55")).events).toEqual([]);
+    for (const id of ["400", "55"]) await expect(opened(id)).rejects.toThrow("This order is gone");
+    await expect(thingFile({ entity: "parcel", id: "1", ...moment }, ada)).rejects.toThrow("This page is gone");
   });
   test("before it is in use, a flow of jobs says which step would stay empty, and why", async () => {
     const steps = { paid: { on: named.job("orders.pay") }, sent: { on: named.job("orders.send") }, wrapped: { on: named.job("orders.wrap"), optional: true }, left: { on: named.job("orders.leave") } } as const;

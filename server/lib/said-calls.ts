@@ -2,6 +2,7 @@
  * What a call to a store is called, from the text the app sent. The store cuts the same names itself, over millions of
  * calls, so each rule is written once, in a grammar that both read.
  */
+import { ownNames } from "./own-names.ts";
 
 /** One name, with or without the quotes of Postgres, MySQL and SQL Server. */
 const NAME = '["`[]?[\\w$]+["`\\]]?';
@@ -49,3 +50,7 @@ const quoted = (text: string) => `'${text.replaceAll("\\", "\\\\").replaceAll("'
 /** The same two, for a question to the store. */
 export const TABLE_OF = (column: string) => `extract(${column}, ${quoted(`(?i)${TABLE}`)})`;
 export const CACHE_CALL_OF = (column: string) => CACHE.reduce((said, [from, to]) => `replaceRegexpOne(${said}, ${quoted(`(?is)${from}`)}, ${quoted(to)})`, column);
+
+/** What an engine is called: `postgresql` is Postgres. */
+const ENGINES: Record<string, string> = ownNames({ postgresql: "Postgres", postgres: "Postgres", mysql: "MySQL", mariadb: "MariaDB", sqlite: "SQLite", mssql: "SQL Server", "microsoft.sql_server": "SQL Server", mongodb: "MongoDB", clickhouse: "ClickHouse", cockroachdb: "CockroachDB", redis: "Redis", valkey: "Valkey", memcached: "Memcached", dragonfly: "Dragonfly" });
+export const engineName = (system: string) => ENGINES[system] ?? system;

@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { Reach } from "@server/access/reach.ts";
 import { signIn } from "../access/sign-in.ts";
 import { addCompanySignInFn, changeCompanySignInFn, connectMyselfFn, connectPersonFn, openCompanySignInFn, peopleOfCompanyFn, removeCompanySignInFn, signInWithGoogleFn } from "../fns/sign-in.ts";
-import { Button, Card, Chips, Confirm, Field, MenuItem, Opens, PixelIcon, Select } from "../kit/index.ts";
+import { Button, Chips, Confirm, Field, MenuItem, PixelIcon, Select, Things } from "../kit/index.ts";
 import { errorText, useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { useDo } from "./again.tsx";
 import { type Company, type Provider, providerOf, type Security, triedOf, UNREADABLE } from "./company.ts";
 import css from "./form.module.css";
@@ -12,17 +13,14 @@ import { GoogleMark } from "./marks.tsx";
 import { ReachFields } from "./reach-fields.tsx";
 import { counted, date, inWords } from "./words.ts";
 
-export const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
+const markOf = (provider: Provider, size?: number) => (provider === "google" ? <GoogleMark size={size} /> : <PixelIcon kind="lock" size={18} plain />);
 
+const COMPANIES: readonly (readonly [Provider, string, string])[] = [["google", "Google", "Workspace"], ["oidc", "OpenID Connect", "Okta, Entra, Keycloak"], ["saml", "SAML", "ADFS, PingFederate"]];
 /** The first question, because it decides all the others. */
 export function ChooseProvider({ onChoose, onClose }: { onChoose: (provider: Provider) => void; onClose: () => void }) {
   return (
     <ReadDialog title="Add a company" onClose={onClose}>
-      <Card>
-        <Opens mark={markOf("google")} name="Google" side="Workspace" onOpen={() => onChoose("google")} />
-        <Opens mark={markOf("oidc")} name="OpenID Connect" side="Okta, Entra, Keycloak" onOpen={() => onChoose("oidc")} />
-        <Opens mark={markOf("saml")} name="SAML" side="ADFS, PingFederate" onOpen={() => onChoose("saml")} />
-      </Card>
+      <Things label="Companies" rows={COMPANIES} rowId={([provider]) => provider} thing={([provider, name, under]) => ({ sign: markOf(provider), name, under, open: () => onChoose(provider) })} />
     </ReadDialog>
   );
 }
@@ -30,7 +28,7 @@ export function ChooseProvider({ onChoose, onClose }: { onChoose: (provider: Pro
 const EMPTY = "Fill this in";
 const HOUR = 3_600_000;
 /** How long a try counts. Written in server/access/company.ts. */
-const isProven = ({ provenAt }: Company) => provenAt !== null && Date.now() - provenAt < HOUR;
+export const isProven = ({ provenAt }: Company, now: number) => provenAt !== null && now - provenAt < HOUR;
 
 /** Goes to the company and comes back here. The account of whoever tries is connected on the way. */
 function useTry() {
@@ -123,6 +121,7 @@ export function CompanyDialog({ company, data, failed, onClose }: { company: Com
   const open = useDo(openCompanySignInFn);
   const drop = useDo(removeCompanySignInFn);
   const go = useTry();
+  const now = useNow();
 
   const theirs = emailField.trim() || undefined;
   const side2 = kind === "oidc" ? { kind, issuer: issuer.trim(), clientId: clientId.trim(), emailField: theirs } : { kind, metadata, emailField: theirs, nameField: nameField.trim() || undefined };
@@ -135,7 +134,7 @@ export function CompanyDialog({ company, data, failed, onClose }: { company: Com
   const isFilled = kind === "oidc" ? issuer.trim() && clientId.trim() && (secret || hasSecret) : metadata.trim();
   const missing = (is: unknown) => (checked && !is ? EMPTY : undefined);
 
-  const next = isOther ? "try" : isChanged || unreadable ? "save" : enabled ? "done" : isProven(company) ? "open" : "retry";
+  const next = isOther ? "try" : isChanged || unreadable ? "save" : enabled ? "done" : isProven(company, now) ? "open" : "retry";
   const says = { try: enabled ? "Turn off, save and try" : "Save and try", save: "Save", done: "Save", open: "Turn on", retry: `Try ${company.name}` }[next];
   const send = () => {
     setChecked(true);
@@ -217,5 +216,5 @@ function Accounts({ company }: { company: Company }) {
 
 /** The company that the server's own settings name. */
 export function FixedCompany({ fixed, onClose }: { fixed: NonNullable<Security["fixed"]>; onClose: () => void }) {
-  return <ReadDialog title={fixed.name} mark={markOf("oidc")} onClose={onClose} ><Facts rows={[["Provider", new URL(fixed.issuer).host], ["People", fixed.people], ["Set on the server", <code key="env">VIGIE_OIDC_ISSUER</code>]]} /></ReadDialog>;
+  return <ReadDialog title={fixed.name} mark={markOf("oidc")} onClose={onClose} ><Facts rows={[["Provider", new URL(fixed.issuer).host], ["People", fixed.who.length], ["Set on the server", <code key="env">VIGIE_OIDC_ISSUER</code>]]} /></ReadDialog>;
 }

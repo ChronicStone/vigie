@@ -1,10 +1,10 @@
 import { issueSql } from "../state/grouping.ts";
 import { query } from "../lib/clickhouse.ts";
 import { readable } from "../state/readable.ts";
-import { bucketOf, bucketTimes, HttpError, scopeOf, scopeParams, where, type ScopeInput } from "./http.ts";
+import { bucketOf, bucketTimes, HttpError, MS, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 import { titleOf } from "./issues.ts";
 import { type IssueDb } from "./reliability.ts";
-import { FEWEST, linedOn, momentsFor, MS } from "./routes.ts";
+import { FEWEST, linedOn, momentsFor } from "./routes.ts";
 
 /** What people saw, from the browser part of @vigiejs/web. A figure is what three people in four have or better, as Google counts it. */
 const fact = (name: string) => `toFloat64OrNull(LogAttributes['${name}'])`;
@@ -77,20 +77,26 @@ function brokeNamed(issue: IssueDb) {
 const MOST_ROWS = 5;
 type Named = { name: string; n: number; value: number | null; version: string };
 
+const MINE = " AND ServiceName = {service:String} AND Route = {page:String}";
+/** How often one page was seen, and when it was last. Nobody at all is a 404. */
+export async function pageSeen({ service, page, ...input }: ScopeInput & { service: string; page: string }) {
+  const scope = scopeOf(input, 60);
+  const [{ seen, last } = { seen: 0, last: 0 }] = await query<{ seen: number; last: number }>(`SELECT count() AS seen, ${MS("max(Timestamp)")} AS last FROM logs WHERE ${where(scope)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(scope), service, page } });
+  if (!seen) throw new HttpError(404, "Nobody saw this page in this period.");
+  return { seen, last };
+}
+
 export async function onePage(input: ScopeInput & { service: string; page: string }) {
   const { service, page } = input;
-  const whole = scopeOf(input, 60);
-  const mine = { service, page };
-  const MINE = " AND ServiceName = {service:String} AND Route = {page:String}";
-  const [{ seen } = { seen: 0 }] = await query<{ seen: number }>(`SELECT count() AS seen FROM logs WHERE ${where(whole)} AND ${VIEW}${MINE}`, { params: { ...scopeParams(whole), ...mine } });
-  if (!seen) throw new HttpError(404, "Nobody saw this page in this period.");
+  const { seen, last } = await pageSeen(input);
   const scope = scopeOf(input, momentsFor(seen));
-  const params = { ...scopeParams(scope), ...mine };
+  const params = { ...scopeParams(scope), service, page };
   const views = viewsIn(scope, MINE);
   const sides = await query<Side>(`SELECT Version AS version, ${MS("min(Timestamp)")} AS at, ${SIDE} FROM (${views}) GROUP BY GROUPING SETS ((version), ())`, { params });
   const all = sides.toSorted((a, b) => b.views - a.views || a.version.length - b.version.length)[0]!;
   const verdict = pageFault(sides.filter(({ version }) => version !== ""), all);
   const { fault, since, before } = verdict;
+  const was = (side: Side | null) => side && { press: side.press, paint: side.paint, shift: side.shift, failed: side.failed / side.views };
 
   /** The names of one kind, those that weigh most first. `value`: what the figure is for them. */
   const named = (name: string, value: string, order = "n DESC", which = "1") => query<Named>(`SELECT LogAttributes['${name}'] AS name, countIf(${which}) AS n, ${three(value)} AS value, argMin(Version, Timestamp) AS version FROM (${views}) WHERE name != '' GROUP BY name HAVING n > 0 ORDER BY ${order} LIMIT ${MOST_ROWS}`, { params });
@@ -113,7 +119,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
     ),
     query<{ n: number; data: number | null; render: number | null; stream: number | null; cached: number; loader: string; loaderMs: number | null }>(`SELECT count() AS n, ${half("ssr.loadMs")} AS data, ${half("ssr.renderMs")} AS render, ${half("ssr.streamMs")} AS stream, countIf(LogAttributes['ssr.cache'] = 'hit') / count() AS cached, topKIf(1)(LogAttributes['ssr.slowestLoader'], LogAttributes['ssr.slowestLoader'] != '')[1] AS loader, ${half("ssr.slowestLoaderMs")} AS loaderMs FROM logs WHERE ${where(scope)} AND Kind = 'request' AND Method = 'GET'${MINE} AND (mapContains(LogAttributes, 'ssr.renderMs') OR mapContains(LogAttributes, 'ssr.cache'))`, { params }),
     // One real load: the one in the middle, so that it looks like most.
-    query<{ trace: string }>(`SELECT TraceId AS trace FROM (${views}) WHERE paint IS NOT NULL AND TraceId != '' ORDER BY abs(paint - (SELECT quantile(0.5)(paint) FROM (${views}))) LIMIT 1`, { params }),
+    query<{ trace: string; at: number }>(`SELECT TraceId AS trace, ${MS("Timestamp")} AS at FROM (${views}) WHERE paint IS NOT NULL AND TraceId != '' ORDER BY abs(paint - (SELECT quantile(0.5)(paint) FROM (${views}))) LIMIT 1`, { params }),
   ]);
 
   const times = bucketTimes(scope);
@@ -128,7 +134,11 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
   };
   return {
     service, page, ...figuresOf(all, verdict), since,
-    before: since && before && { press: before.press, paint: before.paint, shift: before.shift, failed: before.failed / before.views },
+    /** When it was seen last. */
+    last,
+    before: since && was(before),
+    /** The release that is judged, when it came and how the one before it did, whether it brought what is wrong or not. */
+    release: verdict.now.version !== "" && before ? { version: verdict.now.version, at: verdict.now.at, ...was(verdict.now)!, before: was(before)! } : null,
     start: times[0] ?? scope.from, step: scope.bucket * 1000,
     series: { views: lined(series, (row) => row.views, 0), failed: lined(series, (row) => row.failed, 0), press: line((row) => row.press), paint: line((row) => row.paint), shift: line((row) => row.shift) },
     releases: releases.filter(({ at }) => at > scope.from + scope.bucket * 1000),
@@ -137,7 +147,7 @@ export async function onePage(input: ScopeInput & { service: string; page: strin
     otherIssues: issues.length > MOST_ROWS ? { count: issues.length - MOST_ROWS, n: issues.slice(MOST_ROWS).reduce((sum, { n }) => sum + n, 0) } : null,
     load: load && load.n > 0 && load.largest !== null ? { ...load, largest: load.largest } : null,
     server: server && server.n > 0 ? server : null,
-    trace: example?.trace ?? null,
+    trace: example?.trace ?? null, loadedAt: example?.at ?? null,
   };
 }
 export type OnePage = Awaited<ReturnType<typeof onePage>>;

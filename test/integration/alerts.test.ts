@@ -7,6 +7,7 @@ import { type Actor } from "../../server/api/http.ts";
 import { objectivePage } from "../../server/api/objectives.ts";
 import { createAlert, createProductionRule, deleteAlert, deleteProductionRule } from "../../server/api/reliability.ts";
 import { runCheck } from "../../server/api/uptime.ts";
+import { worthWatching } from "../../server/api/worth-watching.ts";
 import { config } from "../../server/config.ts";
 import { registry } from "../../server/extensions/index.ts";
 import { HERE } from "../../server/ingest/origin.ts";
@@ -54,6 +55,19 @@ beforeEach(() => {
 });
 const vigie = <T>(run: () => T) => forVigie(run);
 const lines = (search: string, level?: string): AlertRule => ({ when: { source: "log-count", where: {}, search, ...(level && { level }) }, above: 3, window: "1h" });
+
+describe.skipIf(!CH)("before anything is watched", () => {
+  test("what fails already is offered first, each with a limit that the alert made of it takes as it is", async () => {
+    const all = await vigie(() => worthWatching());
+    expect(all.map(({ name, stands }) => [name, stands])).toEqual([["Requests fail", "untold"], ["A new error appears", "untold"], ["Requests are slow", "quiet"]]);
+    expect(all[0]!.against).toMatchObject({ now: 10, goal: 2, unit: "%" });
+    for (const { name, rule, against } of all) {
+      const { id } = createAlert({ name, family: "Metric", rule }, actor);
+      expect([name, await vigie(() => evaluateRule(rule, env, id))]).toEqual([name, against.now]);
+      deleteAlert(id, actor);
+    }
+  });
+});
 
 describe.skipIf(!CH)("lines of the logs", () => {
   test("that nobody saw before count as none since the first line of all, so a rare one has a past", async () => {

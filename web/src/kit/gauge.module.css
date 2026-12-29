@@ -1,0 +1,61 @@
+/* Whole cells, with 2 px between: as many as there is room for. */
+.gauge { --every: 7px; --tall: 8px; display: block; min-width: 0; height: var(--tall); }
+.gauge[data-size="tall"] { --tall: 14px; }
+.gauge[data-size="wide"] { --every: 9px; --tall: 12px; }
+/* What is lit ends inside a gap: on the edge of a cell a part of a pixel would be. */
+.gauge::before { content: ""; display: block; width: round(down, 100% + 2.5px, var(--every)); height: 100%; background: linear-gradient(90deg, var(--hue) calc(max(var(--least), round(var(--part), var(--every))) - 1px), var(--k-track) 0); mask: linear-gradient(90deg, #000 calc(var(--every) - 2px), transparent 0) 0 0 / var(--every) 100%; }
+
+.disk { container-type: inline-size; display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 26px; padding: 28px var(--k-edge) 16px; }
+.disk > svg { display: block; width: 100%; height: auto; }
+@container (max-width: 560px) { .disk > svg:nth-of-type(2) { display: none; } }
+@container (min-width: 560.01px) { .disk > svg:first-of-type { display: none; } }
+.disk p { display: flex; align-items: center; gap: 24px; min-height: var(--k-lead-small); margin: 0; color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
+.disk p > span { display: flex; align-items: center; gap: 8px; }
+.disk p i:not([data-hole]) { width: var(--k-mark); height: var(--k-mark); }
+.disk p b { color: var(--k-lit); font-weight: var(--k-weight-name); }
+.disk [data-is="own"] { fill: var(--k-lit); background: var(--k-lit); }
+.disk [data-is="other"] { fill: var(--k-data-7); background: var(--k-data-7); }
+.disk [data-is="free"] { fill: var(--k-blue-room); }
+.disk [data-is="waits"] { fill: var(--k-track); }
+
+.filled { display: grid; grid-template-rows: 44px 26px auto; align-content: start; padding: 16px var(--k-edge) 27px; }
+.filled:has(+ :is(div, [data-piece])) { border-bottom: 1px solid var(--k-hair); }
+.filled[data-tall] { grid-template-rows: 40px 14px; padding: 20px var(--k-edge); }
+.filled p { display: flex; align-items: baseline; align-self: start; gap: var(--k-in); margin: 0; white-space: nowrap; }
+.filled p > b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-figure); line-height: var(--k-lead-figure); }
+.filled[data-tall] p { gap: 8px; }
+.filled[data-tall] p > b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
+.filled[data-bad] p > b { color: var(--k-bad-ink); }
+.filled p > span { overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
+.filled small { min-height: var(--k-lead-small); color: var(--k-text-2); font-size: var(--k-text-small); line-height: var(--k-lead-small); }
+.filled p > small { margin-left: auto; }
+.filled > small { color: var(--k-muted); text-align: end; }
+
+.counts { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
+.counts > li { position: relative; display: grid; grid-template-columns: minmax(0, 150fr) minmax(0, 118fr) minmax(72px, 88fr); align-items: center; box-sizing: border-box; height: var(--k-row-set); padding: 0 var(--k-edge); }
+.counts[data-gauges] > li { grid-template-columns: minmax(0, 254fr) minmax(0, 120fr) minmax(0, 236fr) minmax(72px, 146fr); }
+.counts > li + li { border-top: 1px solid var(--k-hair); }
+.name { min-width: 0; margin: 0; padding: 0 12px 0 0; overflow: hidden; border: 0; outline: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.name[data-code] { font-family: var(--k-mono); font-size: var(--k-text-small); }
+button.name, a.name { cursor: pointer; }
+:is(button, a).name::after { content: ""; position: absolute; inset: 0; }
+.name:focus-visible::after { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .counts > li:has(button.name, a.name):hover { background: var(--k-hover); } }
+.kind { min-width: 0; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.kind[data-bad] { color: var(--k-bad-ink); }
+.counts b { justify-self: end; color: var(--k-lit); font-weight: var(--k-weight-name); }
+.counts b[data-none] { color: var(--k-muted); font-weight: var(--k-weight-plain); }
+
+.counts[data-fine] { align-content: center; padding: 20px 0; }
+.counts[data-fine] > li { grid-template-columns: fit-content(70%) minmax(0, 1fr); gap: 12px; height: 30px; border: 0; }
+.counts[data-fine] .name { font-weight: var(--k-weight-plain); }
+.counts[data-fine] .kind { font-size: var(--k-text-small); text-align: end; }
+
+/* What it is goes under its name, and its cells under how many. */
+@container window (max-width: 860px) {
+  .counts[data-gauges] > li { grid-template-columns: minmax(0, 1fr) 82px; align-content: center; gap: 4px 12px; height: var(--k-row-thing); }
+  .counts[data-gauges] > li > b { grid-area: 1 / 2; }
+  .counts[data-gauges] > li > .gauge { grid-area: 2 / 2; }
+  .counts[data-gauges] .kind { grid-area: 2 / 1; font-size: var(--k-text-small); }
+}
+@media (forced-colors: active) { .gauge::before, .disk svg, .disk p i { forced-color-adjust: none; } }

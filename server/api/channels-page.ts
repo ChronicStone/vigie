@@ -10,6 +10,7 @@ import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { HttpError, type Actor } from "./http.ts";
 import { projectHere, toChange, toCreate } from "./place.ts";
+import { byDay } from "../lib/by-day.ts";
 import { mayUsePrivateAddress } from "../lib/checked-url.ts";
 import { canSendMail } from "../lib/mail.ts";
 import { openChannel, sealChannel } from "../lib/seal.ts";
@@ -28,8 +29,10 @@ export type ChannelRow = {
   unreadable: boolean;
   /** In the last 7 days. */
   sent: number; last: number | null;
-  /** It refuses now: since when, what it says, and how many messages wait for it. */
-  refused: { since: number; error: string; waiting: number } | null;
+  /** The same, day by day. */
+  days: number[];
+  /** It refuses now: since when, what it says, and how many messages wait for it, by the day each was written. */
+  refused: { since: number; error: string; waiting: number; days: number[] } | null;
 };
 
 function addressOf(kind: ChannelKind, kept: string) {
@@ -42,10 +45,12 @@ function recordOf(name: string, now: number) {
   const messages = readable().query<{ at: number; error: string | null }, [string, number]>("SELECT at, error FROM channel_message WHERE channel = ? AND at > ? ORDER BY at").all(name, now - WEEK);
   const taken = messages.filter(({ error }) => !error);
   const failing = messages.slice(messages.findLastIndex(({ error }) => !error) + 1);
+  const waiting = failing.length ? unreached().filter(({ channel }) => channel === name).map(({ since }) => since) : [];
   return {
     sent: taken.length,
     last: taken.at(-1)?.at ?? null,
-    refused: failing.length ? { since: failing[0]!.at, error: failing.at(-1)!.error!, waiting: unreached().filter(({ channel }) => channel === name).length } : null,
+    days: byDay(taken.map(({ at }) => at), now),
+    refused: failing.length ? { since: failing[0]!.at, error: failing.at(-1)!.error!, waiting: waiting.length, days: byDay(waiting, now) } : null,
   };
 }
 

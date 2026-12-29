@@ -213,7 +213,7 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     const ingestPort = freePort(wantedIngest);
     if (ingestPort !== wantedIngest) console.log(`Port ${wantedIngest} is taken, so data goes to ${ingestPort}.`);
     const { folder: definitions, applies, says } = await findDefinitions(values.definitions, values.seed);
-    const env = { ...process.env, CLICKHOUSE_URL: clickhouse.url, VIGIE_MODE: process.env.VIGIE_MODE ?? "local", VIGIE_UI_PORT: uiPort, VIGIE_INGEST_PORT: String(ingestPort), VIGIE_PUBLIC_URL: process.env.VIGIE_PUBLIC_URL ?? `http://localhost:${uiPort}`, VIGIE_DEFINITIONS: definitions, VIGIE_STARTED_BY: "up" };
+    const env = { ...process.env, CLICKHOUSE_URL: clickhouse.url, VIGIE_MODE: process.env.VIGIE_MODE ?? "local", VIGIE_UI_PORT: uiPort, VIGIE_INGEST_PORT: String(ingestPort), VIGIE_PUBLIC_URL: process.env.VIGIE_PUBLIC_URL ?? `http://localhost:${uiPort}`, VIGIE_DEFINITIONS: definitions, VIGIE_STARTED_BY: "up", ...(values.seed && !applies && (await (await import("./demo-shop.ts")).demoCode(dataDir))) };
     const child = compiled ? spawn(process.execPath, ["start"], { stdio: "inherit", env }) : spawn("bun", [join(root, "server/index.ts")], { cwd: root, stdio: "inherit", env });
     let stopping = false;
     const stop = () => {
@@ -261,6 +261,7 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     if (ingestPort !== wantedIngest) console.log(`Port ${wantedIngest} is taken, so data goes to ${ingestPort}.`);
     process.env.VIGIE_INGEST_PORT = String(ingestPort);
     process.env.VIGIE_PUBLIC_URL ??= `http://localhost:${webPort}`;
+    if (values.seed) Object.assign(process.env, await (await import("./demo-shop.ts")).demoCode(dataDir));
     let child: ChildProcess;
     let stopping = false;
     const boot = () => {

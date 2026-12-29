@@ -5,9 +5,9 @@
 .finder[data-ending-style] { transition-duration: 70ms; }
 
 .field { display: flex; flex: none; align-items: center; gap: var(--k-cell); height: var(--k-bar); padding: 0 12px 0 20px; border-bottom: 1px solid var(--k-line); color: var(--k-text-2); }
-.field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-plain) max(16px, var(--k-text-field)) / var(--k-lead-name) var(--k-sans); }
+.field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--k-lit); caret-color: var(--k-focus); font: var(--k-weight-plain) max(16px, var(--k-text-field)) / var(--k-lead) var(--k-sans); }
 .field input::placeholder { color: var(--k-muted); opacity: 1; text-overflow: ellipsis; }
-.close { height: var(--k-key); padding: 0 var(--k-in); border: 0; border-radius: var(--k-radius-key); background: var(--k-raised); box-shadow: inset 0 0 0 1px var(--k-raised-ring); color: var(--k-text-2); font: var(--k-weight-strong) var(--k-text-key) / var(--k-key) var(--k-sans); cursor: pointer; }
+.close { height: var(--k-key); padding: 0 var(--k-in); border: 0; border-radius: var(--k-radius-chip); background: var(--k-press); box-shadow: inset 0 0 0 1px var(--k-press-line); color: var(--k-text-2); font: var(--k-weight-strong) var(--k-text-key) / var(--k-key) var(--k-sans); cursor: pointer; }
 .close > svg { display: none; }
 .close:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 1px; }
 

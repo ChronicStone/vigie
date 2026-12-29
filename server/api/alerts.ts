@@ -2,7 +2,7 @@ import { ownNames } from "../lib/own-names.ts";
 import type { AskJson } from "../../sdk/json/index.ts";
 import type { AlertRule, AlertWhen } from "../../sdk/v1.ts";
 import { type Doer } from "../access/types.ts";
-import { anomalyBaseline, inQuietHours, sigmaLine, syncCodeAlerts, valuesBetween } from "../alerts.ts";
+import { anomalyBaseline, inQuietHours, sigmaLine, silentSince, syncCodeAlerts, valuesBetween } from "../alerts.ts";
 import { asksOf } from "../answers/log-ask.ts";
 import { askOfMetric, type Received } from "../answers/measures.ts";
 import { toldBy, triggersOf } from "../triggers/model.ts";
@@ -24,8 +24,9 @@ import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { type Address, foundOf, hostOf, monitorOf, watchedIn } from "../state/addresses.ts";
 import { DOWN_METRIC, type Heartbeat, planOf } from "../state/heartbeats.ts";
+import { runsWatched } from "./heartbeats.ts";
 import { inFull } from "./made-metrics.ts";
-import { type Against, againstOf, isClocked, isHeartbeat, planWords, saidAfter, sortOf, spentBy, type Stands, standsOf } from "./alert-standing.ts";
+import { type Against, againstOf, type Checked, isClocked, isHeartbeat, planWords, saidAfter, sortOf, spentBy, type Stands, standsOf } from "./alert-standing.ts";
 import { type Objective, unwatched } from "./objectives.ts";
 import { dt, HttpError, type Actor } from "./http.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -43,10 +44,19 @@ export type AlertDb = { id: string; project_id: string; name: string; rule: stri
 export type IncidentDb = { id: number; alert_id: string; started: number; ended: number | null; peak: number | null; headline: string | null; notified: number; owner: string | null };
 type ActDb = { id: number; incident_id: number; at: number; actor: string; action: string; note: string | null };
 
+const defined = () => definitionsOf(projectHere() ?? DEFAULT_PROJECT);
 /** What an alert is about: the shape of its icon, the thing it watches, and which of its measures. */
 function asked(ask: Parameters<typeof aboutAsked>[0]) {
-  const { flows, signals } = definitionsOf(projectHere() ?? DEFAULT_PROJECT).manifest;
+  const { flows, signals } = defined().manifest;
   return aboutAsked(ask, (from) => followed().find(({ id }) => id === from)?.title ?? flows[from]?.title ?? signals[from]?.title);
+}
+
+/** "Orders paid": all of what has a name is counted by its name. A part of it is not all of them. */
+function countOf({ from, where, measure = "count", dividedBy, minus }: AskJson): string | undefined {
+  if (measure !== "count" || where?.length || dividedBy || minus) return undefined;
+  const { app: { jobs, routes }, manifest: { signals } } = defined();
+  const [sort, name] = [from.slice(0, from.indexOf(":")), from.slice(from.indexOf(":") + 1)];
+  return signals[from]?.title ?? (sort === "job" ? jobs[name] : sort === "route" ? routes[name] : undefined)?.label;
 }
 
 export type AlertKind = Drawn | "issue" | "clock" | "worker";
@@ -86,7 +96,7 @@ export function subjectOf(when: AlertWhen): { kind: AlertKind; watches: string; 
     case "address":
       return { kind: "browser", watches: hostOf(when.url), mono: true, measure: "No good answer" };
     case "question":
-      return { ...asked(when.ask), measure: measuredBy(when.ask) };
+      return { ...asked(when.ask), measure: countOf(when.ask) ?? measuredBy(when.ask) };
     case "budget":
       return { ...asked(when.ask), measure: "Budget used" };
     case "late":
@@ -99,7 +109,7 @@ const lineOf = async (rule: AlertRule) => (rule.sigma ? ((await anomalyBaseline(
 const COUNTS = new Set<AlertWhen["source"]>(["task-failure-rate", "absence", "request-error-rate", "log-count", "new-error"]);
 /** These add up over the window. Half a window holds half of it, so the one being filled says nothing yet. */
 const ADDS_UP = new Set<AlertWhen["source"]>(["absence", "log-count", "new-error"]);
-const isLevel = (rule: AlertRule) => rule.when.source === "address" || rule.when.source === "metric" || rule.when.source === "oldest-due";
+export const isLevel = (rule: AlertRule) => rule.when.source === "address" || rule.when.source === "metric" || rule.when.source === "oldest-due";
 export const seconds = (window: string | undefined) => (window ? (Number.parseInt(window) || 0) * ({ s: 1, m: 60, h: 3600, d: 86400 }[window.at(-1)!] ?? 1) : 0);
 
 /** Too few requests to say how long they take reads as 0. */
@@ -196,18 +206,22 @@ export function caughtSince(from: number, alert?: string): Map<string, Caught[]>
 
 const beatOf = ({ id, rule }: Pick<AlertDb, "id"> & { rule: AlertRule }) => (isHeartbeat(rule.when) ? (readable().query<Heartbeat, [string]>("SELECT * FROM heartbeats WHERE alert_id = ?").get(id) ?? undefined) : undefined);
 const seenOf = ({ seen }: AlertDb) => (seen === null ? null : (JSON.parse(seen) as Seen));
+/** How its last check stands against its limit. `usual`: what a limit far from the usual is measured from. */
+export function howOf(alert: AlertDb, now: number, usual: Checked["usual"] = null): Against {
+  const rule = JSON.parse(alert.rule) as AlertRule;
+  return againstOf({ rule, value: alert.value, last_checked: alert.last_checked, seen: seenOf(alert), usual, beat: beatOf({ id: alert.id, rule }) }, now);
+}
 /** What an alert is, and how it stands against its limit: the same for its row, its rail and its page. */
-async function standing(alert: AlertDb, now: number, caught: readonly Caught[], triggers = triggersOf(alert.project_id)) {
+export async function standing(alert: AlertDb, now: number, caught: readonly Caught[], triggers = triggersOf(alert.project_id)) {
   const rule = JSON.parse(alert.rule) as AlertRule;
   const { watches, ...subject } = subjectOf(rule.when);
-  const beat = beatOf({ id: alert.id, rule });
   const sort = sortOf(rule.when);
   const usual = rule.sigma ? await anomalyBaseline(rule, config.alertEnvironment).catch(() => null) : null;
-  const found = againstOf({ rule, value: alert.value, last_checked: alert.last_checked, seen: seenOf(alert), usual, beat }, now);
+  const [beat, found] = [beatOf({ id: alert.id, rule }), howOf(alert, now, usual)];
   const against: Against = found.now === null && (found.why === "none" || found.why === "few") && alert.error !== null ? { ...found, why: "unknown" } : found;
   const [paused, firing] = [alert.paused === 1, alert.state === "firing" && alert.paused === 0];
   const stands = standsOf({ paused, firing, unchecked: alert.unchecked_since !== null, watched: true, sort, against, clocked: isClocked(rule.when) });
-  return { id: alert.id, name: alert.name, ...subject, only: beat ? planWords(planOf(beat)) : watches, sort, stands, against, after: saidAfter(rule.when, against.noun), clocked: isClocked(rule.when), since: alert.since, ...around(alert, rule, caught, triggers) };
+  return { id: alert.id, name: alert.name, ...subject, only: beat ? planWords(planOf(beat)) : watches, sort, stands, against, after: saidAfter(rule.when, against.noun), clocked: isClocked(rule.when), since: alert.since, /** It fires, and nothing measures it any more: since when. */ silent: paused ? null : await silentSince(alert, rule, now), ...around(alert, rule, caught, triggers) };
 }
 /** What stands beside it, counted: so its rail is drawn whole before what is in it came. */
 function around(alert: AlertDb, rule: AlertRule, caught: readonly Caught[], triggers: ReturnType<typeof triggersOf>) {
@@ -245,9 +259,17 @@ export async function alertList(now = Date.now()): Promise<AlertRow[]> {
   const alerts = readable().query<AlertDb, []>("SELECT * FROM alerts").all();
   const triggers = new Map([...new Set(alerts.map(({ project_id }) => project_id))].map((project) => [project, triggersOf(project)]));
   const [rows, kept] = await Promise.all([Promise.all(alerts.map((alert) => standing(alert, now, caught.get(alert.id) ?? [], triggers.get(alert.project_id)))), unwatched({ env: config.alertEnvironment }, now)]);
+  return inOrder([...rows, ...kept.map(rowOf)], alerts);
+}
+function inOrder(rows: AlertRow[], alerts: readonly AlertDb[]): AlertRow[] {
   const stops = new Set(alerts.filter(({ rule }) => stopsWork(JSON.parse(rule) as AlertRule)).map(({ id }) => id));
   const near = ({ stands, against }: AlertRow) => (stands === "firing" || stands === "close" || stands === "untold" ? (against.spent ?? 0) : 0);
-  return [...rows, ...kept.map(rowOf)].toSorted((a, b) => ORDER[a.stands] - ORDER[b.stands] || (a.stands === "firing" ? Number(stops.has(b.id)) - Number(stops.has(a.id)) : 0) || near(b) - near(a) || (b.since ?? 0) - (a.since ?? 0) || a.name.localeCompare(b.name));
+  return rows.toSorted((a, b) => ORDER[a.stands] - ORDER[b.stands] || (a.stands === "firing" ? Number(stops.has(b.id)) - Number(stops.has(a.id)) : 0) || near(b) - near(a) || (b.since ?? 0) - (a.since ?? 0) || a.name.localeCompare(b.name));
+}
+/** Those that fire now, as the list says them. The ones about late work are left out: whoever asks has the queues themselves. */
+export async function firingAlerts(now = Date.now()): Promise<AlertRow[]> {
+  const alerts = readable().query<AlertDb, []>("SELECT * FROM alerts WHERE state = 'firing' AND paused = 0").all().filter(({ rule }) => (JSON.parse(rule) as AlertRule).when.source !== "oldest-due");
+  return inOrder(await Promise.all(alerts.map((alert) => standing(alert, now, []))), alerts);
 }
 /** An objective or a rule of the code, as the alert it could be. */
 function rowOf(one: Objective): AlertRow {
@@ -256,7 +278,7 @@ function rowOf(one: Objective): AlertRow {
   const sort = one.sort === "budget" ? "kept" : "each";
   const place = one.sort === "rule" && one.watches;
   const about = place ? ("kind" in place ? { only: place.kind, mono: true as const } : { only: [place.method, place.route].filter(Boolean).join(" "), mono: true as const }) : { only: one.sort === "rule" ? "Every route" : "SQL" };
-  return { id: one.id, name: one.name, kind: place && "kind" in place ? "queue" : "service", ...about, measure: "", after: one.sort === "budget" ? "went well" : `${one.noun === "call" ? "calls" : "queries"} in one ${one.of}`, clocked: false, sort, against, since: null, open: null, quietUntil: null, over: one.sort === "rule" ? one.last.length : 0, right: 0, tells: 0, speed: one.sort === "budget" ? one.speed : null, error: null, untold: true, stands: standsOf({ paused: false, firing: false, unchecked: false, watched: false, sort, against, clocked: false }) };
+  return { id: one.id, name: one.name, kind: place && "kind" in place ? "queue" : "service", ...about, measure: "", after: one.sort === "budget" ? "went well" : `${one.noun === "call" ? "calls" : "queries"} in one ${one.of}`, clocked: false, sort, against, since: null, silent: null, open: null, quietUntil: null, over: one.sort === "rule" ? one.last.length : 0, right: 0, tells: 0, speed: one.sort === "budget" ? one.speed : null, error: null, untold: true, stands: standsOf({ paused: false, firing: false, unchecked: false, watched: false, sort, against, clocked: false }) };
 }
 
 const KIND_OF_CHANNEL: Record<string, string> = ownNames({ slack: "Slack", discord: "Discord", email: "E-mail", webhook: "Webhook" });
@@ -277,14 +299,13 @@ export async function alertPage({ id }: { id: string }, now = Date.now()) {
   const open = words.caught.findLast(({ to }) => to === null);
   // One that cannot be checked has no history to draw either. The page says why, and is where it is repaired.
   const orNothing = (error: unknown): Measured => { if (alert.error === null) throw error; return { start: now - DAYS * DAY, step: DAY, values: Array<null>(DAYS).fill(null) }; };
-  const asks = inWords(rule);
-  const kept = rule.when.source === "budget" ? { ask: rule.when.ask, over: rule.window } : asks?.when.source === "budget" ? { ask: asks.when.ask, over: asks.window } : null;
+  const [asks, kept] = [inWords(rule), keptIn(rule)];
   const [hourly, days, weeks, recent] = await Promise.all([kept && hourlyOf(kept.ask, kept.over, now).catch(() => null), failedEachDay(rule.when, now).catch(() => null), measured(rule, now, id).catch(orNothing), lately(rule, Math.min(now - 120 * MINUTE, (open?.from ?? now) - 60 * MINUTE), now, id, open ? words.value : null).catch(orNothing)]);
   const incident = open && readable().query<{ owner: string | null; notified: number }, [number]>("SELECT owner, notified FROM incidents WHERE id = ?").get(open.id);
   return {
     ...words, rule, /** The same, as questions. */ asks, weeks, /** A share to keep, by the hour. */ hourly, recent, now, failed: days,
-    /** When a job that has a clock ran last, and by when it must run again. */
-    clock: words.clocked && words.against.now !== null ? { last: now - words.against.now, due: words.against.goal === null ? null : now - words.against.now + words.against.goal } : null,
+    /** When a job that has a clock ran last, by when it must run again, and its last runs when Vigie holds them. */
+    clock: words.clocked && words.against.now !== null ? { last: now - words.against.now, due: words.against.goal === null ? null : now - words.against.now + words.against.goal, runs: runsWatched(alert.id) } : null,
     does: thenOf(alert, rule, open?.from ?? null, now),
     inCode: alert.managed_in === "code", file: registry.alerts.find((one) => one.id === id)?.file ?? "",
     open: open && incident ? { ...open, owner: incident.owner, told: incident.notified === 1 } : null,
@@ -295,6 +316,11 @@ export async function alertPage({ id }: { id: string }, now = Date.now()) {
     unreached: unreached(id).map(({ channel, error }) => ({ channel, error })),
     address: rule.when.source === "address" ? addressFound(id, rule.when) : null,
   };
+}
+/** The share it keeps, and over how long. Null: it keeps none. */
+export function keptIn(rule: AlertRule) {
+  const said = rule.when.source === "budget" ? rule : inWords(rule);
+  return said?.when.source === "budget" ? { ask: said.when.ask, over: said.window } : null;
 }
 /** The same alert in the words of today, for the page that changes it: an objective is a share to keep, and what an older version wrote is a question. Null: nothing it is made of is a question. */
 export function inWords(rule: AlertRule): AlertRule | null {
@@ -314,7 +340,7 @@ export function inWords(rule: AlertRule): AlertRule | null {
 }
 const HOUR = 60 * MINUTE;
 /** For a share to keep, hour by hour: how many there were and how many of them failed, from one length of it before what is drawn. */
-async function hourlyOf(ask: AskJson, over: string, now: number): Promise<Hourly> {
+export async function hourlyOf(ask: AskJson, over: string, now: number): Promise<Hourly> {
   const window = seconds(over) * 1000;
   const start = Math.floor((now - DAYS * DAY - window) / HOUR) * HOUR;
   const { by: _by, top: _top, ...whole } = ask;

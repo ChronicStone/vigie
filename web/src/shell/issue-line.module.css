@@ -1,3 +1,0 @@
-/* How often in this period, and when it was last there. */
-.seen { display: grid; gap: 2px; justify-items: end; color: var(--k-muted); font-size: var(--k-text-small); }
-.seen > b { order: -1; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }

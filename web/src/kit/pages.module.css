@@ -1,0 +1,4 @@
+.pages { --k-control: var(--k-control-in); display: flex; align-items: center; gap: var(--k-gap); width: 100%; color: var(--k-muted); }
+.pages > :first-child { flex: 1; min-width: 0; }
+.pages [data-way="back"] svg { rotate: 90deg; }
+.pages [data-way="on"] svg { rotate: -90deg; }

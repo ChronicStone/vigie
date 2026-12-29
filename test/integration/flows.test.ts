@@ -5,6 +5,8 @@ import { localAccess } from "../../server/access/can.ts";
 import { reading } from "../../server/access/reading.ts";
 import { DEFAULT_PROJECT } from "../../server/access/store.ts";
 import { type Actor } from "../../server/api/http.ts";
+import { flowsLast } from "../../server/api/flows-last.ts";
+import { lastOf } from "../../server/api/last.ts";
 import { processBoard, processFile } from "../../server/api/process-board.ts";
 import { visitFile, visitFlows } from "../../server/api/visits.ts";
 import { thingFile } from "../../server/api/thing-file.ts";
@@ -192,7 +194,10 @@ describe.skipIf(!process.env.CLICKHOUSE_URL).each(["read from the events", "writ
     const hour = await shown(now - 30 * MINUTE);
     expect([hour.began, hour.steps[1]!.drop]).toEqual([0, true]);
     // One that has always been so is no drop.
-    expect((await reading({ project: HERE.project, environments: null, people: "shown" }, () => visitFlows({ env: "DEV", from: now - 600 * MINUTE, to: now + 1 }, by))).map(({ id, drop }) => [id, drop])).toEqual([["buying", null], ["reading", "Post"], ["joining", null]]);
+    const all = await reading({ project: HERE.project, environments: null, people: "shown" }, () => visitFlows({ env: "DEV", from: now - 600 * MINUTE, to: now + 1 }, by));
+    // The columns of a step add up to the figure over them.
+    for (const { steps } of all) expect(steps.map(({ passed }) => passed.reduce((sum, n) => sum + n, 0))).toEqual(steps.map(({ reached }) => reached));
+    expect(all.map(({ id, drop }) => [id, drop])).toEqual([["buying", null], ["reading", "Post"], ["joining", null]]);
   }, 20_000);
   test("an agent finds a flow of visits, opens it and may judge it", async () => {
     const here = { actor: by, project: DEFAULT_PROJECT, environment: "DEV", from: now - 600 * MINUTE, to: now + 1, now: now + 1, limit: 20 };
@@ -218,6 +223,16 @@ describe.skipIf(!process.env.CLICKHOUSE_URL).each(["read from the events", "writ
     expect(said.opened.title).toBe("Orders");
   }, 20_000);
   // Ten lines took 70 MB, twice in one question: a store of 650 MB gave up, was asked again, and the page took 7 s.
+  test("each says when it last began, whatever the period of the page", async () => {
+    const within = <T>(ask: () => Promise<T>) => reading({ project: HERE.project, environments: null, people: "shown" }, ask);
+    const last = await within(() => flowsLast({ env: "DEV" }, by));
+    // Until the steps are written down nobody knows, and nothing is said.
+    if (how === "read from the events") return expect(last).toEqual({});
+    expect(Object.fromEntries(Object.entries(last).map(([id, at]) => [id, at && Math.round((now - at) / MINUTE)]))).toEqual({ buying: 60, import: 50, joining: 80, order: 1, reading: 70 });
+    expect((await within(() => lastOf({ env: "DEV", part: "flow", by }))).last).toBe(Math.max(...Object.values(last)));
+    expect(await within(() => flowsLast({ env: "STG" }, by))).toEqual(Object.fromEntries(Object.keys(flows).map((id) => [id, 0])));
+  });
+
   test("to follow a few takes little memory", async () => {
     const ten = "SELECT number AS visit FROM numbers(10)";
     expect(await query(`SELECT count() AS n FROM (${ten}) AS a INNER JOIN (${ten}) AS b USING (visit)`, { settings: { ...FOLLOWING, max_memory_usage: 20_000_000 } })).toEqual([{ n: 10 }]);

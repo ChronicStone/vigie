@@ -2,7 +2,8 @@
 
 export type Point = readonly [x: number, y: number];
 
-const px = (n: number) => String(Math.round(n * 10) / 10);
+/** Whole pixels: a step is as sharp as the dots under it. */
+const px = Math.round;
 
 /** Cuts a line where data is missing, so a gap stays a gap. */
 export function runs(points: readonly (Point | null)[]) {
@@ -19,9 +20,9 @@ export function runs(points: readonly (Point | null)[]) {
   return all;
 }
 
-/** Each value holds for `width` pixels, then jumps: what was measured, and nothing drawn between two measures. */
-export function stepped(run: readonly Point[], width: number) {
-  return run.reduce((path, [x, y], i) => `${path}${i === 0 ? `M${px(x)} ${px(y)}` : `H${px(x)}V${px(y)}`}`, "") + (run.length > 0 ? `H${px(run.at(-1)![0] + width)}` : "");
+/** Each value holds for `width` pixels, then jumps: what was measured, and nothing drawn between two measures. `aside`: how far its jumps stand from those of the lines beside it, which are at the same moments. */
+export function stepped(run: readonly Point[], width: number, aside = 0) {
+  return run.reduce((path, [x, y], i) => `${path}${i === 0 ? `M${px(x)} ${px(y)}` : `H${px(x + aside)}V${px(y)}`}`, "") + (run.length > 0 ? `H${px(run.at(-1)![0] + width)}` : "");
 }
 
 /** Closes a line down to the baseline. */

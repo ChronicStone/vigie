@@ -7,6 +7,7 @@ import { Hidden, useLayer } from "../kit.tsx";
 import css from "../list.module.css";
 import { MenuEnd } from "../page-head.ts";
 import { spoken } from "../shortcut.ts";
+import { EDGES, endsInARow } from "./room.ts";
 
 /** What you can do with one thing. The trigger is a Button or an IconButton; the children are MenuItems. */
 export function Menu({ trigger, align = "start", side = "bottom", slim = false, pressed, children }: { trigger: ReactElement; /** As wide as its longest name, for a few short ones. */ slim?: boolean; /** It was pressed before this menu was there. */ pressed?: boolean; align?: "start" | "end"; side?: "top" | "bottom"; children: ReactNode }) {
@@ -16,8 +17,8 @@ export function Menu({ trigger, align = "start", side = "bottom", slim = false, 
     <Base.Root defaultOpen={pressed}>
       <Base.Trigger render={trigger} />
       <Base.Portal container={layer}>
-        <Base.Positioner className={css.place} align={align} side={side} sideOffset={6} collisionPadding={8}>
-          <Base.Popup className={css.list} data-slim={slim || undefined} data-keys-stay-here="">{children}{end && Children.toArray(children).length > 0 && <MenuLine />}{end}</Base.Popup>
+        <Base.Positioner className={css.place} align={align} side={side} sideOffset={6} collisionPadding={EDGES}>
+          <Base.Popup ref={endsInARow} className={css.list} data-slim={slim || undefined} data-keys-stay-here="">{children}{end && Children.toArray(children).length > 0 && <MenuLine />}{end}</Base.Popup>
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>

@@ -1,0 +1,13 @@
+.bars { display: block; flex: 1; width: 100%; min-width: 0; height: 26px; border-bottom: 1px solid var(--k-axis); }
+.bars > svg { display: block; width: 100%; height: 100%; fill: var(--k-blue); shape-rendering: crispEdges; }
+.bars [data-bad] { fill: var(--k-bad); }
+.bars [data-none] { fill: var(--k-unlit); }
+/* One width, so that they all end on the same line, and a whole number of pixels for 60 of them, 48, 40, 30 or 24. */
+.bars[data-low] { flex: 0 1 239px; height: 10px; border: 0; }
+
+.sides { display: grid; gap: 4px; width: 100%; }
+.sides > i { width: var(--long); min-width: 2px; height: 6px; background: var(--k-event); }
+.sides > i + i { background: var(--k-blue); }
+/* The one that is read. */
+[role="row"][aria-selected="true"] .sides > i + i { background: var(--k-lit); }
+.sides[data-bad] > i + i, [role="row"][aria-selected="true"] .sides[data-bad] > i + i { background: var(--k-bad); }

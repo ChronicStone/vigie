@@ -18,7 +18,7 @@ const SPOKEN = new Set<Subject["is"]>(["issue", "alert", "incident", "trigger", 
 /** DELETE and OPTIONS, with air after them. */
 const METHOD = 60;
 /** What it is called. The method of a route is apart: it has a column of its own. */
-export function calledOf(of: Subject): string {
+function calledOf(of: Subject): string {
   switch (of.is) {
     case "route": return of.route;
     case "page": return of.page;
@@ -32,10 +32,10 @@ export function calledOf(of: Subject): string {
  * The name of a thing Vigie knows: its shape, its words, its page. Whole on hover, cut before its last letters, a link that opens it.
  * `plain`: no link, we are on its page or the whole row is one. `bare`: no shape, every row of the list is of this kind. `inline`: among words, where the method of a route stands beside it and not in a column.
  */
-export function Name({ of, plain = false, bare = false, inline = false, bad, after }: { of: Subject; plain?: boolean; bare?: boolean; inline?: boolean; /** Wrong now: only its shape says so. */ bad?: boolean; /** Beside it, never cut: a tag. */ after?: ReactNode }) {
+export function Name({ of, plain = false, bare = false, inline = false, after }: { of: Subject; plain?: boolean; bare?: boolean; inline?: boolean; /** Beside it, never cut: a tag. */ after?: ReactNode }) {
   const called = of.is === "route" && inline ? `${of.method} ${of.route}` : calledOf(of);
   const words = SPOKEN.has(of.is) && called.includes(" ") ? <span className={css.words} title={called}>{called}</span> : <Ident lead={of.is === "route" && !inline ? of.method : undefined} leadWidth={METHOD} as={asOf(SHAPES[of.is])}>{called}</Ident>;
-  const inside = <>{!bare && <PixelIcon kind={SHAPES[of.is]} size={12.6} bad={bad} />}{words}</>;
+  const inside = <>{!bare && <PixelIcon kind={SHAPES[of.is]} size={12.6} />}{words}</>;
   const { to, search } = toOf(of);
   const name = plain ? <span className={css.name}>{inside}</span> : <Go to={to} search={search} className={css.name} data-link="">{inside}</Go>;
   return after === undefined ? name : <span className={css.with}>{name}{after}</span>;

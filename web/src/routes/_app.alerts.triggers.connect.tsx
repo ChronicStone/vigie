@@ -5,12 +5,14 @@ import type { AgentKind } from "@server/triggers/model.ts";
 import { z } from "@web/lib/search.ts";
 import { addAgentFn, agentPageFn, changeAgentFn, connectTextsFn, removeAgentFn, renewAgentFn, testAgentFn } from "@web/fns/triggers.ts";
 import { useFn } from "@web/lib/api.ts";
+import { useNow } from "@web/lib/clock.ts";
 import { hms } from "@web/lib/format.ts";
-import { Read, Answer, Block, Button, ButtonLink, Confirm, Dialog, Field, Hole, Icon, IconButton, Menu, MenuItem, PixelIcon, Segmented, Sheet, Tag, toast, type Kind, toClipboard } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Code, type Columns, columnsOf, Confirm, Dialog, Empty, Field, Hole, IconButton, linesOf, type LinesToCome, Menu, MenuItem, Read, Sheet, Split, State, Table, Tabs, Tag, toast, toClipboard, usePlan } from "../kit/index.ts";
 import { useDo } from "../settings/again.tsx";
 import { UNREADABLE } from "../settings/company.ts";
 import { when } from "../settings/words.ts";
 import { BarTools, PageName } from "../shell/bar.tsx";
+import { useShellData } from "../shell/data.ts";
 import { Go, useGo } from "../shell/go.tsx";
 import css from "../triggers/triggers.module.css";
 import { AGENT, LIST } from "../triggers/words.ts";
@@ -26,46 +28,59 @@ type Which = "secret" | "key";
 type Secrets = { of: string; secret?: string | null; key?: string | null };
 
 function Connect() {
+  const may = useShellData().data?.me.may;
+  if (!may || may.includes("project:manage")) return <Program />;
+  return <><PageName up={LIST}>Connect</PageName><Sheet><Block span={12} kind="agent" title="Program"><Empty>Ask someone who manages this project</Empty></Block></Sheet></>;
+}
+function Program() {
   const { id, kind = "t3" } = Route.useSearch();
   const texts = useFn(connectTextsFn, undefined as never, { staleTime: 60_000 });
   const agent = useFn(agentPageFn, { id: id ?? "" }, { enabled: id !== undefined, refetchInterval: 2_000 });
   const [secrets, setSecrets] = useState<Secrets>({ of: "" });
   const [copied, setCopied] = useState<ReadonlySet<string>>(new Set());
+  const is = agent.data?.kind ?? kind;
+  const isHere = texts.data && (id === undefined || agent.data);
+  const plan = usePlan<Plan>(`connect ${is}`, isHere && { prompt: linesOf(shown(promptOf(texts.data!, is, agent.data))), event: linesOf(eventOf(texts.data!, is, agent.data)) }, FIRST[is]);
   return (
     <>
       <PageName up={LIST}>{id === undefined ? "Connect" : (agent.data?.name ?? "Agent")}</PageName>
-      <Answer of={id === undefined || agent.data ? texts : agent} waiting={<PathWait kind={agent.data?.kind ?? kind} isNew={id === undefined} />}>{() => texts.data && <Path texts={texts.data} kind={agent.data?.kind ?? kind} agent={id === undefined ? undefined : agent.data} secrets={secrets.of === id ? secrets : { of: "" }} setSecrets={setSecrets} copied={copied} setCopied={setCopied} />}</Answer>
+      <Answer of={id === undefined || agent.data ? texts : agent} waiting={<PathWait kind={is} plan={plan} isNew={id === undefined} />}>{() => texts.data && <Path texts={texts.data} kind={is} agent={id === undefined ? undefined : agent.data} secrets={secrets.of === id ? secrets : { of: "" }} setSecrets={setSecrets} copied={copied} setCopied={setCopied} />}</Answer>
     </>
   );
 }
 
-/** The same steps, before their texts are there. */
-function PathWait({ kind, isNew }: { kind: AgentKind; isNew: boolean }) {
-  const names = { t3: ["Text", "Signing secret", "Key", "Address"], claude: ["Prompt", ".mcp.json", "VIGIE_KEY", "Address", "Token"], agent: ["Signing secret", "Key", "Address"] }[kind];
+/** The lines of the texts it copies, for its next wait: they are long, and go on under themselves. */
+type Plan = { prompt: LinesToCome | number; event: LinesToCome | number };
+const FIRST: Record<AgentKind, Plan> = { t3: { prompt: 24, event: 19 }, claude: { prompt: 10, event: 19 }, agent: { prompt: 12, event: 19 } };
+const promptOf = (texts: Texts, kind: AgentKind, agent: Agent | undefined) => (kind === "agent" ? (agent?.prompt ?? texts.agent) : texts[kind]);
+const eventOf = (texts: Texts, kind: AgentKind, agent: Agent | undefined) => { const event = agent?.event ?? texts.event; return JSON.stringify(kind === "agent" ? { ...event, prompt: "…" } : event, null, 2); };
+/** The same blocks, before their texts are there. */
+function PathWait({ kind, plan, isNew }: { kind: AgentKind; plan: Plan; isNew: boolean }) {
+  const names = { t3: ["Signing secret", "Key", "Address"], claude: ["VIGIE_KEY", "Address", "Token"], agent: ["Signing secret", "Key", "Address"] }[kind];
   return (
-    <>
-    <BarTools alone>{null}</BarTools>
-    <Sheet>
-      <Block span={12} kind="agent" title={isNew ? "Program" : AGENT[kind]} actions={isNew && <Programs kind={kind} />}>
-        <ol className={css.steps}>{names.map((name) => <Step key={name} name={name} done={false} value={<Hole w={name === "Address" || name === "Token" ? "min(320px, 90%)" : 56} />}>{name !== "Token" && <Hole w={56} as="control" />}</Step>)}</ol>
-      </Block>
-      <Test agent={undefined} kind={kind} isNext={false} isLocal={false} />
-    </Sheet>
-    </>
+    <Split label="Test" rail={<Test agent={undefined} kind={kind} isNext={false} isLocal={false} event={plan.event} />}>
+      <Block fills {...headOf(kind, isNew)} actions={kind !== "agent" && <Hole w={56} as="control" />}><Code lang="brief" from={1} waiting={plan.prompt} /></Block>
+      {kind === "claude" && <Block kind="file" title=".mcp.json" actions={<Hole w={56} as="control" />}><Code lang="json" waiting={11} /></Block>}
+      <Block kind="key" title="Connection"><ul className={css.steps}>{names.map((name) => <Step key={name} name={name} done={false} value={name === "Address" || name === "Token" ? <Hole w="100%" as="control" /> : HIDDEN}>{(kind !== "claude" || name !== "Address") && <Hole w={56} as="control" />}</Step>)}</ul></Block>
+    </Split>
   );
 }
+const TABS = KINDS.map((value) => ({ value, label: AGENT[value] }));
+/** Until it has an address another program can be chosen. Then it is this one. */
+const headOf = (kind: AgentKind, isNew: boolean) => (isNew ? { title: "Program", tabs: <Programs kind={kind} /> } : { title: AGENT[kind], kind: "agent" as const });
 function Programs({ kind, onPick }: { kind: AgentKind; onPick?: () => void }) {
   const navigate = Route.useNavigate();
-  return <Segmented label="Program" options={KINDS.map((value) => ({ value, label: AGENT[value] }))} value={kind} onChange={(to) => { onPick?.(); void navigate({ to: ".", replace: true, search: { kind: to } }); }} />;
+  return <Tabs label="Program" tabs={TABS} value={kind} onChange={(to: AgentKind) => { onPick?.(); void navigate({ to: ".", replace: true, search: { kind: to } }); }} />;
 }
 
 /** What was copied is in the clipboard: nobody else can know that it was pasted too. */
 const copy = (text: string) => toClipboard(text).then((took) => { if (!took) toast("Select it and copy"); return took; });
-const linesOf = (text: string) => `${text.split("\n").length} lines`;
+/** The rule between what is asked and the text it is asked to keep has no room of its own. */
+const shown = (text: string) => text.replace(/\n\n---\n\n/, "\n---\n");
+const HIDDEN = "••••••••••••";
 
 function Path({ texts, kind, agent, secrets, setSecrets, copied, setCopied }: { texts: Texts; kind: AgentKind; agent: Agent | undefined; secrets: Secrets; setSecrets: (secrets: Secrets) => void; copied: ReadonlySet<string>; setCopied: Dispatch<SetStateAction<ReadonlySet<string>>> }) {
   const navigate = Route.useNavigate();
-  const [reading, setReading] = useState<{ name: string; text: string } | null>(null);
   const [renewing, setRenewing] = useState<Which | null>(null);
   const add = useDo(addAgentFn);
   const renew = useDo(renewAgentFn);
@@ -82,43 +97,40 @@ function Path({ texts, kind, agent, secrets, setSecrets, copied, setCopied }: { 
   // It has an address: what came before was done, whoever did it.
   const lost = agent?.unreadable;
   const has = (name: string) => (name === "secret" && (lost?.secret || agent?.test?.refused === "401") ? false : copied.has(name) || Boolean(agent?.host || lost?.address));
-  const prompt = kind === "agent" ? (agent?.prompt ?? texts.agent) : texts[kind];
+  const prompt = promptOf(texts, kind, agent);
   const needed = [...(kind === "agent" ? [] : ["text"]), ...(kind === "claude" ? ["file"] : ["secret"]), "key"];
   /** The one thing to do now carries the white button. */
   const next = needed.find((name) => !has(name)) ?? (agent?.host ? (isConnected ? null : "test") : "address");
-  const text = (name: string, label: string, value: string) => <Step key={name} name={label} done={has(name)} value={<button type="button" className={css.read} onClick={() => setReading({ name: label, text: value })}>{linesOf(value)}</button>}><Copy next={next === name} done={copied.has(name)} onClick={() => take(name, value)} /></Step>;
-  const one = (which: Which, label: string) => <Step key={which} name={label} done={has(which)} value={secrets[which] ? <code>{`${secrets[which].slice(0, 10)}…`}</code> : which === "secret" && lost?.secret ? <span className={css.lost}>{UNREADABLE}</span> : agent ? "Set" : ""}>{agent && !secrets[which] ? <Button kind={which === "secret" && lost?.secret ? "primary" : "secondary"} onClick={() => setRenewing(which)}>Renew</Button> : <Copy next={next === which} done={copied.has(which)} working={add.working} onClick={() => secret(which)} />}</Step>;
+  const taken = (name: string, value: string) => <Copy next={next === name} done={copied.has(name)} onClick={() => take(name, value)} />;
+  const isNew = !agent || !(agent.host || lost?.address);
+  const one = (which: Which, label: string) => <Step key={which} name={label} done={has(which)} value={which === "secret" && lost?.secret ? <span className={css.lost}>{UNREADABLE}</span> : HIDDEN}>{agent && !secrets[which] ? <Button kind={which === "secret" && lost?.secret ? "primary" : "secondary"} onClick={() => setRenewing(which)}>Renew</Button> : <Copy next={next === which} done={copied.has(which)} working={add.working} onClick={() => secret(which)} />}</Step>;
   return (
     <>
-      <BarTools alone>
+      <BarTools>
         {agent && <More agent={agent} />}
         {isConnected && <ButtonLink kind="primary" render={<Go to="/alerts/triggers/new" />}>New trigger</ButtonLink>}
       </BarTools>
-      <Sheet>
-        <Block span={12} kind="agent" title={agent ? AGENT[kind] : "Program"} actions={!agent && <Programs kind={kind} onPick={() => setCopied(new Set())} />}>
-          <ol className={css.steps}>
-            {kind !== "agent" && text("text", kind === "claude" ? "Prompt" : "Text", prompt)}
-            {kind === "claude" && text("file", ".mcp.json", mcpFile(texts.mcp))}
+      <Split label="Test" rail={<Test agent={agent} kind={kind} isNext={next === "test"} isLocal={texts.isLocal} event={eventOf(texts, kind, agent)} />}>
+        <Block fills {...headOf(kind, isNew)} {...(isNew && { tabs: <Programs kind={kind} onPick={() => setCopied(new Set())} /> })} actions={kind !== "agent" ? taken("text", prompt) : agent && <OwnPrompt agent={agent} text={prompt} />}><Code lang="brief" from={1}>{shown(prompt)}</Code></Block>
+        {kind === "claude" && <Block kind="file" title=".mcp.json" actions={taken("file", mcpFile(texts.mcp))}><Code lang="json">{mcpFile(texts.mcp)}</Code></Block>}
+        <Block kind="key" title="Connection">
+          <ul className={css.steps}>
             {kind !== "claude" && one("secret", "Signing secret")}
             {one("key", kind === "claude" ? "VIGIE_KEY" : "Key")}
-            {kind === "agent" && agent && <OwnPrompt agent={agent} text={prompt} />}
             <Address key={agent?.id ?? kind} kind={kind} agent={agent} isNext={next === "address"} />
-          </ol>
+          </ul>
         </Block>
-        <Test agent={agent} kind={kind} isNext={next === "test"} isLocal={texts.isLocal} />
-      </Sheet>
-      {reading && <Dialog open onOpenChange={() => setReading(null)} kind="message" title={reading.name} actions={<Button onClick={() => take(reading.name === ".mcp.json" ? "file" : "text", reading.text)}>Copy</Button>}><Words>{reading.text}</Words></Dialog>}
+      </Split>
       <Confirm open={renewing !== null} onOpenChange={() => { setRenewing(null); renew.reset(); }} title={renewing === "key" ? "Another key?" : "Another signing secret?"} action="Renew" keep="Keep" working={renew.working} onConfirm={() => agent && renewing && renew.run({ id: agent.id, which: renewing }, (made) => { const value = made[renewing]; if (value) { setSecrets({ ...secrets, of: agent.id, [renewing]: value }); take(renewing, value); } setRenewing(null); })}>{renew.wrong || "The one it has stops working now."}</Confirm>
       {add.again}{renew.again}
     </>
   );
 }
 
-const Words = ({ children }: { children: string }) => <div className={css.prompt} style={{ padding: 0 }}>{children.split(/\n+/).filter(Boolean).map((line) => (line === "---" ? <hr key={line} /> : <p key={line}>{line}</p>))}</div>;
 const mcpFile = (url: string) => JSON.stringify({ mcpServers: { vigie: { type: "http", url, headers: { Authorization: "Bearer ${VIGIE_KEY}" } } } }, null, 2);
 
 function Step({ name, done, value, children }: { name: string; done: boolean; value: ReactNode; /** Its one control. */ children: ReactNode }) {
-  return <li><span className={css.mark} data-done={done || undefined} role="img" aria-label={done ? "Done" : "To do"}>{done && <Icon name="check" size={12} />}</span><b><Read>{name}</Read></b><span data-value="">{value}</span><span data-act="">{children}</span></li>;
+  return <li><State tone={done ? "good" : "open"}><b><Read>{name}</Read></b></State><span data-value="">{value}</span><span data-act="">{children}</span></li>;
 }
 const Copy = ({ next, done, working, onClick }: { next: boolean; done: boolean; working?: boolean; onClick: () => void }) => <Button kind={next ? "primary" : "secondary"} working={working} onClick={onClick}>{done ? "Copy again" : "Copy"}</Button>;
 
@@ -128,7 +140,7 @@ function OwnPrompt({ agent, text }: { agent: Agent; text: string }) {
   const save = useDo(changeAgentFn);
   return (
     <>
-      <Step name="Prompt" done value={linesOf(text)}><Button onClick={() => setOwn(text)}>Edit</Button></Step>
+      <Button onClick={() => setOwn(text)}>Edit</Button>
       {own !== null && <Dialog open onOpenChange={() => setOwn(null)} kind="message" title="Prompt" actions={<><Button kind="quiet" onClick={() => setOwn(null)}>Cancel</Button><Button kind="primary" working={save.working} onClick={() => save.run({ id: agent.id, prompt: own }, () => setOwn(null))}>Save</Button></>}><Field label="Prompt" hideLabel mono lines={14} value={own} error={save.wrong || undefined} onValueChange={(next: string) => setOwn(next)} /></Dialog>}
       {save.again}
     </>
@@ -144,16 +156,14 @@ function Address({ kind, agent, isNext }: { kind: AgentKind; agent: Agent | unde
   const lost = agent?.unreadable;
   // The address and the token of a routine are given together.
   const isShut = Boolean(agent?.host) && !isOpen && !(kind === "claude" && lost?.secret);
-  const keep = () => agent && address.trim() && (kind !== "claude" || token.trim()) && save.run({ id: agent.id, address, ...(kind === "claude" && { token }) }, () => { setAddress(""); setToken(""); setOpen(false); });
-  const onKeyDown = (event: { key: string }) => { if (event.key === "Enter") keep(); };
+  const keep = () => agent && !save.working && address.trim() && (kind !== "claude" || token.trim()) && save.run({ id: agent.id, address, ...(kind === "claude" && { token }) }, () => { setAddress(""); setToken(""); setOpen(false); });
   if (isShut) return <Step name="Address" done value={agent!.host}><Button onClick={() => setOpen(true)}>Change</Button></Step>;
+  // On the row that ends what is given together.
+  const buttons = <>{isOpen && <Button onClick={() => setOpen(false)}>Cancel</Button>}<Button kind={isNext && address ? "primary" : "secondary"} disabled={!agent} working={save.working} onClick={keep}>Save</Button></>;
   return (
     <>
-      <Step name="Address" done={false} value={<Field label="Address" hideLabel mono disabled={!agent} placeholder={LIKE[kind]} value={address} error={save.wrong || (lost?.address && !address ? UNREADABLE : undefined)} autoComplete="off" spellCheck={false} onValueChange={(next: string) => { setAddress(next); save.reset(); }} onKeyDown={onKeyDown} />}>
-        {isOpen && <Button onClick={() => setOpen(false)}>Cancel</Button>}
-        <Button kind={isNext && address ? "primary" : "secondary"} disabled={!agent} working={save.working} onClick={keep}>Save</Button>
-      </Step>
-      {kind === "claude" && <Step name="Token" done={false} value={<Field label="Token" hideLabel mono type="password" disabled={!agent} error={lost?.secret && !token ? UNREADABLE : undefined} value={token} autoComplete="off" onValueChange={(next: string) => setToken(next)} onKeyDown={onKeyDown} />}>{null}</Step>}
+      <Step name="Address" done={false} value={<Field label="Address" hideLabel mono disabled={!agent} placeholder={LIKE[kind]} value={address} error={save.wrong || (lost?.address && !address ? UNREADABLE : undefined)} autoComplete="off" spellCheck={false} onValueChange={(next: string) => { setAddress(next); save.reset(); }} onEnter={keep} />}>{kind !== "claude" && buttons}</Step>
+      {kind === "claude" && <Step name="Token" done={false} value={<Field label="Token" hideLabel mono type="password" disabled={!agent} error={lost?.secret && !token ? UNREADABLE : undefined} value={token} autoComplete="off" onValueChange={(next: string) => setToken(next)} onEnter={keep} />}>{buttons}</Step>}
       {save.again}
     </>
   );
@@ -162,28 +172,33 @@ function Address({ kind, agent, isNext }: { kind: AgentKind; agent: Agent | unde
 /** What each refusal means there, in two or three words. */
 const REFUSED: Record<string, string> = { 401: "another secret", 403: "not allowed", 404: "nothing there", 409: "switched off", 410: "address gone", 429: "too many" };
 const refusal = (why: string) => (REFUSED[why] ? `${why}, ${REFUSED[why]}` : why === "filtered" ? "Filtered out" : why === "no answer" ? "Silent" : `Refused, ${why}`);
+type Stop = { name: string; /** What it does, then that it did and when, or what went wrong. */ says: string; tone: "open" | "good" | "bad" };
+const stop = columnsOf<Stop>();
+const STOPS: Columns<Stop> = [
+  stop.accessor("name", { header: "Who", cell: ({ row: { original: { name, tone } } }) => <State tone={tone}><b className={css.lit}>{name}</b></State>, meta: { width: "minmax(132px, 1fr)" } }),
+  stop.accessor("says", { header: "Did", cell: ({ row: { original: { says, tone } } }) => <span className={tone === "bad" ? css.lost : css.quiet}>{says}</span>, meta: { width: "minmax(0, 2fr)", align: "end" } }),
+];
 /** Taken is not enough: it is connected once the agent itself called Vigie. */
-function Test({ agent, kind, isNext, isLocal }: { agent: Agent | undefined; kind: AgentKind; isNext: boolean; isLocal: boolean }) {
+function Test({ agent, kind, isNext, isLocal, event }: { agent: Agent | undefined; kind: AgentKind; isNext: boolean; isLocal: boolean; /** What it is sent, or the lines it will have. */ event: string | Plan["event"] }) {
   const send = useDo(testAgentFn);
+  const now = useNow();
   const test = agent?.test;
   const isWaiting = Boolean(test && !test.heard && !test.refused && !test.silent);
-  const clock = (at: number) => (Date.now() - at < 12 * 3_600_000 ? hms(at) : when(at));
-  const heard = test ? test.heard : agent?.heard;
-  const stops: { name: string; kind: Kind; says: string; at?: number | null; wrong?: string }[] = [
-    { name: "Vigie", kind: "bell", says: "Sent", at: test?.at },
-    { name: AGENT[kind], kind: "service", says: "Taken", at: test?.sent, wrong: test?.refused ? refusal(test.refused) : undefined },
-    { name: "Agent", kind: "agent", says: "Answered", at: heard, wrong: test?.silent ? "Silent" : undefined },
+  const clock = (at: number) => (now - at < 12 * 3_600_000 ? hms(at) : when(at, now));
+  const stopOf = (name: string, does: string, did: string, at: number | null | undefined, isNow: boolean, wrong?: string | false | null): Stop => (wrong ? { name, says: wrong, tone: "bad" } : at ? { name, says: `${did} ${clock(at)}`, tone: "good" } : { name, says: isNow ? "Waiting" : does, tone: "open" });
+  const rows = [
+    stopOf("Vigie", "Sends", "Sent", test?.at, false),
+    stopOf(AGENT[kind], "Takes it", "Taken", test?.sent, isWaiting && !test?.sent, test?.refused && refusal(test.refused)),
+    stopOf("Agent", "Answers", "Answered", test ? test.heard : agent?.heard, isWaiting && Boolean(test?.sent), test?.silent && "Silent"),
   ];
-  const state = (stop: (typeof stops)[number]) => ({ "data-lit": (!stop.wrong && Boolean(stop.at || (!test && heard))) || undefined, "data-bad": stop.wrong ? true : undefined });
   return (
-    <Block span={12} kind="run" title="Test" tag={agent?.heard && !test?.refused && !test?.silent ? <Tag tone="quiet">Connected</Tag> : isLocal && <Tag tone="quiet">This computer only</Tag>} meta={send.wrong || undefined} actions={<Button kind={isNext ? "primary" : "secondary"} disabled={!agent?.host} working={send.working || isWaiting} onClick={() => agent && send.run({ id: agent.id })}>{test ? "Send again" : "Send"}</Button>}>
-      <ol className={css.path}>
-        <li aria-hidden="true"><i data-end="" /></li>
-        {stops.map((stop, i) => <li key={stop.says}>{i > 0 && <i {...state(stop)} />}<span className={css.stop} {...state(stop)}><span><PixelIcon kind={stop.kind} size={18} plain /></span><b>{stop.name}</b><small>{stop.wrong ?? (stop.at ? `${stop.says} ${clock(stop.at)}` : stop.says)}</small></span></li>)}
-        <li aria-hidden="true"><i data-end="" /></li>
-      </ol>
-      {send.again}
-    </Block>
+    <>
+      <Block kind="run" title="Test" tag={agent?.heard && !test?.refused && !test?.silent ? <Tag tone="good">Connected</Tag> : isLocal && <Tag tone="quiet">This computer only</Tag>} meta={send.wrong || undefined} actions={<Button kind={isNext ? "primary" : "secondary"} disabled={!agent?.host} working={send.working || isWaiting} onClick={() => agent && send.run({ id: agent.id })}>{test ? "Send again" : "Send"}</Button>}>
+        <Table label="Test" columns={STOPS} rows={rows} rowId={({ name }) => name} fit bare empty="" />
+        {send.again}
+      </Block>
+      <Block kind="message" fills title="Event">{typeof event === "string" ? <Code lang="json">{event}</Code> : <Code lang="json" waiting={event} />}</Block>
+    </>
   );
 }
 

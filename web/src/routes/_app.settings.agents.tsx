@@ -4,16 +4,17 @@ import type { AgentRow } from "@server/api/agents-page.ts";
 import type { Approval } from "@server/state/approvals.ts";
 import { approvalsWaitingFn } from "../fns/approvals.ts";
 import { agentsPageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Card, Face, Hole, Nothing, Part, Parts, PixelIcon, Rows, usePlan, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, LifeCells, NothingYet, Parts, Sheet, type ThingProps, Things, usePlan, Week } from "../kit/index.ts";
 import { useAddress } from "../lib/address.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { Go } from "../lib/go.tsx";
-import type { Project } from "../settings/access.ts";
-import { AgentDialog, ConnectAgent, mayOf, nameOf, wishOf } from "../settings/agent-dialog.tsx";
-import form from "../settings/form.module.css";
-import { useStarted, startedRow } from "../settings/started.tsx";
-import { left } from "../settings/words.ts";
-import { CardToCome } from "../settings/to-come.tsx";
+import { labelIn, type Project } from "../settings/access.ts";
+import { AgentDialog, ConnectAgent, mayOf, nameOf, whyOf, wishOf } from "../settings/agent-dialog.tsx";
+import { failsNow, sum, type Started, useStarted } from "../settings/started.tsx";
+import { counted, isSoon, left } from "../settings/words.ts";
+import { BarNew } from "../shell/bar.tsx";
+import { startsOn } from "../triggers/words.ts";
 
 const search = z.object({
   /** The agent that is open. */
@@ -23,8 +24,7 @@ const search = z.object({
 });
 export const Route = createFileRoute("/_app/settings/agents")({ validateSearch: search, component: AgentsPage });
 
-const MARK = <PixelIcon kind="agent" size={18} plain />;
-export type Agents = Awaited<ReturnType<typeof agentsPageFn>>;
+type Agents = Awaited<ReturnType<typeof agentsPageFn>>;
 
 function AgentsPage() {
   const asked = useFn(agentsPageFn, undefined);
@@ -32,59 +32,89 @@ function AgentsPage() {
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }
 
+const LANES = [170, 130, 106, 82, 134];
 function Page({ data }: { data: Agents | undefined }) {
   const { at: { agent: at, connect }, step } = useAddress(Route);
-  const { agents, projects = [], canConnect } = data ?? {};
-  const plan = usePlan("agents", data && { canConnect: data.canConnect, length: data.agents.length }, { canConnect: true, length: 0 });
+  const { agents, projects = [] } = data ?? {};
+  const { canConnect, some } = usePlan("agents", data && { canConnect: data.canConnect, some: data.agents.length > 0 }, { canConnect: true, some: true });
+  const now = useNow();
   const here = agents?.find(({ id }) => id === at);
   const why = data?.server === "off" || data?.rules?.agents === "off" || !data?.rules ? "Agents may do nothing here" : "Agents sign in over HTTPS only";
-  const columns: Column<AgentRow>[] = [
-    { head: "Agent", width: "minmax(0, 1.2fr)", slim: "minmax(0, 1fr)", cell: (agent) => <span className={form.who}>{MARK}<b className={form.strong}>{nameOf(agent)}</b></span>, waits: <span className={form.who}>{MARK}<Hole w={112} /></span> },
-    { head: "For", width: "minmax(0, 1fr)", slim: false, cell: ({ person }) => person.name },
-    { head: "May", width: "minmax(0, 0.8fr)", mid: "minmax(0, 1fr)", slim: "under", cell: (agent) => <span className={form.lit}>{mayOf(agent)}</span> },
-    { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: (agent) => whereOf(agent, projects) },
-    { head: "Ends", width: "96px", cell: ({ expires }) => `${left(expires)} left` },
-  ];
+  const add = () => step({ connect: true });
+  const thing = (agent: AgentRow): ThingProps => {
+    const { id, person, connected, expires } = agent;
+    const where = whereOf(agent, projects);
+    const [soon, spent] = [isSoon(expires, now), (now - connected) / (expires - connected)];
+    const [tone, ends] = [soon ? "soon" as const : undefined, <span key="ends" data-soon={soon || undefined}>{`${left(expires, now)} left`}</span>];
+    return {
+      icon: "agent", name: nameOf(agent), under: `For ${person.name}`, open: () => step({ agent: id }),
+      lanes: [["May", <b key="may">{mayOf(agent)}</b>], ["Where", <span key="where" title={where.all}>{where.says}</span>], ["Life", <LifeCells key="life" spent={spent} tone={tone} of={12} />], ["Ends", ends]],
+      phone: { end: <>{ends}<LifeCells spent={spent} tone={tone} of={12} /></> },
+    };
+  };
+  const connected = (
+    <Block kind="agent" title="Connected" meta={agents?.length || undefined}>
+      {some ? <Things label="Connected agents" rows={agents} rowId={({ id }) => id} lanes={LANES} icon="agent" thing={thing} /> : <NothingYet icon="agent" action={canConnect && <Button kind="primary" onClick={add}>Connect an agent</Button>}>{canConnect ? "No agent is connected" : why}</NothingYet>}
+    </Block>
+  );
   return (
-    <Parts>
+    <>
+      {canConnect && some && <BarNew whole kind="secondary" onPress={add}>Connect an agent</BarNew>}
       <Waiting projects={projects} />
-      <Part title="Agents" act={plan.canConnect && <Button kind="act" onClick={() => step({ connect: true })}>Connect an agent</Button>}>
-        {(agents ?? plan).length ? <Rows label="Connected agents" columns={columns} rows={agents} waiting={plan.length} rowId={({ id }) => id} open={({ id }) => <button type="button" onClick={() => step({ agent: id })} />} /> : <Nothing>{!agents ? <Hole w={152} /> : canConnect ? "No agent is connected" : why}</Nothing>}
-      </Part>
-      <Started />
-      {here && <AgentDialog agent={here} where={whereOf(here, projects)} onClose={() => step({ agent: undefined })} />}
-      {data && connect && canConnect && <ConnectAgent url={data.url} onClose={() => step({ connect: undefined })} />}
-    </Parts>
+      <StartedBeside>{connected}</StartedBeside>
+      {here && <AgentDialog agent={here} where={whereOf(here, projects).all} onClose={() => step({ agent: undefined })} />}
+      {data && connect && data.canConnect && <ConnectAgent url={data.url} onClose={() => step({ connect: undefined })} />}
+    </>
   );
 }
 
-/** Those that Vigie starts by itself. When it does is in Triggers. */
-function Started() {
+/** Beside those that are connected, those that Vigie starts by itself. When it does is in Triggers. */
+function StartedBeside({ children }: { children: React.ReactNode }) {
   const { isMine, started } = useStarted();
-  const { n } = usePlan("agents that Vigie starts", started && { n: started.length }, { n: 0 });
-  if (!isMine) return null;
-  return <Part title="Started by Vigie" act={<ButtonLink kind="act" render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>}>{!started ? <CardToCome n={n} mark={MARK} side={40} state={64} /> : started.length ? <Card>{started.map(startedRow)}</Card> : <Nothing>Vigie starts no agent</Nothing>}</Part>;
+  const { n, isHere } = usePlan("agents that Vigie starts, beside", started && { n: started.length, isHere: isMine === true }, { n: 1, isHere: true });
+  if (!isHere) return <Sheet>{children}</Sheet>;
+  const add = <ButtonLink render={<Go to="/alerts/triggers/connect" />}>Add an agent</ButtonLink>;
+  const thing = ({ id, name, trouble, starts, days, ...one }: Started): ThingProps => ({
+    icon: "agent", name, under: trouble ?? startsOn(starts), tone: failsNow({ trouble, ...one }) ? "wrong" : trouble ? "soon" : undefined,
+    end: n > 1 && counted(sum(days), "session"), open: <Go to="/alerts/triggers/connect" search={{ id }} />,
+  });
+  const days = started?.reduce((all, one) => all.map((had, day) => had + one.days[day]!), [0, 0, 0, 0, 0, 0, 0]);
+  return (
+    <Sheet beside>
+      <Parts>{children}</Parts>
+      <Parts>
+        <Block kind="run" title="Started by Vigie" meta={started?.length || undefined} actions={n > 0 && add}>
+          {n ? <><Things label="Agents that Vigie starts" rows={started} rowId={({ id }) => id} icon="agent" thing={thing} /><Week main value={days && sum(days)} says="sessions this week" days={days} /></> : <NothingYet icon="agent" action={add}>Vigie starts no agent</NothingYet>}
+        </Block>
+      </Parts>
+    </Sheet>
+  );
 }
 
 /** What this person's own agents want to change, and may not without a yes. */
 function Waiting({ projects }: { projects: readonly Project[] }) {
-  const { data } = useFn(approvalsWaitingFn, undefined as never, { refetchInterval: 5_000 });
+  const { data, isPending } = useFn(approvalsWaitingFn, undefined as never, { refetchInterval: 5_000 });
   const { n } = usePlan("agents that ask", data && { n: data.length }, { n: 0 });
-  if (!n) return null;
-  const columns: Column<Approval>[] = [
-    { head: "Wants to", width: "minmax(0, 2fr)", slim: "minmax(0, 1fr)", cell: (one) => <Face name={nameOf({ client: { id: "", ...one.agent } })} under={wishOf(one)} asks />, waits: <Face name={undefined} under={<Hole w={168} />} asks /> },
-    { head: "Where", width: "minmax(0, 1fr)", mid: false, cell: ({ place }) => labelOf(projects, place.project, place.environment) },
-    { head: "Left", width: "96px", slim: false, cell: ({ expires }) => `${left(expires)} left` },
-    { head: "Answer", isBare: true, width: "76px", align: "end", cell: ({ id }) => <ButtonLink render={<Go to={`/approvals/${id}`} />}>Answer</ButtonLink>, waits: <Hole w="100%" as="control" /> },
-  ];
-  return <Part title="Waiting for an answer" count={data ? n : <Hole w={8} />}><Rows label="Waiting for an answer" bare size="face" columns={columns} rows={data} rowId={({ id }) => id} asks={() => true} open={({ id }) => <Go to={`/approvals/${id}`} />} /></Part>;
+  if (!n) return isPending ? <span data-wait="" hidden /> : null;
+  const thing = (one: Approval): ThingProps => {
+    const [agent, lasts, answer] = [nameOf({ client: { id: "", ...one.agent } }), `${left(one.expires)} left`, <ButtonLink key="answer" kind="primary" render={<Go to={`/approvals/${one.id}`} />}>Answer</ButtonLink>];
+    return { icon: "agent", name: wishOf(one), under: whyOf(one) ?? agent, lanes: [["Agent", <b key="agent">{agent}</b>], ["Where", labelOf(projects, one.place.project, one.place.environment)], ["Left", lasts]], end: answer, phone: { under: `${agent}, ${lasts}`, end: answer } };
+  };
+  return (
+    <Sheet>
+      <Block kind="bell" title="Waiting for an answer" meta={data?.length}>
+        <Things label="Waiting for an answer" rows={data} rowId={({ id }) => id} lanes={[687, 132, 73, 88]} main icon="agent" thing={thing} />
+      </Block>
+    </Sheet>
+  );
 }
 
-const labelOf = (projects: readonly Project[], project: string, environment: string) => projects.find(({ id }) => id === project)?.environments.find(({ key }) => key === environment)?.label ?? environment;
+const labelOf = (projects: readonly Project[], project: string, environment: string) => labelIn(projects.find(({ id }) => id === project), environment);
 
-/** "prod, staging", or the projects when there are several to choose from. */
+/** "Prod, Staging". Where there are several projects: the one it is in, or "2 projects". */
 function whereOf({ projects, environments }: AgentRow, known: readonly Project[]) {
   const on = known.filter(({ id }) => projects.includes(id));
-  const names = environments ? [...new Set(environments.map((key) => on.map(({ id }) => labelOf(known, id, key))[0] ?? key))] : known.length === 1 ? on.flatMap((project) => project.environments.map(({ label }) => label)) : [];
-  return [...(known.length > 1 ? on.map(({ name }) => name) : []), ...names].join(", ");
+  const names = environments ? [...new Set(environments.map((key) => labelIn(on.find((project) => project.environments.some((one) => one.key === key)), key)))] : known.length === 1 ? on.flatMap((project) => project.environments.map(({ label }) => label)) : [];
+  const all = [...(known.length > 1 ? on.map(({ name }) => name) : []), ...names].join(", ");
+  return { all, says: on.length > 1 ? counted(on.length, "project") : known.length > 1 && on[0] ? on[0].name : all };
 }

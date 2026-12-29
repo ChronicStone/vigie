@@ -1,14 +1,13 @@
 import { shortRelease } from "../../../server/lib/short-release.ts";
 import type { OnePage, PageFault, PageRow } from "@server/api/pages.ts";
-import { count, length, moved, share, times } from "@web/lib/say.ts";
+import { clock, count, length, moved, share, times } from "@web/lib/say.ts";
 import { toOf, type Subject } from "@web/lib/subject.ts";
-import { Block, ButtonLink, Hole, Ident, Line, Lines, Measure, Read, StepArea, Tag, Timeline, usePlan, type Kind, type TimelineStep } from "../kit/index.ts";
+import { type ComponentProps, useMemo } from "react";
+import { Amount, Block, ButtonLink, columnsOf, type Columns, Compared, Hole, Ident, Line, Lines, Measure, Read, StepArea, Table, Tag, TimeLanes, usePlan, type Kind } from "../kit/index.ts";
 import { Go } from "../shell/go.tsx";
+import type { About } from "./search.ts";
 
-/** How much, what failed, how long: the order of every page about one thing. */
-export const ABOUT = ["views", "errors", "press", "paint", "shift"] as const;
-export type About = (typeof ABOUT)[number];
-export const NAMES: Record<About, string> = { press: "Click response", paint: "Largest paint", shift: "Layout shift", views: "Views", errors: "Errors" };
+export const NAMES: Record<About, string> = { press: "Click response", paint: "Largest paint", shift: "Layout shift", views: "Views", errors: "Met an error" };
 type Vital = "press" | "paint" | "shift";
 export const isVital = (about: About): about is Vital => about === "press" || about === "paint" || about === "shift";
 
@@ -27,7 +26,7 @@ export const saidOf = (about: Vital, value: number | null) => (value === null ? 
 export const failedOf = (part: number) => (part ? share(part) : "0");
 
 type Known = Pick<PageRow, "fault" | "since" | "now" | "failed" | "press" | "paint" | "shift" | "views">;
-export const FAULTS: Record<PageFault, string> = { errors: "Errors", press: "Slow clicks", paint: "Slow paint", shift: "Moves" };
+const FAULTS: Record<PageFault, string> = { errors: "Errors", press: "Slow clicks", paint: "Slow paint", shift: "Moves" };
 /** The release that is judged: "since 2.4", or "in 2.4" when it was so before. Nothing when the whole period is. */
 const releaseOf = ({ since, now }: Pick<Known, "since" | "now">) => (since ? `since ${shortRelease(since.version)}` : now ? `in ${shortRelease(now.version)}` : "");
 /** What is wrong, and in which release: the figures beside it are of the whole period. */
@@ -50,31 +49,30 @@ function Worst({ row, page }: { row: PageRow | undefined; page: OnePage | undefi
 /** The last moment is not whole yet: what is counted would fall there. */
 const valuesOf = ({ series }: OnePage, about: About) => (about === "errors" ? series.failed.slice(0, -1) : about === "views" ? series.views.slice(0, -1) : series[about]);
 
-/** What a load is made of, from the moment someone asked, and the two moments that people see. */
-export function stepsOf({ load, server }: Pick<OnePage, "load" | "server">): TimelineStep[] {
+type Lane = NonNullable<Extract<ComponentProps<typeof TimeLanes>, { of: unknown }>["of"]>["lanes"][number];
+/** What a load is made of, from the moment someone asked, the longest first. */
+export function lanesOf({ load, server }: Pick<OnePage, "load" | "server">): Lane[] {
   if (!load) return [];
-  const { ttfb, html, scriptsStart, scriptsEnd, file, fileStart, fileEnd, hydrationStart, hydration, firstPaint, largest } = load;
-  const from = (id: string, name: TimelineStep["name"], as: TimelineStep["as"], start: number, end: number, took = end - start): TimelineStep => ({ id, name: typeof name === "string" ? <Read as="text">{name}</Read> : name, as, start, took: end - start, figure: length(took) });
-  const seen = (id: string, name: string, at: number): TimelineStep => ({ id, name: <Read as="text">{name}</Read>, start: at, took: 0, figure: length(at) });
-  const steps: (TimelineStep | false)[] = [
-    ttfb !== null && from("server", "Server", "database", 0, ttfb),
-    ttfb !== null && server !== null && server.data !== null && server.data >= 1 && from("data", server.loader ? <Read>{server.loader}</Read> : "Data", "database", Math.max(0, ttfb - (server.render ?? 0) - server.data), Math.max(0, ttfb - (server.render ?? 0)), server.data),
-    ttfb !== null && server !== null && server.render !== null && server.render >= 1 && from("render", "Render", "database", Math.max(0, ttfb - server.render), ttfb, server.render),
-    html !== null && ttfb !== null && from("html", "HTML", "queue", ttfb, html),
+  const { ttfb, html, scriptsStart, scriptsEnd, file, fileStart, fileEnd, hydrationStart, hydration } = load;
+  const from = (id: string, name: string, kind: Lane["kind"], at: number, end: number, spent = end - at) => ({ id, name, kind, at, took: end - at, spent });
+  const all = [
+    ttfb !== null && from("server", "Server", "page", 0, ttfb),
+    ttfb !== null && server !== null && server.data !== null && server.data >= 1 && from("data", server.loader || "Data", "database", Math.max(0, ttfb - (server.render ?? 0) - server.data), Math.max(0, ttfb - (server.render ?? 0)), server.data),
+    ttfb !== null && server !== null && server.render !== null && server.render >= 1 && from("render", "Render", "code", Math.max(0, ttfb - server.render), ttfb, server.render),
+    html !== null && ttfb !== null && from("html", "HTML", "page", ttfb, html),
     scriptsStart !== null && scriptsEnd !== null && from("scripts", "Scripts", "code", scriptsStart, scriptsEnd),
-    file !== "" && fileStart !== null && fileEnd !== null && from("file", <Read>{file.split("/").at(-1)!}</Read>, "provider", fileStart, fileEnd),
+    file !== "" && fileStart !== null && fileEnd !== null && from("file", file.split("/").at(-1)!, "provider", fileStart, fileEnd),
     hydration !== null && hydrationStart !== null && from("hydration", "Hydration", "code", hydrationStart, hydrationStart + hydration),
-    firstPaint !== null && seen("first", "First paint", firstPaint),
-    seen("largest", "Largest paint", largest),
-  ];
-  return steps.filter((step) => step !== false);
+  ].filter((one) => one !== false).toSorted((a, b) => b.spent - a.spent);
+  return all.map(({ id, name, kind, at, took, spent }, i) => ({ id, name, kind, times: 0, took: spent, bad: false, bars: [{ step: id, at, took, spent, name: "", times: 1, bad: false, longest: i === 0 }] }));
 }
-export function Load({ page }: { page: OnePage | undefined }) {
-  const steps = page && stepsOf(page);
-  const whole = Math.max(1, ...(steps ?? []).map(({ start, took }) => start + took));
+/** The one in the middle, so that it looks like most. */
+export function Load({ page, over }: { page: OnePage | undefined; /** When it is not of the period: "30 days". */ over?: string }) {
+  const trace = page?.trace && toOf({ is: "trace", id: page.trace });
+  const lanes = page && lanesOf(page);
   return (
-    <Block kind="traces" title="Load" actions={page ? page.trace && <ButtonLink kind="quiet" render={<Go {...toOf({ is: "trace", id: page.trace })} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
-      {steps ? <Timeline label="One load" steps={steps} whole={whole} format={length} /> : <Timeline waiting label="One load" />}
+    <Block kind="traces" title="Loading" meta={over} actions={page ? trace && <ButtonLink render={<Go {...trace} />}>Open trace</ButtonLink> : <Hole w={84} as="control" />}>
+      {page && lanes ? <TimeLanes label="One load" about={<><small>Typical</small>{page.loadedAt && clock(page.loadedAt, "second")}</>} of={{ lasted: Math.max(page.load?.largest ?? 0, ...lanes.flatMap(({ bars }) => bars.map(({ at, took }) => at + took))), lanes, more: 0 }} format={length} many={() => ""} open={() => trace || toOf({ is: "page", service: page.service, page: page.page })} /> : <TimeLanes waiting label="One load" />}
     </Block>
   );
 }
@@ -91,34 +89,50 @@ function behind({ clicks, largest, moved, from, fault }: OnePage, about: About):
   if (about === "views") return { ...said, kind: "browser", title: "From", rows: rowsOf(from, (name) => name, () => "", true) };
   return { ...said, kind: "module", title: fault === "press" ? "Slow clicks" : "Clicks", rows: rowsOf(clicks, pressedName, (value) => saidOf("press", value)) };
 }
-const WHY: Record<string, string> = { NOTHING_HAPPENED: "Nothing happened", STILL_WAITING: "Pressed again" };
-const upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
-/** All that stands beside a page while one of its figures is shown. */
+/** All that stands beside a page while one of its figures is shown, over those who saw it and under them. */
 export function partsOf(page: OnePage, about: About): Part[] {
-  const { scripts, issues, otherIssues, visitors, ignored, fault } = page;
-  const seen = visitors.reduce((sum, { n }) => sum + n, 0) || 1;
-  const figure = (one: OnePage["visitors"][number]) => (about === "views" ? count(one.n) : about === "errors" ? failedOf(one.failed / one.n) : saidOf(about, one[about]));
+  const { scripts, issues, otherIssues, ignored, fault } = page;
   const parts: (Part | false)[] = [
-    about !== "errors" && behind(page, about),
-    about === "press" && { kind: "file", title: "Scripts", rows: scripts.map(({ name, since, value }) => ({ id: name, name: name.split(" ")[0]!.split("/").at(-1)!, code: true, share: since ?? undefined, figure: saidOf("press", value) })) },
     { kind: "issue", title: "Issues", bad: fault === "errors", rows: [
       // It broke no view that was not broken already.
       ...issues.map(({ fp, title, n }) => ({ id: fp, name: title, ...(n ? { figure: count(n) } : { share: "After another" }), to: { is: "issue" as const, id: fp } })),
       ...(otherIssues ? [{ id: "rest", name: times(otherIssues.count, "other"), figure: count(otherIssues.n) }] : []),
     ] },
-    (about === "press" || about === "errors") && { kind: "module", title: "Ignored clicks", rows: ignored.map(({ name, reason, n }) => ({ id: `${name} ${reason}`, name: pressedName(name), share: WHY[reason] ?? reason, figure: count(n) })) },
-    { kind: "person", title: "Visitors", rows: visitors.map((one) => ({ id: one.name, name: upper(one.name), share: share(one.n / seen, "short"), figure: figure(one) })) },
+    about !== "errors" && behind(page, about),
+    about === "press" && { kind: "file", title: "Scripts", rows: scripts.map(({ name, since, value }) => ({ id: name, name: name.split(" ")[0]!.split("/").at(-1)!, code: true, share: since ?? undefined, figure: saidOf("press", value) })) },
+    (about === "press" || about === "errors") && { kind: "module", title: "Clicks with no answer", rows: ignored.map(({ name, reason, n }) => ({ id: `${name} ${reason}`, name: pressedName(name), figure: count(n) })) },
   ];
   return parts.filter((part): part is Part => part !== false && part.rows.length > 0);
 }
+
+type Visitor = OnePage["visitors"][number] & { part: number };
+const upper = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+const device = columnsOf<Visitor>();
+/** What they saw it on, how many views, and the figure that is shown, for each. */
+export function SeenOn({ page, about, waiting, over }: { page: OnePage | undefined; about: About; waiting: number; over?: string }) {
+  const most = Math.max(1, ...(page?.visitors ?? []).map(({ n }) => n));
+  const columns = useMemo((): Columns<Visitor> => [
+    device.accessor("name", { header: "Device", enableSorting: false, cell: (cell) => upper(cell.getValue()), meta: { width: "minmax(80px, 1fr)" } }),
+    device.accessor("n", { header: "Views", enableSorting: false, cell: ({ row: { original: { n, part } } }) => <Compared share={part}>{count(n)}</Compared>, meta: { width: "minmax(120px, 160px)", phone: "132px", align: "end", waits: "compared" } }),
+    ...(about === "views" ? [] : [device.accessor((one) => (about === "errors" ? one.failed / one.n : (one[about] ?? 0)), { id: "about", header: NAMES[about], enableSorting: false, cell: ({ row: { original: one } }) => { const said = about === "errors" ? failedOf(one.failed / one.n) : saidOf(about, one[about]); return isBadIn(page, about, one) ? <Amount bad>{said}</Amount> : said; }, meta: { width: "120px", phone: "104px", align: "end" as const } })]),
+  ], [about, page]);
+  return (
+    <Block kind="person" title="Seen on" meta={over} actions={page ? <ButtonLink render={<Go to="/web/visits" search={{ only: { page: page.page } }} />}>Visits</ButtonLink> : <Hole w={56} as="control" />}>
+      <Table label="Seen on" fit first={waiting} columns={columns} rows={page?.visitors.map((one) => ({ ...one, part: one.n / most }))} rowId={({ name }) => name} empty="" />
+    </Block>
+  );
+}
+/** Where it goes wrong: over the limit, or most of what broke. */
+const isBadIn = (page: OnePage | undefined, about: About, one: Visitor) => page?.fault === about && (about === "errors" ? one.failed / one.n > page.failed : isVital(about) && (one[about] ?? 0) > (page[about] ?? 0));
+
 /** What is kept of them for the next wait. */
-export type PartToCome = { kind: Kind; title: string; bad?: boolean; waits: number };
-export const toCome = (parts: readonly Part[]): PartToCome[] => parts.map(({ kind, title, bad, rows }) => ({ kind, title, bad, waits: rows.length }));
-export const PartBlocks = ({ parts }: { parts: readonly (Part | PartToCome)[] }) => parts.map((part) => (
-  <Block key={part.title} kind={part.kind} tone={part.bad ? "bad" : undefined} title={part.title}>
+export type PartToCome = { kind: Kind; title: string; bad?: undefined; waits: number };
+export const toCome = (parts: readonly Part[]): PartToCome[] => parts.map(({ kind, title, rows }) => ({ kind, title, waits: rows.length }));
+export const PartBlocks = ({ parts, over }: { parts: readonly (Part | PartToCome)[]; over?: string }) => parts.map((part) => (
+  <Block key={part.title} kind={part.kind} tone={part.bad ? "bad" : undefined} title={part.title} meta={over} actions={part.bad && !("waits" in part) && part.rows.length > 1 ? <span><Amount bad>{count(part.rows.length)}</Amount></span> : undefined}>
     {"waits" in part ? <Lines label={part.title} waiting={part.waits} /> : (
       <Lines label={part.title}>{part.rows.map(({ id, name, code, share: of, figure, to }, i) => {
-        const said = { name: code ? <Ident>{name}</Ident> : <span title={name}><Read as={part.kind === "issue" ? "error" : "text"}>{name}</Read></span>, state: of, figure: figure || undefined, bad: (part.bad && i === 0) || undefined };
+        const said = { name: code ? <Ident>{name}</Ident> : <span title={name}><Read as={part.kind === "issue" ? "error" : "text"}>{name}</Read></span>, state: of, figure: figure ? (part.bad ? <Amount bad>{figure}</Amount> : figure) : undefined, bad: (part.bad && i === 0) || undefined };
         return to ? <Line key={id} {...said} to={to} /> : <Line key={id} {...said} />;
       })}</Lines>
     )}
@@ -130,11 +144,11 @@ type Plan = { parts: PartToCome[]; load: boolean };
 export function PageShort({ row, page }: { row: PageRow | undefined; page: OnePage | undefined }) {
   // What is over them is in the red already.
   const parts = page && [behind(page, matters(page))].filter(({ rows }) => rows.length > 0).map((part) => ({ ...part, bad: false }));
-  const plan = usePlan<Plan>("page beside", page && parts && { parts: toCome(parts), load: page.load !== null }, { parts: [{ kind: "module", title: "Clicks", waits: 2 }], load: true });
+  const plan = usePlan<Plan>("page beside", page && parts && { parts: toCome(parts), load: page.load !== null }, { parts: [{ kind: "module", title: "Clicks", waits: 5 }], load: true });
   const link = row && toOf({ is: "page", service: row.service, page: row.page });
   return (
     <>
-      <Block kind="browser" tone={row?.fault ? "bad" : undefined} title={row ? <Ident>{row.page}</Ident> : <Hole w={128} />} tag={row?.fault && <Tag>{FAULTS[row.fault]}</Tag>} link={link && <Go {...link} />} actions={link ? <ButtonLink kind="quiet" render={<Go {...link} />}>Open</ButtonLink> : <Hole w={44} as="control" />}><Worst row={row} page={page} /></Block>
+      <Block kind="browser" tone={row?.fault ? "bad" : undefined} title={row ? <Ident>{row.page}</Ident> : <Hole w={128} />} tag={row?.fault && <Tag>{FAULTS[row.fault]}</Tag>} link={link && <Go {...link} />} actions={link ? <ButtonLink render={<Go {...link} />}>Open</ButtonLink> : <Hole w={44} as="control" />}><Worst row={row} page={page} /></Block>
       <PartBlocks parts={parts ?? plan.parts} />
       {plan.load && <Load page={page} />}
     </>

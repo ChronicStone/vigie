@@ -143,7 +143,7 @@ function readError(text: string): Piece[] | null {
   return pieces.some(({ ink }) => ink) ? pieces : null;
 }
 
-const NAMED = /(?:(?<![\w./:@-])|(?<=\w:)(?=\/[a-z:*{[]))([a-z][a-z\d+.-]*:\/\/[^\s,;"]*[^\s,;".)]|(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?\/[a-z:*{[][^\s,;"]*|[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+|[a-z][a-z\d]*(?:_[a-z\d]+)+|[a-z]{2,}(?:[A-Z][a-z\d]+)+|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(?![\w@/-])/g;
+const NAMED = /(?:(?<![\w./:@-])|(?<=\w:)(?=\/[a-z:*{[]))([a-z][a-z\d+.-]*:\/\/[^\s,;"]*[^\s,;".)]|(?:[\w.-]+\/)+[\w-][\w.-]*\.(?:[cm]?[jt]sx?|vue|py|go|rb|php|css|html|json|ya?ml|sql)(?::\d+)*|(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?\/[a-z:*{[][^\s,;"]*|[a-z][\w-]*[a-z\d](?:\.[a-z_][\w-]*)+|[a-z][a-z\d]*(?:_[a-z\d]+)+|[a-z]{2,}(?:[A-Z][a-z\d]+)+|[A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(?![\w@/-])/g;
 /** `parcelo.ship calls Parcelo exactly once`: a sentence stays in words, and the names of code in it are read. */
 export function readSentence(text: string): Piece[] | null {
   const parts = text.split(NAMED);
@@ -161,6 +161,8 @@ export function readName(text: string, of?: NameOf): Piece[] | null {
   // Somebody without a name is known by an id.
   if (of === "text") return ID.test(text) ? [{ text }] : null;
   if (of === "error" || (!of && ERROR.test(text))) return readError(text);
+  // `Queries/min` is a pace, not a path.
+  if (!of && /^[A-Z][a-z]+\/(?:min|s|h|day)$/.test(text)) return null;
   if (of === "column") return [{ text, ink: "sql-column" }];
   if (of === "type") return [{ text, ink: "code-type" }];
   if (of === "status") return statusInk(text) ? [{ text, ink: statusInk(text) }] : null;
@@ -170,8 +172,8 @@ export function readName(text: string, of?: NameOf): Piece[] | null {
   if (operation) return joined([{ text: operation, ink: "sql-keyword" }, { text: space }, { text: table, ink: "sql-table" }]);
   const [, command = "", then = "", key = ""] = CACHED.exec(text) || (of === "cache" && ASKS.exec(text)) || [];
   if (command && (of === "cache" || (key.includes(":") && !/:\d+$/.test(key)))) return joined([{ text: command, ink: "cache-command" }, { text: then }, ...readKey(key)]);
-  // What a company answered, and how it calls it: `429 THROTTLED`.
-  const [, answered = "", apart = "", why = ""] = /^([1-5]\d\d)( )([A-Z][A-Z\d_]+)$/.exec(text) ?? [];
+  // What a company answered, and how it calls it: `429 THROTTLED`. `550 KB` is a size.
+  const [, answered = "", apart = "", why = ""] = /^([1-5]\d\d)( )(?![KMGT]B$)([A-Z][A-Z\d_]+)$/.exec(text) ?? [];
   if (answered) return [{ text: answered, ink: statusInk(answered) }, { text: apart }, { text: why, ink: "job-name" }];
   // A line of .env, as a shell reads it.
   const [, variable = "", held = ""] = /^([A-Z][A-Z\d]*(?:_[A-Z\d]+)+)(=.*)$/.exec(text) ?? [];
@@ -226,3 +228,6 @@ export function cutAt(pieces: readonly Piece[], at: number): [Piece[], Piece[]] 
   }
   return [before, after];
 }
+
+/** The parts of the name of a field, `vitals.`, `lcp`, `Element`: it goes on to the next line between two of them, never inside a word. */
+export const partsOfField = (name: string): string[] => name.split(/(?<=[._])(?=[^._])|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);

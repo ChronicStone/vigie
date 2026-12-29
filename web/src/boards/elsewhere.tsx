@@ -1,10 +1,11 @@
 import { useRef } from "react";
 import { copyToEditFn, exportFn, importFn } from "@web/fns/boards.ts";
-import { errorText, useAct } from "@web/lib/api.ts";
-import { Button, toast } from "../kit/index.ts";
+import { useAct } from "@web/lib/api.ts";
+import { Button } from "../kit/index.ts";
 import { useGo } from "../shell/go.tsx";
+import { refused, sayRefused } from "../shell/refused.ts";
 
-const failed = { onError: (error: Error) => toast(errorText(error)) };
+const failed = { onError: refused };
 
 /** The dashboard as a file, named after it. */
 export async function download(id: string, title: string) {
@@ -15,7 +16,7 @@ export async function download(id: string, title: string) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
   } catch (error) {
-    toast(errorText(error));
+    sayRefused(error, () => download(id, title));
   }
 }
 

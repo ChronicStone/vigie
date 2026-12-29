@@ -4,7 +4,7 @@
  * Needs CLICKHOUSE_URL and `bun run build`.
  */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import type { Page } from "playwright-core";
+import type { Page, Route } from "playwright-core";
 import { ENGINE } from "./browser.ts";
 import { everywhere, inPrd, settled } from "./everywhere.ts";
 import { createOwner, type Running, start } from "./running.ts";
@@ -103,6 +103,22 @@ test("a dialog gives the focus back: to its button, also in Safari, where a poin
   expect(await here()).toBe("More");
 });
 
+test("on a phone, the menu of the app and what comes over a list say their name", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await visit("/logs");
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("dialog", { name: "Menu", exact: true }).waitFor();
+    await type("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    expect(await here()).toBe("Menu");
+    await page.getByRole("grid", { name: "Lines" }).getByRole("row").nth(2).click();
+    await page.getByRole("dialog", { name: "This line", exact: true }).waitFor();
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 test("from an issue to what broke, with the keys alone", async () => {
   await visit("/");
   await type("g", "i");
@@ -129,12 +145,68 @@ test("a line in the logs, found and opened", async () => {
   await page.keyboard.type("GET");
   await page.waitForURL(/q=GET/);
   // The lines of before stay until those of the search are there.
-  await page.waitForFunction(() => document.querySelector("main [role=grid] [role=row][id]")?.textContent?.includes("GET"));
+  await page.waitForFunction(() => document.querySelector("main [aria-label=Lines] [role=row][id]")?.textContent?.includes("GET"));
   await type("Escape", "j");
   expect(await here()).toContain("GET");
-  // No head is on screen, so none is a stop: after the lines comes what stands beside them.
+  // It opens over the list, the keys go on to the next line, and Escape closes it. None of the heads is a stop.
+  const line = page.getByRole("region", { name: "This line" });
+  await type("Enter");
+  const first = await line.getByRole("time").or(line.locator("time")).first().innerText();
+  await type("j");
+  await page.waitForFunction((was) => document.querySelector("[aria-label='This line'] time")?.textContent !== was, first);
+  await type("Escape");
+  await line.waitFor({ state: "detached" });
   await type("Tab");
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=columnheader]")))).toBe(false);
+});
+
+test("any value of a line is pressed: only the lines that have it stay, the line stays open, and Back undoes the last one", async () => {
+  await visit("/logs?q=kind:request");
+  const line = page.getByRole("region", { name: "This line" });
+  const lines = page.locator("main [aria-label=Lines] [role=row][id]");
+  const fieldOf = (name: string) => line.locator("[data-piece=field]", { has: page.locator(`[title="${name}"]`) });
+  const valueOf = async (name: string) => (await fieldOf(name).locator("[data-press]").innerText()).trim();
+  const asked = () => new URL(page.url()).searchParams.get("q") ?? "";
+  const chips = () => page.getByRole("region", { name: "Lines" }).getByRole("button", { name: /^Stop showing only/ }).count();
+  await lines.filter({ hasText: "user=" }).first().click();
+  const [user, account, when] = [await valueOf("user.id"), await valueOf("workspace.accountId"), await line.locator("time").innerText()];
+  const before = await chips();
+
+  await fieldOf("user.id").locator("[data-press]").click();
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("q")?.includes("user.id"));
+  await page.waitForFunction((id) => [...document.querySelectorAll("main [aria-label=Lines] [role=row][id]")].every((row) => row.textContent!.includes(id)), user);
+  expect(await lines.count()).toBeGreaterThan(0);
+  expect(await line.locator("time").innerText()).toBe(when);
+  expect(await chips()).toBe(before + 1);
+
+  // One that only the app knows, with the keys.
+  await fieldOf("workspace.accountId").locator("[data-press]").focus();
+  await type("Enter");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("q")?.includes("workspace.accountId"));
+  expect(asked()).toContain(account);
+  expect(await chips()).toBe(before + 2);
+  expect(await line.locator("time").innerText()).toBe(when);
+  expect(await fieldOf("workspace.accountId").locator("[data-press]").getAttribute("aria-pressed")).toBe("true");
+
+  await page.goBack();
+  await page.waitForFunction(() => !new URL(location.href).searchParams.get("q")?.includes("workspace.accountId"));
+  expect(asked()).toContain("user.id");
+  expect(await line.locator("time").innerText()).toBe(when);
+  // The same value again: it was its own filter.
+  await fieldOf("user.id").locator("[data-press]").click();
+  await page.waitForFunction(() => !new URL(location.href).searchParams.get("q")?.includes("user.id"));
+  expect(await line.locator("time").innerText()).toBe(when);
+});
+
+test("far down a list, the row that is reached is in sight", async () => {
+  await visit("/traces");
+  const list = page.getByRole("grid", { name: "Traces", exact: true });
+  await list.locator("[role=row][id]").first().waitFor();
+  await list.focus();
+  for (let i = 0; i < 30; i++) await type("j");
+  // The address follows each step, and the place of the list is not to be the one of the step before.
+  await page.waitForTimeout(400);
+  expect(await list.evaluate((all) => { const [box, row] = [all.getBoundingClientRect(), all.querySelector("[aria-selected=true]")!.getBoundingClientRect()]; return row.top >= box.top && row.bottom <= box.bottom + 1; })).toBe(true);
 });
 
 test("a dashboard, changed without a mouse", async () => {
@@ -155,6 +227,59 @@ test("a dashboard, changed without a mouse", async () => {
   await charts.waitFor({ state: "detached" });
   await page.waitForTimeout(200);
   expect(await here()).not.toBe("nothing");
+});
+
+test("on a phone the list under the steps of a flow keeps its rows", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await visit("/flows/order-fulfilment");
+  const list = page.locator("main [data-list] > [data-piece=table]").last();
+  expect((await list.boundingBox())!.height).toBeGreaterThan(300);
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("where the steps of a flow have less room, the last part of each name stays", async () => {
+  await page.setViewportSize({ width: 934, height: 900 });
+  await visit("/flows/order-fulfilment");
+  const lost = await page.locator("[data-piece=reached] [data-line]").evaluateAll((lines) => lines.filter((line) => {
+    const end = line.querySelector("[data-cut]")?.lastElementChild ?? line.firstElementChild!;
+    return end.getBoundingClientRect().right > line.getBoundingClientRect().right + 1;
+  }).map((line) => line.textContent));
+  expect(lost).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("the steps of one order leave no empty cell, on one line or on two", async () => {
+  // This project has no list of its orders: one is opened from its flow.
+  await visit("/flows/order-fulfilment");
+  await type("j", "Enter");
+  await page.waitForURL(/\/flows\/order-fulfilment\/\w+/);
+  await page.locator("[data-piece=stages] button").first().waitFor();
+  for (const width of [1100, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const room = await page.locator("[data-piece=stages]").evaluate((strip) => strip.getBoundingClientRect().right - strip.lastElementChild!.getBoundingClientRect().right);
+    expect(room).toBeLessThan(2);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("Enter that is held, or pressed again before the answer, asks once", async () => {
+  await visit("/dashboards");
+  await page.getByRole("button", { name: "New dashboard" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Once only");
+  let sent = 0;
+  const slowly = async (route: Route) => {
+    if (route.request().postData()?.includes("Once only")) { sent++; await page.waitForTimeout(600); }
+    await route.fallback();
+  };
+  await page.route(/\/_serverFn\//, slowly);
+  // Twice before the page is drawn again: what is on screen cannot know yet that it was sent.
+  await page.evaluate(() => { for (let i = 0; i < 2; i++) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+  for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/dashboards\/\w+/);
+  await page.unroute(/\/_serverFn\//, slowly);
+  expect(sent).toBe(1);
 });
 
 /** Tab until one is on what is called so. */

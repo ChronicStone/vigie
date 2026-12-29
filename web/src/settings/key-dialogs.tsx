@@ -6,7 +6,8 @@ import { addTokenFn, dropTokenFn, renewTokenFn } from "../fns/admin.ts";
 import { keyCallsFn, type keysPageFn } from "../fns/settings.ts";
 import { Button, Chips, Code, Confirm, CopyButton, Field, MenuItem, PixelIcon, Select } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
-import type { Project } from "./access.ts";
+import { useNow } from "../lib/clock.ts";
+import { labelIn, type Project } from "./access.ts";
 import { useDo } from "./again.tsx";
 import css from "./form.module.css";
 import { Facts, FormDialog, Give, ReadDialog } from "./form.tsx";
@@ -15,19 +16,19 @@ import { counted, date, inWords, longFor, moment } from "./words.ts";
 
 export type Keys = Awaited<ReturnType<typeof keysPageFn>>;
 type Kind = KeyRow["kind"];
-const DOES: Record<Kind, string> = { ingest: "Sends telemetry", browser: "Sends, in a page", api: "Reads", mcp: "Reads", deploy: "Declares releases" };
+const DOES: Record<Kind, string> = { ingest: "Sends telemetry", browser: "Sends telemetry, from a page", api: "Reads", mcp: "Reads", deploy: "Declares releases" };
 const applies = (permissions: KeyRow["permissions"]) => permissions.includes("project:manage");
 export function doesOf({ kind, permissions }: Pick<KeyRow, "kind" | "permissions">) {
   if (kind !== "api" && kind !== "mcp") return DOES[kind];
-  return applies(permissions) ? "Applies definitions" : permissions.some((right) => right.endsWith(":write")) ? "Reads and changes" : DOES[kind];
+  return applies(permissions) ? "Applies the definitions" : permissions.some((right) => right.endsWith(":write")) ? "Reads and changes" : DOES[kind];
 }
 
 export function whereOf({ project, environments }: Pick<KeyRow, "project" | "environments">, projects: readonly Project[]) {
   const on = projects.find(({ id }) => id === project);
-  const names = environments?.map((key) => on?.environments.find((one) => one.key === key)?.label ?? key) ?? on?.environments.map(({ label }) => label) ?? [];
+  const names = environments?.map((key) => labelIn(on, key)) ?? on?.environments.map(({ label }) => label) ?? [];
   return [...(projects.length > 1 ? [on?.name ?? project] : []), ...(environments || projects.length < 2 ? names : [])].join(", ");
 }
-export const hasStopped = ({ revoked, expires }: KeyRow, now = Date.now()) => revoked !== null || (expires !== null && expires <= now);
+export const hasStopped = ({ revoked, expires }: KeyRow, now: number) => revoked !== null || (expires !== null && expires <= now);
 
 /** How it is given to what uses it: only beside a new key. Afterwards Vigie has no more than its hash, and a line with half a key works nowhere. */
 function lineFor({ kind, applied, secret }: Made, { url, ingest }: Pick<Keys, "url" | "ingest">) {
@@ -59,9 +60,10 @@ export function KeyDialog({ row, data, onClose }: { row: KeyRow; data: Keys; onC
   const { data: calls } = useFn(keyCallsFn, { id }, { enabled: isReader });
   const renew = useDo(renewTokenFn);
   const drop = useDo(dropTokenFn);
+  const now = useNow();
   const project = data.projects.find((one) => one.id === row.project);
-  const environments = row.environments?.map((key) => project?.environments.find((one) => one.key === key)?.label ?? key).join(", ");
-  const stopped = hasStopped(row);
+  const environments = row.environments?.map((key) => labelIn(project, key)).join(", ");
+  const stopped = hasStopped(row, now);
   if (made) return <Secret made={made} data={data} onClose={onClose} />;
   // The old one goes on for a day, so what uses it can change over without stopping.
   const replace = () => renew.run({ id }, (next) => setMade({ name, kind, applied: applies(permissions), secret: next.secret, oldUntil: next.oldUntil }));

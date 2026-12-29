@@ -9,17 +9,21 @@ import { dayOf, hourOf } from "../alerts/words.ts";
 import { Answer, Avatar, Button, Figures, Hole, ObjectHeader, Sheet, Split, Tag } from "../kit/index.ts";
 import { Team } from "../shell/team.tsx";
 import { PageName } from "../shell/bar.tsx";
+import { OrGone } from "../shell/gone.tsx";
 
 export const Route = createFileRoute("/_app/alerts/incidents/$id")({ staticData: { tools: [] }, component: OneIncident });
 
+/** What no incident can be called is asked as 0, which none is either: the server says it is gone. */
+const numberOf = (id: string) => (Number.isSafeInteger(Number(id)) ? Number(id) : 0);
+
 function OneIncident() {
   const { id } = Route.useParams();
-  const asked = useFn(incidentPageFn, { id: Number(id) }, { refetchInterval: CHECKED });
+  const asked = useFn(incidentPageFn, { id: numberOf(id) }, { refetchInterval: CHECKED });
   return (
-    <>
-      <PageName>{`Incident ${id}`}</PageName>
+    <OrGone error={asked.error} name="Incident" to="/alerts/incidents" all="All incidents">
+      <PageName up={{ label: "Incidents", to: "/alerts/incidents" }}>{asked.data?.name ?? "Incident"}</PageName>
       <Answer of={asked} waiting={<Waiting />}>{(incident) => <Incident key={incident.id} incident={incident} />}</Answer>
-    </>
+    </OrGone>
   );
 }
 
@@ -27,8 +31,7 @@ function Waiting() {
   const plan = useIncidentPlan(undefined);
   return (
     <>
-      <ObjectHeader kind={plan.kind} tag={<Hole w={112} as="tag" />} owner={plan.owner && <Hole w={96} as="tag" />} menu="waits" actions={<>{Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={i ? 58 : 136} as="control" />)}</>} />
-      <Figures waiting label="This incident" figures={plan.figures} />
+      <ObjectHeader kind={plan.kind} tag={<Hole w={112} as="tag" />} owner={plan.owner && <Hole w={96} as="tag" />} menu="waits" actions={<>{Array.from({ length: plan.acts }, (_, i) => <Hole key={i} w={i ? 58 : 136} as="control" />)}</>} facts={<Figures waiting label="This incident" figures={plan.figures} />} />
       <Around plan={plan} />
     </>
   );
@@ -37,7 +40,7 @@ function Waiting() {
 /** Under its figures: the same blocks at the same places, waiting or there. */
 function Around({ plan, incident, acts }: { plan: IncidentPlan; incident?: IncidentPage; acts?: ReturnType<typeof useIncidentActs> }) {
   return (
-    <Split label="Timeline" rail={<>{incident && acts ? <Timeline incident={incident} acts={acts} /> : <TimelineWait plan={plan} />}<FiredBefore caught={incident?.before} some={plan.before} /></>}>
+    <Split label="Timeline" rail={<>{incident && acts ? <Timeline incident={incident} acts={acts} /> : <TimelineWait plan={plan} />}{plan.before && <FiredBefore caught={incident?.before} />}</>}>
       <Sheet>
         <Cause incident={incident} plan={plan} />
         {plan.past && <PastLimit incident={incident} plan={plan.past} />}
@@ -54,6 +57,7 @@ function Incident({ incident }: { incident: IncidentPage }) {
   const [writes, setWrites] = useState(false);
   const ongoing = incident.to === null;
   const { owner, page } = incident;
+  const takes = ongoing && !owner && acts.me !== undefined;
   return (
     <>
       <ObjectHeader
@@ -65,14 +69,14 @@ function Incident({ incident }: { incident: IncidentPage }) {
         menu={<MoreIncident incident={incident} acts={acts} />}
         actions={
           <>
-            {(ongoing || page.said) && <Button onClick={() => setWrites(true)}>{page.said && !page.said.over ? "Write an update" : "Write to customers"}</Button>}
-            {ongoing && !owner && acts.me && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
+            {(ongoing || page.said) && <Button kind={ongoing && !takes ? "primary" : undefined} onClick={() => setWrites(true)}>{page.said && !page.said.over ? "Write an update" : "Write to customers"}</Button>}
+            {takes && <Button kind="primary" working={acts.working} onClick={() => acts.give(acts.me!)}>Take it</Button>}
           </>
         }
+        facts={<Figures label="This incident" figures={figuresOf(incident)} />}
       >
         {incident.quietUntil ? `quiet until ${hourOf(incident.quietUntil)}` : ongoing ? undefined : `${dayOf(incident.from)}, ${hourOf(incident.from)}`}
       </ObjectHeader>
-      <Figures label="This incident" figures={figuresOf(incident)} />
       <Around plan={plan} incident={incident} acts={acts} />
       {writes && <Write incident={incident} onClose={() => setWrites(false)} />}
     </>

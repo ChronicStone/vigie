@@ -7,6 +7,7 @@ import { registry } from "../extensions/index.ts";
 import { ownWhy } from "../ingest/why.ts";
 import { accountName, appDb, loadPeople, readOnly } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
+import { framesOf } from "../lib/error-signature.ts";
 import { sourceAround } from "../lib/source.ts";
 import { opensRows } from "./app-rows.ts";
 import { actsIn, actWords, isAct, putBackIn } from "./acts.ts";
@@ -22,6 +23,7 @@ import { aboutOf, inWords, triesOf } from "./runs.ts";
 import { type Stand, standing } from "./standing.ts";
 import { holding, switchesAt } from "./switches.ts";
 import { redactedJson } from "./tasks.ts";
+import { lanesIn } from "./time-lanes.ts";
 import { readTraces, type SpanRow } from "./traces.ts";
 
 const DAY = 86_400_000;
@@ -135,6 +137,8 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     clock: tries.length ? clockOfRun(tries, to) : null,
     same: state === "FAILED" ? await alike(kind, last!.code, scope) : 0,
     steps: Object.fromEntries(tries.filter(({ trace }) => byTrace.has(trace)).map((one) => [one.trace, stepsIn(one, byTrace.get(one.trace)!, to)])),
+    /** What the try that says where it stands waited for, a lane for each thing. null: its trace is not kept. */
+    lanes: last && byTrace.has(last.trace) ? lanesIn(wholeOf(last, byTrace.get(last.trace)!, to)) : null,
     logs: logs.map(({ id: event, t, level, body, kind: of, attrs, traceId }) => ({ id: event, at: t, level, says: saysOf({ body, kind: of, attrs }), trace: traceId })).concat(said.map((one) => ({ id: one.event, at: one.at, level: one.outcome === "failed" ? "error" : "info", says: isAct(one) ? actWords(actsIn([one])[0]!) : one.attrs["task.kind"] ? endOf(one, kind) : `Taken by ${one.attrs.workerId ?? "a worker"}`, trace: one.trace }))).toSorted((a, b) => a.at - b.at),
     usual,
     asked,
@@ -146,9 +150,11 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     switch: state === "WAITING" ? (holding(await switchesAt(env, to)).get(kind) ?? null) : null,
     /** The worker that has the slot it waits for. */
     waitsFor: state === "WAITING" && !tries.length ? heldSlots({ runs: others, slots: registry.catalog.tasks[kind]?.concurrency, lastFinished: 0, life }) : null,
-    /** Those behind it while it has the slot, or those before it while it waits for its first turn. */
-    others: (state === "HELD" ? (passed ? [] : waiting) : state === "WAITING" && !tries.length ? waiting.filter(({ since }) => since < (recorded ? Math.max(recorded.at, recorded.runAt) : 0)) : []).slice(0, 8).map((other) => ({ id: other.id, about: aboutOf(other.key), customer: accountName(other.accountId), since: other.since })),
+    /** Those behind it while it has the slot, those that wait as it does once it was tried, or those before it while it waits for its first turn. */
+    others: (state === "HELD" ? (passed ? [] : waiting) : state !== "WAITING" ? [] : tries.length ? waiting : waiting.filter(({ since }) => since < (recorded ? Math.max(recorded.at, recorded.runAt) : 0))).slice(0, 8).map((other) => ({ id: other.id, about: aboutOf(other.key), customer: accountName(other.accountId), since: other.since })),
     source,
+    /** Where its own code gave way. */
+    broke: framesOf(last?.stack)?.find(({ own }) => own) ?? null,
   };
 }
 export type RunFile = Awaited<ReturnType<typeof runFile>>;
@@ -225,8 +231,9 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
 }
 
 /** A run that never ended has no span of its own yet: what it did before is all there is. */
+const wholeOf = (one: Try & { span: string }, spans: SpanRow[], now: number) => (spans.some(({ parent }) => !parent) ? spans : [{ ...spans[0]!, id: one.span, parent: "", name: "", statement: "", peer: "", status: "Unset", attrs: {}, start: one.start, duration: (one.ended || now) - one.start }, ...spans]);
 function stepsIn(one: Try & { span: string }, spans: SpanRow[], now: number) {
-  const whole = spans.some(({ parent }) => !parent) ? spans : [{ ...spans[0]!, id: one.span, parent: "", name: "", statement: "", peer: "", status: "Unset", attrs: {}, start: one.start, duration: (one.ended || now) - one.start }, ...spans];
+  const whole = wholeOf(one, spans, now);
   const status = new Map(spans.map((span) => [span.id, span.httpStatus]));
   const { steps, lasted, more } = stepsOf(whole);
   return { steps: steps.map((step): RunStep => ({ ...step, status: status.get(step.id) ?? 0 })), lasted, more, ended: Boolean(one.ended) };

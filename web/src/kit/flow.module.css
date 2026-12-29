@@ -1,9 +1,0 @@
-.flow { display: flex; flex: 1; align-items: center; min-width: 0; padding: 20px var(--k-edge); overflow: hidden; }
-.column { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
-.column:last-child { flex: 0.62 1 0; }
-.band { flex: 1; min-width: 0; background: var(--k-ground); box-shadow: 0 0 0 1px var(--k-line); }
-.band > header { display: flex; align-items: center; height: var(--k-head-card); padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--k-line); background: var(--k-head); color: var(--k-lit); font-weight: var(--k-weight-name); white-space: nowrap; }
-.row { display: flex; align-items: center; gap: var(--k-beside); height: var(--k-row-tall); padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--k-hair); }
-.row:last-child { border-bottom: 0; }
-.row span { margin-left: auto; }
-.way { position: relative; flex: 0 0 38%; height: 4px; }

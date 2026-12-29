@@ -24,8 +24,12 @@ export const looksOf = (page: Page): Promise<Looks> =>
     const slides = (element: Element) => { for (let up: Element | null = element; up; up = up.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflowX)) return true; return false; };
     /** A statement or a sentence is not a name: a list shows how it starts, and its page shows it whole. */
     const isName = (text: string) => text.split(" ").length <= 3 && !/^(select|insert|update|delete|with|create|alter|drop) /i.test(text);
-    /** The kit cuts a long name before its last letters, which tell it from its neighbours (kit/ident.tsx). */
-    const keepsItsEnd = (element: Element) => element.nextElementSibling?.matches("[class*=_end_]") && element.clientWidth > 24;
+    /** The kit cuts a long name before its last part, which tells it from its neighbours (kit/ident.tsx): some of its start is left, the last part is whole, and all of it is said on hover. */
+    const keepsItsEnd = (element: Element) => {
+      const name = element.parentElement?.closest<HTMLElement>("[data-cut]");
+      const end = name?.lastElementChild;
+      return Boolean(end) && element === name!.firstElementChild && element.clientWidth > 24 && end!.clientWidth > 0 && end!.scrollWidth <= end!.clientWidth + 1 && name!.title === name!.textContent;
+    };
     const seen = [...document.querySelectorAll<HTMLElement>("body *")].filter(isSeen);
     const isCut = (element: Element) => getComputedStyle(element).textOverflow === "ellipsis" && element.scrollWidth > element.clientWidth + 1;
     // The bar of a phone shortens the title that the page writes whole under it, a rail the name of the row it opens.
@@ -33,7 +37,9 @@ export const looksOf = (page: Page): Promise<Looks> =>
     const top = [...document.querySelectorAll<HTMLElement>("main [data-piece=object]")].find((one) => isSeen(one) && !one.closest("aside, [role=dialog], [inert]"));
     /** What is said wrong of it. A line of text has room of its own over and under its letters, a button has none. */
     const headerOf = (object: HTMLElement) => {
-      const [box, called, actions] = [object, object.querySelector("h2")!.parentElement!, object.lastElementChild!].map((one) => one.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+      // Its neighbours may stand in a row of their own over it.
+      const row = object.querySelector("h2")!.closest("[data-piece=object] > *")!;
+      const [box, called, actions] = [row, row.querySelector("h2")!.parentElement!, row.lastElementChild!].map((one) => one.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
       const LETTERS = 5;
       const has = actions.height > 0;
       const rooms = [called.top + LETTERS - box.top, ...(has ? [actions.top - called.bottom + LETTERS] : []), box.bottom - (has ? actions.bottom : called.bottom - LETTERS)].map(Math.round);

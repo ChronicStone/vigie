@@ -1,14 +1,24 @@
 /* The figure is what is read: its unit steps back, except where the figure itself is in the red. */
-.unit:is(span) { color: var(--k-muted); font-weight: var(--k-weight-plain); }
+.unit:is(span) { color: var(--k-unit, var(--k-muted)); font-weight: var(--k-weight-plain); }
 [data-red] .unit:is(span) { color: inherit; }
+.bad { color: var(--k-bad-ink); }
+.main { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* After a large figure it is a small word. */
+:is([data-piece="figures"], [data-piece="measure"], [data-piece="ticker"], [data-piece="filled"]) b .unit:is(span) { font-size: var(--k-text-small); line-height: 1; letter-spacing: 0; }
 
 /* ---- Figures that compare: a bar as long as its share of the largest, against the figure ---- */
 .compared { display: flex; align-items: center; justify-content: flex-end; gap: var(--k-pad); min-width: 0; }
-.compared > i { flex: 1 1 0; min-width: 0; max-width: 120px; height: 6px; container-type: inline-size; }
-.compared > i > s { display: block; width: max(2px, var(--share)); height: 100%; background: var(--k-fill-many); }
-.compared > i > [data-hole] { display: block; height: 100%; }
+.compared > i { flex: 1 1 0; min-width: 0; max-width: 158px; container-type: inline-size; }
+.compared > i > [data-hole] { display: block; }
 .compared > b { flex: none; min-width: var(--figure, 58px); color: var(--k-lit); font-weight: var(--k-weight-strong); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
-.compared[data-red] > i > s { background: var(--k-fill-bad); }
 .compared[data-red] > b { color: var(--k-bad-ink); }
 /* Too little to compare, and there is no bar. */
-@container (max-width: 23px) { .compared > i > s { display: none; } }
+@container (max-width: 23px) { .compared > i::before { display: none; } }
+
+/* ---- A figure after its name, in the words of a head ---- */
+.stated b { margin-left: 4px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
+/* A head cuts what is outside of it: the ring stands inside, on a little room that moves nothing. */
+.stated:is(button) { margin: 0 -4px; padding: 0 4px; border: 0; border-radius: var(--k-radius-chip); background: none; color: inherit; font: inherit; cursor: pointer; }
+.stated:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .stated:is(button):hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
+@media (pointer: coarse) { .stated:is(button) { position: relative; } .stated:is(button)::after { content: ""; position: absolute; inset: -12px 0; } }

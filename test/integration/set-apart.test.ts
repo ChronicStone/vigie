@@ -23,8 +23,8 @@ describe.skipIf(!CH)("what sets the slow ones apart", () => {
     expect(apart).toEqual([{ field: "basket.lines", label: "basket.lines", value: ">=60", said: ">=60", inside: 1, others: 0 }]);
   });
   test("pressing it keeps those", async () => {
-    expect((await traceField({ ...window, q: "basket.lines:>=60" })).traces).toBe(300);
+    expect((await traceField({ ...window, q: "basket.lines:>=60" })).sums.all.traces).toBe(300);
     // Those without the field are not "less than 3".
-    expect((await traceField({ ...window, q: "nothing.here:<=3" })).traces).toBe(0);
+    expect((await traceField({ ...window, q: "nothing.here:<=3" })).sums.all.traces).toBe(0);
   });
 });

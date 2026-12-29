@@ -1,0 +1,3 @@
+.named { display: flex; align-items: center; gap: var(--k-beside); min-width: 0; }
+.named[data-done] > svg { flex: none; color: var(--k-blue); }
+.named > :last-child { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }

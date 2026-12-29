@@ -69,7 +69,7 @@ export const HABITS: { id: string; /** What is there. */ says: string; /** What 
   { id: "raw", says: "a <button> or a drawing of its own", use: "<Button>, <Line onPress>, or a drawing of the kit", of: "code", count: seen(/<(button|svg|input|select|textarea|table)\b/g) },
   { id: "pointer", says: "a gesture of its own", use: "<Chart onZoom>, <Table> or <Lines>", of: "code", count: seen(/\bonPointer\w+=|\bonKeyDown=/g) },
   { id: "copy", says: "a copy of its own", use: "<CopyButton>", of: "code", count: seen(/navigator\.clipboard/g) },
-  { id: "sentence", says: "a title that is a sentence", use: "the name of the thing, one to three words, and its state in a <Tag>", of: "code", count: seen(/<(?:Block|Part|Card|Figures|Head)\b[^<]*?\btitle="(?:[^"\s]+\s+){3,}[^"]*"|\bheader: "(?:[^"\s]+\s+){3,}[^"]*"/g) },
+  { id: "sentence", says: "a title that is a sentence", use: "the name of the thing, one to three words, and its state in a <Tag>", of: "code", count: seen(/<(?:Block|Card|Figures|Head)\b[^<]*?\btitle="(?:[^"\s]+\s+){3,}[^"]*"|\bheader: "(?:[^"\s]+\s+){3,}[^"]*"/g) },
   { id: "asleep", says: "a main button that does not answer", use: "a press that says what is missing; `working` while it is sent", of: "code", count: seen(/<Button\b[^<]*?kind="primary"[^<]*?\bdisabled=\{(?![^}]*(?:isPending|working))/g) },
   { id: "layer", says: "something taken from a floor above, or from another area", use: "the kit or the lib: what two areas share goes down", of: "code", count: strays },
 ];
@@ -78,10 +78,11 @@ const isOut = (file: string) => file.startsWith("kit/page/") || file === "routeT
 
 /** A drawing of one page and of no other: it puts its marks where the answer says and follows the pointer, so it has places, an <svg> and gestures of its own. Its colours, its words and its waits come from the kit as everywhere. */
 const DRAWINGS: Record<string, string> = {
-  "map/map.tsx": "the boxes of the map", "map/coming.tsx": "the same boxes, waiting", "events/dots.tsx": "one mark for each event", "services/around.tsx": "what failed on each side of a release",
+  "map/block.tsx": "the blocks of the map", "map/stage.tsx": "the canvas they stand on, moved by the hand", "map/coming.tsx": "the same boxes, waiting",
   "traces/lane.tsx": "the steps of a trace on its time", "traces/field.tsx": "the traces of a period, one dot each", "traces/proof.tsx": "one step among all the times it ran",
-  "map/map.module.css": "the boxes of the map, and the traffic between them", "traces/trace.module.css": "the steps of a trace on its time",
-  "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand", "boards/small.tsx": "a dashboard, small",
+  "access/lamp.module.css": "what was shared, in the light of the lamp",
+  "map/map.module.css": "the blocks of the map, and the canvas they stand on", "traces/trace.module.css": "the steps of a trace on its time",
+  "boards/hands.tsx": "the charts under the hand, and the lines that are pulled", "boards/sheet.tsx": "the places of a dashboard", "boards/phone.tsx": "what comes first on a phone, taken in the hand",
 };
 const PLACED = new Set(["style", "raw", "pointer"]);
 /** And the sheet of one says how its boxes look: under the pointer, chosen, reached by the keyboard. */

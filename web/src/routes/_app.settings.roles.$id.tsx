@@ -3,16 +3,19 @@ import { useState } from "react";
 import { turned } from "../access/right-list.tsx";
 import { deleteRoleFn, editRoleFn } from "../fns/people.ts";
 import { rolesPageFn } from "../fns/settings.ts";
-import { Answer, Button, ButtonLink, Checkbox, Confirm, Head, Hidden, Hole, Icon, Nothing, Part, Parts, Rows, Select, type Column } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Confirm, Hole, MenuChoice, MenuItem, NothingYet, RightLines, Select, Sheet } from "../kit/index.ts";
+import { useNarrow } from "../kit/media.ts";
 import { useFn } from "../lib/api.ts";
 import { Go, useGo } from "../lib/go.tsx";
 import { useDo } from "../settings/again.tsx";
 import form from "../settings/form.module.css";
 import { NewRole, RenameRole } from "../settings/role-dialogs.tsx";
-import { groupOf, GROUPS, heldBy, isForKeys, isOffered, RIGHTS, type Right, type Role, type Roles } from "../settings/roles.ts";
-import { PageName } from "../shell/bar.tsx";
+import { groupOf, GROUPS, heldBy, isForKeys, isOffered, RIGHTS, type Role, type Roles } from "../settings/roles.ts";
+import { BarMenu, BarNew, BarTools, PageName } from "../shell/bar.tsx";
 
 export const Route = createFileRoute("/_app/settings/roles/$id")({ component: RolePage });
+
+const ROLES = { label: "Roles", to: "/settings/roles" };
 
 function RolePage() {
   const { id } = Route.useParams();
@@ -21,49 +24,70 @@ function RolePage() {
     <Answer of={asked} waiting={<Page key={id} id={id} />}>
       {(data) => {
         const role = data.roles.find((one) => one.id === id);
-        return role ? <Page key={id} id={id} role={role} data={data} /> : <Nothing action={<ButtonLink render={<Go to="/settings/roles" />}>Roles</ButtonLink>}>This role is gone</Nothing>;
+        return role ? <Page key={id} id={id} role={role} data={data} /> : <Sheet><PageName up={ROLES}>Gone</PageName><Block kind="roles" title="Role"><NothingYet icon="roles" action={<ButtonLink render={<Go to="/settings/roles" />}>All roles</ButtonLink>}>This role is gone</NothingYet></Block></Sheet>;
       }}
     </Answer>
   );
 }
 
 const ALONE = "";
+const KINDS = { Read: "find", Change: "agent", Project: "module", Organisation: "company" } as const;
 
-/** What one role may do, a part per kind of right, and another role beside it when somebody wonders which of the two to give. */
+/** What one role may do, a block per family of rights, and another role beside it when somebody wonders which of the two to give. */
 function Page({ id, role, data }: { id: string } & ({ role: Role; data: Roles } | { role?: undefined; data?: undefined })) {
   const go = useGo();
+  const isNarrow = useNarrow();
   const [beside, setBeside] = useState(ALONE);
   const [opened, setOpened] = useState<"name" | "copy" | "delete" | null>(null);
   const change = useDo(editRoleFn);
   const drop = useDo(deleteRoleFn);
   const other = data?.roles.find((one) => one.id === beside);
   const close = () => setOpened(null);
-  const has = (one: Role, right: Right) => one.permissions.some((held) => held === right.id);
-  const columns: Column<Right>[] = [
-    { head: "Right", width: "minmax(0, 1fr)", cell: ({ says }) => says },
-    { head: role?.name ?? "Held", width: other ? "116px" : "40px", mid: other ? "84px" : "40px", align: other ? "center" : "end", cell: (right) => (!role ? <span className={form.held}><Hole w={16} as="figure" /></span> : role.canChange && isOffered(right, role.level) ? <Checkbox on={has(role, right)} disabled={change.working} onChange={(on) => change.run({ id, name: role.name, says: role.says, permissions: turned(role.permissions, right.id, on) })}><Hidden>{right.says}</Hidden></Checkbox> : <Held on={has(role, right)} />) },
-    ...(other ? [{ head: other.name, width: "116px", mid: "84px", align: "center", cell: (right) => <Held on={has(other, right)} /> } satisfies Column<Right>] : []),
-  ];
+  const compared = [{ value: ALONE, label: isNarrow ? "Nothing" : "Compare" }, ...(data?.roles ?? []).filter((one) => one.id !== id).map((one) => ({ value: one.id, label: one.name }))];
+  const holders = role && heldBy(role, data.keys);
+  // Only those who manage people have a list of them to open.
+  const isListed = Boolean(role?.names?.length);
   return (
-    <Parts>
-      {role && <PageName>{role.name}</PageName>}
-      <Head name={role?.name} under={!role ? <Hole w={72} /> : isForKeys(role) ? "Keys only" : <Go className={form.link} to="/settings/people" search={{ role: role.id }}>{heldBy(role)}</Go>}>
-        <span className={form.team}><Select label="Compare with" hideLabel options={[{ value: ALONE, label: "Compare" }, ...(data?.roles ?? []).filter((one) => one.id !== id).map((one) => ({ value: one.id, label: one.name }))]} value={beside} onChange={setBeside} /></span>
-        {!(role && isForKeys(role)) && <Button onClick={() => setOpened("copy")}>Copy</Button>}
-        {role?.canChange && <><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}
-      </Head>
-      {change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>}
+    <Sheet>
+      <PageName up={ROLES} tag={isListed ? undefined : holders}>{role?.name}</PageName>
+      <BarTools>
+        {isNarrow ? (
+          <BarMenu>
+            {isListed && <MenuItem onSelect={() => go("/settings/people", { role: id })}>{holders!}</MenuItem>}
+            {role?.canChange && <><MenuItem onSelect={() => setOpened("name")}>Rename</MenuItem><MenuItem onSelect={() => setOpened("delete")}>Delete</MenuItem></>}
+            <MenuChoice label="Compare with" options={compared} value={beside} onChange={setBeside} />
+          </BarMenu>
+        ) : (
+          <>
+            {isListed && <ButtonLink render={<Go to="/settings/people" search={{ role: id }} />}>{holders!}</ButtonLink>}
+            <Select label="Compare with" hideLabel options={compared} value={beside} onChange={setBeside} />
+            {role?.canChange && <><Button onClick={() => setOpened("name")}>Rename</Button><Button onClick={() => setOpened("delete")}>Delete</Button></>}
+          </>
+        )}
+      </BarTools>
+      {!(role && isForKeys(role)) && <BarNew kind="secondary" whole onPress={() => setOpened("copy")}>Copy</BarNew>}
       {GROUPS.map((group) => {
         const rights = (data?.rights ?? RIGHTS).filter((right) => groupOf(right) === group);
-        return <Part key={group} title={group} side={role ? `${rights.filter((right) => has(role, right)).length} of ${rights.length}` : <Hole w={40} />}><Rows label={`${group}, ${role?.name ?? "one role"}`} size="check" bare={!other} columns={columns} rows={rights} rowId={(right) => right.id} /></Part>;
+        const has = (one: Role, right: string) => one.permissions.some((held) => held === right);
+        return (
+          <Block key={group} span={6} kind={KINDS[group]} title={group} meta={role ? `${rights.filter((right) => has(role, right.id)).length} of ${rights.length}` : <Hole w={40} />} footer={group === GROUPS[0] && change.wrong && <p className={form.refused} role="alert">{change.wrong}</p>} ruled>
+            <RightLines
+              label={`${group}, ${role?.name ?? "one role"}`}
+              roles={other && role && [role.name, other.name]}
+              working={change.working}
+              rows={rights.map((right) => ({
+                id: right.id, says: right.says,
+                has: role && [role, ...(other ? [other] : [])].map((one) => has(one, right.id)),
+                onChange: role?.canChange && isOffered(right, role.level) ? (on: boolean) => change.run({ id, name: role.name, says: role.says, permissions: turned(role.permissions, right.id, on) }) : undefined,
+              }))}
+            />
+          </Block>
+        );
       })}
       {role && opened === "name" && <RenameRole role={role} onClose={close} />}
       {role && opened === "copy" && <NewRole data={data} from={role} onClose={close} onMade={(made) => go(`/settings/roles/${made}`)} />}
       {role && <Confirm open={opened === "delete"} onOpenChange={(open) => { if (!open) close(); drop.reset(); }} title={`Delete ${role.name}?`} action="Delete" keep="Keep" working={drop.working} onConfirm={() => drop.run({ id }, () => go("/settings/roles"))}>{drop.wrong || "Nobody can be given it any more."}</Confirm>}
       {change.again}{drop.again}
-    </Parts>
+    </Sheet>
   );
 }
-
-/** Read, not pressed: a tick, or nothing. */
-const Held = ({ on }: { on: boolean }) => <span className={form.held}>{on && <Icon name="check" size={16} />}<Hidden>{on ? "Yes" : "No"}</Hidden></span>;

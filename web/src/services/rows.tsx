@@ -10,8 +10,8 @@ import { Go } from "@web/lib/go.tsx";
 import { Bar, Block, Button, Chip, Code, type Columns, columnsOf, CopyButton, Empty, Field, FormDialog, Hole, Ident, Line, Lines, Pairs, Read, Select, Split, Table, Unmatched, usePlan } from "../kit/index.ts";
 import { useTyped } from "../shell/typed.ts";
 
-export type Filter = { column: string; op: string; value?: string };
-export type RowsSearch = { q?: string; where?: Filter[]; sort?: string; asc?: true; row?: string };
+type Filter = { column: string; op: string; value?: string };
+type RowsSearch = { q?: string; where?: Filter[]; sort?: string; asc?: true; row?: string };
 type About = NonNullable<TablePage["about"]>;
 type Column = About["columns"][number];
 type Row = Record<string, unknown>;
@@ -81,16 +81,18 @@ export function RowsOf({ table, about, search, step, set }: { table: string; /**
   const narrowed = Boolean(q || where.length);
   return (
     <Split label="This row" open={open && here !== undefined} onClose={() => setOpen(false)} rail={here && about ? <OneRow key={here["#"] as string} table={table} about={about} row={here} /> : rows || error ? null : <RowToCome columns={columns} links={links} />}>
-      <Bar end={rows && rows.length > 0 && <Button onClick={() => exported({ rows, columns: about!.columns }, table)}>{total == null || total <= rows.length ? `Export ${count(rows.length)}` : `Export ${count(rows.length)} of ${count(total)}`}</Button>}>
-        <Field label={`Find in ${table}`} hideLabel icon="search" type="search" placeholder={`Find in ${table}`} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
-        {where.map((one, i) => <Chip key={`${one.column} ${one.op} ${one.value}`} onRemove={() => step({ where: where.length > 1 ? where.filter((_, at) => at !== i) : undefined, row: undefined })}>{[one.column, SAYS.get(one.op) ?? one.op, one.value].filter(Boolean).join(" ")}</Chip>)}
-        <Button icon="plus" onClick={() => setAdding(true)}>Filter</Button>
-      </Bar>
-      {error && !rows ? <Empty action={<Button icon="retry" onClick={() => void refetch()}>Try again</Button>}>{errorText(error)}</Empty> : (
-        <Table label={`Rows of ${table}`} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} columns={drawn} rows={rows} rowId={(each) => each["#"] as string} selected={here?.["#"] as string | undefined} onSelect={(id) => { set({ row: id }); setOpen(true); }}
-          sort={sort ? { column: sort, desc: !asc } : undefined} onSort={(next) => step({ sort: next?.column, asc: next && !next.desc ? true : undefined, row: undefined })}
-          empty={narrowed ? <Unmatched text={text.trim()} onClear={() => { setText(""); set({ q: undefined, where: undefined, row: undefined }); }} /> : <Empty kind="database">This table is empty</Empty>} />
-      )}
+      <Block list title={`Rows of ${table}`}>
+        <Bar end={rows && rows.length > 0 && <Button onClick={() => exported({ rows, columns: about!.columns }, table)}>{total == null || total <= rows.length ? `Export ${count(rows.length)}` : `Export ${count(rows.length)} of ${count(total)}`}</Button>}>
+          <Field label={`Find in ${table}`} hideLabel icon="search" type="search" placeholder={`Find in ${table}`} shortcut="/" value={text} onValueChange={(next: string) => setText(next)} />
+          {where.map((one, i) => <Chip key={`${one.column} ${one.op} ${one.value}`} onRemove={() => step({ where: where.length > 1 ? where.filter((_, at) => at !== i) : undefined, row: undefined })}>{[one.column, SAYS.get(one.op) ?? one.op, one.value].filter(Boolean).join(" ")}</Chip>)}
+          <Button icon="plus" onClick={() => setAdding(true)}>Filter</Button>
+        </Bar>
+        {error && !rows ? <Empty action={<Button icon="retry" onClick={() => void refetch()}>Try again</Button>}>{errorText(error)}</Empty> : (
+          <Table label={`Rows of ${table}`} onEnd={() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }} columns={drawn} rows={rows} rowId={(each) => each["#"] as string} selected={here?.["#"] as string | undefined} onSelect={(id) => { set({ row: id }); setOpen(true); }}
+            sort={sort ? { column: sort, desc: !asc } : undefined} onSort={(next) => step({ sort: next?.column, asc: next && !next.desc ? true : undefined, row: undefined })}
+            empty={narrowed ? <Unmatched text={text.trim()} onClear={() => { setText(""); set({ q: undefined, where: undefined, row: undefined }); }} /> : <Empty kind="database">This table is empty</Empty>} />
+        )}
+      </Block>
       {adding && about && <AddFilter columns={about.columns} onClose={() => setAdding(false)} onAdd={(next) => { step({ where: [...where, next], row: undefined }); setAdding(false); }} />}
     </Split>
   );

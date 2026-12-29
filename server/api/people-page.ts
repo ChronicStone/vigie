@@ -1,4 +1,5 @@
 import { agentsOf } from "../access/agents.ts";
+import { can } from "../access/can.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { type Held, heldByPerson } from "../access/grants.ts";
 import { companies as everyCompany, isOpen } from "../access/company.ts";
@@ -67,7 +68,7 @@ export function mySelf({ id, name }: Actor) {
 
 const PROVIDERS: Record<string, string> = ownNames({ credential: "Password", app: config.auth.oidcName });
 /** When they were last here through it: a session that goes on, or the last time they signed in with their company. */
-function cameThrough(person: string, way: string) {
+export function cameThrough(person: string, way: string) {
   const session = authDb.query<{ seen: string | number | null }, [string, string]>("SELECT max(updatedAt) AS seen FROM session WHERE userId = ? AND coalesce(through, 'password') = ?").get(person, way === "credential" ? "password" : way);
   const signed = db.query<{ at: number | null }, [string, string]>("SELECT max(at) AS at FROM audit_event WHERE actor_id = ? AND target_type = 'company sign-in' AND target_id = ? AND action LIKE 'Signed in%' AND result = 'done'").get(person, way);
   return Math.max(time(session?.seen ?? null) ?? 0, signed?.at ?? 0) || null;
@@ -81,14 +82,16 @@ export function onePerson(id: string, actor: Actor) {
   return { ways, sessions: sessionsOf(authDb, id, undefined), agents: agentsOf(authDb, actor).filter(({ person }) => person.id === id), did, second: { mayDrop: mayForgetSecondFactor(actor, id), tells: canSendMail() } };
 }
 
-/** Every role, how many people have it one way or another, and the widest the one asking has. */
-export function rolesPage(actor: Actor) {
-  const people = new Map(authDb.query<{ role: string; n: number }, []>(
-    `SELECT g.role_id AS role, count(DISTINCT coalesce(g.user_id, t.user_id)) AS n FROM access_grant g LEFT JOIN team_member t ON t.team_id = g.team_id GROUP BY g.role_id`,
-  ).all().map(({ role, n }) => [role, n]));
+/** Every role, how many people have it one way or another, and the widest the one asking has. Who they are is for those who manage people. */
+export function rolesPage(actor: Actor, now = Date.now()) {
+  const held = Map.groupBy(authDb.query<{ role: string; name: string }, []>(
+    `SELECT DISTINCT g.role_id AS role, u.id, coalesce(nullif(u.name, ''), u.email) AS name FROM access_grant g LEFT JOIN team_member t ON t.team_id = g.team_id JOIN user u ON u.id = coalesce(g.user_id, t.user_id) ORDER BY u.createdAt`,
+  ).all(), ({ role }) => role);
+  const keys = authDb.query<{ n: number }, [number]>(`SELECT count(*) AS n FROM token WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?) AND EXISTS (SELECT 1 FROM json_each(permissions) WHERE value = 'telemetry:send')`).get(now)!.n;
+  const isTold = can(actor.access, "people:manage");
   const { roles: listed, rights } = listRoles();
   const mine = new Set(heldByPerson(authDb, actor.id).map(({ role }) => role.id));
-  return { rights, mine: listed.find(({ id }) => mine.has(id))?.id, roles: listed.map((role) => ({ ...role, people: people.get(role.id) ?? 0 })) };
+  return { rights, keys, mine: listed.find(({ id }) => mine.has(id))?.id, roles: listed.map((role) => { const people = held.get(role.id) ?? []; return { ...role, people: people.length, names: isTold ? people.map(({ name }) => name) : null }; }) };
 }
 
 const ownersOnly = (reaches: readonly Reach[], actor: Actor) => { if (reaches.some(({ role }) => role === OWNER)) justSignedIn(actor); };

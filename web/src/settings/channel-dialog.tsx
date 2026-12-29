@@ -9,14 +9,15 @@ import { UNREADABLE } from "./company.ts";
 import { FormDialog, ReadDialog, Shown } from "./form.tsx";
 import { counted, inWords, when } from "./words.ts";
 
-export const KINDS: Record<ChannelKind, { label: string; address: string; like: string; mark: Kind }> = {
+const KINDS: Record<ChannelKind, { label: string; address: string; like: string; mark: Kind }> = {
   slack: { label: "Slack", address: "Webhook address", like: "https://hooks.slack.com/services/…", mark: "message" },
   discord: { label: "Discord", address: "Webhook address", like: "https://discord.com/api/webhooks/…", mark: "message" },
   email: { label: "E-mail", address: "E-mail address", like: "on-call@company.example", mark: "mail" },
   webhook: { label: "Webhook", address: "Address", like: "https://pager.example/vigie", mark: "provider" },
 };
 const CHOICES = (Object.keys(KINDS) as ChannelKind[]).map((value) => ({ value, label: KINDS[value].label }));
-export const markOf = ({ kind, refused, unreadable }: Pick<ChannelRow, "kind" | "refused" | "unreadable">) => <PixelIcon kind={kind ? KINDS[kind].mark : "file"} size={18} plain={!refused && !unreadable} bad={refused !== null || unreadable} />;
+export const iconOf = ({ kind }: Pick<ChannelRow, "kind">): Kind => (kind ? KINDS[kind].mark : "file");
+const markOf = ({ kind, refused, unreadable }: ChannelRow) => <PixelIcon kind={iconOf({ kind })} size={18} plain={!refused && !unreadable} bad={refused !== null || unreadable} />;
 export const kindOf = ({ kind }: Pick<ChannelRow, "kind">) => (kind ? KINDS[kind].label : "In code");
 
 const AGENT = "agent";

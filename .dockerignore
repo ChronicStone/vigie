@@ -15,7 +15,7 @@
 !cli
 !web
 !definitions
-!demo/shop/vigie
+!demo/shop
 **/node_modules
 **/.env*
 **/*.pem

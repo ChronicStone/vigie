@@ -1,69 +1,50 @@
-.loading { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-.ghost { animation: breathe 1.6s ease-in-out infinite alternate; }
-.ghost i { display: block; border-radius: var(--k-radius-mark); background: var(--k-track); }
-@keyframes breathe { from { opacity: 1; } to { opacity: 0.4; } }
-
-/* The axis lines of the chart to come. */
-.ghost[data-shape="chart"] { display: flex; flex-direction: column; justify-content: space-between; padding: 30px var(--k-edge) 42px calc(var(--k-edge) + 40px); }
-.ghost[data-shape="chart"] i { height: 1px; }
-/* Rows, on the lines they will have. */
-.ghost[data-shape="rows"] > span, .ghost[data-shape="pairs"] > span { display: flex; align-items: center; justify-content: space-between; height: var(--k-row); padding: 0 var(--k-edge); border-bottom: 1px solid var(--k-hair); }
-.ghost[data-shape="rows"] i, .ghost[data-shape="pairs"] i { height: 8px; }
-.ghost[data-shape="pairs"] > span { justify-content: flex-start; gap: 24px; border: 0; }
-.ghost[data-shape="pairs"] i:first-child { width: 96px; }
-.ghost[data-shape="measure"] { display: flex; flex-direction: column; gap: 24px; padding-top: 24px; }
-.ghost[data-shape="measure"] i { width: 96px; height: 12px; margin-left: var(--k-edge); }
-.ghost[data-shape="measure"] i:last-child { width: 100%; height: 40px; margin: 0; }
-.ghost[data-shape="figures"] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
-.ghost[data-shape="figures"] > span { display: grid; gap: 12px; height: 82px; padding: 20px var(--k-edge); background: var(--k-ground); }
-.ghost[data-shape="figures"] i { width: 84px; height: 8px; }
-.ghost[data-shape="figures"] i + i { width: 60px; height: 12px; }
-
-/* What waits stands where its answer will: this box has no place of its own. What is said about it is over it, in the middle. */
+/* What waits stands where its answer will: this box has no place of its own. */
 .awaited { display: contents; }
-.lost { position: absolute; top: 50%; left: 50%; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--k-ground); color: var(--k-lit); translate: -50% -50%; white-space: nowrap; }
-.lost b { font-weight: var(--k-weight-strong); }
-.awaited[data-place="block"] > :is(.slow, .lost) { top: calc(50% + var(--k-block-head) / 2); }
-.slow { position: absolute; top: 50%; left: 50%; padding: 4px 12px; background: var(--k-ground); color: var(--k-text-2); translate: -50% -50%; white-space: nowrap; }
+
+/* The light of the wait goes under it. */
+.band { position: relative; z-index: 2; --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: 4px 16px; box-sizing: border-box; min-width: 0; min-height: 44px; padding: var(--k-in) var(--k-around) var(--k-in) var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); color: var(--k-text-2); }
+.band:last-child { border-bottom: 0; }
+.band h2 { flex: 0 1 auto; min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.band p { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; font-size: var(--k-text-small); text-overflow: ellipsis; white-space: nowrap; }
+/* Why, or in short where there is no room for all of it: never a sentence that is cut. Both are on one line as long as it holds them, and there the short one has no width. */
+.why { display: flex; flex-wrap: wrap; height: var(--k-lead); line-height: var(--k-lead); }
+.why > :first-child { flex: 1 0 0; overflow: hidden; }
+.why > :last-child { flex: 9999 0 auto; }
+.band > svg { flex: none; margin-right: calc(var(--k-beside) - 16px); }
+.action { display: flex; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
+/* In a block as narrow as a list of names, the words of the state are whole and the button is its drawing. */
+.band[data-tone="bad"] { container: band / inline-size; }
+.band[data-tone="bad"] > .action { flex: none; }
+/* All there is of the page: a block. */
+.band[data-alone] { min-height: calc(var(--k-block-head) + 2px); border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
+.band[data-tone="bad"] { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); min-height: var(--k-block-head); border-color: var(--k-bad-line); background: var(--k-bad-head); color: var(--k-bad-ink); }
+
+/* A line of code to copy. */
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box; min-width: 0; padding: 0 2px 0 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); }
 
 /* The lines of its rows, one pixel above each. */
 .room { flex: none; height: calc(var(--k-row-head) + var(--rows) * var(--k-row)); border-top: var(--k-row-head) solid var(--k-band); background: repeating-linear-gradient(transparent 0 calc(var(--k-row) - 1px), var(--k-hair) calc(var(--k-row) - 1px) var(--k-row)); }
+.room[data-tall] { --k-row: var(--k-row-tall); }
 
 .note { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px var(--k-edge) 20px; color: var(--k-text-2); }
 /* Under a list that fills its page it is a line, and the list keeps the room. */
 [role="grid"]:not([data-fit]) + .note { flex: none; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); color: var(--k-muted); }
 .note p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
-.note .strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
-.stale { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--k-gap); min-height: var(--k-block-head); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); color: var(--k-text); }
 
-/* ---- A whole page with nothing: its shape, still and in the dark, and the reason in the middle of what can be seen of it. ---- */
-.ghost[data-still] { flex: none; animation: none; }
-.whole { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: calc(var(--k-row) * 7); }
-.rows { position: relative; flex: 1; height: 0; overflow: hidden; }
-.rows .ghost { position: absolute; inset: 0 0 auto; mask-image: linear-gradient(#000, transparent 92%); }
-/* Over the nearest place that has a position: the page, or the rows of a table. */
-.veil { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; box-sizing: border-box; padding: 16px; overflow: hidden; background: var(--k-veil); container-type: size; animation: come var(--k-appear) var(--k-ease) backwards; }
-.veil[data-quiet] { background: none; }
-@keyframes come { from { opacity: 0; } }
-.panel { display: flex; flex-direction: column; width: min(400px, 100%); overflow: hidden; background: var(--k-float); box-shadow: var(--k-float-edge); }
-.panel > [data-board] { flex: none; align-self: center; fill: var(--k-node); background: var(--k-well); }
-.panel > [data-board] > [data-lit] { fill: currentColor; animation: lit var(--k-arrive) steps(9, end) backwards; }
-/* Its nine rows, one after the other. */
-@keyframes lit { from { clip-path: inset(0 0 100%); } }
-.said { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 28px; border-top: 1px solid var(--k-line); color: var(--k-text-2); text-align: center; }
-.said:first-child { border-top: 0; }
-.said > div { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
-.said h2 { margin: 0; overflow-wrap: anywhere; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); letter-spacing: var(--k-track-name); line-height: var(--k-lead-name); text-wrap: balance; }
-.said p { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
-/* A line of code to copy. */
-.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }
-.said .line { box-sizing: border-box; min-height: 40px; padding: 4px 4px 4px 12px; border-radius: var(--k-radius-control); background: var(--k-well); box-shadow: var(--k-well-edge); text-align: left; }
-/* Little room: the words alone. */
-@container (max-height: 380px) { .panel > [data-board] { display: none; } .said { gap: 12px; padding: 20px; border-top: 0; } }
-@container (max-width: 480px) { .said { padding: 24px; } .said > :is(a, button) { width: 100%; } }
-
-@media (max-width: 600px) {
-  .ghost[data-shape="figures"] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ghost[data-shape="figures"] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Where the block is as narrow, in a drawer beside the page, so is what it says. */
+@container read (max-width: 480px) {
+  .why { display: block; height: auto; }
+  .why > :first-child { display: none; }
+  .band:has(p) { flex-wrap: wrap; }
+  .band:has(p) h2 { flex: 1 1 calc(100% - 40px); }
+  .band p { flex: 1 1 0; min-width: 50%; white-space: normal; }
 }
-@media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }
+@media (max-width: 600px) {
+  .why { display: block; height: auto; }
+  .why > :first-child { display: none; }
+  /* What is still true goes under what is said. */
+  .band:has(p) { flex-wrap: wrap; }
+  .band:has(p) h2 { flex: 1 1 calc(100% - 40px); }
+  .band p { flex: 1 1 0; min-width: 50%; white-space: normal; }
+  .band:has(.line) .action { flex: 1 1 100%; margin: 0; }
+}

@@ -268,7 +268,7 @@ there("what an agent asks waits for a person, then for the fix, and goes out one
     await mcp(key, "report", { state: "fix", pull: "https://github.com/lune/shop/pull/812" });
     const viewer: Actor = { ...lea, id: "vic", access: personAccess({ userId: "vic" }, [{ project: "default", environments: null, permissions: new Set<ProjectPermission>(["telemetry:read"]) }]) };
     expect(approvalsWaiting(viewer)).toEqual([]);
-    expect(as(() => triggersPage(lea)).waiting).toMatchObject([{ after: "#812", count: 3 }]);
+    expect(as(() => triggersPage(lea)).waiting).toMatchObject([{ after: "Fix #812", by: "T3 Code", says: "Requeue 3 jobs", kind: "receipt.print", why: "Wrong total" }]);
     decide({ id: approvalsWaiting(lea)[0]!.id, yes: true }, lea);
     await carryOut();
     expect(asked).toEqual([]);
@@ -392,6 +392,7 @@ there("an agent whose secret cannot be read says so, is never called unsigned, a
   as(() => renewAgent({ id, which: "secret" }, lea));
   expect(await unreadableSecrets()).toEqual([]);
   expect(as(() => startedAgents(lea))[0]!.trouble).not.toBe("Secret unreadable");
+  expect(as(() => startedAgents(lea))[0]!.days).toEqual([0, 0, 0, 0, 0, 0, 1]);
 });
 
 there("an agent that Vigie started judges what it was started about, and never that it is fixed", async () => {

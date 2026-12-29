@@ -5,7 +5,7 @@ import { config } from "../config.ts";
 import { keepChecks } from "../checked.ts";
 import { syncCodeAlerts } from "../alerts.ts";
 import { checkAddressLive, checkMonitorUrl, fetchChecked, mayUsePrivateAddress, resolveChecked } from "../lib/checked-url.ts";
-import { forgetAddress, type Found, foundOf, goodOf, type Monitor, pairAddresses } from "../state/addresses.ts";
+import { FAILS_TO_DOWN, forgetAddress, type Found, foundOf, goodOf, type Monitor, pairAddresses } from "../state/addresses.ts";
 import { audit } from "../state/audit.ts";
 import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
@@ -14,8 +14,6 @@ import { toChange, toCreate } from "./place.ts";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
-/** One failed check is often a blip. Two in a row is an outage, for the status page. */
-const FAILS_TO_DOWN = 2;
 /** An address in code and its alert are one thing: they are written together. */
 export const syncCodeMonitors = () => syncCodeAlerts();
 

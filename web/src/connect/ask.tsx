@@ -28,11 +28,13 @@ export function InstallerAsks({ code, onAllowed, onOther }: { code: string; onAl
         kind="service"
         title={request?.service ?? <Hole w={96} />}
         meta="wants to send here"
-        actions={!data ? <Hole w={112} as="control" /> : choices.length > 3 ? <Select label="Environment" hideLabel options={choices} value={environment} onChange={setChosen} /> : choices.length > 1 && <Segmented label="Environment" options={choices} value={environment} onChange={setChosen} />}
-        footer={request ? <><Button kind="primary" working={decide.isPending && decide.variables.allow} onClick={() => answer(true)}>{`Allow ${request.service}`}</Button><Button working={decide.isPending && !decide.variables.allow} onClick={() => answer(false)}>Refuse</Button></> : <><Hole w={120} as="control" /><Hole w={68} as="control" /></>}
+        actions={request ? <><Button working={decide.isPending && !decide.variables.allow} onClick={() => answer(false)}>Refuse</Button><Button kind="primary" working={decide.isPending && decide.variables.allow} onClick={() => answer(true)}>Allow</Button></> : <><Hole w={68} as="control" /><Hole w={56} as="control" /></>}
       >
         <Measure value={<>{request?.code ?? code}</>} label="is the code in your terminal" aside={request && now - request.created > 60_000 ? `asked ${say.ago(request.created, now)}` : undefined} />
-        {pages.length > 0 && <Pairs rows={[[pages.length > 1 ? "Its sites" : "Its site", <span key="sites">{pages.map((page, i) => <Fragment key={page}>{i > 0 && ", "}<Ident>{page}</Ident></Fragment>)}</span>]]} />}
+        {request ? <Pairs rows={[
+          pages.length > 0 && [pages.length > 1 ? "Its sites" : "Its site", <span key="sites">{pages.map((page, i) => <Fragment key={page}>{i > 0 && ", "}<Ident>{page}</Ident></Fragment>)}</span>],
+          choices.length > 1 && ["Environment", choices.length > 3 ? <Select key="environment" label="Environment" hideLabel options={choices} value={environment} onChange={setChosen} /> : <Segmented key="environment" label="Environment" options={choices} value={environment} onChange={setChosen} />],
+        ]} /> : <Pairs waiting={["Environment"]} />}
         {decide.error && <Pad><p role="alert">{errorText(decide.error)}</p></Pad>}
       </Block>
     );

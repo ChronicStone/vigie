@@ -55,6 +55,8 @@ const aliasCache = new Map<string, { at: number; subject: string }>();
 /** Looks up the subject each alias stands for. Without the app database, or on an unknown id, the alias stays its own instance. */
 export async function resolveAliases(aliases: NonNullable<Process["aliases"]>, wanted: { subjectType: string; id: string }[]) {
   const found = new Map<string, string>();
+  // What was looked up before is the app's too: it is for whoever may read the app.
+  if (!appDb()) return found;
   for (const alias of aliases) {
     if (![alias.table, alias.aliasColumn, alias.subjectColumn].every((name) => IDENTIFIER.test(name))) continue;
     const ids = [...new Set(wanted.filter((w) => w.subjectType === alias.subjectType).map((w) => w.id))];
@@ -64,7 +66,7 @@ export async function resolveAliases(aliases: NonNullable<Process["aliases"]>, w
       if (cached && Date.now() - cached.at < 300_000) found.set(id, cached.subject);
       else missing.push(id);
     }
-    if (!missing.length || !appDb()) continue;
+    if (!missing.length) continue;
     try {
       const rows = await readOnly<{ alias: string; subject: string }>(`SELECT "${alias.aliasColumn}"::text AS alias, "${alias.subjectColumn}"::text AS subject FROM "${alias.table}" WHERE "${alias.aliasColumn}"::text IN (SELECT jsonb_array_elements_text($1::text::jsonb))`, [JSON.stringify(missing)], 5000);
       for (const row of rows) {

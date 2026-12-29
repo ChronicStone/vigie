@@ -1,135 +1,310 @@
-.sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--k-line); background: var(--k-line); }
+.sheet { display: grid; flex: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--k-between); }
+
+.parts { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--k-between); min-width: 0; }
+.sheet[data-fills] { flex: 1 0 auto; }
+.sheet[data-fills="window"] { flex-basis: 100%; }
+.sheet[data-fills] > .parts { display: flex; flex-direction: column; }
+/* What is left goes to the block that says it fills, or else to the last one. */
+.sheet[data-fills] > .parts:not(:has(> [data-fills])) > :last-child { flex: 1 0 auto; }
+
+/* Two columns of blocks: the second keeps its width, goes under the first where there is no room for it, and both end on one line. */
+.sheet[data-beside] { display: flex; flex-wrap: wrap; }
+.sheet[data-beside] > * { display: flex; flex: 999 1 660px; flex-direction: column; }
+.sheet[data-beside] > * + * { flex: 1 1 var(--k-column); }
+/* Whichever says less, both end on one line: its last block takes what is left. */
+.sheet[data-beside] > .parts > :last-child, .sheet[data-beside] > .parts > :last-child > .block { flex: 1 0 auto; }
 
 /* ---- Block ---- */
-.block { position: relative; display: flex; flex: none; flex-direction: column; grid-column: 1 / -1; min-width: 0; background: var(--k-ground); }
-.block[data-span="3"] { grid-column: span 3; }
-.block[data-span="4"] { grid-column: span 4; }
-.block[data-span="5"] { grid-column: span 5; }
-.block[data-span="6"] { grid-column: span 6; }
-.block[data-span="7"] { grid-column: span 7; }
-.block[data-span="8"] { grid-column: span 8; }
-.block[data-span="9"] { grid-column: span 9; }
+/* Everything in it goes to its edges, so it is what cuts the corners. */
+.block { position: relative; display: flex; flex: none; flex-direction: column; grid-column: 1 / -1; min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+:is(.block, .parts)[data-span="3"] { grid-column: span 3; }
+:is(.block, .parts)[data-span="4"] { grid-column: span 4; }
+:is(.block, .parts)[data-span="5"] { grid-column: span 5; }
+:is(.block, .parts)[data-span="6"] { grid-column: span 6; }
+:is(.block, .parts)[data-span="7"] { grid-column: span 7; }
+:is(.block, .parts)[data-span="8"] { grid-column: span 8; }
+:is(.block, .parts)[data-span="9"] { grid-column: span 9; }
+/* A list: its bar opens it, its rows scroll under their names, and it takes the height there is. */
+.block[data-list] { flex: 1; min-height: 0; }
+.block[data-list]:has(> [data-piece="table"][data-fit]) { flex: none; }
+/* Under other blocks the height there is may be none: it keeps some of its rows, and the page scrolls to it. */
+* + .block[data-list]:has(> [data-piece="table"]:not([data-fit])) { min-height: 320px; }
+@media (max-width: 600px) { * + .block[data-list]:has(> [data-piece="table"]:not([data-fit])) { min-height: 480px; } }
+/* It grows with its drawing, and is never less than what it says. */
+.block[data-fills] { flex: 1 0 auto; }
+/* Never taller than its column: its rows scroll in it, and the last one that is seen is whole. What is left of a row goes to the drawing over them, which has 254 px at least. */
+@container window (min-width: 901px) {
+  .block[data-fills="window"] { --foot: 0px; flex: 1 0 0; min-height: 480px; }
+  .block[data-fills="window"]:has(> .footer) { --foot: 60px; }
+  .block[data-fills="window"] > [data-piece="table"] { flex: none; max-height: calc(var(--k-row-head) + max(3 * var(--k-row-bar), round(down, 100% - var(--k-block-head) - var(--k-row-head) - 254px - var(--foot), var(--k-row-bar)))); }
+}
+.block[data-fills] > .within:has(+ :not(.footer)) { flex: none; }
+/* Its last block is a list that scrolls: the sheet ends with the window, and so does the list. */
+@container window (min-width: 901px) {
+  .sheet[data-fills="window"]:has(> .parts > .block[data-list]:last-child > [data-piece="table"]:not([data-fit])) { flex: none; grid-template-rows: minmax(0, 1fr); height: 100%; }
+  .sheet[data-fills="window"] > .parts:not(:has(> [data-fills])) > .block[data-list]:last-child:has(> [data-piece="table"]:not([data-fit])) { flex: 1 1 0; }
+}
 .block[data-asks] > .head { height: auto; min-height: var(--k-block-head); padding-block: 8px; }
 .block[data-asks] > .head h2, .block[data-asks] > .head h2 * { white-space: normal; }
-/* The cross belongs to the block under it and to its right. */
-.sheet > .block::after { content: ""; position: absolute; top: -5px; left: -5px; z-index: 3; width: 9px; height: 9px; background: linear-gradient(var(--k-node), var(--k-node)) 4px 0 / 1px 9px no-repeat, linear-gradient(var(--k-node), var(--k-node)) 0 4px / 9px 1px no-repeat; pointer-events: none; }
 
-.head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
-.block[data-more-in] > .head { position: relative; padding-right: 40px; }
-.block[data-tone="bad"] > .head { --tag: var(--k-bad-tag); background: var(--k-bad-head); }
+.head { --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); height: var(--k-block-head); padding: 0 var(--k-around) 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+/* One figure needs no band over it. */
+.block[data-plain][data-plain] > .head { height: calc(var(--k-block-head) + 4px); padding-top: 8px; border-bottom: 0; background: none; }
+/* A drawer over its end leaves its search and its chips in sight. */
+.block[data-list] > :is(.head, .bar) { padding-right: calc(var(--k-over, 0px) + var(--k-around)); }
+/* Its menu comes over the end of it, and what is there ends where every header does. A finger has no pointer to bring it: it keeps its place. */
+.block[data-more-in] > .head { position: relative; padding-right: var(--k-edge); }
+@media (hover: none) { .block[data-more-in] > .head { padding-right: calc(var(--k-control-in) + 12px); } }
+/* What is wrong washes its header, and what is pressed on it is an edge alone. */
+.block[data-tone="bad"] > .head, .object[data-tone="bad"] > .top { --k-press: transparent; --k-press-hover: var(--k-bad-tag); --k-press-down: var(--k-bad-tag); --k-press-line: var(--k-bad-press); border-bottom-color: var(--k-bad-line); background: var(--k-bad-head); }
+.head[data-opens] { position: relative; padding-right: var(--k-edge); }
+.head[data-opens] .link::after { content: ""; position: absolute; inset: 0; }
+.head[data-opens] > svg:last-child { flex: none; rotate: -90deg; color: var(--k-muted); }
+/* Alone and without a ground, the dots end where the content does. */
+.head > .actions > :global([data-square][data-kind="quiet"]):only-child { margin-right: calc(var(--k-edge) - var(--k-around) - (var(--k-control-in) - var(--k-lane)) / 2); }
+.head[data-opens] > .actions { margin-right: 4px; }
+.head[data-opens] > .actions > span:last-child { padding-right: 0; }
+@media (hover: hover) { .head[data-opens]:hover > svg:last-child { color: var(--k-lit); } }
+.head[hidden] { display: none; }
 /* A header alone: its block, its rail or the next block draws the line. */
 .head:last-child { border-bottom: 0; }
 .head h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); text-overflow: ellipsis; white-space: nowrap; }
 .link { color: inherit; text-decoration: none; }
+button.link { max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; font: inherit; text-overflow: ellipsis; cursor: pointer; }
 @media (hover: hover) { .link:hover { text-decoration: underline; text-decoration-color: var(--k-faint); text-underline-offset: 3px; } }
-.link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-key); }
+.link:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 /* The name of a block is the last thing to be cut. */
 .meta { flex: 0 100 auto; min-width: 0; overflow: hidden; color: var(--k-muted); text-overflow: ellipsis; white-space: nowrap; }
-.aside { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; min-width: 0; margin-left: auto; padding-right: 12px; }
+/* In a quarter, a name that opens its page is said in whole there: its count is read here. */
+.block[data-span="3"] > .head > h2:has(> .link) + .meta { flex-shrink: 0; }
+.aside { display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; min-width: 0; margin-left: auto; padding-right: calc(var(--k-edge) - var(--k-around)); }
 /* What waits takes the room it had: what is beside it does not move when it comes. */
-:is(.head > .aside, .head > .actions, .object > .actions):has([data-wait]) { width: var(--last, auto); }
+:is(.head > .aside, .head > .actions, .top > .actions):has([data-wait]) { width: var(--last, auto); }
+.head > .actions > span:has(> [data-wait]) { min-width: 0; }
+/* It is all there is to say: what the drawing would have said there goes. */
+.none { color: var(--k-muted); font-size: var(--k-text-small); white-space: nowrap; }
+.head > .aside:has(> .none) { width: auto; }
+.aside:has(> .none) > :not(.none) { display: none; }
 .aside:empty, .block[data-more-in] > .head > .aside { padding: 0; }
-.actions { display: flex; flex: none; align-items: center; gap: var(--k-gap); }
-/* Plain words at the end of a header stop where the content does. */
-.actions > span:last-child { padding-right: 12px; color: var(--k-muted); }
+.actions { display: flex; flex: none; align-items: center; gap: var(--k-in); }
+/* Words at the end of a header stop where the content does: a fact, and a link to the page of it. */
+.actions > span:last-child { padding-right: calc(var(--k-edge) - var(--k-around)); color: var(--k-muted); }
+.actions > span > b { color: var(--k-lit); font-weight: var(--k-weight-name); }
+.actions > span[data-red]:last-child { color: var(--k-bad-ink); }
+/* A header is one line. What its shades are leaves it whole before the title or the count give a letter: it falls to a second line, which is not drawn. */
+.head > :is(.actions, .aside):has(> [data-legend]) { flex: 0 1000000 auto; flex-wrap: wrap; align-self: center; justify-content: flex-end; height: var(--k-control-in); min-width: 0; overflow: clip; }
+.head > :is(.actions, .aside):has(> [data-legend])::before { content: ""; height: 100%; }
+.head > .actions:has(> [data-legend])::before { margin-right: calc(-1 * var(--k-in)); }
+.head > :is(.actions, .aside) > [data-legend] { flex: none; flex-wrap: nowrap; }
+/* Its tabs are cells of the header, from its first pixel to its line. What is searched or chosen in them takes the rest of it. */
+.head > [role="tablist"] { align-self: stretch; height: auto; margin-left: calc(-1 * var(--k-edge)); }
+.head > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.head > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+/* The words of its tabs are whole before a search is long. */
+.head > [role="tablist"] ~ .actions:has(input) { flex: 1 1000 320px; min-width: 0; }
+.head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 0; min-width: 120px; }
 
+/* A search with nothing beside it stands at the end, as wide as what is typed in it. */
+@media (min-width: 601px) { .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])):only-child { flex: 0 1 240px; margin-left: auto; } }
+
+/* On a phone a list is not one block: its tabs, what is searched and its rows are as far apart as any two. */
+.block[data-apart] { gap: var(--k-between); overflow: visible; border: 0; border-radius: 0; background: none; }
+.block[data-apart] > :is(.bar, .head:has(input)) { flex-wrap: wrap; gap: var(--k-between); height: auto; min-height: 0; padding: 0; border: 0; background: none; }
+.block[data-apart] > .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin: 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ * { flex: none; margin: 0; padding: 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ :has(input) { flex: 1 1 0; }
+.block[data-apart] > .head:has(input) > [role="tablist"] ~ :empty { display: none; }
+.block[data-apart] > .head:has(input) > [role="tablist"], .block[data-apart] > :not(.bar, .head:has(input), .footer, [data-cards], [data-light]) { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+
+/* A part of a block: a line over it, and no ground of its own. */
+.within { display: flex; flex: 1; flex-direction: column; min-width: 0; border-top: 1px solid var(--k-line); }
+:is(.top, .head) + .within, .head + * > .within:first-child { border-top: 0; }
+/* In a block that has the height there is, the last part takes what the others leave. */
+.block[data-list] > .within:not(:nth-last-child(1 of .within)) { flex: none; }
+.block[data-list] > .within:nth-last-child(1 of .within) { min-height: 0; }
+.within > header { display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-row); padding: 0 var(--k-around) 0 var(--k-edge); }
+.within h3 { flex: none; margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); white-space: nowrap; }
+
+
+.named { display: flex; flex-direction: column; gap: var(--k-gap); }
+.named > h2 { display: flex; gap: var(--k-gap); margin: 0; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-name); line-height: var(--k-lead); }
+.named > h2 span { color: var(--k-muted); font-weight: var(--k-weight-plain); }
 .measure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--k-gap); margin: 0; padding: 16px var(--k-edge); white-space: nowrap; }
-.measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); }
+.measure b { color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: normal; }
+/* A chart has a line over it for what it says of its peak: that is the air between the two. */
+.measure:has(+ [data-axes]:not([data-low])) { padding-bottom: 0; }
+.measure[data-main] { column-gap: 12px; padding-bottom: 0; }
+.measure[data-main] > b { font-size: var(--k-text-main); line-height: var(--k-lead-main); }
+.measure[data-small] > b { font-size: var(--k-text-name); line-height: var(--k-lead-name); }
 .measure span { flex: 1 1 auto; overflow: hidden; color: var(--k-text-2); text-overflow: ellipsis; }
+.measure[data-bad] > b, .measure > [data-bad] b { color: var(--k-bad-ink); }
+.measure:has(> [data-also]) > span { flex: none; max-width: 100%; }
+.measure > [data-also] { display: flex; align-items: baseline; gap: var(--k-gap); margin-left: var(--k-gap); }
 .measure i { color: var(--k-text-2); font-style: normal; }
+.measure i strong { color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .measure b + i { margin-left: auto; }
+/* A second figure after the first, in the size of the words. */
+.measure > span > strong { margin-left: 12px; color: var(--k-lit); font-weight: var(--k-weight-strong); }
 .pad { padding: 16px var(--k-edge); }
 .pad p { margin: 0; }
+/* A name, its figure and its drawing are read as one. */
+:is(.pad:has(+ .measure), .measure:has(+ .pad)) { padding-bottom: 4px; }
+.pad + .measure, .measure + .pad { padding-top: 0; }
 
 .footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); padding: 0 var(--k-edge) 16px; }
 /* Nothing but buttons. */
 .head + .footer { padding-top: 16px; }
+/* After a list its last line is the line above. */
+[data-piece="table"] + .footer:not([data-ruled]) { padding-block: 12px; }
 .footer[data-ruled] { margin-top: auto; padding: 12px var(--k-edge); border-top: 1px solid var(--k-line); }
+/* Its line lies on that of the last row that is seen. */
+.block[data-fills="window"] > [data-piece="table"] + .footer[data-ruled] { margin-top: -1px; }
 
 /* The curve lies on the bottom edge, under the buttons too. */
 .block > [data-edge] { order: 1; }
 
 /* ---- The thing the page is about ---- */
-.object { --tag: var(--k-bad-tag); display: flex; flex: none; align-items: center; gap: 12px; min-height: var(--k-object); padding: 12px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); }
+.object { position: relative; flex: none; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-ground); }
+.split[data-lead] .object { --k-object: var(--k-block-head); }
+.top { --k-control: var(--k-control-in); --room: calc((var(--k-object) - 1px - var(--k-control)) / 2); display: flex; align-items: center; gap: 12px; min-height: var(--k-object); padding: var(--room) var(--room) var(--room) var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.top:last-child, .top:has(+ [data-light]:last-child) { border-bottom: 0; }
+.top[hidden] { display: none; }
 /* The name, its state and what is said of it, on one line when there is room. */
 .called { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.object h2 { min-width: 0; min-height: var(--k-lead-name); margin: 0; color: var(--k-lit); font-size: var(--k-text-name); font-weight: var(--k-weight-name); line-height: var(--k-lead-name); letter-spacing: var(--k-track-name); overflow-wrap: anywhere; }
-.object .meta { white-space: normal; }
-.object h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
+.called h2 { min-width: 0; margin: 0; color: var(--k-lit); font-size: var(--k-text-object); font-weight: var(--k-weight-name); line-height: var(--k-lead); overflow-wrap: anywhere; }
+.called .meta { white-space: normal; }
+/* Several facts beside a name: each stands apart, and its amount is what is read. */
+.called .meta:has(> span + span) { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.called .meta b { color: var(--k-lit); font-weight: var(--k-weight-strong); }
+.split[data-lead] .called h2 { font-size: var(--k-text-body); }
+.split[data-lead] .top > svg { width: 14px; height: 14px; }
+.called h2[data-mono] { font-family: var(--k-mono); font-weight: var(--k-weight-strong); }
 .object .actions { align-self: center; }
 .object .actions:empty { display: none; }
+/* Those like it, over it: the way to all of them ends the line. */
+.over { display: flex; align-items: center; height: var(--k-block-head); padding-right: var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.over > [role="tablist"] { flex: 0 1 auto; align-self: stretch; height: auto; }
+.over > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.over > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+.over > [role="tablist"] + * { flex: none; margin-left: auto; }
+/* Its pages, under what stays true on all of them. */
+.object > [role="tablist"] { height: var(--k-row); }
+.object > [role="tablist"] > * { padding: 0 var(--k-pad); border-radius: 0; }
+.object > [role="tablist"] > :first-child { padding-left: var(--k-edge); }
+.top + * + [role="tablist"] { border-top: 1px solid var(--k-line); }
 .owner { display: flex; align-items: center; min-height: 24px; gap: var(--k-gap); padding-right: 8px; color: var(--k-text-2); }
 
-.bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px var(--k-gap); min-height: var(--k-block-head); padding: 4px 8px 4px var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-band); }
-.bar > :first-child:has(input:not([type="radio"])) { flex: 1 1 160px; max-width: 340px; }
+.bar { --k-control: var(--k-control-in); position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--k-gap); min-height: var(--k-block-head); padding: 8px var(--k-around); border-bottom: 1px solid var(--k-line); background: var(--k-head); }
+.bar:last-child { border-bottom: 0; }
+/* Over several blocks it is one of them. */
+:is(.parts, .sheet) > .bar { border: 1px solid var(--k-line); border-radius: var(--k-radius-block); }
+.bar > :first-child:has(input:not([type="radio"])) { flex: 1 1 160px; }
 /* A search with fields in it is long: it takes the room that is left. */
 .bar > :has(> [data-wide]) { flex: 1 1 320px; }
-.bar > :first-child:has(> [data-wide]):has(input) { max-width: none; }
 .bar .actions { flex-wrap: wrap; max-width: 100%; margin-left: auto; }
 
-/* ---- Two columns ---- */
-.split { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
+/* ---- Two columns, each with its blocks ---- */
+.split { position: relative; display: grid; flex: 1; gap: var(--k-between); grid-template-columns: minmax(0, 1fr) var(--rail, var(--k-rail)); min-height: 0; }
 .split:is([data-drawer], [data-whole]) { grid-template-columns: minmax(0, 1fr); }
-.column { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-node) transparent; }
-.rail { position: relative; border-left: 1px solid var(--k-line); }
-:is(.column, .rail) > .block { border-bottom: 1px solid var(--k-line); }
-.handle { position: absolute; inset: 0 auto 0 0; z-index: 4; width: 6px; min-height: 100%; margin-left: -1px; outline: 0; cursor: col-resize; touch-action: none; }
-.handle:is(:hover, :focus-visible, :active) { border-left: 1px solid var(--k-focus); }
+.split[data-lead] { grid-template-columns: var(--k-list) minmax(0, 1fr); }
+.split[data-lead="third"] { grid-template-columns: minmax(var(--k-list), 1fr) minmax(0, 2fr); }
+.split[data-lead="days"] { grid-template-columns: minmax(var(--k-list), 5fr) minmax(0, 8fr); }
+.split[data-lead="wide"] { grid-template-columns: minmax(calc(var(--k-list) + 40px), 2fr) minmax(0, 3fr); }
+.split[data-lead="half"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.column { display: flex; flex-direction: column; gap: var(--k-between); min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+/* The room between the two is what is dragged. */
+.handle { position: absolute; inset-block: 0; right: var(--rail, var(--k-rail)); z-index: 4; width: var(--k-between); outline: 0; cursor: col-resize; touch-action: none; }
+.handle:is(:hover, :focus-visible, :active) { background: linear-gradient(var(--k-focus), var(--k-focus)) center / 1px 100% no-repeat; }
 
-.veil { position: fixed; inset: 0; z-index: 20; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
-.drawer { position: fixed; inset: auto 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-node); outline: 0; background: var(--k-ground); transition: translate var(--k-appear) var(--k-ease); }
-.drawer .rail { border: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+.veil { position: fixed; inset: var(--k-used) var(--k-taken) 0 0; z-index: 20; background: var(--k-veil); transition: opacity var(--k-appear) var(--k-ease); }
+.drawer { position: fixed; inset: auto var(--k-taken) 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 86dvh; overflow: hidden; border-top: 1px solid var(--k-line); border-radius: var(--k-radius-block) var(--k-radius-block) 0 0; outline: 0; background: var(--k-canvas); transition: translate var(--k-appear) var(--k-ease); }
+.drawer .rail { display: flex; flex-direction: column; gap: var(--k-between); overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--k-between) calc(var(--k-between) + env(safe-area-inset-bottom)); }
+/* A block with its own Close is the sheet: one frame, and it has the whole width. */
+.drawer .rail:first-of-type { padding: 0 0 env(safe-area-inset-bottom); }
+.drawer .rail:first-of-type > .block { border: 0; border-radius: 0; }
 .drawer:is([data-starting-style], [data-ending-style]) { translate: 0 100%; }
 .veil:is([data-starting-style], [data-ending-style]) { opacity: 0; }
 :is(.veil, .drawer)[data-ending-style] { transition: none; }
-.grip { display: flex; flex: none; justify-content: flex-end; padding: 4px 8px; border-bottom: 1px solid var(--k-line); background: var(--k-band); }
+.grip { display: flex; flex: none; justify-content: flex-end; padding: 4px 8px; }
 
-@media (max-width: 1180px) {
-  .block[data-span="3"] { grid-column: span 6; }
-  .block:is([data-span="4"], [data-span="5"], [data-span="7"], [data-span="8"], [data-span="9"]) { grid-column: 1 / -1; }
+@container window (max-width: 1180px) {
+  :is(.block, .parts)[data-span="3"] { grid-column: span 6; }
+  :is(.block, .parts):is([data-span="4"], [data-span="5"], [data-span="7"], [data-span="8"], [data-span="9"]) { grid-column: 1 / -1; }
 }
+/* A column beside its chart: it keeps its side as long as there is one, then has the line. */
+@container window (max-width: 1180px) {
+  .block[data-span="3"]:has(+ .block[data-span="9"]) { grid-column: span 4; }
+  .block[data-span="3"] + .block[data-span="9"] { grid-column: span 8; }
+}
+@container window (max-width: 860px) { .block[data-span="3"]:has(+ .block[data-span="9"]), .block[data-span="3"] + .block[data-span="9"] { grid-column: 1 / -1; } }
+@container window (min-width: 861px) and (max-width: 1180px) { .parts[data-span="4"]:not([data-span="8"] + *) { grid-column: span 4; } }
 /* Thirds side by side: three keep their thirds as long as each has 200 px, two are halves. What stands beside a wide block goes under it, and a list of names has the whole line. */
-@media (min-width: 861px) and (max-width: 1180px) {
+@container window (min-width: 861px) and (max-width: 1180px) {
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + *) { grid-column: span 6; }
   .block[data-span="4"]:not([data-names]):is(:has(+ .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + :has(+ .block[data-span="4"]:not([data-names])), .block[data-span="4"]:not([data-names]) + .block[data-span="4"]:not([data-names]) + *) { grid-column: span 4; }
 }
-@media (max-width: 900px) {
-  .split:not([data-drawer]) { display: block; flex: none; }
+@container window (max-width: 900px) {
+  .split:not([data-drawer]) { display: flex; flex: none; flex-direction: column; }
   .split:not([data-drawer]) > .column { overflow: visible; }
-  .split:not([data-drawer]) > .rail { border-left: 0; border-top: 1px solid var(--k-line); }
+  .split:not([data-drawer]) > .rail:has(> .block[data-first]) { order: -1; }
   .handle { display: none; }
 }
-@media (max-width: 860px) {
-  .block[data-span="6"] { grid-column: 1 / -1; }
+@container window (max-width: 860px) {
+  :is(.block, .parts)[data-span="6"] { grid-column: 1 / -1; }
+}
+/* Tabs, a search and a choice are too much for one line: what searches has the line under the tabs. */
+@container window (max-width: 740px) {
+  .head:has(> [role="tablist"] ~ .actions > [role="radiogroup"]):has(input:not([type="radio"])) { flex-wrap: wrap; row-gap: 0; height: auto; }
+  .head:has(> .actions > [role="radiogroup"]):has(input:not([type="radio"])) > [role="tablist"] { flex: 1 0 100%; min-height: var(--k-block-head); margin-right: calc(-1 * var(--k-around)); }
+  .head:has(> .actions > [role="radiogroup"]):has(input:not([type="radio"])) > [role="tablist"] ~ .actions { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
 }
 @media (max-width: 600px) {
-  .block[data-span] { grid-column: 1 / -1; }
+  /* What it says of itself has a line under its name where one is not enough. */
+  .within > header:has(> .actions [data-legend]) { flex-wrap: wrap; gap: 4px 12px; padding-block: 12px 8px; }
+  .within > header > .actions:has([data-legend]) { flex: 0 1 auto; margin-left: 0; }
+  :is(.block, .parts)[data-span] { grid-column: 1 / -1; }
   .block[data-first] { order: -1; }
+  /* On a phone they are one list, and what needs a person is first. */
+  .sheet[data-beside] > .parts { display: contents; }
+  .sheet[data-beside] > .parts:nth-child(n) .block { flex: 1 0 100%; box-sizing: border-box; width: 100%; }
   /* What does not fit beside the name goes under it. */
-  .head:has(> .actions) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
+  .head:has(> .actions):not(:where(:has(> .actions > :global([data-square][data-kind="quiet"]):only-child))) { flex-wrap: wrap; height: auto; min-height: var(--k-block-head); padding-block: 4px; }
   .head h2 { flex-shrink: 1; max-width: calc(100% - 28px); }
   .head:has(> .actions) { row-gap: 0; }
   .head:has(> .actions) > h2 { padding-block: calc((var(--k-block-head) - 8px - var(--k-lead)) / 2); }
-  .block[data-under] > .head > h2 { flex: 1 1 0; }
-  .block[data-under] > .head > .meta { order: 1; flex: 1 0 100%; height: calc(var(--k-lead) + 8px); padding: 0 8px 8px 24px; }
-  /* Tabs slide under the finger instead. */
-  .head:has(> [role="tablist"]) { flex-wrap: nowrap; height: var(--k-block-head); padding-block: 0; }
+  .block[data-under] > .head { flex-wrap: wrap; row-gap: 0; align-content: center; height: auto; min-height: var(--k-block-head); padding: 8px var(--k-edge) 8px calc(var(--k-edge) + 24px); }
+  .block[data-under] > .head > svg:first-child { margin-left: -24px; }
+  .block[data-under] > .head > .aside:empty { display: none; }
+  /* Its name has the first line whole, and its button stands beside what is said of it: never alone on a line. */
+  .block[data-under] > .head:has(> .meta ~ .actions) { padding: 8px var(--k-around) 8px calc(var(--k-edge) + 24px); }
+  .block[data-under] > .head:has(> .meta ~ .actions) > .aside:empty { display: block; order: 1; flex: 1 0 100%; }
+  .block[data-under] > .head:has(> .actions) > .meta { order: 2; flex: 1 1 0; }
+  .block[data-under] > .head > .meta ~ .actions { order: 2; }
+  /* Tabs slide under the finger instead, and a search has the line under them. */
+  .head:has(> [role="tablist"]) { padding-block: 0; }
+  .head:has(> [role="tablist"]):not(:has(input)) { flex-wrap: nowrap; height: var(--k-block-head); }
+  .head > [role="tablist"] { min-height: var(--k-row-item); }
+  .head:has(input) > [role="tablist"] { flex: 1 0 100%; margin-right: calc(-1 * var(--k-around)); }
+  .head > [role="tablist"] ~ .actions:has(input) { flex: 1 1 100%; flex-wrap: wrap; margin-left: calc(var(--k-around) - var(--k-edge)); padding-block: var(--k-around); }
+  /* The search shares its line with what fits beside it. */
+  .head > [role="tablist"] ~ .actions > :has(input:not([type="radio"])) { flex: 1 1 160px; }
+  .head > [role="tablist"] ~ .actions > [role="radiogroup"] { flex: 1 1 0; }
+  .head > [role="tablist"] ~ .actions [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .head > .actions { flex: 0 1 auto; margin-left: auto; }
-  .aside, .actions > span:last-child { padding-right: 8px; }
-  .object { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
-  .object > svg { align-self: flex-start; margin-top: 4px; }
+  .head > .actions:has(> [data-in-block]) { flex: 1 1 100%; margin-left: calc(var(--k-around) - var(--k-edge)); padding-bottom: 4px; }
+  .top { flex-wrap: wrap; align-content: center; gap: 8px var(--k-beside); }
+  .top > svg { align-self: flex-start; margin-top: 4px; }
   /* The same room over the name, between it and its buttons, and under them. A line of text has 5 px of its own over its letters. */
-  .object:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; }
+  .top:has(> .actions:not(:empty)) { row-gap: 12px; padding-block: 12px 16px; padding-right: var(--k-edge); }
   .object .actions { flex: 1 0 100%; margin: 0; }
   .object .actions > :is(button, a, [data-hole="control"]):not([data-square]) { flex: 1 1 0; }
   .object .actions:has(> .owner) { flex-wrap: wrap; row-gap: 12px; }
   .owner { flex: 1 0 100%; padding: 0; white-space: nowrap; }
-  .bar { padding: 8px var(--k-edge); }
-  .bar > :first-child:has(input:not([type="radio"])) { flex: 1 1 100%; max-width: none; }
-  .bar > * { max-width: 100%; }
-  /* A list and a choice take a row each, what goes at its end shares the last one. Chips and words stand side by side. */
-  .bar > :is([role="radiogroup"], div:has(> [role="combobox"])) { flex: 1 1 100%; }
-  .bar .actions { flex: 1 1 100%; }
+  .bar { padding-block: var(--k-around); }
+  /* The search, a filter and what is done share one row. What has no room there fills the next one. A choice laid out takes its own. */
+  .bar > :not([data-piece="chip"]) { flex: 1 1 auto; max-width: 100%; }
+  .bar > :first-child:has(input:not([type="radio"])) { flex: 999 1 120px; max-width: none; }
+  .bar > [role="radiogroup"] { flex: 1 1 100%; }
   .bar .actions > :is([role="radiogroup"], button, a, div:has(> [role="combobox"])):not([data-square]) { flex: 1 1 auto; }
   .bar [role="radio"] { flex: 1 1 auto; justify-content: center; }
   .footer > :is(button, a, [data-hole="control"]) { flex: 1 1 40%; }

@@ -1,21 +1,11 @@
-/* The square lies on the edge of the page, under the icons of the blocks: only the lit ground goes past it. */
-.here { display: flex; flex: none; align-items: center; margin-left: -8px; }
-.env { display: flex; align-items: center; gap: var(--k-beside); height: 28px; padding: 0 8px; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-body) / var(--k-lead) var(--k-sans); white-space: nowrap; cursor: pointer; }
-.env > svg:last-child { color: var(--k-muted); }
+.here { display: flex; align-items: center; gap: var(--k-gap); min-width: 0; }
+.mark { flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-warn); forced-color-adjust: none; }
+.mark[data-main] { background: var(--k-ok); }
 .name { overflow: hidden; max-width: 160px; text-overflow: ellipsis; }
-.slash { margin-left: 4px; color: var(--k-faint); }
-@media (hover: hover) { .env:hover { background: var(--k-hover); } }
-.env[data-popup-open] { background: var(--k-here); }
-.env:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+/* Its key is often written small: "prod". */
+.name::first-letter { text-transform: uppercase; }
 
 /* No room for its name in the bar: the square says it, and the menu. */
-[data-bare] .name, [data-least] :is(.env > svg:last-child, .slash) { display: none; }
-
-@media (max-width: 600px) {
-  .here { margin-left: -4px; }
-  .env { height: var(--k-control); }
-  .name { max-width: 88px; }
-  .slash { margin: 0 4px 0 2px; }
-  /* The name of a thing needs the room: its list says the environment. */
-  .here[data-one] { display: none; }
-}
+[data-bare] .name { display: none; }
+/* As wide as it is high, with the 12 px of a button on both sides. */
+[data-bare] .here { justify-content: center; min-width: calc(var(--k-control) - 24px); }

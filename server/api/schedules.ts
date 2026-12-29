@@ -1,5 +1,5 @@
 import { heldBy } from "../answers/blocked.ts";
-import { blamed, missedOf, periodOf, plannedOf, type Plan } from "../answers/on-time.ts";
+import { blamed, gapOf, missedOf, periodOf, plannedOf, type Plan } from "../answers/on-time.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { config } from "../config.ts";
 import { readBy } from "../definitions/known.ts";
@@ -9,10 +9,12 @@ import { query } from "../lib/clickhouse.ts";
 import { milliseconds } from "../query/time.ts";
 import { type ClockJson, type ManifestJson } from "../../sdk/json/index.ts";
 import { DAY, MINUTE } from "./clock.ts";
-import { heartbeats } from "./heartbeats.ts";
+import { drawnRun, heartbeats } from "./heartbeats.ts";
+import { fileOf, readsFolder } from "../lib/source.ts";
 import { HttpError, dt, scopeOf, scopeParams } from "./http.ts";
 import { workerLife } from "./open-runs.ts";
 import { projectHere } from "./place.ts";
+import { releaseNow } from "./process-board.ts";
 import { BEGINS, GAVE_UP, OF_ID, SETTLES } from "./queues.ts";
 import { switchesAt, switchedOf } from "./switches.ts";
 import { standsIn } from "../state/stands.ts";
@@ -34,6 +36,8 @@ export type Schedule = {
   /** late: it should have run and did not. failed: it ran, and did not end well. off: someone turned it off. */
   state: "late" | "failed" | "off" | "";
   days: DayRuns[];
+  /** How far apart its runs are, in ms: the shortest of its next gaps, as a job of the weekdays runs once a day. 0 when nothing says it. */
+  pace: number;
 };
 
 export type Planned = { kind: string; plan: Plan; every: string; at: string; words: string; switch: string; grace: number; /** When the app itself plans its next run. */ next?: number };
@@ -114,6 +118,7 @@ export async function scheduleBoard({ env, to, day }: SchedulesInput): Promise<{
       id: kind, name: kind, heartbeat: false, every, at, words,
       ran: runs.map(({ at }) => at).filter((at) => at >= day), missed, next, last,
       ahead: off ? [] : timesAhead(planned, to, day + DAY, MARKS),
+      pace: gapOf(plan, to),
       state: off ? "off" : late ? "late" : runs.at(-1)?.outcome === "failed" ? "failed" : "",
       days: Array.from({ length: DAYS }, (_, slot) => {
         if (slot < first) return null;
@@ -131,6 +136,7 @@ export async function scheduleBoard({ env, to, day }: SchedulesInput): Promise<{
     return {
       id: `beat:${id}`, name, heartbeat: true, every: plan && "every" in plan ? clock.replace("every ", "") : "", at: "", words: plan && "cron" in plan ? cronWords(plan.cron) : "",
       ran: inDay.filter(({ outcome }) => outcome !== "missed").map(({ at }) => at), missed: inDay.filter(({ outcome }) => outcome === "missed").map(({ at }) => at), ahead: next && next > to && next < day + DAY ? [next] : [],
+      pace: plan ? gapOf("every" in plan ? { every: plan.every * 1000, at: "", timezone: "" } : { every: 0, at: "", ...plan }, to) : 0,
       next, last: last ?? 0, state: state === "paused" ? "off" : state === "late" ? "late" : state === "failed" ? "failed" : "",
       days: Array.from({ length: DAYS }, (_, slot) => {
         const begins = scope.from + slot * DAY;
@@ -155,30 +161,37 @@ export function cronWords(cron: string) {
   return /^[0-6](,[0-6])+$/.test(week!) ? `${week!.split(",").map((day) => WEEKDAYS[Number(day)]!.slice(0, 3)).join(", ")} ${at}` : cron;
 }
 
+/** As the app wrote it down: one line for each thing it says. */
+const declaredAs = (id: string, info: object) => [`"${id}": {`, ...Object.entries(info).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`), "}"].join("\n");
+/** The code is not worth a longer wait: without it only its button is missing. */
+const PATIENT = 800;
+const handlerAt = async (path: string, env: string) => fileOf(path, readsFolder() ? null : await releaseNow(env));
+
 const RUNS = 14;
 /** One schedule: its last runs, and who should have started the one that did not come. */
 export async function scheduleFile({ env, to, id }: { env: string; to: number; id: string }) {
   if (id.startsWith("beat:")) {
     const beat = heartbeats({ env }).find((one) => `beat:${one.id}` === id);
     if (!beat) throw new HttpError(404, "This schedule is gone.");
-    const runs = beat.runs.slice(-RUNS).map(({ at, took, outcome }) => ({ id: "", at, took: took ?? (outcome === "missed" ? null : 0), bad: outcome === "failed" || outcome === "stuck", missed: outcome === "missed" }));
-    return { runs, usual: middle(runs.flatMap(({ took }) => (took ? [took] : []))), alert: beat.alert, handler: "", switch: "", switched: [], worker: null, beat: { id: beat.id, paused: beat.state === "paused", fromSdk: beat.fromSdk } };
+    const runs = beat.runs.slice(-RUNS).map(drawnRun);
+    return { runs, usual: middle(runs.flatMap(({ took }) => (took ? [took] : []))), alert: beat.alert, declared: "", file: null, switched: [], worker: null, beat: { id: beat.id, paused: beat.state === "paused", fromSdk: beat.fromSdk } };
   }
   const info = registry.catalog.tasks[id];
   const planned = plans(env).find(({ kind }) => kind === id);
   if (!planned) throw new HttpError(404, "This schedule is gone.");
   const scope = scopeOf({ env, from: to - 30 * DAY, to });
-  const [rows, life, switched] = await Promise.all([
+  const [rows, life, switched, file] = await Promise.all([
     query<{ id: string; at: number; took: number; outcome: string; worker: string }>(`SELECT id, min(began) AS at, argMax(took, ended) AS took, argMax(how, ended) AS outcome, argMax(worker, ended) AS worker FROM (${tries("TaskKind = {kind:String}")}) GROUP BY id, round ORDER BY at DESC LIMIT ${RUNS}`, { params: { ...scopeParams(scope), kind: id } }),
     workerLife(scope),
     planned.switch ? switchedOf({ key: planned.switch, env }) : [],
+    info?.handler ? Promise.race([handlerAt(info.handler, env), Bun.sleep(PATIENT)]).catch(() => null) : null,
   ]);
   const runs = rows.toReversed();
   const name = blamed(rows.map(({ worker }) => worker));
   const last = name ? life.get(name) : undefined;
   return {
     runs: runs.map(({ id: run, at, took, outcome }) => ({ id: run, at: Number(at), took: took as number | null, bad: outcome === "failed", missed: false })),
-    usual: middle(runs.map(({ took }) => took)), alert: null, handler: info?.handler ?? "", switch: planned.switch,
+    usual: middle(runs.map(({ took }) => took)), alert: null, declared: declaredAs(id, { every: planned.every, at: planned.at, ...(planned.at && { timezone: planned.plan.timezone }), switch: planned.switch, ...info, clock: planned.every || planned.at ? "" : planned.words }), /** What it runs. The address is there when Vigie can read the code. */ file: info?.handler ? { path: info.handler, url: file?.url ?? "" } : null,
     switched,
     worker: name && heldBy(last, to) ? { name, since: last!.last } : null, beat: null,
   };

@@ -3,7 +3,8 @@ import { type EntityJson } from "../../sdk/json/index.ts";
 import { type Actor, HttpError } from "../api/http.ts";
 import { MOST_IDS, UNREAD } from "../../sdk/app.ts";
 import { appAddress, callApp } from "./calls.ts";
-import { type Moment, storyOf, type Told, type Values } from "./one.ts";
+import { type Moment, seenLately, storyOf, type Told, type Values } from "./one.ts";
+import { kindBy } from "../lib/kind-by.ts";
 import { among, factsOf, fieldsAsked, HIDDEN, type Known, sentence, type ShownFact } from "./shown.ts";
 import { definitionsOf } from "./store.ts";
 
@@ -22,6 +23,7 @@ export type Thing = {
 };
 type Row = Readonly<Record<string, unknown>>;
 
+const DAY = 86_400_000;
 const PATIENCE = 4_000;
 const FRESH = 20_000;
 const MOST = 2_000;
@@ -31,7 +33,7 @@ const rows = new Map<string, { at: number; row: Promise<Row | null> }>();
 
 export function entityOf(project: string, name: string): EntityJson {
   const { entities } = definitionsOf(project).manifest;
-  if (!Object.hasOwn(entities, name)) throw new HttpError(404, "There is no such page.");
+  if (!Object.hasOwn(entities, name)) throw new HttpError(404, "This page is gone.");
   return entities[name]!;
 }
 
@@ -108,6 +110,23 @@ export function lastSaid(name: string, story: readonly Pick<Told, "values">[]): 
 
 /** What a list says of one: its name, and its facts when the list has columns for them. */
 export type Brief = { name: string; facts?: ShownFact[] };
+/** Of what kind the facts of each entity were, the last time the app said them: a list that waits, or has none, then has the columns of one that is full. */
+const seen = new Map<string, Readonly<Record<string, ShownFact["kind"]>>>();
+export const kindsSeen = (project: string, entity: string) => seen.get(`${project}/${entity}`) ?? {};
+/** The same, asked of the app about its latest ones when it has not said any since Vigie started. */
+export async function kindsOf(project: string, name: string, env: string, by: Actor) {
+  const entity = entityOf(project, name);
+  if (isAsked(project, name, env) && !seen.has(`${project}/${name}`) && Object.values(entity.facts ?? {}).some((fact) => !("kind" in fact))) {
+    const now = Date.now();
+    const latest = await seenLately(entity, { env, from: now - 30 * DAY, to: now }, 5);
+    await briefsOf(project, latest.map(({ id }) => ({ entity: name, id })), env, by, true);
+  }
+  return kindsSeen(project, name);
+}
+function keepKinds(place: string, rows: readonly ShownFact[][]) {
+  const said = Map.groupBy(rows.flat().filter(({ value }) => value !== null), ({ label }) => label);
+  if (said.size) seen.set(place, { ...seen.get(place), ...Object.fromEntries([...said].map(([label, all]) => [label, all[0]!.kind ?? kindBy(all.map(({ value }) => value!))])) });
+}
 /** Many at once, for the page of something that carries their ids. Null when there is nothing to say of it. One the app could not read is left out: ask again. */
 export async function briefsOf(project: string, wanted: readonly { entity: string; id: string }[], env: string, by: Actor, facts = false): Promise<Record<string, Brief | null>> {
   const seesPeople = can(by.access, "personal-data:read", { project, environment: env });
@@ -116,11 +135,13 @@ export async function briefsOf(project: string, wanted: readonly { entity: strin
     const entity = Object.hasOwn(entities, name) ? entities[name]! : undefined;
     if (!entity?.load || (!entity.name && !facts) || !appAddress(project, env)) return things.map(({ id }) => [`${name}/${id}`, null]);
     const found = await rowsOf(project, name, entity, [...new Set(things.map(({ id }) => id))], env, by, seesPeople);
-    return [...found].map(([id, row]): [string, Brief | null] => {
+    const briefs = [...found].map(([id, row]): [string, Brief | null] => {
       if (!row) return [`${name}/${id}`, null];
       const known: Known = (field) => (!seesPeople && entity.personal?.includes(field.split(".")[0]!) ? HIDDEN : field === "id" ? (row.id ?? id) : among(row)(field));
       return [`${name}/${id}`, { name: (entity.name && sentence(entity.name, known)) || id, ...(facts && entity.facts && { facts: factsOf(entity.facts, known, entities) }) }];
     });
+    keepKinds(`${project}/${name}`, briefs.map(([, brief]) => brief?.facts ?? []));
+    return briefs;
   }));
   return Object.fromEntries(named.flat());
 }

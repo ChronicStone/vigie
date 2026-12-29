@@ -92,7 +92,7 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("Web", () => {
 
   test("nobody ever came: nothing is a number that means something", async () => {
     const said = await overview();
-    expect(said).toMatchObject({ sites: [], last: null, here: 0, sample: null, isOneAddress: false, bots: 0, releases: [], from: { rows: [], others: null } });
+    expect(said).toMatchObject({ sites: [], last: null, here: 0, sample: null, isOneAddress: false, bots: 0, from: { rows: [], others: null } });
     expect(Object.fromEntries(Object.entries(said.figures).map(([name, { value, before, bad }]) => [name, [value, before, bad]]))).toEqual({ visits: [0, null, false], views: [0, null, false], signedIn: [null, null, false], onePage: [null, null, false], time: [null, null, false], error: [null, null, false] });
     expect(said.pages.seen).toEqual({ rows: [], more: 0 });
     expect(await list()).toMatchObject({ rows: [], next: null, counts: { all: 0, error: 0, done: 0 }, end: "Paid" });
@@ -125,7 +125,6 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("Web", () => {
     expect(said.browser.rows.map(({ value, visits }) => [value, visits])).toEqual([["Safari 26", 3], ["", 1]]);
     expect(said.flow).toMatchObject({ id: "buying", title: "Buying", end: "Paid", drop: null });
     expect(said.flow!.steps.map(({ label, reached }) => [label, reached])).toEqual([["Product", 3], ["Add to basket", 2], ["Paid", 1]]);
-    expect(said.releases).toMatchObject([{ version: "2.4.0" }]);
   }, 20_000);
 
   test("only some of them: every figure is of those", async () => {
@@ -205,7 +204,7 @@ describe.skipIf(!process.env.CLICKHOUSE_URL)("Web", () => {
     expect(await visits({ campaign: "Letter of December", device: "computer" })).toBe(1);
     expect(await ask((await shown({ show: "visits.failing", only: { from: "google.com" } })).ask)).toBe(50);
     const split = await shown({ by: "country" });
-    expect([split.title, split.lines.map(({ label }) => label).toSorted(), split.problem]).toEqual(["Visits", ["BE", "FR", "Not said"], null]);
+    expect([split.title, split.lines.map(({ label }) => label).toSorted(), split.problem]).toEqual(["Visits", ["BE", "FR", "No country"], null]);
     // A page is one of several of a visit: it narrows, and does not split.
     expect((await shown({ by: "page" })).split).toBeNull();
   }, 20_000);

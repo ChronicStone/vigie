@@ -5,15 +5,14 @@ import { NewCodes, SetSecondFactor } from "../access/second-factor.tsx";
 import { signIn } from "../access/sign-in.ts";
 import { changeMyNameFn, youPageFn } from "../fns/settings.ts";
 import { connectMyselfFn, endMyOtherSessionsFn, endMySessionFn } from "../fns/sign-in.ts";
-import { Answer, Button, ButtonLink, Card, Dialog, Field, Head, Hole, Nothing, Opens, Part, Parts, PixelIcon, Select, usePlan, Value, type Kind } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Dialog, Field, Hole, MenuItem, NothingYet, Portrait, Sheet, ThemeChoice, type ThingProps, Things, usePlan } from "../kit/index.ts";
 import { useFn } from "../lib/api.ts";
+import { useNow } from "../lib/clock.ts";
 import { useDo } from "../settings/again.tsx";
 import { AgentDialog, mayOf, nameOf } from "../settings/agent-dialog.tsx";
 import form from "../settings/form.module.css";
 import { Facts, FormDialog, ReadDialog } from "../settings/form.tsx";
-import { GoogleMark } from "../settings/marks.tsx";
-import { CardToCome, STILL, ToCome } from "../settings/to-come.tsx";
-import { browserOf, date, left, moment, seen } from "../settings/words.ts";
+import { browserOf, date, dayInWords, isHandheld, isSoon, left, moment, seenInWords } from "../settings/words.ts";
 import { Go } from "../lib/go.tsx";
 import { useShellData } from "../shell/data.ts";
 import { setTheme, useThemeChoice, type Choice } from "../shell/theme.ts";
@@ -21,77 +20,64 @@ import { setTheme, useThemeChoice, type Choice } from "../shell/theme.ts";
 export const Route = createFileRoute("/_app/settings/account")({ component: AccountPage });
 
 type You = Awaited<ReturnType<typeof youPageFn>>;
-const icon = (kind: Kind) => <PixelIcon kind={kind} size={18} plain />;
 
-/** How this person comes in, and how much of each there is. */
-const planOf = ({ signedIn, hasPassword, twoFactor, companies, sessions, agents }: You) => ({ signedIn, hasPassword, codes: twoFactor, companies: companies.length, sessions: sessions.length, agents: agents.length });
-type Plan = ReturnType<typeof planOf>;
-const FIRST: Plan = { signedIn: true, hasPassword: true, codes: false, companies: 0, sessions: 1, agents: 0 };
+/** Which of its blocks the page has. */
+const planOf = ({ signedIn, agents }: You) => ({ signedIn, agents: agents.length > 0 });
 
 function AccountPage() {
   const asked = useFn(youPageFn, undefined, { refetchInterval: false });
-  const plan = usePlan("my account", asked.data && planOf(asked.data), FIRST);
+  const { signedIn, agents } = usePlan("my account", asked.data && planOf(asked.data), { signedIn: true, agents: true });
   // The frame of the page knows this name before the page does.
   const name = useShellData().data?.me.name;
   const page = (you?: You) => (
-    <Parts>
-      {plan.signedIn ? <><Who you={you} name={you?.name ?? name} /><WayIn you={you} plan={plan} refetch={() => void asked.refetch()} /><SignedIn sessions={you?.sessions} plan={plan} /><Agents agents={you?.agents} plan={plan} /></> : <Head face name={you?.name ?? name} under="On this machine" />}
-      <Part title="Look"><Card><Value name="Theme"><Theme /></Value></Card></Part>
-    </Parts>
+    <Sheet>
+      <Myself name={you?.name ?? name} email={signedIn ? you?.email : "On this machine"} canRename={signedIn} />
+      {signedIn && <WayIn you={you} refetch={() => void asked.refetch()} />}
+      <Look />
+      {signedIn && <SignedIn sessions={you?.sessions} />}
+      {signedIn && <Agents agents={you?.agents} some={agents} />}
+    </Sheet>
   );
   return <Answer of={asked} waiting={page()}>{page}</Answer>;
 }
 
-const THEMES: { value: Choice; label: string }[] = [{ value: "system", label: "System" }, { value: "dark", label: "Dark" }, { value: "light", label: "Light" }];
-const Theme = () => <Select label="Theme" hideLabel options={THEMES} value={useThemeChoice()} onChange={setTheme} />;
+const THEMES: { value: Choice; label: string }[] = [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }, { value: "system", label: "As the computer" }];
+const Look = () => <Block span={4} kind="settings" title="Look"><ThemeChoice label="Theme" options={THEMES} value={useThemeChoice()} onChange={setTheme} /></Block>;
 
-function Who({ you, name: now }: { you: You | undefined; name: string | undefined }) {
+function Myself({ name: now, email, canRename }: { name: string | undefined; email: string | undefined; canRename: boolean }) {
   const [name, setName] = useState<string | null>(null);
   const save = useDo(changeMyNameFn);
   const close = () => { setName(null); save.reset(); };
   return (
-    <>
-      <Head face name={now} under={you ? you.email : <Hole w={184} />}><Button onClick={() => you && setName(you.name)}>Rename</Button></Head>
+    <Block span={4} kind="person" title="You" actions={canRename && <Button onClick={() => email && setName(now ?? "")}>Rename</Button>}>
+      <Portrait name={now} under={email ?? <Hole w={184} />} />
       {name !== null && (
         <FormDialog title="Rename" save="Save" working={save.working} wrong={save.wrong} onClose={close} onSave={() => name.trim() && save.run({ name: name.trim() }, close)}>
           <Field label="Name" autoFocus autoComplete="name" value={name} onValueChange={(next: string) => setName(next)} error={name.trim() ? undefined : "Fill this in"} />
         </FormDialog>
       )}
       {save.again}
-    </>
+    </Block>
   );
 }
 
 type Asks = "second" | "app" | "codes" | "password" | { company: You["companies"][number] };
-/** The password, the second factor and the companies, whichever this person has. */
-function WayIn({ you, plan, refetch }: { you: You | undefined; plan: Plan; refetch: () => void }) {
+const lastUsed = (at: number | null) => (at === null ? "Never used" : `Last used ${dayInWords(at)}`);
+/** The companies, the password and the second factor, whichever this person has. */
+function WayIn({ you, refetch }: { you: You | undefined; refetch: () => void }) {
   const [asks, setAsks] = useState<Asks | null>(null);
+  const now = useNow();
   const close = () => { setAsks(null); refetch(); };
-  if (!plan.hasPassword && !plan.companies) return null;
-  if (!you) return (
-    <Part title="Sign-in">
-      <Card>
-        {plan.companies > 0 && <ToCome n={plan.companies} state={72} />}
-        {plan.hasPassword && <Opens mark={icon("key")} name="Password" render={STILL} />}
-        {plan.hasPassword && <Opens mark={icon("lock")} name="Two-factor" side={plan.codes ? <Hole w={136} /> : undefined} state={<Hole w={24} />} render={STILL} />}
-      </Card>
-    </Part>
-  );
-  const { twoFactor, codesLeft, hasPassword, twoFactorBy, companies, byCompanyOnly } = you;
-  const second = twoFactor ? { state: "On" } : twoFactorBy ? { state: `Needed by ${date(twoFactorBy)}`, tone: "bad" as const } : { state: "Off" };
+  const { twoFactor, codesLeft, twoFactorBy, byCompanyOnly } = you ?? {};
   return (
-    <Part title="Sign-in">
-      <Card>
-        {companies.map((company) => <Opens key={company.id} mark={/google/i.test(company.name) ? <GoogleMark /> : icon("lock")} name={company.name} state={company.connected ? "Connected" : "Not connected"} onOpen={() => setAsks({ company })} />)}
-        {hasPassword && <Opens mark={icon("key")} name="Password" onOpen={() => setAsks("password")} />}
-        {hasPassword && <Opens mark={icon("lock")} name="Two-factor" side={twoFactor ? `${codesLeft} of 10 codes left` : undefined} {...second} onOpen={() => setAsks("second")} />}
-      </Card>
+    <Block span={8} kind="lock" title="Sign-in">
+      <Things label="Your ways in" rows={you && waysOf(you, setAsks, now)} rowId={({ id }) => id} icon="key" large thing={({ id: _, ...thing }) => thing} />
       {asks === "second" && (
         <ReadDialog title="Two-factor" onClose={close} actions={<>{twoFactor && <Button onClick={() => setAsks("codes")}>New codes</Button>}<Button kind="primary" onClick={() => setAsks("app")}>{twoFactor ? "Use another app" : "Set it up"}</Button></>}>
-          <Facts rows={[["Now", twoFactor ? "Authenticator app" : "Off"], twoFactor && ["Recovery codes", `${codesLeft} of 10 left`], twoFactorBy !== null && ["Needed", `By ${date(twoFactorBy)}`]]} />
+          <Facts rows={[["Now", twoFactor ? "Authenticator app" : "Off"], twoFactor && ["Recovery codes", `${codesLeft} of 10 left`], !!twoFactorBy && ["Needed", `By ${date(twoFactorBy)}`]]} />
         </ReadDialog>
       )}
-      {asks === "app" && <Asked title={twoFactor ? "Another authenticator app" : "Authenticator app"} onClose={close}><SetSecondFactor replaces={twoFactor} onDone={close} /></Asked>}
+      {asks === "app" && <Asked title={twoFactor ? "Another authenticator app" : "Authenticator app"} onClose={close}><SetSecondFactor replaces={twoFactor === true} onDone={close} /></Asked>}
       {asks === "codes" && <Asked title="New recovery codes" onClose={close}><NewCodes onDone={close} /></Asked>}
       {asks === "password" && (
         <Asked title="Password" onClose={close}>
@@ -104,8 +90,30 @@ function WayIn({ you, plan, refetch }: { you: You | undefined; plan: Plan; refet
         </Asked>
       )}
       {asks && typeof asks === "object" && <Company company={asks.company} onClose={close} />}
-    </Part>
+    </Block>
   );
+}
+
+/** With so few codes left, new ones are due: without any, a lost telephone is a lost account. */
+const FEW = 3;
+type Row = ThingProps & { id: string };
+function waysOf({ companies, byServer, password, twoFactor, twoFactorBy, codesLeft }: You, ask: (what: Asks) => void, now: number): Row[] {
+  const second: Pick<Row, "tone" | "under" | "end" | "menu"> = twoFactor
+    ? { tone: codesLeft <= FEW ? "soon" : undefined, under: `On, ${codesLeft} of 10 codes left`, menu: <><MenuItem onSelect={() => ask("codes")}>New codes</MenuItem><MenuItem onSelect={() => ask("app")}>Use another app</MenuItem></> }
+    : { tone: twoFactorBy ? "soon" : "quiet", under: !twoFactorBy ? "Off" : twoFactorBy > now ? `Off, ${left(twoFactorBy, now)} left` : "Off, needed now", end: <Button kind={twoFactorBy ? "primary" : "secondary"} onClick={() => ask("app")}>Set up</Button> };
+  return [
+    ...(byServer ? [{ id: "app", icon: "company" as const, name: byServer.name, under: "Set on the server", end: lastUsed(byServer.seen) }] : []),
+    // Those that are theirs first.
+    ...companies.toSorted((a, b) => Number(b.connected) - Number(a.connected)).map((company): Row => {
+      const { id, name, domains, connected, seen: at } = company;
+      const open = () => ask({ company });
+      return { id, icon: "company", tone: connected ? undefined : "quiet", name, under: <span title={domains.join(", ")}>{domains.join(", ")}</span>, open, end: connected ? lastUsed(at) : <Button onClick={open}>Connect</Button> };
+    }),
+    ...(password ? [
+      { id: "password", icon: "key" as const, name: "Password", under: `${password.isFirst ? "Set" : "Changed"} ${dayInWords(password.at)}`, end: <Button onClick={() => ask("password")}>Change</Button> },
+      { id: "second", icon: "lock" as const, name: "Two-factor", open: () => ask("second"), ...second },
+    ] : []),
+  ];
 }
 
 const Asked = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => (
@@ -132,34 +140,44 @@ function Company({ company: { id, name, connected }, onClose }: { company: You["
   );
 }
 
-function SignedIn({ sessions, plan }: { sessions: You["sessions"] | undefined; plan: Plan }) {
+function SignedIn({ sessions }: { sessions: You["sessions"] | undefined }) {
   const [opened, setOpened] = useState<string | null>(null);
   const end = useDo(endMySessionFn);
   const others = useDo(endMyOtherSessionsFn);
-  // This one first: it says which of the others are not you.
-  const rows = sessions?.toSorted((a, b) => Number(b.isThis) - Number(a.isThis));
+  const { several } = usePlan("my sessions", sessions && { several: sessions.length > 1 }, { several: false });
   const session = sessions?.find(({ id }) => id === opened);
   const close = () => { setOpened(null); end.reset(); };
   return (
-    <Part title="Signed in" act={plan.sessions > 1 && <Button kind="act" working={others.working} onClick={() => sessions && others.run(undefined as never)}>Sign out the others</Button>}>
-      <Card>{!rows ? <ToCome n={plan.sessions} mark={icon("browser")} side={48} /> : rows.map(({ id, userAgent, isThis, seen: at }) => { const [browser, system] = browserOf(userAgent).split(", "); return <Opens key={id} mark={icon("browser")} name={browser} side={system} state={isThis ? "This one" : seen(Date.parse(at))} onOpen={() => setOpened(id)} />; })}</Card>
-      {others.wrong && <p className={form.refused} role="alert">{others.wrong}</p>}
+    <Block span={4} kind="browser" title="Signed in" meta={sessions?.length} actions={several && <Button working={others.working} onClick={() => others.run(undefined as never)}>Sign out the others</Button>} footer={others.wrong && <p className={form.refused} role="alert">{others.wrong}</p>}>
+      {/* This one first: it says which of the others are not you. */}
+      <Things label="Where you are signed in" rows={sessions?.toSorted((a, b) => Number(b.isThis) - Number(a.isThis))} rowId={({ id }) => id} icon="browser" large most={5} thing={({ id, userAgent, isThis, seen: at }) => {
+        const [browser, system] = browserOf(userAgent).split(", ");
+        return { icon: isHandheld(system) ? "device" : "browser", tone: isThis ? undefined : "quiet", name: browser!, under: [system, isThis ? "this one" : seenInWords(Date.parse(at))].filter(Boolean).join(", "), open: () => setOpened(id) };
+      }} />
       {session && (
         <ReadDialog title={browserOf(session.userAgent)} onClose={close} wrong={end.wrong} actions={session.isThis ? <Button kind="primary" onClick={close}>Done</Button> : <><Button kind="quiet" onClick={close}>Cancel</Button><Button kind="primary" working={end.working} onClick={() => end.run({ id: session.id }, close)}>Sign out</Button></>}>
           <Facts rows={[["From", session.ip ?? "Unknown"], ["Seen", moment(Date.parse(session.seen))], ["Since", moment(Date.parse(session.began))]]} />
         </ReadDialog>
       )}
-    </Part>
+    </Block>
   );
 }
 
-function Agents({ agents, plan }: { agents: You["agents"] | undefined; plan: Plan }) {
+const DOES = { Nothing: "Does nothing", Read: "Reads", "Read and change": "Reads and changes" };
+const DAY = 86_400_000;
+function Agents({ agents, some }: { agents: You["agents"] | undefined; some: boolean }) {
   const [opened, setOpened] = useState<string | null>(null);
+  const now = useNow();
   const agent = agents?.find(({ id }) => id === opened);
+  const connect = <ButtonLink render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>;
+  const thing = (one: You["agents"][number]): ThingProps => {
+    const [soon, isIdle] = [isSoon(one.expires, now), one.lastUsed === null || now - one.lastUsed > DAY];
+    return { icon: "agent", tone: soon ? "soon" : isIdle ? "quiet" : undefined, name: nameOf(one), under: `${DOES[mayOf(one)]}, ${soon ? `${left(one.expires, now)} left` : one.lastUsed === null ? "never used" : seenInWords(one.lastUsed)}`, open: () => setOpened(one.id) };
+  };
   return (
-    <Part title="Agents" act={<ButtonLink kind="act" render={<Go to="/settings/agents" search={{ connect: true }} />}>Connect an agent</ButtonLink>}>
-      {!agents ? <CardToCome n={plan.agents} mark={icon("agent")} side={40} state={72} /> : agents.length ? <Card>{agents.map((one) => <Opens key={one.id} mark={icon("agent")} name={nameOf(one)} side={mayOf(one)} state={`${left(one.expires)} left`} onOpen={() => setOpened(one.id)} />)}</Card> : <Nothing>No agent acts for you</Nothing>}
+    <Block span={4} kind="agent" title="Agents" meta={agents?.length || undefined} actions={some && connect}>
+      {some ? <Things label="Your agents" rows={agents} rowId={({ id }) => id} icon="agent" large most={5} thing={thing} /> : <NothingYet icon="agent" action={connect}>No agent acts for you</NothingYet>}
       {agent && <AgentDialog agent={agent} onClose={() => setOpened(null)} />}
-    </Part>
+    </Block>
   );
 }

@@ -14,6 +14,8 @@ export type Monitor = { id: string; project_id: string; name: string; url: strin
 const MINUTE = 60_000;
 /** Without an answer for this long, or a bad one, it fires. */
 const HOLD = 2;
+/** One failed check is often a blip. Two in a row is an outage, for the alert and for the status page. */
+export const FAILS_TO_DOWN = 2;
 /** An alert says what is wrong, the address only has a name: a status page shows it. */
 export const SILENT = / does not answer$/;
 type Kept = GoodAnswer & { every?: number };
@@ -92,12 +94,12 @@ export const failedSince = (alert: string, when: AlertWhen, fired: number) =>
   when.source === "address" ? db.query<{ started: number }, [string, number]>("SELECT started FROM monitor_outages WHERE monitor_id = ? AND coalesce(ended, 9e15) >= ? ORDER BY started LIMIT 1").get(when.monitor ?? alert, fired)?.started : undefined;
 
 const tenth = (ms: number) => Math.round((ms / MINUTE) * 10) / 10;
-/** For how many minutes no answer was good. Null when nobody has asked lately: that says nothing. */
+/** For how many minutes no answer was good. Null when nobody has asked lately: that says nothing. One bad answer is 0 until the next one is bad too, however long that one takes to come. */
 export function minutesFailing(alert: string, when: Address, now = Date.now()): number | null {
   const monitor = monitorOf(alert, when);
   const found = monitor && foundOf(monitor);
   if (!found || found.at < now - Math.max(5, 3 * (when.every ?? 1)) * MINUTE) return null;
-  return found.failingSince ? tenth(now - found.failingSince) : 0;
+  return found.failingSince && monitor.fails >= FAILS_TO_DOWN ? tenth(now - found.failingSince) : 0;
 }
 
 /** The same at each `step` seconds of a period, from each check that was made. */

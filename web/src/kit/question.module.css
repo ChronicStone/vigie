@@ -1,41 +1,43 @@
-/* The question: its cells in one ruled line, each with the line on its left and over it. Those on the edge are outside. */
-/* What is shown is read whole, up to 40 letters: the others give it their room. */
-.ask { display: grid; flex: none; grid-template-columns: minmax(max-content, 1.3fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); overflow: clip; border-bottom: 1px solid var(--k-line); }
-/* Five or six: each has the room of what it says, and what is left is shared. */
-.ask:has(> .cell:nth-of-type(5)) { display: flex; }
-.ask:has(> .cell:nth-of-type(5)) > .cell { flex: 1 1 auto; }
-.ask:has(> .cell:nth-of-type(5)):has(> .cell[data-long]) > .cell:not([data-long]) { flex-shrink: 0; }
-.ask:has(> .cell:nth-of-type(5)) > .cell[data-short] { flex-shrink: 0; }
-@media (min-width: 1181px) {
-  .ask:has(> .cell:nth-of-type(5)) > .cell { column-gap: 4px; padding-right: 12px; }
-  .ask:has(> .cell:nth-of-type(5)) > .cell ~ .cell { padding-left: 16px; }
-}
-.cell { display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-content: center; align-items: center; gap: 2px 8px; min-width: 0; height: 68px; margin: 0; padding: 0 16px 0 var(--k-edge); border: 0; box-shadow: -1px -1px 0 var(--k-line); background: none; color: var(--k-muted); font: inherit; text-align: left; cursor: pointer; }
-.cell > span { grid-column: 1 / -1; font-size: var(--k-text-small); line-height: var(--k-lead); }
-.cell > b { max-width: 40ch; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+/* The question: a block of one line, a cell for each part of it. */
+.ask { display: flex; flex: none; min-width: 0; overflow: clip; border: 1px solid var(--k-line); border-radius: var(--k-radius-block); background: var(--k-head); }
+.cell { display: flex; flex: 0 1 auto; align-items: center; gap: var(--k-in); min-width: 0; height: var(--k-block-head); margin: 0; padding: 0 var(--k-pad); border: 0; box-shadow: -1px -1px 0 var(--k-line); background: none; color: var(--k-muted); font: inherit; text-align: left; cursor: pointer; }
+.cell:first-child { padding-left: var(--k-edge); }
+.cell > span { flex: none; }
+/* Drawn, and not said: its name is its words. */
+.cell > span::after { content: ":" / ""; }
+.cell > svg { flex: none; margin-left: 2px; }
+/* What is shown is read whole, up to 40 letters, and so is a short word: the others give them their room. */
+.cell > b { min-width: 0; max-width: 40ch; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-overflow: ellipsis; white-space: nowrap; }
+.cell:is(:first-child, [data-short]) { flex-shrink: 0; }
 .mono { font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
 .cell > b.mono { font-weight: var(--k-weight-strong); }
 .cell[data-fixed] { cursor: default; }
-.cell[data-fixed] > b { grid-column: 1 / -1; }
+.cell[data-moved] { background: var(--k-selected); }
+/* On two lines: its name, then what is chosen. */
+.ask[data-tall] > .cell { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 var(--k-gap); height: auto; padding: var(--k-pad) var(--k-edge); }
+.ask[data-tall] > .cell > span::after { content: none; }
+.ask[data-tall] > .cell > b { grid-row: 2; }
+.ask[data-tall] > .cell > svg { grid-row: 1 / 3; grid-column: 2; }
+.end { display: flex; flex: 1 0 auto; align-items: center; justify-content: flex-end; min-height: var(--k-block-head); padding: 0 var(--k-around); box-shadow: -1px -1px 0 var(--k-line); }
 .cell[data-popup-open] { background: var(--k-hover); }
 .cell:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
 @media (hover: hover) { .cell:enabled:hover { background: var(--k-hover); } }
 
 /* A long list to choose from, with a line to find one. */
 .place { z-index: 30; outline: 0; }
-.list { display: flex; flex-direction: column; width: max(var(--anchor-width), 320px); max-width: var(--available-width); max-height: min(440px, var(--available-height)); border-radius: var(--k-radius-float); outline: 0; background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); overflow: hidden; }
+.list { display: flex; flex-direction: column; width: max(var(--anchor-width), 320px); max-width: var(--available-width); max-height: min(440px, var(--available-height)); border-radius: var(--k-radius-block); outline: 0; background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); overflow: hidden; }
 /* What sets one part that is not a list. */
-.sets { width: max(var(--anchor-width), 320px); max-width: var(--available-width); max-height: var(--available-height); border-radius: var(--k-radius-float); outline: 0; background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); overflow: hidden auto; }
+.sets { width: max(var(--anchor-width), 320px); max-width: var(--available-width); max-height: var(--available-height); border-radius: var(--k-radius-block); outline: 0; background: var(--k-float); box-shadow: var(--k-float-edge); color: var(--k-text); overflow: hidden auto; }
 .find { flex: none; width: 100%; height: 44px; margin: 0; padding: 0 16px; border: 0; border-bottom: 1px solid var(--k-line); outline: 0; background: none; color: var(--k-lit); font: var(--k-weight-plain) var(--k-text-field) / var(--k-lead) var(--k-sans); }
 .find::placeholder { color: var(--k-muted); opacity: 1; }
 .items { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .items:empty { display: none; }
-.group { padding: 8px 12px 4px; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
-.item { display: flex; align-items: center; gap: 12px; height: var(--k-row-item); padding: 0 12px; border-radius: var(--k-radius-item); outline: 0; cursor: default; user-select: none; }
+.group { padding: 8px 12px 4px; color: var(--k-muted); font-size: var(--k-text-caption); line-height: var(--k-lead); }
+.item { display: flex; align-items: center; gap: 12px; height: var(--k-row-item); padding: 0 12px; border-radius: var(--k-radius-chip); outline: 0; cursor: default; user-select: none; }
 .item[data-highlighted] { background: var(--k-here); }
 .item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); font-variant-numeric: tabular-nums; }
-.item > svg { flex: none; }
+.item > svg { flex: none; color: var(--k-blue); }
 .item:has(> span > small) { height: auto; min-height: var(--k-row-item); padding-block: 4px; }
 .item > span > small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--k-muted); font-size: var(--k-text-small); line-height: var(--k-lead); }
 .none { padding: 16px; color: var(--k-text-2); }
@@ -57,19 +59,19 @@
 .said { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .said[data-quiet] { color: var(--k-muted); }
 
-@media (max-width: 1180px) {
-  .ask { grid-template-columns: 1fr 1fr; }
-  .ask:has(> .cell:nth-of-type(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* Of five, what is shown takes the room of the one that is missing. */
-  .ask > .cell:first-of-type:has(~ .cell:nth-of-type(5):last-of-type) { grid-column: span 2; }
+/* No room for one line: they are whole on two, and each line is filled. */
+@container window (max-width: 1180px) {
+  .ask { flex-wrap: wrap; }
+  .cell { flex: 1 1 auto; max-width: 100%; }
+  .cell > svg { margin-left: auto; }
 }
-@media (max-width: 760px) { .cell { padding: 0 8px 0 16px; } }
-/* Six on a phone: one under the other, a name and what it is set to on one line, so that nothing is cut. */
+/* On a phone one under the other, a name and what it is set to at the two ends. */
 @media (max-width: 600px) {
-  .ask:has(> .cell:nth-of-type(5)) { grid-template-columns: minmax(0, 1fr); }
-  .ask > .cell:first-of-type:has(~ .cell:nth-of-type(5):last-of-type) { grid-column: auto; }
-  .ask > .cell:has(~ .cell:nth-of-type(5)), .ask > .cell:nth-of-type(n + 5) { grid-template-columns: auto minmax(0, 1fr) 16px; height: var(--k-row-tall); padding-left: var(--k-edge); }
-  .ask > .cell:has(~ .cell:nth-of-type(5)) > span, .ask > .cell:nth-of-type(n + 5) > span { grid-column: auto; }
-  .ask > .cell[data-fixed]:has(~ .cell:nth-of-type(5)) > b, .ask > .cell[data-fixed]:nth-of-type(n + 5) > b { grid-column: 2 / -1; }
-  .ask > .cell:has(~ .cell:nth-of-type(5)) > b, .ask > .cell:nth-of-type(n + 5) > b { text-align: end; }
+  .cell { flex: 1 0 100%; height: var(--k-row); padding: 0 var(--k-edge); }
+  .end { flex-basis: 100%; }
+  .end > [role] { display: flex; flex: 1; }
+  .end > [role] > * { flex: 1 1 0; justify-content: center; }
+  .cell > b { margin-left: auto; }
+  .cell > svg { margin-left: 0; }
+  .ask[data-tall] > .cell { display: flex; height: var(--k-row); padding-block: 0; }
 }

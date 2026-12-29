@@ -1,5 +1,5 @@
-.notice { --c: var(--k-bad); --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-block-head); padding: 0 8px 0 var(--k-edge); border-bottom: 1px solid var(--k-line); background: var(--k-bad-head); }
-.notice[data-calm] { --c: var(--k-blue); background: var(--k-head); }
+.notice { --c: var(--k-bad); --k-control: var(--k-control-in); display: flex; flex: none; align-items: center; gap: var(--k-beside); min-height: var(--k-block-head); margin: 0 var(--k-between) var(--k-between); padding: 0 8px 0 var(--k-edge); border: 1px solid var(--k-bad-line); border-radius: var(--k-radius-block); background: var(--k-bad-head); }
+.notice[data-calm] { --c: var(--k-blue); border-color: var(--k-line); background: var(--k-ground); }
 .notice p { flex: 1; min-width: 0; margin: 0; padding: 8px 0; color: var(--k-lit); text-wrap: pretty; }
 /* The page says it where its content would be: once is enough. */
-.notice[data-down]:has(~ main [data-away]) { display: none; }
+main:has([data-nothing][data-tone="bad"]) ~ .notice[data-down] { display: none; }

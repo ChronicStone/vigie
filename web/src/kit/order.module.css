@@ -7,8 +7,12 @@
 /* Only while a hand holds one: once let go each stands where it is drawn. */
 .order[data-moving] > li { transform: translateY(var(--by)); transition: transform var(--k-appear) var(--k-ease); }
 .order[data-moving] > li[data-held] { z-index: 1; background: var(--k-selected); transition: none; }
-.grip { display: grid; flex: none; place-items: center; width: 24px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-key); background: none; color: var(--k-faint); cursor: grab; touch-action: none; }
+.grip { display: grid; flex: none; place-items: center; width: 24px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: var(--k-radius-chip); background: none; color: var(--k-faint); cursor: grab; touch-action: none; }
 .order[data-moving] .grip { cursor: grabbing; }
 @media (hover: hover) { .grip:hover { color: var(--k-text); } }
 .grip:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; color: var(--k-text); }
 @media (prefers-reduced-motion: reduce) { .order[data-moving] > li { transition: none; } }
+.order[data-quiet] > li:has(> .grip), .order[data-quiet] > li { padding: 0; }
+.order[data-quiet] .grip { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--k-edge); height: auto; margin: 0; padding: 0; opacity: 0; transition: opacity var(--k-release); }
+.order[data-quiet] :is(li:hover > .grip, li[data-held] > .grip, .grip:focus-visible) { opacity: 1; }
+@media (hover: none) { .order[data-quiet] .grip { display: none; } }

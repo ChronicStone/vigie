@@ -63,3 +63,27 @@ test("DESIGN.md names pieces, tokens and checks that are there", () => {
   const named = rules.flatMap(([, , , check]) => words(check!)).filter((said) => !said.startsWith("/"));
   expect(named.map((said) => said.replace(/\.(test|e2e)$/, "")).filter((said) => !checks.has(said))).toEqual([]);
 });
+
+/** What makes the first one: "New heartbeat". */
+const makes = (code: string) => [...code.matchAll(/<(Button|ButtonLink)\b(?:[^<>]|=>|<Go\b[^<>]*\/>)*>((?:New|Add|Connect|Create|Invite) [^<{]+)</g)].map(({ 2: said }) => said!);
+/** Behind what is said of nothing the page is a picture: a button in it cannot be pressed. */
+function outOfReach(code: string) {
+  if (!/<Empty\b[^>]*\bbehind=|<Nothing\b[^>]*\bwaiting=/.test(code)) return [];
+  // Kept under a name to be in both places, or written in the action itself.
+  const isReached = (said: string) => { const name = new RegExp(`const (\\w+) = <(?:Button|ButtonLink)\\b[^\\n]*>${said}<`).exec(code)?.[1]; return new RegExp(`action=\\{[^\\n]*(?:>${said}<${name ? `|\\b${name}\\b` : ""})`).test(code); };
+  return makes(code).filter((said) => !isReached(said));
+}
+test("the button that makes the first one is not left in the still page behind what is said", () => {
+  expect(pages().flatMap(([file, code]) => outOfReach(code).map((said) => `web/src/${file}: "${said}" cannot be pressed where there is none. Give it as the action of <Empty>`))).toEqual([]);
+  const page = 'const page = () => <Bar end={<Button onClick={() => show("new")}>New heartbeat</Button>} />;\n';
+  expect(outOfReach(`${page}<Empty kind="clock" behind={page()}>Nothing yet</Empty>`)).toEqual(["New heartbeat"]);
+  expect(outOfReach(`${page}<Empty behind={page()} action={<Button onClick={() => show("new")}>New heartbeat</Button>}>Nothing yet</Empty>`)).toEqual([]);
+  expect(outOfReach('const add = <Button onClick={() => show("new")}>New heartbeat</Button>;\n<Empty behind={page()} action={add}>Nothing yet</Empty>')).toEqual([]);
+});
+
+test("a file of the browser takes only types from @server: a value of it is empty there, and no page opens", () => {
+  const files = readdirSync("web/src", { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !file.startsWith("fns/"));
+  const taken = files.flatMap((file) => [...readFileSync(join("web/src", file), "utf8").matchAll(/^(?:import|export)\b(?! type\b)[^;]*? from "(@server\/[^"]+)"/gm)].map(([, from]) => `web/src/${file}: ${from}. Take it by its path, ../../../server/…`));
+  expect(files.length).toBeGreaterThan(300);
+  expect(taken).toEqual([]);
+});

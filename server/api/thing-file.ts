@@ -2,10 +2,11 @@ import type { FlowJson } from "../../sdk/json/index.ts";
 import type { Blocker } from "../answers/blocked.ts";
 import type { Place } from "../answers/road.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
-import { placesOf, seenLately } from "../definitions/one.ts";
+import { seenLately } from "../definitions/one.ts";
 import { boundsOf } from "../definitions/show.ts";
 import { flowNow, flowsIn, type FlowSeen, spoken, waitsFor } from "../definitions/flows.ts";
 import { followed, jobIn } from "../definitions/followed.ts";
+import { waysOf } from "../definitions/ways.ts";
 import { accountName, loadPeople } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { asked } from "../definitions/asked.ts";
@@ -49,13 +50,15 @@ type Asked = { env: string; from: number; to: number };
 /** The page of one thing: its road through the steps of a process, and what the app says it is. Either can be all there is. */
 export async function thingFile(input: Asked & ({ process: string; key: string } | { entity: string; id: string }), by: Actor): Promise<{ road: RoadFile | null; thing: ThingPage | null }> {
   if ("entity" in input) {
+    if (!Object.hasOwn(here().entities, input.entity)) throw new HttpError(404, "This page is gone.");
     const unknown = (error: unknown) => (error instanceof HttpError && error.status === 404 ? null : Promise.reject(error));
     const [thing, road] = await Promise.all([thingPage(input, by).catch(unknown), roadOfThing(input, by)]);
     if (!road && !thing?.events.length && (!thing || thing.from === "events")) {
       const meant = await theOneMeant(input);
       if (meant) return thingFile({ ...input, id: meant }, by);
     }
-    if (!thing) throw new HttpError(404, `No ${spoken(input.entity).toLowerCase()} has the id ${input.id}.`);
+    // Neither the app nor its last 30 days know it. One the app could not say is not gone.
+    if (!thing || (!road && !thing.events.length && thing.from === "events" && !thing.problem)) throw new HttpError(404, `This ${spoken(input.entity).toLowerCase()} is gone.`);
     const flow = road && flowsIn(here())[road.process.id];
     if (road && flow) withOpenRun(road, flow, thing);
     return { thing, road };
@@ -87,14 +90,7 @@ function withOpenRun(road: RoadFile, flow: FlowJson, { events }: ThingPage) {
 
 /** The flow it stands in. An order goes through several: the one that is not over says more than one that is, then the one that failed or waits, then the longest. */
 async function roadOfThing({ entity, id, ...asked }: Asked & { entity: string; id: string }, by: Actor) {
-  const { entities } = here();
-  const places = placesOf(entities[entity]!);
-  const keys = places.flatMap(({ attribute, before, after }) => (attribute === "task.key" ? [before + id + after] : []));
-  const within = [
-    ...followed().flatMap(({ id: process, keyPrefix }) => keys.filter((key) => keyPrefix && key.startsWith(keyPrefix)).map((key) => ({ process, key }))),
-    ...Object.entries(flowsIn(here())).flatMap(([process, flow]) => { const place = flow.jobs ? undefined : places.find(({ attribute }) => attribute === flow.field); return place ? [{ process, key: place.before + id + place.after }] : []; }),
-  ];
-  const roads = (await Promise.all(within.map((one) => roadOf({ ...asked, ...one }, by)))).filter((road) => road !== null);
+  const roads = (await Promise.all(waysOf(here(), entity, id).map((one) => roadOf({ ...asked, ...one }, by)))).filter((road) => road !== null);
   return roads.toSorted((a, b) => Number(a.ended > 0) - Number(b.ended > 0) || Number(isWrong(b)) - Number(isWrong(a)) || b.steps.length - a.steps.length)[0] ?? null;
 }
 const isWrong = ({ steps, at }: RoadFile) => { const step = steps[at]; return step !== undefined && (step.state === "held" || step.state === "failed" || step.late); };

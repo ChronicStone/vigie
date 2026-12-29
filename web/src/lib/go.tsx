@@ -17,7 +17,7 @@ export function useGo() {
 /** Opens the page of a thing, for a row that is pressed: `onOpen={(id) => open({ is: "run", id })}`. */
 export function useOpen() {
   const go = useGo();
-  return useCallback((of: Subject) => { const { to, search } = toOf(of); go(to, search); }, [go]);
+  return useCallback((of: Subject, /** Where it was, when it is not of the period on screen. */ period?: { from: number; to: number }) => { const { to, search } = toOf(of); go(to, { ...search, ...period }); }, [go]);
 }
 
 /** Changes what the page is about, as a step that the back button undoes: a period, a zoom, an environment, a filter. `"over"` the last one instead: a letter that is typed is no step. */

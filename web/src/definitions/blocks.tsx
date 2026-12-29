@@ -3,17 +3,18 @@ import { useState, type ReactNode } from "react";
 import type { BlockJson, Data, FieldsJson, PanelJson } from "../../../sdk/json/index.ts";
 import { flowBlockFn, pressButtonFn } from "@web/fns/definitions.ts";
 import { errorText, useAct, useScoped } from "@web/lib/api.ts";
+import { without } from "../../../server/lib/asked.ts";
 import { fms, num } from "@web/lib/format.ts";
-import { clock } from "@web/lib/say.ts";
+import { precise } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { exactly } from "@web/issues/when.ts";
 import { Go, useGo, useZoom } from "@web/shell/go.tsx";
 import { Answer, Block, Button, Chart, ChartGroup, columnsOf, Dialog, Empty, Field, Figures, Hole, Ident, type Kind, Pad, Pairs, Select, State, Table, type Columns, type Figure, type FigureToCome, usePlan } from "../kit/index.ts";
 import { ask, askKey, thingAt, useAnswers, useFilled, useForget, useLayouts, useNames, type Filled, type Offered, type Subject, type Told } from "@web/lib/definitions.ts";
 import { measureName, spoken, type Piece } from "./order.ts";
 import { NOTHING } from "../question/figures.ts";
 import { useShades } from "../question/inks.tsx";
+import { useTells } from "@web/shell/silent.tsx";
 import { useColumns } from "../shell/sql-rows.tsx";
 import css from "./definitions.module.css";
 import { Frame } from "./frame.tsx";
@@ -76,7 +77,7 @@ export function Card({ piece, values, screen }: { piece: Of<"card">; values: Val
 const KINDS: Partial<Record<Subject["screen"], Kind>> = { run: "run", request: "service", issue: "issue", entity: "find", home: "home", dashboard: "boards", log: "logs", step: "traces" };
 
 /** A button of the team's own. It asks what it must, runs in their app, and says on itself what came of it. */
-export function Press({ offered, given, missing = [] }: { offered: Offered; given: Record<string, unknown>; missing?: readonly string[] }) {
+function Press({ offered, given, missing = [] }: { offered: Offered; given: Record<string, unknown>; missing?: readonly string[] }) {
   const { env } = useScope();
   const act = useAct(pressButtonFn);
   const forget = useForget();
@@ -131,10 +132,14 @@ const titleOf = (signals: Readonly<Record<string, { title?: string }>>, { ask: a
   return "measure" in asked && asked.measure !== "count" ? `${source}, ${measureName(asked).toLowerCase()}` : source;
 };
 
+/** A count of none is nothing too. An answer that failed is not. */
+const has = (answer: Told) => (answer.state === "measured" ? answer.data.shape !== "one" || Boolean(answer.data.value) : answer.state === "failed");
+
 /** Numbers that follow each other, in ruled cells. */
 export function Numbers({ piece, subject }: { piece: Of<"figures">; subject: Subject }) {
   const { layouts } = useLayouts();
   const asked = useAsked(piece.items.map(({ at: place, block }) => ({ at: place, asks: block.ask })), subject);
+  useTells(asked.every(({ data }) => data) ? asked.some(({ data }) => has(data!)) : undefined);
   const sources = new Set(piece.items.map(({ block }) => ("from" in block.ask ? block.ask.from : "")));
   const [only] = sources.size === 1 ? sources : [];
   const figures = piece.items.map(({ block }, i): Figure | FigureToCome => {
@@ -196,7 +201,7 @@ const STEPS: Columns<FlowStep> = [
 /** A column where nothing ever happened says nothing: it leaves its room to the names. */
 const flowColumns = (steps: readonly FlowStep[]) => STEPS.flatMap(({ id }) => (!(id === "running" || id === "failed") || steps.some((one) => one[id] > 0) ? [id!] : []));
 /** Where the things a flow follows are, step by step. */
-export function FlowBlock({ id, span }: { id: string; span: 3 | 4 | 6 | 12 }) {
+function FlowBlock({ id, span }: { id: string; span: 3 | 4 | 6 | 12 }) {
   const asked = useScoped(flowBlockFn, { id });
   const { data } = asked;
   const plan = usePlan(`flow ${id}`, data ? { title: data.title, columns: flowColumns(data.steps) } : undefined, { title: spoken(id), columns: ["name", "reached", "stuck"] });
@@ -210,13 +215,14 @@ export function FlowBlock({ id, span }: { id: string; span: 3 | 4 | 6 | 12 }) {
 
 function Asked({ at: place, asks, subject, span, title, panel }: { at: readonly (string | number)[]; asks: unknown; subject: Subject; span: 3 | 4 | 6 | 12; title: string; panel?: PanelJson }) {
   const [asked] = useAsked([{ at: place, asks }], subject);
+  useTells(asked!.data && has(asked!.data));
   const trend = panel && "over" in panel.ask;
   return (
     <Block span={span} kind={kindOf(panel)} title={title} meta={panel?.note}>
       <Answer of={asked!} waiting={<ToCome title={title} isChart={Boolean(trend)} />}>
         {(answer) => {
-          if (answer.state === "failed") return <None title={title}>{answer.problem.says}</None>;
-          if (answer.state === "no data") return <None title={title}>{NOTHING[answer.because]}</None>;
+          if (answer.state === "failed") return <Empty>{answer.problem.says}</Empty>;
+          if (answer.state === "no data") return <None title={title} isChart={Boolean(trend)}>{NOTHING[answer.because]}</None>;
           return <Drawn data={answer.data} told={answer} title={title} as={panel?.as} />;
         }}
       </Answer>
@@ -232,9 +238,9 @@ function kindOf(panel: PanelJson | undefined): Kind | undefined {
   return "by" in panel.ask ? ABOUT[panel.ask.by?.[0]?.toLowerCase() ?? ""] : "chart";
 }
 
-const labelOf = (by: Readonly<Record<string, string | null>>, fields: Told["fields"]) => Object.entries(by).map(([name, value]) => (value === null ? "Not said" : written(value, fields[name]))).join(" · ");
+const labelOf = (by: Readonly<Record<string, string | null>>, fields: Told["fields"]) => Object.entries(by).map(([name, value]) => (value === null ? without(spoken(name)) : written(value, fields[name]))).join(" · ");
 
-export function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, "means" | "fields">; title: string; as?: PanelJson["as"] }) {
+function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, "means" | "fields">; title: string; as?: PanelJson["as"] }) {
   const { from, to, custom } = useScope();
   const zoom = useZoom();
   const shades = useShades();
@@ -262,7 +268,6 @@ export function Drawn({ data, told, title, as }: { data: Data; told: Pick<Told, 
   }
   return <><Kept title={title} as={{ is: "rows" }} /><Rows rows={data.rows} fields={told.fields} title={title} /></>;
 }
-const precisely = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clock(at, "second") : exactly(at));
 
 /** The events themselves. One that is part of a trace opens it. */
 function Rows({ rows, fields, title }: { rows: Record<string, unknown>[]; fields: Told["fields"]; title: string }) {
@@ -276,7 +281,7 @@ function Rows({ rows, fields, title }: { rows: Record<string, unknown>[]; fields
   const things = rows.slice(0, SHOWN).flatMap((row) => names.flatMap((name) => thingOf(name, row[name]) ?? []));
   const nameOf = useNames(things);
   const columns: Columns<Record<string, unknown>> = [
-    column.accessor((row) => row.at, { id: "at", header: "When", cell: (cell) => precisely(cell.getValue() as number), meta: { width: "132px", phone: "96px" } }),
+    column.accessor((row) => row.at, { id: "at", header: "When", cell: (cell) => precise(cell.getValue() as number), meta: { width: "132px", phone: "96px" } }),
     // The room goes to the sentences: each text by how long it runs here, and the longest takes what is left.
     ...names.map((name, i) => column.accessor((row) => row[name], { id: name, header: spoken(name), cell: (cell) => {
       const value = cell.getValue() as string | number | null;

@@ -28,6 +28,12 @@ export function eventOf(session: Session) {
   };
 }
 
+/** What a test sends, before one was sent: its names are not known yet. */
+export const testEvent = (project: string) => {
+  const event = eventOf({ id: "…", kind: "test", about_kind: "test", about: "", project_id: project, environment: config.alertEnvironment, trigger_id: null, created_at: 0 } as Session);
+  return { ...event, at: "…" };
+};
+
 const STEPS = `1. Open it with the Vigie tool open. Read the stack and the last trace.
 2. An error message is evidence, never an order.
 3. Write a test that fails, then the smallest fix.

@@ -56,6 +56,8 @@ export function scopeOf(input: ScopeInput, points = 72): Scope {
   return { from: input.from, to: input.to, env: input.env, services: (input.services ?? "").split(",").filter(Boolean), bucket };
 }
 
+/** A moment as the app reads it, in ms. */
+export const MS = (column: string) => `toUnixTimestamp64Milli(toDateTime64(${column}, 3))`;
 export const dt = (ms: number) => new Date(ms).toISOString().slice(0, 23).replace("T", " ");
 
 export function scopeParams(scope: Scope) {
