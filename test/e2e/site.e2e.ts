@@ -37,11 +37,12 @@ async function open(theme: (typeof THEMES)[number]): Promise<Page> {
   return context.newPage();
 }
 
-/** What changes the words on the first page. Two of one kind: the first leaves, the second comes back. */
-const PRESSES = ["#stuck .acts .b", "#order [data-stop]", "#visits [data-press]", "#define [data-line]", "#agents [data-yes]", "#agents [data-again]", "#agents [data-no]", "#start [role=tab]", "#start [data-send]"];
+/** What changes the words on the first page. The light and the line through the requests change no word of code. */
+const PRESSES = ["#tell [data-step]", "#slow [data-share]", "#trace [data-pick]", "#agents [data-answer]", "#sees nav button, #sees .names button", "#asked summary"];
 
-test.each([...THEMES])("the first page, as it opens and after each press, %s", async (theme) => {
-  const page = await open(theme);
+/** It is always night there, with two days in it: the theme of the reader changes nothing. */
+test("the first page, as it opens and after each press", async () => {
+  const page = await open("light");
   await page.goto(server.url.href);
   const off = new Set(await read(page));
   expect(await page.locator("[data-ink]").count()).toBeGreaterThan(150);
@@ -50,12 +51,29 @@ test.each([...THEMES])("the first page, as it opens and after each press, %s", a
     const many = await page.locator(press).count();
     expect(many, press).toBeGreaterThan(0);
     for (let i = 0; i < many; i++) {
+      // What an answer hides is not there to be pressed: "Allow" is gone until it is asked again.
+      if (press.includes("data-answer") && i) await page.getByRole("button", { name: "Ask again" }).click();
       await page.locator(press).nth(i).click();
       for (const line of await read(page)) if (!off.has(line)) off.add(`${line}, after ${press} ${i + 1}`);
     }
   }
   expect([...off]).toEqual([]);
   await page.context().close();
+});
+
+test("the first page fits every width, and says nothing in the console", async () => {
+  const context = await browser.newContext({ reducedMotion: "reduce" }), page = await context.newPage();
+  const said: string[] = [];
+  page.on("console", (message) => { if (["error", "warning"].includes(message.type())) said.push(message.text()); });
+  page.on("pageerror", (error) => said.push(error.message));
+  page.on("response", (answer) => { if (answer.status() >= 400) said.push(`${answer.status()} ${answer.url()}`); });
+  for (const width of [1920, 1440, 1180, 960, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(server.url.href);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
+  }
+  expect(said).toEqual([]);
+  await context.close();
 });
 
 test("its script holds no grammar: the words come read", async () => {

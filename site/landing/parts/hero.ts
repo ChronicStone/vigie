@@ -1,0 +1,15 @@
+/** The first screen: order 7781 in the dark, and a light that looks for it. */
+import { all, one } from '../lib/dom.ts'
+import { actions, night } from '../lib/kit.ts'
+import { startLight } from '../world/light.ts'
+
+export const hero = async () => `<section class="scene" id="hero">
+${night({ tower: [870, 100], ship: [334, 492], quiet: (x, y) => x < 760 && y < 500, caption: '<p class="caption"><b>Order 7781</b><br>Paid at 14:02. Never shipped.</p>', others: [{ number: '7780', at: [930, 640], says: '7780, shipped 14:06' }, { number: '7776', at: [640, 40], says: '7776, shipped 13:51' }] }, true)}
+<div class="wrap"><div class="words"><h1 data-dark>See what<br>never happened.</h1>
+<p data-dark>Self-hosted observability for JavaScript and TypeScript. <b>Follow a request into its queue and its worker, down to the step that never came.</b></p>
+${await actions()}</div></div></section>`
+
+export const startHero = () => {
+  const scene = one('#hero'), [near, far] = all('.other', scene)
+  startLight(scene, { lamp: one('.lamp', scene), goals: [{ element: one('.me', scene), half: 150, y: 0.42 }, { element: near!, half: 84, sails: { way: 150, speed: 5, start: 20 } }, { element: far!, half: 64, sails: { way: 90, speed: 3, start: 10 } }] })
+}

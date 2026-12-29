@@ -52,7 +52,7 @@ export const shipping = vigie.flow("shipping", {
 });
 ```
 
-`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/guides/code).
+`npx @vigiejs/cli check` tries it on what your app really sent. `npx @vigiejs/cli deploy` puts it to use from your CI. [Flows, events and alerts](https://vigie.chronicstone.dev/docs/reference/code).
 
 Around it:
 
@@ -84,7 +84,7 @@ npx @vigiejs/cli init
 - **Full stack**: [Nuxt](https://vigie.chronicstone.dev/docs/start/nuxt), [Next.js](https://vigie.chronicstone.dev/docs/start/nextjs), [SvelteKit, TanStack Start and SolidStart](https://vigie.chronicstone.dev/docs/start/full-stack)
 - **Backend**: [AdonisJS](https://vigie.chronicstone.dev/docs/start/adonis), [NestJS](https://vigie.chronicstone.dev/docs/start/nestjs), [Hono](https://vigie.chronicstone.dev/docs/start/hono), [Elysia](https://vigie.chronicstone.dev/docs/start/elysia), or [anything on Node.js and Bun](https://vigie.chronicstone.dev/docs/start/node)
 - **Frontend**: [any Vite app](https://vigie.chronicstone.dev/docs/start/frontend), whatever its framework
-- **The rest**: [Python](https://vigie.chronicstone.dev/docs/start/opentelemetry#python), [Go and others](https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/start/beside#keep-a-sentry-sdk) with another address
+- **The rest**: [Python](https://vigie.chronicstone.dev/docs/reference/python), [Go](https://vigie.chronicstone.dev/docs/reference/go) and [others](https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages) with OpenTelemetry, or a [Sentry SDK](https://vigie.chronicstone.dev/docs/start/beside#keep-a-sentry-sdk) with another address
 
 OpenTelemetry, Sentry or Datadog in your app already? [They keep what they get](https://vigie.chronicstone.dev/docs/start/beside).
 

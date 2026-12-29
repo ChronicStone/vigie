@@ -52,8 +52,8 @@ bank.answered.emit({ orderId, result })
 
 It works with Zod, Valibot and ArkType, or with its own small fields. A page pays 3 kB.
 
-- [Start](https://vigie.chronicstone.dev/docs/guides/code)
-- [Events](https://vigie.chronicstone.dev/docs/guides/events)
+- [Start](https://vigie.chronicstone.dev/docs/reference/code)
+- [Events](https://vigie.chronicstone.dev/docs/reference/events)
 - [Coming from version 1](https://vigie.chronicstone.dev/docs/self-host/migrate-definitions): `defineAlert` and the others still work
 
 ## License

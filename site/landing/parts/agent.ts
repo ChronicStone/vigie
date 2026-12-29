@@ -1,58 +1,34 @@
-/** An agent works a problem out by reading, then stops where a person has to agree. */
-import { one, pause, say, still, whenSeen } from '../lib/dom.ts'
+/** The same question put to an agent: what it asks Vigie, what it finds, and what it may not do alone. */
+import { all, one, say } from '../lib/dom.ts'
 import { icon } from '../lib/draw.ts'
-import { block } from '../lib/code.ts'
 import { read } from '../lib/read.ts'
 
-type Said = { who: 'you' | 'agent' | 'tool'; text: string; answer?: string }
-const TALK: readonly Said[] = [
-  { who: 'you', text: 'Labels are late. What happened?' },
-  { who: 'tool', text: 'now()', answer: '14 orders wait at Label' },
-  { who: 'tool', text: "open({ id: 'job:parcelo.ship' })", answer: 'worker-2 silent since 14:02' },
-  { who: 'agent', text: 'worker-2 stopped at 14:02 with the label of order 7781 in its hands, and 13 more wait behind it. worker-1 can take them.' },
-  { who: 'tool', text: "run_action({ name: 'jobs.requeue', … })", answer: 'waits for your yes' },
-]
-const AFTER = { yes: 'worker-1 has it, and the 13 behind it left at 14:43.', no: 'I changed nothing. To do it yourself: Jobs, parcelo.ship, Hand over.' }
-const line = async ({ who, text, answer }: Said) => (who === 'tool' ? `<li class="tool"><code>${await block(text)}</code><span>${answer}</span></li>` : `<li class="${who}">${read(text)}</li>`)
-const CALL = 'jobs.requeue({\n  "ids": ["run:tsk_9c4da4697bcd"],\n  "why": "worker-2 stopped at 14:02"\n})'
+const code = (text: string) => read(text)
+const CALLS = [
+  ['find', '<span data-ink="code-function">now</span>', `${code('parcelo.ship')} is held. 13 wait.`],
+  ['file', '<span data-ink="code-function">open</span> job:parcelo.ship', `${code('worker-2')} took ${code('order_7781')} at 14:02:10 and went silent.`],
+  ['file', '<span data-ink="code-function">open</span> its last try', 'Started, never ended. No answer from Parcelo on record.'],
+] as const
 
-/** Beside it, what the person reads: web/src/routes/_app.approvals.$id.tsx. */
-export const agent = async () => `
-<div class="blk c7" id="talk"><header>${icon('agent')}<b>Claude Code</b><small>through MCP</small></header><ol class="talk">${(await Promise.all(TALK.map(line))).join('')}</ol></div>
-<div class="blk c5" id="ask"><header>${icon('queue')}<b>${read('Requeue parcelo.ship order_7781')}</b><span class="tag calm" data-state>9:41 left</span></header>
-  <dl><dt>Asks for</dt><dd>Tom Vidal</dd><dt>Changes</dt><dd>Comptoir Lune, prod</dd><dt>Why</dt><dd>worker-2 stopped at 14:02</dd></dl>
-  <pre class="code">${await block(CALL)}</pre>
-  <div class="acts"><button class="b" type="button" data-no>Refuse</button><button class="b first" type="button" data-yes>Allow once</button><button class="b" type="button" data-again hidden>Ask again</button></div></div>`
+export const agent = () => `<section id="agents"><div class="wrap"><p class="over">Or ask the agent you already have</p>
+<h2 class="prompt">“Find <em>order 7781</em>. Which job is holding the queue? Make no changes.”</h2>
+<div class="side"><ol class="calls" data-see>${CALLS.map(([kind, call, answer], i) => `<li style="--i:${i}">${icon(kind, 18)}<div><code>${call}</code><p>${answer}</p></div></li>`).join('')}</ol>
+<div class="text"><p class="lead">Vigie speaks MCP, so Claude Code, Cursor and Codex read the same pages you do and send back links to them.</p>
+<p class="lead">Read access changes nothing. With more, an agent signed in through your browser waits for your yes before it retries a job.</p>
+<div class="blk ask"><p><b>Requeue</b> ${code('parcelo.ship')} ${code('order_7781')}</p><div class="acts"><button class="b first" type="button" data-answer="Allowed. order_7781 is back in the queue.">Allow</button><button class="b" type="button" data-answer="Refused. Nothing changed.">Refuse</button></div><p class="said" hidden><span></span> <button type="button" class="again">Ask again</button></p></div></div></div></div></section>`
 
 export function startAgent() {
-  const talk = one('#talk .talk'), ask = one('#ask'), state = one('[data-state]', ask), yes = one<HTMLButtonElement>('[data-yes]', ask), no = one<HTMLButtonElement>('[data-no]', ask), again = one<HTMLButtonElement>('[data-again]', ask), said = talk.innerHTML
-  const waiting = (open: boolean) => {
-    yes.hidden = no.hidden = !open
-    again.hidden = open
-  }
-  const answer = (allowed: boolean) => {
-    state.textContent = allowed ? 'Allowed, and done' : 'Refused'
-    waiting(false)
-    one('li:nth-child(5) > span', talk).textContent = allowed ? 'requeued' : 'refused'
-    talk.insertAdjacentHTML('beforeend', `<li class="agent">${read(allowed ? AFTER.yes : AFTER.no)}</li>`)
-    say(allowed ? AFTER.yes : AFTER.no)
-    again.focus({ preventScroll: true })
-  }
-  yes.addEventListener('click', () => answer(true))
-  no.addEventListener('click', () => answer(false))
-  again.addEventListener('click', () => {
-    state.textContent = '9:41 left'
-    talk.innerHTML = said
-    waiting(true)
-    yes.focus({ preventScroll: true })
+  const ask = one('#agents .ask'), acts = one('.acts', ask), said = one('.said', ask)
+  for (const button of all('[data-answer]', ask)) button.addEventListener('click', () => {
+    one('span', said).textContent = button.dataset.answer!
+    acts.hidden = true
+    said.hidden = false
+    one('.again', said).focus({ preventScroll: true })
+    say(button.dataset.answer!)
   })
-  if (still.matches) return
-  const rows = [...talk.children]
-  rows.forEach((row) => row.classList.add('later'))
-  whenSeen(talk, async () => {
-    for (const row of rows) {
-      row.classList.remove('later')
-      await pause(row.classList.contains('tool') ? 520 : 760)
-    }
-  }, 0.5)
+  one('.again', said).addEventListener('click', () => {
+    acts.hidden = false
+    said.hidden = true
+    one('button', acts).focus({ preventScroll: true })
+  })
 }

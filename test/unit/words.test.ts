@@ -12,8 +12,8 @@ const KEPT: Kept[] = [
   { words: /\b(?:vigie\.|mirror\.)?tasks?\.[\w.*…]+|^task$|\btask(?=: \{ key)|\/v1\/tasks\//g, in: /./, why: "the fields of a run, its metrics, the name of its step, and the address an app answers at" },
   { words: /\btasks:act\b/g, in: /./, why: "the name of a right, held by roles and tokens" },
   { words: /\bprocess\.(?:cpu|memory)\.\w+/g, in: /./, why: "metrics named by OpenTelemetry" },
-  { words: /\b(?:Attempts?|Spans|spans|task_attempts)\b/g, in: /^server\/(?:api\/metrics|answers\/ask-sql|alerts)\.ts|05\.reference\/06/, why: "tables and columns of the store" },
-  { words: /\bVIGIE_\w+|`vigie\.tasks`|\/(?:v1|admin)\/tasks\b|`task`|`attempts`/g, in: /^05\.reference\/0[23]|^04\.self-host\/09/, why: "what an app of V1 already answers to, or sets" },
+  { words: /\b(?:Attempts?|Spans|spans|task_attempts)\b/g, in: /^server\/(?:api\/metrics|answers\/ask-sql|alerts)\.ts|reference\/\d+\.data/, why: "tables and columns of the store" },
+  { words: /\bVIGIE_\w+|`vigie\.tasks`|\/(?:v1|admin)\/tasks\b|`task`|`attempts`/g, in: /\d\.(?:env|app-env|http|app-access)\.md/, why: "what an app of V1 already answers to, or sets" },
   { words: /\battempt=\d/g, in: /^web\/src\/kit\/page\/pieces/, why: "a field in a line of log, as an app wrote it" },
   // Words that mean something else here.
   { words: /screens\/process[\w-]*\.webp/g, in: /^README|^0/, why: "the name of a picture" },
@@ -21,20 +21,20 @@ const KEPT: Kept[] = [
   { words: /\bprocess(?:es)?\b/gi, in: /^sdk\/|^README|^0[1245]\./, why: "a program that runs" },
   { words: /async process\(/g, in: /^packages\/nestjs\/README/, why: "the method of a processor of BullMQ" },
   { words: /\b(?:masking|sign-in|two-factor) rules\b/g, in: /./, why: "they say what is hidden and who comes in, and watch nothing" },
-  { words: /\brules?\b/gi, in: /^04\.self-host\/0[567]|^server\/lib\/redaction-check/, why: "it says what is hidden, who comes in, what is left out or who may share, and watches nothing" },
+  { words: /\brules?\b/gi, in: /^04\.self-host\/\d+\.(?:privacy|access|sso)|^server\/lib\/redaction-check/, why: "it says what is hidden, who comes in, what is left out or who may share, and watches nothing" },
   { words: /sentence of a rule|the rule has no name/g, in: /^sdk\/send/, why: "the rule of a validator" },
-  { words: /'signal'/g, in: /12\.frontend/, why: "a value of the kit's consent, which follows the signal of the browser" },
-  { words: /`stages`/g, in: /^02\.guides\/02/, why: "a field that apps on V1 send" },
+  { words: /'signal'/g, in: /\d\.frontend/, why: "a value of the kit's consent, which follows the signal of the browser" },
+  { words: /`stages`/g, in: /\d\.logs\.md/, why: "a field that apps on V1 send" },
   { words: /TaskRunner\.run \(\S+/g, in: /^server\/seed\.ts/, why: "a stack of the demo's app, which has code of its own" },
   // The words of somebody else.
   { words: /\bspans?\b/gi, in: /^sdk\/|^0|^1|^packages\/web/, why: "what OpenTelemetry calls a step: `vigie.span` makes one, and who sends them knows them by this name" },
   { words: /Spans per service/g, in: /^server\/parity/, why: "compares two stores of OpenTelemetry" },
   { words: /\btasks?\b/g, in: /^server\/triggers\/paste/, why: "what T3 calls the thing its own agent makes" },
-  { words: /\battempts?\b/g, in: /^packages\/adonis\/README|05\.sdk|13\.opentelemetry/, why: "the field `attempt` of a run, as it is sent, and the counter of a queue" },
+  { words: /\battempts?\b/g, in: /^packages\/adonis\/README|\d\.sdk|\d\.python/, why: "the field `attempt` of a run, as it is sent, and the counter of a queue" },
   // V1 and other tools, quoted so that people find the new word.
   { words: /^(?:objective|rule)$/g, in: /^server\/definitions\/carried/, why: "what a chart or an alert of V1 is said to follow, at the first apply after the upgrade" },
-  { words: /.+/g, in: /^04\.self-host\/1[012]|^CHANGELOG/, why: "says what V1 called it" },
-  { words: /^\| (?:Workflow|Monitor|SLO|Uptime check|Wide event|Attempt).+/g, in: /07\.glossary/, why: "what other tools call it" },
+  { words: /.+/g, in: /\d\.(?:upgrade|migrate-definitions|renamed)\.md|^CHANGELOG/, why: "says what V1 called it" },
+  { words: /^\| (?:Workflow|Monitor|SLO|Uptime check|Wide event|Attempt).+/g, in: /\d\.glossary/, why: "what other tools call it" },
 ];
 const used = new Set<Kept>();
 const refused = (all: readonly Said[], words = GONE) => wordsGone(all, KEPT, used, words);

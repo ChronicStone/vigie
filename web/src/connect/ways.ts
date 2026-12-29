@@ -80,7 +80,7 @@ export function stepsOf(way: Way, where: Where, build: Build = "vite"): Step[] {
             `With AdonisJS, run: node ace add @vigiejs/adonis${answers({ ...where, secret: null })}`,
             `With Hono, Elysia, Express, Fastify, or any other server on Node.js or Bun, run: npx @vigiejs/cli init${answers({ ...where, secret: null })}`,
             "",
-            `With FastAPI, Flask or Django in Python, no code is needed: https://vigie.chronicstone.dev/docs/start/opentelemetry#python`,
+            `With FastAPI, Flask or Django in Python, no code is needed: https://vigie.chronicstone.dev/docs/reference/python`,
             "With anything else, send OpenTelemetry. The code is on one of these pages:",
             `Next.js: https://vigie.chronicstone.dev/docs/start/nextjs`,
             `Others: https://vigie.chronicstone.dev/docs/start/opentelemetry#other-languages`,
