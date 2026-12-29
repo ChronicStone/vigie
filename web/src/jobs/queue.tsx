@@ -87,23 +87,24 @@ function Acts({ file: { queue } }: { file: QueueFile }) {
 }
 
 type Fact = LineProps & { to?: Subject; id: string; /** In the menu, where there is no room beside the first two. */ says: string; icon: "run" | "issue" | "alert" | "clock" };
-/** Whoever is in the way or the last error, when it is tried again, and what rings because of it: each one opens its page. */
-function factsOf({ queue, provider, alerts, last, again, next, every, now }: QueueFile): Fact[] {
+/** Whoever is in the way, the last error, whose page has its advice, when it is tried again, and what rings because of it: each one opens its page. Each run says when it is tried again, in the list under them. */
+export function factsOf({ queue, provider, alerts, last, again, next, every, now }: QueueFile): Fact[] {
   const { blocker, stopped } = queue;
   const who = blocker && whoIs(blocker);
   const inTheWay = blocker && { id: "blocker", says: blocker.name, icon: "run" as const, name: <Named kind={blocker.kind} bad>{blocker.name}</Named>, note: provider ? `${say.count(provider.allowed)} of ${say.count(provider.now)} a minute go through` : blocker.why, figure: say.since(blocker.since, now) };
   const refused = sum(again);
   const error = last && { id: "last", says: "Last error", icon: "issue" as const, name: <Named kind="issue" bad>{last.message || last.name}</Named>, note: refused ? `${say.count(refused)} refused` : undefined, figure: endedAt(last.at), to: last.issue ? { is: "issue" as const, id: last.issue } : { is: "run" as const, id: last.run } };
-  const causes = [
+  const [first, ...causes] = [
     ...(inTheWay ? [who ? { ...inTheWay, to: who } : inTheWay] : []),
-    ...(stopped?.run ? [{ id: "stopped", says: "Last run", icon: "run" as const, name: <Named kind="run">Last run</Named>, note: stopped.worker, figure: endedAt(stopped.at), to: { is: "run" as const, id: stopped.run } }] : []),
     ...(error ? [error] : []),
+    ...(stopped?.run ? [{ id: "stopped", says: "Last run", icon: "run" as const, name: <Named kind="run">Last run</Named>, note: stopped.worker, figure: endedAt(stopped.at), to: { is: "run" as const, id: stopped.run } }] : []),
   ];
   return [
-    ...causes.slice(0, 1),
+    ...(first ? [first] : []),
+    ...causes.filter((cause) => cause === error),
     ...(next || every ? [{ id: "next", says: "Next retry", icon: "clock" as const, name: <Named kind="clock">{next ? "Next retry" : every}</Named>, ...(next && { note: say.ahead(next, now), figure: say.at(next) }) }] : []),
     ...alerts.map((one) => ({ id: `alert ${one.incident}`, says: one.name, icon: "alert" as const, name: <Named kind="alert" bad>{one.name}</Named>, figure: say.since(one.since, now), to: { is: "incident" as const, id: String(one.incident) } })),
-    ...causes.slice(1),
+    ...causes.filter((cause) => cause !== error),
   ];
 }
 
