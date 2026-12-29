@@ -19,7 +19,7 @@ const COLUMNS: Columns<One> = [WHEN, CUSTOMER, RELEASE];
 const OF_JOBS: Columns<One> = [WHEN, CUSTOMER, JOB, RELEASE];
 const SHORT: Columns<One> = [WHEN, CUSTOMER];
 
-type Props = { issue: IssuePage | undefined; /** The one that is read. Left out, the last one. */ picked: string | undefined; onPick: (key: string) => void };
+type Props = { fp: string; issue: IssuePage | undefined; /** The one that is read. Left out, the last one. */ picked: string | undefined; onPick: (key: string) => void };
 const pickedIn = ({ issue, picked }: Pick<Props, "issue" | "picked">) => issue?.latest.find((each) => keyOf(each) === picked) ?? issue?.latest[0];
 
 /** The last fifty times, whatever the period. */
@@ -38,10 +38,10 @@ export function Occurrences({ open, onClose, ...props }: Props & { /** On a smal
   const go = useGo();
   const isJob = usePlan("occurrences of a job", props.issue && props.issue.kind === "queue", false);
   const read = pickedIn(props);
-  const { asked, plan } = useTold(props.issue, read);
+  const { asked, plan } = useTold(props.fp, read);
   const rail: ReactNode = props.issue && !read ? null : (
     <>
-      <Before issue={props.issue} one={read} isBeside />
+      <Before fp={props.fp} issue={props.issue} one={read} isBeside />
       <Answer of={asked} waiting={<FieldsToCome names={plan.names} />}>{({ attributes }) => <RecordedFields of={Object.entries(attributes)} onField={(name, value) => go(read!.event ? "/logs" : "/traces", { q: toggled("", name, value) })} />}</Answer>
     </>
   );
@@ -51,7 +51,7 @@ export function Occurrences({ open, onClose, ...props }: Props & { /** On a smal
 /** The whole record of one of them, as the app sent it. On a small screen the list comes first, and Back returns to it. */
 export function Record(props: Props) {
   const read = pickedIn(props);
-  const { asked, plan } = useTold(props.issue, read);
+  const { asked, plan } = useTold(props.fp, read);
   const written = (told: NonNullable<typeof asked.data>) => JSON.stringify({ at: new Date(read!.at).toISOString(), ...(told.version && { release: told.version }), ...(read!.customer && { customer: read!.customer }), ...(told.says && { message: told.says }), ...nested(told.attributes) }, null, 2);
   return (
     <Split label="Occurrences" open={props.picked !== undefined} lead={<List {...props} columns={SHORT} />}>

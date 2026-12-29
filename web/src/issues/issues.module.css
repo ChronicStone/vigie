@@ -36,5 +36,7 @@
 .held { display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--k-muted); }
 .held > svg { flex: none; rotate: -90deg; }
 @media (hover: hover) { .held:hover { color: var(--k-lit); } }
+/* What is under a name nobody knows yet: it keeps its room, and is drawn once the name says how many lines it has. */
+.guessed { visibility: hidden; }
 /* Under the code: what called it. */
 .frames { border-top: 1px solid var(--k-line); }

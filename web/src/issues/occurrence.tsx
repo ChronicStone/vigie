@@ -7,7 +7,7 @@ import { blamed } from "@web/lib/lanes.ts";
 import { asked as many, at as when, clock, length } from "@web/lib/say.ts";
 import { useScope } from "@web/lib/scope.ts";
 import { toOf } from "@web/lib/subject.ts";
-import { Answer, Block, Button, ButtonLink, Code, type Kind, Line, Lines, Named, TimeLanes, Timeline, type TimelineStep, usePlan } from "../kit/index.ts";
+import { Answer, Block, Button, ButtonLink, Code, type Kind, Line, Lines, Named, TimeLanes, Timeline, type TimelineStep, usePlanOf } from "../kit/index.ts";
 
 type OneTime = Awaited<ReturnType<typeof issueOccurrence>>;
 /** What the last one had, for the next that waits. */
@@ -18,16 +18,16 @@ export const toldOf = ({ before, steps, attributes }: OneTime): ToldPlan => ({ b
 
 type Latest = IssuePage["latest"][number];
 export const keyOf = ({ event, trace, at }: Latest) => event || trace || String(at);
-export function useTold(issue: IssuePage | undefined, one: Latest | undefined) {
+export function useTold(fp: string, one: Latest | undefined) {
   const { env } = useScope();
-  const asked = useFn(issueOccurrenceFn, { env, fp: issue?.fp ?? "", trace: one?.trace ?? "", event: one?.event ?? "" }, { enabled: Boolean(one), staleTime: Infinity, refetchInterval: false });
-  return { asked, plan: usePlan("issue occurrence", asked.data && toldOf(asked.data), TOLD) };
+  const asked = useFn(issueOccurrenceFn, { env, fp, trace: one?.trace ?? "", event: one?.event ?? "" }, { enabled: Boolean(one), staleTime: Infinity, refetchInterval: false });
+  return { asked, plan: usePlanOf("issue occurrence", fp, asked.data && toldOf(asked.data)) ?? TOLD };
 }
 
 /** What led to it, one time: what the person did, then the steps of the work. What the app recorded is among the occurrences. */
-export function Before({ issue, one, isBeside = false }: { issue: IssuePage | undefined; one: Latest | undefined; /** Beside the list it is one of, which says whose it was. */ isBeside?: boolean }) {
-  const { asked, plan } = useTold(issue, one);
-  const head = usePlan<Head>("occurrence head", one && { isRun: Boolean(one.task), hasTrace: Boolean(one.trace) }, { isRun: false, hasTrace: true });
+export function Before({ fp, issue, one, isBeside = false }: { fp: string; issue: IssuePage | undefined; one: Latest | undefined; /** Beside the list it is one of, which says whose it was. */ isBeside?: boolean }) {
+  const { asked, plan } = useTold(fp, one);
+  const head = usePlanOf<Head>("occurrence head", fp, one && { isRun: Boolean(one.task), hasTrace: Boolean(one.trace) }) ?? { isRun: false, hasTrace: true };
   if (issue && !one) return null;
   if (asked.data ? !asked.data.steps.length && !asked.data.before?.length : !plan.steps && !plan.before) return null;
   return (

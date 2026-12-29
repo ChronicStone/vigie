@@ -1,6 +1,6 @@
 export { AGAINST } from "./against.ts";
 export { useArriving } from "./arriving.ts";
-export { forgetTimes, glide, Hole, keepTime, lastTime, lettersOf, usePlan, Wire, Words } from "./arrive.tsx";
+export { forgetTimes, glide, Hole, keepTime, lastTime, lettersOf, usePlan, usePlanOf, Wire, Words } from "./arrive.tsx";
 export { Button, ButtonLink, IconButton, Toggle, type ButtonKind } from "./button.tsx";
 export { Bars, Sides } from "./bars.tsx";
 export { Chart, ChartAfter, Past, ChartGroup, useCursor, type ChartEvent, type ChartProps, type ChartSeries, Heat, Scatter, type Dotted, Shade, Target, type Span as TimeSpan, type Values } from "./chart/index.ts";

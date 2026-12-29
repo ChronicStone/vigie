@@ -214,3 +214,16 @@ export function usePlan<T>(page: string, now: T | undefined, first: T): T {
   useEffect(() => { if (said !== undefined) keepTime(`plan ${page}`, JSON.parse(said)); }, [page, said]);
   return now ?? lastTime<T>(`plan ${page}`) ?? first;
 }
+/** So many things of one kind are known by their own plan. */
+const PLANS = 20;
+/** The same for one thing of many, when each has another shape. undefined: it never stood on this machine, so nobody can say yet, and what would move is not drawn. */
+export function usePlanOf<T>(page: string, id: string, now: T | undefined): T | undefined {
+  const what = `plans ${page}`;
+  const said = now === undefined ? undefined : JSON.stringify(now);
+  useEffect(() => {
+    if (said === undefined) return;
+    const others = Object.entries(lastTime<Record<string, unknown>>(what) ?? {}).filter(([one]) => one !== id);
+    keepTime(what, Object.fromEntries([...others.slice(1 - PLANS), [id, JSON.parse(said)]]));
+  }, [what, id, said]);
+  return now === undefined ? lastTime<Record<string, T>>(what)?.[id] : now;
+}
