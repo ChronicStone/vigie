@@ -3,8 +3,8 @@ import { noise } from '../lib/draw.ts'
 
 const STEPS = [
   ['14:02:08', 'The shop receives payment', 'Hôtel des Trois Écluses pays €412.60. The shop generates a receipt and emails it to the customer.'],
-  ['14:02:10', '<span data-name>worker-2</span> starts the label job', 'The worker stops reporting before it confirms that the label printed. The next job can’t start.'],
-  ['15 minutes later', 'The label is overdue', 'The job has exceeded its 15-minute limit. Open the order in Vigie to see which worker took the job and how many orders are waiting behind it.'],
+  ['14:02:10', '<span data-name>worker-2</span> starts the label job', 'The worker stops reporting while it holds the job. 13 orders wait behind it in the queue.'],
+  ['15 minutes later', 'The label is overdue', 'The 15-minute deadline passes without confirmation that the label printed. Open the order to see which worker holds the job.'],
 ] as const
 
 /** `all` columns of 16: events, then the 13 jobs that wait, then the hours in which nothing came. */

@@ -21,7 +21,7 @@ const GROUPS: [string, Place[]][] = [
     ['Releases', 'release', 'releases', 'Compare request times and failures before and after a deploy.', 'guides/releases'],
   ]],
   ['Product', [
-    ['Web', 'browser', 'web', 'Follow a visit from a click to a failed request.', 'guides/web'],
+    ['Web', 'browser', 'web', 'Trace a click to a failed request without cookies.', 'guides/web'],
     ['Flows', 'steps', 'flows', 'Find overdue orders or see where visitors leave checkout.', 'guides/flows'],
     ['Customers', 'person', 'customers', 'Look up an account to see its requests and jobs.', 'guides/customers'],
     ['Status page', 'antenna', 'status', 'Publish service availability and incident updates.', 'guides/status-page'],

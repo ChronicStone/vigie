@@ -4,8 +4,8 @@ import { DARK } from '../../../scripts/readme/things.ts'
 import { more } from '../lib/kit.ts'
 
 const NOTES = [
-  ['Mask sensitive fields', 'Vigie masks known secrets before writing to ClickHouse. Add your own fields. During startup, raw data can wait on disk.'],
-  ['Retry failed writes', 'If ClickHouse is unavailable, Vigie queues batches on disk for retry. The queue has a size limit.'],
+  ['Mask sensitive fields', 'Vigie masks passwords, tokens, keys and card numbers. Add your own fields. At startup, unmasked data can wait on disk.'],
+  ['When ClickHouse is down', 'Vigie queues batches on disk for retry. The default limit per table is 256 MB (64 MB for metrics). Full queues return 429.'],
   ['Set retention by project', 'Vigie keeps logs for 90 days and traces and metrics for 30 days by default. SQLite stores accounts and settings.'],
 ] as const
 
@@ -17,6 +17,6 @@ function flow(narrow: boolean) {
 }
 
 export const how = () => `<section id="how"><div class="wrap"><h2>How Vigie stores your data</h2>
-<p class="lead">Send OpenTelemetry data to your server over HTTP. One Bun process checks the project key, masks sensitive fields and writes batches to ClickHouse.</p>
+<p class="lead">Send OpenTelemetry data over HTTP. One Bun process checks the project key and masks sensitive fields before writing batches to ClickHouse.</p>
 ${flow(false)}${flow(true)}
 <div class="notes">${NOTES.map(([title, text]) => `<div><h3>${title}</h3><p>${text}</p></div>`).join('')}</div>${more('Deploy Vigie', '/docs/self-host/deploy')}</div></section>`

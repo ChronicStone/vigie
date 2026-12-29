@@ -15,9 +15,9 @@ const CODE = `export const fulfilment = vigie.flow("order-fulfilment", {
 });`
 /** `allowed` and `took` in minutes, on a bar of the 42 that have passed. */
 const STEPS = [
-  { name: 'Paid', took: '676', unit: 'ms', allowed: 30, says: '30 min allowed', result: 'Finished in 676 ms' },
-  { name: 'Receipt', took: '518', unit: 'ms', allowed: 10, says: '10 min allowed', result: 'Finished in 518 ms' },
-  { name: 'E-mail', took: '833', unit: 'ms', allowed: 60, says: '1 h allowed', result: 'Finished in 833 ms' },
+  { name: 'Paid', took: '1.29', unit: 's', allowed: 30, says: '30 min allowed', result: 'Finished in 1.29 s' },
+  { name: 'Receipt', took: '1.98', unit: 's', allowed: 10, says: '10 min allowed', result: 'Finished in 1.98 s' },
+  { name: 'E-mail', took: '799', unit: 'ms', allowed: 60, says: '1 h allowed', result: 'Finished in 799 ms' },
   { name: 'Label', took: '42', unit: 'min', allowed: 15, says: '15 min allowed', result: '27 min late' },
 ] as const
 const PASSED = 42, LAST = STEPS.length - 1

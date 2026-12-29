@@ -37,8 +37,8 @@ const CELLS = 24
 const row = ({ key, html, slow, others }: (typeof FIELDS)[number], i: number) => `<button type="button" data-share="${key}" aria-pressed="${!i}"><code>${html}</code><span class="gauge" aria-hidden="true" style="--others:${percent(others / OTHERS)}">${Array.from({ length: CELLS }, (_, k) => `<i${k < Math.round((slow / SLOW) * CELLS) ? ' class="on"' : ''}></i>`).join('')}</span><b>${percent(slow / SLOW)}</b><em>${percent(others / OTHERS)}</em></button>`
 
 export const slow = () => `<section id="slow"><div class="wrap"><div class="text"><h2>Compare fast and slow requests</h2>
-<p class="lead">Each square is a request. Requests at or above the line count as slow. Drag the line to change the cutoff. Select a row to see matches in blue and their percentage in each group.</p>
-<div class="fields" role="group" aria-label="Share of slow and faster requests matching each condition"><p><span>Condition</span><span></span><b><i></i><span class="many">${SLOW}</span> slow</b><em><i></i><span class="few">${OTHERS}</span> faster</em></p>${FIELDS.map(row).join('')}<p class="same">Carts with 40 or more items account for 93% of slow requests and 4% of faster requests.</p></div>${more('Compare events in Logs', '/docs/guides/logs#compare-events')}</div></div>
+<p class="lead">Each square is a request. Drag the line to mark requests at or above it as slow. Vigie compares them with the rest field by field, biggest differences first.</p>
+<div class="fields" role="group" aria-label="Share of slow and faster requests matching each condition"><p><span>Condition</span><span></span><b><i></i><span class="many">${SLOW}</span> slow</b><em><i></i><span class="few">${OTHERS}</span> faster</em></p>${FIELDS.map(row).join('')}<p class="same">Carts with 40+ items make up 93% of slow requests and 4% of faster requests. Select a row to see matches in blue.</p></div>${more('Compare events in Logs', '/docs/guides/logs#compare-events')}</div></div>
 <div class="field"><div class="plot"><canvas aria-hidden="true"></canvas>${TICKS.map(([ms, says]) => `<span class="tick" style="bottom:${(upTo(ms) * 100).toFixed(2)}%">${says}</span>`).join('')}${HOURS.map((hour, i) => `<span class="hour" style="left:${i * 25}%">${hour}</span>`).join('')}
 <p class="request" aria-hidden="true"><span class="name">${read(CART)}</span><span class="ms">${amount('189 ms')}</span><span class="items">52 items</span></p><div class="routes" hidden>${[CART, ...ROUTES].map((route) => `<span>${read(route)}</span>`).join('')}</div>
 <div class="cut"><button type="button" role="slider" aria-label="Minimum duration of a slow request" aria-orientation="vertical" aria-valuemin="${LEAST}" aria-valuemax="${MOST}" aria-valuenow="${LIMIT}" aria-valuetext="${LIMIT} ms"><b>${LIMIT}<small> ms</small></b><i></i></button></div></div></div></section>`
@@ -78,7 +78,7 @@ export function startSlow() {
     const over = list.filter((it) => it.ms >= limit), rest = list.filter((it) => it.ms < limit)
     for (const it of rows) {
       const key = it.dataset.share as Key, [mine, theirs] = [over, rest].map((group) => group.filter((each) => each[key]).length / (group.length || 1)) as [number, number]
-      if (key === 'big') one('.same', section).textContent = `Carts with 40 or more items account for ${percent(mine)} of slow requests and ${percent(theirs)} of faster requests.`
+      if (key === 'big') one('.same', section).textContent = `Carts with 40+ items make up ${percent(mine)} of slow requests and ${percent(theirs)} of faster requests. Select a row to see matches in blue.`
       one('b', it).textContent = percent(mine)
       one('em', it).textContent = percent(theirs)
       one('.gauge', it).style.setProperty('--others', percent(theirs))

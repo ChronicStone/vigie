@@ -19,7 +19,7 @@ export const connect = async () => `<section id="connect"><div class="wrap"><h2>
 <div class="blk term"><pre class="type"><i>$</i> <code>${await block(INIT, 'bash')}</code></pre>
 <pre class="out">${APPS.map(([name, made, at]) => `<span>  ${name.padEnd(13)}<i>${made.padEnd(10)}</i><em>${at}</em></span>`).join('')}</pre>
 <pre class="out"><span><b>✓</b> Vigie takes what this key sends</span><span><b>✓</b> Vigie heard shop-api: ${await block('GET /v1/cart', 'http')}</span></pre>${copy(INIT, 'the setup command')}</div></div>
-<div><h3>OpenTelemetry over HTTP</h3><p>Set your exporter’s endpoint to your Vigie server and supply your project key. Use OTLP over HTTP with Protobuf.</p>
+<div><h3>OpenTelemetry over HTTP</h3><p>Keep your exporter. Add Vigie with its URL and key. Use OTLP/HTTP with Protobuf or JSON. Vigie doesn’t accept gRPC.</p>
 <div class="blk term env"><pre>${await block(OTLP, 'dotenv')}</pre>${copy(OTLP, 'the OpenTelemetry environment variables')}</div></div></div>
 <dl class="stacks">${stacks.map(({ name, stacks: list }) => `<div><dt>${NAMES[name] ?? name}</dt><dd>${list.map(({ name: stack, to, paths }) => `<a href="${to}">${paths.length && !stack.includes(',') ? logo(paths) : ''}${stack}</a>`).join('')}</dd></div>`).join('')}</dl></div></section>`
 
