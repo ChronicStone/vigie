@@ -3,8 +3,10 @@ import { localOffset, type Span } from "./scale.ts";
 /** null: nothing was received. It is a hole in the chart, never a zero. */
 export type Values = readonly (number | null)[];
 
-/** How several points become one. A count adds up, a level does not, and the average of a p95 is not a p95: take its worst, which is the lowest for what must not fall. */
-export type Combine = "sum" | "mean" | "max" | "min" | "last";
+/** How several points become one. A count adds up, a level does not, and the average of a p95 is not a p95: take its worst, which is the lowest for what must not fall. `most`: a count of different ones, which does not add up and only grows until its step is over. */
+export type Combine = "sum" | "most" | "mean" | "max" | "min" | "last";
+/** What is counted until its step is over: the last one is smaller than the truth, and says so. */
+export const isCounted = (combine: Combine) => combine === "sum" || combine === "most";
 
 export interface Buckets {
   size: number;
@@ -20,6 +22,7 @@ export interface Buckets {
 const COMBINE: Record<Combine, (points: number[]) => number> = {
   sum: (points) => points.reduce((total, point) => total + point, 0),
   mean: (points) => points.reduce((total, point) => total + point, 0) / points.length,
+  most: (points) => Math.max(...points),
   max: (points) => Math.max(...points),
   min: (points) => Math.min(...points),
   last: (points) => points.at(-1)!,
@@ -47,7 +50,8 @@ export function bucketize(series: readonly Values[], start: number, step: number
 
 /**
  * What may be drawn of steps when the period begins or ends inside one: read as it is, the first (`isCut`) would look like a climb and the last like a fall.
- * A sum says that it is incomplete, a level is one at any moment, and a mean or a worst is drawn from the first whole step to the last. When there is no whole one, what is known is drawn.
+ * A sum says that it is incomplete, a level is one at any moment, and the others are drawn from the first whole step to the last. When there is no whole one, what is known is drawn.
+ * `now`: where what is drawn ends. Of a count of different ones that still goes on, none: its last step is there, and says that it is incomplete.
  */
 export function untilOver(series: readonly Values[], start: number, step: number, combine: Combine, now = Infinity, isCut = false): readonly Values[] {
   if (combine === "sum" || combine === "last") return series;

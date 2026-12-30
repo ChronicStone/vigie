@@ -34,7 +34,7 @@ beforeAll(async () => {
   await startAccounts();
   await migrate();
   const from = NOW - 7 * HOUR;
-  const lines = [...every(41, from, NOW).map((at, i) => request(at, "/cart", 200, 20 + (i % 7) * 30)), ...every(97, from, NOW).map((at) => request(at, "/checkout", at > NOW - 0.4 * HOUR ? 500 : 200, 900))];
+  const lines = [...every(41, from, NOW).map((at, i) => request(at, "/cart", 200, 20 + (i % 7) * 30)), ...every(97, from, NOW).map((at) => request(at, "/checkout", at > NOW - 0.4 * HOUR ? 500 : 200, 900)), request(NOW - 1, "/cart", 200, 20)];
   await exec(`INSERT INTO logs (Timestamp, Environment, ServiceName, ServiceVersion, LogAttributes) VALUES ${lines.join(", ")}`);
 }, 60_000);
 afterAll(async () => { if (CH) await exec(`DROP DATABASE IF EXISTS ${process.env.CLICKHOUSE_DATABASE ?? "vigie"} SYNC`, { withDatabase: false }); });
@@ -75,7 +75,12 @@ describe.skipIf(!CH)("a dashboard", () => {
     const routes: AskJson = { from: "requests", measure: { uniq: "route" } };
     const bars = await drawn(chart("bars", routes));
     if (bars.is !== "lines") throw new Error(bars.is);
-    expect(bars).toMatchObject({ adds: false, highest: true });
+    expect(bars).toMatchObject({ adds: false, highest: true, grows: true });
+    // The bar of now is there, though its step still goes on. In a line it would only seem to fall.
+    const line = await drawn(chart("lines", routes));
+    if (line.is !== "lines") throw new Error(line.is);
+    expect(bars.lines[0]!.values.at(-1)).toBeGreaterThan(0);
+    expect(line.lines[0]!.values.at(-1)).toBe(null);
     expect(bars.lines[0]!.whole).toBe(2);
     // On the narrowest tile a bar still has its own room: 9 pixels each.
     expect(bars.lines[0]!.values.length).toBeLessThanOrEqual(26);
@@ -143,6 +148,10 @@ describe.skipIf(!CH)("a dashboard", () => {
   test("a dashboard is known by the drawing it opens with: who has most, and how many of each size", async () => {
     const glanceOf = async (first: Tile) => { const { id } = as(() => saveDashboard({ title: `Glance ${first.as}`, rows: [{ tiles: [{ ...first, span: 12 }] }] }, by)); return as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by)); };
     expect((await glanceOf(chart("top", { ...count, by: ["route"] }))).main).toMatchObject({ is: "list", rows: expect.any(Array) });
+    // So small, a drawing has no room to say that its last one is not over.
+    const routes = (await glanceOf(chart("bars", { from: "requests", measure: { uniq: "route" }, where: [{ route: ["/cart", "/checkout"] }] }))).main;
+    expect(routes).toMatchObject({ is: "curve" });
+    if (routes?.is === "curve") expect(routes.values.at(-1)).toBe(2);
     const { main } = await glanceOf(chart("spread", { from: "requests", measure: { p95: "duration" } }));
     expect(main).toMatchObject({ is: "sizes", moments: expect.any(Array), slow: expect.any(Number) });
   });

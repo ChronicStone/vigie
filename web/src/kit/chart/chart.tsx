@@ -7,7 +7,7 @@ import { Hidden } from "../kit.tsx";
 import { readName } from "../names.ts";
 import { Quiet } from "../answer.ts";
 import { useBlockAside } from "../sheet.tsx";
-import { bucketAt, bucketize, highest, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
+import { bucketAt, bucketize, highest, isCounted, touching, untilOver, type Buckets, type Combine, type Values } from "./buckets.ts";
 import css from "./chart.module.css";
 import { compact, compactTick, moment } from "./format.ts";
 import { sayEvent, useChartGroup } from "./group.tsx";
@@ -162,11 +162,11 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const isCut = start < asked;
   const over = Math.min(now ?? Infinity, until);
   const buckets = useMemo(() => {
-    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, over, isCut), start, step, length, combine);
+    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, combine === "most" && now !== undefined ? undefined : over, isCut), start, step, length, combine);
     levelled(all, series, start, step);
-    if (combine === "sum" && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
-    // A line through a sum that misses some of its points would fall at the edge. A bar says it is incomplete instead.
-    return combine === "sum" && !adds ? { ...all, values: all.values.map((values) => values.map((value, i) => (all.partial[i] ? null : value))) } : all;
+    if (isCounted(combine) && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
+    // A line through a count that misses some of its points would fall at the edge. A bar says it is incomplete instead.
+    return isCounted(combine) && !adds ? { ...all, values: all.values.map((values) => values.map((value, i) => (all.partial[i] ? null : value))) } : all;
   }, [series, start, step, length, combine, adds, now, over, isCut]);
   const past = useMemo(() => (before ? bucketize([before.values], start, step, length, combine) : null), [before, start, step, length, combine]);
 
@@ -261,7 +261,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
       const label = moment(at, length, frame.view, adds && length > 60_000);
       const facts = series.map((one, i) => `${one.label} ${read(buckets.values[i]![index])}`);
       put(tip, "time", label);
-      const note = event ? sayEvent(event) : (combine === "sum" && buckets.partial[index] ? "Incomplete" : "");
+      const note = event ? sayEvent(event) : (isCounted(combine) && buckets.partial[index] ? "Incomplete" : "");
       write(tip, "event", note);
       series.forEach((one, i) => put(tip, one.id, read(buckets.values[i]![index]), lead !== undefined || shown === null || shown === i));
       if (past) put(tip, "before", read(past.values[0]![index]));
@@ -512,7 +512,7 @@ function Table({ title, series, before, start, step, combine, format, span }: Pi
     const [first, last] = touching(buckets, span);
     const rows = Array.from({ length: Math.max(0, last - first + 1) }, (_, row) => first + row);
     const when = (i: number) => moment(buckets.origin + i * size, size, span, true);
-    const said = (value: number | null | undefined, i: number) => (value == null ? "No data" : `${format(value)}${combine === "sum" && buckets.partial[i] ? ", incomplete" : ""}`);
+    const said = (value: number | null | undefined, i: number) => (value == null ? "No data" : `${format(value)}${isCounted(combine) && buckets.partial[i] ? ", incomplete" : ""}`);
     if (lists.length === 1) return <Hidden>{`${title}. ${rows.map((i) => `${when(i)}: ${said(buckets.values[0]![i], i)}.`).join(" ")}`}</Hidden>;
     return (
       <Hidden>

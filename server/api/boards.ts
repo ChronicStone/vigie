@@ -138,7 +138,8 @@ function glimpseOf(main: Tile, { drawing, means }: Drawn, { from, to }: { from: 
       const full = line.values.flatMap((_, i) => (!adds || (start + i * step >= from && start + (i + 1) * step <= to) ? [i] : []));
       const wrong = adds ? lines.filter(({ bad }) => bad) : [];
       const all = drawing.whole || lines.length === 1 ? line.values : adds ? line.values.map((_, i) => sumOf(lines.map(({ values }) => values[i] ?? null))) : line.values;
-      const [values, by] = thinned(adds ? full.map((i) => all[i]!) : held(all), how);
+      const over = drawing.grows ? all.map((value, i) => (start + (i + 1) * step > to ? null : value)) : all;
+      const [values, by] = thinned(adds ? full.map((i) => all[i]!) : held(over), how);
       return { ...curve, start: start + (full[0] ?? 0) * step, step: step * by, values, counts: adds, bad: line.bad && hasRisen(line.values), ...(wrong.length > 0 && wrong.length < lines.length && { parts: thinned(full.map((i) => sumOf(wrong.map((one) => one.values[i] ?? null))), "sum")[0].map((n) => n ?? 0) }) };
     }
     case "number": {

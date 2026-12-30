@@ -6,7 +6,8 @@ import { quietly } from "./quietly.ts";
 import { forTests } from "./recorder.ts";
 
 type Socket = { pending?: boolean } | null;
-export type Answer = { once(event: "finish" | "close", then: () => void): unknown; req?: { socket?: Socket }; socket?: Socket; headersSent: boolean; writableFinished: boolean; destroyed: boolean };
+type Asked = { socket?: Socket; method?: string; headers?: { accept?: string } };
+export type Answer = { once(event: "finish" | "close", then: () => void): unknown; req?: Asked; socket?: Socket; headersSent: boolean; writableFinished: boolean; destroyed: boolean };
 /** `isOpen`: it still goes on. */
 export type Over = "answered" | "left" | "isOpen";
 type Waiting = { over(how: Over): void; response: Answer; since?: number; /** Where it is among them. Below zero: it is over. */ at: number };
@@ -67,15 +68,35 @@ function aroundEnd(response: object, around: (tell: () => boolean, name: "finish
 /** Node tells the end of an answer outside of the work that made it. Here who listens is in that work still, whenever they began to. */
 export const endsWithin = (response: object, within: (tell: () => boolean) => boolean) => aroundEnd(response, within);
 
-/** `ends` is told how at that very moment, to read the time and the status, and what it gives is done when all have heard. */
-export function whenAnswered(response: Answer, ends: (how: Over) => () => void): void {
+/** What a page listens to for as long as it is open. An answer that is written piece by piece to a question is asked with POST: how long that one takes is waited for. */
+const isLive = ({ method, headers }: Asked = {}) => method === "GET" && /\btext\/event-stream\b/i.test(headers?.accept ?? "");
+type Writes = { writeHead?(...said: unknown[]): unknown };
+/** When a live connection began to answer, which is all that its page waited for: leaving it later is how it ends. Any other request lasts until it is over. Asked for before the work of the app, which may stay in it for as long as it is open. */
+export function openedAt(response: Answer): () => number | undefined {
+  if (!isLive(response.req)) return () => undefined;
+  let at = response.headersSent ? performance.now() : undefined;
+  const { writeHead } = response as Writes;
+  if (at === undefined && typeof writeHead === "function") {
+    const writing = function (this: unknown, ...said: unknown[]) {
+      const written = writeHead.apply(this, said);
+      at ??= performance.now();
+      return written;
+    };
+    (response as Writes).writeHead = writing;
+  }
+  return () => at;
+}
+
+/** `ends` is told how at that very moment, to read the status, with when it ended by `performance.now()`. What it gives is done when all have heard. */
+export function whenAnswered(response: Answer, ends: (how: Over, at: number) => () => void, opened = openedAt(response)): void {
   const one: Waiting = {
     response,
     at: waiting.length,
     over(how) {
       if (!takeOut(one)) return;
       if (!leaving.length) setImmediate(leaveNow);
-      quietly(() => leaving.push(ends(how)));
+      const at = opened();
+      quietly(() => leaving.push(ends(at !== undefined && how === "left" ? "answered" : how, at ?? performance.now())));
     },
   };
   waiting.push(one);

@@ -2,7 +2,7 @@
 # Updates the Vigie that deploy/install.sh installed. It needs Docker, and nothing else. Safe to run again, also after a power cut.
 #   deploy/update.sh            to the newest version of the same major
 #   deploy/update.sh --check    says which one runs and which one is out, and changes nothing
-#   deploy/update.sh 2.4.1      to that one. A new major version is only ever reached this way
+#   deploy/update.sh 2.4.2      to that one. A new major version is only ever reached this way
 #   deploy/update.sh back       to the version before
 #   deploy/update.sh auto on    every night, the patches. auto on --minor takes minor versions too, auto off ends it, auto says which it is
 set -eu

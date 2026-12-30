@@ -231,9 +231,11 @@ describe("a step cut by the period", () => {
   test("is not drawn as a fall: a mean and a worst end with the last step that is over", () => {
     expect(untilOver([line], start, MINUTE, "mean", 3.4 * MINUTE)).toEqual([[200, 210, 205]]);
     expect(untilOver([line], start, MINUTE, "max", 3.4 * MINUTE)).toEqual([[200, 210, 205]]);
+    // Of a period that is past, nothing would say that it is incomplete.
+    expect(untilOver([line], start, MINUTE, "most", 3.4 * MINUTE)).toEqual([[200, 210, 205]]);
   });
   test("is not drawn as a climb: the first one goes, unless it is all there is", () => {
-    expect(untilOver([line], start, MINUTE, "mean", undefined, true)).toEqual([[null, 210, 205, 3]]);
+    for (const combine of ["mean", "most"] as const) expect(untilOver([line], start, MINUTE, combine, undefined, true)).toEqual([[null, 210, 205, 3]]);
     expect(untilOver([[7, null, null]], start, MINUTE, "max", undefined, true)).toEqual([[7, null, null]]);
     expect(untilOver([line], start, MINUTE, "last", undefined, true)).toEqual([line]);
   });

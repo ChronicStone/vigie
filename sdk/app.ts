@@ -12,7 +12,7 @@ export { acted, delivered, ranOut, received, standsLike, switched, TURN, type Tu
 export { actFor, canPress, PRESS, type Press, type PressAct, type Pressed, type Presses } from "./press.ts";
 export { missedBeat, type Outage, outageOf } from "./losses.ts";
 export { sayOutcome } from "./outcomes.ts";
-export { type Answer, type Over, whenAnswered } from "./answered.ts";
+export { type Answer, type Over, openedAt, whenAnswered } from "./answered.ts";
 export { allInTime, atLast, sendBeforeLeaving } from "./leaving.ts";
 export { flushOutlet, hearEvents, joinWith, openOutlet, sendUnprinted } from "./outlet.ts";
 export { type AppLog, connectEvents, executing, type Executing, flushEvents, getActiveTraceContext, note, requestLog } from "./execution.ts";
