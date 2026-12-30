@@ -82,6 +82,23 @@ test('a screen that listens took the time it needed to open, and leaving it is n
   expect(kept[0]!.durationMs).toBeWithin(25, 300)
 })
 
+test('so it is when the app stays with it until it is closed', async () => {
+  work = async () => {
+    const { response } = asked!.response
+    await Bun.sleep(30)
+    response.writeHead(200, { 'content-type': 'text/event-stream' }).write(':ok\n\n')
+    await new Promise((closed) => response.once('close', closed))
+  }
+  const page = new AbortController()
+  const answer = await fetch(url(), { headers: { accept: 'text/event-stream' }, signal: page.signal })
+  await answer.body!.getReader().read()
+  await Bun.sleep(400)
+  page.abort()
+  for (let i = 0; i < 100 && !kept.length; i++) await Bun.sleep(10)
+  expect(kept).toMatchObject([{ status: 200, outcome: 'succeeded' }])
+  expect(kept[0]!.durationMs).toBeWithin(25, 300)
+})
+
 test('a failure of the app stays one, whoever was still there', async () => {
   work = () => Bun.sleep(200).then(() => Promise.reject(new Error('No stock')))
   await leave()

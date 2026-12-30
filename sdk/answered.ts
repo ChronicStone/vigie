@@ -71,15 +71,16 @@ export const endsWithin = (response: object, within: (tell: () => boolean) => bo
 /** What a page listens to for as long as it is open. An answer that is written piece by piece to a question is asked with POST: how long that one takes is waited for. */
 const isLive = ({ method, headers }: Asked = {}) => method === "GET" && /\btext\/event-stream\b/i.test(headers?.accept ?? "");
 type Writes = { writeHead?(...said: unknown[]): unknown };
-/** When a live connection began to answer, which is all that its page waited for: leaving it later is how it ends. Any other request lasts until it is over. */
-function openedAt(response: Answer): () => number | undefined {
+/** When a live connection began to answer, which is all that its page waited for: leaving it later is how it ends. Any other request lasts until it is over. Asked for before the work of the app, which may stay in it for as long as it is open. */
+export function openedAt(response: Answer): () => number | undefined {
   if (!isLive(response.req)) return () => undefined;
   let at = response.headersSent ? performance.now() : undefined;
   const { writeHead } = response as Writes;
   if (at === undefined && typeof writeHead === "function") {
     const writing = function (this: unknown, ...said: unknown[]) {
+      const written = writeHead.apply(this, said);
       at ??= performance.now();
-      return writeHead.apply(this, said);
+      return written;
     };
     (response as Writes).writeHead = writing;
   }
@@ -87,8 +88,7 @@ function openedAt(response: Answer): () => number | undefined {
 }
 
 /** `ends` is told how at that very moment, to read the status, with when it ended by `performance.now()`. What it gives is done when all have heard. */
-export function whenAnswered(response: Answer, ends: (how: Over, at: number) => () => void): void {
-  const opened = openedAt(response);
+export function whenAnswered(response: Answer, ends: (how: Over, at: number) => () => void, opened = openedAt(response)): void {
   const one: Waiting = {
     response,
     at: waiting.length,

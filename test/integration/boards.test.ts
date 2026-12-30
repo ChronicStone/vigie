@@ -148,6 +148,10 @@ describe.skipIf(!CH)("a dashboard", () => {
   test("a dashboard is known by the drawing it opens with: who has most, and how many of each size", async () => {
     const glanceOf = async (first: Tile) => { const { id } = as(() => saveDashboard({ title: `Glance ${first.as}`, rows: [{ tiles: [{ ...first, span: 12 }] }] }, by)); return as(() => boardGlance({ id: `/dashboards/${id}`, ...period }, by)); };
     expect((await glanceOf(chart("top", { ...count, by: ["route"] }))).main).toMatchObject({ is: "list", rows: expect.any(Array) });
+    // So small, a drawing has no room to say that its last one is not over.
+    const routes = (await glanceOf(chart("bars", { from: "requests", measure: { uniq: "route" }, where: [{ route: ["/cart", "/checkout"] }] }))).main;
+    expect(routes).toMatchObject({ is: "curve" });
+    if (routes?.is === "curve") expect(routes.values.at(-1)).toBe(2);
     const { main } = await glanceOf(chart("spread", { from: "requests", measure: { p95: "duration" } }));
     expect(main).toMatchObject({ is: "sizes", moments: expect.any(Array), slow: expect.any(Number) });
   });

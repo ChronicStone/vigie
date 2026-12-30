@@ -1,6 +1,6 @@
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
-import { type AppLog, askedBy, besideWords, bodyOf, CALL_PATH, giving, hushed, isKnown, isOurs, knownOf, lastly, noteRefusal, paramsOf, quietly, refusedBy, requestLog, unheard, whenAnswered } from '@vigiejs/sdk/app'
+import { type AppLog, askedBy, besideWords, bodyOf, CALL_PATH, giving, hushed, isKnown, isOurs, knownOf, lastly, noteRefusal, openedAt, paramsOf, quietly, refusedBy, requestLog, unheard, whenAnswered } from '@vigiejs/sdk/app'
 import type { answersOf } from './definitions.js'
 import { host, requestSpan } from './execution.js'
 import type { VigieConfig } from './define_config.js'
@@ -76,6 +76,7 @@ export default class VigieMiddleware {
     const finishWithin = () => request.within(() => send.call(response));
     response.finish = finishWithin
     const began = performance.now()
+    const opened = openedAt(response.response)
     let [how, took]: [Parameters<typeof finish>[0], number] = [{ status: 500 }, 0]
     const { traceparent } = ctx.request.headers()
     const headers = new Headers(typeof traceparent === 'string' ? { traceparent } : {})
@@ -90,7 +91,7 @@ export default class VigieMiddleware {
       whenAnswered(ctx.response.response, (over, at) => {
         took = Math.round(at - began)
         return () => leave(error, answered, hasThrown, over === 'left')
-      })
+      }, opened)
     }
     const leave = (error: unknown, answered: number, hasThrown: boolean, left: boolean) => {
       // The caller went away before the answer: 499, as nginx records it. A failure of the app stays one.

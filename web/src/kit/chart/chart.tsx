@@ -162,7 +162,7 @@ function Plot({ waiting, ...props }: Omit<ChartProps, "waiting"> & { waiting: bo
   const isCut = start < asked;
   const over = Math.min(now ?? Infinity, until);
   const buckets = useMemo(() => {
-    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, over, isCut), start, step, length, combine);
+    const all = bucketize(untilOver(series.map((one) => one.values), start, step, combine, combine === "most" && now !== undefined ? undefined : over, isCut), start, step, length, combine);
     levelled(all, series, start, step);
     if (isCounted(combine) && now !== undefined) all.partial = all.partial.map((part, i) => part || all.origin + (i + 1) * length > Math.max(now, start + step));
     // A line through a count that misses some of its points would fall at the edge. A bar says it is incomplete instead.

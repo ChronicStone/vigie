@@ -50,10 +50,11 @@ export function bucketize(series: readonly Values[], start: number, step: number
 
 /**
  * What may be drawn of steps when the period begins or ends inside one: read as it is, the first (`isCut`) would look like a climb and the last like a fall.
- * A count says that it is incomplete, a level is one at any moment, and a mean or a worst is drawn from the first whole step to the last. When there is no whole one, what is known is drawn.
+ * A sum says that it is incomplete, a level is one at any moment, and the others are drawn from the first whole step to the last. When there is no whole one, what is known is drawn.
+ * `now`: where what is drawn ends. Of a count of different ones that still goes on, none: its last step is there, and says that it is incomplete.
  */
 export function untilOver(series: readonly Values[], start: number, step: number, combine: Combine, now = Infinity, isCut = false): readonly Values[] {
-  if (isCounted(combine) || combine === "last") return series;
+  if (combine === "sum" || combine === "last") return series;
   const over = Math.floor((now - start) / step);
   const ended = over < 1 ? series : series.map((values) => values.slice(0, over));
   const isKnown = ended.some((values) => values.some((value, i) => i > 0 && value !== null));

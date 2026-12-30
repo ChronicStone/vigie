@@ -40,6 +40,16 @@ test("a live connection took until it opened, and any other answer until it was 
   expect(await asked("GET", "text/html, */*")).toEqual({ how: "left", isShort: false });
 });
 
+test("a head that could not be written opened nothing", () => {
+  const response = Object.assign(new EventEmitter(), { writableFinished: false, headersSent: false, destroyed: false, req: { method: "GET", headers: { accept: "text/event-stream" }, socket: {} }, writeHead: () => { throw new TypeError("Invalid header"); } });
+  let how = "";
+  whenAnswered(response as never, (over) => () => void (how = over));
+  expect(() => (response as { writeHead(): void }).writeHead()).toThrow("Invalid header");
+  response.emit("close");
+  answeredNow();
+  expect(how).toBe("left");
+});
+
 test("on a real server too, whoever closes the page", async () => {
   const over = Promise.withResolvers<{ how: string; took: number }>();
   const server = createServer((_request, response) => {
