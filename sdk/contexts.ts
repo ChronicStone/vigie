@@ -61,7 +61,7 @@ const gone = new WeakSet<Wire>();
 };
 /** What sends the spans says which ones leave. */
 export function leaving(spans: readonly object[]) {
-  for (const { kind, attributes } of spans as readonly Span[]) if (kind === SERVER || kind === CONSUMER) gone.add(attributes);
+  for (const { kind, attributes } of spans as readonly Span[]) if (attributes && (kind === SERVER || kind === CONSUMER)) gone.add(attributes);
 }
 
 /** A processor of spans, to be put before the one that sends them. */

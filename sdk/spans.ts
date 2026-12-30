@@ -26,15 +26,26 @@ type Batch = { scheduledDelayMillis?: number; maxExportBatchSize?: number; maxQu
 const MOST_AWAY = 4_000_000;
 /** So many wait as they are, before they are written: a span is some fifty objects, and Node.js carries each that waits from one collection to the next. */
 const AS_THEY_ARE = 32;
-const FAILED = 2;
+const [CLIENT, FAILED] = [2, 2];
 /** What an app is may take it a moment to know, such as the id of its machine, and is known once somebody asks. */
 type Resource = { asyncAttributesPending?: boolean; waitForAsyncAttributes?(): Promise<void> } | undefined;
 const isPending = ({ resource }: Ended) => (resource as Resource)?.asyncAttributesPending === true;
 /**
  * Nobody says more of it: a query or a command that went well. The app may still say things of a request until it leaves, a
- * call to a provider is named and judged once its answer is read, and the words of what broke wait for the answer of its request.
+ * call to a provider or to a database over HTTP is named and judged once its answer is read, and the words of what broke wait
+ * for the answer of its request.
  */
-const isDone = (span: Ended) => (span.attributes?.["db.system.name"] ?? span.attributes?.["db.system"]) !== undefined && span.status?.code !== FAILED && !span.events?.length && !isPending(span);
+function isDone(span: Ended): boolean {
+  try {
+    const { attributes: said } = span;
+    if (span.kind !== CLIENT || (said["db.system.name"] ?? said["db.system"]) === undefined) return false;
+    return (said["http.request.method"] ?? said["http.method"]) === undefined && span.status.code !== FAILED && !span.events.length && !isPending(span);
+  } catch {
+    // It has no such thing, and what is wrong with it is said when it is written.
+    return false;
+  }
+}
+const lettersOf = (those: readonly Text[]) => those.reduce((sum, { text }) => sum + text.length, 0);
 const NONE: VigieSpans = { onStart() {}, onEnd() {}, forceFlush: async () => {}, shutdown: async () => {} };
 export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMillis: every = 1_000, maxExportBatchSize: atOnce = 512, maxQueueSize: most = 10_000, exportTimeoutMillis: longest = 10_000, leaving = () => {} }: Batch = {}): VigieSpans {
   readEnv();
@@ -62,11 +73,17 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
   async function post(body: string) {
     const answer = await unseen(() => fetch(`${base}/otlp/v1/traces`, { method: "POST", headers, body, signal: enough(longest) }));
     await answer.body?.cancel().catch(() => {});
+    // At once, and not when all that waited has left: there is room again for what ends meanwhile.
+    if (answer.ok) isAway = false;
     return answer;
   }
   function write(spans: readonly Ended[]) {
     if (!spans.length) return;
-    leaving(spans);
+    try {
+      leaving(spans);
+    } catch (error) {
+      unsent(error);
+    }
     for (const span of spans) {
       const one = textOf(span);
       if (!one) continue;
@@ -83,14 +100,16 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
   }
   async function send() {
     write([...ended.splice(0), ...last.splice(0)]);
-    const stopped = await drain(waiting, { url: base!, write: together, post, size });
+    const stopped = await drain(waiting, { url: base!, write: (those) => ((weight -= lettersOf(those)), together(those)), post, size });
     isAway = stopped !== undefined;
-    weight = waiting.reduce((sum, { text }) => sum + text.length, 0);
-    // The first that waited stay.
-    while (weight > MOST_AWAY || waiting.length > most) {
-      weight -= waiting.pop()!.text.length;
-      lost++;
+    if (isAway) {
+      let room = MOST_AWAY;
+      const all = waiting.splice(0);
+      // The first that waited stay, and one that is too long by itself takes the place of no other.
+      for (const one of all) if (waiting.length < most && one.text.length <= room) room -= (waiting.push(one), one.text.length);
+      lost += all.length - waiting.length;
     }
+    weight = lettersOf(waiting);
     if (stopped === undefined && lost) {
       say(`${lost} steps of requests were lost: Vigie did not answer, or they came faster than they could leave.`);
       lost = 0;

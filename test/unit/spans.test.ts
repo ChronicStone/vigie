@@ -7,12 +7,14 @@ import { alsoToVigie, vigieSpans } from "../../sdk/spans.ts";
 let got: any[];
 let answers: number[];
 let most = Infinity;
+let slow = 0;
 let server: Bun.Server<undefined>;
 beforeEach(() => {
   [got, answers, most] = [[], [], Infinity];
   server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
     const body = (await request.json()) as any;
     const many = body.resourceSpans.flatMap(({ scopeSpans }: any) => scopeSpans.flatMap(({ spans }: any) => spans)).length;
+    await Bun.sleep(slow);
     const status = answers.shift() ?? (many > most ? 413 : 200);
     if (status === 200) got.push({ path: new URL(request.url).pathname, key: request.headers.get("authorization"), ...body });
     return Response.json({}, { status });
@@ -73,7 +75,7 @@ test("a Vigie that is away gets it later, and one that refuses the key is not as
 test("while Vigie is away what waits has a weight it cannot pass, and one long span takes no other along when it is there", async () => {
   const vigie = vigieSpans(to());
   const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
-  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query } }).end());
+  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query }, kind: SpanKind.CLIENT }).end());
   say(1, "x".repeat(1_000_000));
   await vigie.forceFlush();
   say(400, "select 1");
@@ -235,19 +237,23 @@ test("a call to a provider is named once its answer is read, however many have e
   const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
   const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
   const call = tracer.startSpan("GET", { kind: SpanKind.CLIENT });
-  call.end();
+  const search = tracer.startSpan("search", { kind: SpanKind.CLIENT, attributes: { "db.system": "elasticsearch", "http.request.method": "POST" } });
+  for (const one of [call, search]) one.end();
   for (let at = 0; at < 300; at++) tracer.startSpan(`${at}`, { kind: SpanKind.CLIENT, attributes: { "db.system.name": "postgresql" } }).end();
   Object.assign(call, { name: "carrier.track", attributes: { "vigie.outcome": "refused" } });
+  Object.assign(search, { name: "search.find" });
   await vigie.forceFlush();
-  expect(names()).toHaveLength(301);
-  expect(names()).toContain("carrier.track");
+  expect(names()).toHaveLength(302);
+  expect(names()).toEqual(expect.arrayContaining(["carrier.track", "search.find"]));
 });
 
 test("one long span that waits while Vigie is away leaves room for all the others", async () => {
   const vigie = vigieSpans(to());
   const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
-  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query } }).end());
+  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query }, kind: SpanKind.CLIENT }).end());
   answers = [503, 503, 503];
+  // Longer than all that may wait: it is left out, alone.
+  say(1, "x".repeat(4_100_000));
   say(1, "x".repeat(1_000_000));
   say(2, "select 1");
   await vigie.forceFlush();
@@ -266,4 +272,24 @@ test("one that is not whole takes none of those that wait beside it along", asyn
   for (let at = 0; at < 100; at++) tracer.startSpan(`${at}`).end();
   await vigie.forceFlush();
   expect(names()).toHaveLength(100);
+});
+
+test("what ends while all that waited leaves, once Vigie is back, is not lost", async () => {
+  const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  const say = (count: number, name: string) => Array.from({ length: count }, () => tracer.startSpan(name, { kind: SpanKind.CLIENT, attributes: { "db.system.name": "postgresql", "db.query.text": "x".repeat(1_000) } }).end());
+  answers = [503, 503, 503];
+  say(6_000, "waited");
+  await vigie.forceFlush();
+  answers = [];
+  slow = 20;
+  const all = vigie.forceFlush();
+  for (let at = 0; at < 5; at++) {
+    await Bun.sleep(15);
+    say(100, "new");
+  }
+  await all;
+  slow = 0;
+  await vigie.forceFlush();
+  expect(names().filter((name) => name === "new")).toHaveLength(500);
 });
