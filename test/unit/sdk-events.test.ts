@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { z } from "zod";
-import { bytes, cents, choice, count, counter, event, gauge, histogram, money, ms, percent, seconds, span, text, vigie } from "../../sdk/index.ts";
-import { ambient, carried, connect, pack, type Runtime, say, shared, unpack, type Wire, within } from "../../sdk/runtime.ts";
+import { bytes, cents, choice, count, counter, event, flag, gauge, histogram, money, ms, percent, seconds, span, text, vigie } from "../../sdk/index.ts";
+import { ambient, carried, connect, pack, type Runtime, say, shared, traceAlone, unpack, whole, type Wire, within } from "../../sdk/runtime.ts";
 import { open } from "../../sdk/start.ts";
+import { carrier } from "../../sdk/work.ts";
 
 type Heard = { id: string; fields: Wire; around: ReturnType<typeof ambient> };
 let heard: Heard[] = [];
@@ -114,9 +115,23 @@ test("what goes with a job into its queue comes back as its cause, and the first
     expect(carried()).toEqual({ customerId: "c1" });
     return pack();
   });
-  expect(unpack(second)).toEqual({ cause: "t2", root: "t1", user: "ada", context: { customerId: "c1" } });
+  expect(unpack(second)).toEqual({ cause: "t2", root: "t1", user: "ada", context: { customerId: "c1" }, said: { customerId: "c1" } });
   expect(unpack("not json")).toEqual({});
   expect(unpack(undefined)).toEqual({});
+});
+
+test("what is kept with a job knows the customer by an id, and never by a name or an e-mail", () => {
+  const who = vigie.context({ customerId: text(), account_id: z.string(), plan: choice(["free", "team"]), mode: z.enum(["live", "test"]), trial: flag(), email: text(), company: text(), paid: text(), contactId: text(), seats: count() });
+  const said = { customerId: "c1", account_id: "a1", plan: "team", mode: "live", trial: true, email: "ada@shop.example", company: "Ada & Co", paid: "Ada", contactId: "ada@shop.example", seats: 4 } as const;
+  const kept = { customerId: "c1", account_id: "a1", plan: "team", mode: "live", trial: true };
+  const packed = within({ trace: "t1", request: "r1", user: "ada@shop.example" }, () => (who.set(said), carrier()));
+  expect(JSON.parse(packed!)).toEqual({ trace: "t1", root: "t1", context: kept, said: kept });
+  expect(unpack(packed)).toMatchObject({ cause: "t1", context: kept, said: kept });
+  // What goes on in this process leaves it nowhere, and stays whole.
+  expect(within({ trace: "t1", request: "r1" }, () => (who.set(said), JSON.parse(whole()!).context))).toEqual(said);
+  // To another company, only which request it was.
+  expect(within({ trace: "t2", root: "t1", request: "r1", user: "u_1" }, () => (who.set(said), traceAlone()))).toBe('{"trace":"t2","root":"t1"}');
+  expect([within({ user: "ada@shop.example" }, carrier), within({ user: "u_1" }, traceAlone)]).toEqual([undefined, undefined]);
 });
 
 test("a test hears what was said, as it was given", () => {

@@ -1,4 +1,5 @@
 import { DEFAULT_PROJECT } from "../access/store.ts";
+import { config } from "../config.ts";
 import { act, offered } from "../definitions/act.ts";
 import { flowNow } from "../definitions/flows.ts";
 import { type At, askAt, filled, type Subject } from "../definitions/show.ts";
@@ -30,12 +31,16 @@ export async function layouts(actor: Actor) {
     version,
     /** Someone saves a file and looks at the page: it asks again at once. */
     editing: note === EDITING && Date.now() - at < 10 * 60_000,
+    /** The Vigie of whoever writes the definitions: their first save is not waited for either. */
+    isHere: config.mode === "local",
     /** As text: blocks hold questions, and those have no end that a server function could describe. */
     json: JSON.stringify({
       screens: manifest.screens,
       jobs: shows(manifest.jobs),
       routes: shows(manifest.routes),
       errors: shows(manifest.errors),
+      logs: shows(own.logs),
+      events: shows(own.events),
       known: { jobs: known(manifest.jobs), routes: known(manifest.routes), errors: known(manifest.errors) },
       entities: Object.fromEntries(Object.entries(manifest.entities).map(([name, { title, ids, show, load, facts }]) => [name, { title, ids, show, load: Boolean(load), flows: waysOf(manifest, name, "").map(({ process }) => process), facts: Object.entries(facts ?? {}).map(([label, fact]) => { const kind = "kind" in fact ? fact.kind : kindsSeen(project, name)[label]; return { label, ...(kind && { kind }) }; }) }])),
       /** How many steps each flow has, so that the page of one waits with as many. */
@@ -58,7 +63,7 @@ export const thingBriefs = (input: { things: { entity: string; id: string }[]; f
 
 const DAY = 86_400_000;
 /** One line of what happened to it. A job that is not over is one too, and `ms` is how long it has been so. */
-export type Event = Omit<Told, "values" | "fingerprint" | "outcome"> & { outcome: string; issue: string | null; /** What it said of itself, when it did not work. */ why: string; open?: Unfinished["state"]; late?: true };
+export type Event = Omit<Told, "values" | "fingerprint" | "outcome"> & { outcome: string; issue: string | null; /** What it said of itself, when it did not work. */ why: string; open?: Unfinished["state"]; late?: true; /** Something had ended it, and with this it began again. */ again?: true };
 
 export async function thingPage(input: { entity: string; id: string } & Moment, actor: Actor) {
   const project = here();

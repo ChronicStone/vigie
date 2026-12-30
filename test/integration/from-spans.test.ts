@@ -425,6 +425,25 @@ describe.skipIf(!CH)("requests and jobs of an app that sends only spans", () => 
     expect(fields).toMatchObject({ method: "GET", customerId: "c_1", plan: "team" });
     expect(Object.keys(fields)).not.toContainAnyValues(["server.port", "region", "vigie.says"]);
   });
+  test("the name that the app gives its work is the one it has, and its level is the worse of the two", async () => {
+    const said = (operation: string, level: string) => ({ operation, "vigie.level": level, "vigie.says": "operation,vigie.level" });
+    const spans = [
+      { kind: 2, attributes: { "http.request.method": "POST", "http.route": "/orders", "url.path": "/orders", "http.response.status_code": 200, ...said("order.pay", "error") } },
+      { kind: 2, attributes: { "http.request.method": "GET", "http.route": "/tills", "url.path": "/tills", "http.response.status_code": 500, ...said("tills.count", "warn") } },
+      { kind: 5, attributes: { "messaging.operation.type": "process", "messaging.destination.name": "receipts", ...said("receipt.print", "warn") } },
+      { kind: 2, attributes: { "http.request.method": "GET", "http.route": "/cups", "url.path": "/cups", "http.response.status_code": 200 } },
+    ];
+    v.accept("traces", { resourceSpans: [{ resource: resource("shop"), scopeSpans: [{ spans: spans.map(({ kind, attributes }, i) => ({ traceId: id(i + 1, 32, "s"), spanId: id(i + 1, 16, "s"), name: "x", kind, startTimeUnixNano: nano(now - 1000 + i), endTimeUnixNano: nano(now - 900 + i), attributes: kv(attributes) })) }] }] }, origin("PRD"));
+    after(11);
+    await v.flushAll();
+    const rows = await v.forVigie(() => v.query<{ operation: string; level: string; route: string; left: string }>("SELECT Operation AS operation, lower(SeverityText) AS level, LogAttributes['route.pattern'] AS route, LogAttributes['vigie.level'] AS left FROM logs ORDER BY Timestamp"));
+    expect(rows).toEqual([
+      { operation: "order.pay", level: "error", route: "/orders", left: "" },
+      { operation: "tills.count", level: "error", route: "/tills", left: "" },
+      { operation: "receipt.print", level: "warn", route: "", left: "" },
+      { operation: "GET /cups", level: "info", route: "/cups", left: "" },
+    ]);
+  });
   test("a request that failed without saying why is an issue, as a line that says 500 is", async () => {
     one("fastify", [{ spanId: "1".repeat(16), kind: 2, name: "POST", attributes: { "http.request.method": "POST", "http.route": "/orders", "url.path": "/orders", "http.response.status_code": 500 } }]);
     after(11);

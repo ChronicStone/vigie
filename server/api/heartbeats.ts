@@ -59,7 +59,7 @@ const STRIP: Record<Outcome, "ok" | "bad" | "skip"> = { ok: "ok", failed: "bad",
 const every = (seconds: number) => (seconds % 86_400 === 0 ? `${seconds / 86_400}d` : seconds % HOUR === 0 ? `${seconds / HOUR}h` : `${Math.round(seconds / 60)}m`);
 
 /** One run, as a drawing of the last ones takes it. */
-export const drawnRun = ({ at, took, outcome }: { at: number; took: number | null; outcome: string }) => ({ id: "", at, took: took ?? (outcome === "missed" ? null : 0), bad: outcome === "failed" || outcome === "stuck", missed: outcome === "missed" });
+export const drawnRun = ({ at, took, outcome }: { at: number; took: number | null; outcome: string }) => ({ id: "", at, took: took ?? (outcome === "missed" ? null : undefined), bad: outcome === "failed" || outcome === "stuck", missed: outcome === "missed" });
 /** Every heartbeat of an environment with its last runs, those in trouble first. */
 export function heartbeats({ env }: { env: string }) {
   const beats = readable().query<Heartbeat, [string]>("SELECT * FROM heartbeats WHERE environment = ? ORDER BY state IN ('late', 'failed') DESC, name").all(env);

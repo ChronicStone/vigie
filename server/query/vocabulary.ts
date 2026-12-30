@@ -1,5 +1,6 @@
 import { BUILT_INS } from "../builder/signal.ts";
 import { jsonOf } from "../builder/field.ts";
+import { eachWay } from "../../sdk/json/each-way.ts";
 import { type ManifestJson, type AppStepJson, type BuiltIn, type FieldJson, type FieldsJson, type FilterJson, type FlowJson, type SelectionJson, type SqlJson, type StepJson } from "../../sdk/json/index.ts";
 import { suggest } from "../contract/suggest.ts";
 import { kindOfField } from "../access/personal.ts";
@@ -8,10 +9,16 @@ import { ALL_KEYS, recordedAs } from "./keys.ts";
 import { refuse } from "./refused.ts";
 import { VISIT_FACTS } from "./visit-facts.ts";
 
-/** What is stored, by kind. Clicks and visits are only named by a key: "click:Pay now", "all:visits". */
-export type Recorded = BuiltIn | "clicks" | "visits";
+/** What is stored, by kind. Clicks, visits and queues are only named by a key: "click:Pay now", "all:visits". */
+export type Recorded = BuiltIn | "clicks" | "visits" | "queues";
 const ONLY_BY_KEY: Record<Exclude<Recorded, BuiltIn>, FieldsJson> = {
   clicks: { name: { kind: "text", attribute: "click.name" }, testId: { kind: "text", attribute: "click.testId" }, page: { kind: "text", attribute: "route.pattern" }, service: { kind: "text", attribute: "service.name" }, release: { kind: "text", attribute: "service.version" }, user: { kind: "id", attribute: "user.id", personal: true } },
+  // How each one stands, counted every minute. A level: the most of a period, never all of them together.
+  queues: {
+    job: { kind: "text", attribute: "task.kind" }, service: { kind: "text", attribute: "service.name" },
+    oldest: { kind: "duration", attribute: "vigie.queue.oldest" },
+    waiting: { kind: "reading", attribute: "vigie.queue.due" }, scheduled: { kind: "reading", attribute: "vigie.queue.scheduled" }, running: { kind: "reading", attribute: "vigie.queue.running" }, held: { kind: "reading", attribute: "vigie.queue.held" },
+  },
   visits: {
     ...VISIT_FACTS,
     pages: { kind: "number", attribute: "vigie.visit.pages" }, stayed: { kind: "duration", attribute: "vigie.visit.stayed" },
@@ -38,8 +45,10 @@ export type Events = {
 };
 export type Step = Omit<StepJson, "on"> & { on: Events; at: string };
 export type Flow = { is: "flow"; by: string; start: Events; steps: readonly Step[]; fields: FieldsJson; scopes: readonly Scope[] };
+/** One way to do a step, with what it is on. Several have the same `n` when any of them does it. */
+export type JourneyStep = { n: number; on: Events; /** What ends it is counted after the steps, under its word. */ json: AppStepJson & { ends?: true } };
 /** Steps that follow one another, each with what it is on. */
-export type Journey = { is: "journey"; journey: NonNullable<Bounds["vocabulary"]["journeys"]>[string]; steps: readonly { on: Events; json: AppStepJson }[]; fields: FieldsJson; scopes: readonly Scope[] };
+export type Journey = { is: "journey"; journey: NonNullable<Bounds["vocabulary"]["journeys"]>[string]; steps: readonly JourneyStep[]; fields: FieldsJson; scopes: readonly Scope[] };
 export type Source = Events | Flow | Journey;
 type Vocabulary = Bounds["vocabulary"];
 
@@ -120,22 +129,26 @@ function flowOf(vocabulary: Vocabulary, id: string, { by, start, steps }: FlowJs
 const CARRIED: FieldsJson = { service: { kind: "text", attribute: "service.name" }, release: { kind: "text", attribute: "service.version" } };
 function journeyOf(vocabulary: Vocabulary, key: string, journey: Journey["journey"]): Journey {
   const place = key.replace(/^flow:/, "flows/");
-  const steps = journey.steps.map((json, i) => {
+  const many = typeof journey.follow === "string";
+  if (journey.ends && many) return refuse(`${place}.ends`, "Visits are counted at each step they reach, and nothing ends them.", "Leave out `ends`, or follow an entity.");
+  const happening = (json: JourneyStep["json"], n: number, at: string): JourneyStep => {
     const { on: { key: from, only }, where } = json;
-    const at = `${place}.steps[${i}]`;
     if (from === "all:visits") return refuse(`${at}.on`, "A visit is what goes through the steps, and is none of them.", "Name a page, a click, an event or a route.");
     if (/^(?:flow|gauge|counter|histogram|address):/.test(from)) return refuse(`${at}.on`, `A ${from.slice(0, from.indexOf(":"))} is not something that happens to one of them.`, "Name an event, a job, a route, a page, a click or a call.");
     const narrowed = [only, where].filter((each) => each !== undefined);
-    return { on: eventsOnly(resolve(vocabulary, { from, ...(narrowed.length && { where: narrowed }) }, `${at}.on`), `${at}.on`), json };
-  });
-  const names = steps.map(({ json }) => json.name);
-  const many = typeof journey.follow === "string";
+    return { on: eventsOnly(resolve(vocabulary, { from, ...(narrowed.length && { where: narrowed }) }, `${at}.on`), `${at}.on`), json, n };
+  };
+  const steps = [
+    ...journey.steps.flatMap((step, i) => eachWay(step).map((way, w) => happening({ ...step, ...way }, i + 1, `${place}.steps[${i}]${w ? `.or[${w - 1}]` : ""}`))),
+    ...(journey.ends ?? []).map(({ as, ...end }, i) => happening({ ...end, name: as, ends: true }, journey.steps.length + i + 1, `${place}.ends[${i}]`)),
+  ];
+  const names = journey.steps.map(({ name }) => name);
   const came: FieldsJson = Object.fromEntries(names.map((name) => [`at.${name}`, { kind: "time" as const, attribute: `at.${name}` }]));
   return {
     is: "journey", journey, steps, scopes: [],
     fields: many
       ? { reached: { kind: "choice", attribute: "reached", values: names }, duration: { kind: "duration", attribute: "took" }, ...(journey.follow === "visit" && { next: { kind: "text" as const, attribute: "next" }, why: { kind: "text" as const, attribute: "why" }, ...VISIT_FACTS }), ...CARRIED, ...came }
-      : { id: { kind: "id", attribute: "flow.id", ...(journey.steps.some(({ id = [] }) => id.some((part) => typeof part !== "string" && kindOfField(part.ref))) && { personal: true }) }, step: { kind: "choice", attribute: "step", values: names }, state: { kind: "choice", attribute: "state", values: ["running", "stuck", "failed", "done"] }, waited: { kind: "duration", attribute: "waited" }, duration: { kind: "duration", attribute: "took" }, why: { kind: "text", attribute: "why" }, ...CARRIED, ...came },
+      : { id: { kind: "id", attribute: "flow.id", ...(steps.some(({ json: { id = [] } }) => id.some((part) => typeof part !== "string" && kindOfField(part.ref))) && { personal: true }) }, step: { kind: "choice", attribute: "step", values: names }, state: { kind: "choice", attribute: "state", values: ["running", "stuck", "failed", "done", ...(journey.ends ? ["ended"] : [])] }, transition: { kind: "choice", attribute: "transition", values: ["stuck"] }, waited: { kind: "duration", attribute: "waited" }, duration: { kind: "duration", attribute: "took" }, why: { kind: "text", attribute: "why" }, ...CARRIED, ...came, ...(journey.ends && { "began.again": { kind: "text" as const, attribute: "began.again" } }) },
   };
 }
 

@@ -1,56 +1,75 @@
-import { describe, expect, test } from "bun:test";
-import { maskingOf } from "../../server/lib/redact.ts";
-import { fillMessage, fillWhy, ownWhy } from "../../server/ingest/why.ts";
+/** Of an error that Vigie did not make, what is written is its kind, never its words: a driver puts the query and its values there. */
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { quietly } from "../../sdk/quietly.ts";
+import { whyOf, wordsOf } from "../../sdk/why.ts";
 
-const filled = (LogAttributes: Record<string, string>, SeverityText = "info") => {
-  const fields = { ...LogAttributes };
-  fillWhy({ SeverityText, LogAttributes: fields }, maskingOf());
-  return fields;
-};
-const why = (fields: Record<string, string>, level?: string) => filled(fields, level).why;
+class PostgresError extends Error {
+  override name = "PostgresError";
+  code = "57P01";
+  severity = "FATAL";
+}
+class DrizzleQueryError extends Error {
+  constructor(public query: string, public params: unknown[], cause: Error) {
+    super(`Failed query: ${query}\nparams: ${params}`, { cause });
+  }
+}
+const SQL = 'select "id" from "customers" where "email" = $1';
+const drizzle = () => new DrizzleQueryError(SQL, ["ada@shop.example"], new PostgresError("terminating connection"));
+/** As Knex and Lucid write it: the values are in the query. */
+const knex = () => Object.assign(new Error(`insert into "customers" ("email") values ('ada@shop.example') - relation "customers" does not exist`), { code: "42P01" });
+const mysql = () => Object.assign(new Error("Duplicate entry 'ada@shop.example' for key 'email'"), { code: "ER_DUP_ENTRY", errno: 1062, sql: "INSERT INTO customers …" });
+const clean = (text: string) => expect(text).not.toMatch(/ada@|customers|select|insert/i);
 
-describe("the cause of a line that failed", () => {
-  test("is the field that was refused, however the validator says it", () => {
-    const failed = { status: "422", "error.message": "Validation failure" };
-    expect(why({ ...failed, invalid: "email:required" })).toBe("Refused: email (required)");
-    expect(why({ ...failed, "error.messages": JSON.stringify([{ field: "lines.0.count", rule: "min", message: "The count must be 1" }]) })).toBe("Refused: lines.0.count (min)");
-    expect(why({ ...failed, "error.issues": JSON.stringify([{ path: ["customer", "email"], code: "invalid_string" }]) })).toBe("Refused: customer.email (invalid_string)");
-    expect(why({ ...failed, "error.messages": JSON.stringify(["email must be an email", "age must be a number, not a word"]) })).toBe("Refused: email must be an email, age must be a number, not a word");
-    expect(why({ ...failed, invalid: "a:required, b:required, c:required, d:min, e:max" })).toBe("Refused: a (required), b (required), c (required) and 2 more");
-    // Cut on the way, or not a list of fields at all.
-    for (const odd of ['[{"field":', "[1, null, {}]", "true", "3"]) expect(why({ ...failed, "error.messages": odd })).toBe("Validation failure");
-  });
-
-  test("is the error, then the reason, then how it ended", () => {
-    expect(why({ "error.why": "The key is old", "error.message": "401" }, "error")).toBe("The key is old");
-    expect(why({ "exception.message": "\n  boom \n at x" }, "error")).toBe("boom");
-    expect(why({ outcome: "skipped", "taskOutcome.type": "SKIP", "taskOutcome.reason": "Already sent" })).toBe("Already sent");
-    expect(why({ status: "403", outcome: "denied", reason: "E_FORBIDDEN" })).toBe("E_FORBIDDEN");
-    expect(why({ status: "500", reason: "HTTP_500" })).toBe("500 Internal Server Error");
-    expect(why({ status: "499", outcome: "aborted" })).toBe("499 The caller left before the answer");
-    expect(why({ "error.message": "x".repeat(900) })).toHaveLength(300);
-  });
-
-  test("is left out when all went well, and when the line itself says it", () => {
-    expect(filled({ status: "200", outcome: "succeeded", reason: "CACHED" })).toEqual({ status: "200", outcome: "succeeded", reason: "CACHED" });
-    expect(filled({}, "error")).toEqual({});
-  });
-
-  test("is told apart from the app's own words", () => {
-    expect(ownWhy(filled({ why: "The cart is empty", "error.message": "EMPTY" }))).toBe("The cart is empty");
-    expect(ownWhy(filled({ "error.message": "EMPTY" }))).toBe("");
-  });
+test("the class and the code, the one of its cause too, and never a query or a value", () => {
+  for (const [error, says] of [[drizzle(), "DrizzleQueryError, 57P01"], [knex(), "Error, 42P01"], [mysql(), "Error, ER_DUP_ENTRY"]] as const) {
+    expect(whyOf(error)).toBe(says);
+    expect(wordsOf(error)).toBe(says);
+    clean(whyOf(error));
+  }
+  expect(whyOf("ada@shop.example")).toBe("a string was thrown");
+  expect(whyOf(undefined)).toBe("undefined was thrown");
+  expect(whyOf({ message: "ada@shop.example" })).toStartWith("Error");
 });
 
-test("a step keeps its own message, and one that went well gets none", () => {
-  const step = (row: object) => {
-    const all = { StatusCode: "Error", StatusMessage: "", SpanAttributes: {}, EventsName: [], EventsAttributes: [], ...row };
-    fillMessage(all);
-    return all.StatusMessage;
-  };
-  expect(step({ EventsName: ["exception"], EventsAttributes: [{ "exception.type": "TypeError", "exception.message": "" }] })).toBe("TypeError");
-  expect(step({ StatusMessage: "Too slow", SpanAttributes: { "error.type": "TIMEOUT" } })).toBe("Too slow");
-  // Its status is a field of its own.
-  expect(step({ SpanAttributes: { "error.type": "503" } })).toBe("");
-  expect(step({ StatusCode: "Ok", SpanAttributes: { "error.type": "TIMEOUT" } })).toBe("");
+test("a mistake in code says where it is, and a value of several lines is no place", () => {
+  expect(whyOf(new TypeError("ada@shop.example"))).toMatch(/^TypeError at why\.test\.ts:\d+$/);
+  const lines = new TypeError("first\n    at secret (ada@shop.example:1:2)");
+  clean(whyOf(lines));
+  expect(whyOf(lines)).toMatch(/why\.test\.ts:\d+$/);
+});
+
+test("an import that finds nothing keeps its words, which are of the code alone", async () => {
+  const missing = await import("./no-such-file.ts" as string).catch((error: unknown) => error);
+  expect(whyOf(missing)).toContain("no-such-file");
+  expect(whyOf(Object.assign(new SyntaxError(`Unexpected token 'a', "ada@shop.example" is not valid JSON`)))).toStartWith("SyntaxError");
+});
+
+test("what the app wrote for a person to read stays, unless a query is behind it", () => {
+  expect(wordsOf(new Error("This order is paid already."))).toBe("Error: This order is paid already.");
+  clean(wordsOf(new Error("It did not work", { cause: drizzle() })));
+});
+
+test("the console has the operation, the class and the code", async () => {
+  const said: string[] = [];
+  const { warn } = console;
+  console.warn = (text: string) => void said.push(text);
+  try {
+    await quietly(async () => Promise.reject(drizzle()), "How the outbox stands could not be read");
+    quietly(() => { throw knex(); });
+  } finally {
+    console.warn = warn;
+  }
+  expect(said).toEqual(["[vigie] How the outbox stands could not be read, and the app goes on: DrizzleQueryError, 57P01", "[vigie] Something about this app could not be sent, and the app goes on: Error, 42P01"]);
+});
+
+test("no console of the SDK takes the words of an error", () => {
+  const folders = ["sdk", ...["adonis", "nestjs", "web"].map((name) => `packages/${name}/src`)];
+  const files = folders.flatMap((folder) => readdirSync(join(import.meta.dir, "../..", folder), { recursive: true, encoding: "utf8" }).filter((file) => /\.m?ts$/.test(file)).map((file) => join(folder, file)));
+  expect(files.length).toBeGreaterThan(100);
+  const bad = files.flatMap((file) => readFileSync(join(import.meta.dir, "../..", file), "utf8").split("\n").flatMap((line, at) => (/(?:console\.\w+|\bsay)\(`[^`]*\$\{[^}]*\.message/.test(line) ? [`${file}:${at + 1}`] : [])));
+  // The key of a Vigie that is none: the sentence is ours.
+  expect(bad).toHaveLength(1);
+  expect(bad[0]).toStartWith("sdk/answering.ts");
 });

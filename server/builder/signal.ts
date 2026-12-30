@@ -49,7 +49,7 @@ export const tasks = {
 };
 /** The route or the job that made it, by the name it has in `requests` and `tasks`. */
 const caller = { route: field.text("http.route"), kind: field.text("task.kind") };
-export const calls = builtIn("calls", { ...always, ...caller, host: field.text("server.address"), status: field.number("http.response.status_code"), duration, outcome: field.choice("vigie.call.outcome", ["succeeded", "failed"]) });
+export const calls = builtIn("calls", { ...always, ...caller, /** The name that the app gives it, or its address. */ provider: field.text("vigie.call.provider"), host: field.text("server.address"), /** What was asked of it: the name its client gives, or the path without its ids. */ operation: field.text("vigie.call.operation"), method: field.text("vigie.call.method"), status: field.number("http.response.status_code"), duration, outcome: field.choice("vigie.call.outcome", ["succeeded", "failed"]) });
 export const statements = builtIn("statements", { ...always, ...caller, text: field.text("db.query.text"), duration });
 /** Each command sent to a cache such as Redis. `key` has a star in place of ids: "session:*". */
 export const cacheCalls = builtIn("cacheCalls", {

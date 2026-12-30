@@ -45,6 +45,8 @@
 
 .thing:not([data-main]) > .end { --k-control: var(--k-control-in); }
 .end { display: flex; align-items: center; gap: var(--k-lane); font-size: var(--k-text-small); white-space: nowrap; }
+/* A row that opens nothing leaves the room of the chevron of the others, so that their lanes begin at one place. */
+.things:has(.on, .dots) .end { min-width: var(--k-lane); }
 .end > [data-phone] { display: grid; justify-items: end; gap: var(--k-in); }
 .on { display: flex; margin: 0 calc((var(--k-lane) - 16px) / 2); color: var(--k-muted); }
 .on > svg { rotate: -90deg; }
@@ -104,5 +106,6 @@
   .thing[data-main] { padding-block: 16px; }
   .thing[data-main] > .name > :first-child { white-space: normal; }
   .end:has(> [data-phone]) > :not([data-phone], .dots, .on) { display: none; }
+  .things:has(.on, .dots) .end:has(> [data-phone]):not(:has(.on, .dots)) { padding-right: calc(var(--k-lane) * 2); }
 }
 @media (forced-colors: active) { .mark, .who > i { border: 1px solid; } }

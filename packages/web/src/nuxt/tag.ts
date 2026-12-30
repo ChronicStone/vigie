@@ -27,10 +27,16 @@ function about(route?: Route) {
  */
 export default function vigie(nitro: Nitro) {
   if (isPublic) makePublic();
-  // Pages that are drawn in a build are for a place that is not known yet.
-  const now = (import.meta as { prerender?: boolean }).prerender ? {} : told(process);
-  const own: string = Object.keys(now).length ? changeTag(tag, (options) => ({ ...options, ...now })) : tag;
+  let own: string | undefined;
+  /** At the first page and not before: at the edge, what a server is told comes with its first request. */
+  const ours = () => {
+    // Pages that are drawn in a build are for a place that is not known yet.
+    if ((import.meta as { prerender?: boolean }).prerender) return tag as string;
+    const now = told(process);
+    // One that nobody gave a key has nothing to do in the page.
+    return changeTag(tag, (options) => { const next = { ...options, ...now }; return next.key === "later" ? undefined : next; });
+  };
   nitro.hooks.hook("render:html", (page, { event }) => {
-    page.head = [putIn(page.head.join(""), own.replace(' id="vigie"', (id) => `${id}${about(event.context.vigie?.())}`))];
+    page.head = [putIn(page.head.join(""), (own ??= ours()).replace(' id="vigie"', (id) => `${id}${about(event.context.vigie?.())}`))];
   });
 }

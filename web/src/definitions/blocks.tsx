@@ -186,7 +186,7 @@ function OwnBlock({ piece, block, subject, span }: { piece: Of<"panel">; block: 
   if (wrong) return <Block span={span} kind="class" title={title}><Empty>{wrong.state === "failed" ? wrong.problem.says : wrong.state === "no data" ? NOTHING[wrong.because] : ""}</Empty></Block>;
   const own = filled.data?.[at(piece.at)];
   const ready = own && "props" in own && asked.every(({ data }) => data);
-  return <Frame name={block.component} title={title} span={span} props={ready ? { ...own.props, ...Object.fromEntries(questions.map(({ name }, i) => [name, (asked[i]!.data as Extract<Told, { state: "measured" }>).data])) } : undefined} />;
+  return <Frame isPart={subject.screen === "log"} name={block.component} title={title} span={span} props={ready ? { ...own.props, ...Object.fromEntries(questions.map(({ name }, i) => [name, (asked[i]!.data as Extract<Told, { state: "measured" }>).data])) } : undefined} />;
 }
 
 type FlowStep = { name: string; reached: number; running: number; stuck: number; failed: number };

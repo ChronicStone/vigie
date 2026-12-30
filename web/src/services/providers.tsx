@@ -32,21 +32,23 @@ export function ProvidersConsole({ host, at, step, set }: { host?: string } & Li
   return isNone && !host ? <Nothing one="call to a provider" part="call" kind="provider" waiting={page} /> : page;
 }
 
+/** A client that nothing follows is known by its name alone. */
+const addressOf = (host: string, name: string) => (host === name ? "no address" : host);
 const row = columnsOf<ProviderRow>();
 const COLUMNS: Columns<ProviderRow> = [row.accessor("name", { header: "Provider", cell: ({ row: { original } }) => <Row provider={original} />, meta: { width: "minmax(0, 1fr)", waits: "drawn" } })];
 
 const known = columnsOf<ProviderRow>();
 /** Nobody called them in the period: when somebody last did. */
 const KNOWN: Columns<ProviderRow> = [
-  known.accessor("name", { header: "Provider", enableSorting: false, cell: ({ row: { original: { name, named } } }) => (named ? <Read>{name}</Read> : <Ident as="address">{name}</Ident>), meta: { width: "minmax(120px, 1fr)", waits: "name" } }),
+  known.accessor("name", { header: "Provider", enableSorting: false, cell: ({ row: { original: { name, named, shared, host } } }) => (named ? <Read>{shared ? `${name}, ${addressOf(host, name)}` : name}</Read> : <Ident as="address">{name}</Ident>), meta: { width: "minmax(120px, 1fr)", waits: "name" } }),
   known.accessor("last", { header: "Last", enableSorting: false, cell: (cell) => when(cell.getValue()), meta: { width: "96px", align: "end" } }),
 ];
 
 /** Its name, how many calls and how long one takes, over its calls and those that failed. */
-function Row({ provider: { name, named, p95, asked, refused, failed, calls, trouble } }: { provider: ProviderRow }) {
+function Row({ provider: { name, named, shared, host, p95, asked, refused, failed, calls, trouble } }: { provider: ProviderRow }) {
   // What failed is never cut: in a narrow list the bars say how many calls there were, and the page beside it the whole address.
   const isWide = useWide();
-  return <OneLine name={named ? <Read>{name}</Read> : <Ident as="address">{isWide ? name : name.replace(/^api\./, "")}</Ident>} note={failed >= 0.01 && `${share(failed)} failed`} bad={trouble !== null} count={isWide && count(calls)} figure={<Amount>{length(p95)}</Amount>}><Bars values={narrowed(asked, 28)} bad={failed > 0 ? narrowed(refused, 28) : undefined} /></OneLine>;
+  return <OneLine name={named ? <Read>{name}</Read> : <Ident as="address">{isWide ? name : name.replace(/^api\./, "")}</Ident>} note={[failed >= 0.01 && `${share(failed)} failed`, shared && addressOf(host, name)].filter(Boolean).join(", ")} bad={trouble !== null} count={isWide && count(calls)} figure={<Amount>{length(p95)}</Amount>}><Bars values={narrowed(asked, 28)} bad={failed > 0 ? narrowed(refused, 28) : undefined} /></OneLine>;
 }
 
 const MONTH = 30 * 86_400_000;

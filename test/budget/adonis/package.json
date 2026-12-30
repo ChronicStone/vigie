@@ -1,0 +1,10 @@
+{
+  "name": "budget-adonis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@adonisjs/core": "7.7.2",
+    "reflect-metadata": "0.2.2"
+  }
+}

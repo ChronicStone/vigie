@@ -158,6 +158,7 @@
   --k-lead: 20px;
   --k-text-title: 16px;
   --k-text-object: 18px;
+  --k-text-event: 20px; --k-lead-event: 26px;
   --k-text-name: 22px; --k-lead-name: 26px; --k-track-name: -0.01em;
   /* The one figure a page opens on, over its chart. */
   --k-text-main: 40px; --k-lead-main: 44px;

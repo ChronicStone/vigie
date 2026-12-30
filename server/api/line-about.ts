@@ -45,7 +45,7 @@ export async function lineAbout({ id }: { id: string }) {
   const [like, answers, time] = await Promise.all([
     likeIt(event),
     refused ? sameAnswers(event) : 0,
-    event.traceId ? traceBrief({ id: event.traceId }).catch((error: unknown) => { if (error instanceof HttpError) return null; throw error; }) : null,
+    event.traceId ? traceBrief({ id: event.traceId, span: event.spanId || undefined }).catch((error: unknown) => { if (error instanceof HttpError) return null; throw error; }) : null,
     loadPeople(),
   ]);
   const { account, user } = { account: event.attrs["workspace.accountId"], user: event.attrs["user.id"] };

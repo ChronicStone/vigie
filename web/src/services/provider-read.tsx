@@ -89,7 +89,7 @@ function Took({ of }: { of: ProviderPage | undefined }) {
 /** Each answer it gave, against the one it gives the most. */
 function Answers({ codes, waiting }: { codes: ProviderPage["codes"] | undefined; waiting: number }) {
   const most = Math.max(1, ...(codes ?? []).map(({ n }) => n));
-  return <Listed label="Answers by status" waiting={codes ? false : waiting}>{codes?.map(({ status, n, failed }) => <Line key={status} name={status ? String(status) : failed ? "None" : "Not said"} state={<Meter value={n} of={most} bad={failed > 0} label={`${count(n)} calls`} />} figure={<strong>{count(n)}</strong>} />)}</Listed>;
+  return <Listed label="Answers by status" waiting={codes ? false : waiting}>{codes?.map(({ status, n, failed }) => <Line key={status} name={status ? String(status) : failed ? "None" : "Not said"} state={<Meter value={n} of={most} bad={failed} label={[`${count(n)} calls`, failed > 0 && `${count(failed)} failed`].filter(Boolean).join(", ")} />} figure={<strong>{count(n)}</strong>} />)}</Listed>;
 }
 
 const CallName = ({ of: { method, call: name } }: { of: { method: string; call: string } }) => <Ident lead={name.startsWith("/") ? method : undefined}>{name || "Unnamed"}</Ident>;
@@ -134,7 +134,7 @@ const kind = columnsOf<Kind>();
 const KIND: Columns<Kind> = [
   kind.accessor("call", { header: "Call", cell: ({ row }) => <CallName of={row.original} />, meta: { width: "minmax(180px, 1fr)", waits: "call" } }),
   kind.accessor("calls", { header: "Calls", cell: (cell) => count(cell.getValue()), meta: { width: "104px", align: "end", phone: false } }),
-  kind.accessor("failed", { header: "Failed", cell: (cell) => (cell.getValue() ? share(cell.getValue()) : "0"), meta: { width: "92px", align: "end" } }),
+  kind.accessor("failed", { header: "Failed", cell: (cell) => { const failed = cell.getValue(); return failed === null ? "–" : failed ? share(failed) : "0"; }, meta: { width: "92px", align: "end" } }),
   kind.accessor("p95", { header: "p95", cell: (cell) => length(cell.getValue()), meta: { width: "92px", align: "end", phone: false } }),
 ];
 const Kinds = ({ one }: { one: ProviderPage | undefined }) => <Table label="Kinds of calls" fit columns={KIND} rows={one?.kinds} rowId={({ method, call: name }) => `${method} ${name}`} empty="" />;

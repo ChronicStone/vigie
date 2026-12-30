@@ -1,6 +1,7 @@
 import { type Early } from "./early.ts";
 import { HERE } from "./here.ts";
 import { type PageOptions } from "./options.ts";
+import { odd } from "./odd.ts";
 import { fitting, KEPT, listed } from "./parts.ts";
 
 export type Fields = Record<string, unknown>;
@@ -39,13 +40,17 @@ export function openSender({ url, key, service, release, environment }: PageOpti
       (answer) => {
         const { status, headers } = answer;
         // Until it is read, a browser counts what was sent among what it still keeps.
-        answer.text().catch(() => {});
+        answer.text().then(heard).catch(() => {});
         // Refused for what it is. To send it again would change nothing.
         if (status === 401 || status === 403) closed = true;
         else if (status === 404 || status === 429 || status > 499) again(those, Number(headers.get("retry-after")) * 1_000);
       },
       () => again(those),
     );
+  }
+  function heard(text: string) {
+    const { says } = JSON.parse(text) as { says?: string };
+    if (says) odd(says);
   }
   /** Later, and only if they are still here: a browser that leaves says that a call failed, and it may have arrived. */
   function again(those: Fields[], wait = 0) {

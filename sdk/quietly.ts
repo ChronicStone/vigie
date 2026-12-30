@@ -1,23 +1,24 @@
 /** What is sent about the work never changes how the work ends. What the adapters do inside your app goes through here. */
+import { whyOf } from "./why.ts";
 
 const MOST_TOLD = 20;
 const told = new Set<string>();
 /** Said once for each reason: an app that fails to send something usually fails at every request. */
-export function unsent(error: unknown): void {
-  const why = error instanceof Error ? error.message : String(error);
-  if (told.has(why) || told.size >= MOST_TOLD) return;
-  told.add(why);
-  console.warn(`[vigie] Something about this app could not be sent, and the app goes on: ${why}`);
+export function unsent(error: unknown, what = "Something about this app could not be sent"): void {
+  const said = `[vigie] ${what}, and the app goes on: ${whyOf(error)}`;
+  if (told.has(said) || told.size >= MOST_TOLD) return;
+  told.add(said);
+  console.warn(said);
 }
 
-/** Runs what only Vigie needs. An error in it is said and forgotten, also when it comes later. */
-export function quietly<T>(run: () => T): T | undefined {
+/** Runs what only Vigie needs. An error in it is said and forgotten, also when it comes later. `what` names what then did not happen. */
+export function quietly<T>(run: () => T, what?: string): T | undefined {
   try {
     const result = run();
-    if (result instanceof Promise) return result.catch(unsent) as T;
+    if (result instanceof Promise) return result.catch((error: unknown) => unsent(error, what)) as T;
     return result;
   } catch (error) {
-    unsent(error);
+    unsent(error, what);
     return undefined;
   }
 }

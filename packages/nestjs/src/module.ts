@@ -16,15 +16,13 @@ import {
 } from '@nestjs/common'
 import { APP_INTERCEPTOR, DiscoveryModule, DiscoveryService, HttpAdapterHost, ModulesContainer } from '@nestjs/core'
 import type { Span } from '@opentelemetry/api'
-import type { AuditableLogger } from 'evlog'
-import { defineFrameworkIntegration } from 'evlog/toolkit'
 import { catchError, Observable, throwError } from 'rxjs'
 import { resolveConfig, type VigieConfig, type VigieOptions } from './config.js'
-import { briefly, CALL_PATH, closed, isFollowed, isOurs, type NodeRequest, PRESS, quietly, refusedBy } from '@vigiejs/sdk/app'
-import { answersOf, bodyOf, errorOf, isKnown, paramsOf, readDefinitions } from './definitions.js'
-import { connectEvents, flushEvents } from './events.js'
+import { type Answer, askedBy, atLast, begin, bodyOf, CALL_PATH, closed, eventOf, hushed, isFollowed, isHeard, isKnown, isOurs, knownOf, type NodeRequest, noteRefusal, paramsOf, place, PRESS, quietly, refusedBy, requestLog, tellSeen, type AppLog, whenAnswered } from '@vigiejs/sdk/app'
+import { answersOf, readDefinitions } from './definitions.js'
 import { executionStorage, getActiveTraceContext, requestSpan } from './execution.js'
-import { flushVigie, initVigie } from './logger.js'
+import { followLines } from './lines.js'
+import { connectEvents, flushEvents, flushVigie, initVigie } from './logger.js'
 import { moduleOf, readModules } from './modules.js'
 import { received, watchOutbox } from './outbox.js'
 import { allowsPresses, pressing, sayPresses, stopSaying } from './press.js'
@@ -51,7 +49,7 @@ type RawRequest = {
   url?: string
   originalUrl?: string
   headers: Record<string, string | string[] | undefined>
-  [WIDE]?: AuditableLogger
+  [WIDE]?: AppLog
   [ROOT]?: Span
   route?: { path?: string }
   params?: unknown
@@ -60,21 +58,7 @@ type RawRequest = {
   user?: { id?: unknown; sub?: unknown }
   raw?: RawRequest
 }
-type RawResponse = { statusCode: number; writableFinished?: boolean; once: (event: 'finish' | 'close', listener: () => void) => unknown; setHeader: (name: string, value: string) => unknown; end: (body: string) => unknown }
-
-const integration = defineFrameworkIntegration<RawRequest>({
-  name: 'nestjs',
-  extractRequest: (req) => ({
-    method: req.method || 'GET',
-    path: pathOf(req.originalUrl || req.url || '/'),
-    headers: req.headers as Record<string, string>,
-    requestId: typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'] : undefined,
-  }),
-  attachLogger: (req, logger) => {
-    req[WIDE] = logger
-  },
-  storage: executionStorage,
-})
+type RawResponse = Answer & { statusCode: number; setHeader: (name: string, value: string) => unknown; end: (body: string) => unknown }
 
 const statusOf = (error: unknown) => {
   if (error && typeof error === 'object') {
@@ -114,33 +98,38 @@ function middleware(req: RawRequest, res: RawResponse, next: (error?: unknown) =
       res.end(JSON.stringify(body))
     }, next)
   }
-  if (config?.ignorePaths?.includes(path)) return next()
-  const { logger, finish, runWith, skipped } = integration.start(req)
-  if (skipped) return next()
+  if (config?.settled.ignore.paths.includes(path)) return hushed(() => next())
+  const { 'x-request-id': requestId } = req.headers
+  const { log: logger, finish } = requestLog({ method: req.method || 'GET', path, requestId: typeof requestId === 'string' ? requestId : undefined }, res)
+  req[WIDE] = logger
+  askedBy(logger, () => userIdOf(req) ?? (req.raw && userIdOf(req.raw)))
   const started = performance.now()
   req[ROOT] = isOurs() ? requestSpan() : undefined
   logger.set(getActiveTraceContext())
-  let done = false
-  const close = (aborted: boolean) => {
-    if (done) return
-    done = true
+  whenAnswered(res, (how) => {
     // The client went away before the response was sent: 499, as nginx records it.
+    const aborted = how === 'left'
     const status = aborted ? 499 : res.statusCode
-    const event = logger.getContext()
+    const durationMs = Math.round(performance.now() - started)
     const pattern = nameSpan(req)
+    return () => leave(aborted, status, durationMs, pattern)
+  })
+  const leave = (aborted: boolean, status: number, durationMs: number, pattern: string | undefined) => {
+    const event = logger.getContext()
     logger.set({
       status,
       ...(pattern && !event.route ? { route: { pattern } } : {}),
-      durationMs: Math.round(performance.now() - started),
+      durationMs,
       ...(typeof event.outcome === 'string' ? {} : { outcome: aborted ? 'aborted' : status === 401 || status === 403 ? 'denied' : status >= 400 ? 'failed' : 'succeeded' }),
       ...(status >= 400 && typeof event.reason !== 'string' ? { reason: aborted ? 'CLIENT_ABORTED' : `HTTP_${status}` } : {}),
     })
     closed(logger)
-    void quietly(() => finish({ status }))
+    quietly(() => {
+      const sent = finish({ status }, durationMs)
+      if (isHeard()) tellSeen({ request: { adapter: '@vigiejs/nestjs', method: req.method ?? 'GET', ...(pattern && { route: pattern }), status, event: eventOf(logger.getContext(), sent) } })
+    })
   }
-  res.once('finish', () => quietly(() => close(false)))
-  res.once('close', () => quietly(() => close(true)))
-  void runWith(() => next())
+  executionStorage.run(logger, next)
 }
 
 /** Inside the request: the route as written in the controller, the handler, the user, and any error. */
@@ -169,10 +158,11 @@ class VigieInterceptor implements NestInterceptor {
       catchError((error: unknown) => {
         quietly(() => {
           const status = statusOf(error)
+          noteRefusal(error, status)
           if (status >= 500) logger.error(error instanceof Error ? error : new Error(String(error)))
           const refused = refusedBy(error)
           // What a refusal says to its caller stays between them: it may name somebody else, or repeat a piece of what they sent.
-          const said = { ...(status < 500 && refused ? { messages: refused } : {}), ...(status < 500 && isKnown(error) ? { name: (error as Error).name } : {}), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) }
+          const said = { ...(status < 500 && refused ? { messages: refused } : {}), ...(status < 500 && isKnown(error) ? { name: (error as Error).name } : {}), ...(status >= 500 || isKnown(error) ? knownOf(error) : {}) }
           logger.set({ reason: reasonOf(error, status), ...(Object.keys(said).length ? { error: said } : {}) })
         })
         return throwError(() => error)
@@ -183,7 +173,7 @@ class VigieInterceptor implements NestInterceptor {
 
 /**
  * Sends every request, error and `@VigieJob` to Vigie. Every option defaults from the environment:
- * `VIGIE_URL`, `VIGIE_KEY`, `NODE_ENV`, and the name and version in package.json.
+ * the `VIGIE_*` variables, and the name and version in package.json.
  *
  * ```ts
  * @Module({ imports: [VigieModule.forRoot()] })
@@ -197,6 +187,8 @@ export class VigieModule implements NestModule, OnModuleInit, OnApplicationBoots
   /** Before BullMQ starts its workers and the schedules are read, which take the methods as they are then. */
   constructor(@Optional() @Inject(DiscoveryService) private readonly discovery?: DiscoveryService, @Optional() @Inject(ModulesContainer) container?: ModulesContainer, @Optional() @Inject(HttpAdapterHost) private readonly http?: HttpAdapterHost) {
     if (container) readModules(container.values() as never)
+    // nest-commander: a command prints its result, which is no line of the app.
+    if (container && !http?.httpAdapter) place().isCommand = [...container.values()].some(({ metatype }) => metatype?.name === 'CommandRunnerModule')
     for (const { metatype } of [...(discovery?.getProviders() ?? []), ...(discovery?.getControllers() ?? [])]) {
       if (typeof metatype !== 'function') continue
       if (isProcessor(metatype)) recordProcessor(metatype as never)
@@ -207,6 +199,8 @@ export class VigieModule implements NestModule, OnModuleInit, OnApplicationBoots
 
   static forRoot(options: VigieOptions = {}): DynamicModule {
     config = resolveConfig(options)
+    if (config.url) followLines()
+    begin(config.url ? options : { ...options, follow: {} })
     initVigie(config)
     connectEvents(config)
     answer = answersOf(config, allowsPresses(config) ? { [PRESS]: pressing } : {})
@@ -242,7 +236,7 @@ export class VigieModule implements NestModule, OnModuleInit, OnApplicationBoots
   async onApplicationShutdown() {
     forgetSchedules()
     stopSaying()
-    await briefly(flushEvents())
+    await atLast(flushEvents)
     await flushVigie()
   }
 }

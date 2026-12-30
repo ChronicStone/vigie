@@ -6,6 +6,7 @@ import { filterOf, type MeasureOf, measuresOf, narrowedBy, one, partsOf, RECORDE
 import { overOf, type Shape, shapeOf } from "../answers/shape.ts";
 import { meaningIn } from "../answers/meaning.ts";
 import { boundsOf } from "../definitions/show.ts";
+import { isAccount, isPerson, loadNames, toldApart, whoIs } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { answer, type Bounds } from "../query/index.ts";
 import { isKnown } from "../query/vocabulary.ts";
@@ -103,6 +104,10 @@ export async function exploreValues(input: ScopeInput & { show: string; /** Part
 export type ExploreValues = Awaited<ReturnType<typeof exploreValues>>;
 
 export const nameOf = (labels: readonly (string | null)[]) => labels.filter(Boolean).join(" ");
+/** What an app calls `workspace.accountId` is an account to whoever reads. */
+export const fieldSaid = (name: string) => (isAccount(name) ? "Account" : isPerson(name) ? "User" : spoken(name));
+/** The same for who reads it: a customer or a person goes by a name. */
+export const saidOf = (by: Readonly<Record<string, string | null>>) => nameOf(Object.entries(by).map(([field, label]) => label && whoIs(field, label)));
 function measureNamed(here: Awaited<ReturnType<typeof looking>>, id: string): MeasureOf {
   const found = everything(here).find((each) => each.id === id);
   // Anything else of the catalog, by its key: one route, one job. How many there were is what can be said of all of them.
@@ -170,7 +175,7 @@ function asking(here: Here, given: AskJson, { services }: Pick<ScopeInput, "serv
   const { kind, watches } = aboutAsked(whole);
   return {
     asked, ask, whole, title: madeMetric(ask.from)?.label ?? (whole.from.startsWith("metric:") ? wordsOf(here, whole.from.slice(7)) : watches), about: kind, means: meaningIn(here.bounds.vocabulary, whole),
-    split: fields ? { id: part ? part.id : fields, label: part ? part.label : whole.by!.map(spoken).join(", ") } : null,
+    split: fields ? { id: part ? part.id : fields, label: part ? part.label : whole.by!.map(fieldSaid).join(", ") } : null,
     isTrouble: aboutFailures(whole), isNarrowed: (ask.where ?? []).length > 0,
   };
 }
@@ -201,6 +206,7 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
     earlier && split && !adds ? answer({ ...ask, by: undefined, over }, earlier) : undefined,
     // How many there were is the sum of the line. A percentile, a share or an average of moments is not the one of the whole.
     adds ? undefined : answer({ ...ask, ...(split && { top: MOST }) }, here.bounds),
+    loadNames(ask.by),
   ]);
 
   const metric = here.metrics.find(({ name }) => ask.from === `metric:${name}`);
@@ -222,14 +228,14 @@ export async function explore(input: Asked, by: Actor): Promise<Explored> {
   const read = (points: Series["series"][number]["points"]) => overOf(points).map((value) => (value === null || !per ? value : (value / step) * PER[per]));
   const before = past?.state === "measured" && past.data.shape === "time" ? new Map(past.data.series.map(({ by: labels, points }) => [nameOf(Object.values(labels)), read(points)])) : undefined;
   const all = new Map(sums?.state !== "measured" ? [] : sums.data.shape === "one" ? [["", sums.data.value]] : sums.data.shape === "groups" ? sums.data.groups.map((group) => [nameOf(Object.values(group.by)), group.value]) : []);
-  const found = series.map(({ by: labels, points }): Line => {
+  const found = toldApart(series.map(({ by: labels, points }): Line => {
     const name = nameOf(Object.values(labels));
     const values = read(points);
     const open = points.findIndex((point) => point.open);
     const was = before?.get(name) ?? (earlier && adds && before ? values.map(() => 0) : undefined);
     const shape = shapeOf(values, { start, step, closed: open < 0 ? values.length : open, before: earlier ? (was ?? values.map(() => null)) : undefined, ...(ask.measure === "count" && !otherOf(ask) && per && { enough: (average, ms) => (average / PER[per]) * ms >= FEW }) });
-    return { id: name || "all", label: split ? name || without(split.label) : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
-  });
+    return { id: name || "all", label: split ? saidOf(labels) || without(split.label) : about.title, values, ...shape, whole: adds ? points.reduce((sum, { value }) => sum + (value ?? 0), 0) : (all.get(name) ?? null), trouble: inTrouble(isTrouble, split && ask.by!, Object.values(labels), shape) };
+  }));
   const lines = split?.id === "release" ? newestFirst(input.env, found, { start, step }) : found;
   const reference = split ? (whole?.state === "measured" && whole.data.shape === "time" ? read(whole.data.series[0]?.points ?? []) : null) : (before?.get("") ?? null);
   return { ...about, step, start, per, lines, more, past: reference, nothing: null, problem: null, sql: written(per ?? undefined), cost };

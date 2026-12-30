@@ -6,7 +6,7 @@ import { Hole, useArrival } from "./arrive.tsx";
 import { useOneStop } from "./stop.ts";
 import { Amount } from "./unit.tsx";
 
-export interface Attempt { id: string; /** "Try 4" */ name: string; at: number; took: number; /** What it was answered: "429", "failed". */ note?: string; /** It did not go through. */ bad?: boolean; /** It has not ended. */ open?: boolean }
+export interface Attempt { id: string; /** "Try 4" */ name: string; at: number; /** null: nobody said how long. */ took: number | null; /** What it was answered: "429", "failed". */ note?: string; /** It did not go through. */ bad?: boolean; /** It has not ended. */ open?: boolean }
 type Known = { label: string };
 type Props = Known & ({ waiting: true } | { waiting?: false; tries: readonly Attempt[]; /** When it is tried again. */ next?: { name: string; at: number }; now: number; format: (took: number) => string; picked?: string; onPick?: (id: string) => void });
 
@@ -17,11 +17,12 @@ export function Attempts(props: Props) {
   const keys = useOneStop(place);
   if (props.waiting) return <div ref={place} data-piece="attempts" className={css.few} aria-busy="true">{Array.from({ length: 5 }, (_, i) => <div key={i} className={css.try}><span data-wait=""><Hole w={36} /></span><span className={css.room} /><span data-wait=""><Hole w={36} /></span></div>)}</div>;
   const { label, tries, next, now, format, picked, onPick } = props;
-  const most = Math.max(1, ...tries.map(({ took }) => took));
+  const most = Math.max(1, ...tries.map(({ took }) => took ?? 0));
   const last = tries.at(-1);
   const toneOf = (one: Attempt) => (one.open || (one.bad && one === last) ? "bad" : one.bad ? "past" : undefined);
-  const barOf = (one: Attempt) => ({ "--tall": one.open ? 1 : Math.max(0.04, one.took / most) }) as CSSProperties;
-  const said = (one: Attempt) => [one.name, moment(one.at, "full"), one.note, format(one.took)].filter(Boolean).join(", ");
+  const barOf = (one: Attempt) => ({ "--tall": one.open ? 1 : one.took === null ? 0 : Math.max(0.04, one.took / most) }) as CSSProperties;
+  const long = ({ took }: Attempt) => (took === null ? "\u2013" : format(took));
+  const said = (one: Attempt) => [one.name, moment(one.at, "full"), one.note, long(one)].filter(Boolean).join(", ");
   const press = (one: Attempt) => (onPick ? { onClick: () => onPick(one.id), "aria-pressed": one.id === picked } : { disabled: true });
   if (tries.length <= FEW) return (
     <div ref={place} data-piece="attempts" className={css.few} role="group" aria-label={label} {...keys}>
@@ -29,7 +30,7 @@ export function Attempts(props: Props) {
         <button key={one.id} type="button" className={css.try} data-press="" data-comes="" data-tone={toneOf(one)} title={said(one)} aria-label={said(one)} {...press(one)}>
           <span><b>{one.name}</b>{one.note && <small>{one.note}</small>}</span>
           <span className={css.room}><i style={barOf(one)} /></span>
-          <span><time>{moment(one.at)}</time><b><Amount>{format(one.took)}</Amount></b></span>
+          <span><time>{moment(one.at)}</time><b><Amount>{long(one)}</Amount></b></span>
         </button>
       ))}
       {next && <div className={css.try} data-tone="next"><span><b>{next.name}</b></span><span className={css.room}><i /></span><span><time>{moment(next.at)}</time><b><Amount>{ahead(next.at, now)}</Amount></b></span></div>}

@@ -7,10 +7,7 @@ import { toOf } from "@web/lib/subject.ts";
 import { Block, Button, ButtonLink, Code, Hole, Ident, Line, Lines, Measure, Stack, StepArea, Tag } from "../kit/index.ts";
 import { useCanAct } from "../shell/act.tsx";
 import { ManyButtons } from "./many.tsx";
-import { endedAt } from "./words.ts";
-
-/** "receipts.email MAILBOX_FULL" is MAILBOX_FULL. */
-export const codeOf = (cause: string) => cause.slice(cause.indexOf(" ") + 1);
+import { codeOf, endedAt } from "./words.ts";
 
 const FEW = 8;
 /** One thing that went wrong: how often, whether it would work now, and the runs it stopped. Without it, the same blocks wait. */

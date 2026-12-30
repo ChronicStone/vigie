@@ -57,6 +57,16 @@ describe("a key for a page", () => {
     expect(senderOf(rotateToken({ id: made.id }, owner).secret)?.browser).toEqual(browser);
   });
 
+  test("may name the services that share it, which a new secret keeps", () => {
+    const sites = ["https://*.shop.example"];
+    expect(() => createToken({ kind: "browser", name: "Web", sites, services: ["shop web"] }, owner)).toThrow("not the name of a service");
+    // It would be given the errors of the others.
+    expect(() => createToken({ kind: "browser", name: "shop", sites, services: ["shop", "help"] }, owner)).toThrow('"shop" is one of the services of this key');
+    expect(createToken({ kind: "browser", name: "shop", sites, services: ["shop"] }, owner).secret).toStartWith("vb_");
+    const made = createToken({ kind: "browser", name: "Pages", sites, services: ["shop", "help", "shop"] }, owner);
+    for (const secret of [made.secret, rotateToken({ id: made.id }, owner).secret]) expect(senderOf(secret)?.browser).toMatchObject({ service: "Pages", services: ["shop", "help"] });
+  });
+
   test("lets a burst through and stops a flood, and one visitor never uses up what all share", () => {
     const at = 1_000_000;
     const waits = (key: string, address: string | null, times: number, now = at) => Array.from({ length: times }, () => waitBefore(key, { perMinute: 300 }, address, now)).filter(Boolean).length;
@@ -70,7 +80,12 @@ describe("a key for a page", () => {
   test("whatever a page says, its telemetry is its own service's", () => {
     const named = (value: string) => ({ key: "service.name", value: { stringValue: value } });
     const sent = { resourceLogs: [{ resource: { attributes: [named("api"), named("till"), { key: "a", value: {} }] }, scopeLogs: [] }, {}] };
-    expect(asService(sent, "web")).toEqual({ resourceLogs: [{ resource: { attributes: [{ key: "a", value: {} }, named("web")] }, scopeLogs: [] }, { resource: { attributes: [named("web")] } }] } as never);
+    const web = asService(structuredClone(sent), { service: "web", services: ["till", "desk"] });
+    expect(web.resourceLogs.map(({ resource }) => resource?.attributes.at(-1))).toEqual([named("till"), named("web")]);
+    const others: string[] = [];
+    expect(asService(structuredClone(sent), { service: "web", services: ["till"], other: (said, given) => others.push(`${said} as ${given}`) }).resourceLogs.map(({ resource }) => resource?.attributes.at(-1))).toEqual([named("till"), named("till")]);
+    expect(others).toEqual([]);
+    expect(asService(sent, { service: "web" })).toEqual({ resourceLogs: [{ resource: { attributes: [{ key: "a", value: {} }, named("web")] }, scopeLogs: [] }, { resource: { attributes: [named("web")] } }] } as never);
   });
 });
 

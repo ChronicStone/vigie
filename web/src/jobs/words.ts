@@ -9,10 +9,12 @@ export function runOf(key: string): { is: "run"; id: string; trace?: string } {
   return id ? { is: "run", id, trace } : { is: "run", id: key };
 }
 
-const OVER = new Set(["FAILED", "DONE", "SKIPPED", "CANCELLED"]);
+const OVER = new Set(["FAILED", "REFUSED", "DONE", "SKIPPED", "CANCELLED"]);
 /** It will not be tried again by itself. */
 export const isOver = ({ state }: Pick<RunFile, "state">) => OVER.has(state);
 
+/** What went wrong, without its job: "MAILBOX_FULL". */
+export const codeOf = (cause: string) => cause.slice(cause.indexOf(" ") + 1);
 /** Nothing in it moves, whoever is in the way. */
 export const isStuck = ({ blocker, stopped }: Queue) => blocker !== null || stopped !== null;
 /** What is wrong with a queue, in two or three words: "Blocked 41 min", "No worker 41 min", "Stopped 41 min", "Refused 28 min", "Late 12 min". Its switch is off: "Off 3 h", and nothing is wrong. */

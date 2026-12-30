@@ -1,6 +1,5 @@
-import type { AuditableLogger } from 'evlog'
-import { executionStorage, runWithEvent } from './execution.js'
-import { automatic, begins } from './runs.js'
+import { type Log, openOwn, run as runOf } from '@vigiejs/sdk/app'
+import { type AppLog, getActiveLogger } from './execution.js'
 
 export type RunInfo = {
   /** What the job is called, dotted: `emails.send`, `invoices.sync`. One row per name in Jobs. */
@@ -20,10 +19,11 @@ export type RunInfo = {
 }
 
 export type RunOutcome = 'succeeded' | 'failed' | 'skipped' | 'retry'
-
-const errorCode = (error: unknown) => {
-  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') return error.code
-  return error instanceof Error ? error.name : 'Error'
+export type JobTools = {
+  /** @deprecated Until 3.0. Write with the logger of your app, or say it with `set` of a `vigie.context`. */
+  log: AppLog
+  skip: (code: string, why?: string) => void
+  retry: (code: string, why?: string) => void
 }
 
 /**
@@ -31,44 +31,25 @@ const errorCode = (error: unknown) => {
  * Throwing marks it failed. Call `skip(reason)` or `retry(reason)` to say so instead.
  *
  * ```ts
- * await runJob({ kind: 'emails.send', id: job.id, attempt: job.attempts }, async ({ log, skip }) => {
+ * await runJob({ kind: 'emails.send', id: job.id, attempt: job.attempts }, async ({ skip }) => {
  *   if (user.unsubscribed) return skip('UNSUBSCRIBED')
- *   log.set({ email: { template: 'welcome' } })
  *   await mailer.send(...)
  * })
  * ```
  */
-export function runJob<Result>(
+export async function runJob<Result>(
   info: RunInfo,
-  run: (tools: { log: AuditableLogger; skip: (code: string, why?: string) => void; retry: (code: string, why?: string) => void }) => Result | Promise<Result>,
+  run: (tools: JobTools) => Result | Promise<Result>,
 ) {
-  const event: Record<string, unknown> = {
-    operation: info.kind,
-    task: { kind: info.kind, id: info.id, key: info.key, attempt: info.attempt, queue: info.queue, waitMs: info.waitMs, integration: info.integration },
-  }
-  const current = executionStorage.getStore()
-  const execute = async (log: AuditableLogger) => {
-    let outcome: RunOutcome = 'succeeded'
-    const mark = (next: RunOutcome) => (code: string, why?: string) => {
-      outcome = next
-      log.set({ taskOutcome: { type: next.toUpperCase(), code, ...(why ? { reason: why } : {}) } })
+  const { kind, id, key, attempt, queue, waitMs, integration } = info
+  return runOf(kind, { id, queue, attempt, about: key }, async (said) => {
+    const log = (getActiveLogger() as Log | undefined) ?? openOwn({})
+    const more = { ...(waitMs === undefined ? {} : { waitMs }), ...(integration ? { integration } : {}) }
+    if (Object.keys(more).length) log.set({ task: more })
+    const mark = (say: (code: string) => void) => (code: string, why?: string) => {
+      say(code)
+      if (why) log.set({ taskOutcome: { reason: why } })
     }
-    try {
-      const result = await run({ log, skip: mark('skipped'), retry: mark('retry') })
-      log.set({ outcome })
-      return result
-    } catch (error) {
-      log.set({ outcome: 'failed', reason: errorCode(error), taskOutcome: { type: 'FAILED', code: errorCode(error) } })
-      throw error
-    }
-  }
-  // A job of @adonisjs/queue and a task of adonis-outbox already have their event: this says more about the same run.
-  if (!current || !automatic.has(current)) {
-    begins(info)
-    return runWithEvent(event, execute)
-  }
-  automatic.delete(current)
-  const { kind, key, integration } = info
-  current.set({ operation: kind, task: { kind, ...(key ? { key } : {}), ...(integration ? { integration } : {}) } })
-  return execute(current)
+    return run({ log: log as unknown as AppLog, skip: mark(said.skip), retry: mark(said.retry) })
+  })
 }

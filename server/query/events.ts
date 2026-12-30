@@ -1,4 +1,5 @@
 import { type SelectionJson } from "../../sdk/json/index.ts";
+import { IS_LINE } from "../lib/counted.ts";
 import { type Bounds } from "./bounds.ts";
 import { type Column } from "./column.ts";
 import { condition, isSqlJson } from "./match.ts";
@@ -81,9 +82,12 @@ export class EventRows implements Rows {
   }
 
   from(more: readonly Sql[] = [], cell?: number) {
-    const conditions = [...this.source.scopes.flatMap((scope) => this.#conditions(scope)), ...more];
+    const conditions = [...(this.#isLines ? [raw(IS_LINE)] : []), ...this.source.scopes.flatMap((scope) => this.#conditions(scope)), ...more];
     return readFrom(this.#store, this.bounds, this.during, conditions, { asksCaller: this.#asksCaller, weighs: this.#weighs, cell, reads: [...this.#reads].sort() });
   }
+
+  /** Lines, whatever they say. Those of one name are events, and one that is counted without its line did happen. */
+  get #isLines() { return this.source.store === "logs" && !this.source.scopes.some(({ where }) => where.some((item) => !isSqlJson(item) && "event" in item)); }
 
   // ── As one step of a flow, read with the others of its table ─────────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/web",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "What people see of a web app, in Vigie, with one line in vite.config: page views and vitals, errors in your own files, calls joined to the trace of the server, and the steps of a server render.",
   "license": "MIT",
   "type": "module",
@@ -17,7 +17,7 @@
   },
   "scripts": {
     "typecheck": "tsrs --noEmit -p tsconfig.json",
-    "build": "rm -rf build && tsrs -p tsconfig.json && for file in page first late; do rolldown src/page/files/$file.ts --format iife --minify -o build/$file.js || exit 1; done",
+    "build": "rm -rf build && tsrs -p tsconfig.json && for file in page first late; do rolldown src/page/files/$file.ts --format iife --minify -o build/$file.js || exit 1; done && rolldown ../../sdk/nitro.ts --format esm --platform node --minify --no-codeSplitting -o build/nitro.js",
     "test": "bun test test",
     "prepack": "bun run build"
   },

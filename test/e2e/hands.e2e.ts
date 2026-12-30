@@ -169,6 +169,10 @@ test("any value of a line is pressed: only the lines that have it stay, the line
   const asked = () => new URL(page.url()).searchParams.get("q") ?? "";
   const chips = () => page.getByRole("region", { name: "Lines" }).getByRole("button", { name: /^Stop showing only/ }).count();
   await lines.filter({ hasText: "user=" }).first().click();
+  // Who it was for is on one line until somebody opens it.
+  const who = line.getByRole("group", { name: "Fields" }).getByRole("button", { name: /^Customer/ });
+  await who.waitFor();
+  if ((await who.getAttribute("aria-expanded")) === "false") await who.click();
   const [user, account, when] = [await valueOf("user.id"), await valueOf("workspace.accountId"), await line.locator("time").innerText()];
   const before = await chips();
 
@@ -260,6 +264,16 @@ test("the steps of one order leave no empty cell, on one line or on two", async 
     expect(room).toBeLessThan(2);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("the menu of a figure on a dashboard opens under the mouse: how it moved gives it its place", async () => {
+  await visit(board);
+  const tile = page.locator('[data-piece="ticker"]').filter({ has: page.getByRole("button", { name: /^More/ }) }).first();
+  await tile.hover({ position: { x: 24, y: 24 } });
+  // A press goes to what is on top: Playwright refuses one that something else would take.
+  await tile.getByRole("button", { name: /^More/ }).click({ timeout: 4_000 });
+  await menu().waitFor();
+  await type("Escape");
 });
 
 test("Enter that is held, or pressed again before the answer, asks once", async () => {

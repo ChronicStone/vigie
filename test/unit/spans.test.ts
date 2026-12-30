@@ -1,5 +1,5 @@
 /** The same spans to Vigie, from an OpenTelemetry of any age, and nothing else changes for whoever has them already. */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace";
 import { alsoToVigie, vigieSpans } from "../../sdk/spans.ts";
@@ -68,6 +68,34 @@ test("a Vigie that is away gets it later, and one that refuses the key is not as
   tracer.startSpan("third").end();
   await vigie.forceFlush();
   expect(names()).toEqual(["first"]);
+});
+
+test("while Vigie is away what waits has a weight it cannot pass, and one long span takes no other along when it is there", async () => {
+  const vigie = vigieSpans(to());
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.query.text": query } }).end());
+  say(1, "x".repeat(1_000_000));
+  await vigie.forceFlush();
+  say(400, "select 1");
+  await vigie.forceFlush();
+  expect(names()).toHaveLength(401);
+  got = [];
+  answers = Array.from({ length: 20 }, () => 503);
+  using told = spyOn(console, "warn").mockImplementation(() => {});
+  say(500, "x".repeat(20_000));
+  await vigie.forceFlush();
+  say(500, "x".repeat(20_000));
+  answers = [];
+  await vigie.forceFlush();
+  expect(names().length).toBeGreaterThan(150);
+  expect(names().length).toBeLessThan(260);
+  expect(told.mock.calls.flat().join()).toContain(`${1_000 - names().length} steps of requests were lost`);
+  // The first that waited, and once Vigie is back there is room for all.
+  expect(names()[0]).toBe("0");
+  got = [];
+  say(500, "select 1");
+  await vigie.forceFlush();
+  expect(names()).toHaveLength(500);
 });
 
 test("without an address nothing is sent, as in tests", async () => {

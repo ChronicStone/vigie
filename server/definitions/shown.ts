@@ -32,10 +32,10 @@ export function sentence(text: TextJson, known: Known): string | null {
 }
 
 /** Which entity an attribute holds the id of, if any. */
-export function thingIn(entities: ManifestJson["entities"], attribute: string, value: string): Shown["thing"] {
+export function thingIn(entities: ManifestJson["entities"], attribute: string, value: string, known?: Known): Shown["thing"] {
   for (const [entity, one] of Object.entries(entities)) {
     for (const held of placesOf(one)) {
-      const id = held.attribute === attribute ? idIn(held, value) : undefined;
+      const id = held.attribute === attribute ? idIn(held, value, known) : undefined;
       if (id) return { entity, id };
     }
   }
@@ -48,7 +48,7 @@ function shown(fact: FactJson, known: Known, entities: ManifestJson["entities"])
   const found = known(attribute);
   if (found === HIDDEN) return { value: null, hidden: true };
   const value = single(found);
-  const thing = value === null ? undefined : thingIn(entities, attribute, String(value));
+  const thing = value === null ? undefined : thingIn(entities, attribute, String(value), known);
   return { value, ...meaning, ...(thing && { thing }) };
 }
 type Meant = Exclude<FieldJson, { kind: "secret" }>;

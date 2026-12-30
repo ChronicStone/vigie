@@ -69,8 +69,8 @@ const blockedIn = ({ noun, steps }: Board) =>
 async function openFlow(id: string, call: Call): Promise<Opened> {
   const flow = await boardOf(id, call);
   if (!flow) return refuse(`Vigie saw nothing in "${id}" in the last hour.`);
-  const { underWay, stuck, late, finished, usual } = flow;
-  const said = `In the last hour: ${underWay} under way, ${finished} finished.`;
+  const { underWay, stuck, late, finished, ended = [], usual } = flow;
+  const said = `In the last hour: ${underWay} under way, ${[`${finished} finished`, ...ended.map(({ as, count }) => `${count} ended as "${as}"`)].join(", ")}.${flow.tooMany ? " Those that began again after that are not counted: too many steps in this period." : ""}`;
   return {
     title: flow.title,
     state: stuck ? "stuck" : late ? "late" : "healthy",
@@ -113,6 +113,7 @@ async function openInstance(process: string, key: string, call: Call): Promise<O
   const step = file?.road && !file.road.ended ? file.road.steps[file.road.at] : undefined;
   // A run that has not ended a try says nothing in the log yet. The page knows it from the queue.
   if (step && step.state !== "ahead" && !instance?.destinations.some(({ kind, taskId }) => kind === step.kind && taskId)) return openWaiting(file!.road!, process, call, instance?.accountId, file!.thing?.events.find(({ task }) => task && task === step.run)?.why);
+  if (!instance && file?.road?.ended) return openOver(file.road, process, call);
   if (!instance) return refuse(`${process} follows no "${key}" here.`, "Vigie looked at the last 30 days. find flows lists what is late.");
   const who = await people(call);
   const { process: whole, destinations, events, state, at, waited } = instance;
@@ -142,6 +143,26 @@ async function openInstance(process: string, key: string, call: Call): Promise<O
   };
 }
 
+const stepsOf = (road: RoadFile) => road.steps.map((each) => filled({ says: each.label, state: each.state === "ahead" ? "pending" : toldAs(each.state), at: each.from ? iso(each.from) : undefined, run: each.run && `run:${each.run}` }));
+/** Something ended it before, and it began again: its steps are those of the last time. */
+const begunAgain = ({ again }: RoadFile) => (!again ? { beganAgain: "not known: too many steps in this period" } : again.length ? { beganAgain: again.map((at) => iso(at)).join(", ") } : {});
+
+/** One that is through its flow, or that something ended before. */
+async function openOver(road: RoadFile, process: string, call: Call): Promise<Opened> {
+  const last = road.steps[road.at]!;
+  const isEnded = last.state === "ended";
+  const took = lasting(road.ended - road.began);
+  return {
+    title: `${nameOf(road.process.noun, road.name)} in ${road.process.title}`,
+    state: isEnded ? "ended" : "done",
+    answers: [certain(isEnded ? `Ended as "${last.label}" after ${took}` : `Done in ${took}`)],
+    when: { started: iso(road.began), ...begunAgain(road), last: iso(road.ended) },
+    who: filled({ account: (await people(call)).account(road.account) }),
+    facts: { steps: stepsOf(road) },
+    connected: [link("whole flow", "flow", process, road.process.title)],
+  };
+}
+
 /** One whose step has not ended a try: held by a worker, or waiting for its turn. */
 async function openWaiting(road: RoadFile, process: string, call: Call, account = "", failure = ""): Promise<Opened> {
   const step = road.steps[road.at]!;
@@ -154,9 +175,9 @@ async function openWaiting(road: RoadFile, process: string, call: Call, account 
     title: `${nameOf(road.process.noun, road.name)} in ${road.process.title}`,
     state: failed ? "failed" : step.state === "held" ? "blocked" : step.late ? "late" : "waiting",
     answers: [certain(`${failed ? "Failed, and stopped" : step.state === "held" ? "Blocked" : "Waiting"} at "${step.label}" for ${lasting(call.now - step.from)}${why}`, ...proof)],
-    when: { started: iso(road.began) },
+    when: { started: iso(road.began), ...begunAgain(road) },
     who: filled({ account: who.account(account) }),
-    facts: { steps: road.steps.map((each) => filled({ says: each.label, state: each.state === "ahead" ? "pending" : toldAs(each.state), at: each.from ? iso(each.from) : undefined, run: each.run && `run:${each.run}` })) },
+    facts: { steps: stepsOf(road) },
     connected: [link(failed ? "run that failed" : "job it waits for", "run", step.run, step.label), link("has the slot", "run", blocker?.run === step.run ? undefined : blocker?.run), link("whole flow", "flow", process, road.process.title)],
   };
 }

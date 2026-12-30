@@ -1,14 +1,14 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, expect, test } from 'bun:test'
 import { tracingChannel } from 'node:diagnostics_channel'
 import { context, trace } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace'
 import { weFollow } from '@vigiejs/sdk/app'
-import { choice, event, text, vigie } from '@vigiejs/sdk'
-import { initLogger, type WideEvent } from 'evlog'
+import { choice, event, text, defineEntity, vigie } from '@vigiejs/sdk'
+import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
 import { readDefinitions } from '../src/definitions.ts'
-import { connectEvents } from '../src/events.ts'
-import { runWithEvent } from '../src/execution.ts'
+import { connectEvents } from '../src/logger.js'
+import { runWithEvent, useLogger } from '../src/execution.ts'
 import { recordQueue } from '../src/queue.ts'
 
 const sent = new InMemorySpanExporter()
@@ -20,6 +20,9 @@ trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [spans] }))
 weFollow(true)
 afterEach(() => sent.reset())
 recordQueue()
+/** Without a Vigie, nothing of ours is written with a job. */
+const there = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => Response.json({}) })
+afterAll(() => void there.stop(true))
 
 /** As @boringnode/queue does it. */
 const dispatch = (message: object, work = async () => {}) => tracingChannel('boringqueue.job.dispatch').tracePromise(work, message)
@@ -48,7 +51,7 @@ test('one that waited already, or that the queue refused, is not a new one', asy
 test('a job says which order it is for, once the definitions say what an order is', async () => {
   const payload = { orderId: 'o_1', amount: 12 }
   await dispatch({ jobs: [{ ...jobs[0], payload }], queue: 'mail' })
-  await readDefinitions({ definitions: () => vigie.entity('order', {}) } as never)
+  await readDefinitions({ definitions: () => defineEntity('order', {}) } as never)
   await dispatch({ jobs: [{ ...jobs[0], payload }], queue: 'mail' })
   expect((await said()).map((one) => (one as Record<string, unknown>)['task.key'])).toEqual([undefined, 'order:o_1'])
 })
@@ -68,9 +71,9 @@ const execute = (job: object, work: () => Promise<unknown>) => {
 }
 
 test('a job and what is said in it know who asked, and for which customer, at each try', async () => {
-  const events: WideEvent[] = []
-  initLogger({ env: { service: 'shop' }, silent: true, drain: ({ event }) => void events.push(event) })
-  connectEvents({ service: 'shop', environment: 'test' })
+  const events: Heard[] = []
+  listenTo((event) => void events.push(event))
+  connectEvents({ url: there.url.href, service: 'shop', environment: 'test' })
   const customer = vigie.context({ customerId: text(), plan: choice(['free', 'team']) })
   const { bank } = { bank: vigie.events('bank', { answered: event({ result: text() }) }) }
   const job = { id: 'b7', name: 'TakePayment', payload: {}, attempts: 0, createdAt: Date.now() }
@@ -84,7 +87,7 @@ test('a job and what is said in it know who asked, and for which customer, at ea
     span.end()
   })
   await execute(kept(job), async () => {
-    throw new Error('Bank gone')
+    throw Object.assign(new RangeError('Bank gone'), { code: 'E_BANK' })
   })
   await execute({ ...kept(job), attempts: 1 }, async () => {
     await Bun.sleep(1)
@@ -96,7 +99,7 @@ test('a job and what is said in it know who asked, and for which customer, at ea
   const runs = events.filter(({ task, action }) => task && !action)
   const cause = { trace_id: request, root_id: request }
   expect(runs).toMatchObject([
-    { outcome: 'failed', cause, customerId: 'c1', plan: 'team', user: { id: 'u1' }, task: { attempt: 1 } },
+    { outcome: 'failed', cause, customerId: 'c1', plan: 'team', user: { id: 'u1' }, task: { attempt: 1 }, error: { name: 'RangeError', message: 'Bank gone', code: 'E_BANK', stack: expect.stringContaining('queue.test.ts') } },
     { outcome: 'succeeded', cause, customerId: 'c1', plan: 'team', task: { attempt: 2 } },
   ])
   const said = events.find(({ operation }) => operation === 'bank.answered')!
@@ -106,4 +109,17 @@ test('a job and what is said in it know who asked, and for which customer, at ea
   expect((await spans.forceFlush(), sent.getFinishedSpans()).filter(({ name }) => name === 'task TakePayment').map(({ status, attributes }) => [attributes['task.attempt'], status.message])).toEqual([[1, 'Bank gone'], [2, undefined]])
   // One that carried `task` would be one more run of that job.
   expect(said).not.toHaveProperty('task')
+})
+
+test('a job that says it was refused stays refused, and fails as the queue says', async () => {
+  const events: Heard[] = []
+  listenTo((event) => void events.push(event))
+  await execute({ id: 'c1', name: 'StoreResult', payload: {}, attempts: 0 }, async () => {
+    useLogger()!.set({ outcome: 'denied', reason: 'ACCOUNT_MISMATCH' })
+    throw new Error('Another account')
+  })
+  const ended = () => events.find(({ action }) => !action)
+  for (let i = 0; i < 50 && !ended(); i++) await Bun.sleep(5)
+  expect(ended()).toMatchObject({ level: 'warn', outcome: 'denied', reason: 'ACCOUNT_MISMATCH', taskOutcome: { type: 'RETRY', code: 'ACCOUNT_MISMATCH' } })
+  expect(ended()!.error).toBeUndefined()
 })

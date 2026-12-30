@@ -1,7 +1,7 @@
-import { vigie, click, field, job, money, page, text } from "@vigiejs/sdk";
+import { defineAction, defineEntity, defineError, defineFlow, defineJob, defineProject, defineRoute, defineScreen, link, click, field, job, money, page, text } from "@vigiejs/sdk";
 import { findOrder, type Order } from "./orders.ts";
 
-vigie.project("comptoir-lune", {
+defineProject("comptoir-lune", {
   app: { development: "http://127.0.0.1:5399" },
   names: {
     "api.parcelo.example": "Parcelo",
@@ -20,7 +20,7 @@ vigie.project("comptoir-lune", {
 // ── Entities ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Everything that carries its id is on its page: `order.id` in a job, "order:o_1" as its key. */
-export const order = vigie.entity("order", {
+export const order = defineEntity("order", {
   label: "Orders",
   of: {} as Order,
   title: ({ number }) => `Order ${number}`,
@@ -29,12 +29,12 @@ export const order = vigie.entity("order", {
   link: ({ id }) => `https://admin.comptoir-lune.example/orders/${id}`,
   load: findOrder,
 });
-export const parcel = vigie.entity("parcel", { label: "Parcels" });
-export const invoice = vigie.entity("invoice", { label: "Invoices" });
+export const parcel = defineEntity("parcel", { label: "Parcels" });
+export const invoice = defineEntity("invoice", { label: "Invoices" });
 
 // ── What people do ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-export const sendAgain = vigie.action("send-receipt-again", {
+export const sendAgain = defineAction("send-receipt-again", {
   label: "Send the receipt again",
   input: { order: text() },
   permission: "tasks:act",
@@ -45,7 +45,7 @@ export const sendAgain = vigie.action("send-receipt-again", {
 // ── Names: what Vigie sees, in our words ────────────────────────────────────────────────────────────────────────────────────
 
 /** Each time an order was paid. */
-export const payments = vigie.job("paynest.payment.ingest", {
+export const payments = defineJob("paynest.payment.ingest", {
   label: "Orders paid", owner: "Checkout", good: "up", within: "1800ms",
   fields: { "order.id": text(), "order.total": money("EUR"), "paymentIngest.result": text() },
   title: (run) => `Payment of ${run["order.id"]}`,
@@ -53,23 +53,23 @@ export const payments = vigie.job("paynest.payment.ingest", {
   show: (page, run) => [order.card(run["order.id"]), sendAgain.button({ order: run["order.id"] }), ...page],
 });
 /** Each time an e-mail to a customer was tried. */
-export const receipts = vigie.job("receipts.email", { label: "Receipts sent", owner: "Shop", issue: { after: 3 }, fields: { "workspace.accountId": text() } });
-export const parcels = vigie.job("parcelo.ship", { label: "Parcels shipped", owner: "Logistics", within: "20s" });
-export const checkout = vigie.route("POST /v1/orders/:id/checkout", { owner: "Checkout", within: "400ms" });
-vigie.error("CardDeclined", {
+export const receipts = defineJob("receipts.email", { label: "Receipts sent", owner: "Shop", issue: { after: 3 }, fields: { "workspace.accountId": text() } });
+export const parcels = defineJob("parcelo.ship", { label: "Parcels shipped", owner: "Logistics", within: "20s" });
+export const checkout = defineRoute("POST /v1/orders/:id/checkout", { owner: "Checkout", within: "400ms" });
+defineError("CardDeclined", {
   why: "The bank refused the card.",
   fix: "The checkout should ask for another card.",
-  show: (page) => [vigie.link("Card codes at Paynest", "https://docs.paynest.example/declines"), ...page],
+  show: (page) => [link("Card codes at Paynest", "https://docs.paynest.example/declines"), ...page],
 });
 
 // ── What should happen ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export const receipting = vigie.flow("receipting", {
+export const receipting = defineFlow("receipting", {
   label: "From payment to receipt", follow: order,
   steps: { paid: payments, receipt: { on: job("receipts.render"), within: "10m" } },
 });
 /** From a payment to a parcel on its way. */
-export const fulfilment = vigie.flow("order-fulfilment", {
+export const fulfilment = defineFlow("order-fulfilment", {
   label: "Order", follow: order, within: "4h",
   steps: {
     paid: { on: payments, within: "30m" },
@@ -79,7 +79,7 @@ export const fulfilment = vigie.flow("order-fulfilment", {
     tax: { on: job("tax.declare"), within: "24h", optional: true, beside: true },
   },
 });
-export const accounting = vigie.flow("billing-sync", {
+export const accounting = defineFlow("billing-sync", {
   label: "Invoice", follow: invoice,
   steps: {
     client: { on: job("tallio.customer.sync"), label: "Client in Tallio", within: "1h" },
@@ -87,7 +87,7 @@ export const accounting = vigie.flow("billing-sync", {
   },
 });
 /** Where a visit of the shop stops before it pays. */
-export const buying = vigie.flow("buying", {
+export const buying = defineFlow("buying", {
   label: "Buying", follow: "visit", within: "1h",
   steps: {
     product: page("/products/:slug"),
@@ -98,4 +98,4 @@ export const buying = vigie.flow("buying", {
   },
 });
 
-vigie.screen("sidebar", (menu) => [menu.home, { Shop: [order, parcel] }, ...menu]);
+defineScreen("sidebar", (menu) => [menu.home, { Shop: [order, parcel] }, ...menu]);

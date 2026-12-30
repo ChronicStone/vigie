@@ -40,11 +40,11 @@ Use Node.js 22 with npm or [Bun](https://bun.sh) 1.5. Open the local address the
 When the next job never starts, no error says so. Tell Vigie the steps, and it shows which orders wait, where, and since when.
 
 ```ts
-import { job, route, vigie } from "@vigiejs/sdk";
+import { job, route, defineEntity, defineFlow } from "@vigiejs/sdk";
 
-export const order = vigie.entity("order", { label: "Orders" });
+export const order = defineEntity("order", { label: "Orders" });
 
-export const shipping = vigie.flow("shipping", {
+export const shipping = defineFlow("shipping", {
   follow: order,
   steps: {
     paid: { on: route("orders.pay"), id: ({ params }) => params.id },
@@ -97,7 +97,7 @@ git clone https://github.com/ChronicStone/vigie.git && cd vigie
 deploy/install.sh --domain vigie.example.com
 ```
 
-Linux and Docker. The smallest machine, 1 GB of memory and one processor, [holds 10 million events a month](https://vigie.chronicstone.dev/docs/self-host/storage#small-servers). [Backups, updates, limits](https://vigie.chronicstone.dev/docs/self-host/deploy).
+Linux and Docker. The smallest machine, 1 GB of memory and one processor, [holds 10 million events a month](https://vigie.chronicstone.dev/docs/self-host/storage#small-servers). `deploy/update.sh` [updates it](https://vigie.chronicstone.dev/docs/self-host/update), and goes back by itself if the new version does not answer. [Backups, limits](https://vigie.chronicstone.dev/docs/self-host/deploy).
 
 ## Not for you if
 

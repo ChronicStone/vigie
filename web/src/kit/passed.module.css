@@ -1,0 +1,20 @@
+/* The times end where the squares begin, and one line goes through all of them. */
+.passed { display: grid; grid-template-columns: max-content 8px minmax(0, 1fr); gap: 0 20px; margin: 0; padding: 0; color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); font-variant-numeric: tabular-nums; list-style: none; }
+.passed[data-dated] { grid-template-columns: max-content max-content 8px minmax(0, 1fr); }
+.passed > li { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 4px 0 2px; }
+.passed > li > :first-child:not(time) { margin-right: -8px; }
+.passed i { position: relative; width: 8px; height: 8px; margin-top: calc((var(--k-lead) - 8px) / 2); background: var(--k-faint); forced-color-adjust: none; }
+.passed i[data-none] { background: none; }
+.passed > li:not(:last-child) > i::before { content: ""; position: absolute; top: 0; left: 3px; z-index: -1; width: 1px; height: calc(100% + var(--k-lead)); background: var(--k-line); }
+.passed { isolation: isolate; }
+.passed [data-is="good"] > i { background: var(--k-ok); }
+.passed [data-is="warn"] > i { background: var(--k-warn); }
+.passed [data-is="bad"] > i { background: var(--k-bad); }
+.passed [data-is="bad"] > b { color: var(--k-bad-ink); }
+.passed b { color: var(--k-lit); font-family: var(--k-sans); font-weight: var(--k-weight-strong); letter-spacing: 0; overflow-wrap: anywhere; }
+.passed small { color: var(--k-text-2); font: inherit; font-family: var(--k-sans); font-weight: var(--k-weight-plain); letter-spacing: 0; }
+.passed b small { margin-left: 12px; }
+.passed button { justify-self: start; margin: 0; padding: 0; border: 0; background: none; color: var(--k-blue-ink); font: var(--k-weight-strong) var(--k-text-small) / var(--k-lead) var(--k-sans); letter-spacing: 0; cursor: pointer; }
+.passed button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
+@media (hover: hover) { .passed button:hover { text-decoration: underline; text-underline-offset: 3px; } }
+@media (pointer: coarse) { .passed button { padding: 8px 0; } }

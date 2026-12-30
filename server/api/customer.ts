@@ -1,3 +1,4 @@
+import { TOOK } from "../lib/took.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { type Visit, visitsOf, worstFirst } from "../answers/visits.ts";
 import { accountFacts, accountName, personFacts, personName } from "../lib/appdb.ts";
@@ -149,9 +150,9 @@ export async function customerStory({ of, id, only, most = 200, ...input }: Aske
   const mine = `${where(clock.scope)} AND ${mineOf(of)}`;
   const isBad = `if(Kind = 'task', ${GAVE_UP}, Status >= 500 OR SeverityText IN ('error', 'fatal'))`;
   const [events, slots, { found }] = await Promise.all([
-    query<{ id: string; kind: string; at: number; method: string; route: string; status: number; took: number; trace: string; task: string; job: string; key: string; outcome: string; worker: string; code: string; body: string; bad: number }>(
+    query<{ id: string; kind: string; at: number; method: string; route: string; status: number; took: number | null; trace: string; task: string; job: string; key: string; outcome: string; worker: string; code: string; body: string; bad: number }>(
       // A job that worked in the end is no trouble, so what is bad is asked of its last run.
-      `SELECT * FROM (SELECT EventId AS id, toString(Kind) AS kind, ${MS("Timestamp")} AS at, Method AS method, Route AS route, Status AS status, DurationMs AS took, TraceId AS trace, TaskId AS task, TaskKind AS job, LogAttributes['task.key'] AS key, Outcome AS outcome, Field_workerId AS worker,
+      `SELECT * FROM (SELECT EventId AS id, toString(Kind) AS kind, ${MS("Timestamp")} AS at, Method AS method, Route AS route, Status AS status, ${TOOK} AS took, TraceId AS trace, TaskId AS task, TaskKind AS job, LogAttributes['task.key'] AS key, Outcome AS outcome, Field_workerId AS worker,
         if(Field_taskOutcome_code != '', toString(Field_taskOutcome_code), Field_taskOutcome_reason) AS code, substring(if(LogAttributes['error.message'] != '', LogAttributes['error.message'], Body), 1, 200) AS body, ${isBad} AS bad
        FROM logs WHERE ${mine} AND (Kind IN ('request', 'task') OR bad) ORDER BY Timestamp DESC LIMIT 1 BY if(TaskId != '', TaskId, EventId))${only ? " WHERE bad" : ""} ORDER BY at DESC LIMIT {most:UInt32}`,
       { params },
@@ -164,8 +165,8 @@ export async function customerStory({ of, id, only, most = 200, ...input }: Aske
   const words = new Map((await inWords(shown.filter(({ task }) => task).map(({ task, job }) => ({ id: task, kind: job, about: "" })), input)).map((run) => [run.id, run.said && !isThem(id, run.about) ? run.about : ""]));
   const rows = shown.map((one): Did =>
     one.kind === "task"
-      ? { id: one.id, at: one.at, kind: MAIL.test(one.job) ? "mail" : "queue", says: words.get(one.task) || one.job, isRoute: false, note: one.bad ? one.code : isThem(id, one.key) ? "" : about(one.key, words.get(one.task)), took: one.took || null, end: one.bad ? "Failed" : ENDED[one.outcome] ?? "", bad: Boolean(one.bad), to: `/jobs/runs/${one.task}` }
-      : { id: one.id, at: one.at, kind: "service", says: one.route ? `${one.method} ${one.route}`.trim() : one.body, isRoute: Boolean(one.route), note: one.status >= 400 ? String(one.status) : "", took: one.took || null, end: one.bad ? "Failed" : one.status >= 400 ? "Refused" : "Worked", bad: Boolean(one.bad), to: one.trace ? `/traces/${one.trace}` : `/logs?event=${one.id}` });
+      ? { id: one.id, at: one.at, kind: MAIL.test(one.job) ? "mail" : "queue", says: words.get(one.task) || one.job, isRoute: false, note: one.bad ? one.code : isThem(id, one.key) ? "" : about(one.key, words.get(one.task)), took: one.took, end: one.bad ? "Failed" : ENDED[one.outcome] ?? "", bad: Boolean(one.bad), to: `/jobs/runs/${one.task}` }
+      : { id: one.id, at: one.at, kind: "service", says: one.route ? `${one.method} ${one.route}`.trim() : one.body, isRoute: Boolean(one.route), note: one.status >= 400 ? String(one.status) : "", took: one.took, end: one.bad ? "Failed" : one.status >= 400 ? "Refused" : "Worked", bad: Boolean(one.bad), to: one.trace ? `/traces/${one.trace}` : `/logs?event=${one.id}` });
   // The list stops somewhere: a visit older than its last line would stand alone there.
   const since = more ? shown.at(-1)!.at : clock.start;
   if (!only) {

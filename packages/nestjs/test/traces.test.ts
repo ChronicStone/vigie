@@ -31,7 +31,7 @@ const failed = () => vigie.spans.filter(({ errors, status }) => errors.length ||
 const all = () => JSON.stringify(vigie.spans)
 
 test('a job answers nobody: its error is said in full, and masked', async () => {
-  const [job] = await vigie.until(({ name }) => name === 'invoices.send')
+  const [job] = await vigie.until(({ name }) => name === 'task invoices.send')
   const [send] = await vigie.until(({ name }) => name === 'send')
   const [upload] = await vigie.until(({ name }) => name === 'upload')
   expect(send!.errors[0]!['exception.message']).toStartWith('The provider refused ')

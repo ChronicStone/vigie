@@ -1,0 +1,16 @@
+{
+  "name": "shop-adonis",
+  "version": "4.2.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@adonisjs/core": "7.7.2",
+    "@opentelemetry/api": "1.10.0",
+    "@vigiejs/adonis": "2.3.0",
+    "@vigiejs/sdk": "2.3.0",
+    "ioredis": "6.2.0",
+    "knex": "3.1.0",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2"
+  }
+}

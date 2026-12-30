@@ -101,7 +101,7 @@ function bun() {
 if (import.meta.main) {
   const now = readFileSync(FILE, "utf8");
   const [byHand] = now.split(LINE);
-  const next = `${byHand!.trimEnd()}\n\n${LINE}\n\n${bun()}\n\n## Libraries\n\nThe web app and the executable hold these. From npm, \`@vigiejs/cli\` holds those of the web app, and npm installs the others with a licence of their own. The other packages hold none.\n\n${written(await bundled())}\n`;
+  const next = `${byHand!.trimEnd()}\n\n${LINE}\n\n${bun()}\n\n## Libraries\n\nThe web app and the executable hold these. From npm, \`@vigiejs/cli\` holds them too, without Bun. \`@vigiejs/sdk\` holds OpenTelemetry, with its licences beside it in \`build/opentelemetry/LICENSES.md\`. The other packages hold none.\n\n${written(await bundled())}\n`;
   if (!process.argv.includes("--check")) await Bun.write(FILE, next);
   else if (next !== now) {
     console.error("THIRD_PARTY_NOTICES.md is old: the builds hold other libraries, or other versions. Run: bun run build && bun run notices");

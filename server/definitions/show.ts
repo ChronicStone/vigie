@@ -1,17 +1,21 @@
-import { type Answer, type AskJson, type BlockJson, type FieldsJson, type GivenJson, type ManifestJson, type PanelJson, type QueryJson, type ScreenName } from "../../sdk/json/index.ts";
+import { type Answer, type AskJson, type BlockJson, type FactJson, type FieldsJson, type GivenJson, type ManifestJson, type PanelJson, type QueryJson, type ScreenName } from "../../sdk/json/index.ts";
 import { can } from "../access/can.ts";
 import { type AboutSomeone, identity, peopleNow } from "../access/personal.ts";
 import { nowReading } from "../access/reading.ts";
 import { type Actor, HttpError } from "../api/http.ts";
+import { readEvent } from "../api/logs.ts";
 import { answer } from "../query/index.ts";
 import { fill } from "../query/fill.ts";
+import { saysOf } from "../lib/line-says.ts";
 import { otherOf } from "../lib/two.ts";
 import { resolve } from "../query/vocabulary.ts";
 import { vocabularyOf } from "./flow-lines.ts";
+import { blocksAt, Reader, wayOf } from "./looks.ts";
 import { type Moment, valuesOn } from "./one.ts";
 import { withShipped } from "./shipped.ts";
 import { among, factsOf, type Known, HIDDEN, meaningOf, sentence, type Shown, type ShownFact } from "./shown.ts";
 import { definitionsOf } from "./store.ts";
+import { type Understood } from "./understood.ts";
 import { isAsked, thing } from "./things.ts";
 
 /** The thing a screen is about: a run and its job, a request and its route, an issue and its error, an entity by its name. */
@@ -21,13 +25,15 @@ export type At = readonly (string | number)[];
 
 const NAMED: Partial<Record<Subject["screen"], "jobs" | "routes" | "errors" | "entities" | "dashboards">> = { dashboard: "dashboards", run: "jobs", request: "routes", issue: "errors", entity: "entities" };
 
-/** The blocks of a screen, and where they are written. Undefined: nobody changed it. */
-export function layoutOf(manifest: ManifestJson, { screen, name }: Subject): { at: At; blocks: readonly BlockJson[] } | undefined {
+type Placed = { at: At; blocks: readonly BlockJson[] };
+/** The blocks of a screen, and where they are written. None: nobody changed it. Several definitions may draw one log, and the `rest` of each starts from the next, as on every screen it ends on what was decided for all of them. */
+export function layoutsOf(manifest: Understood, { screen, name }: Subject): Placed[] {
   const kind = NAMED[screen];
   const own = kind && name !== undefined && Object.hasOwn(manifest[kind], name) ? manifest[kind][name]!.show : undefined;
-  if (own) return { at: [kind!, name!, "show"], blocks: own };
-  const all = Object.hasOwn(manifest.screens, screen) ? manifest.screens[screen] : undefined;
-  return all && { at: ["screens", screen], blocks: all };
+  return [
+    ...(screen === "log" ? (name?.split("\n") ?? []).flatMap((place) => blocksAt(manifest, place) ?? []) : own ? [{ at: [kind!, name!, "show"], blocks: own }] : []),
+    ...(screen !== "dashboard" && Object.hasOwn(manifest.screens, screen) ? [{ at: ["screens", screen], blocks: manifest.screens[screen]! }] : []),
+  ];
 }
 
 /** What a block shows once it is known what the screen is about. By where the block is, as JSON. */
@@ -49,9 +55,10 @@ export async function filled(project: string, subject: Subject, { env, from, to 
   // Only these three: what is asked for may come with the id of the screen, and the block has its own.
   const moment = { env, from, to };
   const { manifest } = definitionsOf(project);
-  const layout = layoutOf(manifest, subject);
-  if (!layout) return {};
-  const known = await knownOn(project, subject, moment, by);
+  const layouts = layoutsOf(manifest, subject);
+  if (!layouts.length) return {};
+  const log = subject.screen === "log" && subject.id ? await logOn(manifest, subject.id) : undefined;
+  const known = log?.known ?? (await knownOn(project, subject, moment, by));
   const { entities } = manifest;
   const found: Record<string, Filled> = {};
   const asking = only && at(only);
@@ -59,7 +66,7 @@ export async function filled(project: string, subject: Subject, { env, from, to 
     if ("row" in block) return each(block.row, [...place, "row"]);
     if ("group" in block) return each(block.items, [...place, "items"]);
     if (asking && at(place) !== asking) return;
-    if ("facts" in block) return void (found[at(place)] = { facts: factsOf(block.facts, known, entities) });
+    if ("facts" in block) return void (found[at(place)] = { facts: log ? Object.entries(block.facts).map(([label, fact]) => ({ label, value: log.said(fact) })) : factsOf(block.facts, known, entities) });
     if ("link" in block) {
       const to = sentence(block.to, known);
       return void (found[at(place)] = { link: block.link, to: to && isAddress(to) ? to : null });
@@ -78,7 +85,7 @@ export async function filled(project: string, subject: Subject, { env, from, to 
     if ("component" in block) return void (found[at(place)] = { props: Object.fromEntries(Object.entries(block.props).flatMap(([name, value]) => ("ask" in value ? [] : [[name, valueOf(value, known)]]))) });
   };
   const each = async (blocks: readonly BlockJson[], place: At) => void (await Promise.all(blocks.map((block, i) => visit(block, [...place, i]))));
-  await each(layout.blocks, layout.at);
+  await Promise.all(layouts.map((layout) => each(layout.blocks, layout.at)));
   return found;
 }
 
@@ -90,8 +97,15 @@ const valueOf = (given: GivenJson, known: Known): unknown => {
   return value === HIDDEN ? undefined : value;
 };
 
+/** A log says its values by what its definitions say of them, and gives them to a component as they are. */
+async function logOn(manifest: Understood, id: string): Promise<{ known: Known; said: (fact: FactJson) => string | null }> {
+  const event = await readEvent(id);
+  const read = new Reader(manifest, event.environment).of(event.attrs, { ...event, message: saysOf(event), host: event.instance });
+  return { known: (name) => read.real(name, event.kinds), said: (fact) => read.sentence(wayOf(fact))?.says ?? null };
+}
 async function knownOn(project: string, { screen, id, name }: Subject, moment: Moment, by: Actor): Promise<Known> {
   if (!id || screen === "dashboard") return () => undefined;
+  if (screen === "log") return (await logOn(definitionsOf(project).manifest, id)).known;
   if (screen === "entity") return (await thing({ project, entity: name!, id, by, ...moment })).known;
   return among(await valuesOn(screen, id, moment));
 }

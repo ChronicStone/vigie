@@ -13,6 +13,8 @@
  *
  * It needs no package of OpenTelemetry, so it fits the version that is there.
  */
+import { sentAlready } from "./lines.ts";
+import { place } from "./options.ts";
 import { hideValues } from "./queries.ts";
 import { quietly } from "./quietly.ts";
 import { followLines, sendLines } from "./refused-lines.ts";
@@ -42,6 +44,9 @@ export type FollowErrors = { /** The status that this framework answers with, wh
 
 /** A processor of spans, to be put before the one that sends them. A step without an error costs a look at its kind and its status. */
 export function followErrors({ statusOf, mask = (text) => text, logs = false }: FollowErrors) {
+  const hearOwn = () => followLines(statusOf, undefined, sentAlready);
+  place().statusOf = statusOf;
+  if (logs) place().hearOwn = hearOwn;
   const patched = new WeakSet<object>();
   let last: unknown;
 
@@ -111,7 +116,7 @@ export function followErrors({ statusOf, mask = (text) => text, logs = false }: 
         const told = span as Recorded;
         patch(told);
         if (told.kind === SERVER) {
-          if (logs) followLines(statusOf);
+          if (logs) hearOwn();
           return void within.set(span, newRequest());
         }
         if (told.kind === CONSUMER) return void within.set(span, JOB);

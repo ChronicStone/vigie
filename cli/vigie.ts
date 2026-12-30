@@ -1,31 +1,22 @@
 #!/usr/bin/env bun
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homepage, version } from "../package.json";
 import { platform, arch, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { localDataFolder } from "../server/data-folder.ts";
 import { type TokenScope } from "../server/state/tokens.ts";
-import { type Command, explain, given, isCommand, overview, unheard } from "./help.ts";
+import { marksOf } from "../server/definitions/files.ts";
+import { client, deploying } from "./client.ts";
+import { Misused } from "./ending.ts";
+import { type Command, type Given, given } from "./help.ts";
+import { main, type Run } from "./main.ts";
 import { bad, bold, dim, ok, VIGIE } from "./say.ts";
 
 const root = resolve(import.meta.dir, "..");
 /** One file with everything in it, made by scripts/build-binary.ts. There is no checkout around it, and no Bun. */
 const compiled = Bun.isStandaloneExecutable;
-const args = process.argv.slice(2);
-// `vigie --seed` means `vigie up --seed`.
-const [command = "up", ...rest] = args[0]?.startsWith("-") ? ["up", ...args] : args;
-
-const typed = <C extends Command>(command: C) => given(command, rest);
-
-const loginsFile = () => join(dataDir(), "logins.json");
-const addressOf = (url = process.env.VIGIE_URL) => (url && URL.canParse(url) ? new URL(url).origin : undefined);
-/** A token given by hand wins. Without one, the sign-in that `vigie login` made for this address. */
-async function signedIn<T extends { url?: string; token?: string }>(given: T, variable: "VIGIE_TOKEN" | "VIGIE_DEPLOY_TOKEN" = "VIGIE_TOKEN"): Promise<T> {
-  const vigie = addressOf(given.url);
-  if (given.token || process.env[variable] || !vigie) return given;
-  return { ...given, token: await (await import("./commands/login.ts")).tokenFor(loginsFile(), vigie) };
-}
+/** Reads what was typed, then runs. */
+const typed = <C extends Command>(command: C, run: (typed: { values: Given<C>; positionals: string[] }) => ReturnType<Run>): Run => (rest) => run(given(command, rest));
 
 const has = (bin: string) => spawnSync("sh", ["-c", `command -v ${bin}`], { stdio: "ignore" }).status === 0;
 const dataDir = localDataFolder;
@@ -132,7 +123,7 @@ function ensureBuilt() {
  * the demo ones with the demo data, else an empty folder. And those of the app, which are applied, again at each save.
  */
 async function findDefinitions(given?: string, demo = false): Promise<{ folder: string; applies?: string; says: string }> {
-  const [{ filesAt, USUAL }, { usesFirstVersion }] = await Promise.all([import("./commands/definitions.ts"), import("./commands/upgrade.ts")]);
+  const [{ filesAt, USUAL }, { usesFirstVersion }] = await Promise.all([import("./commands/definitions.ts"), import("./first-version.ts")]);
   const here = (given ? [given] : USUAL).map((each) => resolve(each)).filter(existsSync);
   if (given && !here.length) throw new Error(`There is nothing at ${given}.`);
   const old = here.find((path) => usesFirstVersion(filesAt(path)));
@@ -199,10 +190,9 @@ const history = async (environment: string, vigie: string, env: NodeJS.ProcessEn
   };
 };
 
-const commands: Record<Command | "replay", () => Promise<void>> = {
+const commands: Partial<Record<Command, Run>> = {
   /** Everything on this machine from an installed package: ClickHouse, ingest and the built app. */
-  async up() {
-    const { values } = typed("up");
+  up: typed("up", async ({ values }) => {
     // Refused at once, not after the build of a fresh checkout.
     dataDir();
     ensureBuilt();
@@ -214,7 +204,7 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     if (ingestPort !== wantedIngest) console.log(`Port ${wantedIngest} is taken, so data goes to ${ingestPort}.`);
     const { folder: definitions, applies, says } = await findDefinitions(values.definitions, values.seed);
     const env = { ...process.env, CLICKHOUSE_URL: clickhouse.url, VIGIE_MODE: process.env.VIGIE_MODE ?? "local", VIGIE_UI_PORT: uiPort, VIGIE_INGEST_PORT: String(ingestPort), VIGIE_PUBLIC_URL: process.env.VIGIE_PUBLIC_URL ?? `http://localhost:${uiPort}`, VIGIE_DEFINITIONS: definitions, VIGIE_STARTED_BY: "up", ...(values.seed && !applies && (await (await import("./demo-shop.ts")).demoCode(dataDir))) };
-    const child = compiled ? spawn(process.execPath, ["start"], { stdio: "inherit", env }) : spawn("bun", [join(root, "server/index.ts")], { cwd: root, stdio: "inherit", env });
+    const child = compiled ? spawn(process.execPath, ["start"], { stdio: "inherit", env }) : spawn(process.execPath, [join(root, `server/index.${import.meta.path.endsWith(".js") ? "js" : "ts"}`)], { cwd: root, stdio: "inherit", env });
     let stopping = false;
     const stop = () => {
       stopping = true;
@@ -244,13 +234,12 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     console.log(`  Your app     ${bold("npx @vigiejs/cli init")}`);
     console.log(`  Anything     OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:${ingestPort}\n`);
     const commands = await import("./commands/definitions.ts");
-    // Vigie goes on when the definitions of the app cannot be applied.
-    if (applies) void commands.follow(applies, { url: `http://localhost:${uiPort}` }).catch((error: unknown) => bad(error instanceof Error ? error.message : String(error)));
+    // Those of the usual places are found again, all of them. Vigie goes on when they cannot be applied.
+    if (applies) void commands.follow(!values.definitions && commands.usualIn(".")[0] === applies ? undefined : applies, { url: `http://localhost:${uiPort}` }).catch((error: unknown) => bad(error instanceof Error ? error.message : String(error)));
     await new Promise(() => {});
-  },
-  async dev() {
+  }),
+  dev: typed("dev", async ({ values }) => {
     if (compiled) throw new Error("vigie dev is for working on Vigie itself, from a checkout. Run vigie instead.");
-    const { values } = typed("dev");
     const clickhouse = await ensureClickHouse();
     ok(await readiness(clickhouse));
     process.env.CLICKHOUSE_URL = clickhouse.url;
@@ -292,26 +281,26 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);
     await new Promise(() => {});
-  },
+  }),
+  deploy: deploying(marksOf),
   async start() {
     await import("../server/index.ts");
+    return new Promise(() => {});
   },
   /** For a container's health check. */
   async health() {
     const response = await fetch(`http://127.0.0.1:${process.env.VIGIE_UI_PORT || 4310}/health`, { signal: AbortSignal.timeout(3000) });
-    process.exit(response.ok ? 0 : 1);
+    return response.ok ? 0 : 1;
   },
-  async seed() {
-    const { values } = typed("seed");
+  seed: typed("seed", async ({ values }) => {
     const { seed } = await import("../server/seed.ts");
     const target = values.target ?? `http://127.0.0.1:${process.env.VIGIE_INGEST_PORT ?? 4318}`;
     // Its server makes the files the shop is written in.
     if (values.app && (await waitFor(`${target}/health`, 60))) await playShop();
     await seed({ target, hours: Number(values.hours ?? 24), environment: values.env ?? "PRD", rate: Number(values.rate ?? 14), live: Boolean(values.live), key: values.key, ...(values.history && (await history(values.env ?? "PRD", target))) });
-  },
+  }),
   /** First run on a server: secrets, first ingest key, first admin. Safe to run again. */
-  async setup() {
-    const { values } = typed("setup");
+  setup: typed("setup", async ({ values }) => {
     const { auth, migrateAuth, setupCode, hasOwner } = await import("../server/auth.ts");
     await migrateAuth();
     const { createToken, listTokens } = await import("../server/state/tokens.ts");
@@ -324,20 +313,7 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
       await auth.api.signUpEmail({ body: { email: values.email, password: values.password, name: values.name ?? values.email.split("@")[0]! }, headers: new Headers({ "x-vigie-setup-code": setupCode() }) });
       ok(`Owner created: ${values.email}`);
     } else console.log(`Open the app to create the first owner, or run: ${bold("vigie setup --email you@example.com --password …")}`);
-    process.exit(0);
-  },
-  /** Definitions in an app's own code: what is wrong in them, what would change, and what they say on real data. */
-  async check() {
-    const { values: where, positionals: [path] } = typed("check");
-    process.exit(await (await import("./commands/definitions.ts")).check(path, await signedIn(where)));
-  },
-  async apply() {
-    const { values: { restore, versions, watch, forget, ...asked }, positionals: [path] } = typed("apply");
-    const where = await signedIn(asked);
-    const commands = await import("./commands/definitions.ts");
-    if (watch) await commands.follow(path, where);
-    process.exit(await (versions ? commands.versions(where) : restore ? commands.restore(restore, where) : forget ? commands.forget(forget, where) : commands.apply(path, where)));
-  },
+  }),
   /** Answers `replay()` of the SDK, in the tests of an app. It reads lines and writes lines, and nobody types it. */
   async replay() {
     // Nothing of the Vigie on this machine is opened: its rules on what to mask would change what a test says.
@@ -347,18 +323,12 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     const { replayStore } = await import("../server/replay/store.ts");
     Object.assign(process.env, { VIGIE_DATA_DIR: own, CLICKHOUSE_DATABASE: await replayStore(process.env.CLICKHOUSE_URL) });
     await (await import("../server/replay/index.ts")).serveReplay();
-    process.exit(0);
   },
-  /** What was made on the pages, as definitions. */
-  async export() {
-    process.exit(await (await import("./commands/definitions.ts")).exported(await signedIn(typed("export").values)));
-  },
-  /** Definitions of Vigie 1, written as those of today. The old ones are not touched. */
-  async upgrade() {
+  /** What is of before, written as it is today, and the packages that no longer serve. The definitions of Vigie 1 are not touched. */
+  upgrade: typed("upgrade", async ({ values, positionals }) => {
     process.env.VIGIE_DATA_DIR ??= join(dataDir(), "check");
-    const { values, positionals } = typed("upgrade");
-    process.exit(await (await import("./commands/upgrade.ts")).upgrade(positionals[0], values.to));
-  },
+    return (await import("./commands/upgrade.ts")).upgrade(positionals[0], values);
+  }),
   /** Whether this server has what it needs: definitions that load, ClickHouse, a secret. */
   async doctor() {
     process.env.VIGIE_DATA_DIR ??= join(dataDir(), "check");
@@ -399,32 +369,35 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
       failed++;
     }
     console.log(failed ? `\n${failed} to fix.` : "\nEverything is fine.");
-    process.exit(failed ? 1 : 0);
+    return failed ? 1 : 0;
   },
   /** A consistent copy of the state: issues, alerts, dashboards, tokens, members. Telemetry itself ages out on its own. */
   async backup() {
     const { config } = await import("../server/config.ts");
     const { onlyOurs } = await import("../server/state/open.ts");
     const { Database } = await import("bun:sqlite");
+    const files = { "vigie.db": config.stateFile, "auth.db": join(config.dataDir, "auth.db") };
+    // A copy without one of them would pass for a whole one until the day it is needed.
+    const missing = Object.values(files).filter((file) => !existsSync(file));
+    if (missing.length) {
+      for (const file of missing) bad(`There is no ${file}. VIGIE_DATA_DIR and VIGIE_STATE_DB say where Vigie keeps its files`);
+      process.exit(1);
+    }
     const dir = join(config.dataDir, "backups", new Date().toISOString().replace(/[:.]/g, "-"));
     // They hold what the two files hold, so they are read by the same one.
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    for (const name of ["vigie.db", "auth.db"]) {
-      const file = join(config.dataDir, name);
-      if (!existsSync(file)) continue;
+    for (const [name, file] of Object.entries(files)) {
       const source = new Database(file, { readonly: true });
       source.exec(`VACUUM INTO '${join(dir, name)}'`);
       source.close();
       onlyOurs(join(dir, name));
       ok(join(dir, name));
     }
-    process.exit(0);
   },
   /** Compares with HyperDX during dual-write. The password comes from HYPERDX_CLICKHOUSE_PASSWORD, never a flag. */
-  async parity() {
-    const { values } = typed("parity");
+  parity: typed("parity", async ({ values }) => {
     const hyperdxUrl = values.url ?? process.env.HYPERDX_CLICKHOUSE_URL;
-    if (!hyperdxUrl) throw new Error("Give the HyperDX ClickHouse with --url or HYPERDX_CLICKHOUSE_URL.");
+    if (!hyperdxUrl) throw new Misused("Give the HyperDX ClickHouse with --url or HYPERDX_CLICKHOUSE_URL.");
     const { parity, PARITY_CHECKS, tileChecks } = await import("../server/parity.ts");
     // The app keeps its HyperDX dashboards as code: pass that file to compare every tile too.
     const spec = values.dashboards ? await import(resolve(values.dashboards)) : null;
@@ -439,129 +412,41 @@ const commands: Record<Command | "replay", () => Promise<void>> = {
     for (const row of result.rows) console.log(`${row.ok ? "ok  " : "DIFF"}  ${row.name.padEnd(26)} ${row.key.padEnd(38).slice(0, 38)} ${String(row.hyperdx).padStart(9)} ${String(row.vigie).padStart(9)}  ${row.diff.toFixed(2)}%`);
     for (const failure of result.failed) console.log(`FAIL  ${failure.name}: ${failure.error}`);
     console.log(result.ok ? `\nWithin limits: ${result.rows.length} rows.` : `\nNot within limits: ${result.rows.filter((r) => !r.ok).length} of ${result.rows.length} rows, ${result.failed.length} checks could not run.`);
-    process.exit(result.ok ? 0 : 1);
-  },
-  /** The one line of a CI: declares the release, applies `vigie.ts`, sends the source maps. */
-  async deploy() {
-    const { values: { url, token, ...release } } = typed("deploy");
-    const { vigieFrom } = await import("./commands/ask.ts");
-    const { deploy } = await import("./commands/deploy.ts");
-    process.exit(await deploy(vigieFrom(await signedIn({ url, token }, "VIGIE_DEPLOY_TOKEN")), process.cwd(), release));
-  },
-  /** Connects the app of this folder, or all those of a monorepo. */
-  async init() {
-    process.exit(await (await import("./commands/init.ts")).init(process.cwd(), typed("init").values));
-  },
-  /** Marks a moment on every chart: vigie mark "Spring sale" --kind campaign. After --, a command: the marker lasts as long as it runs. */
-  async mark() {
-    const cut = rest.indexOf("--");
-    const own = cut < 0 ? rest : rest.slice(0, cut);
-    const { values, positionals } = given("mark", own);
-    const { vigieFrom } = await import("./commands/ask.ts");
-    const { mark } = await import("./commands/mark.ts");
-    const { url, token, ...about } = values;
-    const title = positionals.join(" ");
-    if (!title) throw new Error('Say what happened: vigie mark "Orders moved to the new table" --kind migration');
-    const { id, code } = await mark(vigieFrom(await signedIn({ url, token }, "VIGIE_DEPLOY_TOKEN")), { title, ...about }, cut < 0 ? [] : rest.slice(cut + 1));
-    if (id) ok(`Marked ${title}`);
-    process.exit(code);
-  },
-  /** Lets errors from a browser app show your files and lines: vigie sourcemaps dist --delete-maps */
-  async sourcemaps() {
-    const { values, positionals } = typed("sourcemaps");
-    const { vigieFrom } = await import("./commands/ask.ts");
-    const { sendSourceMaps } = await import("./commands/sourcemaps.ts");
-    if (!positionals[0]) throw new Error("Say where the build is: vigie sourcemaps dist");
-    const { sent, without } = await sendSourceMaps(vigieFrom(await signedIn(values, "VIGIE_DEPLOY_TOKEN")), resolve(positionals[0]), { deleteMaps: values["delete-maps"] });
-    ok(`Sent ${sent.length} source map${sent.length === 1 ? "" : "s"}${without ? `. ${without} file${without === 1 ? " has" : "s have"} none` : ""}`);
-    process.exit(0);
-  },
-  /** One build in two places: what is not said stays as the build wrote it. */
-  async pages() {
-    const { values, positionals } = typed("pages");
-    process.exit((await import("./commands/pages.ts")).pages(positionals[0], values));
-  },
-  async token() {
-    const { values } = typed("token");
+    return result.ok ? 0 : 1;
+  }),
+  token: typed("token", async ({ values }) => {
     await (await import("../server/auth.ts")).upgradeAuth();
     const { createToken } = await import("../server/state/tokens.ts");
-    const token = createToken({ kind: (values.kind ?? "api") as any, name: values.name ?? "CLI", scope: values.scope as TokenScope | undefined, environment: values.env, owner: "cli", sites: values.sites?.split(","), perMinute: values["per-minute"] ? Number(values["per-minute"]) : undefined });
+    const token = createToken({ kind: (values.kind ?? "api") as any, name: values.name ?? "CLI", scope: values.scope as TokenScope | undefined, environment: values.env, owner: "cli", sites: values.sites?.split(","), services: values.services?.split(",").map((each) => each.trim()), perMinute: values["per-minute"] ? Number(values["per-minute"]) : undefined });
     console.log(token.secret);
-    process.exit(0);
-  },
-  /** The token can come from VIGIE_TOKEN: a flag stays in the shell's history. */
-  async connect() {
-    const { values } = typed("connect");
-    const { checkConnection } = await import("./commands/connect.ts");
-    const { token } = await signedIn(values);
-    const found = await checkConnection({ url: values.url ?? process.env.VIGIE_URL ?? "", token: token ?? process.env.VIGIE_TOKEN });
-    for (const { good, says, fix } of found) {
-      (good ? ok : bad)(says);
-      if (fix) console.log(`  ${dim(fix)}`);
-    }
-    process.exit(found.every(({ good }) => good) ? 0 : 1);
-  },
-  /** Opens the browser. The commands on this machine then act for whoever said yes there, with the rights they gave. */
-  async login() {
-    const { values } = typed("login");
-    const vigie = addressOf(values.url);
-    if (!vigie) throw new Error(`Say where Vigie is: ${VIGIE} login --url https://vigie.example.com`);
-    const { login } = await import("./commands/login.ts");
-    const says = (address: string) => console.log(`Say yes in the browser on this machine. If it did not open:\n\n  ${address}\n`);
-    const needed = await login(loginsFile(), vigie, { says, ...(values["no-browser"] && { open: () => {} }) });
-    ok(needed ? `Signed in to ${vigie}` : `${vigie} runs on one machine and asks nobody to sign in`);
-    process.exit(0);
-  },
-  async logout() {
-    const vigie = addressOf(typed("logout").values.url);
-    if (!vigie) throw new Error("Say where: vigie logout --url https://vigie.example.com");
-    const { logout } = await import("./commands/login.ts");
-    ok((await logout(loginsFile(), vigie)) ? `Signed out of ${vigie}` : `You were not signed in to ${vigie}`);
-    process.exit(0);
-  },
+  }),
   /** On the server itself: for the day no owner gets in, and to set up a company's sign-in without its screen. */
-  async access() {
-    const { values, positionals } = typed("access");
+  access: typed("access", async ({ values, positionals }) => {
     if (positionals[0] === "google") {
-      await google(values.domain, values["client-id"]);
-      process.exit(0);
+      return google(values.domain, values["client-id"]);
     }
-    if (positionals[0] !== "recover") throw new Error("Say which: vigie access recover, or vigie access google. vigie help access lists what they take.");
+    if (positionals[0] !== "recover") throw new Misused("Say which: vigie access recover, or vigie access google. vigie help access lists what they take.");
     const { migrateAuth } = await import("../server/auth.ts");
     const { recoverOwner } = await import("../server/api/recover.ts");
     await migrateAuth();
     const { email, url, did } = await recoverOwner({ email: values.email, allowPasswords: values["allow-passwords"], dropTwoFactor: values["drop-two-factor"] });
     for (const each of did) ok(each);
     console.log(`\n${bold(`For ${email}, once`)}:\n  ${url}\n`);
-    process.exit(0);
-  },
+  }),
   /** Vigie upgrades itself when it starts. This says before that whether it will work. */
-  async migrate() {
-    if (!typed("migrate").values.check) throw new Error("Vigie upgrades its files by itself when it starts. To try it on a copy first: vigie migrate --check");
+  migrate: typed("migrate", async ({ values }) => {
+    if (!values.check) throw new Misused("Vigie upgrades its files by itself when it starts. To try it on a copy first: vigie migrate --check");
     const { rehearse } = await import("./commands/migrate.ts");
     // The folder `vigie start` would use.
-    const steps = await rehearse(process.env.VIGIE_MODE === "server" ? (process.env.VIGIE_DATA_DIR ?? "/data") : dataDir());
+    const steps = await rehearse(process.env.VIGIE_MODE === "server" ? (process.env.VIGIE_DATA_DIR ?? "/data") : dataDir(), process.env.VIGIE_STATE_DB);
     for (const { good, says } of steps) (good ? ok : bad)(says);
     const works = steps.every(({ good }) => good);
     console.log(works ? "\nThe upgrade works. Nothing was changed." : "\nNothing was changed.");
-    process.exit(works ? 0 : 1);
-  },
+    return works ? 0 : 1;
+  }),
 };
 
 // Not for people: `server/definitions/load.ts` starts it to read definitions in a process of their own.
-if (command === "read-definitions") await (await import("../server/definitions/child.ts")).child();
-else if (["-v", "--version", "version"].includes(args[0]!)) console.log(version);
-else if (["-h", "--help", "help"].includes(args[0]!)) console.log(args[1] && isCommand(args[1]) ? explain(args[1]) : overview({ version, homepage }));
-else if (command !== "replay" && !isCommand(command)) {
-  console.error(unheard(command));
-  process.exit(1);
-}
-// What follows "--" is another command, with a help of its own.
-else if (command !== "replay" && rest.slice(0, rest.includes("--") ? rest.indexOf("--") : undefined).some((each) => each === "--help" || each === "-h")) console.log(explain(command));
-else {
-  await commands[command]().catch((error) => {
-    // An answer of the server says its status first: "400|A key can read".
-    console.error(error instanceof Error ? error.message.replace(/^\d{3}\|/, "") : error);
-    process.exit(1);
-  });
-}
+if (process.argv[2] === "read-definitions") await (await import("../server/definitions/child.ts")).child();
+// On the server, a key is made and a doctor looks at what is there, and not over the network.
+else await main({ ...client, ...commands }, process.argv.slice(2), (Object.keys({ ...client, ...commands }) as Command[]).filter((name) => name !== "replay"));

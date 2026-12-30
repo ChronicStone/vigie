@@ -23,5 +23,12 @@
 .broke li[data-own] { color: var(--k-text-2); }
 .broke li[data-own] code i { color: var(--k-warn-ink); }
 .broke li[aria-current] { background: var(--k-bad-ground); }
+/* Among the lines that say why, it looks like them. Its code and its frames have the whole width under it. */
+.broke[data-line] { padding-bottom: 16px; border-top: 0; }
+.broke[data-line] > header { gap: 8px; height: auto; min-height: 28px; padding: 4px var(--k-edge); }
+.broke[data-line] h3 { width: var(--k-named); color: var(--k-text-2); font-weight: var(--k-weight-plain); }
+.broke[data-line] header > button:not([data-kind]) { padding: 0; }
+.broke[data-line] :is([data-piece="code"], ol) { margin-top: 8px; border-bottom: 1px solid var(--k-line); }
+.broke[data-line] [data-piece="code"] + ol { margin-top: 0; border-top: 0; }
 /* The file has the line, and the button goes under it. */
-@media (max-width: 600px) { .broke > header { flex-wrap: wrap; height: auto; gap: 0 var(--k-beside); padding-block: 8px; } .broke header code { order: 1; flex: 1 1 100%; margin-right: 8px; } .broke header > button:not([data-kind]) { margin-left: auto; } }
+@media (max-width: 600px) { .broke:not([data-line]) > header { flex-wrap: wrap; height: auto; gap: 0 var(--k-beside); padding-block: 8px; } .broke:not([data-line]) header code { order: 1; flex: 1 1 100%; margin-right: 8px; } .broke header > button:not([data-kind]) { margin-left: auto; } .broke[data-line] > header { flex-wrap: wrap; } .broke[data-line] header code { flex-basis: calc(99% - var(--k-named) - 8px); } .broke[data-line] header > button:not([data-kind]) { margin-left: calc(var(--k-named) + 8px); } }

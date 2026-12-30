@@ -1,8 +1,10 @@
+import { IS_LINE } from "../../lib/counted.ts";
 import { asNames } from "../../lib/as-name.ts";
 import { z } from "zod";
 import { count, lasting } from "../../answers/answer.ts";
 import { EXT_FAILED, EXT_METHOD, EXT_OP, requests } from "../../api/backend.ts";
 import { scopeOf, scopeParams, where } from "../../api/http.ts";
+import { readerOf } from "../../api/logs.ts";
 import { processDetail, processSummaries } from "../../api/processes.ts";
 import { releases } from "../../api/reliability.ts";
 import { standing, type Stand, toldAs } from "../../api/standing.ts";
@@ -222,9 +224,9 @@ const FINDERS: Record<What, (asked: Asked, call: Call) => Promise<Result>> = {
     const [week, now, visits] = await Promise.all([processSummaries({ ...scope, from: call.now - 7 * DAY }), processesNow(call), visitFlows(scopeIn(call), call.actor)]);
     if (!now.length && !visits.length) return { data: [], nothing: { because: "not collected", says: "No flow is defined for this app, so Vigie follows none. A flow is written in code, in the app." } };
     const ofVisits = visits.map(({ id, title, began, done, drop, steps }) => filled({ ...ref("flow", id), says: title, state: drop ? "fewer than usual" : "healthy", fewerAt: drop ?? undefined, began, done, reached: steps.map(({ label, reached }) => `${label} ${reached.toLocaleString("en-GB")}`).join(", ") }));
-    const all = [...now.map(({ id, title, stuck, late, underWay, finished }) => {
+    const all = [...now.map(({ id, title, stuck, late, underWay, finished, ended }) => {
       const over = week.find((process) => process.id === id);
-      return filled({ ...ref("flow", id), says: title, state: stuck ? "stuck" : late ? "late" : "healthy", underWay, stuck: stuck || undefined, late: late || undefined, finished, in7Days: over && filled({ started: over.started, done: over.completed, late: over.stuck || undefined, failed: over.failed || undefined }) });
+      return filled({ ...ref("flow", id), says: title, state: stuck ? "stuck" : late ? "late" : "healthy", underWay, stuck: stuck || undefined, late: late || undefined, finished, ended: ended?.length ? ended.map(({ as, count }) => `${as} ${count}`).join(", ") : undefined, in7Days: over && filled({ started: over.started, done: over.completed, late: over.stuck || undefined, failed: over.failed || undefined }) });
     }), ...ofVisits];
     if (!word) return { data: all, notes: [...(now.length ? ["What is so now and over the last hour, as on the page Flows. in7Days is counted over 7 days."] : []), ...(visits.length ? ["began, done and reached are visits, over the period you ask for."] : [])] };
     const named = all.filter(({ id, says }) => asked.search.words.every((each) => `${id} ${says}`.toLowerCase().includes(each.toLowerCase())));
@@ -287,11 +289,11 @@ async function events(what: "requests" | "logs", asked: Asked, call: Call): Prom
   await checkFields(asked.search, call);
   const scope = scopeOf(scopeIn(call));
   const params: Record<string, any> = scopeParams(scope);
-  const conditions = [where(scope), ...(what === "requests" ? ["Kind = 'request'"] : []), ...searchSql(asked.search, params)];
+  const conditions = [where(scope), what === "requests" ? "Kind = 'request'" : IS_LINE, ...searchSql(asked.search, params)];
   const slowest = asked.sort === "slowest";
   const [rows, live] = await Promise.all([
-    query<Counted<{ log: string; trace: string; at: number; kind: string; level: string; service: string; body: string; method: string; route: string; job: string; operation: string; status: number; ms: number; outcome: string; why: string; error: string; user: string }>>(
-      `SELECT EventId AS log, TraceId AS trace, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, Kind AS kind, SeverityText AS level, ServiceName AS service, Body AS body, Method AS method, Route AS route, TaskKind AS job, Operation AS operation, Status AS status, DurationMs AS ms, Outcome AS outcome, LogAttributes['why'] AS why, LogAttributes['error.message'] AS error, UserId AS user, count() OVER () AS total
+    query<Counted<{ log: string; trace: string; at: number; kind: string; level: string; service: string; body: string; method: string; route: string; job: string; operation: string; status: number; ms: number; outcome: string; why: string; error: string; user: string; version: string; attrs: Record<string, string> }>>(
+      `SELECT EventId AS log, TraceId AS trace, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, Kind AS kind, SeverityText AS level, ServiceName AS service, Body AS body, Method AS method, Route AS route, TaskKind AS job, Operation AS operation, Status AS status, DurationMs AS ms, Outcome AS outcome, LogAttributes['why'] AS why, LogAttributes['error.message'] AS error, UserId AS user, ServiceVersion AS version, LogAttributes AS attrs, count() OVER () AS total
        FROM logs WHERE ${[...conditions, ...(slowest ? [`NOT ${LIVE_LOG}`] : [])].join(" AND ")} ORDER BY ${slowest ? "DurationMs" : "Timestamp"} DESC LIMIT ${call.limit}`,
       { params },
     ),
@@ -302,14 +304,20 @@ async function events(what: "requests" | "logs", asked: Asked, call: Call): Prom
   if (!rows.length && notes) return { data: [], notes };
   if (!rows.length) return empty(what, what, asked, call);
   const who = await peopleFor(call);
+  const reader = readerOf(call.environment);
   return {
     data: rows.map((row) => {
+      const own = row.job || row.operation || row.body || row.error;
+      const read = reader.of(row.attrs, { service: row.service, version: row.version, level: row.level, environment: call.environment, traceId: row.trace, message: own });
+      const { title } = read.drawn();
       const failed = row.status >= 500 || row.outcome === "failed" || ["error", "fatal"].includes(row.level);
       const isRequest = row.kind === "request";
       return filled({
         ...(isRequest && row.trace ? ref("request", row.trace) : ref("log", row.log)),
         at: iso(row.at),
-        says: isRequest ? `${row.method} ${row.route || "(no route)"}` : row.job || row.operation || row.body || row.error,
+        says: isRequest ? `${row.method} ${row.route || "(no route)"}` : (title ?? own),
+        // As people read it: what the app chose to show of its fields.
+        shows: [isRequest && title, read.figures()].filter(Boolean).join(", ") || undefined,
         status: row.status || undefined,
         level: what === "logs" ? row.level : undefined,
         service: row.service,

@@ -35,18 +35,17 @@ function read(one: SentryPath["one"], bytes: Uint8Array): { header: Json; items:
   return { header: { event_id: payload.event_id }, items: [{ type: payload.type === "transaction" ? "transaction" : "event", payload }], unreadable: 0 };
 }
 
-export async function takeSentry({ origin, service, body }: Sender, path: SentryPath): Promise<Response> {
+export async function takeSentry({ origin, names, body }: Sender, path: SentryPath): Promise<Response> {
   const envelope = read(path.one, await body());
   if (!envelope) throw new BodyRefused(400, "This is not a Sentry envelope.");
   const { items } = envelope;
-  const named = service ?? path.service;
   await resolveFrames(origin.project.id, items, origin.page ? "page" : "server");
   const rejected = { count: envelope.unreadable };
-  const { resourceLogs, resourceSpans } = convertItems(items, named, rejected);
+  const { resourceLogs, resourceSpans } = convertItems(items, path.service ?? names.service, rejected);
   ingestStats.rejected += rejected.count;
   if (resourceSpans.length && resourceLogs.length) mustHaveRoomFor("logs", 0, origin.page);
-  if (resourceSpans.length) accept("traces", asService({ resourceSpans }, service), origin);
-  if (resourceLogs.length) accept("logs", asService({ resourceLogs }, service), origin);
+  if (resourceSpans.length) accept("traces", asService({ resourceSpans }, names), origin);
+  if (resourceLogs.length) accept("logs", asService({ resourceLogs }, names), origin);
   // That a job ran is not for a page to say, also where no key gives it a name.
   if (!origin.page) for (const { type, payload } of items) if (type === "check_in") checkIn(payload, origin);
   return Response.json(typeof envelope.header.event_id === "string" ? { id: envelope.header.event_id } : {});

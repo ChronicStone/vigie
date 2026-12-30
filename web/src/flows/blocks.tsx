@@ -57,8 +57,8 @@ const Count = ({ of }: { of?: number }) => <span>{of === undefined ? <Hole w={16
 export function QuietBlock({ flows, names, over, isAll }: { flows?: Seen[]; names: readonly string[]; /** For how long: "7 days". */ over: string; /** There are no others: the page has nothing else to say. */ isAll: boolean }) {
   const { env } = useScope();
   const last = useFn(flowsLastFn, { env }, { enabled: flows !== undefined, refetchInterval: false });
-  const saidOf = (id: string) => { const at = last.data?.[id]; return last.isPending ? <Hole w={96} /> : at ? `last ran ${since(at)}` : at === 0 ? "not in 30 days" : undefined; };
-  const lines = <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} note={saidOf(id)} to={{ is: "flow", id }} />)}</Lines>;
+  const saidOf = (id: string) => { const at = last.data?.[id]; return last.isPending ? <Hole w={96} /> : at ? since(at) : at === 0 ? "30+ days ago" : undefined; };
+  const lines = <Lines label="Quiet" waiting={flows ? false : names.length}>{flows?.map(({ id, title }, nth) => <Line key={id} nth={nth} name={title} state={<span className={css.quiet} title="Last ran">{saidOf(id)}</span>} to={{ is: "flow", id }} />)}</Lines>;
   return (
     <Block kind="steps" title={isAll ? "Flows" : "Quiet"} meta={isAll ? undefined : `nothing in ${over}`} actions={<Count of={flows?.length} />}>
       {isAll && flows ? <Nothing one="flow ran" part="flow" kind="steps" waiting={lines} page={lines} /> : lines}

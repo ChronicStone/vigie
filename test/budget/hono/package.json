@@ -1,0 +1,13 @@
+{
+  "name": "budget-hono",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "hono": "5.0.6",
+    "ioredis": "6.2.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0"
+  }
+}

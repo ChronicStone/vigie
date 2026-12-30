@@ -6,19 +6,21 @@ import { defineConfig } from '@vigiejs/adonis'
 
 /**
  * Every request becomes one event in Vigie: route, status, duration, user and
- * whatever you add with ctx.log.set(). A script or a cron goes through runJob().
+ * whatever you add with ctx.log.set(). Jobs, e-mails and commands are seen by themselves.
  */
 export default defineConfig({
   url: env.get('VIGIE_URL'),
   key: env.get('VIGIE_KEY'),
-  service: env.get('APP_NAME'),
-  environment: env.get('APP_ENV'),
-  version: env.get('APP_VERSION'),
-  // What you define about this app, and the key that "vigie apply" prints.
+  // The rest is read by itself, unless you say it here: VIGIE_SERVICE or APP_NAME, VIGIE_ENVIRONMENT or APP_ENV,
+  // VIGIE_RELEASE or APP_VERSION, and VIGIE_ANSWERS, the key that "vigie apply" prints.
+
+  // What you define about this app.
   // definitions: () => import('#vigie'),
-  answers: env.get('VIGIE_ANSWERS'),
   // What people may do here from Vigie: turn the switches of adonis-outbox, and act on its jobs.
   // allow: { switches: true, jobs: true },
-  ignorePaths: ['/health'],
-  secretPaths: [],
+  ignore: { paths: ['/health'] },
+  // The next part of these addresses is a secret: "webhooks" for /webhooks/:token.
+  secrets: { paths: [] },
+  // Whom the app calls, by host, and what each call does.
+  // providers: { 'api.parcelo.example': { name: 'Parcelo', operations: { 'POST /labels': 'labels.create' } } },
 })

@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/nestjs",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Send a NestJS app's requests, errors, traces and background jobs to Vigie, with one command: npx @vigiejs/nestjs init",
   "license": "MIT",
   "type": "module",
@@ -38,15 +38,7 @@
   ],
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/auto-instrumentations-node": "^0.83.1",
-    "@opentelemetry/exporter-metrics-otlp-proto": "^0.301.2",
-    "@opentelemetry/exporter-trace-otlp-proto": "^0.301.2",
-    "@opentelemetry/resources": "^3.1.1",
-    "@opentelemetry/sdk-metrics": "^3.1.1",
-    "@opentelemetry/sdk-node": "^0.301.2",
-    "@opentelemetry/sdk-trace": "^3.1.1",
-    "evlog": "^2.36.0",
-    "@vigiejs/sdk": "2.3.1"
+    "@vigiejs/sdk": "2.4.0"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.0.0 || ^12.0.0",
@@ -65,6 +57,8 @@
     "bullmq": "^6",
     "cron": "^4",
     "ioredis": "^5",
+    "nest-commander": "^3.21.0",
+    "nestjs-pino": "^4",
     "pg": "8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

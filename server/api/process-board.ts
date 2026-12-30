@@ -1,3 +1,4 @@
+import { LAST_TOOK } from "../lib/took.ts";
 import type { Process, Step } from "../../sdk/v1.ts";
 import type { DeadlineJson } from "../../sdk/json/index.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -40,6 +41,10 @@ export type ProcessNow = {
   /** All those of the period, whatever became of them. */
   began: number;
   underWay: number; /** At a step that is blocked, or given up. */ stuck: number; late: number; failed: number; finished: number;
+  /** Those that something ended before the last step, by its word: "Cancelled". Left out when nothing ends this flow. */
+  ended?: { as: string; count: number }[];
+  /** So many that nobody looked for those that began again after something ended them: they still count as ended. */
+  tooMany?: true;
   /** Half of those that finished took less, in ms. */
   usual: number;
   /** Since when a step is blocked. 0 when none is. */
@@ -102,7 +107,7 @@ class Summary {
       const [late] = road.at.filter((place) => place.late);
       if (late) this.#late.add({ from: late.since + this.#limit(late.kind), to: Infinity });
       if (!road.ended) this.open.push(one);
-      else { this.#took.push(road.ended - road.began); this.#finished.add(road.ended); }
+      else { if (road.ended > road.began) this.#took.push(road.ended - road.began); this.#finished.add(road.ended); }
     }
   }
 
@@ -168,8 +173,10 @@ const SHOWN = 60;
 
 type Named = Pick<Thing, "key" | "account"> & { road: Pick<Road, "at" | "ended">; name: string; customer: string };
 const withName = (process: Process, { key, account, road }: Omit<Named, "name" | "customer">): Named => ({ key, account, road, name: shortKey(process, key), customer: accountName(account) });
+/** One that is through, or found. `ended`: the word for what ended it before its last step. */
+type Over = { key: string; name: string; customer: string; thing: ThingId | null; step: string; failed: boolean; at: number; ended?: string };
 /** Where one is, for a list of those that were found. */
-function briefly(process: Process, { key, name, customer, road }: Named) {
+function briefly(process: Process, { key, name, customer, road }: Named): Over {
   const [place] = road.at;
   return { key, name, customer, thing: thingOf(key), step: place ? (stagesOf(process).flat().find(({ kind }) => kind === place.kind)?.label ?? "") : "", failed: place?.failed ?? false, at: road.ended || (place?.since ?? 0) };
 }
@@ -199,7 +206,7 @@ export function thingOf(value: string, attribute = "task.key"): ThingId | null {
   return null;
 }
 
-export type Waiting = { key: string; name: string; customer: string; thing: ThingId | null; since: number; late: boolean; state: Road["at"][number]["state"]; /** Of one that failed: what its error says. */ why: string; /** Its last try. Null when none is known. */ last: { at: number; took: number; trace: string; /** "" when it is not known. */ issue: string } | null };
+export type Waiting = { key: string; name: string; customer: string; thing: ThingId | null; since: number; late: boolean; state: Road["at"][number]["state"]; /** Of one that failed: what its error says. */ why: string; /** Its last try. Null when none is known. */ last: { at: number; took: number | null; trace: string; /** "" when it is not known. */ issue: string } | null };
 /** `causes`: what those that failed died of, the most first, counted on all of them. */
 export type StepFile = StepNow & { waits: Waiting[]; causes: { why: string; count: number }[] };
 const withCauses = (all: readonly Waiting[]) => ({ waits: all.slice(0, SHOWN), causes: [...Map.groupBy(all.filter(({ state }) => state === "failed"), ({ why }) => why)].map(([why, those]) => ({ why, count: those.length })).toSorted((a, b) => b.count - a.count) });
@@ -239,7 +246,7 @@ export async function processFile(input: ScopeInput & { id: string; q?: string; 
 export type ProcessFile = Omit<Awaited<ReturnType<typeof processFile>>, "from"> & { from: string | null };
 /** When each of these runs was last tried, how long that took, its trace, and the issue it is one of. */
 async function lastTries(runs: string[], { env, to }: Pick<Clock["scope"], "env" | "to">) {
-  const rows = runs.length ? await query<NonNullable<Waiting["last"]> & { run: string }>(`SELECT TaskId AS run, toUnixTimestamp64Milli(max(toDateTime64(Timestamp, 3))) AS at, toInt64(argMax(DurationMs, Timestamp)) AS took, argMax(TraceId, Timestamp) AS trace, argMax(Fingerprint, Timestamp) AS issue FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Kind = 'task' AND TaskId IN {runs:Array(String)} GROUP BY TaskId`, { params: { env, from: dt(to - LOOK_BACK), to: dt(to), runs } }) : [];
+  const rows = runs.length ? await query<NonNullable<Waiting["last"]> & { run: string }>(`SELECT TaskId AS run, toUnixTimestamp64Milli(max(toDateTime64(Timestamp, 3))) AS at, ${LAST_TOOK} AS took, argMax(TraceId, Timestamp) AS trace, argMax(Fingerprint, Timestamp) AS issue FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Kind = 'task' AND TaskId IN {runs:Array(String)} GROUP BY TaskId`, { params: { env, from: dt(to - LOOK_BACK), to: dt(to), runs } }) : [];
   return new Map(rows.map(({ run, ...last }) => [run, last]));
 }
 const ORDER: Record<Waiting["state"], number> = { held: 0, waiting: 0, missing: 0, running: 0, failed: 1, scheduled: 2 };
@@ -275,14 +282,15 @@ const flowBoard = async (input: ScopeInput, by: Actor) => (await flowsNow(projec
 export function flowAsProcess(flow: FlowNow, { start, step }: Pick<Clock, "start" | "step"> = { start: 0, step: 0 }): ProcessNow {
   const definition = flowsIn(here())[flow.id]!;
   return {
-    id: flow.id, title: flow.title, noun: "", one: "", began: flow.started, underWay: flow.running + flow.stuck + flow.failed, stuck: flow.failed, late: flow.stuck, failed: flow.failed, finished: flow.done, usual: flow.usual ?? 0, since: 0, trend: null, clock: { start, step },
+    id: flow.id, title: flow.title, noun: "", one: "", began: flow.started, underWay: flow.running + flow.stuck + flow.failed, stuck: flow.failed, late: flow.stuck, failed: flow.failed, finished: flow.done, ...(flow.ended && { ended: flow.ended }), ...(flow.tooMany && { tooMany: true as const }), usual: flow.usual ?? 0, since: 0, trend: null, clock: { start, step },
     // The first is what begins it: nothing ever waits there, and the definition does not count it among its steps.
     steps: flow.steps.slice(1).map((step, i): StepNow => ({ kind: definition.steps[i]!.name, label: step.name, stage: i, provider: false, limit: limitOf({ expectWithin: withinOf(definition.steps[i]!.within) }), waiting: step.running + step.stuck, oldest: 0, late: step.stuck, failed: step.failed, blocker: null, passed: step.passed, through: step.reached, usual: 0, failedAt: 0, on: definition.steps[i]!.on.from })),
   };
 }
+const momentOf = (at: unknown) => (typeof at === "number" ? at : Date.parse(String(at)));
 const withinOf = (within: DeadlineJson | undefined) => (typeof within === "object" ? within.default : within);
 
-async function flowFile(input: ScopeInput & { id: string; q?: string }, by: Actor) {
+async function flowFile(input: ScopeInput & { id: string; q?: string; over?: boolean }, by: Actor) {
   const project = projectHere() ?? DEFAULT_PROJECT;
   const clock = clockOf(input, POINTS);
   const flow = await flowNow(project, input.id, underWay(input), by, clock);
@@ -290,7 +298,11 @@ async function flowFile(input: ScopeInput & { id: string; q?: string }, by: Acto
   const definition = flowsIn(here())[input.id]!;
   const { field } = definition;
   const now = flowAsProcess(flow, clock);
-  const answered = await asked("rows", { from: definition.from, where: [{ state: { not: "done" } }], rows: [definition.by, "state", "step", "waited", "why"], limit: 1_000 }, boundsOf(project, underWay(input), by));
+  const [answered, through] = await Promise.all([
+    asked("rows", { from: definition.from, where: [{ state: ["running", "stuck", "failed"] }], rows: [definition.by, "state", "step", "waited", "why"], limit: 1_000 }, boundsOf(project, underWay(input), by)),
+    // Those that are over are read once somebody looks at them.
+    input.over || input.q ? asked("rows", { from: definition.from, where: [{ state: definition.ends ? ["done", "ended"] : "done" }], rows: [definition.by, "state", "why", definition.took], limit: 1_000 }, boundsOf(project, underWay(input), by)) : null,
+  ]);
   const rows = answered?.rows ?? [];
   const wanted = input.q?.trim().toLowerCase() ?? "";
   const waits = rows.map((row) => {
@@ -298,5 +310,10 @@ async function flowFile(input: ScopeInput & { id: string; q?: string }, by: Acto
     const thing = thingOf(key, field);
     return { step: waitsFor(definition, String(row.step)), key, name: thing?.id ?? key, customer: "", thing, since: input.to! - Number(row.waited), late: row.state === "stuck", state: row.state === "failed" ? "failed" as const : "missing" as const, why: String(row.why ?? ""), last: null };
   }).filter(({ key }) => key.toLowerCase().includes(wanted)).toSorted((a, b) => ORDER[a.state] - ORDER[b.state] || a.since - b.since);
-  return { now: input.to, process: now, one: "", steps: now.steps.map((step): StepFile => { const at = waits.filter(({ step: name }) => name === step.kind); return { ...step, oldest: at[0] ? input.to! - at[0].since : 0, ...withCauses(at.map(({ step: _, ...one }) => one)) }; }), finished: [], code: await codeOf({ file: definitionsOf(project).places[`flows/${input.id}`] ?? "", id: input.id }, moment(input).env), from: definition.from };
+  const over = (through?.rows ?? []).map((row): Over => {
+    const key = String(row[definition.by] ?? "");
+    const thing = thingOf(key, field);
+    return { key, name: thing?.id ?? key, customer: "", thing, step: "", failed: false, at: momentOf(row.at) + Number(row[definition.took]), ...(row.state === "ended" && { ended: String(row.why ?? "") }) };
+  }).filter(({ key }) => key.toLowerCase().includes(wanted)).toSorted((a, b) => b.at - a.at).slice(0, SHOWN);
+  return { now: input.to, process: now, one: "", steps: now.steps.map((step): StepFile => { const at = waits.filter(({ step: name }) => name === step.kind); return { ...step, oldest: at[0] ? input.to! - at[0].since : 0, ...withCauses(at.map(({ step: _, ...one }) => one)) }; }), finished: over, code: await codeOf({ file: definitionsOf(project).places[`flows/${input.id}`] ?? "", id: input.id }, moment(input).env), from: definition.from };
 }

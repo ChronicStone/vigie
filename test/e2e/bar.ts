@@ -80,7 +80,8 @@ export const offOf = (page: Page): Promise<string[]> =>
       const boxes = [...range.getClientRects()].filter(({ width }) => width > 1);
       if (new Set(boxes.map(({ top }) => Math.round(top))).size < 2 || boxes.at(-1)!.top < boxes[0]!.bottom - 4) continue;
       const mine = element.getBoundingClientRect();
-      const row = element.closest("[role=row], tr, li, header, a, button, label") ?? element.parentElement!.parentElement;
+      // A figure has a cell for itself, and may take two lines there: the figure beside it is not on its row.
+      const row = element.closest("[role=row], tr, li, header, a, button, label, [data-figures] > *") ?? element.parentElement!.parentElement;
       if (texts.some((other) => other.element !== element && row?.contains(other.element) && !element.contains(other.element) && !other.element.contains(element) && other.left >= mine.right - 1 && other.left - mine.right < 60 && other.top + 8 > mine.top && other.top < mine.bottom)) out.push(`BREAKS IN TWO "${said}"`);
     }
     // One list, one height. What draws a picture in small is not a list.

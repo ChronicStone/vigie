@@ -163,13 +163,16 @@ const ISSUER = /^(?:4|5[0-8]|6|2[2-7]|3[0-9]|81)/;
 const isCard = (digits: string) => digits.length >= 13 && digits.length <= 19 && ISSUER.test(digits) && luhn(digits);
 const RUN = /(?<!\d\.?)\d(?:[ -]?\d){12,}(?!\d)/g;
 
-/** An id that has more digits than letters is no card: its last groups are `7000-8000-000000000001`. */
-const UUID = /(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])/gi;
+/**
+ * An id that has more digits than letters is no card: its last groups are `7000-8000-000000000001`. Nor is one written
+ * in one go, such as a trace, a span or a commit, as soon as it has a letter: masked, a click would lose its request.
+ */
+const ID = /(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])|(?<![0-9a-z])(?=\d*[a-f])(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32}|[0-9a-f]{24}|[0-9a-f]{16})(?![0-9a-z])/gi;
 export function redactCards(text: string, found?: () => void) {
   if (text.search(RUN) < 0) return text;
   let out = "";
   let done = 0;
-  for (const { 0: id, index } of text.matchAll(UUID)) {
+  for (const { 0: id, index } of text.matchAll(ID)) {
     out += cardsIn(text.slice(done, index), found) + id;
     done = index + id.length;
   }

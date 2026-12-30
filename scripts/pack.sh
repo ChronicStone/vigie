@@ -5,7 +5,8 @@ set -e
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
+bun run build
 bun run build:packages
-for dir in packages/sdk packages/adonis packages/nestjs packages/web .; do
+for dir in packages/sdk packages/adonis packages/nestjs packages/web packages/cli; do
   (cd "$dir" && bun pm pack --destination "$out")
 done

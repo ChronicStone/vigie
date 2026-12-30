@@ -1,3 +1,4 @@
+import { eachWay } from "../../sdk/json/each-way.ts";
 import type { FlowJson } from "../../sdk/json/index.ts";
 import type { Blocker } from "../answers/blocked.ts";
 import type { Place } from "../answers/road.ts";
@@ -6,10 +7,12 @@ import { seenLately } from "../definitions/one.ts";
 import { boundsOf } from "../definitions/show.ts";
 import { flowNow, flowsIn, type FlowSeen, spoken, waitsFor } from "../definitions/flows.ts";
 import { followed, jobIn } from "../definitions/followed.ts";
+import { definitionsOf } from "../definitions/store.ts";
 import { waysOf } from "../definitions/ways.ts";
 import { accountName, loadPeople } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { asked } from "../definitions/asked.ts";
+import { AGAIN } from "../query/journey.ts";
 import { DAY } from "./clock.ts";
 import { type ThingPage, thingPage } from "./definitions.ts";
 import { type Actor, dt, HttpError, scopeOf } from "./http.ts";
@@ -20,12 +23,15 @@ import { thingOfKey } from "./things.ts";
 
 export type RoadStep = {
   kind: string; label: string; provider: boolean; limit: number;
-  state: "done" | "skipped" | "ahead" | Place["state"];
+  /** `ended`: what ended it before its last step. */
+  state: "done" | "ended" | "skipped" | "ahead" | Place["state"];
   /** 0 when it has not started, or when only that it is over is known. */
   from: number;
   /** 0 while it is there. */
   to: number;
   late: boolean; run: string; code: string;
+  /** An event or a request says it, or is waited for: there is no run to show. */
+  noRun?: true;
   /** The switch that holds it there. */
   off?: string;
   /** Where the definition asks for it. */
@@ -37,6 +43,8 @@ export type RoadFile = {
   /** Whose it is, to open them. Empty when it is not known. */
   account: string;
   now: number; began: number; ended: number;
+  /** When it began again after something ended it, each time. Its steps are those of the last one. Null: nobody looked, the flow has too many. */
+  again: number[] | null;
   steps: RoadStep[];
   /** The step it is at, by its place in the list. The last one when it is through. */
   at: number;
@@ -61,12 +69,14 @@ export async function thingFile(input: Asked & ({ process: string; key: string }
     if (!thing || (!road && !thing.events.length && thing.from === "events" && !thing.problem)) throw new HttpError(404, `This ${spoken(input.entity).toLowerCase()} is gone.`);
     const flow = road && flowsIn(here())[road.process.id];
     if (road && flow) withOpenRun(road, flow, thing);
+    if (road) withRounds(road, thing);
     return { thing, road };
   }
   const flow = flowsIn(here())[input.process];
   const about = followed().some(({ id }) => id === input.process) ? thingOf(input.key) : flow ? thingOf(input.key, flow.field) : null;
   const [road, thing] = await Promise.all([roadOf(input, by), about ? thingPage({ ...input, ...about }, by) : null]);
   if (road && flow && thing) withOpenRun(road, flow, thing);
+  if (road && thing) withRounds(road, thing);
   if (!road && !thing) throw new HttpError(404, "Nothing by this id in 30 days.");
   return { road, thing };
 }
@@ -81,11 +91,16 @@ async function theOneMeant({ entity, id, env, to }: Asked & { entity: string; id
 /** The step it waits for has not happened. The run that should make it happen is known when the step is a job. */
 function withOpenRun(road: RoadFile, flow: FlowJson, { events }: ThingPage) {
   const step = road.steps[road.at];
-  const on = flow.steps[road.at]?.on;
+  const on = (flow.steps.find(({ name }) => name === step?.kind) ?? flow.steps[road.at])?.on;
   if (!step || !on || step.run || road.ended || flow.jobs) return;
   const job = jobIn(on, here()) ?? jobKeyed(on.from);
   const run = job && (events.find((event) => event.open && event.job === job) ?? events.find((event) => event.job === job && event.outcome === "failed"));
   if (run) step.run = run.task;
+}
+
+/** Its story keeps what came before it began again, and says where it did. A line is written down when it is over. */
+function withRounds({ again }: RoadFile, { events }: ThingPage) {
+  for (const at of again ?? []) { const event = events.find(({ t, ms, open }) => !open && Math.abs(t + ms - at) < 2); if (event) event.again = true; }
 }
 
 /** The flow it stands in. An order goes through several: the one that is not over says more than one that is, then the one that failed or waits, then the longest. */
@@ -117,7 +132,7 @@ async function roadOf({ process: id, key, env, to }: Asked & { process: string; 
   const place = road.at.find(({ kind }) => kind === steps[at]?.kind);
   return {
     process: { id, title: process.title, noun: process.subject }, key, name: shortKey(process, key), customer: accountName(one.account), account: one.account ?? "",
-    now: to, began: road.began, ended: road.ended, steps, at: road.ended ? steps.length - 1 : at,
+    now: to, began: road.began, ended: road.ended, again: [], steps, at: road.ended ? steps.length - 1 : at,
     // Once it has the slot every other one waits for it, whichever came first.
     behind: place ? Math.max(0, (depths.get(place.kind)?.waiting ?? 0) - (place.state === "held" || place.state === "running" ? 0 : runs.filter((run) => run.kind === place.kind && run.state === "waiting" && (run.id === place.run || run.since < place.since)).length)) : 0,
     blocker: place && !place.failed ? (queues.find((queue) => queue.id === place.kind)?.blocker ?? null) : null,
@@ -169,22 +184,32 @@ async function flowRoad({ id, key, env, to }: { id: string; key: string; env: st
   if (!flow) return null;
   const project = projectHere() ?? DEFAULT_PROJECT;
   const moment = { env, from: to - 30 * DAY, to };
-  const [now, found] = await Promise.all([flowNow(project, id, moment, by), asked("rows", { from: flow.from, where: [{ [flow.by]: key }], rows: [flow.by, "state", "step", "waited", flow.took], limit: 1 }, boundsOf(project, moment, by))]);
+  const [now, found] = await Promise.all([flowNow(project, id, moment, by), asked("rows", { from: flow.from, where: [{ [flow.by]: key }], rows: [flow.by, "state", "step", "waited", "why", flow.took, ...(flow.ends ? [AGAIN] : [])], limit: 1 }, boundsOf(project, moment, by))]);
   const [row] = found?.rows ?? [];
   if (!now || !row) return null;
-  const { title, steps } = flowAsProcess(now);
+  const { title, steps: all } = flowAsProcess(now);
   const [state, began] = [String(row.state), Number(row.at)];
-  const passed = await passedOf(project, { env, from: began - 1_000, to }, by, flow, key);
-  const ended = state === "done" ? began + Number(row[flow.took]) : 0;
+  const came = await passedOf(project, { env, from: began - 1_000, to }, by, flow, key);
+  const ended = state === "done" || state === "ended" ? began + Number(row[flow.took]) : 0;
+  // What ended it is the last thing on its road, and what never came is not on it.
+  const as = String(row.why ?? "");
+  const waited = state === "done" ? all.length : all.findIndex(({ kind }) => kind === waitsFor(flow, String(row.step)));
+  // One that may not come, and did not before the next ones, is not one of its steps. Beside the one it waits for, it still can.
+  const isLeftOut = (i: number) => Boolean(flow.steps[i]!.optional) && !came[i] && i < waited && (state === "done" || flow.steps.slice(i + 1, waited + 1).some(({ beside }) => !beside));
+  const kept = state === "ended" ? [...all.flatMap((step, i) => (came[i] ? [{ step, came: came[i] }] : [])), { step: { ...all[0]!, kind: as, label: as, limit: 0 }, came: { at: ended, run: "" } }] : all.flatMap((step, i) => (isLeftOut(i) ? [] : [{ step, came: came[i] }]));
+  const [steps, passed] = [kept.map(({ step }) => step), kept.map(({ came }) => came)];
   const reached = steps.findIndex(({ kind }) => kind === waitsFor(flow, String(row.step)));
   const here_ = ended ? steps.length - 1 : Math.max(0, reached);
+  // Of one that has several ways, each has to be a job for a run to be missing.
+  const ways = (kind: string) => { const own = definitionsOf(project).manifest.journeys[flow.from]?.steps.find(({ name }) => name === kind); return own ? eachWay(own).map(({ on: { key } }) => ({ from: key })) : flow.steps.flatMap(({ name, on }) => (name === kind ? [on] : [])); };
+  const isByJobs = (kind: string) => { const its = ways(kind); return its.length > 0 && its.every((on) => jobIn(on, here()) ?? jobKeyed(on.from)); };
   return {
-    process: { id, title, noun: "" }, key, name: thingOf(key, flow.field)?.id ?? key, customer: "", account: "", now: to, began, ended, at: here_, behind: 0, blocker: null,
+    process: { id, title, noun: "" }, key, name: thingOf(key, flow.field)?.id ?? key, customer: "", account: "", now: to, began, ended, again: now.tooMany ? null : String(row[AGAIN] ?? "").split(" ").filter(Boolean).map(Number), at: here_, behind: 0, blocker: null,
     steps: steps.map((step, i): RoadStep => {
       const there = !ended && i === here_;
       const before = i ? (passed[i - 1]?.at ?? 0) : began;
       // The page asks up to a moment ago and its wait counts to now, so it could have come here before it left the last step.
-      return { kind: step.kind, label: step.label, provider: false, limit: step.limit, source: null, run: passed[i]?.run ?? "", code: "", late: there && state === "stuck", state: ended || i < here_ ? "done" : there ? (state === "failed" ? "failed" : "missing") : "ahead", from: there ? Math.max(before, to - Number(row.waited)) : ended || i < here_ ? before : 0, to: ended || i < here_ ? (passed[i]?.at ?? 0) : 0 };
+      return { kind: step.kind, label: step.label, provider: false, limit: step.limit, source: null, run: passed[i]?.run ?? "", ...(!passed[i]?.run && !isByJobs(step.kind) && { noRun: true as const }), code: "", late: there && state === "stuck", state: state === "ended" && i === here_ ? "ended" : ended || i < here_ ? "done" : there ? (state === "failed" ? "failed" : "missing") : "ahead", from: there ? Math.max(before, to - Number(row.waited)) : ended || i < here_ ? before : 0, to: ended || i < here_ ? (passed[i]?.at ?? 0) : 0 };
     }),
   };
 }

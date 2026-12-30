@@ -8,7 +8,7 @@ read_json() { node -p "const j=require('$root/$1/package.json'); $2"; }
 wrong=0
 sdk=$(read_json packages/sdk j.version)
 all=$(read_json . j.version)
-for dir in packages/sdk packages/adonis packages/nestjs packages/web .; do
+for dir in packages/sdk packages/adonis packages/nestjs packages/web packages/cli; do
   name=$(read_json $dir j.name)
   version=$(read_json $dir j.version)
   needs=$(read_json $dir "j.dependencies?.['@vigiejs/sdk'] ?? ''")

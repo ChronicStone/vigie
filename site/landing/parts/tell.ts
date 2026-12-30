@@ -4,7 +4,7 @@ import { linesOf } from '../lib/code.ts'
 import { more } from '../lib/kit.ts'
 import { read } from '../lib/read.ts'
 
-const CODE = `export const fulfilment = vigie.flow("order-fulfilment", {
+const CODE = `export const fulfilment = defineFlow("order-fulfilment", {
   label: "Order", follow: order, within: "4h",
   steps: {
     paid: { on: payments, within: "30m" },

@@ -137,6 +137,12 @@ test("cards: only real ones, also next to a date", () => {
   const id = "019a3000-0000-7000-8000-000000000001";
   expect(redactValue("url.path", `/v1/test-centers/${id}/groups`)).toBe(`/v1/test-centers/${id}/groups`);
   expect(redactValue("note", `${id} 4242 4242 4242 4242 ${id}`)).toBe(`${id} [CARD] ${id}`);
+  // A trace, a span or a commit may hold the digits of a card too. A card of digits alone, or beside a word, stays one.
+  for (const said of ["ab4242424242424242abcdefabcdefab", "4242424242424242abcdefabcdefabcd", "37828224631000ab", "c0ffee4242424242424242c0ffee4242424242ab"]) {
+    expect(redactValue("page.clicks", JSON.stringify([{ traceId: said }]))).toBe(JSON.stringify([{ traceId: said }]));
+    expect(redactValue("note", `00-${said}-b7ad6b7169203331-01 and 4242424242424242`)).toBe(`00-${said}-b7ad6b7169203331-01 and [CARD]`);
+  }
+  expect(redactValue("note", "card4242424242424242, x4242424242424242abcdefabcdefabcd")).toBe("card[CARD], x[CARD]abcdefabcdefabcd");
   for (const text of ["4242 4242 4242 4241", "ratio 0.4242424242424242"]) expect(redactValue("note", text)).toBe(text);
   const times = Array.from({ length: 1000 }, (_, i) => String(1_734_567_890_000 + i));
   expect(times.filter((time) => redactValue("note", time) !== time)).toEqual([]);
@@ -144,7 +150,7 @@ test("cards: only real ones, also next to a date", () => {
 
 test("a long text is read once", () => {
   const started = performance.now();
-  for (const text of [`${"a".repeat(400_000)} @`, "a@".repeat(200_000), "a%40".repeat(100_000), "%2525".repeat(80_000), "passwordA".repeat(40_000), '"token":'.repeat(50_000), "cookie: a".repeat(50_000), "password".repeat(50_000), "api_key".repeat(57_000), "Key (token".repeat(40_000), "postgres://a:".repeat(30_000), '"credentials":{'.repeat(26_000), "\\".repeat(400_000), "insert into a (password".repeat(17_000), "authorization: a ".repeat(23_000)]) redactValue("body", text);
+  for (const text of [`${"a".repeat(400_000)} @`, "a@".repeat(200_000), "a%40".repeat(100_000), "%2525".repeat(80_000), "passwordA".repeat(40_000), '"token":'.repeat(50_000), "cookie: a".repeat(50_000), "password".repeat(50_000), "api_key".repeat(57_000), "Key (token".repeat(40_000), "postgres://a:".repeat(30_000), '"credentials":{'.repeat(26_000), "\\".repeat(400_000), "4".repeat(400_000), "4-".repeat(200_000), "insert into a (password".repeat(17_000), "authorization: a ".repeat(23_000)]) redactValue("body", text);
   expect(performance.now() - started).toBeLessThan(1_500);
 });
 

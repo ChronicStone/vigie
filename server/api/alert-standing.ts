@@ -3,7 +3,7 @@ import type { AlertRule, AlertWhen } from "../../sdk/v1.ts";
 import { inKeys } from "../boards/names.ts";
 import { type Seen, isUnder, nextAfter } from "../definitions/watching.ts";
 import { config } from "../config.ts";
-import { countedIn } from "../lib/asked.ts";
+import { countedIn, several } from "../lib/asked.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { DOWN_METRIC, type Heartbeat, nextRun, planOf } from "../state/heartbeats.ts";
 import { cronWords } from "./schedules.ts";
@@ -113,7 +113,7 @@ export function planWords(plan: ReturnType<typeof planOf>): string {
   return n === 1 ? `Every ${{ day: "day", h: "hour", min: "minute", s: "second" }[name]}` : `Every ${n} ${name}${name === "day" ? "s" : ""}`;
 }
 
-const THINGS: Record<string, string> = ownNames({ "all:requests": "requests", "all:jobs": "jobs", "all:calls": "calls", "all:queries": "queries", "all:logs": "lines", "all:models": "calls", "all:pages": "pages seen", "all:clicks": "clicks", "all:visits": "visits", route: "requests", job: "jobs", call: "calls", page: "pages seen", click: "clicks" });
+const THINGS: Record<string, string> = ownNames({ "all:requests": "requests", "all:jobs": "jobs", "all:calls": "calls", "all:queries": "queries", "all:logs": "lines", "all:models": "calls", "all:pages": "pages seen", "all:clicks": "clicks", "all:visits": "visits", "all:queues": "queues", route: "requests", job: "jobs", call: "calls", page: "pages seen", click: "clicks" });
 const HOW = { sum: "in all", avg: "on average", min: "at least", max: "at most", p50: "for half of them", p75: "p75", p95: "p95", p99: "p99" } as const;
 const thingsIn = (asked: { from: string }, otherwise = "them") => { const { from } = inKeys(asked); return THINGS[from] ?? THINGS[from.slice(0, from.indexOf(":"))] ?? otherwise; };
 /** What stands after its figure: "14.3% of requests fail", "306 ms p95", "31 queries in one request". */
@@ -141,7 +141,7 @@ export function saidAfter(when: AlertWhen, noun?: string): string {
       if (when.ask.minus) return "";
       if (measure === "count") return `${things === "of them" ? "" : things}${when.ask.per ? ` in one ${when.ask.per === "task" ? "job" : "request"}` : ""}`.trim();
       if ("share" in measure) return `of ${things === "of them" ? "them" : things} ${wentOf(measure.share)}`.trim();
-      if ("uniq" in measure) return `different ${measure.uniq}`;
+      if ("uniq" in measure) return `different ${several(measure.uniq)}`;
       const [how] = Object.keys(measure) as [keyof typeof HOW];
       return HOW[how] ?? "";
     }

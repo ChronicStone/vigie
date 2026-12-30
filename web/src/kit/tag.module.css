@@ -21,7 +21,8 @@ h2 ~ .tag:has(time) { flex: 0 1000 auto; min-width: min-content; }
 h2 ~ .tag:has(time) > span { display: flex; flex-wrap: wrap; column-gap: 4px; height: var(--k-lead-caption); overflow: hidden; }
 @container (max-width: 320px) { h2 ~ .tag time { display: none; } }
 
-.state { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
+.state { display: inline-flex; max-width: 100%; align-items: center; gap: 8px; vertical-align: top; color: var(--k-text-2); white-space: nowrap; }
+.state > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .state::before { content: ""; flex: none; width: var(--k-mark); height: var(--k-mark); background: var(--k-unlit); forced-color-adjust: none; }
 .state[data-tone="bad"] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
 .state[data-tone="bad"]::before { background: var(--k-bad); }

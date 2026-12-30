@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { gathered, type TimePart } from "../../web/src/kit/time-split.tsx";
-import { countOf, foldedFirst, found, groupsOf, thrownOf } from "../../web/src/logs/fields.ts";
+import { countOf, found, groupsOf, openFirst, sumOf, thrownOf } from "../../web/src/logs/fields.ts";
 import { factsOf, partsOf } from "../../web/src/logs/told.ts";
 
 const line = { body: "GET /v1/cart 200 in 69ms", status: 200, duration: 69, kind: "request", service: "shop-api" };
 const groups = (attrs: Record<string, string>, row = line, also: Record<string, string> = {}) => groupsOf(row, attrs, also).map(({ name, of }) => [name, of.map(([field]) => field)]);
 
 describe("the fields of a line", () => {
-  test("the error first, then what the app says of its work, then who, the database, the request, the visitor and the machine", () => {
+  test("the error first, then what the app says of its work, then the request, who, the database, the visitor and the machine", () => {
     expect(groups({ "userAgent.os.name": "iOS", method: "GET", "db.queries": "4", "user.id": "u", "export.rows": "3", "export.kind": "csv", "error.name": "Refused", why: "No room" }, line, { version: "v7" })).toEqual([
-      ["Error", ["error.name", "why"]], ["Export", ["export.rows", "export.kind"]], ["Customer", ["user.id"]], ["Database", ["db.queries"]], ["Request", ["method"]], ["Visitor", ["userAgent.os.name"]], ["App", ["service", "version"]],
+      ["Error", ["error.name", "why"]], ["Export", ["export.rows", "export.kind"]], ["Request", ["method"]], ["Customer", ["user.id"]], ["Database", ["db.queries"]], ["Visitor", ["userAgent.os.name"]], ["App", ["service", "version"]],
     ]);
   });
   test("a word of its own stands alone with the others of its sort, and how it went with what it was", () => {
@@ -19,11 +19,27 @@ describe("the fields of a line", () => {
   test("nothing is left out but the stack, that has a place of its own, and what Vigie adds", () => {
     expect(groups({ "error.stack": "at a", "vigie.fingerprint": "f", "error.message": "Refused" })).toEqual([["Error", ["error.message"]], ["App", ["service"]]]);
   });
-  test("many fields: what only says how it ran is folded, and never the first group", () => {
+  test("what the log is about is open, with its error and what is not as usual, and the rest is one line each", () => {
     const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`http.header.${i}`, "x"]));
-    expect(foldedFirst(groupsOf(line, many, {}))).toEqual(["App"]);
-    expect(foldedFirst(groupsOf(line, { ...many, "export.rows": "3", "export.kind": "csv" }, {}))).toEqual(["Request", "App"]);
-    expect(foldedFirst(groupsOf(line, { method: "GET" }, {}))).toEqual([]);
+    const open = (attrs: Record<string, string>, about: string[] = []) => [...openFirst(groupsOf(line, attrs, {}), about)];
+    expect(open(many)).toEqual(["Request"]);
+    expect(open({ ...many, "export.rows": "3", "export.kind": "csv", "cart.id": "7", "cart.items": "2" })).toEqual(["Export"]);
+    expect(open({ ...many, "export.rows": "3", "export.kind": "csv", "cart.id": "7", "cart.items": "2" }, ["cart"])).toEqual(["Cart"]);
+    expect(open({ "error.name": "Gone", "user.id": "u", method: "GET" })).toEqual(["Error"]);
+    expect([...openFirst(groupsOf(line, { "audit.who": "Ada", "audit.what": "a price", "changes.price": "[10,12]", "changes.name": "[1,2]" }, {}), [], { "changes.price": { before: "10", after: "12" } })]).toEqual(["Changes", "Audit"]);
+    expect(open({ "error.name": "Gone", "user.id": "u", "user.plan": "pro" }, ["user.plan"])).toEqual(["Error", "Customer"]);
+  });
+  test("its heading says what all of its names begin with", () => {
+    expect(groupsOf(line, { "export.rows": "3", "export.kind": "csv", "user.id": "u", "workspace.id": "w", method: "GET", "http.size": "2" }, {}).map(({ name, under }) => [name, under])).toEqual([["Export", "export."], ["Request", undefined], ["Customer", undefined], ["App", undefined]]);
+  });
+  test("folded, a group says what matters of it", () => {
+    const attrs = { "export.rows": "3", "export.kind": "csv", "export.sent": "yes", "export.by": "ada", "user.id": "u_lina", method: "POST", path: "/v1/orders/7816/pay", "geo.country": "FR" };
+    const its = { method: "POST", path: "/v1/orders/7816/pay", status: 402, duration: 76 };
+    const sums = (who?: string) => Object.fromEntries(groupsOf(line, attrs, { version: "2.3.1", host: "MacBook-Pro", traceId: "f".repeat(32) }).map((group) => [group.name, sumOf(group, { ...its, who })!.map(({ value, says }) => says ?? value)]));
+    expect(sums()).toEqual({ Export: ["rows 3", "csv", "yes"], Customer: ["u_lina"], Request: ["POST", "/v1/orders/7816/pay", "402", "76 ms"], Visitor: ["FR"], App: ["shop-api", "2.3.1", "MacBook-Pro"] });
+    // A figure without its name says nothing.
+    expect(sumOf({ name: "Details", of: [["message", "sent"], ["durationMs", "76"], ["cached", "false"]] }, its)!.map(({ value, says }) => says ?? value)).toEqual(["sent", "76 ms", "cached no"]);
+    expect(sums("Lina Marchand").Customer).toEqual(["Lina Marchand"]);
   });
   test("they are found by their name and by their value", () => {
     const all = groupsOf(line, { "export.rows": "3118", "export.kind": "csv", "user.id": "usr_1" }, {});

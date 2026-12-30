@@ -14,7 +14,7 @@ import { useNarrow } from "../kit/media.ts";
 import { kindOf } from "./seen.ts";
 
 const THERE = { held: "Blocked", waiting: "Waiting", missing: "Waiting", running: "Running", failed: "Failed", scheduled: "Planned" } as const;
-const isOver = ({ state }: RoadStep) => state === "done" || state === "skipped";
+const isOver = ({ state }: RoadStep) => state === "done" || state === "ended" || state === "skipped";
 const isWrongAt = (step: RoadStep) => step.state === "held" || step.state === "failed" || step.late;
 /** It is stuck at a step: its worker is silent, given up, or past its time. */
 export const isBad = (road: RoadFile) => !road.ended && road.steps.some(isWrongAt);
@@ -37,7 +37,7 @@ export function roadFigures({ steps, at, ended, began, now, behind, process }: R
 
 /** How long it took, how often it was tried, or since when it is there. `tries`: how many times each run failed. */
 const figureOf = ({ state, from, to, run }: RoadStep, now: number, tries: ReadonlyMap<string, number>) => (state === "failed" ? ((tries.get(run) ?? 0) > 1 ? say.times(tries.get(run)!, "try") : "Failed") : state === "skipped" ? "Not needed" : state === "ahead" ? "Not yet" : !from ? (state === "done" ? "Done" : "") : to ? say.length(to - from) : say.since(from, now));
-const stageOf = (step: RoadStep, now: number, tries: ReadonlyMap<string, number>): Stage => ({ id: step.kind, name: step.label, bad: isWrongAt(step), state: step.state === "held" || step.state === "failed" || step.state === "done" || step.state === "skipped" || step.state === "ahead" ? step.state : "now", figure: figureOf(step, now, tries) });
+const stageOf = (step: RoadStep, now: number, tries: ReadonlyMap<string, number>): Stage => ({ id: step.kind, name: step.label, bad: isWrongAt(step), state: step.state === "held" || step.state === "failed" || step.state === "done" || step.state === "ended" || step.state === "skipped" || step.state === "ahead" ? step.state : "now", figure: figureOf(step, now, tries) });
 /** What the wait of the next one keeps of its steps. */
 export const stepsToCome = (road: RoadFile, tries: ReadonlyMap<string, number>) => stagesOf(road.steps.map((step) => stageOf(step, road.now, tries)));
 /** Its steps, side by side. The one that is chosen is read under them. */
@@ -149,7 +149,7 @@ export function StepRun({ calm, ...of }: Of & { /** The page has its white butto
 const ONE = "Last try";
 /** How wide a letter of a worker is, more or less. */
 const LETTER = 7;
-const NO_RUN: Partial<Record<RoadStep["state"], string>> = { ahead: "Not yet", skipped: "Not needed" };
+const NO_RUN: Partial<Record<RoadStep["state"], string>> = { ahead: "Not yet", skipped: "Not needed", ended: "It ended here" };
 
 const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** What the chosen step gave up on: where the code gave way, how many failed as it did, and what to do. */

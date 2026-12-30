@@ -1,9 +1,11 @@
+import { TOOK } from "./lib/took.ts";
 import { config } from "./config.ts";
 import { ClickHouseError, exec, onTheDisk, query, whenFree } from "./lib/clickhouse.ts";
 import { onOwnColumns } from "./lib/own-columns.ts";
 import { lacking, type Known } from "./state/own-columns.ts";
 import { withoutValues } from "./lib/store-problem.ts";
 import { COPIED, TELEMETRY_MIGRATIONS } from "./state/migrations/telemetry.ts";
+import { BAD_CALL } from "./lib/failed-call.ts";
 
 const DB = config.clickhouse.database;
 /** A store that starts with Vigie is still busy with its own tables. Vigie waits for it as long as `exec` does. */
@@ -11,11 +13,11 @@ const ask = <T>(sql: string) => whenFree(() => query<T>(sql), 12);
 
 /** The names people and agents query, so a query reads like the product and survives a column rename underneath. Written again at each start. */
 const VIEWS = [
-  `CREATE OR REPLACE VIEW events AS SELECT Timestamp, EventId, TraceId, ServiceName, Environment, Project, ServiceVersion, Kind, Body, BodyTemplate, Operation, Outcome, Status, Method, Route, DurationMs, TaskKind, TaskId, UserId, AccountId, Fingerprint, LogAttributes AS Fields, Kinds FROM logs`,
+  `CREATE OR REPLACE VIEW events AS SELECT Timestamp, EventId, TraceId, ServiceName, Environment, Project, ServiceVersion, Kind, Body, BodyTemplate, Operation, Outcome, Status, Method, Route, DurationMs, TaskKind, TaskId, UserId, AccountId, Fingerprint, LogAttributes AS Fields, Kinds, Counted FROM logs`,
   `CREATE OR REPLACE VIEW requests AS SELECT Timestamp, TraceId, ServiceName, Environment, Project, Method, Route, Status, DurationMs, Outcome, DbQueries, UserId, AccountId FROM logs WHERE Kind = 'request'`,
-  `CREATE OR REPLACE VIEW task_attempts AS SELECT Timestamp, TaskId, TaskKind, LogAttributes['task.key'] AS Key, toUInt32OrZero(LogAttributes['task.attempt']) AS Attempt, toUInt32OrZero(LogAttributes['task.run']) AS Run, Outcome, LogAttributes['taskOutcome.type'] AS Type, LogAttributes['taskOutcome.code'] AS Code, LogAttributes['workerId'] AS Worker, DurationMs, LogAttributes['task.subject.type'] AS SubjectType, LogAttributes['task.subject.id'] AS SubjectId, LogAttributes['task.causedBy'] AS CausedBy, TraceId, Environment, Project, AccountId FROM logs WHERE Kind = 'task'`,
+  `CREATE OR REPLACE VIEW task_attempts AS SELECT Timestamp, TaskId, TaskKind, LogAttributes['task.key'] AS Key, toUInt32OrZero(LogAttributes['task.attempt']) AS Attempt, toUInt32OrZero(LogAttributes['task.run']) AS Run, Outcome, LogAttributes['taskOutcome.type'] AS Type, LogAttributes['taskOutcome.code'] AS Code, LogAttributes['workerId'] AS Worker, ${TOOK} AS DurationMs, LogAttributes['task.subject.type'] AS SubjectType, LogAttributes['task.subject.id'] AS SubjectId, LogAttributes['task.causedBy'] AS CausedBy, TraceId, Environment, Project, AccountId FROM logs WHERE Kind = 'task'`,
   `CREATE OR REPLACE VIEW queries AS SELECT Timestamp, TraceId, ServiceName, Environment, Project, DbStatement AS Statement, toString(DbStatementHash) AS Hash, Duration / 1000000 AS DurationMs, StatusCode, TaskKind, TaskId, UserId, AccountId FROM spans WHERE DbStatement != ''`,
-  `CREATE OR REPLACE VIEW provider_calls AS SELECT Timestamp, TraceId, ServiceName, Environment, Project, if(SpanAttributes['peer.service'] != '', SpanAttributes['peer.service'], toString(PeerHost)) AS Provider, SpanAttributes['provider.operation'] AS Operation, toString(PeerHost) AS Host, HttpStatus AS Status, Duration / 1000000 AS DurationMs, (HttpStatus >= 400 OR StatusCode = 'Error') AS Failed, TaskKind, TaskId FROM spans WHERE PeerHost != '' AND DbStatement = '' AND SpanAttributes['db.system'] = ''`,
+  `CREATE OR REPLACE VIEW provider_calls AS SELECT Timestamp, TraceId, ServiceName, Environment, Project, if(SpanAttributes['peer.service'] != '', SpanAttributes['peer.service'], toString(PeerHost)) AS Provider, SpanAttributes['provider.operation'] AS Operation, toString(PeerHost) AS Host, HttpStatus AS Status, Duration / 1000000 AS DurationMs, ${BAD_CALL} AS Failed, TaskKind, TaskId FROM spans WHERE PeerHost != '' AND DbStatement = '' AND SpanAttributes['db.system'] = ''`,
 ];
 
 export async function migrate() {

@@ -1,5 +1,6 @@
 import { ownNames } from "../lib/own-names.ts";
 import { cacheCallOf, tableOf } from "../lib/said-calls.ts";
+import { isTaken } from "../lib/failed-call.ts";
 /** Turns the spans of one trace into the steps a person reads: named, nested, runs of one statement folded, each against what it usually takes. */
 type Attributes = Record<string, string>;
 export type StepSpan = { id: string; parent: string; name: string; kind: string; service: string; version: string; start: number; duration: number; status: string; message: string; attrs: Attributes; statement: string; hash: string; peer: string; httpStatus: number; taskKind: string };
@@ -37,7 +38,7 @@ export interface Step {
   /** The others got here, this one did not. */
   missing: boolean;
   /** A job this trace put in a queue: its run is another trace. */
-  run?: { id: string; trace: string; state: "waiting" | "done" | "failed" };
+  run?: { id: string; trace: string; state: "waiting" | "done" | "refused" | "failed" };
   service: string;
   version: string;
   file: { path: string; line: number; name: string } | null;
@@ -55,7 +56,7 @@ const RUN = 4;
 /** In ms. Less than this between a call that failed and the next is the code at work, not a pause. */
 const PAUSE = 100;
 const MODEL = ["gen_ai.request.model", "gen_ai.response.model", "ai.model.id"] as const;
-export const failed = (span: Pick<StepSpan, "status" | "httpStatus" | "kind">) => span.status === "Error" || (span.httpStatus >= 400 && (span.httpStatus >= 500 || span.kind !== "Server"));
+export const failed = (span: Pick<StepSpan, "status" | "httpStatus" | "kind" | "attrs">) => span.status === "Error" || (span.httpStatus >= (span.kind === "Server" ? 500 : 400) && !isTaken(span.attrs));
 
 export function kindOf(span: Pick<StepSpan, "attrs" | "statement" | "peer" | "httpStatus" | "kind">): StepKind {
   if (span.attrs["db.system"] === "redis") return "cache";
@@ -102,7 +103,7 @@ const fileOf = (attrs: Attributes) => {
 };
 
 export type Sample = { trace: string; version: string; id: string; parent: string; name: string; hash: string; statement: string; peer: string; kind: string; httpStatus: number; start: number; duration: number; status: string; attrs: Attributes };
-export type Queued = { id: string; kind: string; by: string; at: number; trace: string; began: number | null; duration: number; failed: boolean };
+export type Queued = { id: string; kind: string; by: string; at: number; trace: string; began: number | null; duration: number; failed: boolean; /** Its own work refused it. */ refused?: boolean };
 
 export function stepsOf(spans: readonly StepSpan[], logs: readonly StepLog[] = [], samples: readonly Sample[] = [], queued: readonly Queued[] = []) {
   const here = new Set(spans.map(({ id }) => id));
@@ -162,12 +163,12 @@ export function stepsOf(spans: readonly StepSpan[], logs: readonly StepLog[] = [
 const bare = (span: StepSpan): Step => ({ id: span.id, parent: null, depth: 0, kind: "code", name: "", start: 0, duration: 0, own: 0, calls: [], bad: false, carried: false, why: "", missing: false, service: span.service, version: span.version, file: null, statement: "", hash: "", status: 0, attrs: {}, logs: [] });
 const jobOf = (one: Queued, parent: Step, from: number): Step => ({
   ...parent, id: one.id, parent: parent.id, depth: parent.depth + 1, kind: "queue", name: one.kind, start: one.at - from, duration: one.duration, own: 0, calls: [], bad: false, carried: false, why: "", missing: false,
-  run: { id: one.id, trace: one.trace, state: one.began === null ? "waiting" : one.failed ? "failed" : "done" }, file: null, statement: "", hash: "", status: 0, attrs: one.began === null ? {} : { "task.waitMs": String(Math.max(0, one.began - one.at)) }, logs: [], usual: undefined, before: undefined,
+  run: { id: one.id, trace: one.trace, state: one.began === null ? "waiting" : one.refused ? "refused" : one.failed ? "failed" : "done" }, file: null, statement: "", hash: "", status: 0, attrs: one.began === null ? {} : { "task.waitMs": String(Math.max(0, one.began - one.at)) }, logs: [], usual: undefined, before: undefined,
 });
 const missingOf = (lost: Lost, parent: Step): Step => ({ ...parent, id: `${parent.id}:${lost.same}`, parent: parent.id, depth: parent.depth + 1, kind: kindOf(lost.span), name: nameOf(lost.span), start: parent.start + parent.duration, duration: 0, own: 0, calls: [], bad: false, carried: false, why: "", missing: true, file: fileOf(lost.span.attrs), statement: lost.span.statement, hash: lost.span.hash, status: 0, attrs: lost.span.attrs, logs: [], usual: undefined, before: undefined });
 
 /** Neighbours that run the same statement, and only those that did well: a failure is always its own step. */
-function runsOf<T extends Pick<StepSpan, "start" | "statement" | "hash" | "status" | "httpStatus" | "kind" | "name">>(siblings: readonly T[]): T[][] {
+function runsOf<T extends Pick<StepSpan, "start" | "statement" | "hash" | "status" | "httpStatus" | "kind" | "name" | "attrs">>(siblings: readonly T[]): T[][] {
   const runs: T[][] = [];
   for (const one of siblings.toSorted((a, b) => a.start - b.start)) {
     const last = runs.at(-1);

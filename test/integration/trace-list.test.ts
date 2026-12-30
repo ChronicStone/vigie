@@ -122,14 +122,14 @@ describe.skipIf(!CH)("the traces page", () => {
     const at = { ...window, env: "OPEN" };
     const one = (trace: string, route: string, status: string, ms: number) => span({ trace, id: "a", name: `GET ${route}`, kind: "Server", at: NOW - 1_800_000, ms, attrs: call("GET", route, status, "cus_1") }).replace("'PRD'", "'OPEN'");
     await exec(`INSERT INTO spans (Environment, Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ServiceVersion, InstanceId, Duration, StatusCode, StatusMessage, SpanAttributes) VALUES ${[
-      one("events", "/__transmit/events", "200", 1_200_000), one("socket", "/v1/chat", "101", 900_000), one("screen", "/v1/orders/live", "200", 600_000), one("slow-live", "/v1/scores/live", "200", 8_000), one("cart", "/v1/cart", "200", 40),
+      one("events", "/__transmit/events", "200", 1_200_000), one("events-2", "/__transmit/events", "200", 1_100_000), one("events-closed", "/__transmit/events", "200", 12_000), one("socket", "/v1/chat", "101", 900_000), one("screen", "/v1/orders/live", "200", 600_000), one("slow-live", "/v1/scores/live", "200", 8_000), one("cart", "/v1/cart", "200", 40),
     ].join(", ")}`);
     const slowest = async (more: Partial<Parameters<typeof traceLines>[0]> = {}) => (await traceLines({ ...at, slowest: true, ...more })).rows.map(({ id }) => id);
     expect(await slowest()).toEqual(["slow-live", "cart"]);
-    expect(await slowest({ q: "route:/__transmit/events" })).toEqual(["events"]);
-    expect(await slowest({ box: { from: at.from, to: at.to, least: 500_000, most: 2_000_000 } })).toEqual(["events", "socket", "screen"]);
-    expect(await traceLines(at)).toMatchObject({ rows: { length: 5 } });
-    expect((await traceField(at)).sums.all.traces).toBe(5);
+    expect(await slowest({ q: "route:/__transmit/events" })).toEqual(["events", "events-2", "events-closed"]);
+    expect(await slowest({ box: { from: at.from, to: at.to, least: 500_000, most: 2_000_000 } })).toEqual(["events", "events-2", "socket", "screen"]);
+    expect(await traceLines(at)).toMatchObject({ rows: { length: 7 } });
+    expect((await traceField(at)).sums.all.traces).toBe(7);
   });
 
   test("pages follow each other without a gap", async () => {

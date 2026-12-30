@@ -17,6 +17,8 @@ const OF_APP = /\.(m?js|css|woff2?)$/;
 /** A file of a build without the part that changes with each build. Nuxt gives its files no other name. A picture that the code does not name may be of someone: `/uploads/*.jpg`. */
 export function fileOf(url: string) {
   const { pathname } = new URL(url, location.href);
+  // No file is called so. What follows would read it again from each of its parts.
+  if (pathname.length > 1e3) return shapeOf(pathname);
   const path = pathname.replace(/[-.](?=[\w-]*[\dA-Z])[\w-]{8,}(?=\.\w+$)/, "").replace(/\/(?=[\w-]*(\d|[a-z][A-Z]|[A-Z]{2}))[\w-]{8}(?=\.\w+$)/, "/*");
   if (OF_APP.test(path)) return path;
   const at = path.lastIndexOf("/") + 1;
@@ -28,7 +30,7 @@ let readsTexts = true;
 /** From here on, only `data-vigie` gives a name. */
 export const hideTexts = () => void (readsTexts = false);
 /** What a person reads on a control, which the app wrote. Without numbers and e-mails. */
-const textOf = (element: Element) => (!readsTexts ? "" : element.getAttribute("aria-label") || (element as HTMLElement).innerText || element.getAttribute("title") || "").trim().replace(/\s+/g, " ").replace(/\S+@\S+|\d+/g, "#").slice(0, 60);
+const textOf = (element: Element) => (!readsTexts ? "" : element.getAttribute("aria-label") || (element as HTMLElement).innerText || element.getAttribute("title") || "").trim().replace(/\s+/g, " ").replace(/\S+/g, (word) => word.replace(/^.+@.+|\d+/g, "#")).slice(0, 60);
 const PRESSED = "button,a,summary,[data-vigie],[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox]";
 /** What it shows is what the app holds, a person or an order, or what someone chooses. Its text is never read. The button of a list shows what was chosen in it. */
 const OF_DATA = "a,td,[role=combobox],[aria-haspopup=listbox],[role=listbox],[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[role=link],[role=option],[role=row],[role=cell],[role=gridcell],[role=treeitem]";

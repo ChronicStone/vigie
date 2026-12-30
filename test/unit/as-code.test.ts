@@ -1,21 +1,9 @@
 import { expect, test } from "bun:test";
-import * as sdk from "../../sdk/index.ts";
-import { type AppJson } from "../../sdk/json/index.ts";
 import { type AlertRule, defineProcess, step } from "../../sdk/v1.ts";
-import { check } from "../../server/contract/check.ts";
 import { alertAsCode, alertFile, fileOf, isWritten, probeAsCode, processAsCode, ruleAsCode, sloAsCode, type Stays, thingsAsCode, type Written } from "../../server/definitions/as-code.ts";
 import { upgraded } from "../../cli/commands/upgrade.ts";
-import { defined } from "../support/defined.ts";
+import { readCode as read } from "../support/read-code.ts";
 
-/** Runs a file as an app would, and gives back what it defines. */
-function read(code: string): AppJson {
-  const js = new Bun.Transpiler({ loader: "ts" }).transformSync(code).replace(/import\s*{([^}]*)}\s*from "@vigiejs\/sdk";/, "const {$1} = sdk;").replace(/^export /gm, "");
-  const { app, problems } = defined(() => void new Function("sdk", js)(sdk));
-  expect(problems).toEqual([]);
-  const checked = check.app(JSON.parse(JSON.stringify(app)));
-  if (!checked.ok) throw new Error(JSON.stringify(checked.problems));
-  return checked.value;
-}
 const written = (one: Written | Stays): Written => { if (!isWritten(one)) throw new Error(one.why); return one; };
 /** What an alert says, once written as code and read again. */
 const again = (rule: AlertRule) => read(fileOf([{ all: [written(alertAsCode({ id: "it", name: "It", rule }))] }])).alerts.it;
@@ -34,7 +22,7 @@ test("an alert on two metrics is written with both", () => {
   expect(again({ when: { source: "question", ask: { ...failed, dividedBy: { from: "requests", where: [{ route: "/v1/orders" }], measure: "count" }, percent: true } }, above: 5, window: "1h", unit: "%" }))
     .toEqual({ label: "It", on: { key: "all:jobs" }, where: { outcome: "failed" }, measure: "count", dividedBy: { on: { key: "route:/v1/orders" }, measure: "count" }, percent: true, when: { above: 5 }, over: "1h" });
   expect(again({ when: { source: "question", ask: { ...failed, minus: { from: "tasks", measure: "count" } } }, below: 0, window: "1h" })).toMatchObject({ minus: { on: { key: "all:jobs" }, measure: "count" }, when: { below: 0 } });
-  expect(why({ when: { source: "question", ask: { ...failed, dividedBy: { from: "metric:pool.size", measure: { avg: "value" } } } } })).toContain('"pool.size"');
+  expect(again({ when: { source: "question", ask: { from: "metric:pool.used", measure: { max: "value" }, dividedBy: { from: "metric:pool.size", measure: { max: "value" } }, percent: true } }, above: 80, window: "5m", unit: "%" })).toMatchObject({ on: { key: "metric:pool.used" }, dividedBy: { on: { key: "metric:pool.size" }, measure: { max: "value" } }, percent: true });
 });
 
 test("the alerts of version 1 look at the same thing", () => {
@@ -46,9 +34,22 @@ test("the alerts of version 1 look at the same thing", () => {
   expect(read(fileOf([{ all: [written(alertAsCode({ id: "it", name: "It", rule: { when: { source: "late", clock: { at: "04:30", timezone: "Europe/Paris", on: ["mon", "fri"] }, runs: { from: "tasks", where: [{ kind: "nightly" }] } }, window: "1h", notify: "#shop" } }))] }])).jobs).toEqual({ nightly: { clock: { at: "04:30", timezone: "Europe/Paris", on: ["mon", "fri"] }, notify: ["#shop"] } });
 });
 
-test("what is said on the page of an alert, and not in code, is said above it", () => {
-  const rule: AlertRule = { when: { source: "absence", taskKind: "x" }, below: 1, window: "5m", for: "120s", quiet: { from: "22:00", to: "07:00" } };
-  expect(written(alertAsCode({ id: "it", name: "It", rule })).code).toStartWith("// It waits 2m before it speaks and is quiet from 22:00 to 07:00: say it again on its page.\nvigie.alert(");
+test("how long an alert waits and when it is quiet are said in code too", () => {
+  const quiet = { from: "22:00", to: "07:00" };
+  expect(again({ when: { source: "absence", taskKind: "x" }, below: 1, window: "5m", for: "120s", quiet })).toMatchObject({ on: { key: "job:x" }, for: "2m", quiet });
+  expect(again({ when: { source: "address", url: "https://shop.example/", monitor: "it" }, above: 2, window: "1m", quiet })).toMatchObject({ on: { key: "address:https://shop.example/" }, quiet });
+});
+
+test("a metric, a queue and what is stuck come back as they were said", () => {
+  const same = (ask: object, limit: object = { above: 5 }) => again({ when: { source: "question", ask } as never, window: "5m", ...limit });
+  expect(same({ from: "metric:heap", where: [{ "@pool": "main" }], measure: { max: "size" }, by: ["@host"] }, { above: 410, unit: "MB" })).toMatchObject({ on: { key: "metric:heap" }, where: { "@pool": "main" }, measure: { max: "size" }, by: ["@host"], when: { above: 410 } });
+  expect(same({ from: "metric:loop", measure: { max: "time" } }, { above: 200, unit: "ms" })).toMatchObject({ measure: { max: "time" }, when: { above: 200 } });
+  expect(same({ from: "metric:busy", measure: { avg: "percent" } }, { above: 80, unit: "%" })).toMatchObject({ measure: { avg: "percent" }, when: { above: 80 } });
+  expect(again({ when: { source: "metric", name: "db.connections", agg: "max" }, above: 5, window: "5m" })).toMatchObject({ on: { key: "metric:db.connections" }, measure: { max: "value" } });
+  expect(same({ from: "all:queues", where: [{ job: "Ship" }], measure: { max: "oldest" } }, { above: 900_000, unit: "ms" })).toMatchObject({ on: { key: "all:queues", only: { job: "Ship" } }, measure: { max: "oldest" }, when: { above: 900_000 } });
+  expect(same({ from: "all:queues", by: ["job"], measure: { max: "waiting" } })).toMatchObject({ on: { key: "all:queues" }, by: ["job"], measure: { max: "waiting" } });
+  expect(written(alertAsCode({ id: "it", name: "It", rule: { when: { source: "question", ask: { from: "flow:order", where: [{ state: "stuck" }], measure: "count" } }, above: 0, window: "5m" } })).code).toContain('on: order, where: { state: "stuck" }, above: 0');
+  expect(why({ when: { source: "question", ask: { from: "all:queues", measure: { max: "held" } } } })).toContain("something else of its queue");
 });
 
 test("an address and its alert are one", () => {
@@ -59,7 +60,7 @@ test("an address and its alert are one", () => {
 test("what cannot be said the same way is left where it is, with the reason", () => {
   expect(why({ when: { source: "sql", sql: "SELECT 1" } })).toContain("SQL");
   expect(why({ when: { source: "new-error" } })).toContain("Issues");
-  expect(why({ when: { source: "metric", name: "db.connections", agg: "max" } })).toContain('"db.connections"');
+  expect(why({ when: { source: "metric", name: "db.connections", agg: "latest" } })).toContain("read now");
   expect(why({ when: { source: "log-count", where: {}, search: "timeout" } })).toContain("words");
   expect(why({ when: { source: "log-count", where: { reason: "RATE_LIMITED" } } })).toContain("not named");
   expect(why({ when: { source: "question", ask: { from: "requests", measure: "count", by: ["@tenant"] } } })).toContain('"tenant"');
@@ -81,7 +82,7 @@ test("a folder of the first version is written, and nothing is wrong in them", a
   const { code, written: count, done, stays, failed } = await upgraded(new URL("../fixtures/definitions", import.meta.url).pathname, "comptoir-lune");
   const app = read(code);
   expect(failed).toEqual([]);
-  expect(Object.keys(app.alerts).length + Object.keys(app.flows).length + Object.keys(app.entities).length + 1).toBe(count);
+  expect(Object.keys(app.alerts).length + Object.keys(app.flows).length + Object.keys(app.entities).length + Object.keys(app.logs ?? {}).length + 1).toBe(count);
   expect(app.alerts["payments-fail"]).toBeDefined();
   expect(app.alerts.shop!.on).toEqual({ key: "address:https://shop.comptoir-lune.example", check: { every: "1m", status: 200, body: "Add to cart", within: "5s", certificate: 14 } });
   expect(app.project!.redact!.paths).toEqual(["parcelo/webhooks", "receipt-links"]);
@@ -107,9 +108,9 @@ test("a process of version 1 is the same steps once it is a flow", () => {
 
 test("the page and the agents show an alert as a file that can be kept", () => {
   expect(alertFile({ id: "checkout-fails", name: "Checkout fails", rule: { when: { source: "question", ask: { from: "event:checkout.paid", measure: "count" } }, below: 1, window: "1h" } })).toEqual({
-    code: `import { vigie } from "@vigiejs/sdk";\nimport { checkout } from "./events.ts";\n\nvigie.alert("checkout-fails", { label: "Checkout fails", on: checkout.paid, below: 1, over: "1h" });`,
+    code: `import { defineAlert } from "@vigiejs/sdk";\nimport { checkout } from "./events.ts";\n\ndefineAlert("checkout-fails", { label: "Checkout fails", on: checkout.paid, below: 1, over: "1h" });`,
   });
-  expect(probeAsCode({ id: "shop", name: "Shop", url: "https://a.example" }).code).toBe(`vigie.alert("shop", { label: "Shop does not answer", on: address("https://a.example") });`);
+  expect(probeAsCode({ id: "shop", name: "Shop", url: "https://a.example" }).code).toBe(`defineAlert("shop", { label: "Shop does not answer", on: address("https://a.example") });`);
   expect(alertFile({ id: "a", name: "A", rule: { when: { source: "log-count", where: {}, search: "refused" }, above: 1, window: "5m" } })).toEqual({ why: expect.stringContaining("words") });
 });
 
@@ -121,7 +122,7 @@ test("what somebody typed in an alert is never run by the code that is written f
       const made = written(alertAsCode({ id: "a", name: typed, rule: { when, window: "5m", above: 3, ...more } as never }));
       let [ran, alerts] = [0, 0];
       const code = fileOf([{ title: typed, all: [made] }], "// By vigie").replace(/^import .*$/m, "");
-      new Function("vigie", "ran", code)({ alert: () => void alerts++ }, () => void ran++);
+      new Function("defineAlert", "ran", code)(() => void alerts++, () => void ran++);
       expect([ran, alerts]).toEqual([0, 1]);
     }
   }

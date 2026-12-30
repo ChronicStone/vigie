@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/sdk",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "What your app does, in words your code checks: events with a type, and one file that names your jobs, routes, flows and alerts for Vigie.",
   "license": "MIT",
   "type": "module",
@@ -28,6 +28,34 @@
       "types": "./build/app.d.ts",
       "default": "./build/app.js"
     },
+    "./adapter": {
+      "types": "./build/host.d.ts",
+      "default": "./build/host.js"
+    },
+    "./adapter/check": {
+      "types": "./build/check.d.ts",
+      "default": "./build/check.js"
+    },
+    "./bullmq": {
+      "types": "./build/bullmq.d.ts",
+      "default": "./build/bullmq.js"
+    },
+    "./inngest": {
+      "types": "./build/inngest.d.ts",
+      "default": "./build/inngest.js"
+    },
+    "./worker": {
+      "types": "./build/worker.d.ts",
+      "default": "./build/worker.js"
+    },
+    "./hono": {
+      "types": "./build/in-hono.d.ts",
+      "default": "./build/in-hono.js"
+    },
+    "./relay": {
+      "types": "./build/relay.d.ts",
+      "default": "./build/relay.js"
+    },
     "./setup": {
       "types": "./build/setup.d.ts",
       "default": "./build/setup.js"
@@ -51,7 +79,7 @@
   },
   "scripts": {
     "typecheck": "tsrs --noEmit -p tsconfig.json",
-    "build": "rm -rf build && tsrs -p tsconfig.json",
+    "build": "rm -rf build && tsrs -p tsconfig.json && bun opentelemetry/build.ts",
     "prepack": "bun run build"
   },
   "keywords": [
@@ -71,27 +99,36 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "import-in-the-middle": "^3.6.0"
+  },
   "devDependencies": {
+    "@opentelemetry/auto-instrumentations-node": "0.83.1",
     "@types/node": "^24.0.0",
+    "inngest": "4.28.1",
+    "rolldown": "^1.2.0",
     "tsrs": "7.1.0"
-  },
-  "peerDependencies": {
-    "@opentelemetry/auto-instrumentations-node": ">=0.83"
-  },
-  "peerDependenciesMeta": {
-    "@opentelemetry/auto-instrumentations-node": {
-      "optional": true
-    }
   },
   "sideEffects": ["./build/register.js"],
   "engines": {
     "node": ">=20.19"
   },
   "imports": {
+    "#opentelemetry/*": {
+      "types": "./opentelemetry/types.d.cts",
+      "default": "./build/opentelemetry/*"
+    },
     "#ambient": {
       "types": "./build/ambient.d.ts",
+      "workerd": "./build/ambient.js",
       "browser": "./build/ambient.page.js",
       "default": "./build/ambient.js"
+    },
+    "#following": {
+      "types": "./build/following.d.ts",
+      "workerd": "./build/following.edge.js",
+      "browser": "./build/following.page.js",
+      "default": "./build/following.js"
     }
   }
 }

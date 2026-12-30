@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { checkConnection } from "../../cli/commands/connect.ts";
 import { versions } from "../../cli/commands/definitions.ts";
-import { tell } from "../../cli/commands/ask.ts";
+import { ask } from "../../cli/commands/ask.ts";
 import { login } from "../../cli/commands/login.ts";
 
 const HOSTILE = "\x1b]0;gone\x07\x1b[2Kshop\rdone\x9b1A";
@@ -31,7 +31,7 @@ test("a name with control characters moves no cursor", async () => {
   expect(found.at(-1)!.says).toContain("shop");
   expect(JSON.stringify(found.map(({ says }) => MOVES.test(says)))).not.toContain("true");
   for (const path of ["/raw", "/v1/releases"]) {
-    const answer = await tell<{ error: string }>({ url, token: "vd_x" }, path, {}).then(({ error }) => error, ({ message }: Error) => message);
+    const answer = await ask<{ error: string }>(url, path, { token: "vd_x", body: {} }).then(({ error }) => error, ({ message }: Error) => message);
     expect(answer).toContain("shop");
     expect(answer).not.toMatch(MOVES);
   }

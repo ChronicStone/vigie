@@ -73,7 +73,7 @@ function straightSql(process: Process, joins: boolean, looked: boolean) {
   const lates = steps.flatMap((one) => { const limit = limitOf(one.step); return limit ? [{ from: edge(`${came(one)} + ${limit}`), to: edge(one.last), is: `${one.last} > 0 AND ${one.last} - ${came(one)} > ${limit}` }] : []; });
   const NONE = "([]::Array(Int32), []::Array(Int64))";
   const counts = "straight AND ended >= {since:Int64}";
-  return `SELECT groupArrayIf((key, n), NOT straight) AS others, countIf(${counts}) AS count, groupArrayIf(ended - began, ${counts}) AS took,
+  return `SELECT groupArrayIf((key, n), NOT straight) AS others, countIf(${counts}) AS count, groupArrayIf(ended - began, ${counts} AND ended > began) AS took,
       sumMapIf([${slot("ended")}], [toInt64(1)], ${counts}) AS finished, sumMapIf([${edge("began")}, ${edge("ended")}], [toInt64(1), toInt64(-1)], ${counts} AND ${edge("ended")} > ${edge("began")}) AS underWay,
       ${lates.length ? `sumMapIf(arrayConcat(${lates.map(({ from, to, is }) => `if(${is} AND ${to} > ${from}, [${from}, ${to}], [])`).join(", ")}), arrayConcat(${lates.map(({ from, to, is }) => `if(${is} AND ${to} > ${from}, [toInt64(1), toInt64(-1)], [])`).join(", ")}), ${counts})` : NONE} AS late,
       sumForEachIf(${list(steps.map(({ last }) => `toUInt64(${last} > 0)`))}, ${counts}) AS through,

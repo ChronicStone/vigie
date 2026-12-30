@@ -24,10 +24,19 @@
     "../../sdk/client.ts",
     "../../sdk/runtime.ts",
     "../../sdk/ambient.page.ts",
+    "../../sdk/following.edge.ts",
+    "../../sdk/following.page.ts",
     "../../sdk/app.ts",
     "../../sdk/setup.ts",
     "../../sdk/register.ts",
     "../../sdk/spans.ts",
-    "../../sdk/v1.ts"
+    "../../sdk/v1.ts",
+    "../../sdk/host.ts",
+    "../../sdk/check.ts",
+    "../../sdk/relay.ts",
+    "../../sdk/bullmq.ts",
+    "../../sdk/inngest.ts",
+    "../../sdk/worker.ts",
+    "../../sdk/in-hono.ts"
   ]
 }

@@ -4,7 +4,7 @@ import { useScoped } from "@web/lib/api.ts";
 import { useOpen } from "@web/lib/go.tsx";
 import { at, clock, times } from "@web/lib/say.ts";
 import { type Subject, toOf } from "@web/lib/subject.ts";
-import { Answer, Block, ButtonLink, columnsOf, type Columns, Compared, Hole, IconButton, Ident, Note, Pairs, Table, Tag, TwoLines, usePlan } from "../kit/index.ts";
+import { Answer, Block, ButtonLink, columnsOf, type Columns, Compared, Hole, IconButton, Ident, Note, Pairs, Read, Table, Tag, TwoLines, usePlan } from "../kit/index.ts";
 import { Go } from "../shell/go.tsx";
 import css from "./web.module.css";
 import { factRead, factSaid, stay } from "./words.tsx";
@@ -27,7 +27,7 @@ function seenOf({ pages, began }: OneVisit): Seen[] {
 
 const row = columnsOf<Seen>();
 const COLUMNS: Columns<Seen> = [
-  row.accessor("page", { header: "Page", enableSorting: false, cell: ({ row: { original: { page, says, isBad } } }) => (says ? <TwoLines name={<Ident>{page}</Ident>} under={says} bad={isBad} /> : <Ident>{page}</Ident>), meta: { width: "minmax(0, 1fr)", waits: "name" } }),
+  row.accessor("page", { header: "Page", enableSorting: false, cell: ({ row: { original: { page, says, isBad } } }) => (says ? <TwoLines name={<Ident>{page}</Ident>} under={<span className={css.name} title={says}><Read as="error">{says}</Read></span>} bad={isBad} /> : <Ident>{page}</Ident>), meta: { width: "minmax(0, 1fr)", waits: "name" } }),
   row.accessor("ms", { header: "Time", enableSorting: false, cell: ({ row: { original: { ms, share, at: time, isBad, isHere } } }) => (isBad ? clock(time, "second") : isHere ? <span className={css.here}>Here now</span> : <span className={css.took}><Compared share={share}>{stay(ms!)}</Compared></span>), meta: { width: "272px", without: "116px", phone: "96px", align: "end", waits: "compared" } }),
 ];
 
@@ -67,7 +67,7 @@ export function VisitAbout({ of, asked }: { of?: VisitLine; asked: Asked }) {
   if (asked.error) return null;
   return (
     <Block kind={isBad ? "issue" : "provider"} tone={isBad ? "bad" : undefined} title={isBad ? "Met an error" : "Came from"} actions={isBad && (its ? its.issue && <ButtonLink render={<Go {...toOf({ is: "issue", id: its.issue })} />}>Open issue</ButtonLink> : <Hole w={96} as="control" />)}>
-      {fault && <div className={css.fault}><b>{fault.says}</b><Ident>{fault.page}</Ident></div>}
+      {fault && <div className={css.fault}><b><Read as="error">{fault.says}</Read></b><Ident>{fault.page}</Ident></div>}
       {!its && plan.lines > 0 && <div className={css.fault} aria-hidden="true"><b>{Array.from({ length: plan.lines }, (_, i) => <div key={i}><Hole w={i ? "40%" : "80%"} /></div>)}</b><span><Hole w={96} /></span></div>}
       {facts ? <Pairs rows={facts} /> : <Pairs waiting={plan.names} />}
     </Block>

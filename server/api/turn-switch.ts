@@ -1,4 +1,4 @@
-import { TURN, type Turn, type Turned } from "../../sdk/app.ts";
+import { TURN, type Turn, type Turned } from "../../sdk/outbox.ts";
 import { can } from "../access/can.ts";
 import { allow } from "../access/door.ts";
 import { DEFAULT_PROJECT, projectNamed } from "../access/store.ts";

@@ -58,22 +58,27 @@ export function SidePanel({ open, onClose, kind, title, actions, foot, of, grows
 }
 
 /** One thing to know of what happened: "Took", "31 s", and beside it what it is read against, "usually 1.2 s". */
-export interface Fact { label: string; value: string; /** A route, a job: read as the name it is. */ as?: "status" | "name"; note?: string; /** Far from what it usually is. */ tone?: "warn"; /** The field it is the value of: a press keeps only what has it. */ field?: readonly [name: string, value: string] }
-/** What happened, in its own words, and up to four facts under it. */
-export function Happened({ tag, says, facts, isError, isOn, onOnly }: { /** On a phone, where the header has no room beside its buttons. */ tag?: ReactNode; says: ReactNode; isError?: boolean; facts: readonly Fact[] | /** Their labels, while they come. */ { waiting: readonly string[] }; isOn: (name: string, value: string) => boolean; onOnly: (name: string, value: string) => void }) {
+export interface Fact { label: string; value: string; /** A route, a job: read as the name it is. */ as?: "status" | "name"; note?: string; /** Far from what it usually is. */ tone?: "warn" | "bad" | "good"; /** The field it is the value of: a press keeps only what has it. */ field?: readonly [name: string, value: string] }
+/** The words that the app gives to what happened: only some of them are bad news, or good. */
+export const News = ({ parts }: { parts: readonly { says: string; bad?: boolean; good?: boolean }[] }) => <>{parts.map(({ says, bad, good }, i) => (bad || good ? <span key={i} data-news={bad ? "bad" : "good"}>{says}</span> : says))}</>;
+/** What happened, in its own words, and what to know of it under them. */
+export function Happened({ tag, says, isTitled, beside, facts, isError, isOn, onOnly, children }: { /** The app says it in words of its own, or it is an error: it is the title of what is read. */ isTitled?: boolean; /** One quiet fact after the words: "2 since 30 Dec". */ beside?: ReactNode; /** What it went through. */ children?: ReactNode; /** On a phone, where the header has no room beside its buttons. */ tag?: ReactNode; says: ReactNode; isError?: boolean; facts: readonly Fact[] | /** Their labels, while they come. */ { waiting: readonly string[] }; isOn: (name: string, value: string) => boolean; onOnly: (name: string, value: string) => void }) {
   return (
     <div data-piece="happened" className={css.happened}>
       {tag && <div>{tag}</div>}
-      <p data-error={isError || undefined}>{says}</p>
+      <p data-error={isError || undefined} data-titled={isTitled || undefined}>{says}{beside && <small>{beside}</small>}</p>
       <dl>
         {"waiting" in facts ? facts.waiting.map((label) => <div key={label}><dt>{label}</dt><dd><Hole w={72} /></dd></div>) : facts.map(({ label, value, as, note, tone, field }) => {
           const read = <b data-tone={tone} data-as={as}>{as === "status" ? <span data-ink={statusInk(value)}>{value}</span> : as ? <Read>{value}</Read> : value}</b>;
           return <div key={label} data-long={value.length > 16 || undefined}><dt>{label}</dt><dd title={value}>{field ? <button type="button" aria-pressed={isOn(...field)} onClick={() => onOnly(...field)}>{read}</button> : read}{note && <span>{note}</span>}</dd></div>;
         })}
       </dl>
+      {children}
     </div>
   );
 }
+/** Why it happened and what to do about it, a line for each under what happened, on the two columns of its fields. */
+export const Reasons = ({ rows }: { rows: readonly (readonly [name: string, value: ReactNode])[] }) => <dl data-piece="reasons" className={css.reasons}>{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 
 /** One part of what is read there: its name, how many or how long, then what it holds, to the edges. */
 export function Section({ title, sum, fills, plain, actions, children }: { title: string; /** What it holds is one drawing or a few lines: no line under its name. */ plain?: boolean; /** What it comes to, beside its name: "18 steps". */ sum?: ReactNode; /** It has the height that is left, and scrolls alone under its header. */ fills?: boolean; /** A Field, quiet IconButtons, or one Button. */ actions?: ReactNode; children: ReactNode }) {

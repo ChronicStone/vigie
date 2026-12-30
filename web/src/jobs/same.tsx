@@ -6,9 +6,9 @@ import { Go } from "@web/lib/go.tsx";
 import { toOf } from "@web/lib/subject.ts";
 import { Block, ButtonLink, Hole, Line, Lines, Named, State, usePlan } from "../kit/index.ts";
 
-const STANDS: Record<RoadStep["state"], string> = { done: "Done", skipped: "Not needed", ahead: "Not yet", held: "Blocked", waiting: "Waiting", missing: "Waiting", running: "Running", failed: "Failed", scheduled: "Planned" };
+const STANDS: Record<RoadStep["state"], string> = { done: "Done", ended: "Ended", skipped: "Not needed", ahead: "Not yet", held: "Blocked", waiting: "Waiting", missing: "Waiting", running: "Running", failed: "Failed", scheduled: "Planned" };
 const isWrong = ({ state, late }: RoadStep) => state === "held" || state === "failed" || late;
-const isOver = ({ state }: RoadStep) => state === "done" || state === "skipped";
+const isOver = ({ state }: RoadStep) => state === "done" || state === "ended" || state === "skipped";
 
 /** What else is done for the same order, step by step, and where this run stands in it. It comes after the run, on the place it took last time. `waits`: the run itself is not there yet. */
 export function SameThing({ run, waits }: { run?: RunFile; waits: boolean }) {

@@ -1,5 +1,6 @@
 import { oneLine } from "../lib/as-name.ts";
 import { type AlertRule, type AlertWhen, type GoodAnswer, type Process, type RuleDefinition, type SloDefinition } from "../../sdk/v1.ts";
+import { type Kinds, ownIn, valueOf } from "../lib/field-kinds.ts";
 import { type AskJson, type ClockJson, type Duration, type FilterJson } from "../../sdk/json/index.ts";
 
 /**
@@ -7,14 +8,14 @@ import { type AskJson, type ClockJson, type Duration, type FilterJson } from "..
  * `vigie export`, and for the pages that show the code of what they made. It asks the server for nothing.
  */
 
-/** One definition in a file. `uses` is what it imports from the SDK besides `vigie`, `asks` what it needs of the project's own files: "events:checkout", "flow:order". */
+/** One definition in a file. `uses` is what it imports from the SDK besides the `define…` that it is, `asks` what it needs of the project's own files: "events:checkout", "flow:order". */
 export type Written = { id: string; code: string; uses: readonly string[]; asks?: readonly string[] };
 export type Stays = { id: string; why: string };
 export const isWritten = (one: Written | Stays): one is Written => "code" in one;
 
 const WIDE = 80;
 /** Code, among values. */
-class Raw {
+export class Raw {
   constructor(readonly code: string) {}
 }
 
@@ -49,10 +50,15 @@ const ALL: Readonly<Record<string, string>> = { requests: "requests", tasks: "jo
 /** What the engine calls otherwise. */
 const FIELDS: Readonly<Record<string, string>> = { kind: "job", routeName: "route" };
 type Said = { on: string; uses: string[]; asks: string[] };
-const member = (name: string) => (/^[A-Za-z_]\w*$/.test(name) ? `.${name}` : `[${text(name)}]`);
+export const member = (name: string) => (/^[A-Za-z_]\w*$/.test(name) ? `.${name}` : `[${text(name)}]`);
 
 /** What an alert is on, and what is left to say in `where`. A sentence when code has no word for it. */
 function subject(from: string, where: FilterJson): (Said & { where: FilterJson }) | string {
+  if (from === "all:queues") {
+    const { job, ...rest } = where;
+    if (Object.keys(rest).length) return "It asks for more of a queue than its job.";
+    return { ...(typeof job === "string" ? { on: `job(${text(job)})`, uses: ["job"] } : { on: text("jobs"), uses: [] }), asks: [], where: {} };
+  }
   const all = ALL[from] ?? (from.startsWith("all:") ? from.slice(4) : undefined);
   if (all) {
     const { kind, route, routeName, method, ...rest } = where;
@@ -73,17 +79,17 @@ function subject(from: string, where: FilterJson): (Said & { where: FilterJson }
     case "flow":
       return { on: camel(id!), uses: [], asks: [`flow:${id}`], where };
     case "metric":
-      return `It reads "${id}", a metric that something else than your code sends. Its alert is made on its page.`;
+      return { on: `metric(${text(id)})`, uses: ["metric"], asks: [], where };
     default:
       return `Code has no word for "${from}".`;
   }
 }
 
 /** The same conditions, in the words of an alert. A sentence when one has none. */
-function conditions(all: readonly FilterJson[]): Record<string, unknown> | string {
+function conditions(all: readonly FilterJson[], from?: string): Record<string, unknown> | string {
   const said: Record<string, unknown> = {};
   for (const [name, match] of all.flatMap((one) => Object.entries(one))) {
-    if (name.startsWith("@")) return `It asks for "${name.slice(1)}", which your code has not named. Give it to the job or the event with \`fields\`.`;
+    if (name.startsWith("@") && !from?.startsWith("metric:")) return `It asks for "${name.slice(1)}", which your code has not named. Give it to the job or the event with \`fields\`.`;
     const field = FIELDS[name] ?? name;
     if (field in said) return `It asks for "${field}" twice, in two ways.`;
     if (typeof match !== "object" || match === null || Array.isArray(match) || "not" in match || "contains" in match || "startsWith" in match) said[field] = match;
@@ -98,7 +104,7 @@ function conditions(all: readonly FilterJson[]): Record<string, unknown> | strin
 }
 
 type Notes = readonly string[];
-type Telling = { label?: string; notify?: string | readonly string[] };
+type Telling = { label?: string; notify?: string | readonly string[]; for?: string; quiet?: AlertRule["quiet"] };
 /** One alert, as the sentence that makes it. */
 function alert(id: string, { by = [], per, dividedBy, minus, ...ask }: AskJson, limit: Readonly<Record<string, unknown>>, telling: Telling, notes: Notes = []): Written | Stays {
   const about = half(ask);
@@ -107,7 +113,7 @@ function alert(id: string, { by = [], per, dividedBy, minus, ...ask }: AskJson, 
   const other = second && half(second);
   if (typeof other === "string") return { id, why: other };
   const groups = by.map((name) => FIELDS[name] ?? name);
-  const lost = by.find((name) => name.startsWith("@"));
+  const lost = ask.from.startsWith("metric:") ? undefined : by.find((name) => name.startsWith("@"));
   if (lost) return { id, why: `It asks for each "${lost.slice(1)}", which your code has not named. Give it to the job or the event with \`fields\`.` };
   const { label, ...told } = telling;
   const options = {
@@ -120,19 +126,24 @@ function alert(id: string, { by = [], per, dividedBy, minus, ...ask }: AskJson, 
     ...told,
   };
   const both = other ? [about, other] : [about];
-  return { id, uses: both.flatMap(({ uses }) => uses), asks: both.flatMap(({ asks }) => asks), code: `${notes.map(comment).join("")}vigie.alert(${text(id)}, ${object(options, "")});` };
+  return { id, uses: both.flatMap(({ uses }) => uses), asks: both.flatMap(({ asks }) => asks), code: `${notes.map(comment).join("")}defineAlert(${text(id)}, ${object(options, "")});` };
 }
 /** What a metric is on and what it measures there, in the words of an alert. A sentence when code has none for it. */
 function half({ from, where = [], measure }: Pick<AskJson, "from" | "where" | "measure">): { said: Record<string, unknown>; uses: string[]; asks: string[] } | string {
-  const read = conditions(where as readonly FilterJson[]);
+  const read = conditions(where as readonly FilterJson[], from);
   if (typeof read === "string") return read;
   // Named as the engine does, so that a job or a route can be told from them.
   const one = Object.assign({}, ...(where as readonly FilterJson[])) as FilterJson;
   const about = subject(from, one);
   if (typeof about === "string") return about;
-  const left = conditions([about.where]) as Record<string, unknown>;
+  if (from === "all:queues") {
+    const [figure] = typeof measure === "object" && "max" in measure ? [measure.max] : [];
+    if (figure !== "oldest" && figure !== "waiting") return "Code asks how long the oldest job waits, or how many do. This one asks for something else of its queue.";
+    return { said: { on: new Raw(about.on), waiting: figure === "oldest" ? "oldest" : "count" }, uses: about.uses, asks: [] };
+  }
+  const left = conditions([about.where], from) as Record<string, unknown>;
   const [how, what] = measure === "count" ? [undefined, undefined] : (Object.entries(measure)[0] as [string, string | FilterJson]);
-  const measured = typeof what === "object" ? conditions([what]) : what && (FIELDS[what] ?? what);
+  const measured = typeof what === "object" ? conditions([what], from) : from.startsWith("metric:") && ["time", "size", "percent"].includes(what!) ? "value" : what && (FIELDS[what] ?? what);
   if (typeof what === "object" && typeof measured === "string") return measured;
   return { said: { on: new Raw(about.on), ...(Object.keys(left).length && { where: left }), ...(how && { [how === "uniq" ? "unique" : how]: measured }) }, uses: about.uses, asks: about.asks };
 }
@@ -153,21 +164,20 @@ export function alertAsCode({ id, name, rule }: { id: string; name: string; rule
   const { when, above, below, sigma, for: hold, notify, quiet } = rule;
   const over = short(rule.window);
   const telling: Telling = { label: name, ...(notify && { notify }) };
-  // What is said on the page of an alert, and not in code.
-  const page = [...(hold ? [`waits ${short(hold)} before it speaks`] : []), ...(quiet ? [`is quiet from ${quiet.from} to ${quiet.to}`] : [])];
-  const aside = page.length ? [`It ${page.join(" and ")}: say it again on its page.`] : [];
+  const speaks = { ...(hold && { for: short(hold) }), ...(quiet && { quiet }) };
   if (when.source === "late") return late(id, when.clock, when.runs.where as readonly FilterJson[] | undefined, telling);
-  if (when.source === "budget") return alert(id, when.ask, { keep: when.keep, over }, telling, aside);
-  if (when.source === "address") return addressAsCode(when.monitor ?? id, name, when, above ?? 0, telling, aside);
+  if (when.source === "budget") return alert(id, when.ask, { keep: when.keep, over, ...speaks }, telling);
+  if (when.source === "address") return addressAsCode(when.monitor ?? id, name, when, above ?? 0, { ...telling, ...speaks });
   const asked = askOf(when);
   if (typeof asked === "string") return { id, why: asked };
   const { ask, atLeast, notes = [] } = asked;
   const limit = asked.below ?? below;
   const isTime = rule.unit === "ms" && typeof ask.measure === "object" && !("share" in ask.measure) && !("uniq" in ask.measure);
   const isShare = typeof ask.measure === "object" && "share" in ask.measure;
-  const typed = (value: number) => (isShare || ask.percent ? `${value}%` : isTime ? (value >= 1000 && value % 1000 === 0 ? short(`${value / 1000}s`) : `${value}ms`) : value);
+  const [read] = ask.from.startsWith("metric:") && typeof ask.measure === "object" ? Object.values(ask.measure) : [];
+  const typed = (value: number) => (read === "size" ? `${value}MiB` : read === "percent" ? `${value}%` : isShare || ask.percent ? `${value}%` : isTime ? (value >= 1000 && value % 1000 === 0 ? short(`${value / 1000}s`) : `${value}ms`) : value);
   const line = sigma !== undefined ? { above: "usual" } : limit !== undefined ? { below: typed(limit) } : { above: typed(above ?? 0) };
-  return alert(id, ask, { ...line, over, ...(atLeast && atLeast > 1 && { atLeast }) }, telling, [...notes, ...aside]);
+  return alert(id, ask, { ...line, over, ...(atLeast && atLeast > 1 && { atLeast }), ...speaks }, telling, notes);
 }
 
 /** An alert of the first version as the question that says the same, for a page that changes questions. Null when no question does. */
@@ -208,8 +218,8 @@ function askOf(when: Exclude<AlertWhen, { source: "late" | "budget" | "address" 
     case "absence":
       return { ask: { from: "tasks", ...filter({ kind: when.taskKind }), measure: "count" }, below: 1 };
     case "metric":
-      if (when.name === "vigie.heartbeat.down") return "It waits for a sign of life sent from outside. For a job that Vigie sees: vigie.job(YourJob, { every: \"5m\" }).";
-      return `It reads "${when.name}", a metric that something else than your code sends.`;
+      if (when.name === "vigie.heartbeat.down") return "It waits for a sign of life sent from outside. For a job that Vigie sees: defineJob(YourJob, { every: \"5m\" }).";
+      return levelOf(when);
     case "oldest-due":
       return "It looks at the job that waits longest, which is on the page of its queue.";
     case "log-count": {
@@ -232,8 +242,8 @@ function askOf(when: Exclude<AlertWhen, { source: "late" | "budget" | "address" 
 function late(id: string, clock: ClockJson, runs: readonly FilterJson[] = [], { label: _, ...telling }: Telling): Written | Stays {
   const kind = runs.length === 1 ? runs[0]!.kind : undefined;
   if (typeof kind !== "string") return { id, why: "It follows more than one kind of job." };
-  const when = "every" in clock ? { every: clock.every } : { at: clock.at, timezone: clock.timezone, days: clock.on };
-  return { id, uses: [], code: `vigie.job(${text(kind)}, ${object({ ...when, ...telling }, "")});` };
+  const when = "every" in clock ? { every: clock.every } : { at: clock.at, timezone: clock.timezone, days: clock.on, monthDay: clock.monthDay };
+  return { id, uses: [], code: `defineJob(${text(kind)}, ${object({ ...when, ...telling }, "")});` };
 }
 
 // ── An address ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -241,13 +251,13 @@ function late(id: string, clock: ClockJson, runs: readonly FilterJson[] = [], { 
 /** An address that is checked, and the alert that says when it does not answer. */
 function checked(id: string, label: string, url: string, check: Readonly<Record<string, unknown>>, telling: Telling = {}, notes: Notes = []): Written {
   const on = Object.keys(check).length ? `address(${text(url)}, ${text(check)})` : `address(${text(url)})`;
-  return { id, uses: ["address"], code: `${notes.map(comment).join("")}vigie.alert(${text(id)}, ${object({ label, on: new Raw(on), ...telling }, "")});` };
+  return { id, uses: ["address"], code: `${notes.map(comment).join("")}defineAlert(${text(id)}, ${object({ label, on: new Raw(on), ...telling }, "")});` };
 }
 const expected = ({ status, within, contains, certificate }: GoodAnswer = {}) => ({ ...(status && { status }), ...(contains && { body: contains }), ...(within && { within: within % 1000 ? `${within}ms` : short(`${within / 1000}s`) }), ...(certificate && { certificate }) });
 export const probeAsCode = ({ id, name, url, expect, good }: { id: string; name: string; url: string; expect?: number; good?: GoodAnswer }): Written => checked(id, `${name} does not answer`, url, expected({ status: expect, ...good }));
 /** It speaks once two of its last three checks failed. One that waited longer says so, for whoever wants that back. */
-const addressAsCode = (id: string, name: string, { url, every, good }: Extract<AlertWhen, { source: "address" }>, minutes: number, { notify }: Telling, notes: Notes): Written =>
-  checked(id, name, url, { ...(every && every > 1 && { every: `${every}m` }), ...expected(good) }, notify ? { notify } : {}, [...(minutes > 2 ? [`It waited ${minutes} minutes. This one speaks once two of its last three checks failed.`] : []), ...notes]);
+const addressAsCode = (id: string, name: string, { url, every, good }: Extract<AlertWhen, { source: "address" }>, minutes: number, { label: _, ...told }: Telling): Written =>
+  checked(id, name, url, { ...(every && every > 1 && { every: `${every}m` }), ...expected(good) }, told, minutes > 2 ? [`It waited ${minutes} minutes. This one speaks once two of its last three checks failed.`] : []);
 
 // ── Objectives and limits ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -306,14 +316,14 @@ const thingName = (subject: string) => (SDK.has(camel(subject)) ? `the${camel(su
 /** What processes follow, one entity for each. A key such as "order:order_7781" says which one it is. */
 export function thingsAsCode(processes: readonly Process[]): Written[] {
   const followed = new Map(processes.filter((one) => !cannotFlow(one)).toReversed().map(({ subject, keyPrefix }) => [subject, keyPrefix!]));
-  return [...followed].toReversed().map(([subject, prefix]) => ({ id: subject, uses: [], code: `export const ${thingName(subject)} = vigie.entity(${text(subject)}, ${prefix === `${subject}:` ? "{}" : object({ ids: [{ in: "task.key", as: `${prefix}*` }] }, "")});` }));
+  return [...followed].toReversed().map(([subject, prefix]) => ({ id: subject, uses: [], code: `export const ${thingName(subject)} = defineEntity(${text(subject)}, ${prefix === `${subject}:` ? "{}" : object({ ids: [{ in: "task.key", as: `${prefix}*` }] }, "")});` }));
 }
 const jobsOf = ({ steps }: Process) => steps.flatMap((step) => step.parallel ?? [step]);
 function cannotFlow(process: Process): string | undefined {
-  if (process.standing) return "It has nothing to follow. For a job on a clock: vigie.job(YourJob, { every: \"5m\" }).";
+  if (process.standing) return "It has nothing to follow. For a job on a clock: defineJob(YourJob, { every: \"5m\" }).";
   if (process.aliases?.length) return "It reads your database to know that two ids are the same one. In a flow, each step says its own: id: ({ payload }) => payload.orderId.";
   if (!process.keyPrefix) return "Nothing in the keys of its jobs says what it follows. Write a flow with the entity you mean.";
-  if (jobsOf(process).length < 2) return "It has one step, which is a job: vigie.job(YourJob, { within: \"5m\" }) says how long it may take.";
+  if (jobsOf(process).length < 2) return "It has one step, which is a job: defineJob(YourJob, { within: \"5m\" }) says how long it may take.";
   return undefined;
 }
 
@@ -334,17 +344,18 @@ export function processAsCode(process: Process, all: readonly Process[] = [proce
     const on = `job(${text(kind)})`;
     return `    ${name}: ${Object.keys(more).length ? text({ on: new Raw(on), ...more }) : on},`;
   }));
-  return { id, uses: ["job"], code: `export const ${camel(id)} = vigie.flow(${text(id)}, {\n  label: ${text(title)},\n  follow: ${thingName(subject)},\n${sla ? `  within: ${text(sla)},\n` : ""}  steps: {\n${lines.join("\n")}\n  },\n});` };
+  return { id, uses: ["job"], code: `export const ${camel(id)} = defineFlow(${text(id)}, {\n  label: ${text(title)},\n  follow: ${thingName(subject)},\n${sla ? `  within: ${text(sla)},\n` : ""}  steps: {\n${lines.join("\n")}\n  },\n});` };
 }
 
 // ── A file ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Where an event or a flow of the project comes from. Only its repository knows the file, so `vigie export` puts it there. */
 export const OWN = "definitions:";
+const definesIn = (code: string) => [...code.matchAll(/^(?:export const \w+ = )?(define\w+)\(/gm)].map(([, name]) => name!);
 /** Definitions in one file, under what they import. Two that would have one name are told apart. */
 export function fileOf(groups: readonly { title?: string; all: readonly Written[] }[], head = ""): string {
   const written = groups.flatMap(({ all }) => all);
-  const uses = ["vigie", ...[...new Set(written.flatMap((one) => one.uses))].toSorted((a, b) => a.localeCompare(b))];
+  const uses = [...new Set(written.flatMap((one) => [...definesIn(one.code), ...one.uses]))].toSorted((a, b) => a.localeCompare(b));
   const asks = [...new Set(written.flatMap((one) => one.asks ?? []))].toSorted((a, b) => a.localeCompare(b));
   const own = asks.map((id) => `import { ${camel(id.slice(id.indexOf(":") + 1))} } from "${OWN}${id}";`).join("\n");
   // A definition must not take the name of what it uses.
@@ -365,4 +376,74 @@ export function fileOf(groups: readonly { title?: string; all: readonly Written[
 export function alertFile(alert: { id: string; name: string; rule: AlertRule }): { code: string } | { why: string } {
   const written = alertAsCode(alert);
   return isWritten(written) ? { code: fileOf([{ all: [written] }]).trimEnd().replaceAll(new RegExp(`"${OWN}events:[^"]+"`, "g"), '"./events.ts"').replaceAll(new RegExp(`"${OWN}[^"]+"`, "g"), '"./vigie.ts"') } : { why: written.why };
+}
+
+// ── A log ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Only what the name itself says: a guess would write a wrong figure, and nobody would see it. */
+const UNITS: readonly (readonly [name: RegExp, unit: string])[] = [[/(?:^m|M|_m)s$/, "ms"], [/(?:^b|B|_b)ytes$/, "bytes"], [/(?:^s|S|_s)econds$/, "seconds"], [/(?:^p|P|_p)ercent$/, "percent"]];
+type Leaf = { path: readonly string[]; is: string; /** It has room in a title. */ isShort: boolean };
+type Shape = { [name: string]: Shape | readonly [Shape | Raw] | Raw };
+const SOME_ID = /(?:^i|I|_i)d$|^key$/;
+const NO_WORDS = /^(?:currency|url|link|href|email|phone|address|message|body|at|timestamp|date|time|signature|token|sql|query|statement)$|(?:At|_at|Url|Email|Date)$/;
+export const labelOf = (name: string) => { if (/^(?:ai|gen_ai)$/.test(name)) return "AI"; const said = name.replace(/(?<=[a-z\d])(?=[A-Z])|[_-]/g, " ").toLowerCase().replace(/(?<=.) (?:ms|bytes)$/, ""); return said.charAt(0).toUpperCase() + said.slice(1); };
+const MOST_LEAVES = 40;
+
+/**
+ * How a log that carries `field` could be drawn, from one that did: a start that compiles, with its real names. No value is
+ * in it, and a number whose unit nothing says is asked about above. Undefined: it carries no such field.
+ */
+export function logAsCode(field: string, attrs: Readonly<Record<string, string>>, kinds: Kinds = {}): string | undefined {
+  const uses = new Set<string>();
+  const unsure: string[] = [];
+  const of = (path: string, is: string, currency: unknown): Raw | undefined => {
+    const name = path.slice(path.lastIndexOf(".") + 1);
+    if (is !== "number" || SOME_ID.test(name)) return undefined;
+    const unit = typeof currency === "string" && /^[A-Z]{3}$/i.test(currency) && /amount|total|price|cost|value|refund/i.test(name) ? `money("${currency.toUpperCase()}")` : UNITS.flatMap(([ends, unit]) => (ends.test(name) ? [`${unit}()`] : []))[0];
+    if (!unit) unsure.push(path);
+    else uses.add(unit.slice(0, unit.indexOf("(")));
+    return unit ? new Raw(unit) : undefined;
+  };
+  const isOf = (value: unknown) => (typeof value === "number" ? "number" : typeof value === "boolean" ? "flag" : typeof value === "string" ? "text" : "other");
+  /** What the things of a list have, from the first ones. */
+  const each = (list: readonly unknown[], at: string): Shape | undefined => {
+    const things = list.slice(0, 20).filter((one): one is Record<string, unknown> => typeof one === "object" && one !== null && !Array.isArray(one));
+    const names = things.length === Math.min(20, list.length) ? [...new Set(things.flatMap((one) => Object.keys(one)))] : [];
+    const found = names.flatMap((name) => { const held = things.find((one) => one[name] !== null && one[name] !== undefined)!; const one = held && of(`${at}[].${name}`, isOf(held[name]), held.currency); return one ? [[name, one] as const] : []; });
+    return found.length ? Object.fromEntries(found) : undefined;
+  };
+  const leaves: Leaf[] = [];
+  const shape: Shape = {};
+  for (const name of Object.keys(attrs).filter((one) => one === field || one.startsWith(`${field}.`)).slice(0, MOST_LEAVES)) {
+    const path = name === field ? [] : name.slice(field.length + 1).split(".");
+    const { is, text: sent } = valueOf(attrs[name], ownIn(kinds, name));
+    leaves.push({ path, is, isShort: sent.length <= 60 && !sent.includes("\n") });
+    const last = path.at(-1) ?? field;
+    const list = is === "list" ? (JSON.parse(sent) as unknown[]) : undefined;
+    const alike = list && new Set(list.map(isOf));
+    const things = list && (each(list, name) ?? (alike?.size === 1 ? of(`${name}[]`, [...alike][0]!, undefined) : undefined));
+    const said: Shape[string] | undefined = things ? [things] : of(name, is, attrs[`${name.slice(0, name.lastIndexOf("."))}.currency`]);
+    if (is === "null" || is === "object") leaves.pop();
+    if (!said) continue;
+    let into = shape;
+    for (const part of [field, ...path].slice(0, -1)) into = (into[part] ??= {}) as Shape;
+    into[last] = said;
+  }
+  if (!leaves.length) return undefined;
+  const root = camel(field);
+  const given = `({ ${root === field ? field : `${/^[A-Za-z_]\w*$/.test(field) ? field : text(field)}: ${root}`} })`;
+  const ref = ({ path }: Leaf) => `${root}${path.map(member).join("")}`;
+  const nameOf = ({ path }: Leaf) => path.at(-1) ?? field;
+  // Names, states: what a person would say of it. An id comes after what it is the id of.
+  const [ids, words] = [leaves.filter((one) => one.path.length === 1 && SOME_ID.test(nameOf(one))), leaves.filter((one) => one.path.length === 1 && one.is === "text" && one.isShort && !SOME_ID.test(nameOf(one)) && !NO_WORDS.test(nameOf(one)))];
+  const title = words.length > 1 && !ids.length ? words.slice(0, 2).map((one) => `\${${ref(one)}}`).join(" ") : ids.length || words.length ? `${labelOf(field)} ${[...ids.slice(0, 1), ...words.slice(0, 1)].map((one) => `\${${ref(one)}}`).join(" ")}` : undefined;
+  const figures = leaves.filter(({ path, is }) => path.length < 2 && (is === "number" || is === "flag" || is === "list")).slice(0, 4);
+  const columns = `({ ${figures.map((one) => `${/^\w+$/.test(labelOf(nameOf(one))) ? labelOf(nameOf(one)) : text(labelOf(nameOf(one)))}: ${ref(one)}`).join(", ")} })`;
+  const lines = [
+    title && `  title: ${given} => \`${title}\`,`,
+    figures.length && `  columns: ${given} => ${columns},`,
+    ...(unsure.length ? [`  // A number says nothing of its unit. ${unsure.slice(0, 6).join(", ")}: is it ms(), bytes() or money("EUR")? A count needs nothing.`] : []),
+    Object.keys(shape).length && `  fields: ${object(shape, "  ")},`,
+  ].filter(Boolean);
+  return `import { ${[...uses, "defineLogRenderer"].toSorted((a, b) => a.localeCompare(b)).join(", ")} } from "@vigiejs/sdk";\n\ndefineLogRenderer(${text(field)}, {\n${lines.join("\n")}\n});\n`;
 }

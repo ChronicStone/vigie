@@ -1,10 +1,15 @@
 // From Loglane (MIT), see THIRD_PARTY_NOTICES.md.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { gzipSync } from "node:zlib";
+import { RELEASED } from "../../sdk/paths.ts";
 import { buildOf, mapId } from "../../server/lib/map-id.ts";
 import { MAX_SOURCE_MAP_BYTES, type SourceMap, toSourceMap } from "../../server/lib/source-map.ts";
-import { tell, type Vigie } from "./ask.ts";
+import { Misused } from "../ending.ts";
+import { bad } from "../say.ts";
+import { type Sender } from "./receipt.ts";
 
 /**
  * A bundle and its map get the same debug ID. The bundle says its own when it loads, under a stack trace that names its
@@ -23,7 +28,7 @@ const AT_ONCE = 6;
 
 /** The same files give the same ID, so a build that runs again does not store its maps twice. */
 export function debugIdFor(code: string, map: string): string {
-  const hex = new Bun.CryptoHasher("sha256").update(code).update("\0").update(map).digest("hex");
+  const hex = createHash("sha256").update(code).update("\0").update(map).digest("hex");
   const variant = "89ab"[Number.parseInt(hex[16]!, 16) % 4];
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -62,6 +67,13 @@ function mapFileOf(file: string, code: string): string | null {
   return candidates.find((candidate) => candidate !== undefined && existsSync(candidate)) ?? null;
 }
 
+/** Every map of a folder, of a style sheet or of a package too: whoever publishes the folder publishes them. */
+function mapsIn(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".map")).toSorted();
+}
+const stillIn = (folder: string, left: readonly string[]) => `Still in ${relative(process.cwd(), folder) || folder}: ${left.join(", ")}. Whoever fetches ${left.length === 1 ? "it" : "them"} reads your code: do not publish the folder with ${left.length === 1 ? "it" : "them"}.`;
+const inside = (folder: string, file: string) => !relative(resolve(folder), resolve(file)).startsWith("..");
+
 type Bundle = { file: string; mapFile: string; id: string; map: SourceMap };
 function prepare(file: string, name: string): Bundle | null {
   const code = readFileSync(file, "utf8");
@@ -88,16 +100,37 @@ function prepare(file: string, name: string): Bundle | null {
   return { file: name, mapFile, id, map };
 }
 
-/** Links the files of a build to their maps, and sends the maps without the code. For after the build and before the deploy: it changes the files. */
-export async function sendSourceMaps(vigie: Vigie, folder: string, { deleteMaps = false } = {}) {
-  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${folder} is not a folder.`);
+/** Links the files of a build to their maps, and sends the maps without the code. For after the build and before the deploy: it changes the files. `left`: what should have gone from the folder and is still there. */
+export async function sendSourceMaps(sender: Sender, folder: string, { deleteMaps = false } = {}) {
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Misused(`${folder} is not a folder.`);
   const files = scripts(folder);
   const bundles = files.flatMap((file) => prepare(file, relative(folder, file)) ?? []);
   if (!bundles.length) throw new Error(`No JavaScript file in ${folder} has a source map. Turn them on in your bundler, such as build.sourcemap in Vite.`);
-  for (let i = 0; i < bundles.length; i += AT_ONCE) await Promise.all(bundles.slice(i, i + AT_ONCE).map(({ id, map }) => tell(vigie, `/api/source-maps?id=${id}`, Bun.gzipSync(JSON.stringify(map)))));
-  // Only once all of them arrived: a build that stops halfway can run again.
-  if (deleteMaps) for (const { mapFile } of bundles) rmSync(mapFile);
-  return { sent: bundles.map(({ file, id }) => ({ file, id })), without: files.length - bundles.length };
+  let taken: Bundle[];
+  let receipt: string | undefined;
+  try {
+    taken = await sendAll(sender, bundles);
+    receipt = sender.keep();
+  } catch (error) {
+    if (deleteMaps) bad(stillIn(folder, mapsIn(folder)));
+    throw error;
+  }
+  // Vigie has them, or the receipt does: a build whose Vigie is away is published all the same.
+  if (deleteMaps) for (const { mapFile } of bundles) try { rmSync(mapFile, { force: true }); } catch { /* It is named below. */ }
+  const left = deleteMaps ? [...mapsIn(folder), ...(receipt && inside(folder, receipt) ? [relative(folder, resolve(receipt))] : [])] : [];
+  if (left.length) bad(stillIn(folder, left));
+  return { sent: taken.map(({ file, id }) => ({ file, id })), without: files.length - bundles.length, left };
+}
+
+/** Those that Vigie took. Those it did not, because it is away, are in the receipt. */
+async function sendAll<M extends { id: string; map: object }>(sender: Sender, maps: readonly M[]): Promise<M[]> {
+  const taken: M[] = [];
+  for (let i = 0; i < maps.length; i += AT_ONCE) {
+    await Promise.all(maps.slice(i, i + AT_ONCE).map(async (each) => {
+      if (await sender.send("a source map", `${RELEASED.sourceMaps}?id=${each.id}`, gzipSync(JSON.stringify(each.map)))) taken.push(each);
+    }));
+  }
+  return taken;
 }
 
 /** What stands at the top of a repository, where an image has the code without its history. */
@@ -121,8 +154,8 @@ function repositoryOf(folder: string) {
  * The maps of a server, beside the release it is: its files stay as they are. An error names its file, and Vigie knows the
  * service and the version it comes from.
  */
-export async function sendReleaseMaps(vigie: Vigie, folder: string, { service, version }: { service: string; version: string }) {
-  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`${folder} is not a folder.`);
+export async function sendReleaseMaps(sender: Sender, folder: string, { service, version }: { service: string; version: string }) {
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Misused(`${folder} is not a folder.`);
   const root = repositoryOf(folder);
   const maps = scripts(folder).flatMap((file) => {
     const mapFile = mapFileOf(file, readFileSync(file, "utf8"));
@@ -136,6 +169,5 @@ export async function sendReleaseMaps(vigie: Vigie, folder: string, { service, v
     return [{ id: mapId(buildOf(service, version), relative(folder, file).split(sep).join("/")), map: named }];
   });
   if (!maps.length) throw new Error(`No JavaScript file in ${folder} has a source map. Turn on "sourceMap" in tsconfig.json, or in your bundler.`);
-  for (let i = 0; i < maps.length; i += AT_ONCE) await Promise.all(maps.slice(i, i + AT_ONCE).map(({ id, map }) => tell(vigie, `/api/source-maps?id=${id}`, Bun.gzipSync(JSON.stringify(map)))));
-  return maps.length;
+  return (await sendAll(sender, maps)).length;
 }

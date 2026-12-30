@@ -1,0 +1,73 @@
+/**
+ * Puts what Vigie takes of OpenTelemetry in `build/opentelemetry`, so that an app installs none of it: one file for its SDK, and
+ * one for each library that it follows, which is read when the app loads that library.
+ *
+ * Nothing of it is changed. Its version is the one that `package.json` pins for `auto-instrumentations-node`, and a newer one
+ * comes by changing that number.
+ */
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { rolldown, type Plugin, type RolldownOutput } from "rolldown";
+import { libraryOf, noticeOf, written } from "../../../scripts/notices.ts";
+
+const here = import.meta.dirname;
+const out = join(here, "../build/opentelemetry");
+const NAME = "@opentelemetry/instrumentation-";
+const auto = createRequire(import.meta.url).resolve("@opentelemetry/auto-instrumentations-node");
+const from = createRequire(realpathSync(auto));
+
+/** The libraries that OpenTelemetry follows, and the class that follows each, as its own list says. */
+const list = readFileSync(join(dirname(auto), "utils.mjs"), "utf8");
+const classes = [...list.matchAll(/^import \{ (\w+) \} from "@opentelemetry\/instrumentation-([^"]+)";$/gm)].map(([, made, name]) => ({ made: made!, name: name! }));
+if (classes.length < 40) throw new Error(`The list of OpenTelemetry is written in another way: ${classes.length} libraries were read in it.`);
+
+/** The ways to send that Vigie never takes. The SDK names each of them. */
+const UNUSED = /^@opentelemetry\/(?:exporter-(?:zipkin|prometheus|trace-otlp-\w+|logs-otlp-http|\w+-otlp-grpc))$/;
+const ENTRY = "\0follows:";
+const sdk = realpathSync(from.resolve("@opentelemetry/sdk-node"));
+const inFiles: Plugin = {
+  name: "opentelemetry",
+  async resolveId(source, importer) {
+    if (source.startsWith(ENTRY) || UNUSED.test(source)) return source.startsWith("\0") ? source : `\0unused:${source}`;
+    // Installed beside us, and why is in hook.ts.
+    if (/^import-in-the-middle(?:\/|$)/.test(source)) return { id: source, external: true };
+    // Beside the list and not beside us: only the list is installed here.
+    if (importer?.startsWith(ENTRY)) return from.resolve(source).replace(/\.cjs$/, ".mjs");
+    // An install puts the same version in several places, and each would be here once more. The SDK's own is the one for all.
+    return source.startsWith("@opentelemetry/") ? this.resolve(source, sdk, { skipSelf: true }) : undefined;
+  },
+  load(id) {
+    if (id.startsWith("\0unused:")) return "const Unused = class {}; export { Unused as OTLPTraceExporter, Unused as OTLPMetricExporter, Unused as OTLPLogExporter, Unused as ZipkinExporter, Unused as PrometheusExporter };";
+    const each = classes.find(({ name }) => id === ENTRY + name);
+    return each && `export { ${each.made} as Follows } from "${NAME}${each.name}";`;
+  },
+};
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const make = { platform: "node", plugins: [inFiles], treeshake: { moduleSideEffects: false }, logLevel: "warn" } as const;
+// The names of classes and of functions are read while it runs, so they stay.
+const small = { compress: true, mangle: false, codegen: { removeWhitespace: true } } as const;
+const all = await rolldown({ ...make, input: { base: join(here, "base.ts"), ...Object.fromEntries(classes.map(({ name }) => [name, ENTRY + name])) } });
+const libs = await all.write({ dir: out, format: "cjs", minify: small, entryFileNames: "[name].cjs", chunkFileNames: "_[name].cjs" });
+const hook = await rolldown({ ...make, input: join(here, "hook.ts"), treeshake: true });
+const imports = await hook.write({ file: join(out, "hook.cjs"), format: "cjs", minify: small });
+
+/** Whoever installs this package gets their code, so their licences come with it. */
+const insideOf = ({ output }: RolldownOutput) => output.flatMap((file) => (file.type === "chunk" ? Object.entries(file.modules).flatMap(([id, { renderedLength }]) => (renderedLength ? [id] : [])) : []));
+const held = new Set([...insideOf(libs), ...insideOf(imports)].filter((id) => !id.startsWith("\0")).flatMap((id) => libraryOf(id) ?? []));
+writeFileSync(join(out, "LICENSES.md"), `# What this folder holds\n\nOpenTelemetry and what it needs, unmodified but for their spaces.\n\n${written([...held].map((folder) => ({ ...noticeOf(folder), where: ["this folder"] })))}\n`);
+writeFileSync(join(out, "package.json"), '{ "type": "commonjs" }\n');
+
+/**
+ * What is here, each read when it is asked for. The names are written out for a tool that makes one file of an app: it holds
+ * what it finds named. `modules`: what each library waits for, as it says itself. None: it follows what is always there.
+ */
+const load = createRequire(join(out, "base.cjs"));
+const libraries = classes.map(({ name }) => {
+  const { Follows } = load(`./${name}.cjs`) as { Follows: new (how: object) => { getModuleDefinitions(): { name: string }[] } };
+  const modules = [...new Set(new Follows({ enabled: false }).getModuleDefinitions().map((one) => one.name))];
+  return `  ${JSON.stringify(name)}: { modules: ${JSON.stringify(modules)}, read: () => require("./${name}.cjs") },\n`;
+});
+writeFileSync(join(out, "index.cjs"), `exports.base = () => require("./base.cjs");\nexports.libraries = {\n${libraries.join("")}};\n`);

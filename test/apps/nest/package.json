@@ -1,0 +1,31 @@
+{
+  "name": "shop-nest",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && tsc",
+    "migrate": "nest-outbox migrate --url $DATABASE_URL",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@nestjs/bullmq": "12.1.0",
+    "@nestjs/common": "12.8.0",
+    "@nestjs/core": "12.8.0",
+    "@nestjs/outbox": "1.0.1",
+    "@nestjs/platform-express": "12.8.0",
+    "@types/cookie-parser": "1.4.10",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@vigiejs/nestjs": "2.3.0",
+    "@vigiejs/sdk": "2.3.0",
+    "@vigiejs/web": "2.3.0",
+    "bullmq": "6.9.7",
+    "cookie-parser": "1.4.7",
+    "ioredis": "6.2.0",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

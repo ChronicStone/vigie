@@ -1,0 +1,35 @@
+{
+  "name": "shop-adonis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node ace build",
+    "start": "cd build && exec node bin/server.js",
+    "worker": "cd build && exec node ace.js queue:work"
+  },
+  "imports": {
+    "#config/*": "./config/*.js",
+    "#start/*": "./start/*.js",
+    "#controllers/*": "./app/controllers/*.js",
+    "#jobs/*": "./app/jobs/*.js",
+    "#middleware/*": "./app/middleware/*.js",
+    "#app/*": "./app/*.js",
+    "#events": "./app/events.js"
+  },
+  "dependencies": {
+    "@adonisjs/assembler": "8.6.2",
+    "@adonisjs/core": "7.7.2",
+    "@adonisjs/queue": "0.8.0",
+    "@adonisjs/redis": "11.0.0",
+    "@adonisjs/static": "2.0.2",
+    "@poppinss/ts-exec": "1.5.2",
+    "@types/node": "24.19.5",
+    "@vigiejs/adonis": "2.3.0",
+    "@vigiejs/sdk": "2.3.0",
+    "@vigiejs/web": "2.3.0",
+    "evlog": "2.41.0",
+    "reflect-metadata": "0.2.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.6"
+  }
+}

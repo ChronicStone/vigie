@@ -51,7 +51,7 @@ function Triage({ of }: { of: Open | undefined }) {
 /** What it hits, by its name alone: red says that it waits, and the squares say it in full to a reader. */
 function Impact({ of, needs }: { of: Open | undefined; needs: readonly Need[] | undefined }) {
   if (!of || !needs) return <div className={css.three}>{[0, 1, 2].map((i) => <One key={i} n={undefined} says={<Hole w={72} />} />)}</div>;
-  const all = [...needs.filter(isStuck).slice(0, 2).map(({ id, value, label = "", to }) => ({ id, n: value!, says: label, name: lowerFirst(label).replace(/ \S+$/, ""), to, bad: true })), { id: "customers", n: of.customers, says: `${noun(of.customers, "customer")} hit`, name: noun(of.customers, "customer"), to: undefined, bad: false }];
+  const all = [...needs.filter(isStuck).slice(0, 2).map(({ id, value, label = "", to }) => ({ id, n: value!, says: label, name: lowerFirst(label).replace(/ (?:put off|\S+)$/, ""), to, bad: true })), { id: "customers", n: of.customers, says: `${noun(of.customers, "customer")} hit`, name: noun(of.customers, "customer"), to: undefined, bad: false }];
   const cells = cellsOf(all.map(({ n }) => n), ROOM);
   return <div className={css.three}>{all.map(({ id, n, says, name, to, bad }) => <One key={id} n={n} says={to ? <Go to={to}>{name}</Go> : name} squares={n > 0 && <Squares of={Array<"bad" | "good">(cells(n)).fill(bad ? "bad" : "good")} says={`${count(n)} ${says}`} />} />)}</div>;
 }

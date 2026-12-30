@@ -1,13 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createInterface } from "node:readline/promises";
 import { basename, join } from "node:path";
 import { type Allowed, askForKey, firstRequest, type Found, logsOf, nameEnv, replacedIn, sayHello, setEnv, vigieGiven, vigieHere } from "../../sdk/setup.ts";
 import { homepage } from "../../package.json";
 import { type App, appsIn, configOf, from, hasServer, type Kind, makesPages, type Manager, managerOf, packageAt } from "../apps.ts";
 import { driversIn } from "../drivers.ts";
 import { inAdonis, inHandOf, inNest, inNext, inNuxt, inScript, inVite } from "../edits.ts";
-import { bad, bold, dim, ok } from "../say.ts";
+import { Away, Misused } from "../ending.ts";
+import { ask, bad, bold, dim, itsOutput, ok, told } from "../say.ts";
 import { BESIDE, type Watching, watching } from "../watching.ts";
 
 /** `vigie init`: connects what is in this folder, whatever it is. The packages do their own part, and this one knows which. */
@@ -25,7 +25,7 @@ const ADDS: Record<Manager, readonly string[]> = { npm: ["install", "--no-fund",
 /** At the top of a repository with workspaces, pnpm and Yarn 1 ask whether that is meant. */
 const top = (folder: string, manager: Manager) => (manager === "pnpm" && existsSync(join(folder, "pnpm-workspace.yaml")) ? ["-w"] : []);
 function run(folder: string, program: string, args: readonly string[], more: Record<string, string> = {}) {
-  return spawnSync(program, args, { cwd: folder, stdio: "inherit", env: { ...process.env, VIGIE_INIT: "1", ...more }, shell: process.platform === "win32" }).status === 0;
+  return spawnSync(program, args, { cwd: folder, stdio: itsOutput(), env: { ...process.env, VIGIE_INIT: "1", ...more }, shell: process.platform === "win32" }).status === 0;
 }
 function install(folder: string, ...names: string[]) {
   const { dependencies = {}, devDependencies = {} } = packageAt(folder) ?? {};
@@ -73,7 +73,7 @@ function inConfig(name: "vite" | "nuxt" | "next", edit: (source: string) => stri
     install(folder, "@vigiejs/web", ...also);
     const path = configOf(folder, name);
     if (!path && name === "next") {
-      writeFileSync(join(folder, "next.config.ts"), "import { withVigie } from '@vigiejs/web/next'\n\nexport default withVigie({})\n");
+      writeFileSync(join(folder, "next.config.ts"), "import { withVigie } from '@vigiejs/web/next'\n\nexport default withVigie({}, { texts: false })\n");
       ok("next.config.ts made, with withVigie()");
     } else if (path && change(path, edit)) ok(`${byHand.split("\n").at(-1)!.trim()} in ${basename(path)}`);
     else left(`${path ? basename(path) : `${name}.config`} is not written the way I know, so it was left as it is. Add:`, byHand);
@@ -102,7 +102,7 @@ const SETUP: Record<Kind, Setup> = {
     const { folder } = app;
     const { vigie, key, also, beside } = given;
     const apart = beside?.follows ? { VIGIE_BESIDE: "1" } : undefined;
-    install(folder, "@vigiejs/adonis", ...(apart ? [] : ["@adonisjs/otel"]), ...(makesPages(app) ? ["@vigiejs/web"] : []), ...also);
+    install(folder, "@vigiejs/adonis", ...(makesPages(app) ? ["@vigiejs/web"] : []), ...also);
     if (!run(folder, "node", ["ace", "configure", "@vigiejs/adonis", ...flagsOf(vigie, key)], apart)) throw new Error("node ace configure @vigiejs/adonis did not end well. What it said is above.");
     if (makesPages(app)) await SETUP.vite(app, given);
   },
@@ -111,9 +111,9 @@ const SETUP: Record<Kind, Setup> = {
     const command = join(folder, "node_modules/@vigiejs/nestjs/build/cli/init.js");
     if (!run(folder, "node", [command, "init", "--no-install", ...flagsOf(vigie, key)])) throw new Error("The installer of @vigiejs/nestjs did not end well. What it said is above.");
   },
-  vite: inConfig("vite", inVite, "import { vigie } from '@vigiejs/web/vite'\nplugins: [vigie()]"),
-  nuxt: inConfig("nuxt", inNuxt, "modules: ['@vigiejs/web/nuxt']"),
-  next: inConfig("next", inNext, "import { withVigie } from '@vigiejs/web/next'\nexport default withVigie(config)"),
+  vite: inConfig("vite", inVite, "import { vigie } from '@vigiejs/web/vite'\nplugins: [vigie({ texts: false })]"),
+  nuxt: inConfig("nuxt", inNuxt, "modules: ['@vigiejs/web/nuxt'], vigie: { texts: false }"),
+  next: inConfig("next", inNext, "import { withVigie } from '@vigiejs/web/next'\nexport default withVigie(config, { texts: false })"),
   async node(app, { vigie, key, beside }) {
     const { folder, name } = app;
     if (beside) install(folder, "@vigiejs/sdk");
@@ -126,7 +126,7 @@ const SETUP: Record<Kind, Setup> = {
 };
 /** Ours is loaded first, from the script that starts the app. */
 function startsWithUs({ folder }: App, built?: string) {
-  install(folder, "@vigiejs/sdk", "@opentelemetry/auto-instrumentations-node");
+  install(folder, "@vigiejs/sdk");
   const path = join(folder, "package.json");
   const source = readFileSync(path, "utf8");
   const { scripts = {} } = JSON.parse(source) as { scripts?: Record<string, string> };
@@ -159,8 +159,8 @@ ${alert}
 // Give a route, a job or an order the name your team uses, and say what should happen to it:
 // ${homepage}/docs/reference/code
 `;
-const OF_REQUESTS = start("vigie", `/** One request in twenty is answered with an error of ours. */
-vigie.alert("requests-fail", {
+const OF_REQUESTS = start("defineAlert", `/** One request in twenty is answered with an error of ours. */
+defineAlert("requests-fail", {
   label: "Requests fail",
   on: "requests",
   share: { status: { above: 499 } },
@@ -169,8 +169,8 @@ vigie.alert("requests-fail", {
   atLeast: 20,
 });
 `);
-const OF_PAGES = start("page, vigie", `/** One visitor in four waits long before the first page shows. */
-vigie.alert("home-slow", {
+const OF_PAGES = start("defineAlert, page", `/** One visitor in four waits long before the first page shows. */
+defineAlert("home-slow", {
   label: "The first page shows slowly",
   on: page("/"),
   p75: "lcp",
@@ -224,20 +224,12 @@ function forCi(root: string, url: string) {
   return { where: flow ? `.github/workflows/${flow}` : "your CI", line: `- run: npx @vigiejs/cli deploy\n  env:\n    VIGIE_URL: ${url}\n    VIGIE_DEPLOY_TOKEN: \${{ secrets.VIGIE_DEPLOY_TOKEN }}` };
 }
 
-async function ask(question: string, fallback: string) {
-  if (!process.stdin.isTTY) return fallback;
-  const reader = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = (await reader.question(`${question} ${dim(`(${fallback})`)} `)).trim();
-  reader.close();
-  return answer || fallback;
-}
-
 /** Where to send: what was given, the one of this machine, or an answer. */
 async function whichVigie(url: string | undefined): Promise<Found> {
   if (url) return vigieGiven(url);
   const here = await vigieHere();
   if (here) return here;
-  if (!process.stdin.isTTY) throw new Error("No Vigie runs on this machine. Say where yours is: vigie init --url https://vigie.example.com");
+  if (!process.stdin.isTTY) throw new Misused("No Vigie runs on this machine. Say where yours is: vigie init --url https://vigie.example.com");
   return vigieGiven(await ask("No Vigie runs on this machine. Where is yours?", "https://vigie.example.com"));
 }
 
@@ -260,8 +252,8 @@ export async function init(root: string, { url, key: given, only, ...asked }: As
   const found = appsIn(root);
   const wanted = only?.split(",").map((each) => each.trim());
   const apps = wanted ? found.filter(({ name, at }) => wanted.includes(name) || wanted.includes(at)) : found;
-  if (!found.length) throw new Error(`I find no app here that I know: AdonisJS, NestJS, Nuxt, Next.js, one built with Vite, or a Node server. Run this next to its package.json.\nAnything else sends OpenTelemetry: ${homepage}/docs/start/opentelemetry`);
-  if (!apps.length) throw new Error(`--only names none of these: ${found.map(({ name }) => name).join(", ")}.`);
+  if (!found.length) throw new Misused(`I find no app here that I know: AdonisJS, NestJS, Nuxt, Next.js, one built with Vite, or a Node server. Run this next to its package.json.\nAnything else sends OpenTelemetry: ${homepage}/docs/start/opentelemetry`);
+  if (!apps.length) throw new Misused(`--only names none of these: ${found.map(({ name }) => name).join(", ")}.`);
   const [wide, made] = [Math.max(...apps.map(({ name }) => name.length)), Math.max(...apps.map((app) => app.made.length))];
   for (const app of apps) say(`  ${bold(app.name.padEnd(wide))}  ${app.made.padEnd(made)}  ${dim(app.at || "here")}`);
   if (apps.length > 1 && /^n/i.test(await ask("\nConnect all of them? To choose: vigie init --only <names>", "yes"))) return 1;
@@ -278,7 +270,7 @@ export async function init(root: string, { url, key: given, only, ...asked }: As
   if (!key && vigie.mode === "server") {
     const name = apps.length > 1 ? (packageAt(root)?.name?.replace(/^@[^/]+\//, "") ?? basename(root)) : apps[0]!.name;
     const allowed = await askForKey(vigie, name, (asked) => say(`Say yes in Vigie. The code is ${bold(asked.code)}\n  ${asked.url}`), { pages: fronts.map((app) => app.name), server: servers.length > 0 });
-    if (!allowed) throw new Error(`Vigie at ${vigie.url} does not answer. Is it the address you open in a browser?`);
+    if (!allowed) throw new Away(`Vigie at ${vigie.url} does not answer. Is it the address you open in a browser?`);
     ({ key, pages, environment, secret } = allowed);
   }
 
@@ -301,9 +293,10 @@ export async function init(root: string, { url, key: given, only, ...asked }: As
       bad(error instanceof Error ? error.message : String(error));
     }
   }
-  const told = failed.length ? `${failed.join(", ")} ${failed.length === 1 ? "is" : "are"} not connected. What went wrong is above, and vigie init goes on from there.` : "";
+  told({ url: vigie.url, apps: apps.map(({ name, made, at }) => ({ name, made, at, connected: !failed.includes(name) })) });
+  const gone = failed.length ? `${failed.join(", ")} ${failed.length === 1 ? "is" : "are"} not connected. What went wrong is above, and vigie init goes on from there.` : "";
   if (failed.length === apps.length) {
-    say(`\n${told}`);
+    say(`\n${gone}`);
     return 1;
   }
   if (!asked["no-definitions"]) {
@@ -326,6 +319,6 @@ export async function init(root: string, { url, key: given, only, ...asked }: As
   for (const [name, where, what] of secrets) say(`    ${name!.padEnd(20)}${where!.padEnd(27)}${dim(what!)}`);
   if (watched.length) await waitFor(watched, vigie, { secret, environment });
   else say(`\nStart ${apps.length > 1 ? "them" : "it"}, open a page or call a route, and look at ${logsOf(vigie, environment)}`);
-  if (told) say(`\n${told}`);
+  if (gone) say(`\n${gone}`);
   return failed.length ? 1 : 0;
 }

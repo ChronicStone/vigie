@@ -1,9 +1,10 @@
 import { type AsyncLocalStorage } from "node:async_hooks";
 import { shapeOf } from "../known.ts";
-import { type Answering, errorOf, hex, inside, now, round, tellStage, when } from "./request.ts";
+import { type Answering, inside, knownBySpans, saysOf } from "./around.ts";
+import { errorOf, hex, now, round, tellStage, when, worseOf } from "./request.ts";
 import { giveWay, isOurs } from "./place.ts";
 import { builtin } from "./runtime.ts";
-import { type Fields, joins, sender } from "./send.ts";
+import { type Fields, joins, sender, soon } from "./send.ts";
 
 /**
  * What a framework that traces itself says, for an app that has no OpenTelemetry: as little of its interface as such a
@@ -16,7 +17,7 @@ const HOST = Symbol.for("vigie.host");
 type Time = number | Date | [number, number];
 type Context = { getValue(key: symbol): unknown; setValue(key: symbol, value: unknown): Context; deleteValue(key: symbol): Context };
 type Options = { kind?: number; attributes?: Fields; startTime?: Time; root?: boolean };
-type Root = { facts: Fields; error?: Answering["error"]; seen: Set<string>; calls: number; status?: number; one?: Answering };
+type Root = { facts: Fields; /** As in `Answering`. */ said: Fields; error?: Answering["error"]; seen: Set<string>; calls: number; status?: number; one?: Answering };
 /** What a span is for Vigie, when the framework has a word of its own for it. */
 export type Reading = {
   /** One request, from its first to its last byte. */
@@ -67,9 +68,10 @@ export class Span {
     const { traceId, spanId } = above?.spanContext() ?? {};
     this.trace = traceId ?? one?.trace ?? hex(16);
     this.parent = above?.root ? above.told : (spanId ?? one?.parent);
-    this.root = above?.root ?? { facts: one?.facts ?? {}, seen: new Set(), calls: 0, one };
+    this.root = above?.root ?? { facts: one?.facts ?? {}, said: one?.said ?? {}, seen: new Set(), calls: 0, one };
     this.kind = kind;
-    this.says = reading.stage(this);
+    // What the SDK of the app sends to Vigie is no call of the app.
+    this.says = String(attributes["http.url"]).startsWith(sender()?.url || "\n") ? undefined : reading.stage(this);
     this.told = this.says || reading.request(this) ? this.id : this.parent;
   }
   readonly kind?: number;
@@ -92,16 +94,7 @@ export class Span {
     const about = { trace: this.trace, span: this.id };
     this.reading.over?.(this, round(to - this.start));
     const request = this.reading.request(this);
-    if (request) {
-      const { facts, calls, one } = this.root;
-      const error = this.root.error ?? one?.error;
-      const { method, status, "route.pattern": route, path } = request;
-      const isBroken = Boolean(error) || Number(status) > 499;
-      const name = `${String(method)} ${String(route ?? path)}`;
-      sender()?.send({ span: name, kind: "server", trace_id: this.trace, span_id: this.id, parent_id: this.parent, time: when(this.start), durationMs: round(to - this.start), failed: isBroken || undefined, "http.request.method": method, "http.route": route, "http.response.status_code": status });
-      sender()?.send({ message: `${name} ${String(status)}`, level: isBroken ? "error" : undefined, outcome: isBroken ? "failed" : "succeeded", time: when(this.start), durationMs: round(to - this.start), trace_id: this.trace, span_id: this.id, ...request, ...facts, ...one?.extra, "ssr.calls": calls || undefined, error });
-      return;
-    }
+    if (request) return soon(() => this.tell(request, to));
     const name = this.says;
     if (!name) return;
     const url = typeof this.attributes["http.url"] === "string" ? URL.parse(this.attributes["http.url"]) : null;
@@ -110,6 +103,16 @@ export class Span {
       ? { name: `${String(this.attributes["http.method"] ?? "GET")} ${url.host}${shapeOf(url.pathname)}`, kind: "client", from: this.start, to, span: this.id, failed: this.failed, more: { "http.request.method": this.attributes["http.method"], "http.response.status_code": this.attributes["http.status_code"], "url.template": shapeOf(url.pathname), "server.address": url.host } }
       : { name, from: this.start, to, span: this.id, failed: this.failed });
   };
+  private tell(request: Fields, to: number) {
+    const { facts, calls, one } = this.root;
+    const { fields: { "vigie.level": level, ...fields }, onSpan } = saysOf(this.root.said);
+    const error = this.root.error ?? one?.error;
+    const { method, status, "route.pattern": route, path } = request;
+    const isBroken = Boolean(error) || Number(status) > 499;
+    const name = `${String(method)} ${String(route ?? path)}`;
+    sender()?.send({ span: name, kind: "server", trace_id: this.trace, span_id: this.id, parent_id: this.parent, time: when(this.start), durationMs: round(to - this.start), failed: isBroken || undefined, ...onSpan, "http.request.method": method, "http.route": route, "http.response.status_code": status });
+    sender()?.send({ ...fields, message: `${name} ${String(status)}`, level: worseOf(isBroken, level), outcome: isBroken ? "failed" : "succeeded", time: when(this.start), durationMs: round(to - this.start), trace_id: this.trace, span_id: this.id, ...request, ...facts, ...one?.extra, "ssr.calls": calls || undefined, error });
+  }
 }
 
 /** The span of whoever asked, on another machine. A framework writes on the span it finds, so this one takes everything and keeps nothing. */
@@ -127,6 +130,10 @@ export function followSpans(reading: Reading) {
   const isOver = () => !isOurs();
   const storage: AsyncLocalStorage<Context> = new hooks.AsyncLocalStorage<Context>();
   const active = () => storage.getStore() ?? NOWHERE;
+  knownBySpans(() => {
+    const span = isOver() ? undefined : (active().getValue(SPAN) as Span | undefined);
+    return span?.root && { unit: span.root.said, trace: span.trace, span: span.told, context: span.root.said };
+  });
   const run = <Out>(context: Context, make: (...args: unknown[]) => Out, self?: unknown, ...args: unknown[]) => storage.run(context, () => make.apply(self, args));
   const startSpan = (name: string, options: Options = {}, context = active()) => {
     const above = options.root ? undefined : (context.getValue(SPAN) as Span | undefined);

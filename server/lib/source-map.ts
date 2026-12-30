@@ -3,7 +3,7 @@
 // A bundle and its source map carry the same debug ID, which the Sentry SDKs send with an error for each file of its stack.
 
 /** A map without its source code. Reading one this large takes about 60 MB of memory. */
-export const MAX_SOURCE_MAP_BYTES = 15 * 1024 * 1024;
+export { MOST_OF_A_MAP as MAX_SOURCE_MAP_BYTES } from "../../sdk/paths.ts";
 
 export const DEBUG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

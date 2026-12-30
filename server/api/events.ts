@@ -5,10 +5,11 @@ import { alike, FEWEST, oddIn } from "../answers/odd-fields.ts";
 import { query } from "../lib/clickhouse.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { worded } from "../lib/search-words.ts";
-import { type Kinds, numberSql, type Value, valueOf } from "../lib/field-kinds.ts";
+import { type Kinds, numberSql, ownIn, type Value, valueOf } from "../lib/field-kinds.ts";
 import { db } from "../state/db.ts";
 import { readable } from "../state/readable.ts";
 import { type Actor, HttpError, scopeOf, scopeParams, where, type Scope } from "./http.ts";
+import { IS_LINE } from "../lib/counted.ts";
 import { type Filter, filterSql, HOT, KIND, LEVEL, listsIn, logFilter, type LogQuery, newestRows, parseSearch, readEvent } from "./logs.ts";
 import { toCreate } from "./place.ts";
 
@@ -102,7 +103,7 @@ export async function eventTable(input: EventsAsk): Promise<EventTable> {
     limit: limit ? { field: limit.field, over: Number(limit.values[0]) } : null,
     columns: kept ? kept.filter.split(" ") : picked.columns,
     by: kept ? "everyone" : "vigie",
-    fields: [...facts.keys()].toSorted((a, b) => depthOf(a) - depthOf(b) || a.localeCompare(b)).map((field) => { const { is, text } = valueOf(event(field)?.fields[field], event(field)?.kinds[field]); return { field, example: text.slice(0, 80), is }; }),
+    fields: [...facts.keys()].toSorted((a, b) => depthOf(a) - depthOf(b) || a.localeCompare(b)).map((field) => { const { is, text } = valueOf(ownIn(event(field)?.fields, field), ownIn(event(field)?.kinds, field)); return { field, example: text.slice(0, 80), is }; }),
   };
 }
 
@@ -249,7 +250,7 @@ async function halves<T>({ scope, within, question, words }: Half, measured: str
   const sql = filterSql([...within, ...question, ...traits], params, undefined, lists);
   const asked = [beside.sql, ...sql.slice(within.length, within.length + question.length)].join(" AND ");
   const fields = traits.length ? traits.map((_, i) => `ifNull(${sql[within.length + question.length + i]}, 0) AS t${i}`).join(", ") : `${FOUND} AS found`;
-  const rows = await query<{ side: number; n: number } & T>(`SELECT side, count() AS n, ${measured} FROM (SELECT ${fields}, toUInt8(ifNull(${asked}, 0)) AS side FROM logs WHERE ${[where(scope), ...sql.slice(0, within.length)].join(" AND ")}) GROUP BY side`, { params });
+  const rows = await query<{ side: number; n: number } & T>(`SELECT side, count() AS n, ${measured} FROM (SELECT ${fields}, toUInt8(ifNull(${asked}, 0)) AS side FROM logs WHERE ${[where(scope), IS_LINE, ...sql.slice(0, within.length)].join(" AND ")}) GROUP BY side`, { params });
   return [rows.find(({ side }) => side === 1), rows.find(({ side }) => side === 0)];
 }
 
@@ -327,7 +328,7 @@ export async function eventSides(input: EventsAsk): Promise<EventSide[]> {
   const base = filtersOf(every).filters;
   const params: Record<string, any> = { ...scopeParams(scope) };
   const sql = filterSql([...base, ...sides], params, undefined, await listsIn({ ...every, filters: [...base, ...sides] }, scope));
-  const [counts] = await query<{ has: number[] }>(`SELECT [${sql.slice(base.length).map((one) => `countIf(${one})`).join(", ")}] AS has FROM logs WHERE ${[where(scope), ...sql.slice(0, base.length)].join(" AND ")}`, { params });
+  const [counts] = await query<{ has: number[] }>(`SELECT [${sql.slice(base.length).map((one) => `countIf(${one})`).join(", ")}] AS has FROM logs WHERE ${[where(scope), IS_LINE, ...sql.slice(0, base.length)].join(" AND ")}`, { params });
   return sides.map(({ field, op, values: [value = ""] }, i) => ({ q: `${field}${op === "gt" ? ">" : op === "gte" ? ">=" : ":"}${worded(value)}`, field, op, value, events: counts?.has[i] ?? 0 })).filter(({ events }) => events >= FEWEST);
 }
 const SIDES = 4;

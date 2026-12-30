@@ -28,9 +28,9 @@ const asks = ({ local, secret }: Where) => (local || secret ? undefined : "asks 
 
 /** The one line of each, in the file that is its own. */
 const LINES: Record<Build, { file: string; text: string }> = {
-  vite: { file: "vite.config.ts", text: "import { vigie } from '@vigiejs/web/vite'\n\nexport default defineConfig({\n  plugins: [react(), vigie()], // after the one of your framework\n})" },
-  nuxt: { file: "nuxt.config.ts", text: "export default defineNuxtConfig({\n  modules: ['@vigiejs/web/nuxt'],\n})" },
-  next: { file: "next.config.ts", text: "import { withVigie } from '@vigiejs/web/next'\n\nexport default withVigie({ /* your config */ })" },
+  vite: { file: "vite.config.ts", text: "import { vigie } from '@vigiejs/web/vite'\n\nexport default defineConfig({\n  plugins: [react(), vigie({ texts: false })], // last\n})" },
+  nuxt: { file: "nuxt.config.ts", text: "export default defineNuxtConfig({\n  modules: ['@vigiejs/web/nuxt'],\n  vigie: { texts: false },\n})" },
+  next: { file: "next.config.ts", text: "import { withVigie } from '@vigiejs/web/next'\n\nexport default withVigie({ /* your config */ }, { texts: false })" },
 };
 
 /** What an agent is told, for the person who gives it: the same steps, one line each. */
@@ -39,9 +39,9 @@ const shortly = (where: Where) => [
   "",
   "# A website",
   "npm install @vigiejs/web",
-  "Vite     vigie() from '@vigiejs/web/vite', last in the plugins of vite.config",
-  "Nuxt     '@vigiejs/web/nuxt' in the modules of nuxt.config",
-  "Next.js  withVigie(config) from '@vigiejs/web/next' in next.config",
+  "Vite     vigie({ texts: false }) from '@vigiejs/web/vite', last in the plugins of vite.config",
+  "Nuxt     '@vigiejs/web/nuxt' in the modules of nuxt.config, with vigie: { texts: false }",
+  "Next.js  withVigie(config, { texts: false }) from '@vigiejs/web/next' in next.config",
   "",
   "# Its server",
   `NestJS     npx @vigiejs/nestjs init${answers(where)}`,
@@ -69,9 +69,9 @@ export function stepsOf(way: Way, where: Where, build: Build = "vite"): Step[] {
             `Connect this app to Vigie, at ${where.url}.`,
             "",
             "If it has a website, run: npm install @vigiejs/web",
-            "Vite, whatever the framework: add vigie() from '@vigiejs/web/vite' to the plugins of vite.config, last.",
-            "Nuxt: add '@vigiejs/web/nuxt' to the modules of nuxt.config.",
-            "Next.js: export withVigie(config) from next.config, with withVigie from '@vigiejs/web/next'.",
+            "Vite, whatever the framework: add vigie({ texts: false }) from '@vigiejs/web/vite' to the plugins of vite.config, last.",
+            "Nuxt: add '@vigiejs/web/nuxt' to the modules of nuxt.config, and vigie: { texts: false } beside them.",
+            "Next.js: export withVigie(config, { texts: false }) from next.config, with withVigie from '@vigiejs/web/next'.",
             ...(where.local ? [] : [`Set these where it is built. The key is made at ${where.url}/services/connect?way=web, for the addresses of the site:`, forBuild(where.url, "<browser key>")]),
             "More: https://vigie.chronicstone.dev/docs/start/frontend",
             "",

@@ -8,6 +8,7 @@ import { maskingFor } from "../state/redaction.ts";
 import { config } from "../config.ts";
 import { asPage, isVersion, kindInPage, mayBeInPage, metricOfPage } from "./from-page.ts";
 import { HERE, type Origin } from "./origin.ts";
+import { COUNTED } from "../lib/counted.ts";
 import { SENT_BY } from "../lib/sent-by.ts";
 
 type KV = { key: string; value?: AnyValue };
@@ -253,7 +254,7 @@ const ALSO_CALLED: Record<string, string> = ownNames({ critical: "fatal", crit: 
 
 /** A line sent without a level is an error when it says that something broke, and a plain line otherwise. A 404 is an answer. */
 function levelOf({ status, outcome, ...fields }: Record<string, string>) {
-  const broke = status ? Number(status) >= 500 : (outcome === "failed" && fields["taskOutcome.type"] !== "RETRY") || fields["error.message"] || fields["exception.message"];
+  const broke = status ? Number(status) >= 500 : (outcome === "failed" && fields["taskOutcome.type"] !== "RETRY") || (outcome !== "denied" && (fields["error.message"] || fields["exception.message"]));
   return broke ? { text: "error", number: 17 } : { text: "info", number: 9 };
 }
 
@@ -313,7 +314,9 @@ export function normalizeLogs(payload: any, origin: Origin = HERE) {
         nameJob(attributes);
         nameRoute(attributes);
         nameEvent(record, attributes);
-        delete attributes[SENT_BY];
+        // A page has nothing to keep quiet.
+        const isCounted = !page && attributes[COUNTED] === "true";
+        for (const name of [SENT_BY, COUNTED]) { delete attributes[name]; if (name === COUNTED) delete kinds[name]; }
         if (page) asPage(attributes, kinds)[SENT_BY] = "browser";
         if (resource.claimed) attributes["page.version"] = resource.claimed;
         // Who works on a job is the process that speaks of it, unless the app has a name of its own for its workers.
@@ -342,6 +345,7 @@ export function normalizeLogs(payload: any, origin: Origin = HERE) {
           BodyTemplate: patternOf({ body: line, template: templateSent(attributes), kind: kindOf(attributes), level: level.text }),
           LogAttributes: attributes,
           Kinds: kinds,
+          ...(isCounted && { Counted: true }),
           ResourceAttributes: resource.attrs,
         });
       }

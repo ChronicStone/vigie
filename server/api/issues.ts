@@ -7,7 +7,7 @@ import { can } from "../access/can.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { type Doer } from "../access/types.ts";
 import { config } from "../config.ts";
-import { accountName, loadPeople, personName } from "../lib/appdb.ts";
+import { accountName, loadPeople, personName, toldApart } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { sourceAround } from "../lib/source.ts";
 import { webAddress } from "../lib/web-address.ts";
@@ -212,7 +212,9 @@ async function whatTheyShare(teller: Teller, params: Record<string, string | str
   const held: Held[] = failed.filter(({ field }) => !SAYS_NOTHING.test(field)).map(({ field, value, n }) => ({ field, value, failed: n, well: wellOf.get(`${field}\n${value}`) ?? 0 }));
   // The values of a field that only successful work has still count: they say that the field is usually there.
   for (const [field, rows] of wellFields) for (const row of rows) if (!held.some((one) => one.field === field && one.value === row.value)) held.push({ field, value: row.value, failed: 0, well: row.n });
-  return inCommon(held, sizes?.failed ?? 0, sizes?.well ?? 0).map((one) => (one.field === "customer" ? { ...one, value: accountName(one.value) || one.value } : one));
+  const found = inCommon(held, sizes?.failed ?? 0, sizes?.well ?? 0);
+  const names = new Map(toldApart(found.flatMap(({ field, value }) => (field === "customer" ? [{ id: value, label: accountName(value) || value }] : []))).map(({ id, label }) => [id, label]));
+  return found.map((one) => (one.field === "customer" ? { ...one, value: names.get(one.value)! } : one));
 }
 
 type Moment = { at: number; kind: "release" | "error" | "person" | "message" | "agent"; says: string; who?: string; note?: string; /** Of this issue, in this release. */ errors?: number };

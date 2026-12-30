@@ -79,11 +79,11 @@ async function login(answer: "yes" | "no", rights = ["telemetry:read", "releases
 }
 
 test.skipIf(!CH)("without a sign-in a command says what it needs, and a no in the browser connects nothing", async () => {
-  expect((await onLaptop("mark", "Spring sale")).code).toBe(1);
+  expect((await onLaptop("mark", "Spring sale")).code).toBe(2);
   const { code, wrong } = await login("no");
-  expect(code).toBe(1);
+  expect(code).toBe(4);
   expect(wrong).toContain("You said no in the browser");
-  expect((await onLaptop("mark", "Spring sale")).code).toBe(1);
+  expect((await onLaptop("mark", "Spring sale")).code).toBe(2);
 }, 40_000);
 
 test.skipIf(!CH)("after a yes the commands act for her, with the rights she gave and no others", async () => {

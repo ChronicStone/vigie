@@ -8,7 +8,7 @@ import { type Fields } from "./send.ts";
  */
 const MOST_ALIKE = 3;
 /** Of an extension, of a script of another site that says nothing, or of a browser that is only busy. */
-const NOT_OURS = /^\w+-extension:|\b[a-z-]+-extension:\/\//;
+const NOT_OURS = /^\w+-extension:|[a-z-]-extension:\/\//;
 const NOISE = /^ResizeObserver loop|^Script error\.?$/;
 /** A file of the app that is not there any more, in the words of Chrome, Firefox and Safari. The last ones are for a server that answers with a page instead. */
 const GONE = /dynamically imported module|importing a module script failed|not a valid JavaScript MIME type/i;

@@ -53,6 +53,13 @@
   "exclude": [
     "node_modules",
     "sdk/client.ts",
-    "test/types"
+    "test/types",
+    "test/apps/hono",
+    "test/apps/workers",
+    "test/apps/nest",
+    "test/apps/adonis",
+    "test/apps/start",
+    "test/apps/next",
+    "test/apps/nuxt"
   ]
 }

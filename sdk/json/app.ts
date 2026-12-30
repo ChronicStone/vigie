@@ -1,4 +1,4 @@
-import { type ActionJson, type ClockJson, type EntityJson } from "./definition.ts";
+import { type ActionJson, type ClockJson, type EntityJson, type MonitorJson } from "./definition.ts";
 import { type ProjectJson } from "./manifest.ts";
 import { type MeasureJson } from "./query.ts";
 import { type BlockJson, type FactsJson, type TextJson } from "./screen.ts";
@@ -55,7 +55,11 @@ export type AppStepJson = Omit<WordsJson, "good"> & {
   optional?: true;
   /** At the same time as the step before it, not after it. */
   beside?: true;
+  /** Any of these does it too. Each has its own id and its own fields. */
+  or?: readonly { on: WhichJson; id?: TextJson; where?: FilterJson }[];
 };
+/** What ends a flow wherever it stands, and the word for it: "Cancelled". Nothing is waited for after that. */
+export type AppEndJson = { on: WhichJson; as: string; id?: TextJson; where?: FilterJson };
 /** Steps that follow one another, for each entity or for each visit. */
 export type AppFlowJson = KeptJson & {
   notify?: readonly string[];
@@ -64,6 +68,7 @@ export type AppFlowJson = KeptJson & {
   /** From the first step to the last. */
   within?: Duration;
   steps: readonly AppStepJson[];
+  ends?: readonly AppEndJson[];
 };
 
 /** The second of two metrics that an alert reads as one. */
@@ -88,6 +93,10 @@ export type AlertJson = Omit<KeptJson, "good"> & {
   over: Duration;
   /** Says nothing before this many were measured. */
   atLeast?: number;
+  /** Must hold this long before it speaks. */
+  for?: Duration;
+  /** Tells nobody between these hours. What still fires at the end of them is said then. */
+  quiet?: MonitorJson["quiet"];
 };
 
 /** How one of them is shown, in lists and on its own page. */
@@ -113,6 +122,8 @@ export type JobJson = SaidJson & CarriesJson & {
 };
 export type RouteJson = SaidJson & CarriesJson & { within?: Duration };
 export type ErrorJson = Omit<SaidJson, "title"> & { why?: TextJson; fix?: TextJson; problem?: false };
+/** What is known of every log that carries a field. `fields`: by the path of each, `payment.amount`, and `ai.toolCalls[].ms` inside a list. */
+export type LogJson = LooksJson & CarriesJson;
 export type AppEntityJson = SaidJson & Pick<EntityJson, "ids" | "link" | "load"> & CarriesJson;
 export type AppActionJson = Omit<KeptJson, "good"> & Pick<ActionJson, "needs" | "confirm" | "does"> & {
   /** The button gives some. The person is asked for the others. */
@@ -133,6 +144,8 @@ export type AppJson = {
   routes: ById<RouteJson>;
   /** By the class of the error, or its code. `card_*` stands for any ending. */
   errors: ById<ErrorJson>;
+  /** By the field that a log carries, in the order they are written: the first title that is whole is the one shown. Left out before 2.4. */
+  logs?: ById<LogJson>;
   entities: ById<AppEntityJson>;
   actions: ById<AppActionJson>;
   alerts: ById<AlertJson>;

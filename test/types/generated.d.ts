@@ -1,5 +1,7 @@
 /** What the adapters write from the routes of an app, and the Vite plugin from its router and the buttons it finds. */
-declare namespace Vigie {
+import "@vigiejs/sdk";
+
+declare module "@vigiejs/sdk" {
   interface Routes {
     "orders.pay": { id: string };
     "orders.show": { id: string };

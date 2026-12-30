@@ -7,7 +7,9 @@
 .over[data-slides] { animation: over 200ms var(--k-ease); }
 @keyframes over { from { transform: translateX(calc(100% + var(--k-between))); } }
 .over > section { flex: 1; }
-.inside { container: read / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.inside { --k-named: 196px; container: read / inline-size; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+/* Under a head that has names and values of its own, there is one column of values. */
+.inside:has(:is([data-piece="reasons"], [data-piece="broke-at"][data-line])) { --k-names: var(--k-named); }
 /* A block the project adds is one more part of it, not a block in a block. */
 .inside > [data-piece="block"] { border-width: 1px 0 0; border-radius: 0; }
 .inside > :first-child { border-top: 0; }
@@ -16,9 +18,24 @@
 .when { font-family: var(--k-mono); letter-spacing: var(--k-track-code); }
 
 .happened { display: flex; flex: none; flex-direction: column; gap: 12px; padding: 16px var(--k-edge); }
+.happened:has(> [data-titled]) { padding-block: 20px; }
+.happened:has(+ :is([data-piece="reasons"], [data-piece="broke-at"][data-line])) { padding-bottom: 12px; }
+.reasons { flex: none; margin: 0; padding: 0 var(--k-edge) 16px; font-size: var(--k-text-small); line-height: var(--k-lead); }
+.reasons:has(+ [data-piece="broke-at"][data-line]) { padding-bottom: 0; }
+.reasons > div { display: flex; gap: 8px; padding: 4px 0; }
+.reasons dt { flex: none; width: var(--k-named); color: var(--k-text-2); }
+.reasons dd { flex: 1; min-width: 0; margin: 0; color: var(--k-lit); font-weight: var(--k-weight-strong); overflow-wrap: anywhere; }
+.reasons a { color: var(--k-blue-ink); text-decoration: none; }
+@media (hover: hover) { .reasons a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .happened p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--k-lit); font-size: var(--k-text-title); font-weight: var(--k-weight-strong); line-height: var(--k-row-line); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .happened p code { font-size: inherit; font-weight: inherit; line-height: inherit; }
-.happened p[data-error] { font-size: var(--k-text-object); font-weight: var(--k-weight-name); }
+/* What the app calls it in words of its own. */
+.happened p[data-titled] { font-size: var(--k-text-event); font-weight: var(--k-weight-name); line-height: var(--k-lead-event); -webkit-line-clamp: 8; }
+.happened p small b { display: inline; color: var(--k-lit); font-size: var(--k-text-body); font-weight: var(--k-weight-strong); }
+.happened p small { margin-left: 12px; color: var(--k-text-2); font-size: var(--k-text-small); font-weight: var(--k-weight-plain); }
+.happened [data-news="bad"] { color: var(--k-bad-ink); }
+.happened [data-news="good"] { color: var(--k-ok-ink); }
+.happened p[data-error]:not([data-titled]) { font-size: var(--k-text-object); font-weight: var(--k-weight-name); }
 .happened dl { display: flex; gap: 28px; margin: 2px 0 0; }
 .happened dl:empty { display: none; }
 .happened dl > div { display: flex; flex: none; flex-direction: column; gap: 2px; }
@@ -29,6 +46,8 @@
 .happened b { display: block; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-name); text-overflow: ellipsis; }
 .happened b[data-as="name"] { font-weight: var(--k-weight-strong); }
 .happened b[data-tone="warn"], .happened b[data-tone="warn"] * { color: var(--k-warn-ink); }
+.happened b[data-tone="bad"] { color: var(--k-bad-ink); }
+.happened b[data-tone="good"] { color: var(--k-ok-ink); }
 .happened button { min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-underline-offset: 3px; cursor: pointer; }
 .happened button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
 .happened button[aria-pressed="true"] b { text-decoration: underline; text-decoration-color: var(--k-blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -52,7 +71,7 @@
   .rest { flex: none; overflow: visible; }
   .section[data-fills] > header { position: sticky; top: 0; z-index: 2; background: var(--k-ground); }
 }
-@media (max-width: 600px) { .happened dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; } .happened dl > div { min-width: 0; } .happened dd { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .actions { flex: 1; justify-content: flex-end; } .actions > :has(input) { flex: 1; width: auto; min-width: 0; } }
+@media (max-width: 600px) { .inside { --k-named: 92px; } .happened dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; } .happened dl > div { min-width: 0; } .happened dd { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .actions { flex: 1; justify-content: flex-end; } .actions > :has(input) { flex: 1; width: auto; min-width: 0; } }
 /* A phone brings a page closer when what is typed in is smaller. */
 @media (pointer: coarse), (max-width: 600px) { .section > header { --k-text-field: 16px; } }
 @media (prefers-reduced-motion: reduce) { .over[data-slides] { animation: none; } }

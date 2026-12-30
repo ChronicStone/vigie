@@ -1,7 +1,7 @@
 /** Acting on a job of an outbox from Vigie: what the app allows, what is said before, what it is asked, and what is kept of it. */
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { answering, PRESS, SIGNATURE, type Press, type Pressed, type Presses } from "../../sdk/app.ts";
-import { vigie } from "../../sdk/index.ts";
+import { defineProject } from "../../sdk/index.ts";
 import { delivered, standsLike } from "../../sdk/outbox.ts";
 import { agentAccess, personAccess } from "../../server/access/can.ts";
 import { type ProjectPermission } from "../../server/access/permissions.ts";
@@ -56,7 +56,7 @@ const elsewhere: Actor = { ...bob, access: personAccess({ userId: "bob" }, [hold
 const agent: Actor = (() => { const rights = [holding("telemetry:read", "personal-data:read", "tasks:act")]; return { id: "grant-1", name: "Assistant", through: "mcp", access: agentAccess({ userId: "ada", grantId: "grant-1", clientId: "c" }, rights, rights) }; })();
 const press = (id: string, action: TaskAction, more: object = {}, by = ada) => asCaller(by, "default", () => taskAction({ id, env, action, reason: "The customer called", ...more }, by));
 const audited = () => db.query<{ action: string; target_name: string; result: string; reason: string; environment: string }, []>("SELECT action, target_name, result, reason, environment FROM audit_event WHERE permission = 'tasks:act' AND target_type != 'approval' ORDER BY id").all();
-const addressed = (address?: string) => { const { app, problems } = defined(() => vigie.project("shop", address ? { app: { STG: address } } : {})); expect(problems).toEqual([]); keep("default", { app, places: {}, by: "test", note: "" }); };
+const addressed = (address?: string) => { const { app, problems } = defined(() => defineProject("shop", address ? { app: { STG: address } } : {})); expect(problems).toEqual([]); keep("default", { app, places: {}, by: "test", note: "" }); };
 
 beforeAll(async () => {
   if (!CH) return;

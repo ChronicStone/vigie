@@ -1,4 +1,4 @@
-import { type AskJson, type SelectionJson, type SignalJson } from "../../sdk/json/index.ts";
+import { type AskJson, type FieldJson, type SelectionJson, type SignalJson } from "../../sdk/json/index.ts";
 import { otherOf } from "../lib/two.ts";
 import { type Bounds } from "./bounds.ts";
 
@@ -24,13 +24,22 @@ export function withMetrics(vocabulary: Vocabulary, metrics: readonly Metric[]):
   return named.length ? { ...vocabulary, signals: { ...vocabulary.signals, ...Object.fromEntries(named) } } : vocabulary;
 }
 
+/** What an alert asks for when its limit has a unit: the same amount in milliseconds, in MB or as a percentage, however it is sent. One that is sent in something else has none. */
+const READ_AS: Readonly<Record<string, FieldJson>> = {
+  time: { kind: "duration", attribute: "vigie.metric.time" },
+  size: { kind: "number", attribute: "vigie.metric.size", unit: "MB" },
+  percent: { kind: "number", attribute: "vigie.metric.part", unit: "%" },
+};
 /** The same, from the question alone: an alert is checked without looking up what is received. */
-export function withItsMetric(vocabulary: Vocabulary, asked: SelectionJson & Pick<AskJson, "by" | "dividedBy" | "minus">): Vocabulary {
+export function withItsMetric(vocabulary: Vocabulary, asked: SelectionJson & Partial<Pick<AskJson, "by" | "measure" | "dividedBy" | "minus">>): Vocabulary {
   const other = otherOf(asked);
   return ofHalf(other ? ofHalf(vocabulary, { ...other, by: asked.by }) : vocabulary, asked);
 }
-function ofHalf(vocabulary: Vocabulary, { from, where = [], by = [] }: SelectionJson & Pick<AskJson, "by">): Vocabulary {
+function ofHalf(vocabulary: Vocabulary, { from, where = [], by = [], measure }: SelectionJson & Partial<Pick<AskJson, "by" | "measure">>): Vocabulary {
   if (!from.startsWith("metric:")) return vocabulary;
-  const names = [...by, ...where.flatMap((one) => Object.keys(one))].filter((name) => name.startsWith("@"));
-  return withMetrics(vocabulary, [{ name: from.slice("metric:".length), attributes: [...new Set(names)].map((name) => name.slice(1)) }]);
+  const names = [...by, ...where.flatMap((one) => Object.keys(one)), ...(typeof measure === "object" && "share" in measure ? Object.keys(measure.share) : [])].filter((name) => name.startsWith("@"));
+  const named = withMetrics(vocabulary, [{ name: from.slice("metric:".length), attributes: [...new Set(names)].map((name) => name.slice(1)) }]);
+  const [read] = typeof measure === "object" ? Object.values(measure) : [];
+  if (typeof read !== "string" || !Object.hasOwn(READ_AS, read) || Object.hasOwn(named.signals[from]!.fields ?? {}, read)) return named;
+  return { ...named, signals: { ...named.signals, [from]: { ...named.signals[from]!, fields: { ...named.signals[from]!.fields, [read]: READ_AS[read]! } } } };
 }

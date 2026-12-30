@@ -1,4 +1,4 @@
-import { type Kinds, looksOtherwise } from "../lib/field-kinds.ts";
+import { type Kinds, looksOtherwise, ownIn } from "../lib/field-kinds.ts";
 
 /** An event as it is stored: the text of its fields, and what the text does not say. */
 export type Event = { id: string; fields: Record<string, string>; kinds: Kinds };
@@ -6,8 +6,8 @@ type Is = "text" | "number" | "flag" | "null" | "many";
 
 /** What a field is, without reading what a list holds. */
 export function isOf({ fields, kinds }: Event, field: string): Is | null {
-  const text = fields[field];
-  const kind = kinds[field];
+  const text = ownIn(fields, field);
+  const kind = ownIn(kinds, field);
   if (kind === "null") return "null";
   if (text === undefined) return null;
   if (kind) return "text";

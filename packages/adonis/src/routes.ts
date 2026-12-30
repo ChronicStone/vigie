@@ -6,9 +6,7 @@ type Listed = Known extends { ALL: infer All } ? All : {}
 /** Your routes, by name, with their params: `{ "orders.pay": { id: string } }`. */
 export type RoutesOfApp = { [Name in keyof Listed]: Listed[Name] extends { params?: infer Params } ? NonNullable<Params> : unknown }
 
-declare global {
-  namespace Vigie {
-    /** So that `route("orders.pay")` of `@vigiejs/sdk` completes from your own routes, and a renamed one stops compiling. */
-    interface Routes extends RoutesOfApp {}
-  }
+declare module '@vigiejs/sdk' {
+  /** So that `route("orders.pay")` of `@vigiejs/sdk` completes from your own routes, and a renamed one stops compiling. */
+  interface Routes extends RoutesOfApp {}
 }

@@ -8,11 +8,11 @@
 .split i[data-kind="cache"] { --hue: var(--k-step-cache); }
 .split i[data-kind="queue"] { --hue: var(--k-step-queue); }
 .split i[data-bad] { --hue: var(--k-bad); }
-/* Three rows, whatever there is to say: what is under it stays where it is from one line to the next. */
-.split ul { display: flex; flex-direction: column; gap: 4px; min-height: 74px; margin: 0; padding: 0; list-style: none; }
+.split ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .split li { display: flex; align-items: center; gap: var(--k-beside); height: 22px; font-size: var(--k-text-small); line-height: var(--k-lead); }
 .split li > i { flex: none; width: 8px; height: 8px; }
-.split li > span { flex: 0 1 178px; overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+/* What it says begins where the value of a field does. */
+.split li > span { flex: 0 1 calc(var(--k-named, 196px) - 2 * var(--k-beside)); overflow: hidden; color: var(--k-lit); font-weight: var(--k-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .split small { flex: 1; min-width: 0; overflow: hidden; color: var(--k-text-2); font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .split b { flex: none; color: var(--k-lit); font-weight: var(--k-weight-name); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .split li > span { flex-basis: 128px; } }

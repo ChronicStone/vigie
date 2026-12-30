@@ -1,0 +1,134 @@
+name: Apps
+
+# Six small apps of one shop, and the same on a Worker, installed as npm gives them. Only what they are made of can break them.
+on:
+  pull_request:
+    paths: ["sdk/**", "packages/**", "test/apps/**", "test/leaves/**", "test/budget/**", "test/integration/inngest*", ".github/workflows/apps.yml"]
+  push:
+    branches: [main]
+    paths: ["sdk/**", "packages/**", "test/apps/**", "test/leaves/**", "test/budget/**", "test/integration/inngest*", ".github/workflows/apps.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apps:
+    name: Followed by a real Vigie, ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One app after the other in each, and the parts beside each other.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        ports: ["8123:8123"]
+        env:
+          CLICKHOUSE_USER: vigie
+          CLICKHOUSE_PASSWORD: ci
+        options: >-
+          --health-cmd "clickhouse-client --user vigie --password ci --query 'SELECT 1'"
+          --health-interval 3s --health-retries 20
+      postgres:
+        image: postgres:17-alpine
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_PASSWORD: ci
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    env:
+      CLICKHOUSE_URL: http://127.0.0.1:8123
+      CLICKHOUSE_USER: vigie
+      CLICKHOUSE_PASSWORD: ci
+      VIGIE_TEST_APP_DB: postgres://postgres:ci@127.0.0.1:5432/postgres
+      VIGIE_TEST_REDIS: redis://127.0.0.1:6379
+      INNGEST: "1.60.0"
+      INNGEST_SHA256: c7f3293c3c0db10f782caa5959fec0a2d009999e74145842bac1b4987785c5b9
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # What the apps install, and the server of Inngest, which is one file.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/inngest
+          key: apps-${{ runner.os }}-${{ env.INNGEST }}-${{ hashFiles('bun.lock', 'test/apps/*/package.json') }}
+          restore-keys: apps-${{ runner.os }}-${{ env.INNGEST }}-
+      - name: The server of Inngest
+        run: |
+          if [ ! -x ~/inngest/inngest ]; then
+            mkdir -p ~/inngest
+            curl -fsSL -o /tmp/inngest.tar.gz "https://github.com/inngest/inngest/releases/download/v${INNGEST}/inngest_${INNGEST}_linux_amd64.tar.gz"
+            echo "$INNGEST_SHA256  /tmp/inngest.tar.gz" | sha256sum --check
+            tar -xzf /tmp/inngest.tar.gz -C ~/inngest inngest
+          fi
+          echo "VIGIE_TEST_INNGEST=$HOME/inngest/inngest" >> "$GITHUB_ENV"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - if: matrix.part == '1/3'
+        run: bun test --timeout=30000 test/integration/inngest.test.ts
+      - run: bun run test:apps
+        env:
+          PART: ${{ matrix.part }}
+
+  # Field by field, against what left an app while OpenTelemetry was installed beside our packages.
+  leaves:
+    name: What leaves an app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_PASSWORD: ci
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # What is written down was said on this one: each Node.js names its own parts of the memory.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.12.1
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run test:leaves
+
+  # In memory, in time and on disk, over the same app without it.
+  budget:
+    name: What Vigie costs an app, ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hono, bun, nest, adonis]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.12.1
+      - run: bun install --frozen-lockfile
+      - run: bun run build:packages
+      - run: bun run test:budget -t ${{ matrix.app }}

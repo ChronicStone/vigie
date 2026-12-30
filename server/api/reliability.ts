@@ -1,3 +1,4 @@
+import { RELEASED } from "../../sdk/paths.ts";
 import { query } from "../lib/clickhouse.ts";
 import { accountName, loadPeople } from "../lib/appdb.ts";
 import { forgetAddress, monitorOf, pairAddresses, watchedIn } from "../state/addresses.ts";
@@ -449,9 +450,9 @@ export async function releases(input: { env: string }) {
 }
 
 /** CI declares a release with a deploy token. */
-route("POST", "/api/deployments", "releases:write", async ({ request, actor }) => {
-  const input = (await request.json()) as { service?: string; version?: string; environment?: string; project?: string; madeBy?: unknown };
+route("POST", RELEASED.deployments, "releases:write", async ({ request, actor }) => {
+  const input = (await request.json()) as { service?: string; version?: string; environment?: string; project?: string; madeBy?: unknown; at?: unknown };
   if (!input.version || !input.service) throw new HttpError(400, "A deployment needs a service and a version.");
-  declareRelease({ service: input.service, version: input.version, environment: input.environment, project: input.project, madeBy: madeByOf(input.madeBy) }, actor);
+  declareRelease({ service: input.service, version: input.version, environment: input.environment, project: input.project, madeBy: madeByOf(input.madeBy), ...(typeof input.at === "number" && input.at > 0 && { at: input.at }) }, actor);
   return { ok: true };
 });

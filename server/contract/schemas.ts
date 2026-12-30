@@ -28,7 +28,7 @@ export const duration = z
 export const id = z.string().regex(/^[a-z][\w.-]*(?:[/:][\w.-]+)*$/i, 'An id starts with a letter, and holds letters, digits, ".", "-" and "_".');
 const fieldName = z.string().regex(/^[a-z]\w*(?:\.[a-z]\w*)*$/i, "A field name starts with a letter, and holds letters, digits and _.");
 /** What a thing is called everywhere: its kind, then the name it has in the app, which may be an address or the words on a button. */
-export const key = z.string().max(500).regex(/^(?:all|event|span|gauge|counter|histogram|job|route|page|click|call|flow|address):.+$/, 'Write the kind, then the name: "job:SendInvoice".');
+export const key = z.string().max(500).regex(/^(?:all|event|span|metric|gauge|counter|histogram|job|route|page|click|call|flow|address):.+$/, 'Write the kind, then the name: "job:SendInvoice".');
 export const text = z.string().min(1, "This cannot be empty.");
 export const plain = z.union([z.string(), z.number(), z.boolean()]);
 export const code = strict({ code: z.literal(true) });
@@ -64,7 +64,10 @@ const match = oneOf(["ref", "not", "startsWith", "contains", "missing", "above",
   strict({ missing: z.boolean() }),
   strict({ above: limit.optional(), below: limit.optional(), atLeast: limit.optional(), atMost: limit.optional() }).refine((range) => Object.values(range).some((bound) => bound !== undefined), 'Say "above", "below", "atLeast" or "atMost".'),
 ]);
-export const filterJson = z.record(fieldName, match);
+/** What a metric was sent with has no definition: it is named as it came, after an @. */
+const asked = z.union([z.string().regex(/^@[\w.:/-]{1,200}$/), fieldName], "A field name starts with a letter, and holds letters, digits and _. What a metric was sent with starts with @.");
+export const filterJson = z.record(asked, match);
+export const badJson = match;
 
 export const sqlJson = strict({
   get $sql() {
@@ -166,18 +169,19 @@ const isTimezone = (name: string) => {
   }
 };
 export const timezone = z.string().refine(isTimezone, 'Not a timezone. Write "Europe/Paris" or "UTC".');
+export const quietJson = strict({ from: clock, to: clock, timezone: timezone.optional() });
 export const monitorJson = strict({
   watch: askJson.refine((ask) => ask.over === undefined, "An alert compares one value. Remove `over`: `within` already says how far to look."),
   when: condition,
   for: duration.optional(),
   notify: z.array(text).optional(),
-  quiet: strict({ from: clock, to: clock, timezone: timezone.optional() }).optional(),
+  quiet: quietJson.optional(),
   title: z.string().optional(),
   say: z.string().optional(),
 });
 
 const weekday = word(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
-export const clockJson = oneOf(["every", "at"], [strict({ every: duration }), strict({ at: clock, timezone: timezone.optional(), on: z.array(weekday).min(1).optional() })]);
+export const clockJson = oneOf(["every", "at"], [strict({ every: duration }), strict({ at: clock, timezone: timezone.optional(), on: z.array(weekday).min(1).optional(), monthDay: z.number().int().min(1).max(31).optional() }).refine(({ on, monthDay }) => !on || !monthDay, "Say days of the week or a day of the month, not both.")]);
 export const scheduleJson = strict({
   runs: selectionJson,
   clock: clockJson,
@@ -207,7 +211,7 @@ const knownJson = strict({
   show: z.array(block).optional(),
 });
 export const entityJson = strict({
-  ids: z.array(z.union([text, strict({ in: text, as: text.regex(/^[^*]*\*[^*]*$/, "Write * where the id is, such as \"order:*\".") })])).min(1, "Name at least one attribute that holds its id."),
+  ids: z.array(z.union([text, strict({ in: text, as: text.regex(/^[^*]*\*[^*]*$/, "Write * where the id is, such as \"order:*\".").optional(), when: z.record(text, text).refine((when) => Object.keys(when).length > 0, "Name what it must say, or leave it out.").optional() })])).min(1, "Name at least one attribute that holds its id."),
   title: z.string().optional(),
   name: said.optional(),
   facts: facts.optional(),

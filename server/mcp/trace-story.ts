@@ -7,6 +7,7 @@ import { type SpanRow, type TraceLog } from "../api/traces.ts";
 import { explainError, registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
 import { DAY } from "./period.ts";
+import { isBadCall } from "../lib/failed-call.ts";
 
 const MINUTE = 60_000;
 /** A call that took less of the whole than this is not why the whole was slow. */
@@ -60,7 +61,7 @@ export async function storyOf(spans: readonly SpanRow[], logs: readonly TraceLog
 
   const depth = depths(spans);
   const errors = spans
-    .filter((span) => span !== root && (span.status === "Error" || (span.httpStatus >= 400 && span.kind === "Client")))
+    .filter((span) => span !== root && (span.status === "Error" || (span.kind === "Client" && isBadCall(span))))
     .map((span) => ({ span, message: messageOf(span), where: whereOf(span) }))
     .filter(({ message }) => message)
     .toSorted((a, b) => depth(b.span.id) - depth(a.span.id) || a.span.start - b.span.start);

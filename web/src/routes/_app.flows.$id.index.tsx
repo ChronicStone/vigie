@@ -15,7 +15,7 @@ import { WhoWaits } from "../flows/waits.tsx";
 import { Answer, type Asked, Block, ButtonLink, Code, Hole, IconButton, Ident, Menu, MenuItem, ObjectHeader, Reached, Tabs, Tag, usePlan } from "../kit/index.ts";
 import { PageName } from "../shell/bar.tsx";
 
-const search = z.object({ q: typed, /** The step the page is about. */ at: z.string().optional().catch(undefined), which: z.enum(["stuck", "waiting", "finished"]).optional().catch(undefined), view: z.enum(["code"]).optional().catch(undefined) });
+const search = z.object({ q: typed, /** The step the page is about. */ at: z.string().optional().catch(undefined), which: z.enum(["stuck", "waiting", "finished", "ended"]).optional().catch(undefined), view: z.enum(["code"]).optional().catch(undefined) });
 export const Route = createFileRoute("/_app/flows/$id/")({ validateSearch: search, staticData: { tools: ["period", "live"] }, component: FlowPage });
 
 type File = { visits?: VisitFile; things?: ProcessFile };

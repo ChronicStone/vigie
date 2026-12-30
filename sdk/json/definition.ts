@@ -33,7 +33,7 @@ export type MonitorJson = {
 };
 
 /** When something runs. A time without a timezone is UTC. */
-export type ClockJson = { every: Duration } | { at: string; timezone?: string; /** Every day, when left out. */ on?: readonly Weekday[] };
+export type ClockJson = { every: Duration } | { at: string; timezone?: string; /** Every day, when left out. */ on?: readonly Weekday[]; /** Once a month, on this day, or on the last one of a shorter month. */ monthDay?: number };
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 export type ScheduleJson = {
   /** What one run leaves behind. */
@@ -76,7 +76,7 @@ export type KnownJson = {
   fix?: TextJson;
   show?: readonly BlockJson[];
 };
-export type IdJson = string | { in: string; as: string };
+export type IdJson = string | { in: string; as?: string; /** Only on what also says all of this: `{ "subject.type": "order" }`. */ when?: Readonly<Record<string, string>> };
 /** What the app is about: an order, a customer. Without `load`, its facts are the last values that were sent. */
 export type EntityJson = {
   /** The attributes that hold its id, or that hold it inside a longer value: `{ in: "task.key", as: "order:*" }`. */

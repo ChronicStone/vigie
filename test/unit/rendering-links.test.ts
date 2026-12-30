@@ -10,6 +10,8 @@ const EMPTY_LAYOUTS = {
   jobs: {},
   routes: {},
   errors: {},
+  logs: {},
+  events: {},
   known: { jobs: {}, routes: {}, errors: {} },
   entities: {},
   flows: {},

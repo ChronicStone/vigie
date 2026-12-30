@@ -4,7 +4,7 @@ import type { TracePage } from "@server/api/trace-page.ts";
 import * as say from "@web/lib/say.ts";
 import { iconOf, tookOf } from "@web/lib/steps.ts";
 import { Among, Amount, asStep, Block, Button, Code, copyText, Hole, IconButton, lettersOf, Pairs, Read, Scrolls, Section, sqlLines, Tag, Words } from "../kit/index.ts";
-import { among, causeOf } from "./reading.ts";
+import { among, causeOf, toldIn } from "./reading.ts";
 import css from "./trace.module.css";
 
 const CODE = /^\d{3}\b/;
@@ -13,7 +13,7 @@ export const isBroke = (step: Step) => step.bad && !step.carried;
 function stateOf(step: Step) {
   if (isBroke(step)) return <Tag>{CODE.exec(step.why)?.[0] ?? "Failed"}</Tag>;
   if (step.missing) return <Tag tone="quiet">Never reached</Tag>;
-  if (step.run && step.run.state !== "done") return <Tag tone={step.run.state === "failed" ? "bad" : "quiet"}>{step.run.state === "failed" ? "Failed" : "Not taken yet"}</Tag>;
+  if (step.run && step.run.state !== "done") return step.run.state === "failed" ? <Tag>Failed</Tag> : step.run.state === "refused" ? <Tag tone="warn">Refused</Tag> : <Tag tone="quiet">Not taken yet</Tag>;
   return undefined;
 }
 
@@ -101,8 +101,10 @@ export function factsOf(step: Step, trace: TracePage): (readonly [name: string, 
 export const Facts = ({ step, trace }: { step: Step; trace: TracePage }) => { const rows = factsOf(step, trace); return rows.length > 0 && <Pairs of="step" rows={rows} />; };
 
 const SHOWN = /^(db\.(query\.text|statement|repeatedStatement)|gen_ai\.(input|output)|ai\.(prompt|response)|http\.response\.body|error\.stack|why$|fix$|vigie\.|url\.full$|db\.(system|namespace|name)\b)/;
+/** All that a request or a run was, when its line was not kept. */
+export const fieldsIn = (attrs: Record<string, string>) => Object.entries(attrs).filter(([key, value]) => value !== "" && !SHOWN.test(key));
 /** All that was recorded about it and is not already on screen. Where its code is not shown, its file is named. */
 export function fieldsOf(step: Step, trace: TracePage, hasSource: boolean) {
-  const event = step.depth === 0 ? trace.logs.find(({ kind, id }) => (kind === "request" || kind === "task") && step.logs.includes(id)) : undefined;
+  const event = step.depth === 0 ? toldIn(trace).find(({ kind, id }) => (kind === "request" || kind === "task") && (step.logs.includes(id) || id === trace.counted?.id)) : undefined;
   return Object.entries({ ...step.attrs, ...event?.attrs }).filter(([key, value]) => value !== "" && !SHOWN.test(key) && !(hasSource && key.startsWith("code.")));
 }

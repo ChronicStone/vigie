@@ -61,12 +61,14 @@ test("the lockfile says who installs, also from some folders up", () => {
 
 test("the plugin comes after the others, in the hand of who wrote the file", () => {
   expect(inVite("import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\n\nexport default defineConfig({\n  plugins: [react()],\n})\n")).toBe(
-    "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nimport { vigie } from '@vigiejs/web/vite'\n\nexport default defineConfig({\n  plugins: [react(), vigie()],\n})\n",
+    "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nimport { vigie } from '@vigiejs/web/vite'\n\nexport default defineConfig({\n  plugins: [react(), vigie({ texts: false })],\n})\n",
   );
-  expect(inVite('import vue from "@vitejs/plugin-vue";\nexport default defineConfig(({ mode }) => {\n  return {\n    plugins: [\n      vue(),\n    ],\n  };\n});\n')).toContain('import { vigie } from "@vigiejs/web/vite";\nexport default defineConfig(({ mode }) => {\n  return {\n    plugins: [\n      vue(),\n      vigie(),\n    ],');
-  expect(inVite("const config = { server: { port: 3000 } }\nmodule.exports = config\n")).toBe("const { vigie } = require('@vigiejs/web/vite')\nconst config = { plugins: [vigie()], server: { port: 3000 } }\nmodule.exports = config\n");
-  expect(inNuxt("export default defineNuxtConfig({\n  modules: ['@nuxt/ui'],\n})\n")).toBe("export default defineNuxtConfig({\n  modules: ['@nuxt/ui', '@vigiejs/web/nuxt'],\n})\n");
-  expect(inNext("import type { NextConfig } from 'next'\n\nconst config: NextConfig = {}\n\nexport default config\n")).toBe("import type { NextConfig } from 'next'\nimport { withVigie } from '@vigiejs/web/next'\n\nconst config: NextConfig = {}\n\nexport default withVigie(config)\n");
+  expect(inVite('import vue from "@vitejs/plugin-vue";\nexport default defineConfig(({ mode }) => {\n  return {\n    plugins: [\n      vue(),\n    ],\n  };\n});\n')).toContain('import { vigie } from "@vigiejs/web/vite";\nexport default defineConfig(({ mode }) => {\n  return {\n    plugins: [\n      vue(),\n      vigie({ texts: false }),\n    ],');
+  expect(inVite("const config = { server: { port: 3000 } }\nmodule.exports = config\n")).toBe("const { vigie } = require('@vigiejs/web/vite')\nconst config = { plugins: [vigie({ texts: false })], server: { port: 3000 } }\nmodule.exports = config\n");
+  expect(inNuxt("export default defineNuxtConfig({\n  modules: ['@nuxt/ui'],\n})\n")).toBe("export default defineNuxtConfig({\n  modules: ['@nuxt/ui', '@vigiejs/web/nuxt'],\n  vigie: { texts: false },\n})\n");
+  expect(inNuxt("export default { ssr: true, vigie: { server: false } }")).toBe("export default { modules: ['@vigiejs/web/nuxt'], ssr: true, vigie: { server: false } }");
+  expect(inNuxt("export default defineNuxtConfig({})")).toBe("export default defineNuxtConfig({ modules: ['@vigiejs/web/nuxt'], vigie: { texts: false } })");
+  expect(inNext("import type { NextConfig } from 'next'\n\nconst config: NextConfig = {}\n\nexport default config\n")).toBe("import type { NextConfig } from 'next'\nimport { withVigie } from '@vigiejs/web/next'\n\nconst config: NextConfig = {}\n\nexport default withVigie(config, { texts: false })\n");
 });
 
 test("twice changes nothing more, and a file it cannot place it in is left alone", () => {
@@ -127,19 +129,19 @@ test("an app with pages gets its keys in the file that its starter keeps out of 
     // Nothing of this one runs on a server.
     expect(readFileSync(join(inViteApp, ".env.local"), "utf8")).toBe(`VIGIE_URL=${url}\nVIGIE_BROWSER_KEY=vb_page\n`);
     // Adonis sends pages that Vite builds. Its package writes the key of the server, so here only that of the page is.
-    const adonis = folder({ "package.json": { name: "shop-web", imports: {}, dependencies: { "@adonisjs/core": "7", "@vigiejs/adonis": "2", "@adonisjs/otel": "2", ...has }, devDependencies: { vite: "8" } }, "adonisrc.ts": "import { defineConfig } from '@adonisjs/core/app'\n", "config/vigie.ts": "  // definitions: () => import('#vigie'),\n", "ace.js": "", "vite.config.ts": "export default { plugins: [] }\n" });
+    const adonis = folder({ "package.json": { name: "shop-web", imports: {}, dependencies: { "@adonisjs/core": "7", "@vigiejs/adonis": "2", ...has }, devDependencies: { vite: "8" } }, "adonisrc.ts": "import { defineConfig } from '@adonisjs/core/app'\n", "config/vigie.ts": "  // definitions: () => import('#vigie'),\n", "ace.js": "", "vite.config.ts": "export default { plugins: [] }\n" });
     expect(await init(adonis, { url })).toBe(0);
-    expect(readFileSync(join(adonis, "vite.config.ts"), "utf8")).toContain("plugins: [vigie()]");
+    expect(readFileSync(join(adonis, "vite.config.ts"), "utf8")).toContain("plugins: [vigie({ texts: false })]");
     expect(readFileSync(join(adonis, ".env"), "utf8")).toBe(`VIGIE_URL=${url}\nVIGIE_BROWSER_KEY=vb_page\n`);
     // In their quotes, and without semicolons as they have none.
-    expect(readFileSync(join(adonis, "vigie.ts"), "utf8")).toStartWith("import { vigie } from '@vigiejs/sdk'\n");
+    expect(readFileSync(join(adonis, "vigie.ts"), "utf8")).toStartWith("import { defineAlert } from '@vigiejs/sdk'\n");
     expect(readFileSync(join(adonis, "vigie.ts"), "utf8")).not.toMatch(/"|;$/m);
     // Its build takes what is in src alone, and would stop at a file beside it.
-    const api = folder({ "package.json": { name: "shop-api", scripts: { start: "node dist/index.js" }, dependencies: { hono: "5", "@opentelemetry/auto-instrumentations-node": "0", ...has } }, "tsconfig.json": '{\n  // as the starter has it\n  "compilerOptions": {\n    "rootDir": "./src"\n  }\n}', "src/index.ts": "" });
+    const api = folder({ "package.json": { name: "shop-api", scripts: { start: "node dist/index.js" }, dependencies: { hono: "5", ...has } }, "tsconfig.json": '{\n  // as the starter has it\n  "compilerOptions": {\n    "rootDir": "./src"\n  }\n}', "src/index.ts": "" });
     expect(await init(api, { url })).toBe(0);
     expect([existsSync(join(api, "src/vigie.ts")), existsSync(join(api, "vigie.ts"))]).toEqual([true, false]);
     // One with pages that asks its database itself starts with the SDK too. Without a start of its own, the line is said.
-    const whole = (scripts: object) => folder({ ...nuxt, "package.json": { name: "shop-web", scripts, dependencies: { nuxt: "4", pg: "8", "@opentelemetry/auto-instrumentations-node": "0", ...has } } });
+    const whole = (scripts: object) => folder({ ...nuxt, "package.json": { name: "shop-web", scripts, dependencies: { nuxt: "4", pg: "8", ...has } } });
     const [starts, previews] = [whole({ dev: "nuxt dev", start: "node .output/server/index.mjs" }), whole({ dev: "nuxt dev" })];
     expect([await init(starts, { url }), said.join("\n").includes(".output"), await init(previews, { url })]).toEqual([0, false, 0]);
     expect(JSON.parse(readFileSync(join(starts, "package.json"), "utf8")).scripts).toEqual({ dev: "nuxt dev", start: "node --import @vigiejs/sdk/register .output/server/index.mjs" });

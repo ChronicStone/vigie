@@ -113,7 +113,7 @@ describe.skipIf(!CH)("the metrics one can draw", () => {
     expect(await one("gauge:process.memory.usage")).toMatchObject({ label: "Memory", fields: [{ id: "value", kind: "bytes" }, { id: "service" }] });
     // What the contexts say is on all that Vigie records.
     expect(fieldsOf(await one("all:requests"))).toContain("plan");
-    expect(fieldsOf(await one("job:orders.pack"))).toEqual(["weight", "duration", "outcome", "waited", "attempt", "reason", "service", "release", "user", "plan"]);
+    expect(fieldsOf(await one("job:orders.pack"))).toEqual(["weight", "duration", "outcome", "waited", "attempt", "reason", "code", "service", "release", "user", "plan"]);
     expect(fieldsOf(await one("flow:order"))).toEqual(["step", "state", "waited", "duration"]);
     expect(fieldsOf(await one("flow:buying"))).toEqual(["reached", "duration", "arrived", "from", "campaign", "source", "medium", "country", "device", "browser", "system", "language", "service", "release"]);
   });

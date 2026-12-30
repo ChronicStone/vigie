@@ -12,7 +12,8 @@ const FAILED = "(Outcome = 'failed' OR LogAttributes['command.exitCode'] NOT IN 
 export async function commandRuns(input: ScopeInput): Promise<{ rows: CommandRun[]; failed: number; finished: number; trend: { failed: (number | null)[]; finished: (number | null)[] } }> {
   const clock = clockOf(input, 60);
   const params = paramsOf(clock);
-  const ran = `${where(clock.scope)} AND Operation = 'command.run'`;
+  // An app may give the event of its command a name of its own.
+  const ran = `${where(clock.scope)} AND (Operation = 'command.run' OR LogAttributes['command.name'] != '')`;
   const [rows, slots] = await Promise.all([
     query<Omit<CommandRun, "failed"> & { failed: number }>(
       `SELECT EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, LogAttributes['command.name'] AS name, LogAttributes['command.args'] AS args, LogAttributes['command.exitCode'] AS exit, toFloat64OrZero(LogAttributes['command.durationMs']) AS took, ${FAILED} AS failed, ServiceName AS service, InstanceId AS host, LogAttributes['error.message'] AS error, TraceId AS trace FROM logs WHERE ${ran} ORDER BY Timestamp DESC LIMIT ${MOST}`,

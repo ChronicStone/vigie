@@ -158,4 +158,6 @@ export function Unmatched({ text, last, onClear }: { /** What was typed. Left ou
 }
 
 /** Under a list that is only the first of many: "The latest 200 of 1,340". */
-export const Note = ({ children }: { /** Left out while it is not known. */ children?: string }) => <div className={css.note}><p>{children === undefined ? <Hole w={148} /> : nameIn(children)}</p></div>;
+export const Note = ({ children, why }: { /** Left out while it is not known. */ children?: string; /** On hover. */ why?: string }) => <div className={css.note} title={why}><p>{children === undefined ? <Hole w={148} /> : nameIn(children)}</p></div>;
+/** Said where the lines would be, of a request or a run that its app counted without keeping its line. */
+export const UNKEPT = "Its line was not kept";

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -46,7 +47,7 @@ async function definitions(base: string) {
 
 beforeAll(() => {
   mkdirSync(folder, { recursive: true });
-  run(process.execPath, "pm", "pack", "--destination", folder);
+  run("sh", "-c", `cd packages/cli && ${process.execPath} pm pack --destination ${folder}`);
 }, 120_000);
 
 afterAll(async () => {
@@ -57,24 +58,32 @@ afterAll(async () => {
   rmSync(folder, { recursive: true, force: true });
 }, 60_000);
 
-test("the package names no path of the machine that built it, and declares every module its server imports", async () => {
+test("the package names no path of the machine that built it, and needs no other package", async () => {
   run("tar", "xzf", join(folder, readdirSync(folder).find((file) => file.endsWith(".tgz"))!), "-C", folder);
   const leaks: string[] = [];
-  const undeclared = new Set<string>();
+  const wanted = new Set<string>();
   for await (const path of new Bun.Glob("**/*.{js,ts,json,html,css}").scan({ cwd: join(folder, "package"), absolute: true })) {
     const text = await Bun.file(path).text();
     if (text.includes(root)) leaks.push(path);
-    if (!path.includes("/dist/server/")) continue;
-    for (const { path: name } of new Bun.Transpiler({ loader: "js" }).scanImports(text)) {
-      if (/^(\.|\/|#|node:)/.test(name)) continue;
-      const owner = name.split("/", name.startsWith("@") ? 2 : 1).join("/");
-      if (!(owner in pkg.dependencies)) undeclared.add(owner);
-    }
+    if (!/\/(build|server|sdk)\/.*\.js$/.test(path) || path.includes("/dist/client/")) continue;
+    // The three ask for each other, and are given each other as a component is built.
+    if (path.includes("/build/react/")) continue;
+    for (const { path: name } of new Bun.Transpiler({ loader: "js" }).scanImports(text.replace(/^#!.*/, ""))) if (!/^(\.|\/|#|node:|bun(:|$))/.test(name) && !isBuiltin(name)) wanted.add(name);
   }
   expect(leaks).toEqual([]);
-  expect([...undeclared]).toEqual([]);
-  for (const notices of ["THIRD_PARTY_NOTICES.md", "dist/client/third-party-notices.txt"]) expect(await Bun.file(join(folder, "package", notices)).text()).toContain("- **react** ");
+  expect([...wanted]).toEqual([]);
+  const packed = (await Bun.file(join(folder, "package/package.json")).json()) as { dependencies?: object };
+  expect(packed.dependencies ?? {}).toEqual({});
+  for (const notices of ["THIRD_PARTY_NOTICES.md", "server/dist/client/third-party-notices.txt"]) expect(await Bun.file(join(folder, "package", notices)).text()).toContain("- **react** ");
 });
+
+test("it builds the component of an app that has no React", () => {
+  const app = join(folder, "app/vigie");
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, "drawing.tsx"), 'import { useState } from "react";\nexport default ({ id }: { id: string }) => <b>{useState(id)[0]}</b>;');
+  writeFileSync(join(app, "logs.ts"), 'import { component, defineLogRenderer } from "@vigiejs/sdk";\ndefineLogRenderer("parcel", { show: (page, { parcel }) => [component(() => import("./drawing.tsx"), { id: parcel.id }), ...page] });');
+  expect(run(process.execPath, join(folder, "package/build/small.js"), "check", app)).toContain("nothing wrong");
+}, 60_000);
 
 test("a new install answers on every screen, and watches nothing the person did not write", async () => {
   const base = await install();

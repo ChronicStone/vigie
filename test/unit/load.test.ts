@@ -73,7 +73,7 @@ test("a mistake says which line, what is wrong, and what to do", async () => {
   const refund = "Refund comes from app/jobs/refund.ts, which cannot be read here: PAYNEST_KEY is not set | Move Refund to a file that does not need it, or write its name: \"Refund\".";
   expect(said).toEqual([
     'b.ts:2 | Nothing is found at "#jobs/nope". | Is the path right?',
-    'c.ts:3 | Expected "}" but found end of file',
+    'c.ts:3 | Unexpected token, expected ","',
     `a.ts:5 | ${refund}`,
     `a.ts:6 | ${refund}`,
   ]);

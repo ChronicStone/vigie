@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type PageOptions } from "../page/options.ts";
 import { isNear } from "../server/near.ts";
 
@@ -25,11 +25,13 @@ function commitOf(root: string) {
   }
 }
 
+/** The nearest one: the pages of a server are often in a folder of it, that has none of its own. */
 export function packageOf(root: string): { name?: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> } {
   try {
     return JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   } catch {
-    return {};
+    const above = dirname(root);
+    return above === root ? {} : packageOf(above);
   }
 }
 
@@ -39,7 +41,8 @@ export function settingsOf(options: Options, env: Env, { root, mode }: { root: s
   return {
     ...rest,
     url: url?.replace(/\/$/, "") || undefined,
-    key,
+    // One that is written where it runs has the Vigie of this machine beside it, or a key.
+    key: key === LATER && mode === "development" ? env.VIGIE_BROWSER_KEY : key,
     maps,
     inline,
     token: env.VIGIE_DEPLOY_TOKEN || undefined,
@@ -65,12 +68,18 @@ export async function findLocal(): Promise<string | undefined> {
   return found.find(Boolean);
 }
 
+/** Of a build that is for a place not known yet: its pages are silent until whoever puts them there writes the key in their tag. */
+export const LATER = "later";
+
 /** Vigie takes source maps from who has a token. The one of this machine asks for none, and for no key: with one, it is a server that only looks near. */
 export const takesMaps = ({ url, key, token, maps }: Settings) => maps && Boolean(url && (token || !key && /^https?:\/\/(localhost|127\.0\.0\.1)[:/]?/.test(url)));
 
 /** A Vigie on a server refuses a page without a key, at each load. One that runs near asks for none. */
 export const pagesSend = ({ url, key }: { url?: string; key?: string }) => Boolean(url && (key || isNear(url)));
 export const KEYLESS = "no VIGIE_BROWSER_KEY, so the pages send nothing";
+export const WAITING = "the pages send nothing until they are given a key";
+/** Where the tag is in no HTML that anyone can write in after the build, a key that comes later never comes. */
+export const keyNow = (settings: { key?: string }) => { if (settings.key === LATER) settings.key = undefined; };
 
 /** What the page may know. The token stays here. */
 export const pageOptions = ({ token: _, maps: __, inline: ___, ...settings }: Settings, build?: string): PageOptions => ({ ...settings, url: settings.url!, build });

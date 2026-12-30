@@ -1,3 +1,4 @@
+import { RELEASED } from "../../sdk/paths.ts";
 import { config } from "../config.ts";
 import { registry } from "../extensions/index.ts";
 import { visit } from "../access/door.ts";
@@ -36,7 +37,7 @@ export const rulesNow = (project: string): string[] =>
   registry.version === 0 ? [] : oldRules({ running: registry.files, onDisk: marksOf(config.definitionsDir), broken: registry.loaded.filter(({ ok }) => !ok), pushed: pushedTo(project) });
 
 /** CI says which definitions it just pushed, and reads whether they are the ones that run. */
-route("POST", "/api/definitions/pushed", "releases:write", async ({ request, actor }) => {
+route("POST", RELEASED.pushed, "releases:write", async ({ request, actor }) => {
   const { files, commit } = (await request.json()) as { files?: Marks; commit?: string };
   if (!files || typeof files !== "object" || !Object.entries(files).every(([, mark]) => typeof mark === "string")) throw new HttpError(400, "files must hold one mark per definition file.");
   const project = visit(actor.access, "releases:write", projectHere());

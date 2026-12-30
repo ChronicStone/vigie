@@ -1,10 +1,11 @@
+import { TOOK } from "../lib/took.ts";
 import { config } from "../config.ts";
 import { registry } from "../extensions/index.ts";
 import { type Params, query } from "../lib/clickhouse.ts";
 import { unreached } from "../sending.ts";
 import { counters } from "../query/since-start.ts";
 import { join, raw, sql, type Sql } from "../query/sql.ts";
-import { EXT_FAILED, minuteWhere } from "./backend.ts";
+import { EXT_FAILED, EXT_JUDGED, minuteWhere } from "./backend.ts";
 import { type Households, households } from "./households.ts";
 import { agedSince, clockOf, DAY, FIGURES, GAUGE, lastOf, line, MINUTE, paramsOf, SLOT, type Clock } from "./clock.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -32,7 +33,7 @@ const sum = (...columns: string[]) => columns.join(", ");
 const QUANTILES = "quantilesTDigestMerge(0.5, 0.95, 0.99)(Quantiles)";
 const REQUESTS = sum("sum(Requests) AS requests", "sumIf(Requests, StatusClass = 400) AS refused", "sumIf(Requests, StatusClass >= 500) AS failed", `${QUANTILES} AS took`);
 type Requests = { requests: number; refused: number; failed: number; took: [number, number, number] };
-const JOBS = sum("sumIf(Attempts, Outcome != 'failed') AS finished", "sumIf(Attempts, Outcome = 'failed') AS failed");
+const JOBS = sum("sumIf(Attempts, Outcome NOT IN ('failed', 'denied')) AS finished", "sumIf(Attempts, Outcome = 'failed') AS failed");
 type Jobs = { finished: number; failed: number };
 const jobsWhere = (scope: Scope) => minuteWhere({ ...scope, services: [] });
 
@@ -238,25 +239,30 @@ export async function homeList(input: Asked & { list: HomeList }) {
   const WORK = `${where(scope)} AND Kind IN ('request', 'task') AND Outcome != 'skipped'`;
   const from = {
     routes: { table: "req_1m", where: `${minuteWhere(scope)} AND Route != ''`, time: "Minute", id: "concat(Method, ' ', Route)", lead: "any(Method)", name: "any(Route)", n: "sum(Requests)", failed: "sumIf(Requests, StatusClass >= 500)", p95: P95 },
-    services: { table: "logs", where: WORK, time: "Timestamp", id: "ServiceName", lead: "''", name: "any(ServiceName)", n: `countIf(Kind = 'request' OR ${WENT_THROUGH})`, failed: `countIf(Status >= 500 OR (Kind = 'task' AND ${GAVE_UP}))`, p95: "quantileTDigest(0.95)(DurationMs)" },
+    services: { table: "logs", where: WORK, time: "Timestamp", id: "ServiceName", lead: "''", name: "any(ServiceName)", n: `countIf(Kind = 'request' OR ${WENT_THROUGH})`, failed: `countIf(Status >= 500 OR (Kind = 'task' AND ${GAVE_UP}))`, p95: `quantileTDigest(0.95)(${TOOK})` },
     queries: { table: "query_1m", where: minuteWhere(scope), time: "Minute", id: "toString(Hash)", lead: "''", name: "any(Statement)", n: "sum(Calls)", failed: "sum(Errors)", p95: "quantilesTDigestMerge(0.5, 0.95)(Quantiles)[2]" },
-    providers: { table: "spans", where: OUT, time: "Timestamp", id: "PeerHost", lead: "''", name: "any(PeerHost)", n: "count()", failed: `countIf(${EXT_FAILED})`, p95: "quantileTDigest(0.95)(Duration) / 1e6" },
+    providers: { table: "spans", where: OUT, time: "Timestamp", id: "PeerHost", lead: "''", name: "any(PeerHost)", n: "count()", failed: `countIf(${EXT_FAILED})`, p95: "quantileTDigest(0.95)(Duration) / 1e6", judged: `countIf(${EXT_JUDGED})` },
   }[input.list];
-  type Whole = { id: string; lead: string; name: string; n: number; failed: number; p95: number };
-  const whole = (of: Clock) => query<Whole>(`SELECT ${from.id} AS id, ${from.lead} AS lead, ${from.name} AS name, ${from.n} AS n, ${from.failed} AS failed, ${from.p95} AS p95 FROM ${from.table} WHERE ${from.where} GROUP BY id`, { params: paramsOf(of) });
+  const judged = "judged" in from ? from.judged : from.n;
+  type Whole = { id: string; lead: string; name: string; n: number; judged: number; failed: number; p95: number };
+  const whole = (of: Clock) => query<Whole>(`SELECT ${from.id} AS id, ${from.lead} AS lead, ${from.name} AS name, ${from.n} AS n, ${judged} AS judged, ${from.failed} AS failed, ${from.p95} AS p95 FROM ${from.table} WHERE ${from.where} GROUP BY id`, { params: paramsOf(of) });
   const other = earlier(clock, BACK[input.against ?? "week"]);
   const [every, before, comparable] = await Promise.all([whole(clock), whole(other), heardAsMuch(clock.counted, other.counted)]);
   const then = new Map(before.map((row) => [row.id, row]));
-  const changeOf = ({ id, n, p95 }: Whole) => {
+  const changeOf = ({ id, n, p95 }: Pick<Whole, "id" | "n" | "p95">) => {
     const was = then.get(id);
     return comparable && was && was.p95 > 0 && Math.min(n, was.n) >= FEW ? p95 / was.p95 - 1 : null;
   };
+  const nameOf = ({ id, name }: Whole) => (input.list === "providers" ? (registry.catalog.providers[id] ?? id) : name);
+  const named = Map.groupBy(every, nameOf);
+  // Two addresses with one name are told apart by their address.
+  const nameHere = (row: Whole) => (input.list === "providers" && named.get(nameOf(row))!.length > 1 ? `${nameOf(row)}, ${row.id}` : nameOf(row));
   const best = (value: (row: (typeof every)[number]) => number) => every.toSorted((a, b) => value(b) - value(a)).slice(0, KEPT / 4);
-  const kept = [...new Set([...best((row) => row.p95), ...best((row) => row.n), ...best((row) => (row.failed ? row.failed / row.n : 0)), ...best((row) => changeOf(row) ?? 0)])];
+  const kept = [...new Set([...best((row) => row.p95), ...best((row) => row.n), ...best((row) => (row.failed ? row.failed / row.judged : 0)), ...best((row) => changeOf(row) ?? 0)])];
   return {
     list: input.list,
     total: every.length,
-    rows: kept.map((row): HomeRow => ({ ...row, name: input.list === "providers" ? (registry.catalog.providers[row.id] ?? row.id) : row.name, failed: row.n ? row.failed / row.n : 0, change: changeOf(row) })),
+    rows: kept.map(({ judged: of, ...row }): HomeRow => ({ ...row, name: nameHere({ judged: of, ...row }), failed: of ? row.failed / of : 0, change: changeOf(row) })),
   };
 }
 

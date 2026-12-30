@@ -3,7 +3,7 @@ import { asBefore } from "../../../server/boards/names.ts";
 import type { Kind } from "../kit/index.ts";
 
 /** What a chart reads, by the shape of its icon. */
-const KINDS: Record<string, Kind> = { route: "service", job: "queue", call: "provider", page: "browser", click: "browser", pages: "browser", clicks: "browser", span: "traces", flow: "steps" };
+const KINDS: Record<string, Kind> = { route: "service", job: "queue", call: "provider", page: "browser", click: "browser", pages: "browser", clicks: "browser", span: "traces", flow: "steps", queues: "queue" };
 const READS: Record<string, Kind> = { requests: "service", tasks: "queue", calls: "provider", statements: "database", modelCalls: "agent", logs: "logs" };
 /** The same for one written in SQL, by the columns it reads. The first that is there. */
 const WRITTEN: readonly [RegExp, Kind][] = [[/\bPeerHost\b/, "provider"], [/\bquery_1m\b|\bDb[A-Z]/, "database"], [/\bTaskKind\b|'task'/, "queue"], [/'request'/, "service"], [/'error'/, "issue"], [/\bspans\b|otel_traces/i, "traces"], [/\bmetrics?\b/i, "chart"]];

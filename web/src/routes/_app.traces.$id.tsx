@@ -134,7 +134,8 @@ function Trace({ trace }: { trace: TracePage }) {
   );
 }
 
-function tagOf({ failed, status, open }: TracePage) {
+function tagOf({ failed, refused, status, open }: TracePage) {
+  if (refused) return <Tag tone="warn">Refused</Tag>;
   if (failed) return <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag>;
   if (status >= 400) return <Tag tone="warn">{`Refused ${status}`}</Tag>;
   return open ? <Tag tone="quiet">Not ended</Tag> : status > 0 ? <Tag tone="good">{String(status)}</Tag> : undefined;
@@ -185,7 +186,7 @@ const briefOf = (trace: TracePage) =>
     mcp: `call open with id trace:${trace.id} for its steps and its lines.`,
     recorded: [
       `${trace.name}, in ${trace.service}`,
-      `Took ${say.length(trace.took || trace.lasted)}${trace.usual ? `, usually ${say.length(trace.usual.ms)}` : ""}${trace.failed ? ", and it failed" : ""}`,
+      `Took ${say.took(trace.took || trace.lasted || trace.took)}${trace.usual ? `, usually ${say.length(trace.usual.ms)}` : ""}${trace.failed ? ", and it failed" : ""}`,
       trace.version !== "" && `Release: ${trace.version}`,
       trace.why !== "" && `Why: ${trace.why}`,
       trace.fix !== "" && `Its advice: ${trace.fix}`,

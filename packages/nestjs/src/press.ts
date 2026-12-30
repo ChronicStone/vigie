@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { quietly, standsLike, type Press, type Pressed, type Presses } from '@vigiejs/sdk/app'
+import { isRead, quietly, sendUnprinted, standsLike, type Press, type Pressed, type Presses } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './config.js'
 import { unseen } from './execution.js'
-import { sendUnprinted } from './logger.js'
 
 type Letters = { get: (id: string) => Promise<unknown>; list: (query: { limit: number }) => Promise<{ topic: string }[]>; requeue: (id: string) => Promise<number>; purge: (id: string) => Promise<number> }
 type Provider = { instance?: unknown }
@@ -35,11 +34,11 @@ export function sayPresses(providers: Iterable<Provider>, allowed: boolean, send
   const topics = new Set(handled)
   if (!letters) return
   const say = async () => {
-    await quietly(async () => {
+    if (isRead()) await quietly(async () => {
       if (!allowed) return send(standsLike({ kinds: [], presses: [] }))
       for (const { topic } of await unseen(() => letters!.list({ limit: LAST_ONES }))) topics.add(topic)
       send(standsLike({ kinds: [], presses: [{ can: CAN, kinds: [...topics] }] }))
-    })
+    }, 'The dead letters of the outbox could not be read')
     if (saying && allowed) saying = setTimeout(say, EVERY).unref()
   }
   saying = setTimeout(say, FIRST_AFTER).unref()

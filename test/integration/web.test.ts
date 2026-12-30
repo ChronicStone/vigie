@@ -60,7 +60,8 @@ const ask = async (question: AskJson) => {
   return data.shape === "one" ? data.value : data.shape === "groups" ? Object.fromEntries(data.groups.map(({ by, value }) => [Object.values(by).join(" "), value])) : data;
 };
 
-const [pressed, failing] = [hex(16), hex(16)];
+// The first one holds the digits of a card, as one trace in 1,250 does: it must still lead to its request.
+const [pressed, failing] = ["ab4242424242424242abcdefabcdefab", hex(16)];
 const product = { page: "/products/:slug", ms: 62_000 };
 const EVENTS = [
   // Camille came from Instagram, and could not pay.

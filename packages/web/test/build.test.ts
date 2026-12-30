@@ -1,11 +1,12 @@
 /** Real builds of a small React app with the package as it is published: what comes out, what is sent, and what an app without a Vigie gets. */
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
 import { build, createLogger, type InlineConfig } from "vite";
 import { mapId } from "../../../server/lib/map-id.ts";
+import { changePages } from "../../../cli/commands/pages.ts";
 import { findOriginals, type FlatSourceMap } from "../../../server/lib/source-map.ts";
 import { withVigie } from "../build/next/index.js";
 import { type Options, vigie } from "../build/vite/index.js";
@@ -50,7 +51,7 @@ async function built(options: Options | null, more: InlineConfig = {}) {
   const outDir = join(root, `dist-${Bun.randomUUIDv7()}`);
   await build({ root, configFile: false, customLogger, build: { outDir }, plugins: options ? [vigie(options)] : [], ...more });
   const files = readdirSync(join(outDir, "assets")).toSorted();
-  return { says: says.filter((line) => line.includes("vigie:")), files, read: (name: RegExp) => readFileSync(join(outDir, "assets", files.find((file) => name.test(file))!), "utf8"), html: readFileSync(join(outDir, "index.html"), "utf8") };
+  return { folder: outDir, says: says.filter((line) => line.includes("vigie:")), files, read: (name: RegExp) => readFileSync(join(outDir, "assets", files.find((file) => name.test(file))!), "utf8"), html: readFileSync(join(outDir, "index.html"), "utf8") };
 }
 
 test("what must be there first is in the page, before the app, and says where the rest is", async () => {
@@ -147,6 +148,48 @@ test("a server that asks for a key, and none: the pages have nothing, and the bu
   expect(says).toEqual(["vigie: shop · no VIGIE_BROWSER_KEY, so the pages send nothing"]);
   expect(html).toBe(plain.html);
   expect(files).toEqual(plain.files);
+});
+
+test("a page that waits for its key does nothing at all, until it is written in it", async () => {
+  const { html, says, files, folder } = await built({ url: "https://vigie.example.invalid", key: "later", maps: false });
+  expect(says).toEqual(["vigie: shop · React · the pages send nothing until they are given a key"]);
+  expect(files.some((name) => name.startsWith("vigie-"))).toBe(true);
+  /** What the page touches, by the script that is in it. */
+  const touched = (page: string) => {
+    const [, options, src, code] = /<script id="vigie" data-options="([^"]+)" data-src="([^"]+)">(.+?)<\/script>/s.exec(page)!;
+    const seen: string[] = [];
+    const tag = { dataset: { options: options!.replaceAll("&quot;", '"'), src } };
+    const stop = (name: string) => () => { seen.push(name); throw new Error("enough"); };
+    try { new Function("document", "navigator", "location", "addEventListener", "PerformanceObserver", "fetch", code!)({ getElementById: () => tag, baseURI: "https://shop.example/" }, {}, { href: "https://shop.example/" }, stop("listens"), stop("observes"), stop("asks")); } catch (error) { if (!seen.length) throw error; }
+    return seen;
+  };
+  // Nothing that a browser runs, and nothing that a policy without 'unsafe-inline' would report.
+  const [marker] = /<script id="vigie"[^>]*>.*?<\/script>/s.exec(html)!;
+  expect(marker).toStartWith('<script id="vigie" type="application/json" data-options="');
+  expect(JSON.parse(/>(.+)<\/script>$/s.exec(marker)![1]!)).toBeString();
+  expect(html.match(/<script/g)).toHaveLength(2);
+  // A server that sends the small one of a page goes on doing so.
+  for (const [ending, small] of [[".gz", gzipSync], [".br", brotliCompressSync]] as const) writeFileSync(join(folder, `index.html${ending}`), small(html));
+  // Another place, and still no key.
+  changePages(folder, { env: "staging" });
+  expect(readFileSync(join(folder, "index.html"), "utf8")).toContain('type="application/json"');
+  expect(changePages(folder, { key: "vb_2" })).toEqual({ changed: 1, without: 0 });
+  const given = readFileSync(join(folder, "index.html"), "utf8");
+  expect(given).toContain("&quot;key&quot;:&quot;vb_2&quot;");
+  expect(given).not.toContain("application/json");
+  expect(touched(given)).toEqual(["listens"]);
+  expect(gunzipSync(readFileSync(join(folder, "index.html.gz"))).toString()).toBe(given);
+  expect(brotliDecompressSync(readFileSync(join(folder, "index.html.br"))).toString()).toBe(given);
+});
+
+test("where no HTML holds what the page is told, its key cannot come later, and the build says it as for none", async () => {
+  Object.assign(process.env, { VIGIE_URL: "https://vigie.example.invalid" });
+  const warned = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const config = await withVigie({}, { service: "shop", key: "later" })("phase-production-build", {});
+    expect((JSON.parse(config.env!.VIGIE_PAGE!) as { key?: string }).key).toBeUndefined();
+    expect(warned.mock.calls.flat()).toEqual(["vigie: no VIGIE_BROWSER_KEY, so the pages send nothing."]);
+  } finally { warned.mockRestore(); }
 });
 
 test("maps that the app asked for stay where they are", async () => {

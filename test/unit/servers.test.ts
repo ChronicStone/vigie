@@ -5,6 +5,7 @@ import { Elysia, status, t } from "elysia";
 import { Hono } from "hono";
 import { followed as followedElysia } from "../../sdk/elysia.ts";
 import { followed } from "../../sdk/hono.ts";
+import { place } from "../../sdk/options.ts";
 import { type Api, followBun, followFastify } from "../../sdk/servers.ts";
 
 type Seen = { name: string; from?: string; ended: number; thrown?: string; times?: number } & Record<string, unknown>;
@@ -76,6 +77,22 @@ test("every request of a Bun server is followed, with its route when Bun knows i
   expect(await (await call("/again")).text()).toBe("new");
   expect(seen.at(-1)).toMatchObject({ "url.path": "/again", ended: 1 });
   await server.stop(true);
+});
+
+test("a path that is left out opens nothing, and tells what it does that it is left out", async () => {
+  const before = place().settled;
+  place().settled = { ...before, ignore: { ...before.ignore, paths: ["/health"] } };
+  const suppressed = Symbol.for("OpenTelemetry SDK Context Key SUPPRESS_TRACING");
+  const { active } = api.context;
+  api.context.active = () => ({ setValue: (key: symbol, value: unknown) => ({ [key]: value }), ...active() });
+  followBun(api);
+  const inside: unknown[] = [];
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => (inside.push((active() as Record<symbol, unknown>)[suppressed]), new Response("ok")) });
+  for (const path of ["/health?deep=1", "/pay"]) expect(await (await fetch(new URL(path, server.url))).text()).toBe("ok");
+  await server.stop(true);
+  place().settled = before;
+  expect(inside).toEqual([true, undefined]);
+  expect(seen.map((one) => one["url.path"])).toEqual(["/pay"]);
 });
 
 test("an app that is given whole is served as it was, with its own port and its own list of routes", async () => {

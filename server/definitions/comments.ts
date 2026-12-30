@@ -7,8 +7,8 @@ import { parse } from "@babel/parser";
 export type Comments = Record<string, { /** Where it is, from 1. */ line: number; description?: string; fields: Record<string, string> }>;
 
 type Node = { type: string; start: number; loc: { start: { line: number } } } & Record<string, any>;
-const NOUNS = /^(flow|alert|action|entity)$/;
-const SECTION: Record<string, string> = { flow: "flows", alert: "alerts", action: "actions", entity: "entities" };
+/** Under the names of today, and those of before 2.4: `defineFlow("order", …)` and `vigie.flow("order", …)`. */
+const SECTION = new Map(Object.entries({ flow: "flows", alert: "alerts", action: "actions", entity: "entities" }).flatMap(([noun, section]) => [[noun, section], [`define${noun.charAt(0).toUpperCase()}${noun.slice(1)}`, section]]));
 const LONGEST = 200;
 
 /** The first sentence, without its tags and links. */
@@ -19,7 +19,7 @@ function sentence(raw: string): string | undefined {
 /** Without what only says its type. */
 const bare = (node: Node | undefined): Node | undefined => (node && /^(TSAsExpression|TSSatisfiesExpression|ParenthesizedExpression|TSNonNullExpression)$/.test(node.type) ? bare(node.expression as Node) : node);
 const nameOf = (property: Node): string => String(property.key.name ?? property.key.value);
-const called = (callee: Node): string => String(callee.type === "MemberExpression" ? callee.property.name : callee.name);
+const called = (callee: Node, imported: ReadonlyMap<string, string>): string => String(callee.type === "MemberExpression" ? callee.property.name : (imported.get(callee.name as string) ?? callee.name));
 
 /** By section and name: "events/checkout.paid", "flows/order". A file that cannot be read has none. */
 export function commentsOf(file: string, code: string): Comments {
@@ -36,6 +36,8 @@ export function commentsOf(file: string, code: string): Comments {
     return near && !code.slice(near.end, node.start).replace(/\/\/.*|\/\*[^]*?\*\//g, "").trim() ? sentence(near.value) : undefined;
   };
   const consts = new Map<string, Node>();
+  /** `import { defineAlert as late }`: what a name of this file is called where it comes from. */
+  const imported = new Map((ast.program.body as Node[]).flatMap((one) => (one.type === "ImportDeclaration" ? (one.specifiers as Node[]) : [])).flatMap(({ local, imported: its }) => (its ? [[String(local.name), String(its.name ?? its.value)] as const] : [])));
   const found: Comments = {};
 
   function fieldsOf(given: Node | undefined, into: Record<string, string> = {}) {
@@ -54,7 +56,7 @@ export function commentsOf(file: string, code: string): Comments {
   function read(call: Node, statement: Node | undefined) {
     const [first, second] = call.arguments as Node[];
     if (first?.type !== "Literal" || typeof first.value !== "string") return;
-    const what = called(call.callee as Node);
+    const what = called(call.callee as Node, imported);
     const options = bare(second);
     if (what === "events" && options?.type === "ObjectExpression") {
       for (const property of options.properties as Node[]) {
@@ -62,7 +64,7 @@ export function commentsOf(file: string, code: string): Comments {
         const draft = bare(property.value as Node);
         found[`events/${first.value}.${nameOf(property)}`] = { line: property.loc.start.line, description: above(property), fields: draft?.type === "CallExpression" ? fieldsOf(draft.arguments[0] as Node) : {} };
       }
-    } else if (NOUNS.test(what) && statement) found[`${SECTION[what]}/${first.value}`] = { line: call.loc.start.line, description: above(statement), fields: {} };
+    } else if (SECTION.has(what) && statement) found[`${SECTION.get(what)}/${first.value}`] = { line: call.loc.start.line, description: above(statement), fields: {} };
   }
   function visit(node: unknown, statement?: Node) {
     if (Array.isArray(node)) return node.forEach((one) => visit(one, statement));

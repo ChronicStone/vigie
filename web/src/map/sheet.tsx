@@ -211,7 +211,7 @@ export function AboutWay({ asked, title, isRoute, now, onClose, onPick }: { aske
   return (
     <Beside place={{ id: "", kind: isRoute ? "service" : "queue", trouble: trouble && { at: trouble.at, says: "Blocked" } }} title={isRoute ? <Ident>{title}</Ident> : titleOf(way?.title ?? title)} onClose={onClose}
       actions={way ? way.trace && <ButtonLink render={<Go {...toOf({ is: "trace", id: way.trace })} />}>Open</ButtonLink> : <Hole w={56} as="control" />}
-      figures={way ? [{ id: "took", label: isRoute ? "Usual" : "Took", ...say.read(say.length(way.took)) }, { id: "runs", label: isRoute ? "Requests read" : "Runs", value: say.count(way.runs) }, ...(trouble ? [{ id: "trouble", label: trouble.says, value: lasts(trouble.at, now), tone: "bad" as const }] : [])] : 2}>
+      figures={way ? [{ id: "took", label: isRoute ? "Usual" : "Took", ...say.read(say.took(way.took || null)) }, { id: "runs", label: isRoute ? "Requests read" : "Runs", value: say.count(way.runs) }, ...(trouble ? [{ id: "trouble", label: trouble.says, value: lasts(trouble.at, now), tone: "bad" as const }] : [])] : 2}>
       <About title="Stops" sum={way && say.count(way.stops.length)}>
         <Answer of={asked} waiting={<Lines label="Stops" waiting={5} />}>{(found) => <Lines label="Stops">{found?.stops.map((stop, i) => <Line key={`${stop.id} ${i}`} name={<Named kind={stop.id.startsWith("class:") ? "class" : shapeOf({ id: stop.id, kind: kindIn(stop.id) })} bad={stop.failed}>{stop.name}</Named>} note={stop.waited ? "waited" : undefined} figure={say.read(say.length(stop.took))} bad={stop.failed} onPress={() => onPick(stop.id)} />)}</Lines>}</Answer>
       </About>

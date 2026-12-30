@@ -1,7 +1,7 @@
-import { pageAt, shapeOf } from "../known.ts";
+import { learnRoute, pageAt, shapeOf } from "../known.ts";
 import { type PageOptions } from "../page/options.ts";
-import { readStacks } from "../server/request.ts";
-import { open } from "../server/send.ts";
+import { once, readStacks } from "../server/request.ts";
+import { open, sendAll, sender } from "../server/send.ts";
 import { followSpans, type Reading } from "../server/spans.ts";
 import { asWritten } from "../server/written.ts";
 
@@ -28,6 +28,7 @@ const NEXT: Reading = {
     const route = known && pageAt(String(known), path);
     const status = Number(a["http.status_code"]) || 200;
     const isPage = root.seen.has("render");
+    if (known) learnRoute(String(known));
     return {
       method: a["http.method"], status, "route.pattern": route, path: route === known ? shapeOf(path) : route,
       // Next has pages that it made before, and answers them without a render.
@@ -50,4 +51,38 @@ export function register(options?: Partial<PageOptions>) {
   if (!followSpans(NEXT)) return;
   if (process.env.NODE_ENV === "development") readStacks(asWritten);
   open({ service: "web", url: "", ...known, ...options });
+  sendAsItEnds();
+}
+const EVERY = 5;
+/** Listeners of ours, here and in the SDK, are not the app: with nobody else listening, the process has to end by itself. */
+const ours = ((globalThis as { [name: symbol]: Set<Function> | undefined })[Symbol.for("vigie@1.listens")] ??= new Set());
+/**
+ * Next.js ends its process as soon as the last request is answered. So from the moment it is told to stop, what is said leaves
+ * at once, and not a second later. `process.exit` ends when it is called: it is never replaced.
+ */
+function sendAsItEnds() {
+  if (!once("exit")) return;
+  sender()?.endsAtOnce?.();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    const told = () => {
+      // One that has nothing to finish ends in this very millisecond. What waits is still there then, and leaves by a socket that is open: sent from here, it would be lost on its way.
+      if (process.listeners(signal).some((one) => !ours.has(one))) return void setTimeout(sendOften, EVERY).unref();
+      void sendAll().finally(() => (process.off(signal, told), process.kill(process.pid, signal)));
+    };
+    ours.add(told);
+    process.on(signal, told);
+  }
+}
+/** A run of the SDK is over once this has sent what it said: Next.js may end in the same millisecond. */
+const LEAVES = Symbol.for("vigie@1.leaves");
+let isSending = false;
+function sendOften() {
+  if (isSending) return;
+  isSending = true;
+  const held = globalThis as { [LEAVES]?: () => Promise<unknown> };
+  // A Vigie that is away is asked once a second, and holds nobody.
+  void sendAll().then((isThere) => {
+    held[LEAVES] = isThere ? sendAll : undefined;
+    setTimeout(() => ((isSending = false), sendOften()), isThere ? EVERY : 1_000).unref();
+  });
 }

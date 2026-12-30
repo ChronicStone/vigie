@@ -8,7 +8,7 @@ import { pastOf } from "../alerts.ts";
 import { config } from "../config.ts";
 import { teamOf } from "../definitions/known.ts";
 import { type PastGroup } from "../definitions/watching.ts";
-import { accountName, loadPeople, personName } from "../lib/appdb.ts";
+import { accountName, loadPeople, personName, toldApart } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { readable } from "../state/readable.ts";
 import { caughtSince, hourlyOf, howOf, isLevel, keptIn, lately, seconds, standing, subjectOf, told, type AlertDb, type Caught, type IncidentDb } from "./alerts.ts";
@@ -96,7 +96,7 @@ export async function incidentPage({ id }: { id: number }, now = Date.now()) {
     /** A verdict is about the last time it fired. */
     last: all.at(-1)?.id === id, right: self.right, quietUntil: (alert.quiet_until ?? 0) > now ? alert.quiet_until : null,
     against, after, /** The metric it reads, by its own name. */ metric: rule.when.source === "metric" && ["Average", "Highest", "Latest"].includes(subjectOf(rule.when).measure) ? rule.when.name : "", /** Whom it tells. */ tells: (names.length ? names : shown.map(({ name }) => name)),
-    course, behind, errors, affected, past: past && { ...past, rows: past.rows.slice(0, ROWS).map((row) => named(row, past.of)) }, page,
+    course, behind, errors, affected, past: past && { ...past, rows: apart(past.rows.slice(0, ROWS).map((row) => named(row, past.of))) }, page,
     happened: happened.map((one, i) => ({ one, i })).toSorted((a, b) => b.one.at - a.one.at || b.i - a.i).map(({ one }) => one),
     before: all.filter((one): one is Caught => one.id !== id && one.from < from),
   };
@@ -111,6 +111,8 @@ function named({ by, name, value, counted }: PastGroup, of: readonly string[]) {
   if (field === "user") return { name: personName(label) || name, value, counted, opens: { of: "people", id: label } as const };
   return { name, value, counted, opens: field === "kind" || field === "host" ? ({ of: field, id: label } as const) : null };
 }
+
+const apart = <Row extends { name: string; opens: { id: string } | null }>(rows: readonly Row[]) => toldApart(rows.map((row) => ({ row, id: row.opens?.id ?? "", label: row.name }))).map(({ row, label }) => ({ ...row, name: label }));
 
 /** The rows that a question counts, and what of them went wrong. */
 const asked = (when: AlertWhen) => (when.source === "question" || when.source === "budget" ? inKeys(when.ask) : null);
@@ -232,7 +234,7 @@ async function affectedBy(rule: AlertRule, env: string, from: number, to: number
   }
   if (work) {
     const rows = await query<{ id: string; errors: number; last: number; total: number }>(`SELECT AccountId AS id, count() AS errors, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS last, count() OVER () AS total FROM logs WHERE ${TIME} AND ${work.sql} AND (${work.failed}${work.sql.startsWith("Kind = 'request'") ? "" : " OR Fingerprint != ''"}) AND AccountId != '' GROUP BY id ORDER BY errors DESC, last DESC LIMIT ${ROWS}`, { params: { ...params, ...work.params } });
-    return rows.length ? { kind: "customers", total: Number(rows[0]!.total), rows: rows.map(({ total: _total, ...row }) => ({ ...row, customer: accountName(row.id) })) } : null;
+    return rows.length ? { kind: "customers", total: Number(rows[0]!.total), rows: toldApart(rows.map(({ total: _total, ...row }) => ({ ...row, label: accountName(row.id) || row.id }))).map(({ label, ...row }) => ({ ...row, customer: label })) } : null;
   }
   const kind = queueOf(when);
   if (!kind || !ongoing || when.source === "absence") return null;

@@ -9,7 +9,7 @@ import { scheduleBoard, scheduleFile } from "@server/api/schedules.ts";
 import { workerBoard, workerDay, workerFile } from "@server/api/workers.ts";
 import { may, scoped, scopeIn } from "./auth.ts";
 
-const state = z.enum(["waiting", "running", "failed", "done"]);
+const state = z.enum(["waiting", "running", "failed", "refused", "done"]);
 
 export const queueBoardFn = createServerFn().middleware([may("telemetry:read")]).validator(scopeIn).handler(({ data }) => queueBoard(data));
 export const queuesLastFn = createServerFn().middleware([may("telemetry:read")]).validator(z.object({ env: z.string() })).handler(({ data }) => queuesLast(data));

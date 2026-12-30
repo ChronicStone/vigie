@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { initLogger, type WideEvent } from 'evlog'
+import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
 import { getActiveLogger, runWithEvent } from '../src/execution.ts'
 import { followQueries } from '../src/queries.ts'
 
-const events: WideEvent[] = []
-const listen = () => initLogger({ silent: true, drain: ({ event }) => void events.push(event) })
+const events: Heard[] = []
+const listen = () => listenTo((event) => void events.push(event))
 const query = (text: string, attributes: object = { 'db.system.name': 'postgresql' }) => ({ attributes: { ...attributes, 'db.query.text': text }, duration: [0, 2_000_000] as [number, number], events: [] as { attributes?: object }[], status: {} as { message?: string } })
 
 test('a request says its queries, how long they took and the one it repeats', async () => {

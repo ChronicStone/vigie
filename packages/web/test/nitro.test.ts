@@ -15,8 +15,11 @@ const OPEN = Symbol.for("vigie.server");
 all[OPEN] = { url: "", send: (fields: Record<string, unknown>) => sent.push(fields), flush: async () => {} };
 await mock.module("#vigie-server", () => ({ default: { service: "shop-web", url: "" } }));
 const { default: plugin } = await import("../src/nuxt/server.ts");
-const hooks: Record<string, (said: never) => void> = {};
-plugin({ hooks: { hook: (name: string, run: (said: never) => void) => (hooks[name] = run) } } as never);
+const hooks: Record<string, (said: never) => unknown> = {};
+const order: string[] = [];
+plugin({ hooks: { hook: (name: string, run: (said: never) => unknown) => (order.push(name), (hooks[name] = run)) } } as never);
+// The plugins of the app come after ours, in the same breath.
+order.push("close of the app");
 beforeEach(() => void sent.splice(0));
 afterAll(() => {
   delete all[OPEN];
@@ -104,4 +107,19 @@ test("while one writes the app, a stack names the file that someone wrote", asyn
   expect((sent.at(-1)!.error as { stack: string }).stack).toBe(`Error: No basket\n    at default (${pathToFileURL(written)}:4:22)\n    at run (node:internal/process:9:1)`);
   // Next writes a path, and what others wrote is left as it is.
   expect(asWritten(`    at ${made}:${line + 1}:${column + 1}\n    at pay (/shop/node_modules/a/index.js:1:1)`)).toBe(`    at ${written}:4:22\n    at pay (/shop/node_modules/a/index.js:1:1)`);
+});
+
+test("what the app said until the end leaves before Nitro ends the process, and an absent Vigie does not hold it", async () => {
+  expect(order.slice(-2)).toEqual(["close of the app", "close"]);
+  const WAITS = Symbol.for("vigie@1.waits");
+  const before = all[WAITS];
+  let left = 0;
+  all[WAITS] = new Set([async () => void (await Bun.sleep(5), left++), () => Promise.reject(new Error("away"))]);
+  await hooks.close!(undefined as never);
+  expect(left).toBe(1);
+  all[WAITS] = new Set([() => new Promise(() => {})]);
+  const from = performance.now();
+  await hooks.close!(undefined as never);
+  expect(performance.now() - from).toBeWithin(1_900, 2_500);
+  all[WAITS] = before;
 });

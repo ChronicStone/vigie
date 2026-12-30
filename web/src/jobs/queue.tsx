@@ -92,8 +92,8 @@ export function factsOf({ queue, provider, alerts, last, again, next, every, now
   const { blocker, stopped } = queue;
   const who = blocker && whoIs(blocker);
   const inTheWay = blocker && { id: "blocker", says: blocker.name, icon: "run" as const, name: <Named kind={blocker.kind} bad>{blocker.name}</Named>, note: provider?.now ? `${say.count(provider.allowed)} of ${say.count(provider.now)} a minute go through` : blocker.why, figure: say.since(blocker.since, now) };
-  const refused = sum(again);
-  const error = last && { id: "last", says: "Last error", icon: "issue" as const, name: <Named kind="issue" bad>{last.message || last.name}</Named>, note: refused && !inTheWay ? `${say.count(refused)} refused` : undefined, figure: endedAt(last.at), to: last.issue ? { is: "issue" as const, id: last.issue } : { is: "run" as const, id: last.run } };
+  const retried = sum(again);
+  const error = last && { id: "last", says: "Last error", icon: "issue" as const, name: <Named kind="issue" bad>{last.message || last.name}</Named>, note: retried && !inTheWay ? `${say.count(retried)} tried again` : undefined, figure: endedAt(last.at), to: last.issue ? { is: "issue" as const, id: last.issue } : { is: "run" as const, id: last.run } };
   const [first, ...causes] = [
     ...(inTheWay ? [who ? { ...inTheWay, to: who } : inTheWay] : []),
     ...(error ? [error] : []),
@@ -109,12 +109,13 @@ export function factsOf({ queue, provider, alerts, last, again, next, every, now
 }
 
 const PARTS = {
-  again: { id: "again", label: "Refused", tone: 7 },
+  again: { id: "again", label: "Tried again", tone: 7 },
   finished: { id: "finished", label: "Finished", tone: 1 },
+  refused: { id: "refused", label: "Refused", tone: "warn" },
   failed: { id: "failed", label: "Failed", tone: "bad" },
   waiting: { id: "waiting", label: "Waiting", tone: "bad", level: true },
 } as const;
-/** A bar is every try of its time: refused, finished, and what failed. What waits is a line over them, from the first that still does: runs that come and go in a second are no queue. */
+/** A bar is every try of its time: tried again, finished, refused, and what failed. What waits is a line over them, from the first that still does: runs that come and go in a second are no queue. */
 function seriesOf({ queue, again, start, step, now }: QueueFile): ChartSeries[] {
   const { trend, waiting: waits } = queue;
   const since = now - queue.oldest;
@@ -122,6 +123,7 @@ function seriesOf({ queue, again, start, step, now }: QueueFile): ChartSeries[] 
     ...(isStuck(queue) || queue.late ? [{ ...PARTS.waiting, whole: waits, values: trend.waiting.map((value, i) => (start + (i + 1) * step < since ? null : i === trend.waiting.length - 1 ? waits : value)) }] : []),
     ...(sum(again) ? [{ ...PARTS.again, values: again }] : []),
     { ...PARTS.finished, whole: queue.finished, values: trend.finished },
+    ...(sum(trend.refused) ? [{ ...PARTS.refused, whole: queue.refused, values: trend.refused }] : []),
     ...(sum(trend.gaveUp) ? [{ ...PARTS.failed, whole: queue.gaveUp, values: trend.gaveUp }] : []),
   ];
 }

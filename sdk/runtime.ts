@@ -11,7 +11,7 @@ export { refused, say } from "./say.ts";
 
 /** Changes only when two versions could not understand each other. */
 export const PROTOCOL = 1;
-export const VERSION = "2.3.1";
+export const VERSION = "2.4.0";
 
 /** What a definition is, for whoever sends it and for whoever reads it. */
 export type Told = { is: "event" | "span" | "gauge" | "counter" | "histogram"; id: string; fields: Fields; client: boolean; at?: string; /** The group it was written in. */ about?: Kept & { id: string } } & Kept;
@@ -25,6 +25,10 @@ export type Runtime = {
   emit(told: Told, fields: Wire, raw: object, time: number): void;
   begin(told: Told, raw: object, time: number): Begun;
   measure(told: Told, fields: Wire, raw: object, time: number): void;
+  /** What Vigie sees by itself, whole already: it gets the time and which app this is, and nothing else. */
+  record?(event: Wire, time: number): void;
+  /** Where it sends. There and empty, it is nowhere: what is said is printed or heard by a test, and nothing is asked only to be sent. */
+  url?: string | undefined;
   /** Written by `connect` when it has ended. */
   over?: boolean;
 };
@@ -40,6 +44,8 @@ export type Ambient = {
   request?: string;
   run?: { kind: string; id?: string; attempt?: number; queue?: string };
   context?: Wire;
+  /** What the contexts said of it where it was asked for: a worker may never read the file that defines them. */
+  said?: Wire;
 };
 /** What an adapter says: with it, which request or which job this is, once it knows. */
 export type Around = Ambient & { unit?: unknown };
@@ -54,9 +60,16 @@ export const saw = (operation: string, fields: Wire, time = Date.now()) => {
 };
 /** What your contexts say now, for what is recorded around this code. */
 export function carried(): Wire {
-  let all: Wire = {};
+  let all: Wire = { ...ambient().said };
   for (const read of shared().carried.values()) quietly(() => { all = { ...all, ...read() }; });
   return all;
+}
+
+/** For each context, as it is defined. A page that has none carries nothing of it. */
+export function carry(name: string, read: () => Wire): void {
+  const all = shared();
+  all.carried.set(name, read);
+  all.says ??= (one) => within(one, carried);
 }
 
 type Held = (runtime: Runtime) => void;
@@ -71,8 +84,10 @@ type Shared = {
   /** What the values of the contexts are. */
   around: Map<string, Fields>;
   surrounds: (() => Around | undefined)[];
-  /** What `vigie.job`, `vigie.alert` and the others said, in order. */
+  /** What `defineJob`, `defineAlert` and the others said, in order. */
   defined: object[];
+  /** What the contexts say in one request, for `@vigiejs/web`, which holds it. */
+  says?: (one: Ambient) => Wire;
   /** While definitions are read: hears each one, with the stack that says at which line. */
   note?: (definition: object, stack: string) => void;
 };
@@ -87,8 +102,8 @@ const MOST = 200;
 const PATIENCE = 5_000;
 const environment = (): string | undefined => { try { return process.env.NODE_ENV; } catch { return undefined; } };
 export const inDevelopment = () => environment() !== "production" && environment() !== "test";
-/** Telemetry must never cost the app what it was doing. */
-export const quietly = (run: () => void) => { try { run(); } catch (error) { say(`Something went wrong here, and your app goes on: ${error instanceof Error ? error.message : String(error)}`); } };
+/** Telemetry must never cost the app what it was doing. The class of the error alone: its words can hold a query and its values. */
+export const quietly = (run: () => void) => { try { run(); } catch (error) { say(`Something went wrong here, and your app goes on: ${(error as Error | null)?.name}`); } };
 
 /** `fresh`: what waited is dropped, not handed over. For a test. */
 export function connect(runtime: Runtime, fresh = false): () => void {
@@ -103,6 +118,12 @@ export function connect(runtime: Runtime, fresh = false): () => void {
   all.lost = 0;
   // A test takes the place of the app that runs, and gives it back.
   return () => { runtime.over = true; if (all.runtime === runtime) all.runtime = before?.over ? undefined : before; everyone().connected.splice(everyone().connected.indexOf(me), 1); };
+}
+
+/** Whether there is a Vigie, as far as this process has said. Without one, no queue and no database is asked how it stands. */
+export function isRead(): boolean {
+  const { runtime } = shared();
+  return !runtime || !("url" in runtime) || Boolean(runtime.url);
 }
 
 /** Somebody is connected, and not with this agreement. */
@@ -123,6 +144,18 @@ export function to(id: string, send: (runtime: Runtime) => void) {
   (patience as { unref?: () => void }).unref?.();
 }
 
+/** All that is known here, for work that goes on in this process, and is written down nowhere. */
+export function whole(): string | undefined {
+  const { trace, root = trace, user, context } = ambient();
+  const one = { trace, root, user, context: some(context ?? {}), said: some(carried()) };
+  return Object.values(one).some(Boolean) ? JSON.stringify(one) : undefined;
+}
+/** For what goes to another company: which request asked, and nothing of the customer. */
+export function traceAlone(): string | undefined {
+  const { trace, root = trace } = ambient();
+  return trace && JSON.stringify({ trace, root });
+}
+
 /** The values of the contexts, by the name of the field: the nearest first. */
 export function given(): Wire {
   let all: Wire = {};
@@ -140,12 +173,26 @@ export const ambient = (): Ambient => around.over(surroundings()) as Ambient;
 export const brought = (unit?: unknown): Wire => ({ ...(around as { given?: (unit: unknown) => object | undefined }).given?.(unit) });
 /** For the adapter of a framework that keeps its own store: says what is around the code that runs, each time it is asked. */
 export const surround = (read: () => Around | undefined) => void shared().surrounds.push(read);
-/** What goes with a job into its queue, and what comes out of it in another process: its trace, and what was said of the customer. */
-export const pack = (): string => { const { trace, root = trace, span, user, context } = ambient(); return JSON.stringify({ trace, root, span, user, context }); };
+/** An id is known by its name: `id`, `customerId`, `account_id`. */
+const ID = /^id$|[a-z\d]I[dD]$|[._-]id$/;
+const isId = (value: unknown) => typeof value === "number" || (typeof value === "string" && /^[^\s@]{1,128}$/.test(value));
+/** What may be kept with a job, in a queue or a table that lives longer than the work: which customer, by an id, and what has a few values only. A name or an e-mail has no way in. */
+const lasting = (values: Wire = {}, fields: Fields = {}): Wire => Object.fromEntries(Object.entries(values).filter(([name, value]) => (ID.test(name) ? isId(value) : fields[name] && ["choice", "flag"].includes(meaningOf(fields[name]).kind!))));
+const some = (values: Wire) => (Object.keys(values).length ? values : undefined);
+/** What goes with a job into its queue, for `unpack` in another process: its trace, and which customer it is for. Nothing when nobody asks. */
+export function pack(): string | undefined {
+  const { trace, root = trace, user, context, said: before } = ambient();
+  const { around: all, carried: reads } = shared();
+  // It was packed before, by a process that knew what its fields mean.
+  let said: Wire = { ...before };
+  for (const [name, read] of reads) quietly(() => { said = { ...said, ...lasting(read(), all.get(name)) }; });
+  const one = { trace, root, user: isId(user) ? user : undefined, context: some(lasting(context, Object.assign({}, ...all.values()) as Fields)), said: some(said) };
+  return Object.values(one).some(Boolean) ? JSON.stringify(one) : undefined;
+}
 export function unpack(text: unknown): Ambient {
   try {
-    const { trace, root, user, context } = JSON.parse(String(text)) as Ambient;
-    return { cause: trace, root, user, context: { ...context } };
+    const { trace, root, user, context, said } = JSON.parse(String(text)) as Ambient;
+    return { cause: trace, root, user, context: { ...context }, said };
   } catch {
     return {};
   }
@@ -158,6 +205,9 @@ export function learn(name: string, said: Wire | (() => Wire)) {
   if (!around.kept(name, said, read, surroundings)) shared().contexts.set(name, read);
 }
 
+/** The same for what no context defines. False: this is in no request and in no job, or in one that has left. */
+export const keepHere = (name: string, said: Wire): boolean => around.kept(name, () => said, () => said, surroundings) === true;
+
 /** What makes two definitions of one name disagree: a package that is read twice, in ESM and in CJS, agrees with itself. */
 const gist = ({ is, fields }: Told) => JSON.stringify([is, Object.entries(fields).map(([name, schema]) => [name, meaningOf(schema).kind, meaningOf(schema).unit])]);
 /** Remembers what this process can say, so it can be told before the first event. A file that runs again takes its own place. */
@@ -169,6 +219,8 @@ export function define(told: Told) {
     if (known && known.at !== told.at && gist(known) !== gist(told)) say(`${told.id} means two things: one in ${known.at}, one in ${told.at}. Both are sent under that name, and Vigie believes the second one. Rename one.`);
   }
   definitions.set(told.id, told);
+  // A site that never starts opens what sends now, before its first event.
+  ambient();
   shared().note?.(told, new Error().stack ?? "");
 }
 /** The file that called us, without what a dev server adds to its address to read it again. */

@@ -1,3 +1,5 @@
+import { IS_LINE } from "../lib/counted.ts";
+import { TOOK } from "../lib/took.ts";
 import { slots } from "./app-runs.ts";
 import { hasSlot, SILENT } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
@@ -108,7 +110,7 @@ export async function workerFile(input: ScopeInput & { name: string }) {
   const time = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String}";
   const [marks, logs, memory, releases] = await Promise.all([
     query<{ kind: string; slots: [number, number][]; runs: number; failed: number }>(`SELECT TaskKind AS kind, groupArray((slot, n)) AS slots, sum(n) AS runs, sum(bad) AS failed FROM (SELECT countIf(Outcome = 'failed') AS bad, TaskKind, intDiv(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - {start:Int64}, {step:Int64}) AS slot, count() AS n FROM logs WHERE ${time} AND Kind = 'task' AND LogAttributes['workerId'] = {worker:String} GROUP BY TaskKind, slot) GROUP BY kind ORDER BY runs DESC`, { params }),
-    query<{ id: string; at: number; level: string; says: string; kind: string; took: number }>(`SELECT TaskKind AS kind, DurationMs AS took, EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, lower(SeverityText) AS level, if(trim(Body) = '', trim(concat(if(Operation = '', Kind, Operation), ' ', Route)), Body) AS says FROM logs WHERE ${time} AND ${SAID} AND (LogAttributes['action'] != 'task.started' OR TaskId IN {holds:Array(String)}) ORDER BY Timestamp DESC LIMIT 10`, { params }),
+    query<{ id: string; at: number; level: string; says: string; kind: string; took: number | null }>(`SELECT TaskKind AS kind, ${TOOK} AS took, EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, lower(SeverityText) AS level, if(trim(Body) = '', trim(concat(if(Operation = '', Kind, Operation), ' ', Route)), Body) AS says FROM logs WHERE ${time} AND ${SAID} AND ${IS_LINE} AND (LogAttributes['action'] != 'task.started' OR TaskId IN {holds:Array(String)}) ORDER BY Timestamp DESC LIMIT 10`, { params }),
     query<{ slot: number; mb: number }>(`SELECT intDiv(toUnixTimestamp64Milli(toDateTime64(TimeUnix, 3)) - {start:Int64}, {step:Int64}) AS slot, avg(Value * if(MetricUnit = 'By', 1 / 1048576, 1)) AS mb FROM metrics_gauge WHERE ${time.replaceAll("Timestamp", "TimeUnix")} AND MetricName = 'process.memory.usage' AND Attributes['service.instance.id'] = {instance:String} GROUP BY slot`, { params }),
     query<{ release: string; since: number }>(`SELECT ServiceVersion AS release, toUnixTimestamp64Milli(toDateTime64(min(Timestamp), 3)) AS since FROM logs WHERE ${time.replace("{from:String}", "{day:String}")} AND ${SAID} GROUP BY release ORDER BY max(Timestamp) DESC LIMIT 1`, { params }),
   ]);

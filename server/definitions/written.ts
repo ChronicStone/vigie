@@ -1,6 +1,7 @@
 import { type AppJson, type SelectionJson, type SqlJson } from "../../sdk/json/index.ts";
 import { type Bounds } from "../query/bounds.ts";
 import { sayWho } from "../query/column.ts";
+import { withItsMetric } from "../query/metric-names.ts";
 import { isSqlJson } from "../query/match.ts";
 import { resolve, type Scope } from "../query/vocabulary.ts";
 
@@ -11,9 +12,9 @@ export type Right = "sql:run" | "personal-data:read";
 /** `text`: the condition, with what its names mean. The same one that is in use already was allowed before. */
 type Asked = { right: Right; text: string };
 
-const fieldsOf = (vocabulary: Vocabulary, from: string): Fields => {
+const fieldsOf = (vocabulary: Vocabulary, from: string, where: SelectionJson["where"] = []): Fields => {
   try {
-    return resolve(vocabulary, { from }, "").fields;
+    return resolve(withItsMetric(vocabulary, { from, where }), { from }, "").fields;
   } catch {
     return {};
   }
@@ -36,10 +37,10 @@ export function askedIn(value: unknown, vocabulary: Vocabulary, fields: Fields =
   // What an alert watches and what a step waits for are named by a key, and its conditions are beside it.
   const { on } = value;
   if (isObject(on) && typeof on.key === "string") {
-    const fields = fieldsOf(vocabulary, on.key);
     const conditions = [on.only, value.where, isObject(value.measure) ? value.measure.share : undefined, isObject(value.when) && isObject(value.when.than) ? value.when.than.others : undefined].filter(isObject);
-    // The second of two metrics says what it is on by itself.
-    return [...conditions.flatMap((each) => askedBy(each, fields)), ...askedIn([value.dividedBy, value.minus], vocabulary)];
+    const fields = fieldsOf(vocabulary, on.key, conditions as SelectionJson["where"]);
+    // The second of two metrics says what it is on by itself, and so does each other way to do a step.
+    return [...conditions.flatMap((each) => askedBy(each, fields)), ...askedIn([value.dividedBy, value.minus, value.or], vocabulary)];
   }
   const here = typeof value.from === "string" ? fieldsOf(vocabulary, value.from) : isObject(value.start) && typeof value.start.from === "string" ? fieldsOf(vocabulary, value.start.from) : fields;
   const conditions = [...(Array.isArray(value.where) ? value.where : []), value.when, isObject(value.measure) ? value.measure.share : undefined].filter((each) => isObject(each) && !("$sql" in each));
@@ -49,7 +50,7 @@ export const askedOf = (vocabulary: Vocabulary, { format: _, ...app }: AppJson) 
 
 /** Every condition behind a selection: its own, and those of the signals it is made of. */
 export function behind(vocabulary: Vocabulary, selection: SelectionJson): Scope[] {
-  const source = resolve(vocabulary, selection, "");
+  const source = resolve(withItsMetric(vocabulary, selection), selection, "");
   if (source.is === "events") return [...source.scopes];
   if (source.is === "journey") return [...source.steps.flatMap(({ on }) => on.scopes), ...source.scopes];
   const whens = source.steps.flatMap(({ when, at }) => (when ? [{ fields: source.start.fields, where: [when], at }] : []));

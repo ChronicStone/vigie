@@ -9,11 +9,11 @@ import { context, trace } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { weFollow } from '@vigiejs/sdk/app'
-import { initLogger, type WideEvent } from 'evlog'
+import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
 import { Pool } from 'pg'
-import { event, text, vigie } from '@vigiejs/sdk'
+import { event, text, defineEntity, defineJob, vigie } from '@vigiejs/sdk'
 import { shared } from '@vigiejs/sdk/runtime'
-import { runWithEvent, skipRun, VigieModule, VigieJob } from '../index.ts'
+import { runWithEvent, skipRun, useLogger, VigieModule, VigieJob } from '../index.ts'
 import { readDefinitions } from '../src/definitions.ts'
 import { allowsPresses, pressing, sayPresses, stopSaying } from '../src/press.ts'
 
@@ -35,6 +35,9 @@ afterAll(async () => {
   for (const each of [context, trace]) each.disable()
 })
 
+/** Without a Vigie, nothing is read of a queue. */
+const there = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => Response.json({}) })
+afterAll(() => void there.stop(true))
 type Any = Record<string, any>
 const freePort = () => {
   const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() })
@@ -42,7 +45,7 @@ const freePort = () => {
   void probe.stop(true)
   return port!
 }
-let events: (WideEvent & Any)[] = []
+let events: (Heard & Any)[] = []
 let open: { close: () => Promise<void> }[] = []
 /** What the handlers of `order.paid` do in this test. */
 let mail: (payload: Any, ctx: OutboxHandlerContext) => unknown
@@ -93,13 +96,14 @@ type Start = { options?: OutboxModuleOptions & Any; handlers?: any[]; vigie?: bo
 async function start(kind: Kind, { options, handlers = [], vigie = true, imports = [] }: Start = {}) {
   const store = { provide: 'STORE', inject: [OutboxStorage], useFactory: (storage: OutboxStorage) => new PostgresOutboxStore({ executor: fromPg(pool!), schema }, storage) }
   const AppModule = moduleOf({
-    imports: [...(vigie ? [VigieModule.forRoot({ service: 'shop', pretty: false })] : []), ...imports, OutboxModule.forRoot({ relay: { enabled: false }, retry: { attempts: 3, backoff: () => 0 }, ...options } as never)],
+    imports: [...(vigie ? [VigieModule.forRoot({ url: there.url.href, service: 'shop', pretty: false })] : []), ...imports, OutboxModule.forRoot({ relay: { enabled: false }, retry: { attempts: 3, backoff: () => 0 }, ...options } as never)],
     providers: [...handlers, ...(kind === 'postgres' ? [store] : [])],
   })
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false })
   open.push(app)
   events = []
-  initLogger({ env: { service: 'shop' }, silent: true, drain: ({ event }) => void events.push(event) })
+  // How it stands is said by itself, each minute.
+  listenTo((event) => void (event.action === 'outbox.stands' || events.push(event)))
   const [outbox, relay, letters, storage, inbox] = [Outbox, OutboxRelay, OutboxDeadLetters, OutboxStorage, OutboxInbox].map((part) => app.get(part as never)) as [Outbox, OutboxRelay, OutboxDeadLetters, OutboxStorage, OutboxInbox]
   return { app, outbox, relay, letters, inbox, store: storage.messages as Any, inTransaction: (work: (tx: any) => Promise<unknown>) => inTransaction(kind, storage.messages, work) }
 }
@@ -154,7 +158,7 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
       expect(ended()[0]!.durationMs).toBeGreaterThanOrEqual(4)
 
       const all = await spans()
-      const [run, mailer, smtp] = ['order.paid', 'mailer', 'SMTP'].map((name) => all.find((span) => span.name === name)!)
+      const [run, mailer, smtp] = ['task order.paid', 'mailer', 'SMTP'].map((name) => all.find((span) => span.name === name)!)
       expect(all.filter(({ name }) => name === 'stock')).toHaveLength(1)
       expect(run!.parentSpanContext).toBeUndefined()
       expect(mailer!.parentSpanContext?.spanId).toBe(run!.spanContext().spanId)
@@ -239,7 +243,7 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
     test('a failure is a try that goes on, then a dead letter with its reason, and one let go again leaves the failed ones', async () => {
       const { outbox, relay, letters, store, inTransaction } = await start(kind, { handlers: [Mailer], options: { retry: { attempts: 2, backoff: () => 60_000 } } })
       mail = () => {
-        throw Object.assign(new Error('Mailbox full'), { code: 'MAILBOX_FULL' })
+        throw Object.assign(new RangeError('Mailbox full'), { code: 'MAILBOX_FULL' })
       }
       let id = ''
       await inTransaction(async (tx) => ({ id } = await outbox.add(tx, { topic: 'order.sent', payload: {} })))
@@ -249,7 +253,7 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
       await nowComes(kind, store, 'available_at')
       await relay.runOnce()
       const [first, second] = ended() as [Any, Any]
-      expect(first).toMatchObject({ outcome: 'failed', task: { id, attempt: 1 }, taskOutcome: { type: 'RETRY', code: 'MAILBOX_FULL', reason: 'Mailbox full' } })
+      expect(first).toMatchObject({ outcome: 'failed', task: { id, attempt: 1 }, taskOutcome: { type: 'RETRY', code: 'MAILBOX_FULL', reason: 'Mailbox full' }, error: { name: 'RangeError', message: 'Mailbox full', code: 'MAILBOX_FULL', stack: expect.stringContaining('outbox.test.ts') } })
       expect(new Date(first.task.retryAt).getTime() - new Date(first.timestamp).getTime()).toBeWithin(59_000, 60_001)
       expect(second).toMatchObject({ outcome: 'failed', task: { id, attempt: 2 }, taskOutcome: { type: 'FAILED', code: 'MAILBOX_FULL' }, outbox: { deadLetter: 'exhausted' } })
       expect(second.task).not.toHaveProperty('retryAt')
@@ -276,6 +280,18 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
       expect(events).toHaveLength(2)
       expect(await letters.purge([id])).toBe(1)
       expect(events.at(-1)).toMatchObject({ task: { id }, taskOutcome: { type: 'IGNORED' } })
+    })
+
+    test('one whose handler says it was refused stays refused, and is a dead letter all the same', async () => {
+      const { outbox, relay, inTransaction } = await start(kind, { handlers: [Mailer] })
+      mail = () => {
+        useLogger().set({ outcome: 'denied', reason: 'ACCOUNT_MISMATCH' })
+        throw new NonRetryableMessageError('Another account')
+      }
+      await inTransaction((tx) => outbox.add(tx, paid))
+      await relay.runOnce()
+      expect(ended()).toMatchObject([{ level: 'warn', outcome: 'denied', reason: 'ACCOUNT_MISMATCH', taskOutcome: { type: 'FAILED', code: 'ACCOUNT_MISMATCH' }, outbox: { deadLetter: 'rejected' } }])
+      expect(ended()[0]!.error).toBeUndefined()
     })
 
     test('when several handlers fail, the run says why for each, and the one that worked is not run again', async () => {
@@ -406,8 +422,8 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
       await readDefinitions({ definitions: nothing } as never)
       await once()
       const definitions = () => {
-        vigie.entity('order', {})
-        vigie.job('order.sent', { title: ({ payload }) => `${payload.total} EUR` })
+        defineEntity('order', {})
+        defineJob('order.sent', { title: ({ payload }) => `${payload.total} EUR` })
       }
       await readDefinitions({ definitions } as never)
       await once()
@@ -456,14 +472,10 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
       const { outbox, relay, inTransaction } = await start(kind, { handlers: [Mailer] })
       let did = 0
       mail = () => void did++
-      const said = spyOn(console, 'error').mockImplementation(() => {})
-      initLogger({
-        env: { service: 'shop' },
-        silent: true,
-        redact: { paths: [], transform: () => { throw new Error('Ours') } } as never,
-        drain: () => {
-          throw new Error('Ours too')
-        },
+      const said = spyOn(console, 'warn').mockImplementation(() => {})
+      listenTo(() => {
+        // Each reason is said once, by its name and its place, and these tests run for each database.
+        throw Object.assign(new Error('Ours'), { name: `Ours_${kind}` })
       })
       const message = (await inTransaction((tx) => outbox.add(tx, { topic: 'order.sent', payload: {} }) as Promise<unknown>)) as OutboxMessage
       expect(message.topic).toBe('order.sent')
@@ -485,11 +497,36 @@ for (const kind of ['memory', ...(pool ? ['postgres'] : [])] as Kind[])
     })
   })
 
+/** As Drizzle says that a query failed: with the query, and what was in it. */
+const queryFailed = () => Object.assign(new Error('Failed query: update "outbox" set "mail" = $1\nparams: ada@shop.example'), { name: 'DrizzleQueryError', code: '57P01' })
+
+test('why a message could not be written down is said, and never with the query', async () => {
+  const { outbox, relay, store, inTransaction } = await start('memory', { handlers: [Mailer] })
+  let id = ''
+  await inTransaction(async (tx) => ({ id } = await outbox.add(tx, paid)))
+  store.markPublished = async () => Promise.reject(queryFailed())
+  await relay.runOnce()
+  expect(events.at(-1)).toMatchObject({ action: 'task.lost', message: 'order.paid ended and its result was not kept: the outbox could not write it down: DrizzleQueryError, 57P01', lost: { task: id } })
+  expect(JSON.stringify(events)).not.toMatch(/ada@|update/)
+})
+
+test('the end of an outage of the store is said once', async () => {
+  const { relay, store } = await start('memory')
+  const { claim } = store
+  store.claim = async (...args: unknown[]) => (away ? Promise.reject(queryFailed()) : claim.apply(store, args))
+  let away = true
+  for (let i = 0; i < 3; i++) await relay.runOnce()
+  expect(events).toEqual([])
+  away = false
+  for (let i = 0; i < 2; i++) await relay.runOnce()
+  expect(events).toMatchObject([{ action: 'queue.back', message: expect.stringMatching(/^The outbox works again, after \d+ ms: DrizzleQueryError, 57P01$/) }])
+})
+
 test('an app with another Outbox of its own is left alone', async () => {
   class Outbox {
     add = () => 'mine'
   }
-  const AppModule = moduleOf({ imports: [VigieModule.forRoot({ service: 'shop', pretty: false })], providers: [Outbox] })
+  const AppModule = moduleOf({ imports: [VigieModule.forRoot({ url: there.url.href, service: 'shop', pretty: false })], providers: [Outbox] })
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false })
   open.push(app)
   const { add } = new Outbox()

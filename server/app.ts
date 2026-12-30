@@ -94,8 +94,11 @@ const callerOf = (request: Request, peer?: string) => {
 /** The port that only receives telemetry. */
 export const handleSent = (request: Request, peer?: string): Promise<Response> =>
   whileAsked({ id: crypto.randomUUID(), ...callerOf(request, peer), userAgent: request.headers.get("user-agent") }, async () =>
-    secure((await handleIngest(request).catch(failed)) ?? (new URL(request.url).pathname === "/health" ? new Response("ok") : new Response("Not found", { status: 404 }))),
+    secure((await handleIngest(request).catch(failed)) ?? notSent(new URL(request.url).pathname)),
   );
+/** A relay that points here sends all it has, and only a release or the definitions would fail, with nothing to say why. */
+const notSent = (pathname: string) =>
+  pathname === "/health" ? new Response("ok") : pathname.startsWith("/api/") ? Response.json({ error: "This port only takes what your apps send. Releases, source maps and definitions go to the address where you open Vigie." }, { status: 404 }) : new Response("Not found", { status: 404 });
 
 /** `peer` is who opened the connection: the visitor, or a proxy in front of us. */
 export function handleApp(request: Request, peer?: string): Promise<Response> {

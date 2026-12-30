@@ -24,7 +24,7 @@ export type Turned = { switch: SwitchNow; refused?: undefined } | { refused: str
 
 type Task = { id: string; kind: string; key?: string; run?: number; attempt?: number };
 
-/** Undefined says nothing, and evlog would keep it as an empty field. */
+/** Undefined says nothing, and the logger of an app might keep it as an empty field. */
 const only = <T extends object>(fields: T) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null)) as T;
 const person = (id: string | null | undefined) => (id ? { user: { id } } : {});
 

@@ -1,6 +1,8 @@
 import { AS_USUAL, ON_DISK } from "./on-disk.ts";
 import { COUNTED_ONCE } from "./counted.ts";
+import { COUNTED_ONLY } from "./counted-only.ts";
 import { FIELD_KINDS } from "./field-kinds.ts";
+import { TASK_TIMES } from "./task-times.ts";
 import { FLOW_DAYS, FLOW_LINES } from "./flow-lines.ts";
 import { VISITS } from "./visits.ts";
 import { MODEL_CALLS } from "./models.ts";
@@ -417,4 +419,6 @@ export const TELEMETRY_MIGRATIONS: readonly TelemetryMigration[] = [
   FLOW_LINES,
   VISITS,
   FLOW_DAYS,
+  TASK_TIMES,
+  COUNTED_ONLY,
 ];

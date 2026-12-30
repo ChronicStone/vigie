@@ -6,14 +6,15 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "
 type Step = { good: boolean; says: string };
 
 /** Runs the upgrade on a copy of the state, and says what it found. The files and ClickHouse stay as they are. */
-export async function rehearse(dataDir: string): Promise<Step[]> {
-  const files = ["vigie.db", "auth.db"].filter((name) => existsSync(join(dataDir, name)));
+export async function rehearse(dataDir: string, stateFile = ""): Promise<Step[]> {
+  const from = (name: string) => (name === "vigie.db" && stateFile ? stateFile : join(dataDir, name));
+  const files = ["vigie.db", "auth.db"].filter((name) => existsSync(from(name)));
   if (!files.length) return [{ good: false, says: `There is no Vigie in ${dataDir}. Set VIGIE_DATA_DIR to where its files are.` }];
   // Beside the files, where the upgrade itself makes its copies: in a container, /tmp is memory.
   const copy = mkdtempSync(join(dataDir, ".upgrade-check-"));
   try {
     for (const name of files) {
-      const source = new Database(join(dataDir, name), { readonly: true });
+      const source = new Database(from(name), { readonly: true });
       source.query("VACUUM INTO ?").run(join(copy, name));
       source.close();
     }

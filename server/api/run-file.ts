@@ -1,3 +1,4 @@
+import { isTimed, TOOK, WAITED } from "../lib/took.ts";
 import { saysOf } from "../lib/line-says.ts";
 import type { Doer } from "../access/types.ts";
 import { heldBy, heldSlots } from "../answers/blocked.ts";
@@ -19,26 +20,27 @@ import { olderOf } from "./older-tries.ts";
 import { type Depth, longGone, openWork, workerLife } from "./open-runs.ts";
 import { stepsOf, type CallStep } from "./parts.ts";
 import { nounOf, stillFailed } from "./queues.ts";
-import { aboutOf, inWords, triesOf } from "./runs.ts";
-import { type Stand, standing } from "./standing.ts";
+import { aboutOf, inWords } from "./runs.ts";
+import { inQueue, type Stand, standing } from "./standing.ts";
 import { holding, switchesAt } from "./switches.ts";
 import { redactedJson } from "./tasks.ts";
 import { lanesIn } from "./time-lanes.ts";
-import { readTraces, type SpanRow } from "./traces.ts";
+import { linesIn, readTraces, type SpanRow } from "./traces.ts";
+import { isBadCall } from "../lib/failed-call.ts";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 
 /** One try of a run. `ended` is 0 while it runs. */
-export type Try = { n: number; start: number; ended: number; worker: string; trace: string; failed: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; /** The word it ended with: `RETRY`, `DONE`. */ type: string; delivery: Delivered | null; inbox: Received | null };
+export type Try = { n: number; start: number; ended: number; /** Its start is known, or how long it took. If not, it only says when it ended. */ timed: boolean; worker: string; trace: string; failed: boolean; /** Its own work refused it, whatever its queue made of that. */ refused: boolean; status: number; code: string; message: string; why: string; fix: string; stack: string; version: string; issue: string; retryAt: number; /** The word it ended with: `RETRY`, `DONE`. */ type: string; delivery: Delivered | null; inbox: Received | null };
 export type RunStep = CallStep & { status: number };
 
-type Said = { event: string; at: number; span: string; trace: string; task: number; outcome: string; took: number; attrs: Record<string, string>; version: string; env: string };
-const SAID = `EventId AS event, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, SpanId AS span, TraceId AS trace, Kind = 'task' AS task, Outcome AS outcome, DurationMs AS took, LogAttributes AS attrs, ServiceVersion AS version, Environment AS env`;
+type Said = { event: string; at: number; span: string; trace: string; task: number; outcome: string; took: number; attrs: Record<string, string>; version: string; env: string; counted: boolean };
+const SAID = `EventId AS event, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS at, SpanId AS span, TraceId AS trace, Kind = 'task' AS task, Outcome AS outcome, DurationMs AS took, LogAttributes AS attrs, ServiceVersion AS version, Environment AS env, Counted AS counted`;
 const MOST = 200;
 
 /** One time that a job which keeps its id was run, for the list of them. */
-export type Round = { /** What opens it: the trace of its last try, or when it began for a job that has no traces. */ id: string; start: number; ended: number; state: RunState; tries: number };
+export type Round = { /** What opens it: the trace of its last try, or when it began for a job that has no traces. */ id: string; start: number; ended: number; timed: boolean; state: RunState; tries: number };
 type RunState = Uppercase<Exclude<Stand["state"], "scheduled">>;
 const MOST_ROUNDS = 60;
 /** How much is read on each side of a try of long ago: its run whole, and a few others. */
@@ -81,7 +83,7 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
   if (isLast && newer && !newer.ended) await longGone(scope, life, [newer]);
   const stands = isLast ? (await standing({ env, to }, [id], life)).get(id) : undefined;
   const state = isLast ? stateOf(stands) : endedAs(tries);
-  const listed = rounds.map((round, i): Round => ({ id: idOf(round), start: round[0]!.start, ended: round.at(-1)!.ended, state: i === nth ? state : i === rounds.length - 1 && !round.at(-1)!.ended ? "RUNNING" : endedAs(round), tries: round.length })).filter((_, i) => i === nth || i >= rounds.length - MOST_ROUNDS);
+  const listed = rounds.map((round, i): Round => ({ id: idOf(round), start: round[0]!.start, ended: round.at(-1)!.ended, timed: round[0]!.timed, state: i === nth ? state : i === rounds.length - 1 && !round.at(-1)!.ended ? "RUNNING" : endedAs(round), tries: round.length })).filter((_, i) => i === nth || i >= rounds.length - MOST_ROUNDS);
   const over = state !== "WAITING" && state !== "RUNNING" && state !== "HELD";
   // A run that is over is told by the try that ended it, even when it was put back since, or a worker took it again and died.
   const settled = over ? tried.findLast(({ task, attrs }) => task && !(GOES_ON as readonly string[]).includes(attrs["taskOutcome.type"] ?? "")) : undefined;
@@ -109,14 +111,17 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     about: named!.about,
     said: named!.said,
     state,
-    /** Who has it and does not end it, and since when. No name when nobody took it. */
-    held: state === "HELD" ? (last && !last.ended ? { by: last.worker, since: last.start, passed } : { by: "", since: last ? Math.max(last.retryAt, last.ended) : recorded ? Math.max(recorded.at, recorded.runAt) : to, passed }) : null,
+    /** Where it stands in the words of its queue, for what can be asked of it. */
+    stands: stands ? inQueue(stands) : state.toLowerCase(),
+    /** Its queue did not say whether it tries again. */
+    unsure: settled?.attrs["taskOutcome.last"] === "unknown",
+    /** Who has it and does not end it, and since when. No name when nobody took it, or when the process that did has none. */
+    held: state === "HELD" ? (last && !last.ended ? { by: last.worker, taken: true, since: last.start, passed } : { by: "", taken: false, since: last ? Math.max(last.retryAt, last.ended) : recorded ? Math.max(recorded.at, recorded.runAt) : to, passed }) : null,
     now: to,
     customer: customer ? { id: customer, name: accountName(customer) || customer } : null,
     /** What it worked for, when the app described it: the order, the parcel. */
     thing: key ? thingOf(key) : null,
     recorded: recorded ? { at: recorded.at, later: recorded.runAt, by: recorded.by, trace: recorded.trace } : null,
-    of: triesOf(),
     /** It looked, found that it had to come back, and did: how many times, how often, and what it waits for when it said the same each time. null: it did not, or once. */
     putOff: later.length > 1 ? { times: later.length + (unread?.putOff ?? 0), pace: paceOf(later.map(({ start }) => start)), why: new Set(later.map(({ code }) => code)).size === 1 ? later[0]!.code : "" } : null,
     /** When it was first heard of. */
@@ -139,7 +144,9 @@ export async function runFile({ id, env, to, at }: { id: string; env: string; to
     steps: Object.fromEntries(tries.filter(({ trace }) => byTrace.has(trace)).map((one) => [one.trace, stepsIn(one, byTrace.get(one.trace)!, to)])),
     /** What the try that says where it stands waited for, a lane for each thing. null: its trace is not kept. */
     lanes: last && byTrace.has(last.trace) ? lanesIn(wholeOf(last, byTrace.get(last.trace)!, to)) : null,
-    logs: logs.map(({ id: event, t, level, body, kind: of, attrs, traceId }) => ({ id: event, at: t, level, says: saysOf({ body, kind: of, attrs }), trace: traceId })).concat(said.map((one) => ({ id: one.event, at: one.at, level: one.outcome === "failed" ? "error" : "info", says: isAct(one) ? actWords(actsIn([one])[0]!) : one.attrs["task.kind"] ? endOf(one, kind) : `Taken by ${one.attrs.workerId ?? "a worker"}`, trace: one.trace }))).toSorted((a, b) => a.at - b.at),
+    /** What it said when it ended was not kept: only that it ran, and how it went. */
+    unkept: said.some(({ counted }) => counted),
+    logs: logs.map(({ id: event, t, level, body, kind: of, attrs, traceId }) => ({ id: event, at: t, level, says: saysOf({ body, kind: of, attrs }), trace: traceId })).concat(linesIn(said).map((one) => ({ id: one.event, at: one.at, level: one.outcome === "failed" ? "error" : "info", says: isAct(one) ? actWords(actsIn([one])[0]!) : one.attrs["task.kind"] ? endOf(one, kind) : `Taken by ${one.attrs.workerId ?? "a worker"}`, trace: one.trace }))).toSorted((a, b) => a.at - b.at),
     usual,
     asked,
     failure,
@@ -192,10 +199,10 @@ const endedAs = (tries: readonly Try[]): RunState => {
   if (!last.ended) return "HELD";
   if (last.type === "SKIP" || last.type === "SKIPPED") return "SKIPPED";
   if (last.type === "CANCELLED" || last.type === "IGNORED") return "CANCELLED";
-  return last.failed ? "FAILED" : "DONE";
+  return last.refused ? "REFUSED" : last.failed ? "FAILED" : "DONE";
 };
 
-const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `${attrs["taskOutcome.type"] === "WAIT" ? "Put off" : "Nothing to do"}: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : "Done");
+const endOf = ({ attrs, outcome }: Said, kind: string) => (outcome === "failed" ? `${attrs["error.name"] ?? attrs["taskOutcome.code"] ?? "Failed"}: ${attrs["error.message"] ?? attrs.why ?? kind}` : outcome === "skipped" ? `${attrs["taskOutcome.type"] === "WAIT" ? "Put off" : "Nothing to do"}: ${attrs["taskOutcome.reason"] ?? attrs["taskOutcome.code"] ?? ""}` : outcome === "denied" ? `Refused: ${attrs["taskOutcome.reason"] ?? attrs.reason ?? ""}` : "Done");
 
 function triesIn(said: readonly Said[]): (Try & { span: string })[] {
   const tries = new Map<string, Try & { span: string }>();
@@ -206,17 +213,19 @@ function triesIn(said: readonly Said[]): (Try & { span: string })[] {
     const open = one.trace ? undefined : [...tries].findLast(([key, { ended }]) => key.startsWith(nth) && !ended)?.[0];
     // Without a trace, one that comes after an end is another try.
     const at = open ?? (one.trace || !tries.has(nth) ? `${nth}${one.trace}` : `${nth}${one.at}`);
-    const base = tries.get(at) ?? { n, start: one.at, ended: 0, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
-    if (!one.task) tries.set(at, { ...base, start: one.at, span: one.span });
+    const base = tries.get(at) ?? { n, start: one.at, ended: 0, timed: false, worker: attrs.workerId ?? "", trace: one.trace, span: one.span, failed: false, refused: false, status: 0, code: "", message: "", why: "", fix: "", stack: "", version: one.version, issue: "", retryAt: 0, type: "", delivery: null, inbox: null };
+    if (!one.task) tries.set(at, { ...base, start: one.at, timed: true, span: one.span });
     else
       tries.set(at, {
         ...base,
         start: Math.min(base.start, one.at - one.took),
         ended: one.at,
+        timed: base.timed || isTimed(attrs),
         worker: base.worker || (attrs.workerId ?? ""),
         failed: one.outcome === "failed",
+        refused: one.outcome === "denied",
         code: attrs["taskOutcome.code"] ?? attrs["taskOutcome.reason"] ?? "",
-        message: attrs["error.message"] ?? "",
+        message: attrs["error.message"] ?? (one.outcome === "denied" ? (attrs["taskOutcome.reason"] ?? "") : ""),
         why: ownWhy(attrs) || (attrs["error.why"] ?? ""),
         fix: attrs.fix ?? attrs["error.fix"] ?? "",
         stack: attrs["error.stack"] ?? "",
@@ -240,7 +249,7 @@ function stepsIn(one: Try & { span: string }, spans: SpanRow[], now: number) {
 }
 
 function failingCall(spans: readonly SpanRow[]) {
-  const call = spans.findLast((span) => span.peer && !span.statement && (span.status === "Error" || span.httpStatus >= 400));
+  const call = spans.findLast((span) => span.peer && !span.statement && isBadCall(span));
   return call ? { host: call.peer, name: registry.catalog.providers[call.peer] ?? call.peer, status: call.httpStatus, method: call.attrs["http.request.method"] ?? "", url: call.attrs["url.full"] ?? "", at: call.start + call.duration, took: call.duration, says: call.message } : null;
 }
 
@@ -265,7 +274,7 @@ async function alike(kind: string, code: string, scope: Scope) {
 }
 
 async function usually(kind: string, scope: Scope) {
-  const [row] = await query<{ took: number; waited: number }>("SELECT quantileIf(0.5)(DurationMs, Outcome != 'failed') AS took, quantile(0.5)(toFloat64OrZero(LogAttributes['task.waitMs'])) AS waited FROM logs WHERE Timestamp >= fromUnixTimestamp64Milli({from:Int64}) AND Environment = {env:String} AND Kind = 'task' AND TaskKind = {kind:String}", { params: { kind, env: scope.env, from: scope.from } });
+  const [row] = await query<{ took: number | null; waited: number | null }>(`SELECT quantileIf(0.5)(${TOOK}, Outcome != 'failed') AS took, quantile(0.5)(${WAITED}) AS waited FROM logs WHERE Timestamp >= fromUnixTimestamp64Milli({from:Int64}) AND Environment = {env:String} AND Kind = 'task' AND TaskKind = {kind:String}`, { params: { kind, env: scope.env, from: scope.from } });
   return { took: row?.took ?? 0, waited: row?.waited ?? 0 };
 }
 

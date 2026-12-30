@@ -1,4 +1,5 @@
 /** What a field holds: any Standard Schema, or one of ours, which is a Standard Schema that also has a meaning. */
+import { type Duration, type MatchJson } from "./json/signal.ts";
 import { type Kind, type ValueWords, type Words } from "./words.ts";
 
 type Result<Out> = { readonly value: Out; readonly issues?: undefined } | { readonly issues: readonly { readonly message: string }[] };
@@ -33,6 +34,8 @@ export type Meaning = Words & {
   cents?: true;
   /** `tenant.fields`: filled in by the context when you leave it out. */
   given?: true;
+  /** As it was written: `sent()` puts it in the units Vigie keeps. */
+  bad?: MatchJson;
 };
 
 /** A field with a meaning. It is a Standard Schema, so it also goes wherever your schema library takes one. */
@@ -97,6 +100,12 @@ export const flag = (): Field<"flag", boolean> => make({ kind: "flag" }, (value)
 
 const around = <S extends Schema<any, any>>(schema: S, more: Meaning): S => ({ "~standard": schema["~standard"], "~vigie": { ...(schema as { "~vigie"?: Meaning })["~vigie"], ...more } }) as unknown as S;
 type Around<S extends Schema<any, any>> = Pick<S, "~standard" | Extract<"~vigie", keyof S>>;
+type Size = `${number}${"B" | "kB" | "MB" | "GB" | "KiB" | "MiB" | "GiB"}`;
+type KindOf<S> = S extends { readonly "~vigie": { readonly kind: infer K } } ? K : "text";
+/** A limit in the unit of its field. */
+type LimitOf<K> = number | (K extends "ms" ? Duration : K extends "bytes" ? Size : K extends "percent" ? `${number}%` : never);
+/** Which values are bad news: one, several, or the words of an alert's `where`. */
+export type Bad<S, V = NonNullable<InputOf<S>>> = V | readonly V[] | { not: V | readonly V[] } | (V extends string ? { contains: string } | { startsWith: string } : V extends boolean ? never : { above: LimitOf<KindOf<S>>; below?: LimitOf<KindOf<S>> } | { above?: never; below: LimitOf<KindOf<S>> });
 type EachValue<V> = `${V & (string | number | boolean)}`;
 export type FieldWords<V> = Words & {
   /** What people call each value: `{ new: "New engine", old: "Old engine" }`. In this order, each keeps its colour everywhere. */
@@ -107,8 +116,11 @@ export type FieldWords<V> = Words & {
   was?: string;
 };
 /** What people should know of a field, around any schema: `field(z.email(), { personal: true })`. */
-export const field = <S extends Schema<any, any>>(schema: S, { values, ...words }: FieldWords<NonNullable<InputOf<S>>>): Around<S> => around(schema, { ...words, ...(values && { words: values as Meaning["words"] }) });
+export const field = <const S extends Schema<any, any>>(schema: S, { values, ...words }: FieldWords<NonNullable<InputOf<S>>> & { /** Which values are bad news: `["declined", "failed"]`, `{ above: 1 }`. They are red wherever it is shown. */ bad?: Bad<S> }): Around<S> => around(schema, { ...words, ...(values && { words: values as Meaning["words"] }) } as Meaning);
 export const given = <S extends Schema<any, any>>(schema: S): S => around(schema, { given: true });
+
+/** A value of a log: its unit when it has one, and which are bad news. */
+export const read = (unit: Schema<any, any> | undefined, bad?: MatchJson): Schema<any, any> => around(unit ?? ({ "~standard": { version: 1, vendor: "vigie", validate: (value) => ({ value }) } }), { ...(!unit && typeof bad === "boolean" && { kind: "flag" as const }), ...(bad !== undefined && { bad }) });
 
 /** What is known of a field: from ours directly, from yours through Standard JSON Schema when its library has it. */
 export function meaningOf(schema: Schema<any, any>): Meaning {

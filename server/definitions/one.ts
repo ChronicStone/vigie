@@ -76,26 +76,31 @@ async function stepValues(id: string, env: string): Promise<Values> {
 
 /** Places a job's payload and a route's parameters are sent under. An id is one there too. */
 const INSIDE = ["task.payload.", "route.params."];
-type Held = { attribute: string; before: string; after: string };
+type Held = { attribute: string; before: string; after: string; /** What must be said beside it, for it to be this kind of thing. */ when: readonly (readonly [attribute: string, value: string])[] };
 const heldIn = (id: IdJson): Held[] => {
-  if (typeof id === "string") return [id, ...(id.includes(".") ? [] : INSIDE.map((place) => place + id))].map((attribute) => ({ attribute, before: "", after: "" }));
-  const [before = "", after = ""] = id.as.split("*");
-  return [{ attribute: id.in, before, after }];
+  if (typeof id === "string") return [id, ...(id.includes(".") ? [] : INSIDE.map((place) => place + id))].map((attribute) => ({ attribute, before: "", after: "", when: [] }));
+  const [before = "", after = ""] = (id.as ?? "*").split("*");
+  return [{ attribute: id.in, before, after, when: Object.entries(id.when ?? {}) }];
 };
 export const placesOf = ({ ids }: Pick<EntityJson, "ids">): Held[] => ids.flatMap(heldIn);
 
-/** The id in an attribute, when it holds one. */
-export function idIn({ before, after }: Held, value: string): string | undefined {
+/** The id in an attribute, when it holds one. `beside`: what was said with it. Without that, nothing tells what an id that has a `when` is of. */
+export function idIn({ before, after, when }: Held, value: string, beside: (attribute: string) => unknown = () => undefined): string | undefined {
+  if (when.some(([attribute, wanted]) => String(beside(attribute) ?? "") !== wanted)) return undefined;
   if (value.length <= before.length + after.length || !value.startsWith(before) || !value.endsWith(after)) return undefined;
   return value.slice(before.length, value.length - after.length);
 }
+
+/** The same for a question: ` AND` each of what must be said beside it, for the place `i`. */
+const besides = ({ when }: Held, i: number) => when.map((_, k) => ` AND LogAttributes[{w${i}_${k}:String}] = {u${i}_${k}:String}`).join("");
+const besideOf = (places: readonly Held[]) => Object.fromEntries(places.flatMap(({ when }, i) => when.flatMap(([attribute, value], k) => [[`w${i}_${k}`, attribute], [`u${i}_${k}`, value]])));
 
 /** The condition that an event speaks of this one, and its parameters. */
 export function speaksOf(entity: Pick<EntityJson, "ids">, id: string) {
   const places = placesOf(entity);
   return {
-    sql: `(${places.map((_, i) => `LogAttributes[{a${i}:String}] = {v${i}:String}`).join(" OR ")})`,
-    params: Object.fromEntries(places.flatMap(({ attribute, before, after }, i) => [[`a${i}`, attribute], [`v${i}`, before + id + after]])) as Record<string, string>,
+    sql: `(${places.map((place, i) => `(LogAttributes[{a${i}:String}] = {v${i}:String}${besides(place, i)})`).join(" OR ")})`,
+    params: { ...besideOf(places), ...Object.fromEntries(places.flatMap(({ attribute, before, after }, i) => [[`a${i}`, attribute], [`v${i}`, before + id + after]])) } as Record<string, string>,
   };
 }
 
@@ -116,9 +121,9 @@ export type Seen = { id: string; last: number; events: number; /** Jobs and call
 export async function seenLately(entity: Pick<EntityJson, "ids">, { env, from, to }: Moment, limit = 200, holds = "", after = 0, broken = false): Promise<Seen[]> {
   const places = placesOf(entity);
   const bytes = (text: string) => Buffer.byteLength(text);
-  const each = places.map(({ before, after }, i) => `if(LogAttributes[{a${i}:String}] LIKE {l${i}:String}, substring(LogAttributes[{a${i}:String}], ${bytes(before) + 1}, length(LogAttributes[{a${i}:String}]) - ${bytes(before + after)}), '')`);
+  const each = places.map(({ before, after, ...rest }, i) => `if(LogAttributes[{a${i}:String}] LIKE {l${i}:String}${besides({ before, after, ...rest }, i)}, substring(LogAttributes[{a${i}:String}], ${bytes(before) + 1}, length(LogAttributes[{a${i}:String}]) - ${bytes(before + after)}), '')`);
   const like = (text: string) => text.replace(/[\\%_]/g, "\\$&");
-  const params = Object.fromEntries(places.flatMap(({ attribute, before, after }, i) => [[`a${i}`, attribute], [`l${i}`, `${like(before)}_%${like(after)}`]])) as Record<string, string>;
+  const params = { ...besideOf(places), ...Object.fromEntries(places.flatMap(({ attribute, before, after }, i) => [[`a${i}`, attribute], [`l${i}`, `${like(before)}_%${like(after)}`]])) } as Record<string, string>;
   return query<Seen>(
     `SELECT which AS id, max(latest) AS last, sum(many) AS events, countIf(ended = 'failed') AS failed, groupArrayIf(20)(work, ended = 'failed') AS broke, countIf(failed > 0) OVER () AS failing, count() OVER () AS of
      FROM (SELECT which, work, max(toUnixTimestamp64Milli(toDateTime64(Timestamp, 3))) AS latest, count() AS many, argMax(result, Timestamp) AS ended FROM (SELECT Timestamp, if(LogAttributes['task.retryAt'] != '' OR LogAttributes['taskOutcome.type'] = 'RETRY', 'again', Outcome) AS result, if(TaskKind != '', TaskKind, Operation) AS work, arrayFirst(x -> x != '', [${each.join(", ")}]) AS which FROM logs WHERE Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3)) WHERE which != '' AND ({holds:String} = '' OR positionCaseInsensitive(which, {holds:String}) > 0) GROUP BY which, work) GROUP BY which HAVING {broken:Bool} = false OR failed > 0 ORDER BY last DESC, id LIMIT {limit:UInt32} OFFSET {after:UInt32}`,

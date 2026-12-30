@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { answering, answeringNode, CALL_LASTS, SIGNATURE } from "../../sdk/app.ts";
 import { collect } from "../../server/builder/collect.ts";
 import { action as shownAction, field, project } from "../../server/builder/index.ts";
-import { text, vigie } from "../../sdk/index.ts";
+import { text, defineAction, defineEntity } from "../../sdk/index.ts";
 import { shared } from "../../sdk/runtime.ts";
 import { type CallJson } from "../../sdk/json/index.ts";
 import { localAccess } from "../../server/access/can.ts";
@@ -19,10 +19,10 @@ const theirs = pair();
 type Order = { id: string; total: number; email: string; secret: string };
 const read: string[] = [];
 const define = () => {
-  vigie.entity("order", { of: {} as Order, load: (id) => { read.push(id); return id === "gone" ? null : id === "broken" ? Promise.reject(new Error("no database")) : { id, total: 412.6, email: "ines@example.com", secret: "s" }; } });
-  vigie.action("send-again", { permission: "tasks:act", input: { order: text() }, handler: async ({ input, actor }) => `${input.order} by ${actor.name}` });
-  vigie.action("leaks", { permission: "tasks:act", handler: async () => ({ password: "hunter2" }) as never });
-  vigie.action("slow", { permission: "tasks:act", handler: () => new Promise<string>(() => {}) });
+  defineEntity("order", { of: {} as Order, load: (id) => { read.push(id); return id === "gone" ? null : id === "broken" ? Promise.reject(new Error("no database")) : { id, total: 412.6, email: "ines@example.com", secret: "s" }; } });
+  defineAction("send-again", { permission: "tasks:act", input: { order: text() }, handler: async ({ input, actor }) => `${input.order} by ${actor.name}` });
+  defineAction("leaks", { permission: "tasks:act", handler: async () => ({ password: "hunter2" }) as never });
+  defineAction("slow", { permission: "tasks:act", handler: () => new Promise<string>(() => {}) });
 };
 /** What these files define, and nothing that another test did. */
 const only = (write: () => void) => () => { shared().defined.length = 0; write(); };
@@ -105,7 +105,7 @@ test("of many, one that cannot be read does not cost the others, and there is a 
 test("a list gives what was read in time, and says which were not", async () => {
   jest.useFakeTimers();
   try {
-    const never = () => void vigie.entity("order", { of: {} as Order, load: (id) => (id === "slow" ? new Promise<Order>(() => {}) : { id, total: 1, email: "", secret: "" }) });
+    const never = () => void defineEntity("order", { of: {} as Order, load: (id) => (id === "slow" ? new Promise<Order>(() => {}) : { id, total: 1, email: "", secret: "" }) });
     const said = send({ input: { ids: ["o_1", "slow", "o_3"] } }, answers({ definitions: only(never), patience: 10_000 }));
     for (let i = 0; i < 20; i++) await Promise.resolve();
     jest.advanceTimersByTime(3_000);

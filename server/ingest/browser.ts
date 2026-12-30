@@ -1,30 +1,19 @@
 import { visitorAt } from "../lib/address.ts";
+
+export { mayComeFrom, MOST_FROM_A_PAGE } from "../../sdk/paths.ts";
+
 /**
  * What a page may send. Its key is in the page, so anyone can read it: it sends and never reads, only from the sites on
- * its list, so many times a minute, and always under the name of its own service.
+ * its list, so many times a minute, and under the name of its own service, or of those on its list.
  */
-export type BrowserKey = { origins: string[]; service: string; perMinute: number };
+export type BrowserKey = { origins: string[]; service: string; /** Several apps, one key: what a page calls itself counts when it is one of these. */ services?: string[]; perMinute: number };
 export const USUAL_PER_MINUTE = 1_000;
-/** One request of a page, once unpacked. */
-export const MOST_FROM_A_PAGE = 1024 * 1024;
 
 const ORIGIN = /^https?:\/\/(?:\*\.)?[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
 /** `https://shop.example`, or `https://*.shop.example` for every site under it. Null when it is neither. */
 export function siteNamed(text: string) {
   const site = text.trim().toLowerCase().replace(/\/+$/, "");
   return ORIGIN.test(site) ? site : null;
-}
-
-/** A port of one's own machine changes with the app that runs, so without one it means all of them. */
-const OWN_MACHINE = /^(https?:\/\/(?:localhost|127\.0\.0\.1)):\d+$/;
-export function mayComeFrom(origin: string, sites: readonly string[]) {
-  const asked = origin.toLowerCase();
-  const anyPort = OWN_MACHINE.exec(asked)?.[1];
-  if (anyPort && sites.includes(anyPort)) return true;
-  return sites.some((site) => {
-    const [start, end] = site.split("*.") as [string, string?];
-    return end === undefined ? asked === site : asked.startsWith(start) && asked.endsWith(`.${end}`) && !asked.slice(start.length, -end.length - 1).includes("/");
-  });
 }
 
 /** A page of someone's own machine, which is where a local Vigie runs too. */

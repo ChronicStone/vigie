@@ -1,0 +1,21 @@
+/* It has the whole width of its field, and the inks of the values around it. */
+.listed { padding: 2px 0 8px; }
+.listed > div { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--k-unlit) transparent; }
+.listed > div:focus-visible { outline: 2px solid var(--k-focus); outline-offset: 2px; border-radius: var(--k-radius-chip); }
+.listed table { width: 100%; border-collapse: collapse; }
+.listed :is(th, td) { padding: 4px 24px 4px 0; border-bottom: 1px solid var(--k-line); color: var(--k-lit); font-weight: var(--k-weight-plain); text-align: start; vertical-align: top; white-space: nowrap; }
+/* The same edge as a row of tabs that goes on. */
+.listed > div[data-more] { mask: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+/* A number, a date and an id are read whole. Long words take what is left, never less than a few of them, and then the table moves sideways. */
+.listed td[data-gives] { width: 100%; min-width: 244px; max-width: 0; }
+.listed td > button { display: block; width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.listed td > button[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
+.listed tr:last-child td { border-bottom: 0; }
+/* A name of code may break anywhere, and here it is on one line. */
+.listed wbr { display: none; }
+.listed th { color: var(--k-text-2); }
+.listed :is(th, td):last-child { padding-right: 0; }
+.listed [data-number] { text-align: end; }
+.listed td[data-bad] { color: var(--k-bad-ink); font-weight: var(--k-weight-strong); }
+.listed > button { margin: 4px 0 0; padding: 0; border: 0; background: none; color: var(--k-blue-ink); font: var(--k-weight-strong) var(--k-text-caption) / var(--k-lead) var(--k-sans); letter-spacing: 0; cursor: pointer; }
+.listed > small { margin-left: 12px; color: var(--k-muted); font: var(--k-text-caption) / var(--k-lead) var(--k-sans); }

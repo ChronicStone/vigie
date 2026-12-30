@@ -32,6 +32,18 @@ test("without a key for its pages, they have nothing, and the server goes on", a
   for (const url of ["http://localhost:4310", "http://192.168.1.4:4310", "http://vigie:4310"]) expect(await added({ key: undefined, url })).toMatchObject({ pages: true, server: true });
 });
 
+test("a build that waits for its key: the server that has one writes it, and without one the page has nothing", async () => {
+  expect(await added({ key: "later" })).toMatchObject({ pages: true, server: true });
+  const later = { key: "later" };
+  const without = await onServer("tag", false, {}, later);
+  expect(without.head).toBe(HEAD.join(""));
+  const given = (await onServer("tag", false, { VIGIE_BROWSER_KEY: "vb_2" }, later)).head;
+  expect(optionsIn(given)).toMatchObject({ key: "vb_2" });
+  expect(given).not.toContain("application/json");
+  // The pages that the build draws keep the place of the key, for `vigie pages`.
+  expect(optionsIn((await onServer("tag", true, { VIGIE_BROWSER_KEY: "vb_2" }, later)).head)).toMatchObject({ key: "later" });
+});
+
 test("a page that runs no script of its own HTML has only what it says in there, and the rest in its app", async () => {
   expect(await added({})).toMatchObject({ tag: expect.stringMatching(/data-src=.+vigie-[\da-f]{8}\.js\\">\(function/) });
   expect(await added({ inline: false })).toMatchObject({ tag: expect.stringMatching(/type=\\"application\/json\\".+vigie-[\da-f]{8}\.js\\"><\/script>/) });
@@ -39,8 +51,8 @@ test("a page that runs no script of its own HTML has only what it says in there,
 
 const HEAD = ['<meta charset="utf-8"><title>Shop</title>', '<style nonce="n1">p{}</style>'];
 /** The files that Nitro takes in, as it takes them in. */
-async function onServer(file: "server" | "tag", prerender: boolean, env: Record<string, string> = {}, more: { hides?: boolean; route?: object } = {}) {
-  const tag = tagOf({ service: "shop", url: "https://vigie.example.com", key: "vb_1", environment: "test", release: "1" }, "/v.js");
+async function onServer(file: "server" | "tag", prerender: boolean, env: Record<string, string> = {}, more: { hides?: boolean; route?: object; key?: string } = {}) {
+  const tag = tagOf({ service: "shop", url: "https://vigie.example.com", key: more.key ?? "vb_1", environment: "test", release: "1" }, "/v.js");
   const reads = { server: 'export default { service: "shop", url: "http://127.0.0.1:9" };', tag: `export const tag = ${JSON.stringify(tag)}, isPublic = true, hides = ${Boolean(more.hides)};` };
   const { outputs } = await Bun.build({
     entrypoints: [join(import.meta.dir, `../src/nuxt/${file}.ts`)], target: "node", define: { "import.meta.prerender": String(prerender) },

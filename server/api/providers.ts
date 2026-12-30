@@ -1,7 +1,7 @@
 import { refusalOf, streak } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
 import { query } from "../lib/clickhouse.ts";
-import { EXT_FAILED, EXT_METHOD, EXT_OP } from "./backend.ts";
+import { EXT_FAILED, EXT_JUDGED, EXT_METHOD, EXT_OP } from "./backend.ts";
 import { bucketOf, bucketTimes, dt, HttpError, MS, type Scope, type ScopeInput, scopeOf, scopeParams, where } from "./http.ts";
 import { type Place } from "./parts.ts";
 import { queueBoard, type Queue } from "./queues.ts";
@@ -35,7 +35,7 @@ export function troubleOf(minutes: readonly Minute[], to: number): Trouble | nul
   return { why: refusalOf(status, all.refused * 2 >= all.asked), status, since, ...all, allowed: status === 429 ? (taken[Math.floor(taken.length / 2)] ?? null) : null };
 }
 /** Minute by minute over the last day: when trouble began does not depend on the period on screen. */
-const MINUTES = (extra = "") => `SELECT PeerHost AS host, toUnixTimestamp(toStartOfMinute(Timestamp)) * 1000 AS at, count() AS asked, countIf(${EXT_FAILED}) AS refused, topKIf(1)(HttpStatus, ${EXT_FAILED})[1] AS status FROM spans WHERE Timestamp >= toDateTime64({to:String}, 3) - INTERVAL 1 DAY AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND ${OUT} ${extra} GROUP BY host, at ORDER BY at`;
+const MINUTES = (extra = "") => `SELECT PeerHost AS host, toUnixTimestamp(toStartOfMinute(Timestamp)) * 1000 AS at, countIf(${EXT_JUDGED}) AS asked, countIf(${EXT_FAILED}) AS refused, topKIf(1)(HttpStatus, ${EXT_FAILED})[1] AS status FROM spans WHERE Timestamp >= toDateTime64({to:String}, 3) - INTERVAL 1 DAY AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND ${OUT} ${extra} GROUP BY host, at ORDER BY at`;
 
 const paramsOf = (scope: Scope) => ({ ...scopeParams(scope), prevFrom: dt(scope.from - (scope.to - scope.from)) });
 const heldBy = async (input: ScopeInput, host: string) => (await queueBoard({ ...input, services: "" })).queues.filter(({ blocker }) => blocker?.host === host).map(({ id, noun, jam }: Queue) => ({ id, noun, ...jam }));
@@ -44,19 +44,20 @@ export async function providerBoard(input: ScopeInput) {
   const params = paramsOf(scope);
   const MINE = `${where(scope)} AND ${OUT}`;
   const [rows, series, minutes] = await Promise.all([
-    query<{ host: string; said: string; calls: number; failed: number; p95: number; last: number }>(`SELECT PeerHost AS host, ${NAMED} AS said, count() AS calls, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95, ${MS("max(Timestamp)")} AS last FROM spans WHERE ${MINE} GROUP BY host ORDER BY calls DESC LIMIT 500`, { params }),
+    query<{ host: string; said: string; calls: number; judged: number; failed: number; p95: number; last: number }>(`SELECT PeerHost AS host, ${NAMED} AS said, count() AS calls, countIf(${EXT_JUDGED}) AS judged, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95, ${MS("max(Timestamp)")} AS last FROM spans WHERE ${MINE} GROUP BY host ORDER BY calls DESC LIMIT 500`, { params }),
     query<{ host: string; t: number; calls: number; failed: number }>(`SELECT PeerHost AS host, ${bucketOf("Timestamp")} AS t, count() AS calls, countIf(${EXT_FAILED}) AS failed FROM spans WHERE ${MINE} GROUP BY host, t`, { params }),
     query<Minute & { host: string }>(MINUTES(), { params }),
   ]);
   const lined = linedOn(bucketTimes(scope));
   const points = Map.groupBy(series, ({ host }) => host);
   const late = Map.groupBy(minutes, ({ host }) => host);
-  const providers = rows.map(({ host, said, calls, failed, p95, last }) => {
+  const providers = rows.map(({ host, said, calls, judged, failed, p95, last }) => {
     const mine = points.get(host) ?? [];
-    return { host, name: nameOf(host, said), named: isNamed(host, said), calls, failed: failed / calls, p95, last, trouble: troubleOf(late.get(host) ?? [], scope.to), asked: lined(mine, (row) => row.calls, 0), refused: lined(mine, (row) => row.failed, 0) };
+    return { host, name: nameOf(host, said), named: isNamed(host, said), calls, failed: judged ? failed / judged : 0, p95, last, trouble: troubleOf(late.get(host) ?? [], scope.to), asked: lined(mine, (row) => row.calls, 0), refused: lined(mine, (row) => row.failed, 0) };
   });
   providers.sort((a, b) => Number(Boolean(b.trouble)) - Number(Boolean(a.trouble)) || Number(b.named) - Number(a.named) || b.calls - a.calls);
-  return { providers };
+  const named = Map.groupBy(providers, ({ name }) => name);
+  return { providers: providers.map((one) => ({ ...one, /** Another address has this name too: only its own tells it apart. */ shared: named.get(one.name)!.length > 1 })) };
 }
 export type ProviderBoard = Awaited<ReturnType<typeof providerBoard>>;
 export type ProviderRow = ProviderBoard["providers"][number];
@@ -80,7 +81,7 @@ export async function providerPage(input: ScopeInput & { host: string; calls?: C
     query<Minute>(MINUTES(`AND ${HOST}`), { params }),
     query<CallRow>(`SELECT ${CALL} FROM spans WHERE ${MINE} ${ORDER[input.calls ?? "slow"]} LIMIT 50`, { params }),
     query<CallRow>(`SELECT ${CALL} FROM spans WHERE ${MINE} ORDER BY failed DESC, Timestamp DESC LIMIT ${FIRST}`, { params }),
-    query<{ call: string; method: string; calls: number; failed: number; p95: number }>(`SELECT ${EXT_OP} AS call, ${EXT_METHOD} AS method, count() AS calls, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95 FROM spans WHERE ${MINE} GROUP BY call, method ORDER BY calls DESC LIMIT 50`, { params }),
+    query<{ call: string; method: string; calls: number; judged: number; failed: number; p95: number }>(`SELECT ${EXT_OP} AS call, ${EXT_METHOD} AS method, count() AS calls, countIf(${EXT_JUDGED}) AS judged, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95 FROM spans WHERE ${MINE} GROUP BY call, method ORDER BY calls DESC LIMIT 50`, { params }),
     query<{ status: number; n: number; failed: number }>(`SELECT HttpStatus AS status, count() AS n, countIf(${EXT_FAILED}) AS failed FROM spans WHERE ${MINE} GROUP BY status ORDER BY n DESC LIMIT 12`, { params }),
     query<Side & { version: string; at: number }>(`SELECT ServiceVersion AS version, ${MS("min(Timestamp)")} AS at, count() AS calls, countIf(${EXT_FAILED}) AS failed, ${P95} AS p95, 1 AS queries FROM spans WHERE ${MINE} AND ServiceVersion != '' GROUP BY version ORDER BY at DESC LIMIT 10`, { params }),
     query<{ at: number; status: number; says: string; call: string; method: string; trace: string }>(`SELECT ${MS("Timestamp")} AS at, HttpStatus AS status, StatusMessage AS says, ${EXT_OP} AS call, ${EXT_METHOD} AS method, TraceId AS trace FROM spans WHERE ${MINE} AND ${EXT_FAILED} ORDER BY Timestamp DESC LIMIT 1`, { params }),
@@ -118,7 +119,8 @@ export async function providerPage(input: ScopeInput & { host: string; calls?: C
     list: calls.map(({ failed, ...call }) => ({ ...call, failed: Boolean(failed), entry: entries.get(call.trace)?.entry ?? "", job: Boolean(entries.get(call.trace)?.job) })),
     /** Those that failed last, or else the last ones. */
     first: first.filter(({ failed }) => failed || !all.failed),
-    kinds: kinds.map((kind) => ({ ...kind, failed: kind.failed / kind.calls })),
+    /** `failed` is null when nobody said how any of them went. */
+    kinds: kinds.map(({ judged, ...kind }) => ({ ...kind, failed: judged ? kind.failed / judged : null })),
     codes,
     callers: callers.map((one) => ({ ...one, job: Boolean(one.job) })),
     place: places[0] ? { ...places[0], source: await codeAt(places[0], versions[0]?.version) } : null,

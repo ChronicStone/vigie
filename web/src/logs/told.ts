@@ -11,6 +11,8 @@ const SAME = { error: "Same error", answer: "Same answer", route: "Same route", 
 /** Far above usual: three times as long, and long enough to be felt. */
 const isFar = (took: number, usual: number) => took > usual * 3 && took - usual > 100;
 
+/** What the app chose to say of it. */
+export const chosenOf = ({ columns, attrs }: Pick<Event, "columns" | "attrs">): Fact[] => columns.map(({ label, says, bad, good, field }) => ({ label, value: says, ...((bad || good) && { tone: bad ? "bad" as const : "good" as const }), ...(field && attrs[field] !== undefined && { field: [field, attrs[field]] as const }) }));
 /** The few things to know of a line, four at most, and only those that are known. `field`: what a press on it filters by. */
 export function factsOf({ kind, taskKind, status, duration, t, method, route, attrs }: Event, { usual, same, who }: Pick<LineAbout, "usual" | "same" | "who">): Fact[] {
   const isJob = kind === "task" && taskKind !== "";

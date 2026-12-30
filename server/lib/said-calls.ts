@@ -54,3 +54,12 @@ export const CACHE_CALL_OF = (column: string) => CACHE.reduce((said, [from, to])
 /** What an engine is called: `postgresql` is Postgres. */
 const ENGINES: Record<string, string> = ownNames({ postgresql: "Postgres", postgres: "Postgres", mysql: "MySQL", mariadb: "MariaDB", sqlite: "SQLite", mssql: "SQL Server", "microsoft.sql_server": "SQL Server", mongodb: "MongoDB", clickhouse: "ClickHouse", cockroachdb: "CockroachDB", redis: "Redis", valkey: "Valkey", memcached: "Memcached", dragonfly: "Dragonfly" });
 export const engineName = (system: string) => ENGINES[system] ?? system;
+
+/** Of a call to a provider. */
+export const EXT_METHOD = "if(SpanAttributes['http.request.method'] != '', SpanAttributes['http.request.method'], SpanAttributes['http.method'])";
+const foldPath = (path: string) => `replaceRegexpAll(replaceRegexpAll(splitByChar('?', ${path})[1], '[0-9a-fA-F][0-9a-fA-F-]{15,}', ':id'), '/[0-9]{2,}', '/:id')`;
+/**
+ * What a call did, in the best words the span carries. Our own providers name the operation.
+ * AWS SDK spans carry older http.* keys: S3 becomes GetObject and so on, SES keeps its path with ids folded.
+ */
+export const EXT_OP = `multiIf(SpanAttributes['provider.operation'] != '', SpanAttributes['provider.operation'], extractURLParameter(SpanAttributes['http.target'], 'x-id') != '', extractURLParameter(SpanAttributes['http.target'], 'x-id'), PeerHost LIKE '%.s3.%', transform(${EXT_METHOD}, ['GET', 'HEAD', 'PUT', 'DELETE', 'POST'], ['GetObject', 'HeadObject', 'PutObject', 'DeleteObject', 'PostObject'], SpanName), SpanAttributes['url.full'] != '', ${foldPath("path(SpanAttributes['url.full'])")}, SpanAttributes['http.target'] != '', ${foldPath("SpanAttributes['http.target']")}, SpanName)`;

@@ -119,6 +119,8 @@ test("Back to a line that was open keeps the period, also when the list has it n
   const steps = [search()];
   const open = steps[0]!.get("event");
   const its = lines().locator(`[role=row][id$="${open}"]`);
+  // Another group is open first: `stages`, the first thing the app says of its own work.
+  await fields.getByRole("button", { name: /^Details/ }).click();
   // Twice a list without it, then another line in the last one.
   for (const name of ["engine", "page"]) {
     const field = fields.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });

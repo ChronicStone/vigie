@@ -28,7 +28,7 @@ export function Strip({ trace, kind, onKind }: { trace: TracePage; kind?: Family
   return (
     <div className={css.strip}>
       <dl>
-        <Fact name="Duration">{say.length(trace.took || trace.lasted) && <Amount>{say.length(trace.took || trace.lasted)}</Amount>}</Fact>
+        <Fact name="Duration"><Amount>{say.took(trace.took || trace.lasted || trace.took)}</Amount></Fact>
         {trace.usual && <Fact name="Usual"><Amount>{say.length(trace.usual.ms)}</Amount></Fact>}
         <Fact name="Started" of={narrow && say.day(trace.at)}><time dateTime={new Date(trace.at).toISOString()}>{say.clock(trace.at, "second")}</time>{!narrow && <> <small>{say.day(trace.at)}</small></>}</Fact>
         {trace.version && <Fact name="Release"><Name bare plain={!onKind} of={{ is: "release", name: trace.version }} /></Fact>}

@@ -24,7 +24,10 @@ const WHOLE: Record<string, number> = { "/services/releases/$version": 2600 };
 const NEAR = 8;
 /** On a phone a sentence of the demo may take one line more than its letters say: 20 px, and all that is under it. No wait can know where words break. */
 const LINE = 20;
-const isOneLine = (off: number) => Math.abs(off - LINE) <= 1;
+/** So may the cause at a step of a flow, on any screen: its steps are side by side, in columns of 200 px. And what stopped a step of a trace, in its panel of 400 px. */
+const NARROW = new Set(["/flows/$id", "/traces/$id"]);
+/** The small text of a panel has lines of 17 px, and the space around it takes 2 of them back. */
+const isOneLine = (off: number) => off >= 15 && off <= LINE + 1;
 
 let vigie: Running;
 let page: Page;
@@ -103,7 +106,7 @@ function offBetween(waits: Piece[], there: Piece[], high: number, isPhone = fals
   const [came, stood] = [new Map<Piece, { wait: Piece; far: number }>(), new Set<Piece>()];
   for (const { one, wait, far } of pairs) if (!came.has(one) && !stood.has(wait)) { came.set(one, { wait, far }); stood.add(wait); }
   // The other side of it is just under the window: as near as any that is within reach.
-  const isEdge = ({ at: [, top] }: Piece) => top >= high - NEAR;
+  const isEdge = ({ at: [, top] }: Piece) => top >= high - (isPhone ? LINE : NEAR);
   return [
     ...there.flatMap((one) => { const near = came.get(one); return !near ? isEdge(one) ? [] : [`${said(one)}: nothing waited there`] : near.far > NEAR && !(isPhone && isOneLine(near.far)) ? [`${said(one)}: waited at ${near.wait.at.slice(0, 2).join(",")}, ${near.wait.at[2]} by ${near.wait.at[3]}`] : []; }),
     ...waits.filter((one) => !stood.has(one) && !isEdge(one)).map((one) => `${said(one)}: waited, and never came`),
@@ -156,7 +159,7 @@ for (const { address } of ROUTES.filter((route) => !only || only.includes(route.
         const there = await piecesOf();
         const moved = offBetween(before, there, high);
         if (moved.length && tries < TRIES) { console.log(`${address} at ${width} moved by itself: ${moved[0]}`); continue; }
-        off.push(...offBetween(waits, there, high, width < 600).map((line) => `${width}: ${line}`));
+        off.push(...offBetween(waits, there, high, width < 600 || NARROW.has(address)).map((line) => `${width}: ${line}`));
         break;
       }
     }

@@ -17,6 +17,7 @@ export type Change = {
 /** Nobody does through code what they may not do on screen. */
 const NEEDS: Record<Kind, ProjectPermission> = {
   events: "dashboards:write",
+  logs: "dashboards:write",
   around: "dashboards:write",
   comments: "dashboards:write",
   flows: "dashboards:write",
@@ -39,7 +40,10 @@ export function changes(from: AppJson, to: AppJson): Change[] {
   const means = understood(to);
   const written = (value: unknown) => new Set(askedIn(value, means).flatMap(({ right, text }) => (allowed.has(text) ? [] : [right])));
   return [
-    ...KINDS.flatMap((kind) => differing(from[kind], to[kind]).map((change) => ({ ...change, at: `${kind}/${change.at}`, needs: [...needs(kind, (to[kind][change.at] ?? from[kind][change.at]!) as object), ...written(to[kind][change.at])] }))),
+    ...KINDS.flatMap((kind) => {
+      const [before = {}, after = {}] = [from[kind], to[kind]] as Partial<Record_>[];
+      return [...differing(before, after), ...(kind === "logs" ? moved(before, after) : [])].map((change) => ({ ...change, at: `${kind}/${change.at}`, needs: [...needs(kind, (after[change.at] ?? before[change.at]!) as object), ...written(after[change.at])] }));
+    }),
     ...differing(without(from.project), without(to.project)).map((change) => ({ ...change, at: `project/${change.at}`, needs: [OF_PROJECT[change.at as keyof typeof OF_PROJECT] ?? "project:manage"] })),
   ];
 }
@@ -49,7 +53,7 @@ export function needsOf(app: AppJson, at: string): ProjectPermission[] {
   const kind = at.slice(0, at.indexOf("/")) as Kind;
   // Whose a signal of V1 was: nothing of it is in use any more, so it is let go without a right.
   if (!Object.hasOwn(NEEDS, kind)) return [];
-  return [...needs(kind, (app[kind][at.slice(at.indexOf("/") + 1)] ?? {}) as object)];
+  return [...needs(kind, (app[kind]?.[at.slice(at.indexOf("/") + 1)] ?? {}) as object)];
 }
 /** Whoever defines a button gives others its right, so they must hold it. */
 const needs = (kind: Kind, value: object): Set<ProjectPermission> => new Set([NEEDS[kind], ...("needs" in value && value.needs ? [value.needs as Permission as ProjectPermission] : [])]);
@@ -66,6 +70,12 @@ function differing(from: Record_, to: Record_): Omit<Change, "needs">[] {
     const parts = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].filter((part) => !same(before[part], after[part]) && !/^\d+$/.test(part));
     return [{ at: id, does: "change", ...(parts.length && { parts }) }];
   });
+}
+/** The first of two titles is the one shown, so their order says something. The first that stands elsewhere, unless it changed as well. */
+function moved(from: Record_, to: Record_): Omit<Change, "needs">[] {
+  const [before, after] = [Object.keys(from).filter((id) => Object.hasOwn(to, id)), Object.keys(to).filter((id) => Object.hasOwn(from, id))];
+  const id = after.find((one, i) => one !== before[i]);
+  return id === undefined || !same(from[id], to[id]) ? [] : [{ at: id, does: "change", parts: ["order"] }];
 }
 /** Written the same, whatever the order of its keys. */
 const same = (a: unknown, b: unknown) => Bun.deepEquals(plain(a), plain(b));

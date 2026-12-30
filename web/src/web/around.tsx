@@ -36,9 +36,9 @@ export function NoVisit({ of, only, onAll, behind }: { of: Pick<WebOverview, "la
   return <Empty {...said} note={`Last one ${when}, on ${last.page}`} action={<Button onClick={() => step({ range: undefined, from: last.at - HALF, to: last.at + HALF })}>{`Go to ${when}`}</Button>}>No visit in this period</Empty>;
 }
 
-const FLOW = `import { click, page, vigie } from "@vigiejs/sdk";
+const FLOW = `import { click, defineFlow, page } from "@vigiejs/sdk";
 
-vigie.flow("buying", {
+defineFlow("buying", {
   follow: "visit",
   steps: {
     product: page("/products/:slug"),

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { context, ROOT_CONTEXT } from '@opentelemetry/api'
-import { createLogger } from 'evlog'
-import { quietly, standsLike, type ClockNow } from '@vigiejs/sdk/app'
+import { calls, type ClockNow, isRead, quietly, sendUnprinted, standsLike, unsent } from '@vigiejs/sdk/app'
 import { around, metadataOf } from './around.js'
 import { unseen } from './execution.js'
 import { type Known } from './queued.js'
@@ -66,7 +65,7 @@ export function recordRegistry({ prototype }: { prototype: Registry }) {
   prototype.addCronJob = function (name, job) {
     const made = () => isMade(this, name)
     quietly(() => (job._callbacks = job._callbacks?.map((does) => function (this: unknown, ...args) {
-      return made() ? fired(name, () => does.apply(this, args)) : does.apply(this, args)
+      return made() ? fired(name, calls(() => does.apply(this, args), does)) : does.apply(this, args)
     })))
     addCronJob.call(this, name, job)
   }
@@ -92,13 +91,14 @@ export function watchSchedules(providers: readonly Provider[], scheduled: readon
   let asking = false
   const say = async () => {
     // Redis may be away, and then a question waits until it is back.
-    if (asking) return
+    if (asking || !isRead()) return
     asking = true
     try {
       const made = [...(registry?.getCronJobs() ?? [])].flatMap(([name, { cronTime }]) => (isMade(registry!, name) ? clockOf(name, { cronTime: cronTime?.source, timeZone: cronTime?.timeZone }) : []))
       const clocks = [...fixed, ...made, ...(await unseen(() => Promise.all(queues.map(ofQueue)))).flat()]
-      if (clocks.length) quietly(() => createLogger(standsLike({ kinds: [], clocks })).emit())
-    } catch {
+      if (clocks.length) quietly(() => sendUnprinted(standsLike({ kinds: [], clocks })))
+    } catch (error) {
+      unsent(error, 'What the schedules and the queues say of themselves could not be read')
     } finally {
       asking = false
     }

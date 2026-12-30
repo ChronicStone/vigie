@@ -14,10 +14,10 @@ import { callsOf } from "./keys-page.ts";
 export const keyCalls = (id: string, actor: Actor) => callsOf("token_id", manageable(id, actor).id);
 const tokenIn = (id: string) => ({ type: "token", id, name: listTokens().find((token) => token.id === id)?.name });
 
-export function addToken(input: { kind: TokenKind; name: string; scope: TokenScope; project?: string; environment?: string; days?: number | null; sites?: string[]; perMinute?: number }, actor: Actor) {
+export function addToken(input: { kind: TokenKind; name: string; scope: TokenScope; project?: string; environment?: string; days?: number | null; sites?: string[]; services?: string[]; perMinute?: number }, actor: Actor) {
   if (!input.name.trim()) throw new HttpError(400, "A token needs a name.");
   const token = createToken(input, actor);
-  audit(actor, "Made a key", { target: { type: "token", id: token.id, name: input.name }, permission: "keys:manage", at: { project: input.project ?? DEFAULT_PROJECT, environment: token.environment }, changes: changed({}, { kind: input.kind, scope: input.scope, expires: token.expires ?? undefined, sites: input.sites, perMinute: input.perMinute }) });
+  audit(actor, "Made a key", { target: { type: "token", id: token.id, name: input.name }, permission: "keys:manage", at: { project: input.project ?? DEFAULT_PROJECT, environment: token.environment }, changes: changed({}, { kind: input.kind, scope: input.scope, expires: token.expires ?? undefined, sites: input.sites, services: input.services, perMinute: input.perMinute }) });
   return token;
 }
 

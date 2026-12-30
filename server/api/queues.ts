@@ -1,3 +1,4 @@
+import { TOOK } from "../lib/took.ts";
 import { abandoned, heldSlots, refusing, stopped, type Blocker, type LastRun, type Refusal, type Stopped } from "../answers/blocked.ts";
 import type { KindNow } from "../../sdk/outbox.ts";
 import { GOES_ON, NOT_FAILED } from "../answers/tries.ts";
@@ -12,12 +13,14 @@ import { openWork, stillThere, workerLife, type Life, type OpenRun } from "./ope
 
 /** A try that failed, and will not be tried again. The app says the type, so a run that is only refused for now is not one. */
 export const GAVE_UP = `Outcome = 'failed' AND LogAttributes['taskOutcome.type'] NOT IN (${NOT_FAILED.map((type) => `'${type}'`).join(", ")})`;
-/** A try after which nothing is left to do. One that is put off is tried again, and one that somebody stopped did not go through. */
-export const WENT_THROUGH = `Outcome != 'failed' AND LogAttributes['taskOutcome.type'] NOT IN (${[...GOES_ON, "CANCELLED", "IGNORED"].map((type) => `'${type}'`).join(", ")})`;
+/** A try after which nothing is left to do. One that is put off is tried again, and one that somebody stopped or that was refused did not go through. */
+export const WENT_THROUGH = `Outcome NOT IN ('failed', 'denied') AND LogAttributes['taskOutcome.type'] NOT IN (${[...GOES_ON, "CANCELLED", "IGNORED"].map((type) => `'${type}'`).join(", ")})`;
 /** What went wrong with a try: "receipts.email MAILBOX_FULL". */
 export const CAUSE = "concat(toString(TaskKind), ' ', if(LogAttributes['taskOutcome.code'] != '', LogAttributes['taskOutcome.code'], LogAttributes['error.name']))";
 /** A try that ended its run. */
 export const SETTLES = `LogAttributes['taskOutcome.type'] NOT IN (${GOES_ON.map((type) => `'${type}'`).join(", ")})`;
+/** Its own work refused it, for a reason that is no fault of the app, and nothing tries it again. Whatever its queue made of that. */
+export const REFUSED = `Outcome = 'denied' AND ${SETTLES}`;
 const TYPE = "LogAttributes['taskOutcome.type']";
 const NTH = "greatest(1, toUInt32OrZero(LogAttributes['task.attempt']))";
 const BY_HAND = `LogAttributes['action'] IN (${ACTS.map((act) => `'${act}'`).join(", ")})`;
@@ -40,6 +43,11 @@ export async function stillDone(scope: Scope) {
   const { sql, params } = await stillThere(scope);
   return { sql: `(${WENT_THROUGH} AND ${sql})`, params };
 }
+/** It was refused, and that is still where it stands. */
+export async function stillRefused(scope: Scope) {
+  const { sql, params } = await stillThere(scope);
+  return { sql: `(${REFUSED} AND ${sql})`, params };
+}
 export const lateAfter = () => (registry.catalog.lateAfterSeconds ?? 300) * 1000;
 const nameOf = (host: string) => registry.catalog.providers[host] ?? host;
 
@@ -56,6 +64,8 @@ export type Queue = {
   slots?: number;
   finished: number;
   gaveUp: number;
+  /** Those that their own work refused. They are neither finished nor failed. */
+  refused: number;
   /** Half of its runs take less, in ms. */
   usual: number;
   lastRun: number;
@@ -71,13 +81,13 @@ export type Queue = {
   stopped: Stopped | null;
   /** The switch that is off, and what waits behind it. None of that is late, and it is not in `waiting`. */
   held: Held | null;
-  trend: { held: (number | null)[]; waiting: (number | null)[]; running: (number | null)[]; finished: (number | null)[]; gaveUp: (number | null)[] };
+  trend: { held: (number | null)[]; waiting: (number | null)[]; running: (number | null)[]; finished: (number | null)[]; gaveUp: (number | null)[]; refused: (number | null)[] };
 };
 
 export type Held = { by: Switch; runs: number; /** How long the first of them waits, in ms. */ oldest: number };
 
 type Depth = { queue: string; state: string; slot: number; v: number };
-type Done = { queue: string; slot: number; finished: number; gaveUp: number };
+type Done = { queue: string; slot: number; finished: number; gaveUp: number; refused: number };
 
 /** For whoever follows each thing on its way: more of those that wait, and not how many went through a queue. */
 export const FOLLOWED = { most: 20_000, counts: false };
@@ -96,8 +106,8 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
     openWork(scope, { kind: only || undefined, life: heard, most }),
     query<Depth>(`SELECT Attributes['task.kind'] AS queue, Attributes['task.state'] AS state, ${SLOT("TimeUnix")} AS slot, argMax(Value, TimeUnix) AS v FROM metrics_gauge WHERE ${GAUGE("backlog")} AND ${seen} GROUP BY queue, state, slot`, { params }),
     query<{ queue: string; v: number }>(`SELECT Attributes['task.kind'] AS queue, argMax(Value, TimeUnix) * 1000 AS v FROM metrics_gauge WHERE ${GAUGE("oldest_due_age")} AND ${seen} AND TimeUnix >= toDateTime64({recent:String}, 3) GROUP BY queue`, { params: recent }),
-    !counts ? [] : stillThere(scope).then(({ sql, params: more }) => query<Done>(`SELECT TaskKind AS queue, ${SLOT("Timestamp")} AS slot, countIf(${WENT_THROUGH}) AS finished, countIf(${GAVE_UP}) AS gaveUp FROM logs WHERE ${ran} AND ${sql} GROUP BY queue, slot`, { params: { ...more, ...params } })),
-    query<{ queue: string; usual: number; last: number; lastFinished: number }>(`SELECT TaskKind AS queue, quantileIf(0.5)(DurationMs, Outcome != 'failed') AS usual, toUnixTimestamp(max(Timestamp)) * 1000 AS last, toUnixTimestamp(maxIf(Timestamp, Outcome != 'failed')) * 1000 AS lastFinished FROM logs WHERE ${ran} GROUP BY queue`, { params }),
+    !counts ? [] : stillThere(scope).then(({ sql, params: more }) => query<Done>(`SELECT TaskKind AS queue, ${SLOT("Timestamp")} AS slot, countIf(${WENT_THROUGH}) AS finished, countIf(${GAVE_UP}) AS gaveUp, countIf(${REFUSED}) AS refused FROM logs WHERE ${ran} AND ${sql} GROUP BY queue, slot`, { params: { ...more, ...params } })),
+    query<{ queue: string; usual: number; last: number; lastFinished: number }>(`SELECT TaskKind AS queue, ifNull(quantileIf(0.5)(${TOOK}, Outcome != 'failed'), 0) AS usual, toUnixTimestamp(max(Timestamp)) * 1000 AS last, toUnixTimestamp(maxIf(Timestamp, Outcome != 'failed')) * 1000 AS lastFinished FROM logs WHERE ${ran} GROUP BY queue`, { params }),
     switchesAt(scope.env, scope.to),
   ]);
   const [off, free] = [holding(switches), letGo(switches)];
@@ -111,8 +121,8 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
     const here = byQueue.runs.get(id) ?? [];
     const levels = (state: string) => line(clock, (byQueue.depths.get(id) ?? []).filter((row) => row.state === state), (row) => Math.round(row.v), null);
     const done = byQueue.done.get(id) ?? [];
-    const counted = (of: "finished" | "gaveUp") => line(clock, done, (row) => row[of], 0);
-    const trend = { held: levels("held"), waiting: levels("due"), running: levels("running"), finished: counted("finished"), gaveUp: counted("gaveUp") };
+    const counted = (of: "finished" | "gaveUp" | "refused") => line(clock, done, (row) => row[of], 0);
+    const trend = { held: levels("held"), waiting: levels("due"), running: levels("running"), finished: counted("finished"), gaveUp: counted("gaveUp"), refused: counted("refused") };
     const total = totals.find(({ queue }) => queue === id);
     // The runs themselves are the truth. A gauge counts what an app without them holds.
     // One that a silent worker holds has its slot: it runs, it does not wait.
@@ -139,6 +149,7 @@ export async function readQueues(input: ScopeInput, only = "", { most, counts = 
       // With the minute that is not over, which the curve leaves out: the last run is said beside it.
       finished: sum(done.map((row) => row.finished)),
       gaveUp: sum(done.map((row) => row.gaveUp)),
+      refused: sum(done.map((row) => row.refused)),
       usual: total?.usual ?? 0,
       lastRun: total?.last ?? 0,
       lastFinished: total?.lastFinished ?? 0,
@@ -220,7 +231,7 @@ async function whoRefuses(scope: Scope, runs: Map<string, OpenRun[]>, refused: r
       const refusals = [...Map.groupBy(calls.filter(({ traceId }) => traces.includes(traceId)), ({ host, status }) => `${host} ${status}`).values()].map((same): Refusal => ({ host: same[0]!.host, name: nameOf(same[0]!.host), status: same[0]!.status, runs: same.length * share }));
       const [worst] = refusals.toSorted((a, b) => b.runs - a.runs);
       if (!worst) return;
-      const minutes = await query<{ at: number; refused: number }>(`SELECT toUnixTimestamp(toStartOfMinute(Timestamp)) * 1000 AS at, countIf(Status = {status:UInt16}) AS refused FROM provider_calls WHERE Timestamp >= toDateTime64({to:String}, 3) - INTERVAL 1 DAY AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Host = {host:String} GROUP BY at`, { params: { ...scopeParams(scope), host: worst.host, status: worst.status } });
+      const minutes = await query<{ at: number; refused: number }>(`SELECT toUnixTimestamp(toStartOfMinute(Timestamp)) * 1000 AS at, countIf(Failed AND Status = {status:UInt16}) AS refused FROM provider_calls WHERE Timestamp >= toDateTime64({to:String}, 3) - INTERVAL 1 DAY AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Host = {host:String} GROUP BY at`, { params: { ...scopeParams(scope), host: worst.host, status: worst.status } });
       const blocker = refusing({ runs: open, refusals, minutes });
       if (blocker) found.set(queue, blocker);
     }),

@@ -32,6 +32,8 @@ export const config = {
   /** The one alerts watch. */
   alertEnvironment: env.VIGIE_ALERT_ENV ?? environments[0]!,
   dataDir,
+  /** Issues, alerts, dashboards and keys. auth.db is always in the data folder. */
+  stateFile: env.VIGIE_STATE_DB || join(dataDir, "vigie.db"),
   host: env.VIGIE_HOST ?? (mode === "local" ? "127.0.0.1" : "0.0.0.0"),
   uiPort: number("VIGIE_UI_PORT", 4310),
   ingestPort: number("VIGIE_INGEST_PORT", 4318),

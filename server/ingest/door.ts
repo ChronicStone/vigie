@@ -2,15 +2,17 @@ import { nowAsked } from "../access/asking.ts";
 import { config } from "../config.ts";
 import { alsoCounts, type BrowserKey, isOnThisMachine, mayComeFrom, MOST_FROM_A_PAGE, waitBefore } from "./browser.ts";
 import { isApart } from "./apart.ts";
+import { type Names } from "./resource.ts";
 import { BodyRefused, MOST_BYTES, MOST_KEPT_BYTES, readBody } from "./body.ts";
 import { senderOf } from "./key.ts";
 import { HERE, type Origin } from "./origin.ts";
 import { refused } from "./refusals.ts";
 import { Backpressure, ingestStats, mustHaveRoom } from "./pipeline.ts";
+import { askedFor } from "../state/tokens.ts";
 import { MaskingUnknown } from "../state/redaction.ts";
 
-/** Someone who may send. `service` is the only name a page may use. */
-export type Sender = { origin: Origin; service?: string; body: () => Promise<Uint8Array<ArrayBuffer>> };
+/** Someone who may send. A page speaks under the names of its key. */
+export type Sender = { origin: Origin; names: Names; body: () => Promise<Uint8Array<ArrayBuffer>> };
 
 export class NotLetIn extends Error {
   constructor(
@@ -36,7 +38,7 @@ export function letIn(request: Request, key: string, /** Of a server. */ mostSen
   if (!config.ingest.requireKey) {
     // Any site someone opens could otherwise write in the Vigie of their machine.
     if (site && !isOnThisMachine(site)) throw new NotLetIn(403, "A local Vigie only takes what pages of this machine send.");
-    return { origin: site ? { ...HERE, page: true } : HERE, body: body(mostSent) };
+    return { origin: site ? { ...HERE, page: true } : HERE, names: {}, body: body(mostSent) };
   }
   const sender = senderOf(key);
   if (!sender) {
@@ -53,10 +55,10 @@ export function letIn(request: Request, key: string, /** Of a server. */ mostSen
       alsoCounts(id, browser, nowAsked()?.ip ?? null, bytes.byteLength);
       return bytes;
     };
-    return { origin: { ...sender.origin, page: true }, service: browser.service || "page", body: ofPage };
+    return { origin: { ...sender.origin, page: true }, names: { service: browser.service || "page", services: browser.services, other: (said, given) => askedFor(id, said, given) }, body: ofPage };
   }
   if (site) throw new NotLetIn(403, "This key is for servers, and everyone can read what a page holds. Create a key for a browser app, in Settings.");
-  return { origin: sender.origin, body: body(mostSent) };
+  return { origin: sender.origin, names: {}, body: body(mostSent) };
 }
 
 /** What a refusal looks like to each kind of sender. OTLP names it by a gRPC code. */
