@@ -63,7 +63,8 @@ const lasted = (ms: number) => (ms < 1_000 ? `${Math.round(ms)}ms` : `${(ms / 1_
 type Said = { level: string; durationMs: number; timestamp?: string };
 const stamped = (event: Wire, { level, durationMs, timestamp = new Date().toISOString() }: Said): Wire => {
   const all: Wire = { ...place().outlet?.stamps, ...event, timestamp, level, durationMs, duration: lasted(durationMs) };
-  return { ...all, message: summaryOf(all) };
+  all.message = summaryOf(all);
+  return all;
 };
 function print(event: Wire) {
   const { prints: how, isAsked } = place().outlet ?? {};

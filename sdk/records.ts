@@ -70,7 +70,12 @@ function recordOf(event: Fields): string {
   if (!hasTrace) fields.traceId = traceId;
   if (!hasSpan) fields.spanId = spanId;
   const level = textOf(event.level) || "info";
-  return `{"timeUnixNano":"${Date.parse(String(event.timestamp))}000000","severityNumber":${SEVERITY[level] ?? 9},"severityText":${JSON.stringify(level.toUpperCase())},"body":{"stringValue":${JSON.stringify(requestOf(event) || summaryOf(event))}},"attributes":[${flat(fields).join()}]${hasTrace ? `,"traceId":"${traceId}"` : ""}${hasSpan ? `,"spanId":"${spanId}"` : ""}}`;
+  // Joined and not added: what is added keeps each of its pieces for as long as it waits.
+  return [
+    `{"timeUnixNano":"${Date.parse(String(event.timestamp))}000000","severityNumber":${SEVERITY[level] ?? 9},"severityText":${JSON.stringify(level.toUpperCase())},"body":{"stringValue":${JSON.stringify(requestOf(event) || summaryOf(event))}},"attributes":[`,
+    flat(fields).join(),
+    `]${hasTrace ? `,"traceId":"${traceId}"` : ""}${hasSpan ? `,"spanId":"${spanId}"` : ""}}`,
+  ].join("");
 }
 
 /** Its long texts are cut, and say so. What is left of it is what a person reads. */

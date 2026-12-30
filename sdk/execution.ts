@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { connectApp } from "./adapter.ts";
 import { endsWithin } from "./answered.ts";
 import { type AppEventLog } from "./event-log.ts";
+import { type Notes, notes } from "./notes.ts";
 import { activeContext, idsOf, spanIn } from "./otel.ts";
 import { throughOutlet } from "./outlet.ts";
 import { runWithEvent as runIn } from "./own-event.ts";
@@ -21,7 +22,7 @@ export const getActiveTraceContext = (): { traceId?: string; spanId?: string } =
  * The event of each request, by the span of that request. What listens to the end of an answer is called by Node, outside of the
  * work of the request, and OpenTelemetry alone says there which one it is. One for all the copies of this file.
  */
-const asked = ((globalThis as unknown as Record<symbol, WeakMap<object, Log>>)[Symbol.for("vigie@1.asked")] ??= new WeakMap());
+const asked = ((globalThis as unknown as Record<symbol, Notes<object, Log>>)[Symbol.for("vigie@1.asked")] ??= notes("asked"));
 const askedBy = () => (activeContext()?.getValue(HTTP) as { span?: object } | undefined)?.span;
 const ofSpan = () => {
   const span = askedBy();

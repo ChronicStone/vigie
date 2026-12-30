@@ -1,6 +1,7 @@
 /** Elysia, on Bun and on Node.js: it says no route to who follows it, and answers what was thrown without a word. An answer that is
  * always the same is given by Bun itself, and stays so: nobody hears of it. */
 import { type Library } from "./modules.ts";
+import { notes } from "./notes.ts";
 import { isOurs } from "./place.ts";
 import { type Api } from "./servers.ts";
 
@@ -21,7 +22,7 @@ function before(fn: Hook["fn"], there: Hook | Hook[] = []): Hook[] {
 /** Of a route, once. */
 const heard = new WeakSet<Route>();
 /** What each request was named, and by which app: one may be mounted in another. */
-const named = new WeakMap<object, { by: Router; route: string }>();
+const named = notes<object, { by: Router; route: string }>("named", { isCopied: true });
 
 /** Listens on a route that was just written. One that is there for all of them would be heard by some alone: which, is for the order they are written in. */
 function listen({ path, hooks }: Route, router: Router, { trace }: Api) {

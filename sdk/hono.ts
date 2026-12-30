@@ -1,5 +1,6 @@
 /** Hono, on Node.js and on Bun: it says no route to who follows it, and answers what was thrown without a word. */
 import { type Library } from "./modules.ts";
+import { notes } from "./notes.ts";
 import { isOurs } from "./place.ts";
 import { type Api } from "./servers.ts";
 
@@ -23,7 +24,7 @@ export function routeOf(context: Context): string | undefined {
 }
 
 /** What each request said that it threw: an app inside another passes it to the one around it, and both see it. */
-const told = new WeakMap<object, unknown>();
+const told = notes<object, unknown>("told", { isCopied: true });
 
 /** The same class, whose apps say more. One that extends it is no different. */
 export const followed = (hono: Hono, { trace }: Api): Hono =>

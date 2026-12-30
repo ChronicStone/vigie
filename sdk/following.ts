@@ -2,6 +2,7 @@
 import { secretAddresses } from "./addresses.ts";
 import { expectStep, IN_CALL, nameStep, noteStep, tallyStep } from "./calls.ts";
 export { after, atEnd, enough } from "./leaving.ts";
+import { notes } from "./notes.ts";
 import { type Before, isOwn, place, providerOf, sayUnfollowed, settle, type VigieOptions } from "./options.ts";
 import { beginSpan, spanIn } from "./otel.ts";
 import { hearEvlog } from "./evlog.ts";
@@ -67,7 +68,7 @@ function sayStop(host: string): void {
 export function following() {
   const quiet = quietOutside(isOwn, sayStop);
   /** Whose call it is, as it begins: the answer may come outside of what asked. */
-  const asked = new WeakMap<object, Log>();
+  const asked = notes<object, Log>("asked");
   return {
     onStart(span: object, around?: object) {
       if (!isOurs()) return;

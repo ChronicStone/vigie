@@ -14,6 +14,7 @@
  * It needs no package of OpenTelemetry, so it fits the version that is there.
  */
 import { sentAlready } from "./lines.ts";
+import { notes } from "./notes.ts";
 import { place } from "./options.ts";
 import { hideValues } from "./queries.ts";
 import { quietly } from "./quietly.ts";
@@ -29,7 +30,7 @@ const [SERVER, CONSUMER, FAILED] = [1, 4, 2];
 const SAID = ["exception.message", "exception.stacktrace", "error.message", "error.stack", "http.error_message"];
 
 /** What the refusals recorded on a step said, for its status, which says it again. */
-const refusals = new WeakMap<object, string[]>();
+const refusals = notes<object, string[]>("refusals");
 
 function take(on: Texts, held: Held[]) {
   for (const key of SAID) {

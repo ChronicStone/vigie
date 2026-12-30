@@ -473,20 +473,24 @@ export function linesOf(resource: Wire, wake: () => void, now: () => unknown = w
     },
   };
   function write(those: readonly Kept[]) {
-    const wires = those.flatMap((one) => {
+    const texts: string[] = [];
+    /** Each is a text before the next one is read: a thousand that are read together are some memory. */
+    const textOf = (wire: Wire) => listed([wire], failed)?.slice(1, -1) ?? "";
+    for (const one of those) {
       all.size -= one.size;
       one.size = 0;
       one.hasLeft = true;
       one.line ??= settled(one);
-      return one.line ? [wireOf(one.line, one, about)] : [];
-    });
+      const text = one.line && textOf(wireOf(one.line, one, about));
+      if (text) texts.push(text);
+    }
     const { lost } = all;
     if (lost) {
       all.lost = 0;
       say("Some lines of the logger were left out: they came faster than they could leave, or Vigie did not answer.");
-      wires.unshift({ time: those[0]!.at, ...about, level: "warn", logger: "vigie", message: `${lost} lines were left out here: they came faster than they could leave.`, "vigie.linesLost": lost });
+      texts.unshift(textOf({ time: those[0]!.at, ...about, level: "warn", logger: "vigie", message: `${lost} lines were left out here: they came faster than they could leave.`, "vigie.linesLost": lost }));
     }
-    return listed(wires, failed);
+    return texts.length ? `[${texts.join()}]` : undefined;
   }
 }
 

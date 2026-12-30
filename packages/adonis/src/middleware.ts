@@ -72,7 +72,9 @@ export default class VigieMiddleware {
     // Adonis sends the answer after its middleware, and what the app writes as it leaves is of this request too.
     const { response } = ctx
     const send = response.finish
-    response.finish = () => request.within(() => send.call(response))
+    // Named first, as `answered.ts` of the SDK says: assigned where it is written, it would hold the request long after its answer.
+    const finishWithin = () => request.within(() => send.call(response));
+    response.finish = finishWithin
     const began = performance.now()
     let [how, took]: [Parameters<typeof finish>[0], number] = [{ status: 500 }, 0]
     const { traceparent } = ctx.request.headers()

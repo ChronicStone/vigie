@@ -1,4 +1,4 @@
-import { followErrors, following, isOver, type Log, maskError, quietly, readOnce } from '@vigiejs/sdk/app'
+import { followErrors, following, isOver, type Log, maskError, notes, quietly, readOnce } from '@vigiejs/sdk/app'
 import { executionStorage } from './execution.js'
 import { statusOf } from './status.js'
 
@@ -24,8 +24,8 @@ const statementOf = ({ attributes }: Told) => {
  * a refusal said to its caller, also in what the app logs, the values in the errors of a database, and the secrets in the addresses.
  */
 export function followQueries() {
-  const asked = new WeakMap<object, Log>()
-  const tallies = new WeakMap<Log, Tally>()
+  const asked = notes<object, Log>('asked')
+  const tallies = notes<Log, Tally>('tally')
   const errors = followErrors({ statusOf, mask: maskError, logs: true })
   const calls = following()
 

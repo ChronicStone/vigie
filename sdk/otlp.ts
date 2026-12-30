@@ -49,27 +49,53 @@ function spanOf(span: Ended): string {
   const happened = events.map((one) => `{"name":${quote(one.name)},"timeUnixNano":${nanos(one.time)},"attributes":${listOf(one.attributes && stacksInOwnFiles({ ...one.attributes }))}}`);
   const linked = links.map(({ context, attributes: own }) => `{"traceId":"${context.traceId}","spanId":"${context.spanId}","attributes":${listOf(own)}}`);
   // OTLP counts the kinds from one, where zero is not said.
-  return `{"traceId":"${traceId}","spanId":"${spanId}",${above ? `"parentSpanId":"${above}",` : ""}${traceState ? `"traceState":${quote(traceState.serialize())},` : ""}"name":${quote(name)},"kind":${kind + 1},"startTimeUnixNano":${nanos(startTime)},"endTimeUnixNano":${nanos(endTime)},"attributes":${listOf(attributes)}${droppedAttributesCount ? `,"droppedAttributesCount":${droppedAttributesCount}` : ""},"events":[${happened.join()}],"links":[${linked.join()}],"status":{"code":${status.code}${status.message ? `,"message":${quote(status.message)}` : ""}}}`;
+  // Joined and not added: what is added keeps each of its pieces for as long as it waits.
+  return [
+    `{"traceId":"${traceId}","spanId":"${spanId}",${above ? `"parentSpanId":"${above}",` : ""}${traceState ? `"traceState":${quote(traceState.serialize())},` : ""}"name":${quote(name)},"kind":${kind + 1},"startTimeUnixNano":${nanos(startTime)},"endTimeUnixNano":${nanos(endTime)},"attributes":`,
+    listOf(attributes),
+    `${droppedAttributesCount ? `,"droppedAttributesCount":${droppedAttributesCount}` : ""},"events":[${happened.join()}],"links":[${linked.join()}],"status":{"code":${status.code}${status.message ? `,"message":${quote(status.message)}` : ""}}}`,
+  ].join("");
 }
 
-/** Each by itself, so that one that cannot be written takes no other along. Undefined: nothing is left of them. */
-export function written(spans: readonly Ended[]): string | undefined {
-  const all = new Map<unknown, { resource: string; scopes: Map<unknown, { scope: string; spans: string }> }>();
-  for (const one of spans) {
+/** One span as it leaves, with what all those of its app and of its library say once. */
+export type Text = { resource: string; scope: string; text: string };
+type Said = { of: unknown; text: string };
+const NOTHING: Said = { of: undefined, text: "" };
+/**
+ * Writes spans one by one: what waits as a text costs the app little, where a span is some fifty objects that Node.js would
+ * carry from one collection to the next. What cannot be written is said, and is undefined.
+ */
+export function writer(): (span: Ended) => Text | undefined {
+  let [ofApp, ofScope] = [NOTHING, NOTHING];
+  return (one) => {
     try {
       const span = viewOf(one);
       const text = spanOf(span);
       const { resource, instrumentationScope: scope = span.instrumentationLibrary } = span;
-      let of = all.get(resource);
-      if (!of) all.set(resource, (of = { resource: `{"attributes":${listOf(resource.attributes)}}`, scopes: new Map() }));
-      const within = of.scopes.get(scope);
-      if (within) within.spans += `,${text}`;
-      else of.scopes.set(scope, { scope: JSON.stringify({ name: scope?.name, version: scope?.version }), spans: text });
+      const { attributes } = resource;
+      // The same object for all the spans of an app, once all that it is is known.
+      if (ofApp.of !== attributes) ofApp = { of: attributes, text: `{"attributes":${listOf(attributes)}}` };
+      if (ofScope.of !== scope || !scope) ofScope = { of: scope, text: JSON.stringify({ name: scope?.name, version: scope?.version }) };
+      return { resource: ofApp.text, scope: ofScope.text, text };
     } catch (error) {
       unsent(error);
+      return undefined;
     }
+  };
+}
+/** Them all as one request. Undefined: there is none. */
+export function together(spans: readonly Text[]): string | undefined {
+  if (!spans.length) return undefined;
+  const all = new Map<string, Map<string, string[]>>();
+  for (const { resource, scope, text } of spans) {
+    let of = all.get(resource);
+    if (!of) all.set(resource, (of = new Map()));
+    const within = of.get(scope);
+    if (within) within.push(text);
+    else of.set(scope, [text]);
   }
-  if (!all.size) return undefined;
-  const resources = [...all.values()].map(({ resource, scopes }) => `{"resource":${resource},"scopeSpans":[${[...scopes.values()].map(({ scope, spans: own }) => `{"scope":${scope},"spans":[${own}]}`).join()}]}`);
+  const resources = [...all].map(([resource, scopes]) => `{"resource":${resource},"scopeSpans":[${[...scopes].map(([scope, own]) => `{"scope":${scope},"spans":[${own.join()}]}`).join()}]}`);
   return `{"resourceSpans":[${resources.join()}]}`;
 }
+/** Each by itself, so that one that cannot be written takes no other along. Undefined: nothing is left of them. */
+export const written = (spans: readonly Ended[]): string | undefined => together(spans.map(writer()).filter((one) => one !== undefined));

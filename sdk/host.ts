@@ -4,6 +4,7 @@
  */
 import { type Emitting } from "./event-log.ts";
 import { comes, goes } from "./in-hand.ts";
+import { notes } from "./notes.ts";
 import { carrier, closed, opened } from "./work.ts";
 import { beginCall } from "./called.ts";
 import { type Attributes, attach, beginSpan, type Context, ERROR, holding, idsOf, inContext, KINDS, type Span, spanIn } from "./otel.ts";
@@ -69,7 +70,7 @@ export type Adapter = { /** Of the library, or of the package. */ name: string; 
 // ── What our own packages say beside it ─────────────────────────────────────────────────────────────────────────────
 
 type Opened = { log: Log; span?: Span; /** Said last, over what the end wrote. */ last: Wire; isForgotten?: boolean; enter(): Context | undefined };
-const runs = new WeakMap<Scope, Opened>();
+const runs = notes<Scope, Opened>("runs");
 /** The event of it: what only one library knows goes there, as what the app says. Nothing once Vigie could not open it. */
 export const logOf = (scope: Scope): Log | undefined => runs.get(scope)?.log;
 /** What a library has a word of its own for, over what its end says. */
@@ -180,7 +181,12 @@ function noteError(log: Log, error: unknown) {
   const known = quietly(() => knownOf(error)) ?? (error === undefined || error instanceof Error ? undefined : { name: "Error", message: String(error) });
   if (known) log.set({ error: known });
 }
-const only = <T extends object>(fields: T) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as T;
+/** Without what is not known. */
+function only<T extends object>(fields: T): T {
+  const given = {} as T;
+  for (const name in fields) if (fields[name] !== undefined) given[name] = fields[name];
+  return given;
+}
 
 /** An app that traces its queue has a step for the run already. */
 function isOfRun(span: Span | undefined, id: string | undefined) {
@@ -307,7 +313,7 @@ export function begins(by: string, log: Log) {
 
 /** A step keeps 128 events, and forgets the first ones. */
 const ON_ONE_SPAN = 100;
-const said = new WeakMap<Span, number>();
+const said = notes<Span, number>("queued");
 /** Those that are said in one breath, with no step to write on, share one. */
 let spare: { of: Span | undefined; span: Span; at: number } | undefined;
 function leaveSpare() {

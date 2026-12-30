@@ -9,33 +9,45 @@ type Socket = { pending?: boolean } | null;
 export type Answer = { once(event: "finish" | "close", then: () => void): unknown; req?: { socket?: Socket }; socket?: Socket; headersSent: boolean; writableFinished: boolean; destroyed: boolean };
 /** `isOpen`: it still goes on. */
 export type Over = "answered" | "left" | "isOpen";
-type Waiting = { over(how: Over): void; response: Answer; since?: number };
+type Waiting = { over(how: Over): void; response: Answer; since?: number; /** Where it is among them. Below zero: it is over. */ at: number };
 
 /** An answer that is a stream may go on for hours. After about half a minute what is known leaves, and nothing is kept for it. */
 const LONGEST = 20_000;
 const EVERY = 10_000;
-const waiting = new Set<Waiting>();
+/** A list, and no `Set`, as `in-hand.ts` says: one of those would keep each request in memory long after its answer. */
+const waiting: Waiting[] = [];
+function takeOut(one: Waiting): boolean {
+  if (one.at < 0) return false;
+  const last = waiting.pop()!;
+  if (last !== one) {
+    waiting[one.at] = last;
+    last.at = one.at;
+  }
+  one.at = -1;
+  return true;
+}
 /** Those that are over, and leave at the end of this turn. */
-const leaving = new Set<() => void>();
+let leaving: (() => void)[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function look() {
   const now = Date.now();
-  if (!waiting.size) timer = void clearInterval(timer);
-  for (const one of waiting) {
+  if (!waiting.length) timer = void clearInterval(timer);
+  for (const one of waiting.slice()) {
     // Before its first byte it is work of the app, however long that takes.
     if (one.response.headersSent) one.since ??= now;
     if (one.since !== undefined && now - one.since >= LONGEST) one.over("isOpen");
   }
 }
 function leaveNow() {
+  // One that leaves may make another end: it leaves in the same turn.
   for (const leave of leaving) quietly(leave);
-  leaving.clear();
+  leaving = [];
 }
 forTests().leaveNow ??= leaveNow;
 /** Those that are answered, or that are being, before the process ends. */
 export function answeredNow() {
-  for (const one of waiting) if (one.response.headersSent) one.over("isOpen");
+  for (const one of waiting.slice()) if (one.response.headersSent) one.over("isOpen");
   leaveNow();
 }
 
@@ -44,10 +56,13 @@ type Emits = { emit(name: string | symbol, ...said: unknown[]): boolean };
 function aroundEnd(response: object, around: (tell: () => boolean, name: "finish" | "close") => boolean): boolean {
   const { emit } = response as Emits;
   if (typeof emit !== "function") return false;
-  (response as Emits).emit = function (name, ...said) {
-    const tell = () => emit.call(this, name, ...said);
-    return name === "finish" || name === "close" ? around(tell, name) : tell();
+  const telling: Emits["emit"] = function (this: Emits, name, ...said) {
+    if (name !== "finish" && name !== "close") return emit.call(this, name, ...said);
+    return around(() => emit.call(this, name, ...said), name);
   };
+  // Named first. V8 takes a function that is written right where it is assigned for the method of a class, and puts it at once
+  // with what lives for ever: it held its request, and all that this one leads to, until the next full collection.
+  (response as Emits).emit = telling;
   return true;
 }
 /** Node tells the end of an answer outside of the work that made it. Here who listens is in that work still, whenever they began to. */
@@ -57,13 +72,14 @@ export const endsWithin = (response: object, within: (tell: () => boolean) => bo
 export function whenAnswered(response: Answer, ends: (how: Over) => () => void): void {
   const one: Waiting = {
     response,
+    at: waiting.length,
     over(how) {
-      if (!waiting.delete(one)) return;
-      if (!leaving.size) setImmediate(leaveNow);
-      quietly(() => leaving.add(ends(how)));
+      if (!takeOut(one)) return;
+      if (!leaving.length) setImmediate(leaveNow);
+      quietly(() => leaving.push(ends(how)));
     },
   };
-  waiting.add(one);
+  waiting.push(one);
   if (response.writableFinished) return one.over("answered");
   if (response.destroyed) return one.over("left");
   // A test may give one that leads nowhere, whose own socket Bun makes up. The second answer on one connection has none yet, and its request has.

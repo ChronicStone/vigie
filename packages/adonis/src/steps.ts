@@ -11,7 +11,8 @@ const ASKED = createContextKey('OpenTelemetry SDK Context Key RPC_METADATA')
 /** An answer that goes on for as long as the page is open says so. Its type may be given with the status, so it is read as both leave. */
 function sayStream({ response: { response } }: HttpContext, span: Span) {
   const { writeHead } = response
-  response.writeHead = function (this: typeof response, ...given: unknown[]) {
+  // Named first, as `answered.ts` of the SDK says.
+  const saying = function (this: typeof response, ...given: unknown[]) {
     const answer = Reflect.apply(writeHead, this, given) as typeof response
     quietly(() => {
       const inline = given.find((each): each is Record<string, unknown> => typeof each === 'object' && each !== null && !Array.isArray(each))
@@ -20,6 +21,7 @@ function sayStream({ response: { response } }: HttpContext, span: Span) {
     })
     return answer
   } as typeof writeHead
+  response.writeHead = saying
 }
 
 /** What Adonis alone knows of a request, on its step: the route, and who asks. It runs once the route is found. */

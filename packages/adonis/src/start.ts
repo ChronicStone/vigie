@@ -25,7 +25,12 @@ const OFF = { enabled: false }
 const QUERIES = { requireParentSpan: true, ignoreConnectSpans: true }
 
 /** What passes through the app on its way to Vigie is none of its requests. */
-const isLeftOut = (config: VigieConfig, path: string) => settled(config).ignore.paths.includes(path) || relayPaths(config).some((start) => path.startsWith(start))
+/** Asked for each request, so what the settings say is read once. */
+function leftOutOf(config: VigieConfig) {
+  const { paths } = settled(config).ignore
+  const passing = relayPaths(config)
+  return (path: string) => paths.includes(path) || passing.some((start) => path.startsWith(start))
+}
 
 export async function start(read: Read): Promise<void> {
   if (process.env.OTEL_SDK_DISABLED?.toLowerCase() === 'true') return
@@ -35,6 +40,7 @@ export async function start(read: Read): Promise<void> {
   if (!config.url || !URL.canParse(config.url) || fromEnv().tracesOff) return
   const { service, environment, release } = settled(config)
   const { pg } = config.follow ?? {}
+  const isLeftOut = leftOutOf(config)
   const { shutdown } = follow({
     url: new URL(config.url).href.replace(/\/$/, ''),
     key: config.key,
@@ -52,7 +58,7 @@ export async function start(read: Read): Promise<void> {
       knex: pg ? OFF : { requireParentSpan: true },
       'socket.io': OFF,
     },
-    isLeftOut: (path, method) => isQuiet(path, method) || isLeftOut(config, path),
+    isLeftOut: (path, method) => isQuiet(path, method) || isLeftOut(path),
   })
   endsWith(shutdown)
   begin(config)

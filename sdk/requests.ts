@@ -1,4 +1,5 @@
 /** The request or the job that something happens in, for what is said of an error: `refusals.ts` in a trace, `refused-lines.ts` in a log. */
+import { notes } from "./notes.ts";
 type Texts = Record<string, unknown>;
 export type Around = { getValue(key: symbol): unknown };
 export type Held = { on: Texts; key: string; text: string; isRefusal?: boolean };
@@ -24,7 +25,7 @@ export const MOST = 200;
 /** Work that nobody waits for an answer of. */
 export const JOB = Symbol("job");
 /** The request or the job that a step is in. Said once for all that follow spans here. */
-export const within = new WeakMap<object, Request | typeof JOB>();
+export const within = notes<object, Request | typeof JOB>("within");
 
 export const isRefusal = (status: unknown) => typeof status === "number" && status >= 400 && status < 500;
 

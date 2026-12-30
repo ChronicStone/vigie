@@ -193,3 +193,37 @@ test("where `process` has nothing but its variables, and the rest of it throws, 
   }
   expect(names()).toEqual(["GET /api/e"]);
 });
+
+test("what waits is written early, and each still arrives whole, once, with what was said of it until it left", async () => {
+  const vigie = vigieSpans(to(), { leaving: (spans) => spans.forEach((one) => one.status.code === SpanStatusCode.ERROR && ((one as { name: string }).name += ", said later")) });
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  tracer.startSpan("broken").setStatus({ code: SpanStatusCode.ERROR }).end();
+  for (let at = 0; at < 100; at++) tracer.startSpan(`${at}`, { attributes: { at } }).end();
+  await vigie.forceFlush();
+  expect(got).toHaveLength(1);
+  expect(got[0].resourceSpans).toHaveLength(1);
+  expect(names().sort()).toEqual(["broken, said later", ...Array.from({ length: 100 }, (_, at) => `${at}`)].sort());
+});
+
+test("what an app learns of itself a moment later is asked for once, and is on all that leaves", async () => {
+  let asked = 0;
+  const attributes: Record<string, string> = { "service.name": "shop" };
+  const resource = {
+    attributes,
+    asyncAttributesPending: true,
+    async waitForAsyncAttributes() {
+      asked++;
+      await Bun.sleep(5);
+      attributes["host.id"] = "m_1";
+      this.asyncAttributesPending = false;
+    },
+  };
+  const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
+  const end = (name: string) => vigie.onEnd({ name, kind: 0, startTime: [1, 0], endTime: [1, 0], status: { code: 0 }, attributes: {}, events: [], links: [], resource, spanContext: () => ({ traceId: "a".repeat(32), spanId: "b".repeat(16), traceFlags: 1 }) } as never);
+  for (let at = 0; at < 40; at++) end(`${at}`);
+  await Bun.sleep(20);
+  for (let at = 40; at < 80; at++) end(`${at}`);
+  await vigie.forceFlush();
+  expect([asked, names().length]).toEqual([1, 80]);
+  expect(got[0].resourceSpans.map(({ resource: { attributes: all } }: any) => all.map(({ key }: any) => key))).toEqual([["service.name", "host.id"]]);
+});

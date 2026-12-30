@@ -10,6 +10,7 @@ import { builtin } from "./builtin.ts";
 import { hearExits, isOpen } from "./exits.ts";
 import { mayPrint, moment, type Moment, type Shaped, unheard, willPrint, wrote } from "./lines.ts";
 import { type Library } from "./modules.ts";
+import { notes } from "./notes.ts";
 import { place } from "./options.ts";
 import { type Printed } from "./printed.ts";
 import { quietly } from "./quietly.ts";
@@ -149,7 +150,7 @@ function printedOf(info: Info): Printed {
 /** The field that holds an error, whatever the app calls it. */
 const brokenIn = (info: Info) => Object.keys(info).find((key) => info[key] instanceof Error);
 /** Of the lines that go to the places of their logger now. Nothing: it was left out there. */
-const going = new WeakMap<object, Map<object, Printed | undefined>>();
+const going = notes<object, Map<object, Printed | undefined>>("going", { isCopied: true });
 /** The one that a place writes, since its format may give another object. */
 let line: object | undefined;
 /** Each place has a format of its own, which takes out what is not for it, or the whole line. */
@@ -202,7 +203,7 @@ function hearWinston(given: object): boolean {
   return once(Logger?.prototype, (own) => {
     const { write, push, _transform: format } = own as Record<"write" | "push" | "_transform", Called>;
     /** It may be printed later, after others that wait: in another request by then. */
-    const asked = new WeakMap<object, Moment>();
+    const asked = notes<object, Moment>("asked", { isCopied: true });
     let when: Moment | undefined;
     own.write = function (info, ...rest) {
       quietly(() => isObject(info) && asked.set(info, moment()));
