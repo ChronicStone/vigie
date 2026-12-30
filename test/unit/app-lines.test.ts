@@ -81,7 +81,8 @@ describe.each(ways)("what an app writes with its own logger, under %s", (_, hasR
 
   test("is what the app prints: nothing under its level, and nothing that it took out", () => {
     expect(heard.about("hidden")).toEqual([]);
-    expect(JSON.stringify(heard.lines)).not.toContain("4242");
+    // Without their times, which may hold the same figures by chance.
+    expect(JSON.stringify(heard.lines, (key, value) => (key === "time" ? undefined : value))).not.toContain("4242");
     expect(heard.says("from the console")).toEqual([expect.objectContaining({ level: "info", logger: "console" })]);
     expect(heard.printed).toContain('"card":"[Redacted]"');
     expect(heard.printed).not.toContain("trace_id");
