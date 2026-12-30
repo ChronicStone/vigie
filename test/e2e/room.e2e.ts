@@ -51,7 +51,7 @@ test("with Ask open a page has the room that is left, and all of it again after"
       const panel = page.locator("aside[data-beside]");
       await panel.waitFor();
       await settled(page);
-      const under = await panel.evaluate((aside) => {
+      const lookUnder = () => panel.evaluate((aside) => {
         const { left, top, bottom } = aside.getBoundingClientRect();
         const main = document.querySelector("main")!;
         const blocks = [...main.querySelectorAll("[data-piece=block]")].filter((one) => one.getBoundingClientRect().right > left).length;
@@ -59,6 +59,12 @@ test("with Ask open a page has the room that is left, and all of it again after"
         const tools = [...document.querySelectorAll("header")].find((one) => !one.closest("main, aside"))!.getBoundingClientRect();
         return [...(blocks ? [`${blocks} blocks go under it`] : []), ...(main.scrollWidth > main.clientWidth ? ["slides sideways"] : []), ...(tools.right < innerWidth - 24 || tools.bottom > top ? ["the bar is not over it"] : []), ...(bottom < innerHeight - 24 ? ["it does not go down to the end"] : [])];
       });
+      // The page makes room with a movement too.
+      let under = await lookUnder();
+      for (let tries = 0; tries < 20 && under.length; tries++) {
+        await page.waitForTimeout(200);
+        under = await lookUnder();
+      }
       const { outside, sideways } = await looksOf(page);
       wrong.push(...under.map((what) => `${width} ${what}`), ...outside.map((what) => `${width} outside: ${what}`), ...(sideways ? [`${width} the window slides`] : []));
       await panel.getByRole("button", { name: "Close" }).click();
