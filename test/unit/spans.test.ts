@@ -257,6 +257,8 @@ test("one long span that waits while Vigie is away leaves room for all the other
   say(1, "x".repeat(1_000_000));
   say(2, "select 1");
   await vigie.forceFlush();
+  // And one more while it is away already.
+  say(1, "x".repeat(4_100_000));
   say(500, "select 1");
   await vigie.forceFlush();
   answers = [];

@@ -87,6 +87,11 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
     for (const span of spans) {
       const one = textOf(span);
       if (!one) continue;
+      // Longer than all that may wait: it would keep out what ends until the next try.
+      if (isAway && one.text.length > MOST_AWAY) {
+        lost++;
+        continue;
+      }
       waiting.push(one);
       weight += one.text.length;
     }
