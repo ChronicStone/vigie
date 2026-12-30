@@ -26,12 +26,15 @@ type Batch = { scheduledDelayMillis?: number; maxExportBatchSize?: number; maxQu
 const MOST_AWAY = 4_000_000;
 /** So many wait as they are, before they are written: a span is some fifty objects, and Node.js carries each that waits from one collection to the next. */
 const AS_THEY_ARE = 32;
-const [SERVER, CONSUMER, FAILED] = [1, 4, 2];
+const FAILED = 2;
 /** What an app is may take it a moment to know, such as the id of its machine, and is known once somebody asks. */
-type Resource = { asyncAttributesPending?: boolean; waitForAsyncAttributes?(): Promise<void> };
-const isPending = ({ resource }: Ended) => (resource as Resource).asyncAttributesPending === true;
-/** The app may say more of a request or a job until it leaves, and the words of what broke wait for the answer of its request. */
-const mayChange = (span: Ended) => span.kind === SERVER || span.kind === CONSUMER || span.status.code === FAILED || span.events.length > 0 || isPending(span);
+type Resource = { asyncAttributesPending?: boolean; waitForAsyncAttributes?(): Promise<void> } | undefined;
+const isPending = ({ resource }: Ended) => (resource as Resource)?.asyncAttributesPending === true;
+/**
+ * Nobody says more of it: a query or a command that went well. The app may still say things of a request until it leaves, a
+ * call to a provider is named and judged once its answer is read, and the words of what broke wait for the answer of its request.
+ */
+const isDone = (span: Ended) => (span.attributes?.["db.system.name"] ?? span.attributes?.["db.system"]) !== undefined && span.status?.code !== FAILED && !span.events?.length && !isPending(span);
 const NONE: VigieSpans = { onStart() {}, onEnd() {}, forceFlush: async () => {}, shutdown: async () => {} };
 export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMillis: every = 1_000, maxExportBatchSize: atOnce = 512, maxQueueSize: most = 10_000, exportTimeoutMillis: longest = 10_000, leaving = () => {} }: Batch = {}): VigieSpans {
   readEnv();
@@ -43,7 +46,8 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
   /** Those that are written as they leave, and no sooner. */
   const last: Ended[] = [];
   const textOf = writer();
-  let ceiling = most;
+  /** The letters of what waits, and whether Vigie is away. */
+  let [weight, isAway] = [0, false];
   const size = { now: atOnce, most: atOnce };
   const many = () => waiting.length + ended.length + last.length;
   let asked: Resource | undefined;
@@ -65,20 +69,28 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
     leaving(spans);
     for (const span of spans) {
       const one = textOf(span);
-      if (one) waiting.push(one);
+      if (!one) continue;
+      waiting.push(one);
+      weight += one.text.length;
     }
   }
   function writeEnded() {
     const those: Ended[] = [];
-    for (const one of ended.splice(0)) (mayChange(one) ? last : those).push(one);
+    for (const one of ended.splice(0)) (isDone(one) ? those : last).push(one);
     write(those);
+    // As many as leave at once: the ones before them have had their time.
+    if (last.length >= atOnce) write(last.splice(0));
   }
   async function send() {
     write([...ended.splice(0), ...last.splice(0)]);
     const stopped = await drain(waiting, { url: base!, write: together, post, size });
-    const weight = waiting.reduce((sum, { text }) => sum + text.length, 0);
-    ceiling = stopped === undefined ? most : Math.min(most, Math.ceil((MOST_AWAY * waiting.length) / weight));
-    lost += waiting.splice(ceiling).length;
+    isAway = stopped !== undefined;
+    weight = waiting.reduce((sum, { text }) => sum + text.length, 0);
+    // The first that waited stay.
+    while (weight > MOST_AWAY || waiting.length > most) {
+      weight -= waiting.pop()!.text.length;
+      lost++;
+    }
     if (stopped === undefined && lost) {
       say(`${lost} steps of requests were lost: Vigie did not answer, or they came faster than they could leave.`);
       lost = 0;
@@ -103,9 +115,11 @@ export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMill
     onEnd(span) {
       try {
         if (isOver || !((span.spanContext().traceFlags ?? 1) & 1)) return;
-        if (many() >= ceiling) return void lost++;
-        if (asked !== span.resource && isPending(span)) void (asked = span.resource as Resource).waitForAsyncAttributes?.().catch(unsent);
-        if (ended.push(span) === AS_THEY_ARE) writeEnded();
+        if (many() >= most || (isAway && weight >= MOST_AWAY)) return void lost++;
+        if (asked !== span.resource && isPending(span)) Promise.resolve((asked = span.resource as Resource)?.waitForAsyncAttributes?.()).catch(unsent);
+        // Before this one is with them: a processor that comes after us may still take something out of it.
+        if (ended.length >= AS_THEY_ARE) writeEnded();
+        ended.push(span);
         // Enough for one request: those that follow need not wait beside them.
         if (many() === atOnce) void flush();
         else later();

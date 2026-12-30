@@ -37,7 +37,8 @@ function hashAttributes(attributes) {
   for (const key of Object.keys(attributes)) {
     const value = attributes[key];
     if (typeof value === "object" && value !== null) return hashAnew(attributes);
-    all += key + "\\0" + typeof value + "\\0" + value + "\\0";
+    const text = String(value);
+    all += key.length + ":" + key + typeof value + text.length + ":" + text;
   }
   let made = hashesKnown.get(all);
   if (made === undefined) {

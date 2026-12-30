@@ -73,7 +73,7 @@ test("a Vigie that is away gets it later, and one that refuses the key is not as
 test("while Vigie is away what waits has a weight it cannot pass, and one long span takes no other along when it is there", async () => {
   const vigie = vigieSpans(to());
   const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
-  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.query.text": query } }).end());
+  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query } }).end());
   say(1, "x".repeat(1_000_000));
   await vigie.forceFlush();
   say(400, "select 1");
@@ -229,4 +229,41 @@ test("what an app learns of itself a moment later is asked for once, and is on a
   await vigie.forceFlush();
   expect([asked, names().length]).toEqual([1, 80]);
   expect(got[0].resourceSpans.map(({ resource: { attributes: all } }: any) => all.map(({ key }: any) => key))).toEqual([["service.name", "host.id"]]);
+});
+
+test("a call to a provider is named once its answer is read, however many have ended since", async () => {
+  const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  const call = tracer.startSpan("GET", { kind: SpanKind.CLIENT });
+  call.end();
+  for (let at = 0; at < 300; at++) tracer.startSpan(`${at}`, { kind: SpanKind.CLIENT, attributes: { "db.system.name": "postgresql" } }).end();
+  Object.assign(call, { name: "carrier.track", attributes: { "vigie.outcome": "refused" } });
+  await vigie.forceFlush();
+  expect(names()).toHaveLength(301);
+  expect(names()).toContain("carrier.track");
+});
+
+test("one long span that waits while Vigie is away leaves room for all the others", async () => {
+  const vigie = vigieSpans(to());
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  const say = (count: number, query: string) => Array.from({ length: count }, (_, at) => tracer.startSpan(`${at}`, { attributes: { "db.system.name": "postgresql", "db.query.text": query } }).end());
+  answers = [503, 503, 503];
+  say(1, "x".repeat(1_000_000));
+  say(2, "select 1");
+  await vigie.forceFlush();
+  say(500, "select 1");
+  await vigie.forceFlush();
+  answers = [];
+  await vigie.forceFlush();
+  expect(names()).toHaveLength(503);
+});
+
+test("one that is not whole takes none of those that wait beside it along", async () => {
+  const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
+  const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
+  const bare = { spanContext: () => ({ traceId: "a".repeat(32), spanId: "b".repeat(16), traceFlags: 1 }) };
+  for (const odd of [bare, { ...bare, attributes: null, status: null, events: null }, { ...bare, resource: { asyncAttributesPending: true, waitForAsyncAttributes() {} } }]) vigie.onEnd(odd as never);
+  for (let at = 0; at < 100; at++) tracer.startSpan(`${at}`).end();
+  await vigie.forceFlush();
+  expect(names()).toHaveLength(100);
 });

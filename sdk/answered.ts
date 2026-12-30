@@ -27,7 +27,7 @@ function takeOut(one: Waiting): boolean {
   return true;
 }
 /** Those that are over, and leave at the end of this turn. */
-let leaving: (() => void)[] = [];
+const leaving: (() => void)[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function look() {
@@ -40,9 +40,8 @@ function look() {
   }
 }
 function leaveNow() {
-  // One that leaves may make another end: it leaves in the same turn.
-  for (const leave of leaving) quietly(leave);
-  leaving = [];
+  // One that leaves may make another end, or ask for this too: each is taken out before it is done.
+  for (let leave = leaving.shift(); leave; leave = leaving.shift()) quietly(leave);
 }
 forTests().leaveNow ??= leaveNow;
 /** Those that are answered, or that are being, before the process ends. */
