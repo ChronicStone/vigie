@@ -240,6 +240,7 @@ describe("a step cut by the period", () => {
   test("stays where it says something: the level of now, a sum said to be incomplete, a period that is past, an app of one minute", () => {
     expect(untilOver([line], start, MINUTE, "last", 3.4 * MINUTE)).toEqual([line]);
     expect(untilOver([line], start, MINUTE, "sum", 3.4 * MINUTE)).toEqual([line]);
+    expect(untilOver([line], start, MINUTE, "most", 3.4 * MINUTE)).toEqual([line]);
     expect(untilOver([line], start, MINUTE, "mean")).toEqual([line]);
     expect(untilOver([[3]], start, MINUTE, "mean", 0.4 * MINUTE)).toEqual([[3]]);
   });

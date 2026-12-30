@@ -1,5 +1,16 @@
 # Changes
 
+## 2.4.2
+
+**The SDK**
+
+- **A live connection takes the time it needed to open.** A page that listens to `text/event-stream` was measured until Vigie stopped waiting for it, some 25 seconds, and that made a live screen look like a slow route in alerts and charts. In AdonisJS and NestJS. Leaving such a page is no longer an abandoned request.
+- **One span too long to wait keeps none of the others out** while Vigie is away.
+
+**The server**
+
+- **The bar of today is drawn when you count different things**, such as customers. It was left out until the day was over.
+
 ## 2.4.1
 
 **The SDK**

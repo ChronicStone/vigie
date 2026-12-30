@@ -11,7 +11,7 @@ import { withShipped } from "../definitions/shipped.ts";
 import { meaningIn } from "../answers/meaning.ts";
 import { boundsOf, type Told } from "../definitions/show.ts";
 import { partsOf } from "../answers/measures.ts";
-import { addsUp, readByHighest } from "../answers/adds-up.ts";
+import { addsUp, grows, readByHighest } from "../answers/adds-up.ts";
 import { aboutFailures, isBadPart } from "../answers/failing.ts";
 import { overOf } from "../answers/shape.ts";
 import { loadNames, toldApart } from "../lib/appdb.ts";
@@ -32,7 +32,7 @@ export type Cell = string | number | boolean | null;
 /** What a chart draws, whether it was asked as a question or in SQL. */
 export type Drawing =
   /** With `whole`, its first line is all of them and the others are parts of it. */
-  | { is: "lines"; start: number; step: number; adds: boolean; /** Several steps as one: the highest of them, for what has neither a sum nor a mean. */ highest?: true; whole: boolean; lines: Line[]; more: boolean; /** The same moments of another day. */ before?: (number | null)[] }
+  | { is: "lines"; start: number; step: number; adds: boolean; /** Several steps as one: the highest of them, for what has neither a sum nor a mean. */ highest?: true; /** Its last bar is of a step that still goes on. */ grows?: true; whole: boolean; lines: Line[]; more: boolean; /** The same moments of another day. */ before?: (number | null)[] }
   | { is: "number"; value: number | null; /** Against the same length of time before. "new": there was none. */ change: number | "new" | null; start: number; step: number; values: (number | null)[]; bad: boolean }
   | { is: "list"; rows: ListRow[]; more: boolean }
   /** How many fell between each limit and the next, for each moment. The last count is of those over every limit. */
@@ -166,18 +166,19 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
   if (drawn.state !== "measured") return { ...told, drawing: absent(drawn) };
   if (drawn.data.shape !== "time" || !drawn.data.series.length) return { ...told, drawing: { is: "nothing", because: "nothing matched" } };
   const failing = !fields.length && aboutFailures(ask);
+  const isGrowing = !adds && as === "bars" && grows(ask);
   const levels = new Map(level?.state !== "measured" ? [] : level.data.shape === "groups" ? level.data.groups.map(({ by: labels, value }) => [nameOf(Object.values(labels)), value]) : level.data.shape === "one" ? [["", level.data.value]] : []);
   const found = toldApart(drawn.data.series.map(({ by: labels, points: line }): Line => {
     const name = nameOf(Object.values(labels));
-    // What adds up keeps its last step, said to be incomplete. A time or a share would only seem to fall.
-    const values = adds ? line.map(({ value }) => value) : overOf(line);
+    // What is counted keeps its last bar, said to be incomplete. A time or a share would only seem to fall.
+    const values = adds || isGrowing ? line.map(({ value }) => value) : overOf(line);
     return { id: name || "all", label: fields.length ? saidOf(labels) || without(told.by!) : "", values, bad: failing ? hasRisen(values, counted ? 3 : 0.5) : isBadPart(fields, Object.values(labels)) && values.some(Boolean), ...(levels.has(name) && { whole: levels.get(name) ?? null }) };
   }));
   const start = drawn.data.series[0]!.points[0]!.at;
   const lines = fields.join() === "release" ? newestFirst(input.env, found, { start, step: drawn.data.step }) : found;
   const whole = all?.state === "measured" && all.data.shape === "time" ? all.data.series[0]!.points.map(({ value }) => value) : null;
   const before = past?.state === "measured" && past.data.shape === "time" ? past.data.series[0]!.points.map(({ value }) => value) : undefined;
-  return { ...told, drawing: { is: "lines", ...(before && { before }), start, step: drawn.data.step, adds, ...(readByHighest(ask) && { highest: true as const }), whole: whole !== null, lines: whole ? [{ id: "\0all", label: "All", values: whole, bad: false }, ...lines] : lines, more: drawn.data.more } };
+  return { ...told, drawing: { is: "lines", ...(before && { before }), start, step: drawn.data.step, adds, ...(readByHighest(ask) && { highest: true as const }), ...(isGrowing && { grows: true as const }), whole: whole !== null, lines: whole ? [{ id: "\0all", label: "All", values: whole, bad: false }, ...lines] : lines, more: drawn.data.more } };
 }
 
 /** Whether anything arrived when the same period began before. An app connected in the middle of it has nothing to be compared with. */

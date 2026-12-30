@@ -106,11 +106,11 @@ function middleware(req: RawRequest, res: RawResponse, next: (error?: unknown) =
   const started = performance.now()
   req[ROOT] = isOurs() ? requestSpan() : undefined
   logger.set(getActiveTraceContext())
-  whenAnswered(res, (how) => {
+  whenAnswered(res, (how, at) => {
     // The client went away before the response was sent: 499, as nginx records it.
     const aborted = how === 'left'
     const status = aborted ? 499 : res.statusCode
-    const durationMs = Math.round(performance.now() - started)
+    const durationMs = Math.round(at - started)
     const pattern = nameSpan(req)
     return () => leave(aborted, status, durationMs, pattern)
   })

@@ -87,8 +87,8 @@ export default class VigieMiddleware {
         const module = moduleOf(ctx.route?.handler as Parameters<typeof moduleOf>[0])
         if (module && isOurs()) span?.setAttribute('vigie.module', module)
       })
-      whenAnswered(ctx.response.response, (over) => {
-        took = Math.round(performance.now() - began)
+      whenAnswered(ctx.response.response, (over, at) => {
+        took = Math.round(at - began)
         return () => leave(error, answered, hasThrown, over === 'left')
       })
     }

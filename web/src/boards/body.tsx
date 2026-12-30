@@ -60,7 +60,7 @@ function Shape({ tile, w }: Room & { tile: Tile }) {
 type LineToCome = Pick<ChartSeries, "label" | "tone" | "sum">;
 const linesOf = ({ id }: Tile) => `chart lines ${id}`;
 
-function Lines({ tile, drawing: { start, step: each, adds, highest: isHighest, whole, lines: told, before }, means }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning }) {
+function Lines({ tile, drawing: { start, step: each, adds, highest: isHighest, grows, whole, lines: told, before }, means }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning }) {
   const { lines, step } = useMemo(() => (!adds && told.length > 1 ? joined(told, each, isHighest === true) : { lines: told, step: each }), [adds, told, each, isHighest]);
   const { to } = useChartGroup().clock.frame;
   const [begin, end] = to;
@@ -89,7 +89,7 @@ function Lines({ tile, drawing: { start, step: each, adds, highest: isHighest, w
   return (
     <div className={css.fill}>
       <Chart
-        title={tile.title} kind={kind} combine={adds ? "sum" : isHighest ? "max" : "mean"} start={start} step={step} series={series} height={60}
+        title={tile.title} kind={kind} combine={adds ? "sum" : grows ? "most" : isHighest ? "max" : "mean"} start={start} step={step} series={series} height={60}
         format={write} formatTick={tick}
         max={wholeOf(means, Math.max(...peaks, highest(before ?? []), limit ?? 0))}
         tens={means.kind === "duration" && limit === undefined && peaks.length > 1 && Math.max(...peaks) > 12 * Math.min(...peaks)}
