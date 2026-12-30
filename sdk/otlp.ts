@@ -2,6 +2,7 @@
  * The spans of OpenTelemetry as the text that OTLP says in JSON. It is written as it goes and not from an object of it: an app
  * that answers a thousand requests a second writes a thousand of them, with a dozen attributes each.
  */
+import { readOnce } from "./again.ts";
 import { stacksInOwnFiles } from "./files.ts";
 import { unsent } from "./quietly.ts";
 import { viewOf } from "./view.ts";
@@ -23,10 +24,14 @@ function nanos([seconds, more]: Time) {
   if (!(Number.isInteger(seconds) && seconds >= 0)) throw new RangeError("A span has a time that is none, or before 1970");
   const rest = Math.round(more);
   // Rounded up to the next second, or given with more than one.
-  return rest < 1e9 ? `"${seconds}${String(rest).padStart(9, "0")}"` : `"${BigInt(seconds) * 1_000_000_000n + BigInt(rest)}"`;
+  return rest < 1e9 ? `"${seconds}${String(1e9 + rest).slice(1)}"` : `"${BigInt(seconds) * 1_000_000_000n + BigInt(rest)}"`;
 }
+/** The names of attributes, as they stand before their value: a few hundred, the same at each request. */
+const named = readOnce((key) => `{"key":${JSON.stringify(key)},"value":`);
+/** What JSON writes as it is. */
+const PLAIN = /^[\w .,:;/$*()=<>@+-]*$/;
 function valueOf(value: unknown): string {
-  if (typeof value === "string") return `{"stringValue":${JSON.stringify(value)}}`;
+  if (typeof value === "string") return value.length < 100 && PLAIN.test(value) ? `{"stringValue":"${value}"}` : `{"stringValue":${JSON.stringify(value)}}`;
   if (typeof value === "boolean") return `{"boolValue":${value}}`;
   // JSON has no word for what is no number.
   if (typeof value === "number" && Number.isFinite(value)) return Number.isSafeInteger(value) ? `{"intValue":"${value}"}` : `{"doubleValue":${value}}`;
@@ -37,7 +42,7 @@ function listOf(attributes: Attributes = {}): string {
   let all = "";
   for (const key of Object.keys(attributes)) {
     const value = attributes[key];
-    if (value !== undefined && value !== null) all += `${all && ","}{"key":${JSON.stringify(key)},"value":${valueOf(value)}}`;
+    if (value !== undefined && value !== null) all += `${all && ","}${named(key)}${valueOf(value)}}`;
   }
   return `[${all}]`;
 }

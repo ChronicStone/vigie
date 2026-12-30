@@ -6,6 +6,7 @@
 
 - **A request is no longer kept in memory after its answer.** Each one stayed until the next full collection of Node.js, with all that it led to. An app under load holds less, and spends less time in its collections. Nothing that was sent is left out.
 - **What waits to leave is kept as text**, which is a sixth of what it took.
+- **A query costs less to follow.** The names of its metrics and of its attributes were made again each time.
 - **The id of the machine is on all the traces of an app**, from the first one. Those of the first moments had none.
 
 ## 2.4.0
