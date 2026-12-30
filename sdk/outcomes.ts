@@ -21,9 +21,8 @@ export const nearest = (word: string) => (Object.keys(MEANT) as Known[]).find((k
 
 /** An event of the app as it leaves. One of `defineEvent` has fields of its own, whatever their names. */
 export function sayOutcome(event: Record<string, unknown>): void {
-  if (!inDevelopment()) return;
   const { outcome: word, operation } = event;
-  if (typeof word !== "string" || !word || "vigie.is" in event || NOT_YOURS.has(word) || (KNOWN as readonly string[]).includes(word)) return;
+  if (typeof word !== "string" || !word || "vigie.is" in event || NOT_YOURS.has(word) || (KNOWN as readonly string[]).includes(word) || !inDevelopment()) return;
   const near = nearest(word);
   say(`The outcome "${word.slice(0, 60)}"${typeof operation === "string" ? ` of ${operation}` : ""} is none that Vigie counts: ${KNOWN.join(", ")}.${near ? ` The nearest is "${near}".` : ""} A word of your own fits in \`reason\`.`);
 }

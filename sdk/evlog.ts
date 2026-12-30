@@ -8,6 +8,7 @@
  */
 import { builtin } from "./builtin.ts";
 import { hears, type Kept, moment, type Moment, printed, takeBack } from "./lines.ts";
+import { notes } from "./notes.ts";
 import { sayOnIt } from "./on-request.ts";
 import { written } from "./written.ts";
 import { quietly } from "./quietly.ts";
@@ -70,7 +71,7 @@ const aboutIt = (event: Fields): Fields => Object.fromEntries(Object.entries(eve
 const broke = ({ level, error }: Fields, when: Moment) => line({ level, error, ...(typeof (error as Fields).message === "string" && { message: (error as Fields).message }) }, when);
 
 /** The last event that ended in each run. Work inside a run may have an event of its own, and only the end of the run says which was the one of the run. */
-const inHand = new WeakMap<Log, { event: Fields; when: Moment }>();
+const inHand = notes<Log, { event: Fields; when: Moment }>("inHand", { isCopied: true });
 function holdFor(log: Log, event: Fields, when: Moment) {
   const before = inHand.get(log);
   inHand.set(log, { event, when });

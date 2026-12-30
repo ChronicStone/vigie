@@ -5,6 +5,7 @@
 import { isOver, lineAround } from "./work.ts";
 import { type Emitting, eventLog } from "./event-log.ts";
 import { masked } from "./masks.ts";
+import { type Notes, notes } from "./notes.ts";
 import { hideValues } from "./queries.ts";
 import { sayOutcome } from "./outcomes.ts";
 import { quietly, writeBigints } from "./quietly.ts";
@@ -45,9 +46,9 @@ export type Seen = { run: RunSeen } | { line: LineSeen } | { call: CallSeen } | 
 
 /** For a test: `say` is given each line of the loggers of the app, to be read later. Gives what ends it. */
 type HearLines = (say: (read: () => LineSeen | undefined) => void) => () => void;
-type Place = { recorder?: Recorder; heard: Set<(seen: Seen) => void>; hearLines?: HearLines; /** Ends what is over and has not left yet. */ leaveNow?: () => void; /** The runs that an adapter opened: the first `run` in one says more of it, and makes no second. */ automatic: WeakSet<object>; endings: WeakMap<object, (thrown?: unknown) => void> };
+type Place = { recorder?: Recorder; heard: Set<(seen: Seen) => void>; hearLines?: HearLines; /** Ends what is over and has not left yet. */ leaveNow?: () => void; /** The runs that an adapter opened: the first `run` in one says more of it, and makes no second. */ automatic: WeakSet<object>; endings: Notes<object, (thrown?: unknown) => void> };
 /** One for all the copies of the SDK in this process, as `runtime.ts` does. */
-const place = (): Place => ((globalThis as unknown as Record<symbol, Place>)[Symbol.for("vigie@1.recorder")] ??= { heard: new Set(), automatic: new WeakSet(), endings: new WeakMap() });
+const place = (): Place => ((globalThis as unknown as Record<symbol, Place>)[Symbol.for("vigie@1.recorder")] ??= { heard: new Set(), automatic: new WeakSet(), endings: notes("ending") });
 
 /** What a server has and a page has not, for a test. */
 export const forTests = (): Pick<Place, "hearLines" | "leaveNow"> => place();

@@ -24,10 +24,10 @@ type Budget = { /** MB more once it has started, and nobody asks it anything. */
  * A query is dearer beside a bare one on the faster of those machines: 3.2 times there, and 1.8 on the others.
  */
 const BUDGETS: Record<string, Budget> = {
-  hono: { rest: 25, busy: 150, alive: 15, disk: 5, idle: 4, start: 2.5, cpu: 2.5, query: 3.8 },
-  bun: { rest: 20, busy: 65, alive: 15, disk: 5, idle: 4, start: 2, cpu: 2.5, query: 2 },
-  nest: { rest: 45, busy: 240, alive: 20, disk: 5, idle: 4, start: 1.5, cpu: 3.5, query: 0 },
-  adonis: { rest: 20, busy: 255, alive: 17, disk: 5, idle: 4, start: 1.5, cpu: 4.5, query: 0 },
+  hono: { rest: 25, busy: 130, alive: 12, disk: 5, idle: 4, start: 2.5, cpu: 2.5, query: 3.8 },
+  bun: { rest: 20, busy: 50, alive: 8, disk: 5, idle: 4, start: 2, cpu: 2.5, query: 2 },
+  nest: { rest: 45, busy: 200, alive: 18, disk: 5, idle: 4, start: 1.5, cpu: 3.5, query: 0 },
+  adonis: { rest: 20, busy: 165, alive: 14, disk: 5, idle: 4, start: 1.5, cpu: 4.5, query: 0 },
 };
 
 let packed = process.env.PACKED ?? "";

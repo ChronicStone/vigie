@@ -7,6 +7,12 @@ const own = (file: string) => file.split('/').at(-1)!.replace(/\.[jt]s$/, '').re
  */
 export function moduleOf(handler: Handler | undefined): string | undefined {
   if (!handler || typeof handler === 'function') return undefined
+  // A route has one, for as long as the app runs.
+  if (!known.has(handler)) known.set(handler, read(handler))
+  return known.get(handler)
+}
+const known = new WeakMap<object, string | undefined>()
+function read(handler: Exclude<Handler, (...args: never) => unknown>): string | undefined {
   const { importExpression, reference } = handler
   if (!importExpression) {
     const controller = Array.isArray(reference) ? (reference[0] as { name?: string }) : undefined

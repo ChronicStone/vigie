@@ -6,6 +6,7 @@
  * Whether an error is a refusal is known with the answer, so a line that carries one waits for that, and not longer than
  * `LONGEST`. All that logs with OpenTelemetry goes through `emit`, whichever logger the app has: it is the one place.
  */
+import { notes } from "./notes.ts";
 import { quietly } from "./quietly.ts";
 import { type Around, isRefusal, kindOf, MOST, newRequest, type Request, requestOf, wordsOf } from "./requests.ts";
 import { openLog } from "./recorder.ts";
@@ -84,7 +85,7 @@ function without(line: Line, hidden: readonly Carried[]): Line {
 }
 
 /** Where nothing follows the requests, the event of one is all that says when it is over and what it answered. */
-const ofEvents = new WeakMap<object, Request>();
+const ofEvents = notes<object, Request>("request");
 export function requestAround(context = openTelemetry()?.context?.active()): Request | undefined {
   const followed = requestOf(context);
   if (followed) return followed;

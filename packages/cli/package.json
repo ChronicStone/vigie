@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/cli",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Vigie from your terminal and your CI: connect an app, check its definitions, declare a release and send its source maps. With the server, for your own machine. Nothing else to install.",
   "license": "MIT",
   "type": "module",

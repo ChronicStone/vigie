@@ -17,6 +17,7 @@ export { allInTime, atLast, sendBeforeLeaving } from "./leaving.ts";
 export { flushOutlet, hearEvents, joinWith, openOutlet, sendUnprinted } from "./outlet.ts";
 export { type AppLog, connectEvents, executing, type Executing, flushEvents, getActiveTraceContext, note, requestLog } from "./execution.ts";
 export { maskError } from "./masks.ts";
+export { notes } from "./notes.ts";
 export { isRead } from "./runtime.ts";
 export { quietly, unsent, writeBigints } from "./quietly.ts";
 export { unseen } from "./unseen.ts";

@@ -3,6 +3,7 @@
  * is never told that the package was loaded: Bun, and a compiled binary. A step holds the command and what its key looks
  * like, and never a value.
  */
+import { readOnceClean } from "./again.ts";
 import { quietly } from "./quietly.ts";
 
 type Attributes = Record<string, unknown>;
@@ -36,7 +37,7 @@ export function keyPattern(key: unknown): string {
 }
 
 /** `get session:8f2c…`, as others write a command: its keys as above, and nothing after what is no text. */
-export const statementPattern = (statement: string) => keyPattern(statement.split(/[^\P{Cc}\s]|\ufffd/u, 1)[0]!.trimEnd());
+export const statementPattern = readOnceClean((statement) => keyPattern(statement.split(/[^\P{Cc}\s]|\ufffd/u, 1)[0]!.trimEnd()));
 
 function keyOf(name: string, command: Command): unknown {
   if (NAMED.has(name)) return command.args?.[0];

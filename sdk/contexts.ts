@@ -2,6 +2,7 @@
  * What an app says once in a request or a job, such as its customer, is for that one alone. Here it is OpenTelemetry that
  * knows which one runs, so what was said is kept beside its span, for every step inside it, and leaves on it when it ends.
  */
+import { notes } from "./notes.ts";
 import { quietly } from "./quietly.ts";
 import { type Around, HTTP, SPAN } from "./requests.ts";
 import { LATE } from "./ambient.ts";
@@ -10,7 +11,7 @@ import { brought, carried, type Wire, within } from "./runtime.ts";
 type Span = { kind?: number; attributes: Wire; isRecording?(): boolean };
 const [SERVER, CONSUMER] = [1, 4];
 
-const said = new WeakMap<object, Wire>();
+const said = notes<object, Wire>("said");
 /** Those that are for one request, one job, or one trace of the app that goes on. */
 const units = new WeakSet<Wire>();
 /** The spans that opened one. */
@@ -46,7 +47,7 @@ function write(mine: Wire, attributes: Wire) {
   if (names.length) Object.assign(attributes, fields, { "vigie.says": names.join() });
 }
 /** Those that are over, by what was said in them, until they have left. */
-const ended = new WeakMap<Wire, Wire>();
+const ended = notes<Wire, Wire>("ended", { isCopied: true });
 const gone = new WeakSet<Wire>();
 /**
  * Its span ends as its caller leaves, and the logger of the app hears of that after us, or a moment later. What it says then
@@ -60,7 +61,7 @@ const gone = new WeakSet<Wire>();
 };
 /** What sends the spans says which ones leave. */
 export function leaving(spans: readonly object[]) {
-  for (const { kind, attributes } of spans as readonly Span[]) if (kind === SERVER || kind === CONSUMER) gone.add(attributes);
+  for (const { kind, attributes } of spans as readonly Span[]) if (attributes && (kind === SERVER || kind === CONSUMER)) gone.add(attributes);
 }
 
 /** A processor of spans, to be put before the one that sends them. */

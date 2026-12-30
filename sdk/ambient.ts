@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { type Notes, notes } from "./notes.ts";
 import { say } from "./say.ts";
 import { site } from "./web.ts";
 
@@ -11,7 +12,7 @@ const here = globalThis as unknown as Record<symbol, unknown>;
 export const LATE = Symbol.for("vigie@1.late");
 const storage = (here[Symbol.for("vigie@1.around")] ??= new AsyncLocalStorage<object>()) as AsyncLocalStorage<object>;
 /** In which request or job each store was opened. */
-const opened = (here[Symbol.for("vigie@1.opened")] ??= new WeakMap<object, unknown>()) as WeakMap<object, unknown>;
+const opened = (here[Symbol.for("vigie@1.opened")] ??= notes<object, unknown>("opened", { isCopied: true })) as Notes<object, unknown>;
 /** The store that is open. A server that began to listen inside a `run` hands its store to every request: there it is not theirs. */
 function mine(unit: unknown): Store | undefined {
   const store = storage.getStore() as Store | undefined;

@@ -1,11 +1,12 @@
 /** The event of a request or of a run while it is open: whom it is for, which work it is of, and what your contexts said in it. */
+import { notes } from "./notes.ts";
 import { type Ambient, type Around, brought, carried, pack, quietly, unpack, within } from "./runtime.ts";
 
 /** The event of a request or of a run. */
 export type Log = { getContext(): Record<string, unknown>; set(fields: Record<string, unknown>): void };
 export type Traced = { traceId?: string; spanId?: string };
 
-const held = new WeakMap<Log, Ambient>();
+const held = notes<Log, Ambient>("held", { isCopied: true });
 /** One object for each, from its start to its end: what is learned on the way is known until then, and by nobody else. */
 function heldBy(log: Log): Ambient {
   let mine = held.get(log);
@@ -19,7 +20,7 @@ export function isRequest(log: Log) {
   return Boolean(requestId && !task && !_parentRequestId);
 }
 
-const units = new WeakMap<Log, unknown>();
+const units = notes<Log, unknown>("unit", { isCopied: true });
 /** Which request or job an event is of. The first that is known: a run may take another name on its way. An event of your own inside a request is in that request. */
 function unitOf(log: Log): unknown {
   const { task, requestId } = log.getContext() as Known;
@@ -43,7 +44,7 @@ const over = ((globalThis as unknown as Record<symbol, WeakSet<Log>>)[Symbol.for
 /** It is on its way, or will be in the same breath: what is said from now on needs an event of its own. */
 export const isOver = (log: Log): boolean => over.has(log);
 export const ends = (log: Log): void => void over.add(log);
-const closing = new WeakMap<Log, (status: unknown) => void>();
+const closing = notes<Log, (status: unknown) => void>("closing", { isCopied: true });
 /** Told once, with what the request answered. */
 export const whenClosed = (log: Log, tell: (status: unknown) => void): void => void closing.set(log, tell);
 /** Just before it is sent: what your contexts said in it. What the app wrote on the event itself stays. */
@@ -61,7 +62,7 @@ export function closed(log: Log): void {
 }
 
 const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : undefined);
-const asking = new WeakMap<Log, () => string | undefined>();
+const asking = notes<Log, () => string | undefined>("asking", { isCopied: true });
 /** Who asks for it, as the framework knows once somebody has signed in: also said of what happens before its end. */
 export const askedBy = (log: Log, who: () => string | undefined): void => void asking.set(log, who);
 let isAsking = false;

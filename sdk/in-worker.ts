@@ -51,10 +51,12 @@ export function worker<Of extends Handlers>(handlers: Of, options: { of(env: Env
   function leaving(context: Later) {
     const left: Promise<unknown>[] = [];
     const waitUntil = context.waitUntil.bind(context);
-    context.waitUntil = (promise) => {
+    // Named first, here and below, as `answered.ts` says: assigned where it is written, it would hold the request long after its answer.
+    const alsoLeft: Later["waitUntil"] = (promise) => {
       left.push(promise);
       waitUntil(promise);
     };
+    context.waitUntil = alsoLeft;
     return () => {
       if (!say) return;
       const [first, many] = [say(), left.length];
@@ -153,8 +155,9 @@ function follow(message: Message, queue: string, isAlone: boolean) {
     return ending(() => opened().within(work), work, left, left);
   }
   const [saysAck, saysRetry] = [message.ack.bind(message), message.retry.bind(message)];
-  message.ack = () => (saysAck(), ack());
-  message.retry = (options) => (saysRetry(options), retry());
+  const acks: Message["ack"] = () => (saysAck(), ack());
+  const retries: Message["retry"] = (options) => (saysRetry(options), retry());
+  Object.assign(message, { ack: acks, retry: retries });
   return { ack, retry, within, failed: (error: unknown) => over((run) => run.failed(error)) };
 }
 
@@ -164,8 +167,9 @@ async function ofBatch(batch: Batch, work: () => unknown) {
   const all = quietly(() => messages.map((message) => ({ id: message.id, ...follow(message, queue, isAlone) }))) ?? [];
   quietly(() => {
     const [ackAll, retryAll] = [batch.ackAll.bind(batch), batch.retryAll.bind(batch)];
-    batch.ackAll = () => (ackAll(), all.forEach((one) => one.ack()));
-    batch.retryAll = (options) => (retryAll(options), all.forEach((one) => one.retry()));
+    const acksAll: Batch["ackAll"] = () => (ackAll(), all.forEach((one) => one.ack()));
+    const retriesAll: Batch["retryAll"] = (options) => (retryAll(options), all.forEach((one) => one.retry()));
+    Object.assign(batch, { ackAll: acksAll, retryAll: retriesAll });
   });
   // Several at once: `vigie.run("parcels.ship", { id: message.id }, …)` says which one the work is for.
   if (!isAlone) for (const { id, within } of all) given.set(id, within);
