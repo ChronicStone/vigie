@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
 import { createServer, get, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PassThrough } from 'node:stream'
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import { HttpContextFactory, RequestFactory, ResponseFactory } from '@adonisjs/core/factories/http'
 import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
@@ -53,6 +54,32 @@ test('a caller who left before the answer is 499, and the time is what the app w
   await leave()
   expect(kept).toMatchObject([{ status: 499, outcome: 'aborted', reason: 'CLIENT_ABORTED' }])
   expect(kept[0]!.durationMs).toBeGreaterThan(300)
+})
+
+/** As `@adonisjs/transmit` gives them: it writes the head itself when Adonis sends the stream, after its middleware. */
+class Events extends PassThrough {
+  override pipe<T extends NodeJS.WritableStream>(to: T) {
+    const response = to as unknown as ServerResponse
+    response.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders()
+    response.write(':ok\n\n')
+    return super.pipe(to)
+  }
+}
+
+test('a screen that listens took the time it needed to open, and leaving it is no abandoned request', async () => {
+  work = async () => {
+    await Bun.sleep(30)
+    asked!.response.stream(new Events())
+  }
+  const page = new AbortController()
+  const answer = await fetch(url(), { headers: { accept: 'text/event-stream' }, signal: page.signal })
+  await answer.body!.getReader().read()
+  await Bun.sleep(400)
+  expect(kept).toEqual([])
+  page.abort()
+  for (let i = 0; i < 100 && !kept.length; i++) await Bun.sleep(10)
+  expect(kept).toMatchObject([{ status: 200, outcome: 'succeeded' }])
+  expect(kept[0]!.durationMs).toBeWithin(25, 300)
 })
 
 test('a failure of the app stays one, whoever was still there', async () => {

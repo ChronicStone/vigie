@@ -47,7 +47,7 @@ test("on a real server too, whoever closes the page", async () => {
     whenAnswered(response as never, (how, at) => () => over.resolve({ how, took: at - began }));
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.write(":ok\n\n");
-  }).listen(0);
+  }).listen(0, "127.0.0.1");
   await new Promise((done) => server.once("listening", done));
   const page = new AbortController();
   const answer = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`, { headers: { accept: "text/event-stream" }, signal: page.signal });
