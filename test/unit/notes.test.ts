@@ -35,7 +35,13 @@ test("on what lets nothing be written, and on what is no object, it is safe", ()
   known.set(later, 1);
   Object.freeze(later);
   expect([known.get(frozen), known.get(later)]).toEqual([1, 1]);
+  known.set(later, 2);
+  expect(known.get(later)).toBe(2);
   known.delete(frozen);
-  expect(known.has(frozen)).toBe(false);
+  known.delete(later);
+  expect([known.has(frozen), known.has(later)]).toEqual([false, false]);
+  const refuses = new Proxy({}, { set: () => false, defineProperty: () => false });
+  known.set(refuses, 1);
+  expect(known.get(refuses)).toBe(1);
   expect([known.get(undefined as never), known.has(null as never)]).toEqual([undefined, false]);
 });

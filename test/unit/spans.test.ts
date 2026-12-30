@@ -195,14 +195,17 @@ test("where `process` has nothing but its variables, and the rest of it throws, 
 });
 
 test("what waits is written early, and each still arrives whole, once, with what was said of it until it left", async () => {
-  const vigie = vigieSpans(to(), { leaving: (spans) => spans.forEach((one) => one.status.code === SpanStatusCode.ERROR && ((one as { name: string }).name += ", said later")) });
+  const vigie = vigieSpans(to(), { scheduledDelayMillis: 60_000 });
   const tracer = new TracerProvider({ spanProcessors: [vigie as never] }).getTracer("shop");
-  tracer.startSpan("broken").setStatus({ code: SpanStatusCode.ERROR }).end();
+  const [broken, request, job] = [tracer.startSpan("broken").setStatus({ code: SpanStatusCode.ERROR }), tracer.startSpan("request", { kind: SpanKind.SERVER }), tracer.startSpan("job", { kind: SpanKind.CONSUMER })];
+  for (const one of [broken, request, job]) one.end();
   for (let at = 0; at < 100; at++) tracer.startSpan(`${at}`, { attributes: { at } }).end();
+  // What the logger of the app says of a request that it has answered already.
+  for (const one of [broken, request, job]) (one as unknown as { name: string }).name += ", said later";
   await vigie.forceFlush();
   expect(got).toHaveLength(1);
   expect(got[0].resourceSpans).toHaveLength(1);
-  expect(names().sort()).toEqual(["broken, said later", ...Array.from({ length: 100 }, (_, at) => `${at}`)].sort());
+  expect(names().sort()).toEqual(["broken, said later", "request, said later", "job, said later", ...Array.from({ length: 100 }, (_, at) => `${at}`)].sort());
 });
 
 test("what an app learns of itself a moment later is asked for once, and is on all that leaves", async () => {

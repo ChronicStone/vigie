@@ -26,12 +26,12 @@ type Batch = { scheduledDelayMillis?: number; maxExportBatchSize?: number; maxQu
 const MOST_AWAY = 4_000_000;
 /** So many wait as they are, before they are written: a span is some fifty objects, and Node.js carries each that waits from one collection to the next. */
 const AS_THEY_ARE = 32;
-const FAILED = 2;
+const [SERVER, CONSUMER, FAILED] = [1, 4, 2];
 /** What an app is may take it a moment to know, such as the id of its machine, and is known once somebody asks. */
 type Resource = { asyncAttributesPending?: boolean; waitForAsyncAttributes?(): Promise<void> };
 const isPending = ({ resource }: Ended) => (resource as Resource).asyncAttributesPending === true;
-/** Its words wait for the answer of its request. */
-const mayChange = (span: Ended) => span.status.code === FAILED || span.events.length > 0 || isPending(span);
+/** The app may say more of a request or a job until it leaves, and the words of what broke wait for the answer of its request. */
+const mayChange = (span: Ended) => span.kind === SERVER || span.kind === CONSUMER || span.status.code === FAILED || span.events.length > 0 || isPending(span);
 const NONE: VigieSpans = { onStart() {}, onEnd() {}, forceFlush: async () => {}, shutdown: async () => {} };
 export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMillis: every = 1_000, maxExportBatchSize: atOnce = 512, maxQueueSize: most = 10_000, exportTimeoutMillis: longest = 10_000, leaving = () => {} }: Batch = {}): VigieSpans {
   readEnv();

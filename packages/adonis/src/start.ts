@@ -24,8 +24,7 @@ const OFF = { enabled: false }
 /** A step for each statement of the work that asks, and none for a connection. Not two: what is built on pg says it again. */
 const QUERIES = { requireParentSpan: true, ignoreConnectSpans: true }
 
-/** What passes through the app on its way to Vigie is none of its requests. */
-/** Asked for each request, so what the settings say is read once. */
+/** What passes through the app on its way to Vigie is none of its requests. Asked for each of them, so what the settings say is read once. */
 function leftOutOf(config: VigieConfig) {
   const { paths } = settled(config).ignore
   const passing = relayPaths(config)

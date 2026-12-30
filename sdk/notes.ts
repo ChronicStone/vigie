@@ -10,25 +10,32 @@ export type Notes<Of extends object, Value> = { get(of: Of): Value | undefined; 
 /** `isCopied`: somebody makes copies of the object, which are to have none of it. */
 export function notes<Of extends object, Value>(name: string, { isCopied = false } = {}): Notes<Of, Value> {
   const KEY = Symbol(name);
-  type Noted = { [KEY]?: Value | typeof GONE };
+  type Kept = Value | typeof GONE | undefined;
+  type Noted = { [KEY]?: Kept };
   /** For what lets nothing be written on it. */
-  let others: WeakMap<Of, Value> | undefined;
+  let others: WeakMap<Of, Kept> | undefined;
   const isOwn = (of: Of | undefined | null) => of !== undefined && of !== null && Object.hasOwn(of, KEY);
+  /** Gone: there is no note, or it was taken away. */
+  function read(of: Of): Kept {
+    if (others?.has(of)) return others.get(of);
+    return isOwn(of) ? (of as Noted)[KEY] : GONE;
+  }
+  function write(of: Of, value: Kept) {
+    try {
+      if (isCopied && !isOwn(of)) Object.defineProperty(of, KEY, { value, writable: true, configurable: true });
+      else (of as Noted)[KEY] = value;
+    } catch {
+      // It is frozen, or what stands for it lets nothing through.
+      (others ??= new WeakMap()).set(of, value);
+    }
+  }
   return {
     get(of) {
-      if (!isOwn(of)) return others?.get(of);
-      const value = (of as Noted)[KEY];
+      const value = read(of);
       return value === GONE ? undefined : (value as Value);
     },
-    has: (of) => (isOwn(of) ? (of as Noted)[KEY] !== GONE : others?.has(of) === true),
-    set(of, value) {
-      if (!Object.isExtensible(of) && !isOwn(of)) (others ??= new WeakMap()).set(of, value);
-      else if (isCopied && !isOwn(of)) Object.defineProperty(of, KEY, { value, writable: true, configurable: true });
-      else (of as Noted)[KEY] = value;
-    },
-    delete(of) {
-      if (isOwn(of)) (of as Noted)[KEY] = GONE;
-      else others?.delete(of);
-    },
+    has: (of) => read(of) !== GONE,
+    set: write,
+    delete: (of) => void (read(of) !== GONE && write(of, GONE)),
   };
 }
