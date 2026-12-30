@@ -6,9 +6,8 @@ import { sourceAround } from "../lib/source.ts";
 import { firingOn } from "./alerts.ts";
 import { clockOf, FIGURES, line, paramsOf, SLOT } from "./clock.ts";
 import { HttpError, where, type Scope, type ScopeInput } from "./http.ts";
-import { GAVE_UP, readQueues, WENT_THROUGH } from "./queues.ts";
+import { GAVE_UP, readQueues, REFUSED, WENT_THROUGH } from "./queues.ts";
 import { switchedOf } from "./switches.ts";
-import { triesOf } from "./runs.ts";
 import { beatsOf } from "./workers.ts";
 
 const MINUTE = 60_000;
@@ -28,7 +27,7 @@ export async function queueFile(input: ScopeInput & { kind: string }) {
     blocker?.kind === "worker" ? null : lastError(scope, kind),
     flag ? switchedOf({ key: flag.key, env: scope.env }) : [],
   ]);
-  return { queue, start, step, now, of: triesOf(), provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind).filter(({ since }) => since <= scope.to) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
+  return { queue, start, step, now, provider, worker, /** Tries after which its run goes on, over the steps of its curves: refused, or too early. */ again, last, /** The switch that can hold it, and what happened to it. */ switch: flag ?? null, switched, /** When the first of those that were refused is tried again, or 0. */ next: runs.reduce((first, { next }) => (next > now && (!first || next < first) ? next : first), 0), /** What rings because of it. Alerts watch one environment. */ alerts: scope.env === config.alertEnvironment ? firingOn(kind).filter(({ since }) => since <= scope.to) : [], every: definition?.clock ?? definition?.every ?? definition?.at ?? "" };
 }
 export type QueueFile = Awaited<ReturnType<typeof queueFile>>;
 
@@ -53,7 +52,7 @@ async function askedOf(scope: Scope, { host = "", since, name }: { host?: string
 
 async function againOf(input: ScopeInput & { kind: string }) {
   const clock = clockOf(input, FIGURES);
-  const rows = await query<{ slot: number; tries: number }>(`SELECT ${SLOT("Timestamp")} AS slot, count() AS tries FROM logs WHERE ${where(clock.scope)} AND Kind = 'task' AND TaskKind = {kind:String} AND NOT (${WENT_THROUGH}) AND NOT (${GAVE_UP}) GROUP BY slot`, { params: { ...paramsOf(clock), kind: input.kind } });
+  const rows = await query<{ slot: number; tries: number }>(`SELECT ${SLOT("Timestamp")} AS slot, count() AS tries FROM logs WHERE ${where(clock.scope)} AND Kind = 'task' AND TaskKind = {kind:String} AND NOT (${WENT_THROUGH}) AND NOT (${GAVE_UP}) AND NOT (${REFUSED}) GROUP BY slot`, { params: { ...paramsOf(clock), kind: input.kind } });
   return line(clock, rows, ({ tries }) => tries, 0);
 }
 

@@ -62,9 +62,9 @@ export function DayHours() {
   return <span className={css.scale}>{["00", "06", "12", "18", "24"].map((hour) => <i key={hour}>{hour}</i>)}</span>;
 }
 
-/** The last runs of one thing, one bar each, as long as it took. A run that never came is an empty frame. */
+/** The last runs of one thing, one bar each, as long as it took. A run that never came is an empty frame, null. One that did not say how long has no bar, undefined. */
 const LOW = 92;
-export function RunBars({ waiting, runs = [], format, from, to }: { waiting?: undefined; runs: readonly { id: string; took: number | null; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined }) {
+export function RunBars({ waiting, runs = [], format, from, to }: { waiting?: undefined; runs: readonly { id: string; took: number | null | undefined; bad?: boolean }[]; format: (value: number) => string; /** Under the first and the last. */ from: string; to: string } | { waiting: true; runs?: undefined; format?: undefined; from?: undefined; to?: undefined }) {
   const [tall, setTall] = useState(LOW);
   const top = Math.max(1, ...runs.map((run) => run.took ?? 0)) * 1.1;
   const id = useId();
@@ -83,13 +83,13 @@ export function RunBars({ waiting, runs = [], format, from, to }: { waiting?: un
       <div className={css.bars} style={{ minHeight: LOW }}><svg data-comes="up" role="img" aria-label={`${runs.length} runs, the longest took ${format(top / 1.1)}`}>
         {[false, true].map((bad) => <g key={String(bad)} style={tinted(bad)}><Ground id={`${id}${bad}`} base={tall} /></g>)}
         {runs.map((run, i) => {
-          const high = run.took === null ? tall - 1 : Math.max(2, Math.round((run.took / top) * tall));
+          const high = run.took === null ? tall - 1 : Math.max(2, Math.round(((run.took ?? 0) / top) * tall));
           const x = `${i * Math.min(10, (100 - share) / Math.max(1, runs.length - 1))}%`;
           const wide = `${share}%`;
           return (
             <g key={run.id} style={tinted(run.bad)}>
-              <title>{run.took === null ? "Did not run" : format(run.took)}</title>
-              {run.took === null ? <rect data-missed="" x={x} y={1} width={wide} height={high} /> : <><rect x={x} y={tall - high} width={wide} height={high} fill={`url(#${id}${run.bad ?? false})`} /><rect data-top="" x={x} y={tall - high} width={wide} height={2} /></>}
+              <title>{run.took === null ? "Did not run" : run.took === undefined ? "\u2013" : format(run.took)}</title>
+              {run.took === null ? <rect data-missed="" x={x} y={1} width={wide} height={high} /> : run.took !== undefined && <><rect x={x} y={tall - high} width={wide} height={high} fill={`url(#${id}${run.bad ?? false})`} /><rect data-top="" x={x} y={tall - high} width={wide} height={2} /></>}
             </g>
           );
         })}

@@ -1,0 +1,6 @@
+node_modules
+build
+# What scripts/build-cli.ts --server puts beside it
+/server
+/sdk
+THIRD_PARTY_NOTICES.md

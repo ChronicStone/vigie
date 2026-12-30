@@ -12,7 +12,8 @@ test("every server a test starts says that it is on 127.0.0.1", async () => {
   const open: string[] = [];
   for (const files of ["test/**/*.ts", "packages/*/test/**/*.ts"]) {
     for await (const file of new Glob(files).scan(root)) {
-      if (file.includes("node_modules") || file === "test/unit/test-servers.test.ts") continue;
+      // The small apps are written as anyone would write them, and are given a port that is free.
+      if (file.includes("node_modules") || file === "test/unit/test-servers.test.ts" || /^test\/apps\/(?!run\/)/.test(file)) continue;
       const text = await Bun.file(join(root, file)).text();
       for (const { index } of text.matchAll(/Bun\.(serve|listen)\(\{/g)) if (!text.slice(index, text.slice(index).search(/\b(fetch|socket|routes)\b/) + index).includes("hostname:")) open.push(`${file}:${text.slice(0, index).split("\n").length}`);
       for (const { index } of text.matchAll(/\.listen\(0\)/g)) open.push(`${file}:${text.slice(0, index).split("\n").length}`);

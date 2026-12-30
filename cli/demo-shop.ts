@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
-import { answering, CALL_PATH, SIGNATURE } from "../sdk/app.ts";
+import { answering, CALL_PATH, SIGNATURE } from "../sdk/answering.ts";
 import * as sdk from "../sdk/index.ts";
-import { demoApplied, demoAppliedHere } from "./commands/definitions.ts";
+import { demoApplied, readShop } from "./commands/definitions.ts";
 
 /**
  * The made-up shop that explains the demo data: its definitions, applied like those of any app, its code, and the app itself, which
@@ -25,9 +25,6 @@ export async function demoCode(disk: () => string, env: NodeJS.ProcessEnv = proc
 /** Applies them to a Vigie that has none, and gives the key of what the shop answers. Undefined for one that is somebody's own. */
 export const applyShop = (folder: string, url: string, seeding: boolean) => demoApplied(folder, { url }, seeding);
 
-/** The same for the Vigie of this folder, which nobody has to reach. */
-export const applyShopHere = demoAppliedHere;
-
 type Also = (request: Request) => Promise<Response | undefined>;
 /** The shop, as Vigie sees it: it answers what its definitions say, and nothing else. `also`: what else its app answers. */
 export function answerAsShop(folder: string, key: string, also?: Also) {
@@ -45,4 +42,11 @@ export function answerAsShop(folder: string, key: string, also?: Also) {
       return Response.json(body, { status });
     },
   });
+}
+
+/** The same, in the files of the Vigie of this folder: for whoever plays the shop beside it, and has no address to ask. */
+export async function applyShopHere(path: string): Promise<void> {
+  const [{ definitionsOf }, { apply }, { localAccess }, { DEFAULT_PROJECT }] = await Promise.all([import("../server/definitions/store.ts"), import("../server/definitions/apply.ts"), import("../server/access/can.ts"), import("../server/access/store.ts")]);
+  if (definitionsOf(DEFAULT_PROJECT).version) return;
+  apply(await readShop(path), { id: "local", name: "You", access: localAccess(), through: "api" });
 }

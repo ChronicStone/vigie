@@ -1,50 +1,11 @@
-import { type AsyncLocalStorage } from "node:async_hooks";
-import { cleaned, cleanedStack, pageAt, shapeOf, words } from "../known.ts";
-import { builtin } from "./runtime.ts";
+import { cleaned, cleanedStack, learnRoute, pageAt, shapeOf } from "../known.ts";
+import { type Answering, inside, type Other, rootOf, saysOf, within } from "./around.ts";
 import { isOurs } from "./place.ts";
-import { type Fields, sender } from "./send.ts";
+import { leftOut } from "./runtime.ts";
+import { type Fields, sender, soon } from "./send.ts";
 
-/** One answer that is being made: its trace, its stages, and what went wrong in it. Told once, when its last byte left. */
-export type Answering = {
-  trace: string;
-  span: string;
-  parent?: string;
-  start: number;
-  method: string;
-  path: string;
-  /** Where it was asked: the name of this site, as the browser wrote it. */
-  host?: string;
-  route?: string;
-  /** Asked when it is over, for one that nobody named. */
-  find?: () => string | undefined;
-  /** A page was rendered in it, or found already made. */
-  isPage?: boolean;
-  isFile?: boolean;
-  /** The app made it now, also when nobody saw it render. */
-  isMade?: boolean;
-  /** Who tells it: the one who sees its last byte. */
-  taken?: boolean;
-  /** OpenTelemetry has a request for it already, so this is only what the page adds. */
-  followed?: boolean;
-  /** That one, until it was given what is known here. */
-  other?: Other;
-  told?: boolean;
-  /** What each stage took, for its own event. */
-  facts: Fields;
-  loaders: { name: string; ms: number }[];
-  calls: number;
-  error?: { name: string; message: string; stack?: string };
-  extra: Fields;
-  /** When all that the page needs was there: what comes next is the render. */
-  loaded?: number;
-  /** The stage that goes on: what it calls is its own. */
-  within: string;
-  /** The first address that this stage called, for one that nobody named. */
-  called?: string;
-};
+export { type Answering, enter, inside, rootOf, storage, within } from "./around.ts";
 
-const HELD = Symbol.for("vigie.answering");
-const shared = globalThis as { [HELD]?: AsyncLocalStorage<Answering> };
 /** True the first time in this process: a build may have put this file in several of its own. */
 export function once(what: string) {
   const name = Symbol.for(`vigie.once.${what}`);
@@ -53,21 +14,11 @@ export function once(what: string) {
   return (all[name] = true);
 }
 
-const Storage = builtin("node:async_hooks")?.AsyncLocalStorage;
-/** Without it, at the edge, a request is still told, and what its parts did is not. */
-const held = (shared[HELD] ??= Storage && new Storage<Answering>());
-export const storage = held;
-export const inside = () => held?.getStore();
-export const within = <Out>(one: Answering, run: () => Out) => (held ? held.run(one, run) : run());
-/** For the rest of what this request does. */
-export const enter = (one: Answering) => held?.enterWith(one);
-
 export const now = () => performance.now();
 export const when = (at: number) => performance.timeOrigin + at;
 export const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 export const round = (ms: number) => Math.round(ms * 10) / 10;
 
-type Other = { spanContext(): { traceId: string; spanId: string }; kind?: number; attributes?: Fields; updateName(name: string): void; setAttribute(name: string, value: string): void; recordException(error: Error): void };
 type Api = { context?: { active(): { getValue(key: symbol): Other | undefined } }; trace?: unknown };
 const opentelemetry = () => (globalThis as Record<symbol, Api | undefined>)[Symbol.for("opentelemetry.js.api.1")];
 /** The app runs an OpenTelemetry of its own. It follows the calls, and nothing is said twice. */
@@ -109,7 +60,7 @@ export function nameOther(one: Answering, status: number) {
 export function begin(method: string, address: string, traceparent?: string | null, start = now()): Answering {
   const [, trace, parent] = /^00-([\da-f]{32})-([\da-f]{16})-/.exec(traceparent ?? "") ?? [];
   const span = hex(8);
-  const one: Answering = { trace: trace ?? hex(16), parent, span, within: span, start, method, host: /^[a-z]+:\/\/([^/]+)/i.exec(address)?.[1], path: address.replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "") || "/", facts: {}, loaders: [], calls: 0, extra: {} };
+  const one: Answering = { trace: trace ?? hex(16), parent, span, within: span, start, method, host: /^[a-z]+:\/\/([^/]+)/i.exec(address)?.[1], path: address.replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "") || "/", facts: {}, loaders: [], calls: 0, extra: {}, said: {} };
   join(one);
   return one;
 }
@@ -169,38 +120,42 @@ export function failed(one: Answering, thrown: unknown, extra: Fields = {}) {
   root.error = errorOf(thrown);
   Object.assign(root.extra, extra);
 }
-/** Of a view, the answer itself. */
-export function rootOf(one: Answering): Answering {
-  const under = Object.getPrototypeOf(one) as Answering | null;
-  return under && under !== Object.prototype ? rootOf(under) : one;
-}
-
 /** What a request is called: its route, and what it is without one. */
 function placeOf(one: Answering) {
   let { route } = one;
   try {
     route = (route ?? one.find?.())?.replace(/(?<=.)\/$/, "") || undefined;
-  } catch {}
-  // What a route is called is written in the app, also when it is the name of a file.
-  for (const part of route?.split("/") ?? []) if (/^[\w-]+$/.test(part)) words.add(part);
+  } catch (error) {
+    leftOut(error);
+  }
+  if (route) learnRoute(route);
   const page = route && pageAt(route, one.path);
   return { route: page, path: page === route ? shapeOf(one.path) : page };
 }
 
-export function tell(one: Answering, status: number) {
+/** `isAtWork`: its caller has gone and the app has not answered yet. What it says until then is on the request too. */
+export function tell(one: Answering, status: number, isAtWork = false) {
   if (one.told) return;
   one.told = true;
   if (nameOther(one, status)) return;
   const to = now();
+  const leave = () => tellNow(one, status, to);
+  if (isAtWork) one.answered = sender()?.hold?.(leave);
+  if (!one.answered) soon(leave);
+}
+/** One name for the work, and how bad it was at the least, when the app says so. */
+export const worseOf = (isBroken: boolean, said: unknown) => (isBroken ? (said === "fatal" ? said : "error") : said);
+function tellNow(one: Answering, status: number, to: number) {
   const { method, error, loaders, facts, extra, calls, trace, span, parent } = one;
   const { route, path } = placeOf(one);
   const slowest = loaders.toSorted((a, b) => b.ms - a.ms)[0];
   const isBroken = Boolean(error) || status > 499;
   const name = `${method} ${route ?? path}`;
-  tellStage(one, { name: one.followed ? `render ${route ?? ""}`.trim() : name, kind: one.followed ? "internal" : "server", span, parent: parent ?? "", from: one.start, to, failed: isBroken, more: one.followed ? undefined : { "http.request.method": method, "http.route": route, "http.response.status_code": status } });
+  const { fields: { "vigie.level": level, ...fields }, onSpan } = saysOf(rootOf(one).said);
+  tellStage(one, { name: one.followed ? `render ${route ?? ""}`.trim() : name, kind: one.followed ? "internal" : "server", span, parent: parent ?? "", from: one.start, to, failed: isBroken, more: one.followed ? undefined : { ...onSpan, "http.request.method": method, "http.route": route, "http.response.status_code": status } });
   sender()?.send({
-    ...(one.followed ? { operation: "page.rendered" } : { method, status, outcome: isBroken ? "failed" : "succeeded" }),
-    message: `${name} ${status}`, level: isBroken ? "error" : undefined, time: when(one.start), durationMs: round(to - one.start), trace_id: trace, span_id: span, "route.pattern": route, path,
+    ...fields, ...(one.followed ? { operation: fields.operation ?? "page.rendered" } : { method, status, outcome: isBroken ? "failed" : "succeeded" }),
+    message: `${name} ${status}`, level: worseOf(isBroken, level), time: when(one.start), durationMs: round(to - one.start), trace_id: trace, span_id: span, "route.pattern": route, path,
     ...facts, "ssr.loaders": loaders.length || undefined, "ssr.slowestLoader": slowest?.name, "ssr.slowestLoaderMs": slowest?.ms, "ssr.calls": calls || undefined,
     ...extra, error,
   });

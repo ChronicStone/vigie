@@ -1,5 +1,6 @@
+import { config } from "../config.ts";
 import { JOB_LINE } from "../lib/job-word.ts";
-import { CACHE_CALL_OF } from "../lib/said-calls.ts";
+import { CACHE_CALL_OF, EXT_METHOD, EXT_OP } from "../lib/said-calls.ts";
 import { type TELEMETRY_TABLES } from "../state/telemetry-tables.ts";
 import { type Bounds } from "./bounds.ts";
 import { type Column, number, type Spread, text, truth } from "./column.ts";
@@ -8,6 +9,7 @@ import { every, join, name, raw, sql, type Sql } from "./sql.ts";
 import { type Period } from "./time.ts";
 import { VISIT_FACTS, VISIT_SQL } from "./visit-facts.ts";
 import { type Field, type Recorded } from "./vocabulary.ts";
+import { BAD_CALL } from "../lib/failed-call.ts";
 
 type TelemetryTable = (typeof TELEMETRY_TABLES)[number];
 type Store = {
@@ -44,7 +46,6 @@ type Store = {
 const everywhere = { "service.name": raw("ServiceName"), "service.version": raw("ServiceVersion"), "task.kind": raw("TaskKind"), "task.id": raw("TaskId"), "user.id": raw("UserId"), "workspace.accountId": raw("AccountId") };
 /** The column says 0 for a number that was not sent. The attribute tells the two apart. */
 const sent = (column: string, attribute: string) => raw(`if(${column} = 0 AND NOT mapContains(LogAttributes, '${attribute}'), NULL, ${column})`);
-const badCall = "(HttpStatus >= 400 OR StatusCode = 'Error')";
 const badOutcome = "Outcome IN ('failed', 'denied', 'aborted')";
 
 const logs = {
@@ -111,11 +112,20 @@ const amount = (column: string) => ({
   "vigie.metric.mb": raw(`if(MetricUnit = 'By', ${column} / 1048576, ${column})`),
   "vigie.metric.ms": raw(`if(MetricUnit = 's', ${column} * 1000, ${column})`),
   "vigie.metric.percent": raw(`if(MetricUnit = '1', ${column} * 100, ${column})`),
+  // Held against a limit that has a unit. Nothing rather than a wrong number, when it was sent in something else.
+  "vigie.metric.time": raw(`multiIf(MetricUnit = 's', ${column} * 1000, MetricUnit = 'ms', ${column}, MetricUnit = 'us', ${column} / 1000, MetricUnit = 'ns', ${column} / 1000000, MetricUnit = 'min', ${column} * 60000, MetricUnit = 'h', ${column} * 3600000, NULL)`),
+  "vigie.metric.size": raw(`multiIf(MetricUnit = 'By', ${column} / 1048576, MetricUnit = 'KiBy', ${column} / 1024, MetricUnit = 'MiBy', ${column}, MetricUnit = 'GiBy', ${column} * 1024, MetricUnit = 'kBy', ${column} / 1048.576, MetricUnit = 'MBy', ${column} / 1.048576, MetricUnit = 'GBy', ${column} * 953.67431640625, NULL)`),
+  "vigie.metric.part": raw(`multiIf(MetricUnit = '1', ${column} * 100, MetricUnit = '%', ${column}, NULL)`),
   // A machine says how long each core was idle, or waited, or worked. One that says no state says how busy it was.
   "vigie.metric.busy": raw(`multiIf(Attributes['state'] = 'idle', 100 - if(MetricUnit = '1', ${column} * 100, ${column}), Attributes['state'] = '', if(MetricUnit = '1', ${column} * 100, ${column}), NULL)`),
 });
 const AMOUNT = amount("Value");
 const [MEAN, LEAST, MOST, ADDED] = [amount("Mean"), amount("Least"), amount("Most"), amount("Added")];
+
+/** What `server/ingest/stands.ts` writes, or an app that counts its queue by itself. */
+const BACKLOG = `${config.taskMetrics}.backlog`;
+const OLDEST = `${config.taskMetrics}.oldest_due_age`;
+const inState = (state: string) => raw(`if(MetricName = '${BACKLOG}' AND Attributes['task.state'] = '${state}', Value, NULL)`);
 
 /** A page says `button "Pay now"`. Everybody else calls it by the words on it. */
 export const CLICK_NAME = `replaceRegexpOne(JSONExtractString(Click, 'name'), '^[a-z]+ "(.*)"$', '\\\\1')`;
@@ -128,8 +138,8 @@ const STORES: Record<Recorded, Store> = {
   calls: {
     ...spans,
     only: raw("PeerHost != '' AND DbStatement = '' AND SpanAttributes['db.system'] = ''"),
-    texts: { ...spans.texts, "vigie.call.outcome": raw(`if(${badCall}, 'failed', 'succeeded')`) },
-    failed: raw(badCall),
+    texts: { ...spans.texts, "vigie.call.outcome": raw(`multiIf(${BAD_CALL}, 'failed', SpanAttributes['provider.answer'] = 'answered', 'answered', 'succeeded')`), "vigie.call.provider": raw("if(SpanAttributes['peer.service'] != '', SpanAttributes['peer.service'], toString(PeerHost))"), "vigie.call.operation": raw(EXT_OP), "vigie.call.method": raw(EXT_METHOD) },
+    failed: raw(BAD_CALL),
     caller: called,
   },
   statements: { ...spans, only: raw("DbStatement != ''"), texts: { ...spans.texts, "vigie.statement.outcome": raw("if(StatusCode = 'Error', 'failed', 'succeeded')") }, caller: called },
@@ -173,6 +183,18 @@ const STORES: Record<Recorded, Store> = {
     texts: { "service.name": raw("ServiceName"), "metric.name": raw("MetricName"), "metric.unit": raw("MetricUnit") },
     numbers: AMOUNT,
     histograms: Object.fromEntries((Object.keys(AMOUNT) as (keyof typeof AMOUNT)[]).map((name) => [name, { mean: MEAN[name], least: LEAST[name], most: MOST[name], added: ADDED[name] }])),
+    failed: raw("0"),
+    reason: raw("''"),
+  },
+  queues: {
+    tables: ["metrics_gauge"],
+    only: raw(`MetricName IN ('${BACKLOG}', '${OLDEST}')`),
+    time: raw("TimeUnix"),
+    trace: raw("''"),
+    task: raw("''"),
+    attributes: raw("Attributes"),
+    texts: { "service.name": raw("ServiceName") },
+    numbers: { "vigie.queue.oldest": raw(`if(MetricName = '${OLDEST}', Value * 1000, NULL)`), "vigie.queue.due": inState("due"), "vigie.queue.scheduled": inState("scheduled"), "vigie.queue.running": inState("running"), "vigie.queue.held": inState("held") },
     failed: raw("0"),
     reason: raw("''"),
   },

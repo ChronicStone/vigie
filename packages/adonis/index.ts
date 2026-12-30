@@ -1,3 +1,5 @@
+/** The whole of the SDK too, so that an app that has only this package has it all, and `declare module` can name it. */
+export * from '@vigiejs/sdk'
 export type { RoutesOfApp } from './src/routes.js'
 export { configure } from './configure.js'
 export { stubsRoot } from './stubs/main.js'
@@ -5,4 +7,5 @@ export { defineConfig, type VigieConfig } from './src/define_config.js'
 export { runJob, type RunInfo, type RunOutcome } from './src/tasks.js'
 export { runWithEvent, useLogger, getActiveLogger, getActiveTraceContext } from './src/execution.js'
 export { followQueries } from './src/queries.js'
+export { named } from './src/mail.js'
 export { task, runWithWideEvent, type TaskInfo, type TaskOutcome } from './src/before.js'

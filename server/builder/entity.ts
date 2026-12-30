@@ -25,9 +25,9 @@ export type EntityOptions<Row> = {
   show?: (page: Page<BlockOf["entity"]>, row: Refs<Row>) => readonly Block[];
 };
 /** How the key of a run names it: "order:o_7781". The adapters write it so, unless its ids say another way. */
-export const keyOf = ({ id, options: { ids = [] } }: AnyEntity): Exclude<IdJson, string> => {
+export const keyOf = ({ id, options: { ids = [] } }: AnyEntity): { in: string; as: string } => {
   const said = ids.find((held) => (typeof held === "string" ? held : held.in) === RUN_KEY);
-  return typeof said === "object" ? said : { in: RUN_KEY, as: said ? "*" : `${id}:*` };
+  return typeof said === "object" ? { in: RUN_KEY, as: said.as ?? "*" } : { in: RUN_KEY, as: said ? "*" : `${id}:*` };
 };
 export const RUN_KEY = "task.key";
 /** Who is looking, when your app is asked for something. */

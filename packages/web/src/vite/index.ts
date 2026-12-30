@@ -11,9 +11,10 @@ import { codeOf, mentions, NAMES, type Program, type Side, takeOver } from "../p
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { svelteRoutes } from "../plugin/routes.ts";
 import { PAGE as CODE, tagOf } from "../plugin/tag.ts";
+import { followApp, followTasks, type Nitro as WithTasks } from "../plugin/tasks.ts";
 import { saidIn, wordsIn } from "../plugin/words.ts";
 import { answers, placeOf } from "../plugin/written.ts";
-import { findLocal, KEYLESS, type Options, pageOptions, pagesSend, packageOf, type Settings, settingsOf, takesMaps } from "../plugin/settings.ts";
+import { findLocal, keyNow, KEYLESS, LATER, type Options, pageOptions, pagesSend, packageOf, type Settings, settingsOf, takesMaps, WAITING } from "../plugin/settings.ts";
 import { putIn } from "../server/head.ts";
 
 export type { Options } from "../plugin/settings.ts";
@@ -32,7 +33,7 @@ export function vigie(options: Options = {}): Plugin {
   return pluginOf(options).plugin;
 }
 /** Nitro makes the server of TanStack Start and of SolidStart, and asks each plugin what it adds. */
-type Nitro = { options: { rootDir: string; dev: boolean; node: boolean; traceDeps?: (string | RegExp)[] } };
+type Nitro = WithTasks & { options: { rootDir: string; dev: boolean; node: boolean; traceDeps?: (string | RegExp)[] } };
 type Own = { settings: Settings; ownMaps: boolean; /** Nuxt keeps the lines of Vite to itself. */ say: (line: string) => void; /** Where the files of the app are, in what is published. */ folder: string };
 /** Nuxt has its own way for the page and for the server. The files of the app are the same. */
 export const withNuxt = (own: Own) => pluginOf({}, own);
@@ -66,9 +67,14 @@ function pluginOf(options: Options, nuxt?: Own) {
     nitro: {
       name: "vigie",
       // Packed into the file of the app, a database driver has no name left, and the SDK would not know it.
-      setup({ options }) {
+      setup(nitro) {
+        const { options } = nitro;
         const { dependencies } = packageOf(options.rootDir);
         if (options.node && !options.dev && dependencies?.["@vigiejs/sdk"]) (options.traceDeps ??= []).push(...driversIn(dependencies));
+        // A task may run before anyone asks for a page, which is what opens the way to Vigie.
+        const opens = () => Boolean(settings.url) && `import { open } from ${JSON.stringify(join(HERE, "server/send.js"))};\nopen(${JSON.stringify(forPage())});`;
+        followTasks(nitro, HERE, opens);
+        followApp(nitro, HERE, opens);
       },
     },
 
@@ -99,6 +105,7 @@ function pluginOf(options: Options, nuxt?: Own) {
       const inputs = typeof input === "string" ? [input] : Object.values(input ?? {});
       hasHtml = nuxt ? true : inputs.length ? inputs.some((name) => name.endsWith(".html")) : config.appType !== "custom" && existsSync(join(config.root, "index.html"));
       places = [config.build.assetsDir, config.base, ...inputs.filter((name) => name.endsWith(".html")).map((name) => relative(config.root, resolve(config.root, name)).replace(/\.html$/, ""))].flatMap((path) => path.split(/[\\/]/)).filter((part) => /^[\w-]+$/.test(part));
+      if (!hasHtml) keyNow(settings);
       if (!isBuild() && !nuxt && settings.url && !pagesSend(settings)) config.logger.warn(`vigie: ${KEYLESS}.`);
       if (!settings.url) config.logger.warn(isBuild() ? "vigie: VIGIE_URL is not set, so this build sends nothing." : "vigie: no Vigie runs on this machine and VIGIE_URL is not set, so nothing is sent.");
     },
@@ -174,7 +181,7 @@ function pluginOf(options: Options, nuxt?: Own) {
         if (ownMaps) await Promise.all(maps.map(({ file }) => rm(resolve(config.root, dir, `${file}.map`), { force: true })));
         const { sent, left, problem } = maps.length ? await sendMaps(maps, { url: settings.url, token: settings.token, release: settings.release, build, root: config.root }) : { sent: 0 };
         const what = [...new Set([...found].map((name) => NAMES[name]).filter(Boolean))].join(", ");
-        const size = side !== "page" ? "" : pagesSend(settings) ? `${sizeOf(CODE.late)} once the page is there` : KEYLESS;
+        const size = side !== "page" ? "" : settings.key === LATER ? WAITING : pagesSend(settings) ? `${sizeOf(CODE.late)} once the page is there` : KEYLESS;
         const says = [`vigie: ${settings.service}`, what, size, sent && `${sent} source maps sent${ownMaps ? ", none published" : ""}`, settings.maps && !takesMaps(settings) && "no VIGIE_DEPLOY_TOKEN, so stacks stay minified"].filter(Boolean).join(" · ");
         if (nuxt) nuxt.say(says);
         else this.environment.logger.info(says);

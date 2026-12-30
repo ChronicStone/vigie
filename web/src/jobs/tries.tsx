@@ -3,7 +3,7 @@ import type { Round, RunFile, RunStep, Try } from "@server/api/run-file.ts";
 import * as say from "@web/lib/say.ts";
 import { toOf } from "@web/lib/subject.ts";
 import { Go, useOpen } from "@web/lib/go.tsx";
-import { Amount, type Attempt, Attempts, Block, Button, ButtonLink, columnsOf, Compared, Hole, Ident, Jam, Level, LogLine, Read, Sketch, Table, Timeline, type Columns, type Kind, type TimelineStep, usePlan } from "../kit/index.ts";
+import { Amount, type Attempt, Attempts, Block, Button, ButtonLink, columnsOf, Compared, Hole, Ident, Jam, Level, LogLine, Note, Read, Sketch, Table, Timeline, type Columns, type Kind, type TimelineStep, UNKEPT, usePlan } from "../kit/index.ts";
 import css from "./run.module.css";
 import { endedAt, isOver } from "./words.ts";
 
@@ -25,7 +25,7 @@ const nextOf = (run: RunFile) => { const last = run.tries.at(-1); return last &&
 
 const attemptOf = (run: RunFile, one: Try): Attempt => {
   const isOpen = !one.ended && run.state !== "RUNNING";
-  return { id: idOf(one), name: nameOf(run, one), at: one.start, took: (one.ended || run.now) - one.start, bad: one.failed, open: isOpen, note: isOpen ? "silent" : one.failed ? answerOf(run, one) : undefined };
+  return { id: idOf(one), name: nameOf(run, one), at: one.start, took: one.ended && !one.timed ? null : (one.ended || run.now) - one.start, bad: one.failed, open: isOpen, note: isOpen ? "silent" : one.failed ? answerOf(run, one) : one.refused ? "refused" : undefined };
 };
 /** Its tries, and the one that is planned. `few`: only the last ones, for a rail. */
 export function Tried({ run, few, picked, onPick }: { run?: RunFile; few?: number; picked?: string; onPick?: (trace: string) => void }) {
@@ -54,11 +54,10 @@ export function TriesBlock({ run, picked, onPick }: { run?: RunFile; picked: str
   if (isStopped) return <Stopped run={run} />;
   const tries = run?.tries.filter((one) => !run.putOff || !isPutOff(one));
   if (run && (!run.clock || !tries!.length)) return null;
-  const took = (tries ?? []).flatMap(({ start, ended }) => (ended ? [ended - start] : []));
-  const { of = 0 } = run ?? {};
+  const took = (tries ?? []).flatMap(({ start, ended, timed }) => (ended && timed ? [ended - start] : []));
   const [least, most] = [say.length(Math.min(...took)), say.length(Math.max(...took))];
   return (
-    <Block kind="clock" title="Tries" meta={tries && (of ? `${say.count(tries.length)} of ${say.count(Math.max(of, tries.length))}` : say.count(tries.length))} actions={took.length > 1 && <span>{least === most ? least : `${least} to ${most}`}</span>}>
+    <Block kind="clock" title="Tries" meta={tries && say.count(tries.length)} actions={took.length > 1 && <span>{least === most ? least : `${least} to ${most}`}</span>}>
       <Tried run={run} picked={picked} onPick={onPick} />
     </Block>
   );
@@ -114,7 +113,7 @@ export function PutOffBlock({ run, picked, onPick }: { run?: RunFile; picked: st
   const columns: Columns<Try> = [
     look.accessor("start", { header: "At", enableSorting: false, cell: (cell) => <Read>{endedAt(cell.getValue())}</Read>, meta: { width: "minmax(92px, max-content)", waits: "word" } }),
     look.accessor("code", { header: "", enableSorting: false, cell: (cell) => run && !run.putOff!.why && cell.getValue() && <Ident>{cell.getValue()}</Ident>, meta: { width: "minmax(0, 1fr)", waits: "nothing" } }),
-    look.accessor((one) => one.ended - one.start, { id: "took", header: "Took", enableSorting: false, cell: (cell) => <Compared share={cell.getValue() / longest}>{say.length(cell.getValue())}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
+    look.accessor((one) => (one.timed ? one.ended - one.start : null), { id: "took", header: "Took", enableSorting: false, cell: (cell) => <Compared share={(cell.getValue() ?? 0) / longest}>{say.took(cell.getValue())}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
   ];
   return (
     <Block kind="clock" title="Looks" meta={run && say.count(run.putOff!.times)} actions={looks && looks.length > FEW && at < FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
@@ -123,8 +122,8 @@ export function PutOffBlock({ run, picked, onPick }: { run?: RunFile; picked: st
   );
 }
 
-const STATE: Partial<Record<Round["state"], string>> = { FAILED: "Failed", HELD: "Blocked", RUNNING: "Running", SKIPPED: "Nothing to do", CANCELLED: "Cancelled" };
-const lastedOf = ({ start, ended }: Round, now: number) => (ended || now) - start;
+const STATE: Partial<Record<Round["state"], string>> = { FAILED: "Failed", REFUSED: "Refused", HELD: "Blocked", RUNNING: "Running", SKIPPED: "Nothing to do", CANCELLED: "Cancelled" };
+const lastedOf = ({ start, ended, timed }: Round, now: number) => (ended && !timed ? null : (ended || now) - start);
 const round = columnsOf<Round>();
 /** The runs of a job that keeps its id, the last one first. The one that is open is the row that is lit: a press opens another. */
 export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: string; onPick: (id: string) => void }) {
@@ -133,11 +132,11 @@ export function RoundsBlock({ run, picked, onPick }: { run?: RunFile; picked: st
   const [all, setAll] = useState(false);
   const whole = all || at >= FEW;
   const shown = whole ? rounds : rounds?.slice(0, FEW);
-  const longest = Math.max(1, ...(shown ?? []).map((one) => lastedOf(one, now)));
+  const longest = Math.max(1, ...(shown ?? []).map((one) => lastedOf(one, now) ?? 0));
   const columns: Columns<Round> = [
     round.accessor("start", { header: "Started", enableSorting: false, cell: (cell) => <Read>{endedAt(cell.getValue())}</Read>, meta: { width: "minmax(92px, max-content)", waits: "word" } }),
-    round.accessor("state", { header: "", enableSorting: false, cell: ({ row: { original: { state, tries } } }) => <span className={css.how} data-bad={state === "FAILED" || state === "HELD" || undefined}>{[STATE[state], tries > 1 && say.times(tries, "try", "tries")].filter(Boolean).join(", ")}</span>, meta: { width: "minmax(0, 1fr)", waits: "nothing" } }),
-    round.accessor((one) => lastedOf(one, now), { id: "took", header: "Took", enableSorting: false, cell: ({ row: { original } }) => <Compared share={lastedOf(original, now) / longest} bad={original.state === "FAILED"}>{say.length(lastedOf(original, now))}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
+    round.accessor("state", { header: "", enableSorting: false, cell: ({ row: { original: { state, tries } } }) => <span className={css.how} data-bad={state === "FAILED" || state === "HELD" || undefined} data-warn={state === "REFUSED" || undefined}>{[STATE[state], tries > 1 && say.times(tries, "try", "tries")].filter(Boolean).join(", ")}</span>, meta: { width: "minmax(0, 1fr)", waits: "nothing" } }),
+    round.accessor((one) => lastedOf(one, now), { id: "took", header: "Took", enableSorting: false, cell: ({ row: { original } }) => <Compared share={(lastedOf(original, now) ?? 0) / longest} bad={original.state === "FAILED"}>{say.took(lastedOf(original, now))}</Compared>, meta: { width: "clamp(150px, 48%, 280px)", align: "end", waits: "compared" } }),
   ];
   return (
     <Block kind="clock" title="Runs" meta={run && !pace && say.count(rounds!.length)} actions={rounds && rounds.length > FEW && at < FEW && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}>
@@ -157,12 +156,13 @@ const [LINES, DATED] = [linesOf(false), linesOf(true)];
 export function LogsBlock({ run, fills, onOpen }: { run?: RunFile; /** It ends its column. */ fills?: boolean; onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const logs = run?.logs;
-  if (logs && !logs.length) return null;
+  if (logs && !logs.length && !run!.unkept) return null;
   const many = logs !== undefined && logs.length > FEW;
   const shown = many && !all ? logs.slice(-FEW) : logs;
   return (
-    <Block fills={fills} kind="logs" title="Logs" meta={logs && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}<ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink></>}>
-      <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} isBad={({ level }) => level === "error" || (level === "warn" && "warn")} onOpen={onOpen} empty="No log" />
+    <Block fills={fills} kind="logs" title="Logs" meta={logs && logs.length > 0 && say.count(logs.length)} actions={run && <>{many && <Button kind="quiet" onClick={() => setAll(!all)}>{all ? "Fewer" : "All"}</Button>}{logs!.length > 0 && <ButtonLink render={<Go to="/logs" search={{ q: run.id }} />}>Open logs</ButtonLink>}</>}>
+      {(!logs || logs.length > 0) && <Table label="Logs of a run" dense bare fit columns={shown && shown.length > 0 && say.day(shown[0]!.at) !== say.day(shown.at(-1)!.at) ? DATED : LINES} rows={shown} rowId={({ id }) => id} isBad={({ level }) => level === "error" || (level === "warn" && "warn")} onOpen={onOpen} empty="No log" />}
+      {run?.unkept && <Note>{UNKEPT}</Note>}
     </Block>
   );
 }

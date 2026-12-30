@@ -15,6 +15,7 @@ const STANDS: Record<Standing, readonly [string, string]> = {
   waiting: ["waits for its turn", "wait for their turn"],
   scheduled: ["is planned for later", "are planned for later"],
   failed: ["gave up", "gave up"],
+  refused: ["was refused", "were refused"],
   done: ["went well since", "went well since"],
   skipped: ["had nothing to do", "had nothing to do"],
   cancelled: ["was cancelled", "were cancelled"],

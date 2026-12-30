@@ -100,7 +100,8 @@ describe.skipIf(!CH)("the server's own page", () => {
     expect(arrived!.values).toHaveLength(24 * 60 - 1);
     expect(arrived!.values.at(-5)! + arrived!.values.at(-6)!).toBe(50);
     // The first came while Vigie started, and is kept in a file of its own.
-    expect(refused).toEqual([{ kind: "logs", why: "days", n: 120, last: expect.any(Number) }, { kind: "metrics", why: "number", n: 12, last: expect.any(Number) }]);
+    // Both came at nearly the same moment, and the last is shown first.
+    expect(refused.toSorted((one, other) => one.kind.localeCompare(other.kind))).toEqual([{ kind: "logs", why: "days", n: 120, last: expect.any(Number) }, { kind: "metrics", why: "number", n: 12, last: expect.any(Number) }]);
     expect(room.store!.of).toBeGreaterThan(room.store!.used);
     expect(room.disks.every(({ size: { used, of } }) => used > 0 && of > used)).toBe(true);
     expect(runs.store!.version).toMatch(/^\d+\.\d+/);

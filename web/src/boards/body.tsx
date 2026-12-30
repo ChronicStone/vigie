@@ -14,7 +14,7 @@ import { Ranked } from "./ranked.tsx";
 const highest = (values: readonly (number | null)[]) => Math.max(0, ...values.map((value) => value ?? 0));
 
 /** Where most moments have no value, several of them make one point: a line in pieces says nothing. */
-function joined(lines: readonly Line[], step: number): { lines: readonly Line[]; step: number } {
+function joined(lines: readonly Line[], step: number, isHighest: boolean): { lines: readonly Line[]; step: number } {
   const holes = (by: number) => {
     const has = lines.map(({ values }) => Array.from({ length: Math.ceil(values.length / by) }, (_, i) => values.slice(i * by, (i + 1) * by).some((value) => value !== null)));
     // Where no line has a value, nothing arrived: longer steps would not fill it.
@@ -23,8 +23,8 @@ function joined(lines: readonly Line[], step: number): { lines: readonly Line[];
     return known.filter((one) => !one).length / Math.max(1, known.length);
   };
   const by = [1, 2, 3, 4, 6].find((each) => holes(each) < 0.02) ?? 6;
-  const mean = (values: readonly (number | null)[]) => { const known = values.filter((value) => value !== null); return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null; };
-  return by === 1 ? { lines, step } : { step: step * by, lines: lines.map((line) => ({ ...line, values: Array.from({ length: Math.ceil(line.values.length / by) }, (_, i) => mean(line.values.slice(i * by, (i + 1) * by))) })) };
+  const asOne = (values: readonly (number | null)[]) => { const known = values.filter((value) => value !== null); return !known.length ? null : isHighest ? Math.max(...known) : known.reduce((sum, value) => sum + value, 0) / known.length; };
+  return by === 1 ? { lines, step } : { step: step * by, lines: lines.map((line) => ({ ...line, values: Array.from({ length: Math.ceil(line.values.length / by) }, (_, i) => asOne(line.values.slice(i * by, (i + 1) * by))) })) };
 }
 
 type Room = { /** How wide it is. */ w: number };
@@ -60,8 +60,8 @@ function Shape({ tile, w }: Room & { tile: Tile }) {
 type LineToCome = Pick<ChartSeries, "label" | "tone" | "sum">;
 const linesOf = ({ id }: Tile) => `chart lines ${id}`;
 
-function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, before }, means }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning }) {
-  const { lines, step } = useMemo(() => (!adds && told.length > 1 ? joined(told, each) : { lines: told, step: each }), [adds, told, each]);
+function Lines({ tile, drawing: { start, step: each, adds, highest: isHighest, whole, lines: told, before }, means }: { tile: Tile; drawing: Extract<Drawing, { is: "lines" }>; means: Meaning }) {
+  const { lines, step } = useMemo(() => (!adds && told.length > 1 ? joined(told, each, isHighest === true) : { lines: told, step: each }), [adds, told, each, isHighest]);
   const { to } = useChartGroup().clock.frame;
   const [begin, end] = to;
   const shades = useShades();
@@ -89,7 +89,7 @@ function Lines({ tile, drawing: { start, step: each, adds, whole, lines: told, b
   return (
     <div className={css.fill}>
       <Chart
-        title={tile.title} kind={kind} combine={adds ? "sum" : "mean"} start={start} step={step} series={series} height={60}
+        title={tile.title} kind={kind} combine={adds ? "sum" : isHighest ? "max" : "mean"} start={start} step={step} series={series} height={60}
         format={write} formatTick={tick}
         max={wholeOf(means, Math.max(...peaks, highest(before ?? []), limit ?? 0))}
         tens={means.kind === "duration" && limit === undefined && peaks.length > 1 && Math.max(...peaks) > 12 * Math.min(...peaks)}

@@ -1,3 +1,4 @@
+import { IS_LINE } from "../lib/counted.ts";
 import { query } from "../lib/clickhouse.ts";
 import { dt, scopeOf, scopeParams, type ScopeInput } from "./http.ts";
 
@@ -45,10 +46,12 @@ export async function traceList(input: ScopeInput & { q?: string; filter?: strin
 }
 
 export type SpanRow = { id: string; parent: string; traceId: string; name: string; kind: string; service: string; version: string; host: string; start: number; duration: number; status: string; message: string; attrs: Record<string, string>; statement: string; hash: string; peer: string; httpStatus: number; taskKind: string };
-export type TraceLog = { id: string; t: number; level: string; service: string; spanId: string; body: string; kind: string; outcome: string; duration: number; /** In the app's own words. What Vigie found is in `attrs.why`. */ why: string; fix: string; attrs: Record<string, string> };
+export type TraceLog = { id: string; t: number; level: string; service: string; spanId: string; body: string; kind: string; outcome: string; duration: number; /** In the app's own words. What Vigie found is in `attrs.why`. */ why: string; fix: string; attrs: Record<string, string>; /** It says what a request or a run was, and is no line: the app did not keep it. */ counted: boolean };
+/** What it said. The others tell how it went, and are shown nowhere. */
+export const linesIn = <T extends Pick<TraceLog, "counted">>(logs: readonly T[]) => logs.filter(({ counted }) => !counted);
 
 const SPAN = `TraceId AS traceId, SpanId AS id, ParentSpanId AS parent, SpanName AS name, SpanKind AS kind, ServiceName AS service, ServiceVersion AS version, InstanceId AS host, toUnixTimestamp64Micro(toDateTime64(Timestamp, 6)) / 1000 AS start, Duration / 1e6 AS duration, StatusCode AS status, StatusMessage AS message, SpanAttributes AS attrs, DbStatement AS statement, toString(DbStatementHash) AS hash, PeerHost AS peer, HttpStatus AS httpStatus, TaskKind AS taskKind`;
-const LOG = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, SpanId AS spanId, Body AS body, Kind AS kind, Outcome AS outcome, DurationMs AS duration, if(LogAttributes['vigie.why'] = '', LogAttributes['why'], LogAttributes['error.why']) AS why, LogAttributes['fix'] AS fix, LogAttributes AS attrs`;
+const LOG = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, SpanId AS spanId, Body AS body, Kind AS kind, Outcome AS outcome, DurationMs AS duration, if(LogAttributes['vigie.why'] = '', LogAttributes['why'], LogAttributes['error.why']) AS why, LogAttributes['fix'] AS fix, LogAttributes AS attrs, Counted AS counted`;
 
 export async function readTrace(id: string) {
   const [spans, logs] = await Promise.all([
@@ -62,7 +65,7 @@ export async function readTraces(ids: string[]) {
   if (!ids.length) return { spans: [] as SpanRow[], logs: [] as (TraceLog & { traceId: string })[] };
   const [spans, logs] = await Promise.all([
     query<SpanRow>(`SELECT ${SPAN} FROM spans WHERE TraceId IN {ids:Array(String)} ORDER BY Timestamp LIMIT 5000`, { params: { ids } }),
-    query<TraceLog & { traceId: string }>(`SELECT TraceId AS traceId, ${LOG} FROM logs WHERE TraceId IN {ids:Array(String)} AND Kind = 'log' ORDER BY Timestamp LIMIT 300`, { params: { ids } }),
+    query<TraceLog & { traceId: string }>(`SELECT TraceId AS traceId, ${LOG} FROM logs WHERE TraceId IN {ids:Array(String)} AND Kind = 'log' AND ${IS_LINE} ORDER BY Timestamp LIMIT 300`, { params: { ids } }),
   ]);
   return { spans, logs };
 }

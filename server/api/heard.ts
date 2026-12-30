@@ -37,3 +37,19 @@ route("GET", "/api/heard", "telemetry:read", async ({ url }) => {
   const [service, since] = [url.searchParams.get("service") ?? "", Number(url.searchParams.get("since"))];
   return Response.json(await firstRequest(service, Number.isFinite(since) ? since : Date.now()));
 });
+
+export type Arrived = { arrived: { service: string; environment: string; last: number }[] };
+/** Who sent something since then: what `vigie doctor` lays beside the apps of a folder. */
+route("GET", "/api/arrived", "telemetry:read", async ({ url }) => {
+  const asked = Number(url.searchParams.get("since"));
+  const since = Math.max(asked || 0, Date.now() - 7 * 24 * HOUR);
+  const from = "WHERE Timestamp >= toDateTime64({since:String}, 3) GROUP BY service, environment";
+  const arrived = await query<Arrived["arrived"][number]>(
+    `SELECT service, environment, max(at) AS last FROM (
+      SELECT ServiceName AS service, Environment AS environment, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) AS at FROM logs ${from}
+      UNION ALL SELECT ServiceName, Environment, toUnixTimestamp64Milli(toDateTime64(max(Timestamp), 3)) FROM spans ${from.replace("service, environment", "ServiceName, Environment")}
+    ) GROUP BY service, environment ORDER BY service, last DESC LIMIT 1000`,
+    { params: { since: dt(since) } },
+  );
+  return Response.json({ arrived } satisfies Arrived);
+});

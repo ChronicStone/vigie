@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, hkdfSync, randomUUID, sign } from "node:crypto";
-import { CALL_PATH, CALL_TYPE, SIGNATURE } from "../../sdk/app.ts";
+import { CALL_PATH, CALL_TYPE, SIGNATURE } from "../../sdk/answering.ts";
 import { type CallAnswer, type CallJson } from "../../sdk/json/index.ts";
 import { labelOf } from "../access/environment-words.ts";
 import { serverSecret } from "../auth/secret.ts";

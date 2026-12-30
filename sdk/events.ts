@@ -1,4 +1,6 @@
-import { ambient, define, given as contexts, learn, quietly, say, shared, to, type Begun, type Told, type Wire, within } from "./runtime.ts";
+import { ambient, type Begun, carry, define, given as contexts, learn, quietly, say, shared, to, type Told, type Wire, within } from "./runtime.ts";
+import { ending } from "./ended.ts";
+import { type Here } from "./names.ts";
 import { type Fields, given, type InputOf, type Meaning, type Schema, smallest } from "./schema.ts";
 import { type Kept } from "./words.ts";
 
@@ -19,14 +21,8 @@ type Lasting<F> = Of<F, "ms">;
 
 // ── What can be said: five things, and one verb each ─────────────────────────────────────────────────────────────────
 
-declare global {
-  namespace Vigie {
-    /** `/// <reference types="@vigiejs/sdk/client" />` adds `client: true`: the code around it runs in a page. */
-    interface Here {}
-  }
-}
 /** In a page, what only the server may send asks for something nobody has: the sentence that says what to do. */
-type InPage<Yes, No> = Vigie.Here extends { client: true } ? Yes : No;
+type InPage<Yes, No> = Here extends { client: true } ? Yes : No;
 type Fired<Client, Id extends string, A extends unknown[]> = InPage<[Client] extends [true] ? A : [never: `Only the server sends ${Id}. To send it from a page too, write { client: true } after its fields.`, ...any[]], A>;
 
 declare const of: unique symbol;
@@ -116,7 +112,7 @@ export interface Context<F> {
 export function context<const F extends Fields>(fields: F): Context<F> {
   const name = Object.keys(fields).join();
   shared().around.set(name, fields);
-  shared().carried.set(name, () => wire({ id: name, fields }, contexts(), true));
+  carry(name, () => wire({ id: name, fields }, contexts(), true));
   return {
     fields: Object.fromEntries(Object.entries(fields).map(([key, schema]) => [key, given(schema)])) as never,
     run: (values, work) => within({ context: { ...ambient().context, ...(values as Wire) } }, work),
@@ -126,7 +122,7 @@ export function context<const F extends Fields>(fields: F): Context<F> {
 
 // ── What runs ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const meaning = (schema: Schema): Meaning => (schema as { "~vigie"?: Meaning })["~vigie"] ?? {};
+const meaning = (schema?: Schema): Meaning => (schema as { "~vigie"?: Meaning } | undefined)?.["~vigie"] ?? {};
 /** Only what was declared leaves, checked by its schema, in the unit Vigie keeps. A schema never changes a value. */
 export function wire({ id, fields }: Pick<Told, "id" | "fields">, values: Wire, partly = false): Wire {
   const out: Wire = {};
@@ -136,7 +132,7 @@ export function wire({ id, fields }: Pick<Told, "id" | "fields">, values: Wire, 
     const { given, times, cents, kind, unit } = meaning(schema);
     const value = values[name] ?? (given && !partly ? (around ??= contexts())[name] : undefined);
     if (value === undefined || value === null) {
-      if (!partly && values[name] === undefined && !given && !Reflect.has(values, name) && refuses(schema, undefined)) say(`${id}: "${name}" is missing. The rest is sent.`);
+      if (!partly && values[name] === undefined && !given && !(name in values) && refuses(schema, undefined)) say(`${id}: "${name}" is missing. The rest is sent.`);
       continue;
     }
     const why = refuses(schema, value);
@@ -161,15 +157,8 @@ const once = (told: Told, how: "emit" | "measure") => (values: Wire = {}) => {
   quietly(() => { fields = wire(told, values); });
   if (fields) { const [sent, at, time] = [fields, ambient(), Date.now()]; to(told.id, (runtime) => void (allowed(told, runtime.side) && within(at, () => runtime[how](told, sent, values, time)))); }
 };
-/** Ends when the work ends. A promise is waited for, and what it threw is thrown again. */
-export function settle<T>(work: () => T, end: (failed?: { is: unknown }) => void): T {
-  const fail = (is: unknown): never => { end({ is }); throw is; };
-  let result: T;
-  try { result = work(); } catch (error) { return fail(error); }
-  if (typeof (result as { then?: unknown } | undefined)?.then !== "function") return (end(), result);
-  return (result as unknown as Promise<unknown>).then((value) => (end(), value), fail) as T;
-}
 const NOWHERE: Begun = { within: (work) => work(), step: (_, work) => work(), end() {} };
+type Work = (span: object) => unknown;
 function begin(told: Told, known: Wire) {
   const values = { ...known };
   let begun = NOWHERE;
@@ -177,28 +166,26 @@ function begin(told: Told, known: Wire) {
   const time = Date.now();
   to(told.id, (runtime) => { if (!over && allowed(told, runtime.side)) begun = runtime.begin(told, values, time); });
   const end = (failed?: { is: unknown }) => { if (!over) { over = true; quietly(() => begun.end(wire(told, values), failed)); } };
+  const stop = () => end();
   const span = {
     set: (more: Wire) => void Object.assign(values, more),
     step(name: string, work: () => unknown) {
       const from = performance.now();
-      const { kind, times = 1 } = name in told.fields ? meaning(told.fields[name]!) : {};
-      return begun.step(name, () => settle(work, () => { if (kind === "ms") values[name] = ((values[name] as number) ?? 0) + Math.round(performance.now() - from) / times; }));
+      const { kind, times = 1 } = meaning(told.fields[name]);
+      const over = () => { if (kind === "ms") values[name] = ((values[name] ?? 0) as number) + Math.round(performance.now() - from) / times; };
+      return ending(() => begun.step(name, work), work, over, over);
     },
-    end: () => end(),
+    end: stop,
     fail: (is: unknown) => end({ is }),
-    [Symbol.dispose ?? "dispose"]: () => end(),
+    [Symbol.dispose ?? "dispose"]: stop,
   };
-  return { span, end, within: <T>(work: () => T) => begun.within(work) };
+  return { span, run: (work: Work) => ending(() => begun.within(() => work(span)), work, span.end, span.fail) };
 }
 const VERBS: Record<Told["is"], (told: Told) => object> = {
   event: (told) => ({ emit: once(told, "emit") }),
   span: (told) => ({
     start: (values: Wire = {}) => begin(told, values).span,
-    run(...args: [Wire, (span: object) => unknown] | [(span: object) => unknown]) {
-      const [values, work] = args.length === 2 ? args : [{}, args[0]];
-      const { span, end, within } = begin(told, values);
-      return within(() => settle(() => work(span), end));
-    },
+    run: (...args: [Wire, Work] | [Work]) => begin(told, args.length === 2 ? args[0] : {}).run(args.at(-1) as Work),
   }),
   gauge: (told) => ({ set: once(told, "measure") }),
   counter: (told) => ({ add: once(told, "measure") }),

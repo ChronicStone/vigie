@@ -1,0 +1,3818 @@
+{
+ "resources": [
+  {
+   "deployment.environment.name": "production",
+   "host.arch": "<string>",
+   "host.name": "<string>",
+   "os.type": "<string>",
+   "os.version": "<string>",
+   "process.command": "<string>",
+   "process.command_args": "<object>",
+   "process.executable.name": "<string>",
+   "process.executable.path": "<string>",
+   "process.owner": "<string>",
+   "process.pid": "<number>",
+   "process.runtime.description": "<string>",
+   "process.runtime.name": "<string>",
+   "process.runtime.version": "<string>",
+   "service.instance.id": "<string>",
+   "service.name": "shop-wide",
+   "service.version": "1.4.2"
+  }
+ ],
+ "asked": {
+  "bare /does/fails": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/fails",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "status": {
+     "code": 2
+    },
+    "isOfAnother": true
+   }
+  ],
+  "bare /does/sql": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/sql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT $1::text AS name",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT * FROM nowhere",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+        }
+       }
+      ],
+      "status": {
+       "code": 2,
+       "message": "relation \"nowhere\" does not exist"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT 1 AS one",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:cups postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.plan": "cups",
+       "db.query.text": "SELECT $1::int + 1 AS cups",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "bare /late": [
+   {
+    "name": "POST",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "POST",
+     "http.response.status_code": 200,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/late",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "bare /refused": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 422,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/refused",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "bare /thrown": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "CardRefused",
+     "http.request.method": "GET",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/thrown",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "events": [
+     {
+      "name": "exception",
+      "attributes": {
+       "exception.message": "Thrown in the handler",
+       "exception.stacktrace": [
+        "CardRefused: Thrown in the handler",
+        "at <anonymous> (<app>/shop.mjs:195:44)"
+       ],
+       "exception.type": "card_refused"
+      }
+     }
+    ],
+    "status": {
+     "code": 2,
+     "message": "Thrown in the handler"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "express /does/calls": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/calls",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-http",
+            "attributes": {
+             "error.type": "503",
+             "http.request.method": "GET",
+             "http.response.status_code": 503,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/broken"
+            },
+            "status": {
+             "code": 2
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-http",
+            "attributes": {
+             "error.type": "Error",
+             "http.request.method": "GET",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:50009/away"
+            },
+            "events": [
+             {
+              "name": "exception",
+              "attributes": {
+               "exception.message": "connect ECONNREFUSED 127.0.0.1:50009",
+               "exception.stacktrace": [
+                "Error: connect ECONNREFUSED 127.0.0.1:50009"
+               ],
+               "exception.type": "ECONNREFUSED"
+              }
+             }
+            ],
+            "status": {
+             "code": 2,
+             "message": "connect ECONNREFUSED 127.0.0.1:50009"
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-http",
+            "attributes": {
+             "http.request.method": "GET",
+             "http.response.status_code": 200,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/labels/8"
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-undici",
+            "attributes": {
+             "error.type": "503",
+             "http.request.method": "GET",
+             "http.request.method_original": "GET",
+             "http.response.status_code": 503,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/broken",
+             "url.path": "/broken",
+             "url.query": "",
+             "url.scheme": "http",
+             "user_agent.original": "<string>"
+            },
+            "status": {
+             "code": 2
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-undici",
+            "attributes": {
+             "error.type": "ECONNREFUSED",
+             "http.request.method": "GET",
+             "http.request.method_original": "GET",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:50009/away",
+             "url.path": "/away",
+             "url.query": "",
+             "url.scheme": "http",
+             "user_agent.original": "<string>"
+            },
+            "events": [
+             {
+              "name": "exception",
+              "attributes": {
+               "exception.message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+               "exception.type": "ECONNREFUSED"
+              }
+             }
+            ],
+            "status": {
+             "code": 2,
+             "message": "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-undici",
+            "attributes": {
+             "http.request.method": "GET",
+             "http.request.method_original": "GET",
+             "http.response.status_code": 200,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/labels/7?key=s3cret",
+             "url.path": "/labels/7",
+             "url.query": "?key=s3cret",
+             "url.scheme": "http",
+             "user_agent.original": "<string>"
+            }
+           },
+           {
+            "name": "GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-undici",
+            "attributes": {
+             "http.request.method": "GET",
+             "http.request.method_original": "GET",
+             "http.response.status_code": 200,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/labels/9",
+             "url.path": "/labels/9",
+             "url.query": "",
+             "url.scheme": "http",
+             "user_agent.original": "<string>"
+            }
+           },
+           {
+            "name": "POST",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-undici",
+            "attributes": {
+             "error.type": "422",
+             "http.request.method": "POST",
+             "http.request.method_original": "POST",
+             "http.response.status_code": 422,
+             "network.peer.address": "127.0.0.1",
+             "network.peer.port": "<number>",
+             "network.protocol.version": "1.1",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>",
+             "url.full": "http://127.0.0.1:<carrier>/refused",
+             "url.path": "/refused",
+             "url.query": "",
+             "url.scheme": "http",
+             "user_agent.original": "<string>"
+            },
+            "status": {
+             "code": 2
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/carried": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/carried",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/fails": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/fails",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "status": {
+     "code": 2
+    },
+    "inside": [
+     {
+      "name": "middleware - <anonymous>",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "<anonymous>",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      }
+     },
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "The bank does not answer",
+         "exception.stacktrace": [
+          "CardRefused: The bank does not answer",
+          "at fails (<app>/shop.mjs:168:15)",
+          "at <anonymous> (<app>/shop.mjs:178:73)"
+         ],
+         "exception.type": "card_refused"
+        }
+       }
+      ],
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "events": [
+         {
+          "name": "exception",
+          "attributes": {
+           "exception.message": "The bank does not answer",
+           "exception.stacktrace": [
+            "CardRefused: The bank does not answer",
+            "at fails (<app>/shop.mjs:168:15)",
+            "at <anonymous> (<app>/shop.mjs:178:73)"
+           ],
+           "exception.type": "card_refused"
+          }
+         }
+        ],
+        "status": {
+         "code": 2,
+         "message": "The bank does not answer"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "events": [
+           {
+            "name": "exception",
+            "attributes": {
+             "exception.message": "The bank does not answer",
+             "exception.stacktrace": [
+              "CardRefused: The bank does not answer",
+              "at fails (<app>/shop.mjs:168:15)",
+              "at <anonymous> (<app>/shop.mjs:178:73)"
+             ],
+             "exception.type": "card_refused"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/graphql": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/graphql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "graphql.parse",
+            "kind": 1,
+            "scope": "@opentelemetry/instrumentation-graphql",
+            "attributes": {
+             "graphql.source": "query Cup { cup(id: *) { id name } }"
+            }
+           },
+           {
+            "name": "graphql.validate",
+            "kind": 1,
+            "scope": "@opentelemetry/instrumentation-graphql",
+            "attributes": {}
+           },
+           {
+            "name": "query Cup",
+            "kind": 1,
+            "scope": "@opentelemetry/instrumentation-graphql",
+            "attributes": {
+             "graphql.operation.name": "Cup",
+             "graphql.operation.type": "query",
+             "graphql.source": "query Cup { cup(id: *) { id name } }"
+            },
+            "inside": [
+             {
+              "name": "graphql.resolve cup",
+              "kind": 1,
+              "scope": "@opentelemetry/instrumentation-graphql",
+              "attributes": {
+               "graphql.field.name": "cup",
+               "graphql.field.path": "cup",
+               "graphql.field.type": "Cup",
+               "graphql.parent.name": "Query",
+               "graphql.source": " cup(id: *) { id name }"
+              },
+              "inside": [
+               {
+                "name": "graphql.resolve cup.id",
+                "kind": 1,
+                "scope": "@opentelemetry/instrumentation-graphql",
+                "attributes": {
+                 "graphql.field.name": "id",
+                 "graphql.field.path": "cup.id",
+                 "graphql.field.type": "Int",
+                 "graphql.parent.name": "Cup",
+                 "graphql.source": " id"
+                }
+               },
+               {
+                "name": "graphql.resolve cup.name",
+                "kind": 1,
+                "scope": "@opentelemetry/instrumentation-graphql",
+                "attributes": {
+                 "graphql.field.name": "name",
+                 "graphql.field.path": "cup.name",
+                 "graphql.field.type": "String",
+                 "graphql.parent.name": "Cup",
+                 "graphql.source": " name"
+                }
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/knex": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/knex",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "select postgres",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-knex",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.operation.name": "select",
+             "db.query.text": "select ? as cup",
+             "db.system.name": "postgresql",
+             "knex.version": "3.1.0",
+             "server.address": "127.0.0.1",
+             "server.port": "<string>"
+            },
+            "inside": [
+             {
+              "name": "pg.query:SELECT postgres",
+              "kind": 3,
+              "scope": "@opentelemetry/instrumentation-pg",
+              "attributes": {
+               "db.namespace": "postgres",
+               "db.query.text": "select $1 as cup",
+               "db.system.name": "postgresql",
+               "server.address": "127.0.0.1",
+               "server.port": "<number>"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/logs": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/logs",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/pools": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/pools",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "dataloader.loadMany",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-dataloader",
+            "attributes": {},
+            "inside": [
+             {
+              "name": "dataloader.load",
+              "kind": 3,
+              "scope": "@opentelemetry/instrumentation-dataloader",
+              "attributes": {},
+              "inside": [
+               {
+                "name": "dataloader.batch",
+                "kind": 1,
+                "scope": "@opentelemetry/instrumentation-dataloader",
+                "attributes": {},
+                "links": [
+                 {
+                  "to": "dataloader.load",
+                  "attributes": {}
+                 },
+                 {
+                  "to": "dataloader.load",
+                  "attributes": {}
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "name": "dataloader.load",
+              "kind": 3,
+              "scope": "@opentelemetry/instrumentation-dataloader",
+              "attributes": {}
+             }
+            ]
+           },
+           {
+            "name": "generic-pool.acquire",
+            "kind": 1,
+            "scope": "@opentelemetry/instrumentation-generic-pool",
+            "attributes": {}
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/queue": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/queue",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "evalsha",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "evalsha",
+             "db.query.text": "evalsha *25a9b100 * bull:parcels:wait bull:parcels:paused bull:parcels:meta bull:parcels:id bull:parcels:completed bull:",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/redis": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/redis",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "NOPE",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "NOPE",
+             "db.query.text": "NOPE",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            },
+            "events": [
+             {
+              "name": "exception",
+              "attributes": {
+               "exception.message": "ERR unknown command 'NOPE', with args beginning with: ",
+               "exception.stacktrace": [
+                "Error: ERR unknown command 'NOPE', with args beginning with:"
+               ],
+               "exception.type": "ReplyError"
+              }
+             }
+            ],
+            "status": {
+             "code": 2,
+             "message": "ERR unknown command 'NOPE', with args beginning with: "
+            }
+           },
+           {
+            "name": "exec",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "exec",
+             "db.query.text": "exec",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "get",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "MULTI get",
+             "db.query.text": "get session:8f2c",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "incr",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "MULTI incr",
+             "db.query.text": "incr visits",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "multi",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "multi",
+             "db.query.text": "multi",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "redis-GET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-redis",
+            "attributes": {
+             "db.operation.name": "MULTI GET",
+             "db.query.text": "GET cart:*",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "redis-SET",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-redis",
+            "attributes": {
+             "db.operation.name": "SET",
+             "db.query.text": "SET cart:* [1 other arguments]",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "set",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-ioredis",
+            "attributes": {
+             "db.operation.name": "set",
+             "db.query.text": "set session:8f2c [1 other arguments]",
+             "db.system.name": "redis",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/said": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/said",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "wrap the cup",
+            "kind": 1,
+            "scope": "shop",
+            "attributes": {
+             "cups": 2,
+             "gift": true,
+             "paper": "blue",
+             "ribbon": false,
+             "sizes": [
+              1,
+              2,
+              3
+             ],
+             "still": true,
+             "weight": 1.5,
+             "words": [
+              "for",
+              "ann"
+             ]
+            },
+            "events": [
+             {
+              "name": "folded",
+              "attributes": {
+               "times": 3
+              }
+             },
+             {
+              "name": "bare",
+              "attributes": {}
+             }
+            ],
+            "links": [
+             {
+              "to": "<elsewhere>",
+              "attributes": {
+               "why": "the same customer"
+              }
+             }
+            ],
+            "inside": [
+             {
+              "name": "quoted",
+              "kind": 1,
+              "scope": "shop",
+              "attributes": {},
+              "status": {
+               "code": 1
+              }
+             },
+             {
+              "name": "tie the red ribbon",
+              "kind": 1,
+              "scope": "shop",
+              "attributes": {},
+              "events": [
+               {
+                "name": "exception",
+                "attributes": {
+                 "exception.message": "No stock",
+                 "exception.stacktrace": [
+                  "CardRefused: No stock",
+                  "at <anonymous> (<app>/shop.mjs:67:31)",
+                  "at said (<app>/shop.mjs:61:17)",
+                  "at <anonymous> (<app>/shop.mjs:178:73)"
+                 ],
+                 "exception.type": "card_refused"
+                }
+               }
+              ],
+              "links": [
+               {
+                "to": "wrap the cup",
+                "attributes": {
+                 "of": "wrap"
+                }
+               }
+              ],
+              "status": {
+               "code": 2,
+               "message": "No stock"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /does/sql": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/sql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          },
+          "inside": [
+           {
+            "name": "pg-pool.connect",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.postgresql.idle.timeout.millis": 0,
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "pg-pool.connect",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.postgresql.idle.timeout.millis": 0,
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "pg-pool.connect",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.postgresql.idle.timeout.millis": 0,
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "pg.query:SELECT postgres",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.query.text": "SELECT $1::text AS name",
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "pg.query:SELECT postgres",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.query.text": "SELECT * FROM nowhere",
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            },
+            "events": [
+             {
+              "name": "exception",
+              "attributes": {
+               "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+              }
+             }
+            ],
+            "status": {
+             "code": 2,
+             "message": "relation \"nowhere\" does not exist"
+            }
+           },
+           {
+            "name": "pg.query:SELECT postgres",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.query.text": "SELECT 1 AS one",
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           },
+           {
+            "name": "pg.query:cups postgres",
+            "kind": 3,
+            "scope": "@opentelemetry/instrumentation-pg",
+            "attributes": {
+             "db.namespace": "postgres",
+             "db.postgresql.plan": "cups",
+             "db.query.text": "SELECT $1::int + 1 AS cups",
+             "db.system.name": "postgresql",
+             "server.address": "127.0.0.1",
+             "server.port": "<number>"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "express /nowhere?token=s3cret&page=2": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 404,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/nowhere",
+     "url.query": "token=[REDACTED]&page=2",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "express carried on": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "traceState": "shop=1",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/carried",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - patched",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-router",
+      "traceState": "shop=1",
+      "attributes": {
+       "http.route": "/does/:what",
+       "router.name": "patched",
+       "router.type": "middleware",
+       "router.version": "2.3.0"
+      },
+      "inside": [
+       {
+        "name": "request handler",
+        "kind": 1,
+        "scope": "@opentelemetry/instrumentation-express",
+        "traceState": "shop=1",
+        "attributes": {
+         "express.name": "/does/:what",
+         "express.type": "request_handler",
+         "http.route": "/does/:what"
+        },
+        "inside": [
+         {
+          "name": "request handler - /does/:what",
+          "kind": 1,
+          "scope": "@opentelemetry/instrumentation-router",
+          "traceState": "shop=1",
+          "attributes": {
+           "http.route": "/does/:what",
+           "router.name": "<anonymous>",
+           "router.type": "request_handler",
+           "router.version": "2.3.0"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "fastify /does/fails": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/fails",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "events": [
+     {
+      "name": "exception",
+      "attributes": {
+       "exception.message": "The bank does not answer",
+       "exception.stacktrace": [
+        "CardRefused: The bank does not answer",
+        "at fails (<app>/shop.mjs:168:15)",
+        "at <anonymous> (<app>/shop.mjs:182:47)"
+       ],
+       "exception.type": "card_refused"
+      }
+     }
+    ],
+    "status": {
+     "code": 2
+    },
+    "isOfAnother": true
+   }
+  ],
+  "fastify /does/sql": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/sql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT $1::text AS name",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT * FROM nowhere",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+        }
+       }
+      ],
+      "status": {
+       "code": 2,
+       "message": "relation \"nowhere\" does not exist"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT 1 AS one",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:cups postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.plan": "cups",
+       "db.query.text": "SELECT $1::int + 1 AS cups",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "fastify /nowhere": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 404,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/nowhere",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "hono /does/fails": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/fails",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "events": [
+     {
+      "name": "exception",
+      "attributes": {
+       "exception.message": "The bank does not answer",
+       "exception.stacktrace": [
+        "CardRefused: The bank does not answer",
+        "at fails (<app>/shop.mjs:168:15)",
+        "at <anonymous> (<app>/shop.mjs:191:51)"
+       ],
+       "exception.type": "card_refused"
+      }
+     }
+    ],
+    "status": {
+     "code": 2
+    },
+    "isOfAnother": true
+   }
+  ],
+  "hono /does/sql": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/sql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT $1::text AS name",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT * FROM nowhere",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+        }
+       }
+      ],
+      "status": {
+       "code": 2,
+       "message": "relation \"nowhere\" does not exist"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT 1 AS one",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:cups postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.plan": "cups",
+       "db.query.text": "SELECT $1::int + 1 AS cups",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "koa /does/fails": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/fails",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "status": {
+     "code": 2
+    },
+    "inside": [
+     {
+      "name": "middleware - asks",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-koa",
+      "attributes": {
+       "koa.name": "asks",
+       "koa.type": "middleware"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "The bank does not answer",
+         "exception.stacktrace": [
+          "CardRefused: The bank does not answer",
+          "at fails (<app>/shop.mjs:168:15)",
+          "at asks (<app>/shop.mjs:187:20)"
+         ],
+         "exception.type": "card_refused"
+        }
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "koa /does/sql": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/sql",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "inside": [
+     {
+      "name": "middleware - asks",
+      "kind": 1,
+      "scope": "@opentelemetry/instrumentation-koa",
+      "attributes": {
+       "koa.name": "asks",
+       "koa.type": "middleware"
+      },
+      "inside": [
+       {
+        "name": "pg-pool.connect",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.postgresql.idle.timeout.millis": 0,
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       },
+       {
+        "name": "pg-pool.connect",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.postgresql.idle.timeout.millis": 0,
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       },
+       {
+        "name": "pg-pool.connect",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.postgresql.idle.timeout.millis": 0,
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       },
+       {
+        "name": "pg.query:SELECT postgres",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.query.text": "SELECT $1::text AS name",
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       },
+       {
+        "name": "pg.query:SELECT postgres",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.query.text": "SELECT * FROM nowhere",
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        },
+        "events": [
+         {
+          "name": "exception",
+          "attributes": {
+           "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+          }
+         }
+        ],
+        "status": {
+         "code": 2,
+         "message": "relation \"nowhere\" does not exist"
+        }
+       },
+       {
+        "name": "pg.query:SELECT postgres",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.query.text": "SELECT 1 AS one",
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       },
+       {
+        "name": "pg.query:cups postgres",
+        "kind": 3,
+        "scope": "@opentelemetry/instrumentation-pg",
+        "attributes": {
+         "db.namespace": "postgres",
+         "db.postgresql.plan": "cups",
+         "db.query.text": "SELECT $1::int + 1 AS cups",
+         "db.system.name": "postgresql",
+         "server.address": "127.0.0.1",
+         "server.port": "<number>"
+        }
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ]
+ },
+ "others": [
+  {
+   "name": "GET /does/:what",
+   "kind": 2,
+   "scope": "@opentelemetry/instrumentation-http",
+   "attributes": {
+    "client.address": "127.0.0.1",
+    "http.request.method": "GET",
+    "http.response.status_code": 200,
+    "http.route": "/does/:what",
+    "network.peer.address": "127.0.0.1",
+    "network.peer.port": "<number>",
+    "network.protocol.version": "1.1",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>",
+    "url.path": "/does/said",
+    "url.scheme": "http",
+    "user_agent.original": "<string>"
+   },
+   "inside": [
+    {
+     "name": "middleware - patched",
+     "kind": 1,
+     "scope": "@opentelemetry/instrumentation-router",
+     "attributes": {
+      "http.route": "/does/:what",
+      "router.name": "patched",
+      "router.type": "middleware",
+      "router.version": "2.3.0"
+     },
+     "inside": [
+      {
+       "name": "request handler",
+       "kind": 1,
+       "scope": "@opentelemetry/instrumentation-express",
+       "attributes": {
+        "express.name": "/does/:what",
+        "express.type": "request_handler",
+        "http.route": "/does/:what"
+       },
+       "inside": [
+        {
+         "name": "request handler - /does/:what",
+         "kind": 1,
+         "scope": "@opentelemetry/instrumentation-router",
+         "attributes": {
+          "http.route": "/does/:what",
+          "router.name": "<anonymous>",
+          "router.type": "request_handler",
+          "router.version": "2.3.0"
+         },
+         "inside": [
+          {
+           "name": "wrap the cup",
+           "kind": 1,
+           "scope": "shop",
+           "attributes": {
+            "cups": 2,
+            "gift": true,
+            "paper": "blue",
+            "ribbon": false,
+            "sizes": [
+             1,
+             2,
+             3
+            ],
+            "still": true,
+            "weight": 1.5,
+            "words": [
+             "for",
+             "ann"
+            ]
+           },
+           "events": [
+            {
+             "name": "folded",
+             "attributes": {
+              "times": 3
+             }
+            },
+            {
+             "name": "bare",
+             "attributes": {}
+            }
+           ],
+           "links": [
+            {
+             "to": "<elsewhere>",
+             "attributes": {
+              "why": "the same customer"
+             }
+            }
+           ],
+           "inside": [
+            {
+             "name": "quoted",
+             "kind": 1,
+             "scope": "shop",
+             "attributes": {},
+             "status": {
+              "code": 1
+             }
+            },
+            {
+             "name": "tie the red ribbon",
+             "kind": 1,
+             "scope": "shop",
+             "attributes": {},
+             "events": [
+              {
+               "name": "exception",
+               "attributes": {
+                "exception.message": "No stock",
+                "exception.stacktrace": [
+                 "CardRefused: No stock",
+                 "at <anonymous> (<app>/shop.mjs:67:31)",
+                 "at said (<app>/shop.mjs:61:17)",
+                 "at <anonymous> (<app>/shop.mjs:178:73)"
+                ],
+                "exception.type": "card_refused"
+               }
+              }
+             ],
+             "links": [
+              {
+               "to": "wrap the cup",
+               "attributes": {
+                "of": "wrap"
+               }
+              }
+             ],
+             "status": {
+              "code": 2,
+              "message": "No stock"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "graphql.parseSchema",
+   "kind": 1,
+   "scope": "@opentelemetry/instrumentation-graphql",
+   "attributes": {}
+  },
+  {
+   "name": "on its own",
+   "kind": 4,
+   "scope": "shop",
+   "attributes": {}
+  },
+  {
+   "name": "pg-pool.connect",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-pg",
+   "attributes": {
+    "db.namespace": "postgres",
+    "db.postgresql.idle.timeout.millis": 0,
+    "db.system.name": "postgresql",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>"
+   },
+   "inside": [
+    {
+     "name": "pg.connect",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    },
+    {
+     "name": "pg.query:SELECT postgres",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.query.text": "SELECT pg_sleep(0.1)",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    }
+   ]
+  },
+  {
+   "name": "pg.connect",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-pg",
+   "attributes": {
+    "db.namespace": "postgres",
+    "db.system.name": "postgresql",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>"
+   }
+  },
+  {
+   "name": "pg.query:SELECT postgres",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-pg",
+   "attributes": {
+    "db.namespace": "postgres",
+    "db.query.text": "select version();",
+    "db.system.name": "postgresql",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>"
+   }
+  },
+  {
+   "name": "raw postgres",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-knex",
+   "attributes": {
+    "db.namespace": "postgres",
+    "db.operation.name": "raw",
+    "db.query.text": "SELECT 1",
+    "db.system.name": "postgresql",
+    "knex.version": "3.1.0",
+    "server.address": "127.0.0.1",
+    "server.port": "<string>"
+   },
+   "inside": [
+    {
+     "name": "pg.query:SELECT postgres",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.query.text": "SELECT 1",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    }
+   ]
+  },
+  {
+   "name": "redis-connect",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-redis",
+   "attributes": {
+    "db.system.name": "redis",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>"
+   }
+  },
+  {
+   "name": "task parcels.ship",
+   "kind": 5,
+   "scope": "@vigiejs/sdk",
+   "attributes": {
+    "task.attempt": 1,
+    "task.id": "<string>",
+    "task.kind": "parcels.ship",
+    "task.queue": "parcels"
+   },
+   "inside": [
+    {
+     "name": "pg-pool.connect",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.postgresql.idle.timeout.millis": 0,
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    },
+    {
+     "name": "pg.query:SELECT postgres",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.query.text": "SELECT 2 AS shipped",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    }
+   ]
+  }
+ ],
+ "logs": [
+  {
+   "scope": "shop",
+   "in": "<trace express /does/logs>, request handler - /does/:what",
+   "severityNumber": 17,
+   "severityText": "ERROR",
+   "body": {
+    "count": 1,
+    "what": "a cup broke"
+   },
+   "attributes": {
+    "exception.type": "Error"
+   },
+   "eventName": "cup.broke"
+  },
+  {
+   "scope": "shop",
+   "in": "<trace express /does/logs>, request handler - /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "a cup is wrapped",
+   "attributes": {
+    "cups": 2,
+    "size": {
+     "tall": [
+      1,
+      2
+     ],
+     "wide": 3
+    }
+   }
+  }
+ ],
+ "metrics": {
+  "@opentelemetry/instrumentation-http: http.client.request.duration": {
+   "kind": "histogram",
+   "description": "Duration of HTTP client requests.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "error.type": "503",
+      "http.request.method": "GET",
+      "http.response.status_code": 503,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    },
+    {
+     "attributes": {
+      "error.type": "Error",
+      "http.request.method": "GET",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-http: http.server.request.duration": {
+   "kind": "histogram",
+   "description": "Duration of HTTP server requests.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "error.type": "500",
+      "http.request.method": "GET",
+      "http.response.status_code": 500,
+      "http.route": "/does/:what",
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "error.type": "500",
+      "http.request.method": "GET",
+      "http.response.status_code": 500,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 4
+    },
+    {
+     "attributes": {
+      "error.type": "CardRefused",
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "http.route": "/does/:what",
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 14
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 4
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 404,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 2
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 422,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "http.request.method": "POST",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.count": {
+   "kind": "sum",
+   "description": "The number of connections that are currently in state described by the state attribute.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database",
+      "db.client.connection.state": "idle"
+     }
+    },
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database",
+      "db.client.connection.state": "used"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.max": {
+   "kind": "sum",
+   "description": "The maximum number of open connections allowed.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.pending_requests": {
+   "kind": "sum",
+   "description": "The number of current pending requests for an open connection.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.operation.duration": {
+   "kind": "histogram",
+   "description": "Duration of database client operations.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.operation.name": "SELECT",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.001,
+      0.005,
+      0.01,
+      0.05,
+      0.1,
+      0.5,
+      1,
+      5,
+      10
+     ],
+     "count": 26
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.max": {
+   "kind": "gauge",
+   "description": "Event loop maximum delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.mean": {
+   "kind": "gauge",
+   "description": "Event loop mean delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.min": {
+   "kind": "gauge",
+   "description": "Event loop minimum delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p50": {
+   "kind": "gauge",
+   "description": "Event loop 50 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p90": {
+   "kind": "gauge",
+   "description": "Event loop 90 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p99": {
+   "kind": "gauge",
+   "description": "Event loop 99 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.stddev": {
+   "kind": "gauge",
+   "description": "Event loop standard deviation delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.available_size": {
+   "kind": "gauge",
+   "description": "Heap space available size.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.physical_size": {
+   "kind": "gauge",
+   "description": "Committed size of a heap space.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.size": {
+   "kind": "sum",
+   "description": "Total heap memory size pre-allocated for a heap space.",
+   "unit": "By",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.used": {
+   "kind": "gauge",
+   "description": "Heap Memory size allocated.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-undici: http.client.request.duration": {
+   "kind": "histogram",
+   "description": "Measures the duration of outbound HTTP requests.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "error.type": "422",
+      "http.request.method": "POST",
+      "http.response.status_code": 422,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    },
+    {
+     "attributes": {
+      "error.type": "503",
+      "http.request.method": "GET",
+      "http.response.status_code": 503,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    },
+    {
+     "attributes": {
+      "error.type": "ECONNREFUSED",
+      "http.request.method": "GET",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    }
+   ]
+  },
+  "@vigiejs/sdk: process.cpu.time": {
+   "kind": "sum",
+   "description": "CPU time used by this process",
+   "unit": "s",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {
+      "process.cpu.state": "system"
+     }
+    },
+    {
+     "attributes": {
+      "process.cpu.state": "user"
+     }
+    }
+   ]
+  },
+  "@vigiejs/sdk: process.cpu.utilization": {
+   "kind": "gauge",
+   "description": "Share of the CPU of this machine that this process uses",
+   "unit": "1",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@vigiejs/sdk: process.memory.usage": {
+   "kind": "gauge",
+   "description": "Memory this process holds",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "shop: shop.balance": {
+   "kind": "sum",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "till": "one"
+     },
+     "value": -3
+    }
+   ]
+  },
+  "shop: shop.plain": {
+   "kind": "histogram",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {},
+     "explicitBounds": [
+      0,
+      5,
+      10,
+      25,
+      50,
+      75,
+      100,
+      250,
+      500,
+      750,
+      1000,
+      2500,
+      5000,
+      7500,
+      10000
+     ],
+     "count": 12,
+     "sum": 36249,
+     "max": 12000,
+     "bucketCounts": [
+      3,
+      3,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+     ]
+    }
+   ]
+  },
+  "shop: shop.shelf": {
+   "kind": "gauge",
+   "unit": "{cup}",
+   "points": [
+    {
+     "attributes": {
+      "cup": "blue"
+     },
+     "value": 9
+    }
+   ]
+  },
+  "shop: shop.sold": {
+   "kind": "sum",
+   "description": "What was sold",
+   "unit": "{cup}",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {
+      "cup": "blue"
+     },
+     "value": 15
+    },
+    {
+     "attributes": {
+      "cup": "red"
+     },
+     "value": 3
+    }
+   ]
+  },
+  "shop: shop.temperature": {
+   "kind": "gauge",
+   "unit": "Cel",
+   "points": [
+    {
+     "attributes": {
+      "room": "store"
+     },
+     "value": 21.5
+    }
+   ]
+  },
+  "shop: shop.visits": {
+   "kind": "sum",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {},
+     "value": 7
+    }
+   ]
+  },
+  "shop: shop.waiting": {
+   "kind": "sum",
+   "description": "Orders that wait",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {},
+     "value": 9
+    }
+   ]
+  },
+  "shop: shop.weight": {
+   "kind": "histogram",
+   "description": "Of a parcel",
+   "unit": "g",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "by": "post"
+     },
+     "explicitBounds": [
+      100,
+      500,
+      1000
+     ],
+     "count": 12,
+     "sum": 17550,
+     "min": 50,
+     "max": 5000,
+     "bucketCounts": [
+      6,
+      0,
+      3,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "said": [
+  {
+   "path": "/v1/definitions",
+   "body": {
+    "around": {},
+    "definitions": [
+     {
+      "about": {
+       "id": "<string>"
+      },
+      "fields": {
+       "order": {
+        "kind": "text"
+       }
+      },
+      "id": "<string>",
+      "is": "event"
+     }
+    ],
+    "release": "1.4.2",
+    "service": "shop-wide"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace express /does/logs>, request handler - /does/:what",
+   "event": {
+    "environment": "production",
+    "error": {
+     "code": "card_refused"
+    },
+    "exception.message": "The card is refused",
+    "exception.stacktrace": [
+     "CardRefused: The card is refused",
+     "at logs (<app>/shop.mjs:149:26)",
+     "at <anonymous> (<app>/shop.mjs:178:73)"
+    ],
+    "exception.type": "CardRefused",
+    "level": "error",
+    "logger": "orders",
+    "message": "it was not paid",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace express /does/logs>, request handler - /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "orders",
+    "message": "an order is read",
+    "order": 7,
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace express /does/logs>, request handler - /does/:what",
+   "event": {
+    "environment": "production",
+    "operation": "orders.taken",
+    "order": "o_7",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "time": "<number>",
+    "vigie.is": "event"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace hono /does/fails>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "error": {
+     "code": "card_refused"
+    },
+    "exception.message": "The bank does not answer",
+    "exception.stacktrace": [
+     "CardRefused: The bank does not answer",
+     "at fails (<app>/shop.mjs:168:15)",
+     "at <anonymous> (<app>/shop.mjs:191:51)"
+    ],
+    "exception.type": "CardRefused",
+    "level": "error",
+    "logger": "console",
+    "message": "The bank does not answer",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "another trace, task parcels.ship",
+   "event": {
+    "action": "task.started",
+    "environment": "production",
+    "message": "parcels.ship started",
+    "operation": "task.parcels.ship",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "task": {
+     "attempt": 1,
+     "id": "<string>"
+    },
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "another trace, task parcels.ship",
+   "event": {
+    "durationMs": "<number>",
+    "environment": "production",
+    "operation": "parcels.ship",
+    "outcome": "succeeded",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "task": {
+     "attempt": 1,
+     "id": "<string>",
+     "kind": "parcels.ship",
+     "queue": "parcels"
+    },
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "console",
+    "message": "HERE {\"express\":<express>,\"fastify\":<fastify>,\"koa\":<koa>,\"hono\":<hono>,\"bare\":<bare>}",
+    "release": "1.4.2",
+    "service": "shop-wide",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  }
+ ],
+ "wrong": [],
+ "answers": {
+  "express /does/sql": "200 \"42P01\"",
+  "express /does/knex": "200 \"blue\"",
+  "express /does/redis": "200 \"ReplyError\"",
+  "express /does/calls": "200 [200,422,503,\"ECONNREFUSED\",200,503,\"ECONNREFUSED\",200]",
+  "express /does/graphql": "200 {\"cup\":{\"id\":3,\"name\":\"blue\"}}",
+  "express /does/pools": "200 [2,4]",
+  "express /does/said": "200 {\"known\":true,\"sampled\":1,\"recording\":false}",
+  "express /does/logs": "200 \"logged\"",
+  "express /does/carried": "200 {\"keys\":[\"traceparent\"],\"same\":true,\"bound\":true}",
+  "express /does/queue": "200 \"shipped\"",
+  "express /does/fails": "500 {\"error\":\"The bank does not answer\"}",
+  "fastify /does/sql": "200 42P01",
+  "fastify /does/fails": "500 {\"statusCode\":500,\"code\":\"card_refused\",\"error\":\"Internal Server Error\",\"message\":\"The bank does not answer\"}",
+  "koa /does/sql": "200 42P01",
+  "koa /does/fails": "500 Internal Server Error",
+  "hono /does/sql": "200 \"42P01\"",
+  "hono /does/fails": "500 Internal Server Error",
+  "bare /does/sql": "200 \"42P01\"",
+  "bare /does/fails": "500 The bank does not answer",
+  "express /nowhere?token=s3cret&page=2": "404 <!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET /nowhere</pre>\n</body>\n</html>\n",
+  "fastify /nowhere": "404 {\"message\":\"Route GET:/nowhere not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+  "bare /late": "200 {\"size\":12,\"inside\":true}",
+  "bare /refused": "422 no",
+  "express /does/said unsampled": "200 {\"known\":true,\"sampled\":0,\"recording\":false}",
+  "express /does/calls unsampled": "200 [200,422,503,\"ECONNREFUSED\",200,503,\"ECONNREFUSED\",200]",
+  "express /does/said nobody": "200 {\"known\":true,\"sampled\":1,\"recording\":false}",
+  "express carried on": "200 {\"keys\":[\"baggage\",\"traceparent\",\"tracestate\"],\"same\":true,\"bound\":true,\"baggage\":[\"customer=ann\",\"plan=pro\"]}",
+  "bare /thrown": "200 "
+ },
+ "carrier": [
+  {
+   "path": "/labels/7",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/refused",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/broken",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/labels/8",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/broken",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/labels/9",
+   "traceparent": "<trace express /does/calls>-01"
+  },
+  {
+   "path": "/labels/7",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  },
+  {
+   "path": "/refused",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  },
+  {
+   "path": "/broken",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  },
+  {
+   "path": "/labels/8",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  },
+  {
+   "path": "/broken",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  },
+  {
+   "path": "/labels/9",
+   "traceparent": "<trace express /does/calls unsampled>-00"
+  }
+ ],
+ "exit": "SIGTERM",
+ "printed": []
+}

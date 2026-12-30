@@ -56,6 +56,7 @@
 .name small { flex: none; color: var(--k-muted); font-size: var(--k-text-small); }
 .name small[data-many] { color: var(--k-warn-ink); }
 .row[data-missing] :is(.name, em) { color: var(--k-muted); }
+.row[data-refused] em { color: var(--k-warn-ink); }
 .took { padding-right: var(--k-edge); color: var(--k-lit); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .track { position: relative; height: 100%; overflow: hidden; }

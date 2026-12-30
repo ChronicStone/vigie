@@ -7,8 +7,10 @@ import { eventKindsFn } from "@web/fns/events.ts";
 import { logEventFn } from "@web/fns/explore.ts";
 import { logBlanksFn, logFacetsFn, logLinesFn, logPatternsFn, logVolumeFn } from "@web/fns/logs.ts";
 import { useAddress } from "@web/lib/address.ts";
-import { errorText, lastOf, useFn } from "@web/lib/api.ts";
+import { errorText, keyOf, lastOf, useFn } from "@web/lib/api.ts";
+import { useRedrawn } from "@web/lib/definitions.ts";
 import { useGo } from "@web/lib/go.tsx";
+import { toOf } from "@web/lib/subject.ts";
 import { useHeld } from "@web/lib/held.ts";
 import { asText, besideKind, exactly, hasTerm, kindIn, narrowed as keptTo, plainWords, saidOf, split, termOf, toggled, without, withWord, wordsOf } from "@web/lib/query.ts";
 import { count, day } from "@web/lib/say.ts";
@@ -18,7 +20,7 @@ import { Views } from "../definitions/view.tsx";
 import { ColumnsButton } from "../logs/columns.tsx";
 import { Groups } from "../logs/groups.tsx";
 import { kindName, labelOf, noneOf, withLimit } from "../logs/words.ts";
-import { Bar, Block, Button, Chip, Empty, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, Unmatched, useArriving, usePlan } from "../kit/index.ts";
+import { Bar, Block, Button, Chip, Empty, Facts, IconButton, keepTime, lastTime, Menu, MenuCheck, MenuItem, MenuLine, Narrowed, Table, type TableHandle, Tabs, Tag, toast, Tooltip, UNKEPT, Unmatched, useArriving, usePlan } from "../kit/index.ts";
 import { useNarrow, useWide } from "../kit/media.ts";
 import { Facets, LEVELS } from "../logs/facets.tsx";
 import { joined, pageAfter } from "../logs/follow.ts";
@@ -92,6 +94,7 @@ function LogsPage() {
   const time = useHeld(asked);
   const { held, seen } = time;
   const kind = kindIn(q);
+  useRedrawn("log lines", keyOf(logEventFn));
   const its = useOneKind(kind, seen, asked, cols);
   const cells = useMemo(() => its.fields.map(({ field }) => field), [its.fields]);
   const groups = kind ? listOf(by).slice(0, 2) : [];
@@ -133,9 +136,11 @@ function LogsPage() {
     if (sought === undefined || isHere === undefined || (!isHere && !lost.data && !lost.error)) return;
     setSought(undefined);
     if (isHere) return;
-    if (lost.data) set({ from: lost.data.t - 600_000, to: lost.data.t + 1, live: undefined });
+    // Counted without its line: it is in no list, and its trace says what is known of it.
+    if (lost.data?.counted) { if (lost.data.traceId) go(toOf({ is: "trace", id: lost.data.traceId }).to); else { set({ event: undefined }); toast(UNKEPT); } }
+    else if (lost.data) set({ from: lost.data.t - 600_000, to: lost.data.t + 1, live: undefined });
     else toast(errorText(lost.error));
-  }, [sought, isHere, lost.data, lost.error, set]);
+  }, [sought, isHere, lost.data, lost.error, set, go]);
   const volume = useFn(logVolumeFn, { ...seen, ...around }, { refetchInterval: false });
   const facets = useFn(logFacetsFn, { ...seen, ...beyond }, { refetchInterval: false, moves: ["level", "pattern", "services"] });
   const kinds = useFn(eventKindsFn, { ...seen, ...beyond }, { refetchInterval: false, staleTime: 60_000, moves: ["level", "pattern", "services"] });

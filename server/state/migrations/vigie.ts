@@ -460,4 +460,6 @@ export const VIGIE_MIGRATIONS: readonly Migration[] = [
     },
   },
   { name: "which happenings a page said", up: (db) => db.exec("ALTER TABLE happening ADD COLUMN of_page INTEGER NOT NULL DEFAULT 0") },
+  // Null: before 2.4, whose flows counted a run that will be tried again as a step that is done.
+  { name: "which Vigie applied each version of the definitions", up: (db) => db.exec("ALTER TABLE definitions ADD COLUMN vigie TEXT") },
 ];

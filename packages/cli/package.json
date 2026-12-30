@@ -1,0 +1,60 @@
+{
+  "name": "@vigiejs/cli",
+  "version": "2.4.0",
+  "description": "Vigie from your terminal and your CI: connect an app, check its definitions, declare a release and send its source maps. With the server, for your own machine. Nothing else to install.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "build",
+    "server",
+    "sdk",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "!**/.env*"
+  ],
+  "bin": {
+    "vigie": "build/small.js"
+  },
+  "imports": {
+    "#ambient": {
+      "browser": "./sdk/ambient.page.ts",
+      "default": "./sdk/ambient.ts"
+    },
+    "#following": {
+      "browser": "./sdk/following.page.ts",
+      "default": "./sdk/following.ts"
+    }
+  },
+  "exports": {
+    "./sdk": "./sdk/index.ts",
+    "./start": "./build/small.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "true",
+    "build": "cd ../.. && bun scripts/build-cli.ts",
+    "prepack": "cd ../.. && bun scripts/build-cli.ts --server"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "keywords": [
+    "vigie",
+    "observability",
+    "telemetry",
+    "opentelemetry",
+    "cli",
+    "source-maps",
+    "releases"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChronicStone/vigie.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://vigie.chronicstone.dev/docs/reference/cli",
+  "publishConfig": {
+    "access": "public"
+  }
+}

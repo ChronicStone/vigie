@@ -5,10 +5,11 @@ import { type Life, openRuns, type OpenRun, standsOf } from "./open-runs.ts";
 import { SETTLES } from "./queues.ts";
 
 const DAY = 86_400_000;
-/** Where a run stands, in one word. */
+/** Where it stands in the words of its queue, which is what can be asked of it. */
+export const inQueue = ({ state, left }: Pick<Stand, "state" | "left">) => left ?? state;
 /** As it is said to a person and to an agent: the worker of a run that is held is silent, so the run cannot go on. */
 export const toldAs = (state: string) => (state === "held" ? "blocked" : state);
-export type Stand = { kind: string; state: OpenRun["state"] | "failed" | "done" | "skipped" | "cancelled"; /** Held because its queue went on without it, not by a silent worker. */ passed: boolean; /** Who took it last. */ worker: string; /** The switch that is off, when it waits behind one. */ heldBy: string };
+export type Stand = { kind: string; state: OpenRun["state"] | "failed" | "refused" | "done" | "skipped" | "cancelled"; /** How its queue left it, when its own work refused it: a queue has no such word. */ left?: "failed" | "done"; /** Held because its queue went on without it, not by a silent worker. */ passed: boolean; /** Who took it last. */ worker: string; /** The switch that is off, when it waits behind one. */ heldBy: string };
 
 /** Of two that ended in the same millisecond, the one that went through is the later. */
 const AT = "(Timestamp, Outcome = 'succeeded')";
@@ -17,6 +18,7 @@ type Ended = { id: string; kind: string; how: string; type: string; over: number
 /** The try that ended them last, in the words of the app. */
 const endedAs = ({ how, type }: Pick<Ended, "how" | "type">) => {
   if (how === "succeeded") return "done";
+  if (how === "denied") return "refused";
   // A skip is the job deciding there is nothing to do. It is not a failure and must never read as one.
   if (type === "SKIP" || type === "SKIPPED") return "skipped";
   // A failure that someone chose to leave needs nothing more either.
@@ -49,7 +51,10 @@ export async function standing({ env, to }: { env: string; to: number }, ids: re
     unheard.size && appDb() ? openRuns(scope, { ids: [...unheard], life }) : [],
   ]);
   for (const { id, kind, state, worker, heldBy } of pending) found.set(id, { kind, state, passed: false, worker, heldBy });
-  for (const row of ended) found.set(row.id, { kind: row.kind, state: Number(row.over) ? endedAs(row) : "held", passed: !Number(row.over), worker: "", heldBy: "" });
+  for (const row of ended) {
+    const state = Number(row.over) ? endedAs(row) : "held";
+    found.set(row.id, { kind: row.kind, state, ...(state === "refused" && { left: row.type === "DONE" ? "done" : "failed" }), passed: !Number(row.over), worker: "", heldBy: "" });
+  }
   return found;
 }
 

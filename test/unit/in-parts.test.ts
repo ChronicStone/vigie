@@ -93,7 +93,7 @@ test("a batch that failed halfway and comes again does not leave twice", async (
     got.push(...part.map(({ event }) => event.name));
   };
   await expect(sendInParts(events, send)).rejects.toThrow("away");
-  // evlog gives the same events in another list.
+  // Its sender gives the same events in another list.
   await sendInParts([...events], send);
   expect(got).toEqual(names);
 });

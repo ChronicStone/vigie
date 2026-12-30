@@ -8,7 +8,7 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { weFollow } from '@vigiejs/sdk/app'
 import { CronJob } from 'cron'
-import { initLogger, type WideEvent } from 'evlog'
+import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
 import { VigieModule, VigieJob } from '../index.ts'
 import { clockOf } from '../src/schedules.ts'
 
@@ -21,8 +21,11 @@ afterAll(() => [context, trace].forEach((each) => each.disable()))
 // Bun does not apply the decorators of a parameter, which the build does.
 for (const [at, token] of [DiscoveryService, ModulesContainer].entries()) Inject(token)(VigieModule, undefined, at)
 
+/** Without a Vigie, nothing is read of a queue. */
+const there = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => Response.json({}) })
+afterAll(() => void there.stop(true))
 type Any = Record<string, any>
-let events: (WideEvent & Any)[] = []
+let events: (Heard & Any)[] = []
 let app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>> | undefined
 beforeEach(() => (events = []))
 afterEach(() => app?.close())
@@ -33,8 +36,8 @@ const decorate = (of: { prototype: object }, method: string, ...decorators: unkn
 
 async function start(providers: any[], options?: ScheduleModuleOptions) {
   class AppModule {}
-  Module({ imports: [VigieModule.forRoot({ service: 'shop', pretty: false }), ScheduleModule.forRoot(options)], providers })(AppModule)
-  initLogger({ env: { service: 'shop' }, silent: true, drain: ({ event }) => void events.push(event) })
+  Module({ imports: [VigieModule.forRoot({ url: there.url.href, service: 'shop', pretty: false }), ScheduleModule.forRoot(options)], providers })(AppModule)
+  listenTo((event) => void events.push(event))
   return (app = await NestFactory.createApplicationContext(AppModule, { logger: false }))
 }
 const ended = (kind: string) => events.filter(({ operation, action }) => operation === kind && !action)

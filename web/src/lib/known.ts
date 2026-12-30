@@ -9,13 +9,13 @@ const known = ({ known }: Layouts, kind: keyof Layouts["known"], names: string |
   return name === undefined ? undefined : known[kind][name];
 };
 
-/** The team that looks after it, as `vigie.job(…, { owner })` says. An error of its own team wins over the job it broke. */
+/** The team that looks after it, as `defineJob(…, { owner })` says. An error of its own team wins over the job it broke. */
 export function useTeam({ job, route, error }: Work): string | undefined {
   const { layouts } = useLayouts();
   return known(layouts, "errors", error)?.owner ?? known(layouts, "jobs", job)?.owner ?? known(layouts, "routes", route)?.owner;
 }
 
-/** How long one takes at most, in ms, as `vigie.job(…, { within })` says. 0 when nobody said. */
+/** How long one takes at most, in ms, as `defineJob(…, { within })` says. 0 when nobody said. */
 export function useWithin({ job, route }: Pick<Work, "job" | "route">): number {
   const { layouts } = useLayouts();
   return (known(layouts, "jobs", job) ?? known(layouts, "routes", route))?.within ?? 0;

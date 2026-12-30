@@ -1,3 +1,4 @@
+import { SENT } from "../../sdk/paths.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { check } from "../contract/check.ts";
 import { hear, MOST } from "../definitions/told.ts";
@@ -15,7 +16,7 @@ import { decodeProtobuf, type Signal } from "./proto.ts";
 import { asService } from "./resource.ts";
 import { sentryKey, sentryPath, takeSentry } from "./sentry/index.ts";
 
-const PATHS: Record<string, Signal> = ownNames({ "/v1/traces": "traces", "/v1/logs": "logs", "/v1/metrics": "metrics" });
+const PATHS: Record<string, Signal> = ownNames({ [SENT.traces]: "traces", [SENT.logs]: "logs", [SENT.metrics]: "metrics" });
 
 function keyFrom(request: Request, url: URL) {
   const header = request.headers.get("authorization") ?? "";
@@ -27,7 +28,7 @@ function keyFrom(request: Request, url: URL) {
 export function fromWhom(request: Request): From {
   const url = new URL(request.url);
   const { pathname } = url;
-  const isSent = /^(?:\/otlp)?\/v1\/(?:traces|logs|metrics|events|definitions)$/.test(pathname) || sentryPath(pathname) !== null;
+  const isSent = Object.values<string>(SENT).includes(pathname.replace(/^\/otlp(?=\/)/, "")) || sentryPath(pathname) !== null;
   if (!isSent) return "stranger";
   if (!config.ingest.requireKey) return request.headers.has("origin") ? "page" : "server";
   try {
@@ -43,8 +44,8 @@ export function fromWhom(request: Request): From {
 const MOST_TOLD = 8 * 1024 * 1024;
 /** What a process can say, told once when it starts. Only a server tells it: anybody can read the key of a page. */
 async function takeDefinitions(request: Request, url: URL) {
-  const { origin, service, body } = letIn(request, keyFrom(request, url), MOST_TOLD);
-  if (service || request.headers.has("origin")) throw new NotLetIn(403, "A page declares nothing: everyone can read its key. Its events are declared by the server that shares their file.");
+  const { origin, names, body } = letIn(request, keyFrom(request, url), MOST_TOLD);
+  if (names.service || request.headers.has("origin")) throw new NotLetIn(403, "A page declares nothing: everyone can read its key. Its events are declared by the server that shares their file.");
   const told = check.told(JSON.parse(new TextDecoder().decode(await body())));
   if (!told.ok) throw new BodyRefused(422, told.problems.slice(0, 5).map(({ at, says }) => `${at}: ${says}`).join("\n"));
   const left = hear(origin.project.id, told.value);
@@ -53,10 +54,10 @@ async function takeDefinitions(request: Request, url: URL) {
 
 /** OTLP over HTTP, as JSON or protobuf. */
 async function takeOtlp(request: Request, url: URL, signal: Signal) {
-  const { origin, service, body } = letIn(request, keyFrom(request, url));
+  const { origin, names, body } = letIn(request, keyFrom(request, url));
   const bytes = await body();
   const protobuf = (request.headers.get("content-type") ?? "").includes("protobuf");
-  const refused = accept(signal, asService(protobuf ? decodeProtobuf(signal, bytes) : JSON.parse(new TextDecoder().decode(bytes)), service), origin, bytes.length);
+  const refused = accept(signal, asService(protobuf ? decodeProtobuf(signal, bytes) : JSON.parse(new TextDecoder().decode(bytes)), names), origin, bytes.length);
   const partialSuccess = refused ? { rejectedDataPoints: String(refused), errorMessage: TOTALS_OF_A_PAGE } : {};
   // Only a page is ever told this, and those that send protobuf read no answer.
   return protobuf ? new Response(new Uint8Array(0), { headers: { "content-type": "application/x-protobuf" } }) : Response.json({ partialSuccess });
@@ -72,7 +73,7 @@ export async function handleIngest(request: Request): Promise<Response | null> {
   if (pathname.startsWith("/hb/")) return takePing(pathname);
   const signal = PATHS[pathname];
   const sentry = signal ? null : sentryPath(pathname);
-  if (!signal && !sentry && pathname !== "/v1/events" && pathname !== "/v1/definitions") return null;
+  if (!signal && !sentry && pathname !== SENT.events && pathname !== SENT.definitions) return null;
   if (request.method === "OPTIONS") return preflight();
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST, OPTIONS" } });
   const plain = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -80,6 +81,6 @@ export async function handleIngest(request: Request): Promise<Response | null> {
     ? answering(asOtlp, () => takeOtlp(request, url, signal))
     : sentry
       ? answering((message, status) => Response.json({ detail: message }, { status }), () => takeSentry(letIn(request, sentryKey(request) || keyFrom(request, url)), sentry))
-      : pathname === "/v1/definitions" ? answering(plain, () => takeDefinitions(request, url)) : answering(plain, () => takeEvents(letIn(request, keyFrom(request, url)), Number(url.searchParams.get("sent"))));
+      : pathname === SENT.definitions ? answering(plain, () => takeDefinitions(request, url)) : answering(plain, () => takeEvents(letIn(request, keyFrom(request, url)), Number(url.searchParams.get("sent"))));
   return forPage(request, await run);
 }

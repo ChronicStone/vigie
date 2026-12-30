@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { can } from "../../server/access/can.ts";
 import { isProjectPermission, type Permission } from "../../server/access/permissions.ts";
 import { type Access } from "../../server/access/types.ts";
+import { RELEASED } from "../../sdk/paths.ts";
 import { callServerFunction, keys as builtServerFnKeys } from "../support/server-functions.ts";
 import { cookiesOf, patiently } from "../support/sign-in.ts";
 import { freePort, vigie } from "./command.ts";
@@ -22,6 +23,7 @@ type RawRoute = { method: "GET" | "POST"; path: string; query?: string; body?: u
 
 const RAW_ROUTES: readonly RawRoute[] = [
   { method: "POST", path: "/api/ai/chat", body: { threadId: "t", messages: [] }, permission: "ask:use" },
+  { method: "GET", path: "/api/arrived", permission: "telemetry:read" },
   { method: "GET", path: "/api/github/new", permission: "github-new" },
   { method: "GET", path: "/api/github/created", permission: "telemetry:read" },
   { method: "GET", path: "/api/github/installed", permission: "telemetry:read" },
@@ -40,6 +42,7 @@ const RAW_ROUTES: readonly RawRoute[] = [
   { method: "POST", path: "/api/metrics/words", query: "?env=STG", body: { key: "route:GET /x", label: "Renamed" }, permission: "project:manage" },
   { method: "GET", path: "/api/definitions", permission: "telemetry:read" },
   { method: "GET", path: "/api/definitions/export", permission: "telemetry:read" },
+  { method: "GET", path: "/api/definitions/seen", permission: "telemetry:read" },
   { method: "GET", path: "/api/definitions/component", query: "?name=none", permission: "telemetry:read" },
   { method: "POST", path: "/api/definitions/plan", body: { app: {}, places: {} }, permission: "deploy-or-read" },
   { method: "POST", path: "/api/definitions/apply", body: { app: {}, places: {} }, permission: "deploy-or-read" },
@@ -68,7 +71,8 @@ async function scanRawRoutes(): Promise<string[]> {
   const found: string[] = [];
   for await (const file of new Glob("server/**/*.ts").scan()) {
     const text = await Bun.file(file).text();
-    for (const [, method, path] of text.matchAll(/^route\("(GET|POST)",\s*"([^"]+)"/gm)) found.push(`${method} ${path}`);
+    // Those that a relay passes on have their address in one place, which both read.
+    for (const [, method, path, shared] of text.matchAll(/^route\("(GET|POST)",\s*(?:"([^"]+)"|RELEASED\.(\w+))/gm)) found.push(`${method} ${path ?? RELEASED[shared as keyof typeof RELEASED]}`);
   }
   return found.toSorted();
 }

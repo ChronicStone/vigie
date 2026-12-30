@@ -24,6 +24,8 @@ const WHOLE: Record<string, number> = { "/services/releases/$version": 2600 };
 const NEAR = 8;
 /** On a phone a sentence of the demo may take one line more than its letters say: 20 px, and all that is under it. No wait can know where words break. */
 const LINE = 20;
+/** So may the cause at a step of a flow, on any screen: its steps are side by side, in columns of 200 px. */
+const NARROW = new Set(["/flows/$id"]);
 const isOneLine = (off: number) => Math.abs(off - LINE) <= 1;
 
 let vigie: Running;
@@ -156,7 +158,7 @@ for (const { address } of ROUTES.filter((route) => !only || only.includes(route.
         const there = await piecesOf();
         const moved = offBetween(before, there, high);
         if (moved.length && tries < TRIES) { console.log(`${address} at ${width} moved by itself: ${moved[0]}`); continue; }
-        off.push(...offBetween(waits, there, high, width < 600).map((line) => `${width}: ${line}`));
+        off.push(...offBetween(waits, there, high, width < 600 || NARROW.has(address)).map((line) => `${width}: ${line}`));
         break;
       }
     }

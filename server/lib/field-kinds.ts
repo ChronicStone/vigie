@@ -9,6 +9,9 @@
  */
 export type Kinds = Record<string, string>;
 
+/** What an event says under that name. A field may be called `constructor`, which every object has. */
+export const ownIn = (held: Readonly<Record<string, string>> | undefined, field: string) => (held && Object.hasOwn(held, field) ? held[field] : undefined);
+
 /** Written so that JavaScript and ClickHouse read it the same way: what a number looks like once it is written. */
 const NUMBER = "^-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?$";
 const number = new RegExp(NUMBER);

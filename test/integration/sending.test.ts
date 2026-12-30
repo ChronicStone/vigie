@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type Reading, reading } from "../../server/access/reading.ts";
 import { addHeartbeat, dropHeartbeat, pauseHeartbeat } from "../../server/api/heartbeats.ts";
 import { type Actor, dispatch } from "../../server/api/http.ts";
+import { keysPage } from "../../server/api/keys-page.ts";
 import { addMarker, changeMarker, markers, removeMarker } from "../../server/api/markers.ts";
 import "../../server/api/source-maps.ts";
 import { evaluateRule, summaryOf } from "../../server/alerts.ts";
@@ -10,8 +11,10 @@ import { config } from "../../server/config.ts";
 import { watchHeartbeats } from "../../server/heartbeats.ts";
 import { flushAll } from "../../server/ingest/pipeline.ts";
 import { exec, insert, query } from "../../server/lib/clickhouse.ts";
+import { buildOf, mapId } from "../../server/lib/map-id.ts";
 import { migrate } from "../../server/schema.ts";
 import { db } from "../../server/state/db.ts";
+import { saveMap } from "../../server/state/source-maps.ts";
 import { createToken, tokenOf } from "../../server/state/tokens.ts";
 import { owner, startAccounts } from "../support/new-server.ts";
 
@@ -145,6 +148,46 @@ describe.skipIf(!CH)("what the browser part of @vigiejs/web says", () => {
   });
 });
 
+describe.skipIf(!CH)("a key that several page apps share", () => {
+  test("lets each keep its own name, however it sends, and gives its own to any other", async () => {
+    const { secret } = createToken({ kind: "browser", name: "pages", sites: ["https://shop.example"], services: ["storefront", "help-centre"] }, owner);
+    const from = { origin: "https://shop.example" };
+    const named = (service: string) => [{ service, message: "Opened" }, { service, span: "GET /api/cart", kind: "client", trace_id: "4bf92f3577b34da6a3ce929d0e0e4737", span_id: "00f067aa0ba902b7", durationMs: 4 }];
+    expect(await (await send(`/v1/events?key=${secret}`, JSON.stringify(["storefront", "help-centre", "api"].flatMap(named)), from)).json()).toEqual({ accepted: 6, says: expect.stringMatching(/^The key of this page has no service "api", so what it says is under "pages"\./) });
+    const otlp = { resourceLogs: ["help-centre", "api"].map((name) => ({ resource: { attributes: [{ key: "service.name", value: { stringValue: name } }] }, scopeLogs: [{ logRecords: [{ timeUnixNano: `${Date.now()}000000`, body: { stringValue: "Said" } }] }] })) };
+    await send(`/v1/logs?key=${secret}`, JSON.stringify(otlp), from);
+    for (const path of ["/storefront", "/api", ""]) await send(`${path}/api/1/envelope/?sentry_key=${secret}`, envelope(["event", event({ platform: "javascript" })]), from);
+    const bodies = async (service: string) => (await stored(service)).map(({ body }) => body).toSorted();
+    expect(await bodies("storefront")).toEqual(["Opened", "TypeError: no card"]);
+    expect(await bodies("help-centre")).toEqual(["Opened", "Said"]);
+    expect(await bodies("pages")).toEqual(["Opened", "Said", "TypeError: no card", "TypeError: no card"]);
+    expect(await query("SELECT ServiceName AS service FROM spans WHERE SpanName = 'GET /api/cart' ORDER BY service")).toEqual([{ service: "help-centre" }, { service: "pages" }, { service: "storefront" }]);
+    expect(keysPage({ ...owner, id: "ada", through: "app" }).keys.find(({ name }) => name === "pages")!.asked).toEqual([{ name: "api", given: "pages", at: expect.any(Number) }]);
+  });
+  test("a key of one service gives it that one", async () => {
+    const { secret } = createToken({ kind: "browser", name: "One page", sites: ["https://shop.example"], services: ["kiosk"] }, owner);
+    const from = { origin: "https://shop.example" };
+    expect(await (await send(`/v1/events?key=${secret}`, JSON.stringify([{ message: "Mute" }, { service: "kiosk", message: "Mine" }]), from)).json()).toEqual({ accepted: 2 });
+    expect(await (await send(`/v1/events?key=${secret}`, JSON.stringify([{ service: "till", message: "Other" }]), from)).json()).toMatchObject({ says: expect.stringContaining('is under "kiosk"') });
+    await send(`/api/1/envelope/?sentry_key=${secret}`, envelope(["event", event({ platform: "javascript" })]), from);
+    expect((await stored("kiosk")).map(({ body }) => body).toSorted()).toEqual(["Mine", "Mute", "Other", "TypeError: no card"]);
+  });
+});
+
+describe.skipIf(!CH)("source maps and releases of page apps that share a key", () => {
+  test("are those of the app that the page is, even when two have the same file and the same version", async () => {
+    const { secret } = createToken({ kind: "browser", name: "all-pages", sites: ["https://shop.example"], services: ["basket", "guides"] }, owner);
+    for (const [service, source] of [["basket", "src/pay.ts"], ["guides", "src/read.ts"], ["all-pages", "src/wrong.ts"]] as const)
+      await saveMap("default", mapId(buildOf(service, "v9"), "assets/app.js"), { version: 3, sources: [source], names: [], mappings: "AAAA" });
+    const broke = (service: string) => ({ service, release: "v9", level: "error", operation: "page.failed", message: "No price", error: { name: "TypeError", message: "No price", stack: "TypeError: No price\n    at a (https://shop.example/assets/app.js:1:1)" } });
+    await send(`/v1/events?key=${secret}`, JSON.stringify(["basket", "guides"].map(broke)), { origin: "https://shop.example" });
+    const stackOf = async (service: string) => Object.values((await stored(service))[0]!.attributes).join("\n");
+    expect(await stackOf("basket")).toContain("src/pay.ts:1");
+    expect(await stackOf("guides")).toContain("src/read.ts:1");
+    expect(await stored("all-pages")).toEqual([]);
+  });
+});
+
 describe.skipIf(!CH)("markers", () => {
   const all = (from: number, to: number) => reading(shop, () => markers({ env, from, to }));
 
@@ -209,4 +252,12 @@ describe.skipIf(!CH)("a heartbeat", () => {
     reading(shop, () => dropHeartbeat({ id }, ada));
     expect(db.query("SELECT 1 FROM alerts WHERE name = 'backup'").get()).toBeNull();
   });
+});
+
+test("a release sent to the port of the apps hears where it goes", async () => {
+  for (const path of ["/api/deployments", "/api/definitions/plan", "/api/source-maps"]) {
+    const response = await handleSent(new Request(`https://vigie.example${path}`, { method: "POST", body: "{}" }), "10.0.0.9");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: expect.stringContaining("the address where you open Vigie") });
+  }
 });

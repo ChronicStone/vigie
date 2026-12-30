@@ -1,12 +1,11 @@
 import { type IncomingMessage, type OutgoingHttpHeader, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
+import { FILE } from "./files.ts";
 import { type Answering, begin, enter, isFollowed, join, mayBeKept, nameOther, now, once, round, tell, traceHeader } from "./request.ts";
-import { builtin } from "./runtime.ts";
+import { builtin, leftOut } from "./runtime.ts";
 
 type Served = { request: IncomingMessage; response: ServerResponse };
 const OPEN = new WeakMap<ServerResponse, Answering>();
 
-/** Files that are only read from a disk, and what a browser asks for without being told. */
-const FILE = /^(?:text\/(?:css|javascript)|application\/(?:javascript|manifest\+json|wasm)|image\/|font\/|video\/|audio\/)/;
 /** What Express knows of the route, and others who write it the same way. */
 type Routed = IncomingMessage & { route?: { path?: unknown }; baseUrl?: string };
 
@@ -39,14 +38,17 @@ export function listenToNode() {
           if (!mayBeKept(says("cache-control"))) this.appendHeader("server-timing", traceHeader(one));
         }
         if (!one.isFile) nameOther(one, status);
-      } catch {}
+        one.answered?.();
+      } catch (error) {
+        leftOut(error);
+      }
       return (writeHead as (...args: unknown[]) => ServerResponse).call(this, status, ...rest);
     } as typeof writeHead;
     // Before its last byte left: the browser went away.
     response.once("close", () => {
       if (response.writableFinished) return;
       one.facts["ssr.left"] = true;
-      over(response, one);
+      over(response, one, !response.headersSent);
     });
   });
   channels.subscribe("http.server.response.finish", (said) => {
@@ -60,11 +62,11 @@ function patternOf({ route, baseUrl = "" }: Routed) {
   return typeof route?.path === "string" ? `${baseUrl}${route.path}` : undefined;
 }
 
-function over(response: ServerResponse, one: Answering) {
+function over(response: ServerResponse, one: Answering, isAtWork = false) {
   if (one.isFile || one.taken) return;
   // Its OpenTelemetry tells the requests, and this only what a page adds.
   if (isFollowed() && !one.isPage) return;
   const first = one.facts["ssr.firstByteMs"];
   if (typeof first === "number") one.facts["ssr.streamMs"] = round(now() - one.start - first);
-  tell(one, response.statusCode);
+  tell(one, response.statusCode, isAtWork);
 }

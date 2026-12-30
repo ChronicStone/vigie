@@ -1,0 +1,1702 @@
+{
+ "resources": [
+  {
+   "deployment.environment": "production",
+   "host.name": "<string>",
+   "process.pid": "<number>",
+   "service.name": "shop-nest",
+   "service.version": "4.2.0"
+  },
+  {
+   "deployment.environment.name": "production",
+   "host.arch": "<string>",
+   "host.name": "<string>",
+   "os.type": "<string>",
+   "os.version": "<string>",
+   "process.command": "<string>",
+   "process.command_args": "<object>",
+   "process.executable.name": "<string>",
+   "process.executable.path": "<string>",
+   "process.owner": "<string>",
+   "process.pid": "<number>",
+   "process.runtime.description": "<string>",
+   "process.runtime.name": "<string>",
+   "process.runtime.version": "<string>",
+   "service.instance.id": "<string>",
+   "service.name": "shop-nest",
+   "service.version": "4.2.0"
+  }
+ ],
+ "asked": {
+  "nest /does/broken": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "error.type": "500",
+     "http.request.method": "GET",
+     "http.response.status_code": 500,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/broken",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "status": {
+     "code": 2
+    },
+    "inside": [
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT * FROM nowhere",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      },
+      "events": [
+       {
+        "name": "exception",
+        "attributes": {
+         "exception.message": "PostgreSQL error of type 'error' occurred (code: 42P01)"
+        }
+       }
+      ],
+      "status": {
+       "code": 2,
+       "message": "relation \"nowhere\" does not exist"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "nest /does/missing": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 404,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/missing",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "nest /does/read": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/read",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "inside": [
+     {
+      "name": "GET",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-undici",
+      "attributes": {
+       "http.request.method": "GET",
+       "http.request.method_original": "GET",
+       "http.response.status_code": 200,
+       "network.peer.address": "127.0.0.1",
+       "network.peer.port": "<number>",
+       "network.protocol.version": "1.1",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>",
+       "url.full": "http://127.0.0.1:<carrier>/labels/7?key=s3cret",
+       "url.path": "/labels/7",
+       "url.query": "?key=s3cret",
+       "url.scheme": "http",
+       "user_agent.original": "<string>"
+      }
+     },
+     {
+      "name": "pg-pool.connect",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.postgresql.idle.timeout.millis": 0,
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     },
+     {
+      "name": "pg.query:SELECT postgres",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-pg",
+      "attributes": {
+       "db.namespace": "postgres",
+       "db.query.text": "SELECT $1::text AS cup",
+       "db.system.name": "postgresql",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "nest /does/said": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/said",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "inside": [
+     {
+      "name": "wrap the cup",
+      "kind": 1,
+      "scope": "shop",
+      "attributes": {
+       "paper": "blue"
+      },
+      "events": [
+       {
+        "name": "folded",
+        "attributes": {
+         "times": 3
+        }
+       }
+      ]
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "nest /does/ship": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 200,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/ship",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "events": [
+     {
+      "name": "task.recorded",
+      "attributes": {
+       "task.id": "<string>",
+       "task.kind": "Parcels",
+       "task.queue": "parcels"
+      }
+     }
+    ],
+    "inside": [
+     {
+      "name": "evalsha",
+      "kind": 3,
+      "scope": "@opentelemetry/instrumentation-ioredis",
+      "attributes": {
+       "db.operation.name": "evalsha",
+       "db.query.text": "evalsha *25a9b100 * bull:parcels:wait bull:parcels:paused bull:parcels:meta bull:parcels:id bull:parcels:completed bull:",
+       "db.system.name": "redis",
+       "server.address": "127.0.0.1",
+       "server.port": "<number>"
+      }
+     }
+    ],
+    "isOfAnother": true
+   }
+  ],
+  "nest /does/wrong": [
+   {
+    "name": "GET /does/:what",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 400,
+     "http.route": "/does/:what",
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/does/wrong",
+     "url.scheme": "http",
+     "user_agent.original": "<string>",
+     "vigie.module": "shop"
+    },
+    "isOfAnother": true
+   }
+  ],
+  "nest /nowhere?token=s3cret&page=2": [
+   {
+    "name": "GET",
+    "kind": 2,
+    "scope": "@opentelemetry/instrumentation-http",
+    "attributes": {
+     "client.address": "127.0.0.1",
+     "http.request.method": "GET",
+     "http.response.status_code": 404,
+     "network.peer.address": "127.0.0.1",
+     "network.peer.port": "<number>",
+     "network.protocol.version": "1.1",
+     "server.address": "127.0.0.1",
+     "server.port": "<number>",
+     "url.path": "/nowhere",
+     "url.query": "token=[REDACTED]&page=2",
+     "url.scheme": "http",
+     "user_agent.original": "<string>"
+    },
+    "isOfAnother": true
+   }
+  ]
+ },
+ "others": [
+  {
+   "name": "GET /does/:what",
+   "kind": 2,
+   "scope": "@opentelemetry/instrumentation-http",
+   "attributes": {
+    "client.address": "127.0.0.1",
+    "http.request.method": "GET",
+    "http.response.status_code": 200,
+    "http.route": "/does/:what",
+    "network.peer.address": "127.0.0.1",
+    "network.peer.port": "<number>",
+    "network.protocol.version": "1.1",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>",
+    "url.path": "/does/said",
+    "url.scheme": "http",
+    "user_agent.original": "<string>",
+    "vigie.module": "shop"
+   },
+   "inside": [
+    {
+     "name": "wrap the cup",
+     "kind": 1,
+     "scope": "shop",
+     "attributes": {
+      "paper": "blue"
+     },
+     "events": [
+      {
+       "name": "folded",
+       "attributes": {
+        "times": 3
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pg-pool.connect",
+   "kind": 3,
+   "scope": "@opentelemetry/instrumentation-pg",
+   "attributes": {
+    "db.namespace": "postgres",
+    "db.postgresql.idle.timeout.millis": 0,
+    "db.system.name": "postgresql",
+    "server.address": "127.0.0.1",
+    "server.port": "<number>"
+   },
+   "inside": [
+    {
+     "name": "pg.connect",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    },
+    {
+     "name": "pg.query:SELECT postgres",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.query.text": "SELECT 1",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    }
+   ]
+  },
+  {
+   "name": "task Parcels",
+   "kind": 5,
+   "scope": "@vigiejs/nestjs",
+   "attributes": {
+    "task.attempt": 1,
+    "task.id": "<string>",
+    "task.kind": "Parcels",
+    "task.queue": "parcels",
+    "vigie.module": "shop"
+   },
+   "inside": [
+    {
+     "name": "pg-pool.connect",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.postgresql.idle.timeout.millis": 0,
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    },
+    {
+     "name": "pg.query:SELECT postgres",
+     "kind": 3,
+     "scope": "@opentelemetry/instrumentation-pg",
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.query.text": "SELECT $1::int AS shipped",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     }
+    }
+   ]
+  }
+ ],
+ "logs": [
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/broken>, GET /does/:what",
+   "severityNumber": 17,
+   "severityText": "ERROR",
+   "body": "GET /does/broken (500)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "error.code": "42P01",
+    "error.message": "relation \"nowhere\" does not exist",
+    "error.name": "error",
+    "error.stack": [
+     "error: relation \"nowhere\" does not exist"
+    ],
+    "message": "GET /does/broken (500)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "failed",
+    "path": "/does/broken",
+    "reason": "42P01",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 500
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/missing>, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/missing (404)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/missing (404)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "failed",
+    "path": "/does/missing",
+    "reason": "HTTP_404",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 404
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/read>, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/read (200)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/read (200)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "order.cups": 2,
+    "order.id": "o_7",
+    "outcome": "succeeded",
+    "path": "/does/read",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 200
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/said unsampled>, no step",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/said (200)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/said (200)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "succeeded",
+    "path": "/does/said",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 200
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/said>, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/said (200)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/said (200)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "succeeded",
+    "path": "/does/said",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 200
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/ship>, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/ship (200)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/ship (200)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "succeeded",
+    "path": "/does/ship",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 200
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /does/wrong>, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/wrong (400)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "error.messages": [
+     "cups must be a number"
+    ],
+    "message": "GET /does/wrong (400)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "failed",
+    "path": "/does/wrong",
+    "reason": "HTTP_400",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 400
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "<trace nest /nowhere?token=s3cret&page=2>, GET",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /nowhere (404)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /nowhere (404)",
+    "method": "GET",
+    "outcome": "failed",
+    "path": "/nowhere",
+    "reason": "HTTP_404",
+    "requestId": "<string>",
+    "status": 404
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "another trace, GET /does/:what",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "GET /does/said (200)",
+   "attributes": {
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "GET /does/said (200)",
+    "method": "GET",
+    "operation": "Orders.does",
+    "outcome": "succeeded",
+    "path": "/does/said",
+    "requestId": "<string>",
+    "route.name": "Orders.does",
+    "route.pattern": "/does/:what",
+    "status": 200
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "another trace, task Parcels",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "Parcels started",
+   "attributes": {
+    "action": "task.started",
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "Parcels started",
+    "operation": "task.Parcels",
+    "task.attempt": 1,
+    "task.id": "<string>"
+   }
+  },
+  {
+   "scope": "vigie",
+   "in": "another trace, task Parcels",
+   "severityNumber": 9,
+   "severityText": "INFO",
+   "body": "Parcels succeeded",
+   "attributes": {
+    "cause.root_id": "<trace nest /does/ship>",
+    "cause.trace_id": "<trace nest /does/ship>",
+    "duration": "<string>",
+    "durationMs": "<number>",
+    "message": "Parcels succeeded",
+    "operation": "Parcels",
+    "outcome": "succeeded",
+    "task.attempt": 1,
+    "task.id": "<string>",
+    "task.kind": "Parcels",
+    "task.queue": "parcels",
+    "task.waitMs": "<number>"
+   }
+  }
+ ],
+ "metrics": {
+  "@opentelemetry/instrumentation-http: http.server.request.duration": {
+   "kind": "histogram",
+   "description": "Duration of HTTP server requests.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "error.type": "500",
+      "http.request.method": "GET",
+      "http.response.status_code": 500,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 5
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 400,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 404,
+      "network.protocol.version": "1.1",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ],
+     "count": 2
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.count": {
+   "kind": "sum",
+   "description": "The number of connections that are currently in state described by the state attribute.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database",
+      "db.client.connection.state": "idle"
+     }
+    },
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database",
+      "db.client.connection.state": "used"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.max": {
+   "kind": "sum",
+   "description": "The maximum number of open connections allowed.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.connection.pending_requests": {
+   "kind": "sum",
+   "description": "The number of current pending requests for an open connection.",
+   "unit": "{connection}",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.client.connection.pool.name": "unknown_host:unknown_port/unknown_database"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-pg: db.client.operation.duration": {
+   "kind": "histogram",
+   "description": "Duration of database client operations.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.operation.name": "SELECT",
+      "db.system.name": "postgresql",
+      "error.type": "42P01",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.001,
+      0.005,
+      0.01,
+      0.05,
+      0.1,
+      0.5,
+      1,
+      5,
+      10
+     ],
+     "count": 1
+    },
+    {
+     "attributes": {
+      "db.namespace": "postgres",
+      "db.operation.name": "SELECT",
+      "db.system.name": "postgresql",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>"
+     },
+     "explicitBounds": [
+      0.001,
+      0.005,
+      0.01,
+      0.05,
+      0.1,
+      0.5,
+      1,
+      5,
+      10
+     ],
+     "count": 3
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.max": {
+   "kind": "gauge",
+   "description": "Event loop maximum delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.mean": {
+   "kind": "gauge",
+   "description": "Event loop mean delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.min": {
+   "kind": "gauge",
+   "description": "Event loop minimum delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p50": {
+   "kind": "gauge",
+   "description": "Event loop 50 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p90": {
+   "kind": "gauge",
+   "description": "Event loop 90 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.p99": {
+   "kind": "gauge",
+   "description": "Event loop 99 percentile delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.delay.stddev": {
+   "kind": "gauge",
+   "description": "Event loop standard deviation delay.",
+   "unit": "s",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.time": {
+   "kind": "sum",
+   "description": "Cumulative duration of time the event loop has been in each state.",
+   "unit": "s",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {
+      "nodejs.eventloop.state": "active"
+     }
+    },
+    {
+     "attributes": {
+      "nodejs.eventloop.state": "idle"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: nodejs.eventloop.utilization": {
+   "kind": "gauge",
+   "description": "Event loop utilization",
+   "unit": "1",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.gc.duration": {
+   "kind": "histogram",
+   "description": "Garbage collection duration by kind, one of major, minor, incremental or weakcb.",
+   "unit": "s",
+   "temporality": 2,
+   "points": true
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.available_size": {
+   "kind": "gauge",
+   "description": "Heap space available size.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.physical_size": {
+   "kind": "gauge",
+   "description": "Committed size of a heap space.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.space.size": {
+   "kind": "sum",
+   "description": "Total heap memory size pre-allocated for a heap space.",
+   "unit": "By",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.memory.heap.used": {
+   "kind": "gauge",
+   "description": "Heap Memory size allocated.",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "code_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "new_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "old_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "read_only_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "shared_trusted_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_large_object_space"
+     }
+    },
+    {
+     "attributes": {
+      "v8js.heap.space.name": "trusted_space"
+     }
+    }
+   ]
+  },
+  "@opentelemetry/instrumentation-runtime-node: v8js.resource.active": {
+   "kind": "gauge",
+   "description": "Count of the active resources that are currently keeping the event loop alive.",
+   "unit": "{resource}",
+   "points": true
+  },
+  "@opentelemetry/instrumentation-undici: http.client.request.duration": {
+   "kind": "histogram",
+   "description": "Measures the duration of outbound HTTP requests.",
+   "unit": "s",
+   "temporality": 2,
+   "points": [
+    {
+     "attributes": {
+      "http.request.method": "GET",
+      "http.response.status_code": 200,
+      "network.protocol.version": "1.1",
+      "server.address": "127.0.0.1",
+      "server.port": "<number>",
+      "url.scheme": "http"
+     },
+     "explicitBounds": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.075,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      2.5,
+      5,
+      7.5,
+      10
+     ]
+    }
+   ]
+  },
+  "@vigiejs/nestjs: process.cpu.time": {
+   "kind": "sum",
+   "description": "CPU time used by this process",
+   "unit": "s",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {
+      "process.cpu.state": "system"
+     }
+    },
+    {
+     "attributes": {
+      "process.cpu.state": "user"
+     }
+    }
+   ]
+  },
+  "@vigiejs/nestjs: process.cpu.utilization": {
+   "kind": "gauge",
+   "description": "Share of the CPU of this machine that this process uses",
+   "unit": "1",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "@vigiejs/nestjs: process.memory.usage": {
+   "kind": "gauge",
+   "description": "Memory this process holds",
+   "unit": "By",
+   "points": [
+    {
+     "attributes": {}
+    }
+   ]
+  },
+  "shop: shop.sold": {
+   "kind": "sum",
+   "temporality": 2,
+   "isMonotonic": true,
+   "points": [
+    {
+     "attributes": {
+      "cup": "blue"
+     },
+     "value": 6
+    }
+   ]
+  }
+ },
+ "said": [
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/broken>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "error": {
+     "code": "42P01",
+     "file": "parse_relation.c",
+     "length": 106,
+     "line": "<string>",
+     "position": "15",
+     "routine": "parserOpenTable",
+     "severity": "ERROR"
+    },
+    "exception.message": "relation \"nowhere\" does not exist",
+    "exception.stacktrace": [
+     "error: relation \"nowhere\" does not exist"
+    ],
+    "exception.type": "error",
+    "level": "error",
+    "logger": "ExceptionsHandler",
+    "message": "relation \"nowhere\" does not exist",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/broken>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "broken"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/missing>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "missing"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/read>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "read"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/said unsampled>, no step",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "said"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/said>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "said"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/ship>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "ship"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "<trace nest /does/wrong>, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "wrong"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "another trace, GET /does/:what",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Orders",
+    "message": "asked",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>",
+    "what": "said"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "another trace, task Parcels",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "Parcels",
+    "message": "a parcel is sent",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "BullModule dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "BullModule dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "BullModule dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "DiscoveryModule dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "Shop dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "InstanceLoader",
+    "message": "VigieModule dependencies initialized",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "NestApplication",
+    "message": "Nest application successfully started",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "NestFactory",
+    "message": "Starting Nest application...",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "RouterExplorer",
+    "message": "Mapped {/does/:what, GET} route",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "RoutesResolver",
+    "message": "Orders {/does}:",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  },
+  {
+   "path": "/v1/events",
+   "in": "none",
+   "event": {
+    "environment": "production",
+    "level": "info",
+    "logger": "console",
+    "message": "HERE {\"nest\":<nest>}",
+    "release": "4.2.0",
+    "service": "shop-nest",
+    "service.instance.id": "<string>",
+    "time": "<number>"
+   }
+  }
+ ],
+ "wrong": [],
+ "answers": {
+  "nest /does/read": "200 {\"cup\":\"blue\",\"status\":200}",
+  "nest /does/said": "200 wrapped",
+  "nest /does/ship": "200 shipped",
+  "nest /does/missing": "404 {\"message\":\"Ann has no order 9\",\"error\":\"Not Found\",\"statusCode\":404}",
+  "nest /does/wrong": "400 {\"message\":[\"cups must be a number\"],\"error\":\"Bad Request\",\"statusCode\":400}",
+  "nest /does/broken": "500 {\"statusCode\":500,\"message\":\"Internal server error\"}",
+  "nest /nowhere?token=s3cret&page=2": "404 {\"message\":\"Cannot GET /nowhere?token=s3cret&page=2\",\"error\":\"Not Found\",\"statusCode\":404}",
+  "nest /quiet": "404 {\"message\":\"Cannot GET /quiet\",\"error\":\"Not Found\",\"statusCode\":404}",
+  "nest /does/said unsampled": "200 wrapped",
+  "nest /does/said nobody": "200 wrapped"
+ },
+ "carrier": [
+  {
+   "path": "/labels/7",
+   "traceparent": "<trace nest /does/read>-01"
+  }
+ ],
+ "exit": "SIGTERM",
+ "printed": []
+}

@@ -71,6 +71,18 @@ describe.skipIf(!CH)("a dashboard", () => {
     }
   });
 
+  test("how many different ones is asked of each bar, never made of others", async () => {
+    const routes: AskJson = { from: "requests", measure: { uniq: "route" } };
+    const bars = await drawn(chart("bars", routes));
+    if (bars.is !== "lines") throw new Error(bars.is);
+    expect(bars).toMatchObject({ adds: false, highest: true });
+    expect(bars.lines[0]!.whole).toBe(2);
+    // On the narrowest tile a bar still has its own room: 9 pixels each.
+    expect(bars.lines[0]!.values.length).toBeLessThanOrEqual(26);
+    expect(new Set(bars.lines[0]!.values.slice(1, -1))).toEqual(new Set([2]));
+    expect(await drawn(chart("lines", { from: "requests", measure: { avg: "duration" } }))).not.toHaveProperty("highest");
+  });
+
   test("is made from the catalog: by its keys, with its words, and one of thousands is found by typing", async () => {
     const { metrics } = await as(() => metricsHere(period, by));
     const requests = metrics.find(({ key }) => key === "all:requests")!;

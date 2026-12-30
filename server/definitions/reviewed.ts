@@ -3,6 +3,7 @@ import { suggest } from "../contract/suggest.ts";
 import { checkAddress, checkMonitorUrl } from "../lib/checked-url.ts";
 import { HttpError } from "../lib/http-error.ts";
 import { type Bounds, review } from "../query/index.ts";
+import { withItsMetric } from "../query/metric-names.ts";
 import { prepare } from "../query/prepare.ts";
 import { Refused } from "../query/refused.ts";
 import { rowsOf } from "../query/rows.ts";
@@ -30,13 +31,13 @@ export function reviewed(app: AppJson): Problem[] {
   for (const [env, url] of Object.entries(app.project?.app ?? {})) { try { checkAddress(url, { allowPrivate: true }); } catch (error) { problems.push({ at: `project/app.${env}`, says: error instanceof HttpError ? error.text : "This is not an address." }); } }
   for (const [id, { does }] of Object.entries(app.actions)) if ("post" in does) { try { checkAddress(does.post, { allowPrivate: true }); } catch (error) { problems.push({ at: `actions/${id}.does.post`, says: error instanceof HttpError ? error.text : "This is not an address." }); } }
   for (const [id, alert] of Object.entries(app.alerts)) {
-    check(`alerts/${id}`, () => void prepare(askOf(alert), bounds));
+    check(`alerts/${id}`, () => void prepare(askOf(alert), { ...bounds, vocabulary: withItsMetric(manifest, askOf(alert)) }));
     const silent = groupsGoSilent({ isUnder: "below" in alert.when, ask: askOf(alert) });
     if (silent) problems.push({ at: `alerts/${id}.by`, ...silent });
   }
   for (const [id, { follow }] of Object.entries(app.flows)) if (typeof follow === "object" && !Object.hasOwn(app.entities, follow.entity)) problems.push({ at: `flows/${id}.follow`, says: `There is no entity "${follow.entity}" here.`, ...((fix) => (fix ? { fix } : {}))(suggest(follow.entity, Object.keys(app.entities))) });
   // A word for a value that is not one of the choice is never shown.
   const values = (at: string, fields: Readonly<Record<string, MeaningJson>> = {}) => { for (const [name, { values: known, words = {} }] of Object.entries(fields)) for (const word of Object.keys(words)) if (known && !known.map(String).includes(word)) problems.push({ at: `${at}.${name}`, says: `"${word}" is not one of its values.`, ...((fix) => (fix ? { fix } : {}))(suggest(word, known.map(String))) }); };
-  for (const section of ["events", "jobs", "routes"] as const) for (const [id, { fields }] of Object.entries(app[section])) values(`${section}/${id}`, fields);
+  for (const section of ["events", "logs", "jobs", "routes"] as const) for (const [id, { fields }] of Object.entries(app[section] ?? {})) values(`${section}/${id}`, fields);
   return problems;
 }

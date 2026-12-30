@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { pick, refusedBy, wantedOf } from "../../sdk/send.ts";
-import { cents, job, money, route, text, vigie } from "../../sdk/index.ts";
+import { cents, job, money, route, text, defineEntity, defineError, defineFlow, defineJob, defineRoute } from "../../sdk/index.ts";
 import { defined } from "../support/defined.ts";
 
 class SendInvoice {
@@ -15,8 +15,8 @@ const GIVEN = { orderId: "o_1", amount: 4200, email: "ines@example.com" };
 
 test("only the job that a definition speaks of sends what it names", () => {
   const { payload } = wanted(() => {
-    vigie.job(SendInvoice, { title: (run) => `${run.payload.amount} EUR` });
-    vigie.job("Other", { owner: "shop" });
+    defineJob(SendInvoice, { title: (run) => `${run.payload.amount} EUR` });
+    defineJob("Other", { owner: "shop" });
   });
   expect(payload("SendInvoice", GIVEN)).toEqual({ amount: 4200 });
   expect(payload("Other", GIVEN)).toBeUndefined();
@@ -25,8 +25,8 @@ test("only the job that a definition speaks of sends what it names", () => {
 
 test("a field that says its unit leaves in the one Vigie keeps, and one that is wrong stays", () => {
   const { payload, params, body } = wanted(() => {
-    vigie.job(SendInvoice, { fields: { amount: cents("EUR") } });
-    vigie.route("orders.pay", { fields: { method: text(), total: money("EUR", "USD") } });
+    defineJob(SendInvoice, { fields: { amount: cents("EUR") } });
+    defineRoute("orders.pay", { fields: { method: text(), total: money("EUR", "USD") } });
   });
   expect(payload("SendInvoice", GIVEN)).toEqual({ amount: 42, "amount.currency": "EUR" });
   expect(payload("SendInvoice", { amount: "much" })).toBeUndefined();
@@ -35,7 +35,7 @@ test("a field that says its unit leaves in the one Vigie keeps, and one that is 
 });
 
 test("a step of a flow sends the id it is found by, from where it is", () => {
-  const { params, body, payload } = wanted(() => void vigie.flow("shipping", { steps: {
+  const { params, body, payload } = wanted(() => void defineFlow("shipping", { steps: {
     paid: { on: route("orders.pay"), id: ({ params }) => params.id },
     back: { on: route("carriers.webhook"), id: ({ body }) => body.order.number },
     told: { on: job("order.paid"), id: ({ payload }) => payload.orderId },
@@ -48,13 +48,13 @@ test("a step of a flow sends the id it is found by, from where it is", () => {
 });
 
 test("the id of a thing is sent by every job and in every address", () => {
-  const { payload, params } = wanted(() => void vigie.entity("order", { ids: ["order.id", "orderId", "task.payload.key"] }));
+  const { payload, params } = wanted(() => void defineEntity("order", { ids: ["order.id", "orderId", "task.payload.key"] }));
   expect(payload("Anything", { ...GIVEN, key: "k" })).toEqual({ orderId: "o_1", key: "k" });
   expect(params(["orders.pay"], { orderId: "o_1", other: 1 })).toEqual({ orderId: "o_1" });
 });
 
 test("a run says which thing it is about, from the id in its payload", () => {
-  const { key } = wanted(() => { vigie.entity("order", {}); vigie.entity("customer", {}); });
+  const { key } = wanted(() => { defineEntity("order", {}); defineEntity("customer", {}); });
   expect(key("Any", { orderId: "o_1" })).toBe("order:o_1");
   expect(key("Any", { order: { id: 7 } })).toBe("order:7");
   expect(key("Any", { customer_id: "c_1" })).toBe("customer:c_1");
@@ -65,9 +65,9 @@ test("a run says which thing it is about, from the id in its payload", () => {
 
 test("a step of a flow is about what the flow follows", () => {
   const { key } = wanted(() => {
-    vigie.entity("customer", {});
-    const order = vigie.entity("order", {});
-    vigie.flow("shipping", { follow: order, steps: { invoice: SendInvoice, label: { on: class ShipParcel { constructor(readonly payload: { number: string }) {} async execute() {} }, id: ({ payload }) => `o_${payload.number}` } } });
+    defineEntity("customer", {});
+    const order = defineEntity("order", {});
+    defineFlow("shipping", { follow: order, steps: { invoice: SendInvoice, label: { on: class ShipParcel { constructor(readonly payload: { number: string }) {} async execute() {} }, id: ({ payload }) => `o_${payload.number}` } } });
   });
   expect(key("SendInvoice", { orderId: "o_1", customerId: "c_1" })).toBe("order:o_1");
   expect(key("ShipParcel", { customerId: "c_1", number: 7 })).toBe("order:o_7");
@@ -79,8 +79,8 @@ test("an error sends its own fields, by its class or by its code", () => {
     bank = "Nord";
   }
   const { error, knows } = wanted(() => {
-    vigie.error(PaymentRefused, { why: ({ error }) => `${error.bank}: ${error.message}` });
-    vigie.error("card_*", { fix: "Ask for another card." });
+    defineError(PaymentRefused, { why: ({ error }) => `${error.bank}: ${error.message}` });
+    defineError("card_*", { fix: "Ask for another card." });
   });
   expect(error(["PaymentRefused"], new PaymentRefused("no"))).toEqual({ bank: "Nord" });
   expect([knows(["PaymentRefused"]), knows(["Error", "card_expired"]), knows(["Error"])]).toEqual([true, true, false]);
@@ -123,4 +123,17 @@ test("a refused form says which fields and which rules, never what was typed", (
   expect(refusedBy(nest({ message: [{ property: "email", value: "ines@", constraints: { isEmail: "email must be an email" } }] }))).toEqual(["email (isEmail)"]);
   expect(refusedBy(nest({ message: Array.from({ length: 30 }, (_, i) => `f${i} is wrong`) }))).toHaveLength(8);
   for (const other of [undefined, "no", new Error("no"), nest("Forbidden"), nest({ message: "Forbidden" }), new AggregateError([new Error("a")]), { messages: [null, 3, {}] }]) expect(refusedBy(other)).toBeUndefined();
+});
+
+test("an id that is of one kind only when something beside it says so", () => {
+  const { key, payload } = wanted(() => {
+    defineEntity("order", { ids: [{ in: "subject.id", when: { "subject.type": "order" } }, { in: "task.key", as: "order:*" }] });
+    defineEntity("customer", { ids: [{ in: "subject.id", when: { "subject.type": "customer" } }, { in: "task.key", as: "customer:*" }] });
+  });
+  expect(key("Any", { subject: { type: "order", id: "o_1" } })).toBe("order:o_1");
+  expect(key("Any", { subject: { type: "customer", id: "c_1" } })).toBe("customer:c_1");
+  expect(key("Any", { subject: { type: "van", id: "v_1" } })).toBeUndefined();
+  expect(key("Any", { subject: { id: "o_1" } })).toBeUndefined();
+  // The key says it: nothing of the payload has to leave.
+  expect(payload("Any", { subject: { type: "order", id: "o_1" } })).toBeUndefined();
 });

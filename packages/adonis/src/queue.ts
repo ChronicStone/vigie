@@ -1,10 +1,6 @@
 import { tracingChannel } from 'node:diagnostics_channel'
-import { SpanStatusCode, trace, type Span } from '@opentelemetry/api'
-import { createLogger, type AuditableLogger } from 'evlog'
-import { carrier, closed, opened, quietly } from '@vigiejs/sdk/app'
-import { errorOf, keyOf, payloadOf } from './definitions.js'
-import { executionStorage, getActiveTraceContext } from './execution.js'
-import { automatic, begins, enterSpan, sayRecorded } from './runs.js'
+import { enterOn, type Host, keyOf, lastly, logOf, payloadOf, quietly } from '@vigiejs/sdk/app'
+import { executionStorage, host } from './execution.js'
 
 /** What @adonisjs/queue says while a job runs, on a channel of Node itself, so the package is not needed here. */
 type Execution = {
@@ -23,7 +19,7 @@ type Dispatch = { jobs: { id: string; name: string; payload?: unknown; createdAt
 
 /** Who asks for these jobs, and for which customer, goes with them: another process will run them, maybe tomorrow. */
 function carry({ jobs }: Dispatch) {
-  const vigie = carrier()
+  const vigie = host.carrier()
   if (vigie) for (const job of jobs) job.traceContext = { ...job.traceContext, vigie }
 }
 
@@ -31,10 +27,10 @@ function noteQueued({ jobs, queue, delay, dedupOutcome, error }: Dispatch) {
   if (error || (dedupOutcome && dedupOutcome !== 'added')) return
   const now = Date.now()
   // When it was made, not now: a quick worker may have finished it already, and the last thing said of a job is where it stands.
-  sayRecorded(jobs.map(({ id, name, payload, createdAt: at = now }) => ({ id, kind: name, queue, key: keyOf(name, payload), at, ...(delay ? { runAt: new Date(at + delay) } : {}) })), `${queue} dispatch`)
+  for (const { id, name, payload, createdAt: at = now } of jobs) host.queued({ name, id, queue, about: keyOf(name, payload), askedAt: new Date(at), ...(delay ? { readyAt: new Date(at + delay) } : {}) })
 }
 
-const running = new WeakMap<Execution, { log: AuditableLogger; started: number; span?: Span }>()
+const running = new WeakMap<Execution, ReturnType<Host['run']>>()
 
 /**
  * Every run of a job becomes one wide event: what it was, how long it waited and took, how it ended.
@@ -51,49 +47,26 @@ export function recordQueue() {
 }
 
 function begin(execution: Execution) {
-  const { id, name, payload, attempts, createdAt, acquiredAt } = execution.job
+  const { id, name, payload, attempts, createdAt, acquiredAt, traceContext } = execution.job
+  const run = host.run({ name, id, attempt: attempts + 1, queue: execution.queue, about: keyOf(name, payload), from: traceContext?.vigie })
+  running.set(execution, run)
   const wanted = payloadOf(name, payload)
-  const key = keyOf(name, payload)
-  const log = createLogger({
-    operation: name,
-    task: { kind: name, id, attempt: attempts + 1, queue: execution.queue, ...(key ? { key } : {}), ...(createdAt ? { waitMs: Math.max(0, (acquiredAt ?? Date.now()) - createdAt) } : {}), ...(wanted ? { payload: wanted } : {}) },
-  })
-  running.set(execution, { log, started: performance.now() })
-  opened(log, execution.job.traceContext?.vigie)
-  automatic.add(log)
+  const waitMs = createdAt && Math.max(0, (acquiredAt ?? Date.now()) - createdAt)
+  const log = logOf(run)
+  log?.set({ task: { ...(createdAt ? { waitMs } : {}), ...(wanted ? { payload: wanted } : {}) } })
   return log
 }
-
-/** An app that traces its queue has a span for the run already. */
-function enter(channel: Parameters<typeof enterSpan>[0], execution: Execution) {
+const enter = (channel: Parameters<typeof enterOn>[0], execution: Execution) => {
   const run = running.get(execution)
-  if (!run) return
-  const { id, name: kind, payload, attempts } = execution.job
-  if (!trace.getActiveSpan()) run.span = enterSpan(channel, `task ${kind}`, { 'task.id': id, 'task.kind': kind, 'task.attempt': attempts + 1, 'task.queue': execution.queue }).span
-  run.log.set(getActiveTraceContext())
-  begins({ kind, id, attempt: attempts + 1, key: keyOf(kind, payload) })
+  if (run) enterOn(channel, run)
 }
 
 function end(execution: Execution) {
   const run = running.get(execution)
   if (!run) return
   running.delete(execution)
-  const { log, started, span } = run
   const { error, status, nextRetryAt } = execution
-  log.set({ durationMs: Math.round(performance.now() - started) })
-  if (error) {
-    log.error(error)
-    const code = 'code' in error && typeof error.code === 'string' ? error.code : (errorOf(error)?.name ?? error.name)
-    log.set({
-      error: { ...errorOf(error) },
-      outcome: 'failed',
-      reason: code,
-      taskOutcome: { type: status === 'retrying' ? 'RETRY' : 'FAILED', code, reason: error.message },
-      ...(nextRetryAt ? { task: { retryAt: nextRetryAt.toISOString() } } : {}),
-    })
-  } else if (!log.getContext().outcome) log.set({ outcome: 'succeeded' })
-  if (error) span?.setStatus({ code: SpanStatusCode.ERROR, message: error.message })
-  closed(log)
-  log.emit()
-  span?.end()
+  if (!error) return run.done()
+  if (nextRetryAt) lastly(run, { task: { retryAt: nextRetryAt.toISOString() } })
+  run.failed(error, { last: status !== 'retrying' })
 }

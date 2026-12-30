@@ -10,34 +10,36 @@ import { useCanAct, type Verb } from "../shell/act.tsx";
 import { useBefore } from "../shell/before.ts";
 import { Nothing } from "../shell/nothing.tsx";
 import { useTyped } from "../shell/typed.ts";
-import { CauseRail, codeOf } from "./cause.tsx";
+import { CauseRail } from "./cause.tsx";
 import { Causes } from "./causes.tsx";
 import css from "./list.module.css";
 import { ManyButtons } from "./many.tsx";
-import { firstOf, isSilent, LABELS, ORDERS, type Totals, useRuns, Without } from "./rows.tsx";
+import { firstOf, isSilent, labelsOf, ORDERS, type Totals, useRuns, Without } from "./rows.tsx";
 import { nameOfRun, RunRail } from "./run.tsx";
 import type { RunSearch } from "./search.ts";
-import { keyOf, runOf } from "./words.ts";
+import { codeOf, keyOf, runOf } from "./words.ts";
 
-const TO_COME = LABELS.map(([id, label]): FigureToCome => ({ id, label, trend: true }));
-/** The four lists of runs, by how many are in each. Without totals the same four wait. */
+const TO_COME = labelsOf().map(([id, label]): FigureToCome => ({ id, label, trend: true }));
+/** The lists of runs, by how many are in each. */
 function RunFigures({ label, totals, value, onChange }: { label: string; totals?: Totals; value: RunState; onChange: (state: RunState) => void }) {
   if (!totals) return <Figures waiting label={label} figures={TO_COME} value={value} />;
-  const { waiting, later, running, gaveUp, finished, oldest, late, held, behind, trend } = totals;
+  const { waiting, later, running, gaveUp, refused, finished, oldest, late, held, behind, trend } = totals;
   const facts: Record<RunState, Omit<Figure, "id" | "label">> = {
     waiting: { value: say.count(waiting, "short"), note: oldest ? `oldest ${say.since(0, oldest)}` : behind.runs ? `${say.count(behind.runs)} switched off` : later ? `${say.count(later)} later` : undefined, tone: late ? "bad" : undefined, trend: trend.waiting },
     running: { value: say.count(running, "short"), note: held ? `${say.count(held)} blocked` : undefined, trend: trend.running },
     failed: { value: say.count(gaveUp), tone: gaveUp ? "bad" : undefined, trend: trend.gaveUp },
+    refused: { value: say.count(refused), trend: trend.refused },
     done: { value: say.count(finished), trend: trend.finished },
   };
-  return <Figures label={label} figures={LABELS.map(([id, name]) => ({ id, label: name, ...facts[id] }))} value={value} onChange={(next) => onChange(next as RunState)} />;
+  return <Figures label={label} figures={labelsOf(totals, value).map(([id, name]) => ({ id, label: name, ...facts[id] }))} value={value} onChange={(next) => onChange(next as RunState)} />;
 }
-const countOf = ({ waiting, later, running, gaveUp, finished }: Totals): Record<RunState, number> => ({ waiting: waiting + later, running, failed: gaveUp, done: finished });
+const countOf = ({ waiting, later, running, gaveUp, refused, finished }: Totals): Record<RunState, number> => ({ waiting: waiting + later, running, failed: gaveUp, refused, done: finished });
 /** What can be asked for many at once: what the page of each of them offers. Whoever runs is left alone, unless its worker went silent. */
 const ASKS: Record<RunState, { verbs: readonly Verb[]; able: (run: RunLine) => boolean } | null> = {
   waiting: { verbs: ["run-now", "cancel"], able: () => true },
   running: { verbs: ["requeue", "cancel"], able: ({ held }) => held },
   failed: { verbs: ["requeue", "ignore"], able: () => true },
+  refused: null,
   done: null,
 };
 
@@ -46,7 +48,7 @@ type Props = Address & { /** undefined while they are counted. */ totals?: Total
 
 /** Every run of the period, or of a queue: how many are in each state, those of one, and the one that is read beside them. */
 export function Runs({ at, step, set, totals, kind, which }: Props) {
-  const plan = usePlan(`runs of ${kind ?? "every queue"}`, totals && { state: firstOf(totals), of: totals.of ?? 0 }, { state: "waiting" as RunState, of: 0 });
+  const plan = usePlan(`runs of ${kind ?? "every queue"}`, totals && { state: firstOf(totals) }, { state: "waiting" as RunState });
   const state = at.s ?? plan.state;
   const [open, setOpen] = useState(false);
   const [first, setFirst] = useState<{ id: string | null; cause?: Cause }>();
@@ -63,16 +65,16 @@ export function Runs({ at, step, set, totals, kind, which }: Props) {
     <>
       <RunFigures label={kind ?? "Runs"} totals={totals} value={state} onChange={(next) => { setFirst(undefined); step({ s: next, by: undefined, cause: undefined, at: undefined }); }} />
       <Split label={isCause ? "This error" : "This run"} open={open && chosen !== undefined} onClose={() => setOpen(false)} rail={rail}>
-        <RunsList key={state} state={state} at={at} step={step} of={plan.of} silent={totals && isSilent(totals)} counted={totals && countOf(totals)[state]} kind={kind} which={which} selected={slim ? undefined : (at.at ?? first?.id ?? undefined)} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
+        <RunsList key={state} state={state} at={at} step={step} silent={totals && isSilent(totals)} counted={totals && countOf(totals)[state]} kind={kind} which={which} selected={slim ? undefined : (at.at ?? first?.id ?? undefined)} onFirst={setFirst} onSelect={(id) => { set(isCause ? { cause: id } : { at: id }); setOpen(true); }} />
       </Split>
     </>
   );
 }
 const byOf = (state: RunState, { by }: RunSearch) => ORDERS[state].find(({ value }) => value === by)?.value ?? ORDERS[state][0].value;
 
-type ListProps = Omit<Address, "set"> & { state: RunState; of: number; /** None ran, waited or failed. */ silent?: boolean; /** How many there were. */ counted?: number; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
+type ListProps = Omit<Address, "set"> & { state: RunState; /** None ran, waited or failed. */ silent?: boolean; /** How many there were. */ counted?: number; kind?: string; which?: ReactNode; /** Without a choice, the first one is read. */ onFirst: (first: { id: string | null; cause?: Cause } | undefined) => void; selected?: string; onSelect: (id: string) => void };
 /** The runs in one state, found, ordered, and grouped by what went wrong when they gave up. */
-function RunsList({ state, at: search, step, of, silent, counted, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
+function RunsList({ state, at: search, step, silent, counted, kind, which: chooser, onFirst, selected, onSelect }: ListProps) {
   const [open, slim, narrow] = [useOpen(), useSlim(), useNarrow()];
   const { q = "", cause } = search;
   const by = byOf(state, search);
@@ -80,7 +82,7 @@ function RunsList({ state, at: search, step, of, silent, counted, kind, which: c
   const wanted = useDeferredValue(text.trim());
   const grouped = by === "grouped";
   const { place } = useScope();
-  const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by }, of);
+  const { asked, rows, causes, all, columns, isBad } = useRuns({ state, kind, q: wanted, cause, by });
   const before = useBefore(runListFn, { state, ...(kind && { kind }) }, { part: "run", entity: kind, isEmpty: state === "done" && !wanted && rows?.length === 0 });
   const here = grouped ? (causes?.find(({ id }) => id === cause) ?? causes?.[0]) : undefined;
   const first = grouped ? (causes && null) : rows && (rows[0] ? keyOf(rows[0]) : null);

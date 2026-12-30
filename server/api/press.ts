@@ -11,12 +11,12 @@ import { standsIn } from "../state/stands.ts";
 import { refusalIn } from "./deliveries.ts";
 import { HttpError, type Actor } from "./http.ts";
 import { placeSaid, projectHere, toAct } from "./place.ts";
-import { type Stand, standing } from "./standing.ts";
+import { inQueue, type Stand, standing } from "./standing.ts";
 import type { TaskAction } from "./tasks.ts";
 
 const PATIENCE = 15_000;
 const DONE: Record<PressAct, string> = { requeue: "Requeued a job", cancel: "Cancelled a job", "run-now": "Ran a job now", ignore: "Ignored a job", purge: "Ignored a job" };
-const STANDS: Record<Stand["state"], string> = { waiting: "waits for its turn", scheduled: "is planned for later", running: "is running", held: "is in the hands of a worker that says nothing. The app takes it back by itself", failed: "failed for good", done: "is done", skipped: "had nothing to do", cancelled: "was cancelled" };
+const STANDS: Record<Stand["state"], string> = { waiting: "waits for its turn", scheduled: "is planned for later", running: "is running", held: "is in the hands of a worker that says nothing. The app takes it back by itself", failed: "failed for good", refused: "was refused", done: "is done", skipped: "had nothing to do", cancelled: "was cancelled" };
 
 type Can = Presses["can"];
 const placeOf = (environment: string) => ({ project: projectHere() ?? DEFAULT_PROJECT, environment });
@@ -74,7 +74,7 @@ export async function press({ id, env, action, reason, sure }: PressIn, by: Acto
   const own = outboxCan(env, now.kind);
   if (!own) throw new HttpError(409, `The app does not let Vigie act on ${now.kind}. Nothing was changed.`);
   if (!appAddress(place.project, env)) throw new HttpError(409, `The app of ${placeSaid(env, place.project)} has no address. Give it with project("…", { app: { … } }).`);
-  if (!canPress(own, action, now.state)) throw new HttpError(409, `This run ${STANDS[now.state]}. Nothing was changed.`);
+  if (!canPress(own, action, inQueue(now))) throw new HttpError(409, `This run ${STANDS[now.state]}. Nothing was changed.`);
   const known = many ? many.known : (await before([id], env)).get(id);
   const says = sure ? "" : await warning(own, action, known);
   if (says) return { ok: false, ask: `${says}.` };

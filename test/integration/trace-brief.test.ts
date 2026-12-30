@@ -22,6 +22,15 @@ beforeAll(async () => {
   await put("small", "'p'", "a", "POST", "Client", "200", "600", host("api.paynest.example"), "1");
   await put("small", "'r'", "a", "redis", "Client", "820", "5", "map('db.system', 'redis', 'redis.command', 'GET cart:*')");
   await put("alone", "'a'", "", "tick", "Internal", "0", "3", "map()");
+  // A page asks the shop twice, side by side. The first request asks the bank, and goes on for 300 ms after its answer.
+  await put("page", "'page'", "", "GET /checkout", "Client", "0", "500", host("shop.example"));
+  await put("page", "'one'", "page", "POST /v1/orders", "Server", "20", "200", "map()");
+  await put("page", "'inner'", "one", "charge", "Internal", "25", "100", "map()");
+  await put("page", "'bank'", "inner", "POST", "Client", "30", "80", host("api.paynest.example"));
+  await put("page", "'mail'", "one", "POST", "Client", "200", "320", host("mail.example"));
+  await put("page", "'late'", "one", "POST", "Client", "400", "90", host("late.example"));
+  await put("page", "'two'", "page", "GET /v1/cart", "Server", "20", "400", "map()");
+  await put("page", "'read'", "two", "pg", "Client", "30", "300", DB);
   // An import: a step of its own code around each query, and thirty hosts.
   await put("huge", "'a'", "", "import.products", "Internal", "0", "60000", "map()");
   await put("huge", "concat('s', toString(number))", "a", "row", "Internal", "number * 20", "15", "map()", "0", 1969);
@@ -50,8 +59,19 @@ describe.skipIf(!CH)("a trace in brief", () => {
     await expect(traceBrief({ id: "never" })).rejects.toThrow("This trace is gone");
   });
 
+  test("of a request inside a trace it is what is inside that request, and no longer than it", async () => {
+    for (const span of ["one", "inner", "bank"]) {
+      const { lasted, steps, calls, kinds, longest } = await traceBrief({ id: "page", span });
+      expect({ lasted, steps, calls, kinds, longest: longest?.step }).toEqual({ lasted: 200, steps: 4, calls: 2, longest: "bank", kinds: [{ kind: "provider", host: "api.paynest.example", calls: 1, bad: 0, ms: 80 }, { kind: "provider", host: "mail.example", calls: 1, bad: 0, ms: 20 }] });
+    }
+    expect((await traceBrief({ id: "page", span: "two" })).kinds).toEqual([{ kind: "database", host: "", calls: 1, bad: 0, ms: 300 }]);
+    // Of no request, or of one that Vigie does not have: the trace.
+    for (const span of ["page", "gone", undefined]) expect((await traceBrief({ id: "page", span })).lasted).toBe(520);
+  });
+
   test("5,000 steps are no more to send than fifty", async () => {
     const brief = await traceBrief({ id: "huge" });
+    expect(await traceBrief({ id: "huge", span: "q7" })).toEqual(brief);
     expect({ steps: brief.steps, calls: brief.calls, kinds: brief.kinds.length }).toEqual({ steps: 5000, calls: 3030, kinds: 31 });
     expect(brief.kinds[0]).toMatchObject({ kind: "database", calls: 3000, ms: 30_000 });
     expect(brief.repeated).toMatchObject({ times: 3000 });

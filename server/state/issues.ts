@@ -28,10 +28,23 @@ function earlierFingerprints(name: string, message: string, stack: string | unde
   return [...(first ? [hash(`${name}|${frame || says}`)] : []), hash(`${first ? "" : `${project}|`}${environment}|${name}|${stable || says}`)];
 }
 
+/** What was thrown, as a stack begins: `Exception: `, `TypeError [ERR_INVALID_URL]: `. */
+const CLASS = /^[\w$.]+(?: \[\w+\])?: /;
+/** `E_NOT_NOW`, `ENOENT`, `23505`. A class has small letters. */
+const isCode = (name: string) => !/[a-z]/.test(name);
+const namesOf = db.query<{ name: string }, [string, string, string, string]>("SELECT DISTINCT name FROM issues WHERE environment = ? AND project_id = ? AND substr(stack, 1, length(?)) = ?");
+
 /** One problem per project and environment: an error seen in staging first must still show up in production. */
 export function fingerprintOf(name: string, message: string, stack: string | undefined, environment: string, project = DEFAULT_PROJECT) {
   const known = earlierFingerprints(name, message, stack, environment, project).find((fp) => environmentOf.get(issueOf(fp))?.environment === environment);
-  return known ?? hash(`${project === DEFAULT_PROJECT ? "" : `${project}|`}${environment}|${name}|${signatureOf(name, message, stack)}`);
+  if (known) return known;
+  const called = (as: string) => hash(`${project === DEFAULT_PROJECT ? "" : `${project}|`}${environment}|${as}|${signatureOf(as, message, stack)}`);
+  const usual = called(name);
+  if (!stack || environmentOf.get(issueOf(usual))) return usual;
+  // A step says the code of an exception where the event of its work says its class, and either comes first.
+  const thrown = CLASS.exec(stack)?.[0];
+  const other = thrown && namesOf.all(environment, project, thrown, thrown).find((one) => isCode(one.name) !== isCode(name) && environmentOf.get(issueOf(called(one.name))));
+  return other ? called(other.name) : usual;
 }
 
 /** What the app says belongs together, as a Sentry SDK sends it. "{{ default }}" in it stands for the usual way. */

@@ -17,7 +17,7 @@ import { type Understood } from "./understood.ts";
  * what is stored already is gone through once, a day at a time, the last one first. Until then a flow is read from the events
  * themselves, which is right and slower.
  */
-const DAY = 86_400_000;
+const [HOUR, DAY] = [3_600_000, 86_400_000];
 /** How far back a flow is worked out. */
 const DAYS = 90;
 const TABLES = ["logs", "spans"] as const;
@@ -72,9 +72,21 @@ export function vocabularyOf(project: string): Understood {
 function know(flows: readonly Kept[], filling: ReadonlyMap<string, string>) {
   for (const [project, its] of Map.groupBy(flows, ({ id }) => id)) {
     const { manifest } = definitionsOf(project);
-    const journeys = Object.fromEntries(its.map(({ flow, name }) => [flow, { ...manifest.journeys[flow]!, ...(filling.has(name) ? { filling: filling.get(name)! } : { kept: name, ...closedOf(name) }) }]));
+    const journeys = Object.fromEntries(its.map(({ flow, name }) => [flow, { ...manifest.journeys[flow]!, ...(filling.has(name) ? { filling: filling.get(name)! } : { kept: name, ...closedOf(name) }), ...(sizes.has(name) && { lines: sizes.get(name)! }) }]));
     known.set(project, { of: manifest, is: { ...manifest, journeys: { ...manifest.journeys, ...journeys } } });
   }
+}
+
+/** How many lines each flow that something ends has, by environment and day. Too many, and nobody looks for those that began again. */
+let sizes = new Map<string, NonNullable<Journey["journey"]["lines"]>>();
+let sized = 0;
+async function size(flows: readonly Kept[]) {
+  const its = flows.filter(({ source }) => source.journey.ends);
+  if (its.every(({ name }) => sizes.has(name)) && Date.now() - sized < HOUR) return;
+  const counted = its.length ? await query<{ flow: string; env: string; day: number; n: number }>(`SELECT toString(Flow) AS flow, toString(Environment) AS env, toUInt32(toDate(Timestamp, 'UTC')) AS day, toUInt32(count()) AS n FROM flow_lines WHERE Flow IN (${its.map(({ name }) => text(name)).join(", ")}) GROUP BY flow, env, day`, { settings: { max_threads: 2 } }) : [];
+  const byFlow = Map.groupBy(counted, ({ flow }) => flow);
+  sizes = new Map(its.map(({ name }) => [name, Object.fromEntries(Map.groupBy(byFlow.get(name) ?? [], ({ env }) => env).entries().map(([env, days]) => [env, Object.fromEntries(days.map(({ day, n }) => [day, n]))]))]));
+  sized = Date.now();
 }
 
 let running: Promise<void> | undefined;
@@ -92,6 +104,7 @@ async function bring() {
   const missing = flows.filter(({ name }) => !rows.get(name)?.whole);
   const gone = [...rows.keys()].filter((name) => !flows.some((flow) => flow.name === name));
   const filling = new Map(missing.map(({ name }) => [name, "not begun"]));
+  await size(flows);
   know(flows, filling);
   if (gone.length) {
     const its = `(${gone.map(text).join(", ")})`;
@@ -99,10 +112,10 @@ async function bring() {
     await exec(`ALTER TABLE flow_days DELETE WHERE Flow IN ${its}`);
     for (const name of gone) for (const table of ["flow_kept", "flow_day"]) db.query(`DELETE FROM ${table} WHERE name = ?`).run(name);
   }
-  if (missing.length) await gather(missing, rows, filling, () => know(flows, filling));
+  if (missing.length) await gather(flows, missing, rows, filling, () => know(flows, filling));
   if (!again) await closeDays(flows, () => know(flows, filling));
 }
-async function gather(missing: readonly Kept[], rows: ReadonlyMap<string, { since: number }>, filling: Map<string, string>, tell: () => void) {
+async function gather(flows: readonly Kept[], missing: readonly Kept[], rows: ReadonlyMap<string, { since: number }>, filling: Map<string, string>, tell: () => void) {
   const [oldest] = await query<{ first: number }>(`SELECT toUnixTimestamp(min(day)) * 1000 AS first FROM (SELECT min(toDate(Timestamp)) AS day FROM logs WHERE Timestamp > now() - INTERVAL ${DAYS} DAY HAVING count() > 0)`);
   const end = (Math.floor(Date.now() / DAY) + 1) * DAY;
   const first = Math.max(oldest?.first || end - DAY, end - DAYS * DAY);
@@ -118,6 +131,8 @@ async function gather(missing: readonly Kept[], rows: ReadonlyMap<string, { sinc
       if (sql) await exec(`INSERT INTO flow_lines ${sql}`, { settings: SLOWLY });
     }
     await onTheDisk();
+    sized = 0;
+    await size(flows);
     const done = Math.round((end - to) / DAY) + 1;
     for (const { name } of missing) {
       db.query("INSERT INTO flow_kept (name, since) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET since = excluded.since").run(name, to - DAY);
@@ -134,7 +149,6 @@ async function gather(missing: readonly Kept[], rows: ReadonlyMap<string, { sinc
 
 // ── The days that are over ───────────────────────────────────────────────────────────────────────────────────────────
 
-const HOUR = 3_600_000;
 /** What an app sends late: it was away, or a page stayed open. After that a day is worked out again when more came, for a week. */
 const [LATE, AGAIN] = [HOUR, 8 * DAY];
 /** As many lines at a time as a small server follows. */

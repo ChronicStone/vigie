@@ -11,15 +11,16 @@ const builtIn = (blocks: readonly BlockJson[]): string[] => blocks.flatMap((bloc
 
 /**
  * What a page shows, in order. `names` are the blocks it draws by itself, in its own order. The rest of a list is all it
- * did not name, so a block that a later Vigie adds has its place. For one job, that rest starts from what the project
- * decided for every run.
+ * did not name, so a block that a later Vigie adds has its place. That rest starts from the next layout: for one job,
+ * from what the project decided for every run.
  */
-export function orderOf(names: readonly string[], layout?: Layout, general?: Layout): Placed[] {
-  if (!layout) return general ? orderOf(names, general) : names.map((built) => ({ built }));
+export function orderOf(names: readonly string[], ...layouts: readonly (Layout | undefined)[]): Placed[] {
+  const [layout, ...others] = layouts.filter((one) => one !== undefined);
+  if (!layout) return names.map((built) => ({ built }));
   const named = new Set(builtIn(layout.blocks));
   const place = (block: BlockJson, at: At): Placed[] => {
     if ("built" in block) return names.includes(block.built) ? [{ built: block.built }] : [];
-    if ("rest" in block) return orderOf(names, general).filter((item) => !isBuilt(item) || (!named.has(item.built) && !block.rest.includes(item.built)));
+    if ("rest" in block) return orderOf(names, ...others).filter((item) => !isBuilt(item) || (!named.has(item.built) && !block.rest.includes(item.built)));
     // One of the page's own blocks keeps its own width: beside another, it comes after it.
     if ("row" in block && builtIn(block.row).length) return block.row.flatMap((inner, i) => place(inner, [...at, "row", i]));
     return [{ at, block }];

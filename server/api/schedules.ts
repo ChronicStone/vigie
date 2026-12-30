@@ -1,3 +1,4 @@
+import { TOOK } from "../lib/took.ts";
 import { heldBy } from "../answers/blocked.ts";
 import { blamed, gapOf, missedOf, periodOf, plannedOf, type Plan } from "../answers/on-time.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -42,10 +43,12 @@ export type Schedule = {
 
 export type Planned = { kind: string; plan: Plan; every: string; at: string; words: string; switch: string; grace: number; /** When the app itself plans its next run. */ next?: number };
 
+const monthly = (day: number, at: string) => `Day ${day}, ${at.padStart(5, "0")}`;
 const CRON_DAYS = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 const clocked = (clock: ClockJson): Pick<Planned, "plan" | "every" | "at" | "words"> => {
   if ("every" in clock) return { plan: { every: milliseconds(clock.every), at: "", timezone: "UTC" }, every: clock.every, at: "", words: "" };
-  const { at, timezone = "UTC", on } = clock;
+  const { at, timezone = "UTC", on, monthDay: day } = clock;
+  if (day) return { plan: { every: 0, at, timezone, day }, every: "", at: "", words: monthly(day, at) };
   const days = on?.length ? on.map((day) => CRON_DAYS[day]).toSorted((a, b) => a - b).join(",") : undefined;
   return { plan: { every: 0, at, timezone, ...(days && { on: days }) }, every: "", at: "", words: cronWords(`${Number(at.split(":")[1])} ${Number(at.split(":")[0])} * * ${days ?? "*"}`) };
 };
@@ -64,7 +67,7 @@ function spokenPeriod(ms: number) {
 const clocksOf = (env: string, grace: number): Planned[] =>
   standsIn(env).clocks.flatMap(({ kind, every = 0, at = "", cron, timezone = "UTC", monthDay: day, next, switch: flag = "" }): Planned[] => {
     if (!every && !at && !cron) return [];
-    const words = cron ? cronWords(cron) : day ? `Day ${day}, ${at.padStart(5, "0")}` : "";
+    const words = cron ? cronWords(cron) : day ? monthly(day, at) : "";
     return [{ kind, plan: { every, at, timezone, ...(day && { day }), ...(cron && { cron }) }, every: every ? spokenPeriod(every) : "", at: words ? "" : at, words, switch: flag, grace, ...(next && { next: Date.parse(next) }) }];
   });
 /** The next times, from the one the app has planned: a clock that ticks can start from any second. */
@@ -89,7 +92,7 @@ export function plans(env: string): Planned[] {
 }
 
 /** The tries, each with the run it is of: a schedule may be one row of the app, with one id for years. */
-const tries = (these: string) => `SELECT *, sum(begins) OVER (PARTITION BY kind, id ORDER BY ended ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS round FROM (SELECT TaskKind AS kind, TaskId AS id, Timestamp AS ended, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - toInt64(DurationMs) AS began, DurationMs AS took, Outcome AS how, ${SETTLES} AS settled, ${GAVE_UP} AS failed, LogAttributes['workerId'] AS worker, ${BEGINS} AS begins
+const tries = (these: string) => `SELECT *, sum(begins) OVER (PARTITION BY kind, id ORDER BY ended ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS round FROM (SELECT TaskKind AS kind, TaskId AS id, Timestamp AS ended, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) - toInt64(DurationMs) AS began, ${TOOK} AS took, Outcome AS how, ${SETTLES} AS settled, ${GAVE_UP} AS failed, LogAttributes['workerId'] AS worker, ${BEGINS} AS begins
   FROM logs WHERE Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND Kind = 'task' AND ${these} ${OF_ID})`;
 
 /** What starts on a clock: when it ran today, when it should have and did not, and when it runs next. */
@@ -181,7 +184,7 @@ export async function scheduleFile({ env, to, id }: { env: string; to: number; i
   if (!planned) throw new HttpError(404, "This schedule is gone.");
   const scope = scopeOf({ env, from: to - 30 * DAY, to });
   const [rows, life, switched, file] = await Promise.all([
-    query<{ id: string; at: number; took: number; outcome: string; worker: string }>(`SELECT id, min(began) AS at, argMax(took, ended) AS took, argMax(how, ended) AS outcome, argMax(worker, ended) AS worker FROM (${tries("TaskKind = {kind:String}")}) GROUP BY id, round ORDER BY at DESC LIMIT ${RUNS}`, { params: { ...scopeParams(scope), kind: id } }),
+    query<{ id: string; at: number; took: number | null; outcome: string; worker: string }>(`SELECT id, min(began) AS at, argMax(tuple(took), ended).1 AS took, argMax(how, ended) AS outcome, argMax(worker, ended) AS worker FROM (${tries("TaskKind = {kind:String}")}) GROUP BY id, round ORDER BY at DESC LIMIT ${RUNS}`, { params: { ...scopeParams(scope), kind: id } }),
     workerLife(scope),
     planned.switch ? switchedOf({ key: planned.switch, env }) : [],
     info?.handler ? Promise.race([handlerAt(info.handler, env), Bun.sleep(PATIENT)]).catch(() => null) : null,
@@ -190,8 +193,8 @@ export async function scheduleFile({ env, to, id }: { env: string; to: number; i
   const name = blamed(rows.map(({ worker }) => worker));
   const last = name ? life.get(name) : undefined;
   return {
-    runs: runs.map(({ id: run, at, took, outcome }) => ({ id: run, at: Number(at), took: took as number | null, bad: outcome === "failed", missed: false })),
-    usual: middle(runs.map(({ took }) => took)), alert: null, declared: declaredAs(id, { every: planned.every, at: planned.at, ...(planned.at && { timezone: planned.plan.timezone }), switch: planned.switch, ...info, clock: planned.every || planned.at ? "" : planned.words }), /** What it runs. The address is there when Vigie can read the code. */ file: info?.handler ? { path: info.handler, url: file?.url ?? "" } : null,
+    runs: runs.map(({ id: run, at, took, outcome }) => ({ id: run, at: Number(at), took: took ?? undefined, bad: outcome === "failed", missed: false })),
+    usual: middle(runs.flatMap(({ took }) => (took === null ? [] : [took]))), alert: null, declared: declaredAs(id, { every: planned.every, at: planned.at, ...(planned.at && { timezone: planned.plan.timezone }), switch: planned.switch, ...info, clock: planned.every || planned.at ? "" : planned.words }), /** What it runs. The address is there when Vigie can read the code. */ file: info?.handler ? { path: info.handler, url: file?.url ?? "" } : null,
     switched,
     worker: name && heldBy(last, to) ? { name, since: last!.last } : null, beat: null,
   };

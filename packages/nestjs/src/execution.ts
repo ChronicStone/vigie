@@ -1,12 +1,16 @@
-import { context, createContextKey, INVALID_SPAN_CONTEXT, isSpanContextValid, trace, type Span, type Tracer } from '@opentelemetry/api'
-import { createLogger, type AuditableLogger } from 'evlog'
-import { createLoggerStorage } from 'evlog/toolkit/storage'
-import { isOurs, quietly } from '@vigiejs/sdk/app'
+import { context, createContextKey, INVALID_SPAN_CONTEXT, trace, type Span, type Tracer } from '@opentelemetry/api'
+import { executing, type Executing, hostOf, isOurs } from '@vigiejs/sdk/app'
 
-const { storage, useLogger } = createLoggerStorage(
-  'execution context. Import VigieModule.forRoot(), or wrap the work in runJob() or runWithEvent().',
-  '@vigiejs/nestjs:execution',
-)
+const all = executing('Import VigieModule.forRoot()')
+export const executionStorage: Executing['storage'] = all.storage
+/** @deprecated Until 3.0. Write with the logger of your app, or say it with `set` of a `vigie.context`. */
+export const useLogger: Executing['useLogger'] = all.useLogger
+/** @deprecated Until 3.0. Write with the logger of your app, or say it with `set` of a `vigie.context`, which works everywhere. */
+export const getActiveLogger: Executing['getActiveLogger'] = all.getActiveLogger
+/** @deprecated Until 3.0. Use `vigie.run(name, work)`, and the logger of your app in it. */
+export const runWithEvent: Executing['runWithEvent'] = all.runWithEvent
+/** Everything here that is followed is said through the contract of adapters. An outbox names no queue. */
+export const host = hostOf({ name: '@vigiejs/nestjs', version: 1 }, { queued: (queue) => `${queue ?? 'outbox'} add`, joins: true })
 
 /** Where the HTTP instrumentation of OpenTelemetry leaves the span of the whole request. Each middleware has one of its own, over by the time the route is known. */
 const REQUEST = createContextKey('OpenTelemetry SDK Context Key RPC_METADATA')
@@ -17,33 +21,7 @@ export const tracer = (): Tracer => (isOurs() ? trace.getTracer('@vigiejs/nestjs
 const none = trace.wrapSpanContext(INVALID_SPAN_CONTEXT)
 const NONE = { startSpan: () => none, startActiveSpan: (...given: unknown[]) => (given.at(-1) as (span: Span) => unknown)(none) } as unknown as Tracer
 
-/** The trace and span of the current OpenTelemetry span, so Vigie can join an event to its trace. */
-export function getActiveTraceContext(): { traceId?: string; spanId?: string } {
-  const spanContext = trace.getActiveSpan()?.spanContext()
-  return spanContext && isSpanContextValid(spanContext) ? { traceId: spanContext.traceId, spanId: spanContext.spanId } : {}
-}
-
 /** What Vigie asks for itself, or a loop that finds nothing, is nobody's work: it leaves no trace. */
 export const unseen = <T>(run: () => T) => context.with(context.active().setValue(createContextKey('OpenTelemetry SDK Context Key SUPPRESS_TRACING'), true), run)
 
-/** One event around any piece of work outside a request: a script, a cron, a queue job. */
-export async function runWithEvent<Result>(event: Record<string, unknown>, execute: (logger: AuditableLogger) => Result | Promise<Result>) {
-  const logger = createLogger({ ...event, ...getActiveTraceContext() })
-  const started = performance.now()
-  return storage.run(logger, async () => {
-    try {
-      return await execute(logger)
-    } catch (error) {
-      quietly(() => logger.error(error instanceof Error ? error : new Error(String(error))))
-      throw error
-    } finally {
-      quietly(() => {
-        if (typeof logger.getContext().durationMs !== 'number') logger.set({ durationMs: Math.round(performance.now() - started) })
-        logger.emit()
-      })
-    }
-  })
-}
-
-export { storage as executionStorage, useLogger }
-export type { AuditableLogger }
+export { type AppLog, getActiveTraceContext } from '@vigiejs/sdk/app'

@@ -1,4 +1,6 @@
 import { withoutSecrets } from "./addresses.ts";
+import { ahead } from "./ahead.ts";
+import { readOnceClean } from "./again.ts";
 
 /**
  * The client of a database writes in its errors what was in the query: who signed up, with which address, born when.
@@ -27,17 +29,6 @@ function hideParams(text: string) {
     PARAMS.lastIndex = end;
   }
   return done ? out + text.slice(done) : text;
-}
-/** Where the next one is, from there on. It is looked for once, so a long text is read once. */
-function ahead(text: string, what: RegExp) {
-  let at = -1;
-  return (from: number) => {
-    if (at < from) {
-      what.lastIndex = from;
-      at = what.exec(text)?.index ?? text.length;
-    }
-    return at;
-  };
 }
 /** The end of the line, or of the part when it is its last. */
 const lineOf = (part: string) => (part.includes("\n") ? part.slice(0, part.indexOf("\n")) : part);
@@ -136,16 +127,20 @@ function hideByKnex(text: string) {
 }
 
 export function withoutValues(text: string, found?: () => void): string {
-  let out = text;
-  try {
-    out = hidden(text);
-  } catch {
-    // Node cannot read a query of some 10 MB so. What cannot be read is not sent.
-    out = "[REDACTED]";
-  }
+  // Whatever is looked for here is said in words.
+  if (!text.includes(" ")) return text;
+  const out = read(text);
   if (out !== text) found?.();
   return out;
 }
+const read = readOnceClean((text) => {
+  try {
+    return hidden(text);
+  } catch {
+    // Node cannot read a query of some 10 MB so. What cannot be read is not sent.
+    return "[REDACTED]";
+  }
+});
 function hidden(text: string) {
   let out = hideByKnex(text);
   if (out.includes(QUERY)) out = hideParams(out);
@@ -155,16 +150,15 @@ function hidden(text: string) {
 }
 
 /** The query of a step is no error: Knex keeps its values apart, and a `-` in it is a minus. */
-const IS_QUERY = /^(?:db\.query\.text|db\.statement|repeatedStatement)$/;
+const QUERIES = new Set(["db.query.text", "db.statement", "repeatedStatement"]);
 /** The same for every text of an event, or of what is said in a step, and the secrets of its addresses. Written in place. */
-export function hideValues(held: unknown, seen = new Set<object>()): void {
-  if (typeof held !== "object" || held === null || ArrayBuffer.isView(held) || seen.has(held)) return;
-  seen.add(held);
+export function hideValues(held: unknown, seen?: Set<object>): void {
+  if (typeof held !== "object" || held === null || ArrayBuffer.isView(held) || seen?.has(held)) return;
   const own = held as Record<string, unknown>;
   for (const key of Object.keys(own)) {
     const value = own[key];
-    if (typeof value !== "string") hideValues(value, seen);
-    else if (!IS_QUERY.test(key)) {
+    if (typeof value === "object" && value !== null) hideValues(value, (seen ??= new Set()).add(held));
+    else if (typeof value === "string" && !QUERIES.has(key)) {
       const said = withoutSecrets(withoutValues(value));
       if (said !== value) own[key] = said;
     }

@@ -11,7 +11,7 @@ const VARIES = /port|address|url\.full|user_agent|http\.url|http\.host|sentry\.|
 /** The tree of what was sent, without its ids and its times. */
 function spansOf(body: Uint8Array, path: string): (Span & { id: string; parent: string })[] {
   const value = (of: any) => String(of?.stringValue ?? of?.intValue ?? of?.boolValue ?? of?.doubleValue ?? JSON.stringify(of));
-  if (path.includes("/v1/traces")) return decodeProtobuf("traces", body).resourceSpans.flatMap(({ scopeSpans }: any) => scopeSpans.flatMap(({ spans }: any) => spans.map((span: any) => ({ id: String(span.spanId), parent: String(span.parentSpanId ?? ""), name: span.name, kind: String(span.kind), above: "", attributes: Object.fromEntries((span.attributes ?? []).map(({ key, value: of }: any) => [key, value(of)])) }))));
+  if (path.includes("/v1/traces")) return (body[0] === 0x7b ? JSON.parse(new TextDecoder().decode(body)) : decodeProtobuf("traces", body)).resourceSpans.flatMap(({ scopeSpans }: any) => scopeSpans.flatMap(({ spans }: any) => spans.map((span: any) => ({ id: String(span.spanId), parent: String(span.parentSpanId ?? ""), name: span.name, kind: String(span.kind), above: "", attributes: Object.fromEntries((span.attributes ?? []).map(({ key, value: of }: any) => [key, value(of)])) }))));
   // An envelope of Sentry: a line for each header, and its item.
   return new TextDecoder().decode(body).split("\n").flatMap((line) => {
     const item = line.startsWith("{") ? (JSON.parse(line) as any) : {};

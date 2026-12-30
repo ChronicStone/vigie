@@ -5,7 +5,7 @@ import { join, relative, sep } from "node:path";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { nextRoutes } from "../plugin/routes.ts";
 import { wordsUnder } from "../plugin/words.ts";
-import { findLocal, KEYLESS, type Options, pageOptions, pagesSend, settingsOf, takesMaps } from "../plugin/settings.ts";
+import { findLocal, keyNow, KEYLESS, type Options, pageOptions, pagesSend, settingsOf, takesMaps } from "../plugin/settings.ts";
 import { register } from "./register.ts";
 
 export { register } from "./register.ts";
@@ -27,6 +27,7 @@ async function withOurs(config: Config, options: Options, phase: string): Promis
   const root = process.cwd();
   const isDev = phase === "phase-development-server";
   const settings = settingsOf(options, process.env, { root, mode: isDev ? "development" : "production" });
+  keyNow(settings);
   if (isDev) settings.url ??= await findLocal();
   if (!settings.url) {
     if (phase === BUILDS) console.warn("vigie: VIGIE_URL is not set, so this build sends nothing.");

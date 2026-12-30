@@ -3,7 +3,7 @@ import type Configure from '@adonisjs/core/commands/configure'
 import { askForKey, type Found, logsOf, nameEnv, replacedIn, sayHello, setEnv, vigieGiven, vigieHere } from '@vigiejs/sdk/setup'
 import { stubsRoot } from './stubs/main.js'
 
-/** Not the official package, which is set up here. */
+/** Not the official package of Adonis, which apps of 2.3 have. */
 const BRINGS_OTEL_ALREADY = /^@opentelemetry\/sdk-(?:node|trace-node|trace-base|trace)$/m
 type Package = { name?: string; version?: string; dependencies?: Record<string, string> }
 const packageOf = (command: Configure) => JSON.parse(readFileSync(command.app.makePath('package.json'), 'utf8')) as Package
@@ -18,19 +18,17 @@ function identity(command: Configure) {
   }
 }
 
-/** @adonisjs/otel starts with bin/server.ts alone, and a worker is a command: without this its runs have no trace. */
-async function traceWorkers(command: Configure) {
+/** First in the server, before what it loads. A worker is a command, and any other command starts without it. */
+async function followFromTheStart(command: Configure) {
   const project = await (await command.createCodemods()).getTsMorphProject()
-  const file = project?.getSourceFile(command.app.makePath('bin/console.ts'))
-  if (!file || file.getText().includes('otel.js')) return
-  file.insertStatements(0, [
-    '/**',
-    ' * Workers are traced like the server. Any other command starts without it.',
-    ' */',
-    "if (/^(outbox:run|queue:work)$/.test(process.argv[2] ?? '')) await import('../otel.js')",
-    '',
-  ])
-  await file.save()
+  const first = async (path: string, ...lines: string[]) => {
+    const file = project?.getSourceFile(command.app.makePath(path))
+    if (!file || file.getText().includes('otel.js')) return
+    file.insertStatements(file.getImportDeclarations()[0]?.getChildIndex() ?? 0, [...lines, ''])
+    await file.save()
+  }
+  await first('bin/server.ts', '/**', ' * Before everything else, so that what the app loads is followed.', ' */', "import '../otel.js'")
+  await first('bin/console.ts', '/**', ' * Workers are traced like the server. Any other command starts without it.', ' */', "if (/^(outbox:run|queue:work)$/.test(process.argv[2] ?? '')) await import('../otel.js')")
 }
 
 /**
@@ -45,25 +43,13 @@ export async function configure(command: Configure) {
   const inGit = existsSync(example) ? readFileSync(example, 'utf8') : undefined
   const service = about.APP_NAME
 
-  /** Traces and metrics come from the official package. It is set up first, pointed at Vigie. */
   const hadOtel = existsSync(command.app.configPath('otel.ts'))
   // One that is there already, whatever it is called, stays the only one.
   const beside = Boolean(process.env.VIGIE_BESIDE) || BRINGS_OTEL_ALREADY.test(Object.keys(packageOf(command).dependencies ?? {}).join('\n'))
   if (!hadOtel && !beside) {
-    const installed = '@adonisjs/otel' in (packageOf(command).dependencies ?? {}) || (await installer.installPackages([{ name: '@adonisjs/otel', isDevDependency: false }]))
-    if (installed) {
-      const { exitCode } = await command.kernel.exec('configure', ['@adonisjs/otel'])
-      if (exitCode === 0) {
-        // Replace the config it just wrote with one that sends to Vigie.
-        const overwrite = await command.createCodemods()
-        overwrite.overwriteExisting = true
-        await overwrite.makeUsingStub(stubsRoot, 'config/otel.stub', {})
-        // It also wrote these three in .env, over what the app had there.
-        await overwrite.defineEnvVariables(about)
-        await traceWorkers(command)
-      }
-      else command.logger.warning('Traces are not set up: @adonisjs/otel failed to configure. Events still go to Vigie.')
-    }
+    await installer.makeUsingStub(stubsRoot, 'otel.stub', {})
+    await installer.defineEnvVariables(about)
+    await followFromTheStart(command)
   }
 
   let vigie: Found | null = null
@@ -113,8 +99,11 @@ export async function configure(command: Configure) {
 
   if (beside && !hadOtel && !process.env.VIGIE_INIT) command.logger.info('OpenTelemetry follows this app already, and stays as it is. To have its requests in Vigie too: https://vigie.chronicstone.dev/docs/start/beside')
   if (hadOtel) {
-    command.logger.info('config/otel.ts already existed, so it was left alone. To send traces to Vigie, add this destination:')
-    command.logger.log("  destinations: { vigie: destinations.otlp({ endpoint: env.get('VIGIE_URL') + '/otlp', headers: { authorization: 'Bearer ' + env.get('VIGIE_KEY') } }) }")
+    command.logger.info('config/otel.ts already existed, so it was left alone. With nothing else in it, delete it, and let otel.ts say:')
+    command.logger.log("  import { start } from '@vigiejs/adonis/start'")
+    command.logger.log("  await start(() => import('#config/vigie'))")
+    command.logger.info('To keep it, add followQueries() of @vigiejs/adonis to its spanProcessors, and this destination:')
+    command.logger.log("  vigie: destinations.otlp({ endpoint: env.get('VIGIE_URL') + '/otlp', headers: { authorization: 'Bearer ' + env.get('VIGIE_KEY') } })")
   }
 
   if (inGit !== undefined) {

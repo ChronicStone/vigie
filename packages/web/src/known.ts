@@ -7,6 +7,8 @@ const WORDS = Symbol.for("vigie.words");
 export const words = ((globalThis as { [WORDS]?: Set<string> })[WORDS] ??= new Set());
 /** What the frameworks themselves write in an address. */
 const FIXED = /^(?:v\d|api|graphql|trpc|_serverFn|_server|_next|_nuxt|_app|_ipx|image|assets|static|media|immutable|_payload\.json|__data\.json)$/;
+/** What a route is called is written in the app, also when it is the name of a file. */
+export const learnRoute = (route: string) => route.split("/").forEach((part) => /^[\w-]+$/.test(part) && words.add(part));
 export const isKnown = (word: string) => FIXED.test(word) || words.has(word);
 
 /** `/orders/7781/lines` is `/orders/:id/lines`. `nameOf`: what the router calls this part. */
@@ -41,14 +43,14 @@ const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
 const bare = (path: string) => path.replace(/[?#].*$/, "");
 const placed = (path: string) => (CODE.test(bare(path)) ? bare(path) : shapeOf(bare(path)));
 
-/** A text without what was in its addresses, and without e-mails. */
+/** A text without what was in its addresses, and without e-mails. Each expression takes whole words or a few signs, so a long text is read once. */
 export const cleaned = (text: string) =>
   text
-    .replace(/[^\s"'`(<=:/]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/gi, ":email")
-    .replace(/(^|[\s"'`(=[])([a-z]+:\/\/[^\s/?#"'`)<>]+)?(\/[^\s"'`)<>]*?)([.,;:!]*)(?=$|[\s"'`)<>])/gi, (_, before: string, site = "", path: string, end: string) => `${before}${site}${placed(path)}${end}`)
-    .replace(/([a-z]+:\/\/[^\s/?#"'`)<>]+)#[^\s"')<>]*/gi, "$1")
-    .replace(/\?[^\s"'):]*|#[^\s"')]*=[^\s"')]*/g, "");
+    .replace(/[^\s"'`(<=:/]+/g, (word) => word.replace(/^.+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/i, ":email"))
+    .replace(/(^|[\s"'`(=[])([a-z]+:\/\/[^\s/?#"'`)<>]+)?(\/[^\s"'`)<>]*?)([.,;:!]{0,9})(?=$|[\s"'`)<>])/gi, (_, before: string, site = "", path: string, end: string) => `${before}${site}${placed(path)}${end}`)
+    .replace(/(:\/\/[^\s/?#"'`)<>]+)#[^\s"')<>]*/g, "$1")
+    .replace(/\?[^\s"'):]*|#[^\s"')=#]*=[^\s"')]*/g, "");
 
 /** A stack repeats the message, and names the page itself for a script that is written in it. A folder of Next has brackets in its name. */
 export const cleanedStack = (stack: string, message: string) =>
-  stack.replace(message, () => cleaned(message)).replace(/(https?:\/\/[^\s/?#:)]+(?::\d+(?=\/))?)(\S*?)((?::\d+){0,2})(?=[),]*(?:\s|$))/g, (_, site: string, path: string, at: string) => `${site}${placed(path)}${at}`);
+  stack.replace(message, () => cleaned(message)).replace(/(https?:\/\/[^\s/?#:)]+(?::\d+(?=\/))?)(\S*?)((?::\d+){0,2})(?=[),]{0,9}(?:\s|$))/g, (_, site: string, path: string, at: string) => `${site}${placed(path)}${at}`);

@@ -8,7 +8,7 @@
 .ticker b { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--k-edge); color: var(--k-lit); font-size: var(--k-text-figure); font-weight: var(--k-weight-strong); line-height: var(--k-lead-figure); letter-spacing: var(--k-track-figure); white-space: nowrap; }
 /* How it moved, at the end of the line of its name. The menu takes that place under the pointer. */
 .ticker em { grid-row: 1; grid-column: 2; padding-right: var(--k-edge); overflow: hidden; color: var(--k-muted); font-style: normal; white-space: nowrap; }
-@media (hover: hover) { .ticker:has(> [data-more]):is(:hover, :focus-within) em { opacity: 0; } }
+@media (hover: hover) { .ticker:has(> [data-more]):is(:hover, :focus-within) em { opacity: 0; pointer-events: none; } }
 @media (hover: none) { .ticker:has(> [data-more]) em { padding-right: 40px; } }
 .ticker > p { grid-column: 1 / -1; margin: 0; padding: 0 var(--k-edge); color: var(--k-text-2); line-height: var(--k-lead); }
 .curve { display: flex; grid-column: 1 / -1; align-self: stretch; min-height: 0; margin-top: 8px; }

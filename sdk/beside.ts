@@ -15,30 +15,24 @@ export type Instrumentation = {
   disable(): void;
   _modules?: readonly { name: string }[];
 };
-type Include = (string | RegExp)[];
-type Hooks = { supportsSyncHooks?(): boolean; createHook?(meta: { url: string }): { applyOptions(data: object): void; resolveSync: ResolveHookSync; loadSync: LoadHookSync } };
+type Hook = { supportsSyncHooks(): boolean; applyOptions(data: object): void; resolveSync: ResolveHookSync; loadSync: LoadHookSync };
 /**
  * Modules that the app imports are followed by this. Those that it requires need nothing. Only those that something here
  * follows: by itself it opens every file of the app, on another thread, and theirs does it once more on top of ours.
  */
-export function followImports(instrumentations: readonly Instrumentation[], from: string): void {
-  const names = [...new Set(instrumentations.flatMap(({ _modules = [] }) => _modules.map(({ name }) => name)))];
+export function followImports(names: readonly string[], hook: string): void {
   const inFolder = (name: string) => new RegExp(`/node_modules/${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`);
-  const include = names.flatMap((name): Include => (isBuiltin(name) ? [name, `node:${name}`] : [inFolder(name)]));
-  const data = include.length ? { include } : {};
-  const own = createRequire(from);
-  try {
-    const { supportsSyncHooks, createHook } = own("import-in-the-middle/create-hook.mjs") as Hooks;
-    if (supportsSyncHooks?.() && createHook) {
-      // Not its own `register`, which works once in a process: theirs may ask for it later.
-      const { applyOptions, resolveSync, loadSync } = createHook({ url: pathToFileURL(own.resolve("import-in-the-middle/hook.mjs")).href });
-      applyOptions(data);
-      // Not by its name above: an older Node has none, and would stop there.
+  const include = [...new Set(names)].flatMap((name): (string | RegExp)[] => (isBuiltin(name) ? [name, `node:${name}`] : [inFolder(name)]));
+  // An older Node has none, and says so only by what is missing. Its loader is on another thread.
+  if (typeof module.registerHooks === "function") {
+    const { supportsSyncHooks, applyOptions, resolveSync, loadSync } = createRequire(import.meta.url)(hook) as Hook;
+    if (supportsSyncHooks()) {
+      applyOptions({ include });
       module.registerHooks({ resolve: resolveSync, load: loadSync });
       return;
     }
-  } catch {}
-  module.register(pathToFileURL(own.resolve("import-in-the-middle/hook.mjs")), { data });
+  }
+  module.register(pathToFileURL(hook), { data: { include } });
 }
 /** What says something without a trace: how the process is, and what the app logs. */
 const ASIDE = /instrumentation-(?:runtime-node|host-metrics|pino|winston|bunyan)$/;

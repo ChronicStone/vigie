@@ -1,7 +1,10 @@
+import { TOOK } from "../lib/took.ts";
 import { query } from "../lib/clickhouse.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
 import { registry } from "../extensions/index.ts";
+import { EXT_METHOD, EXT_OP } from "../lib/said-calls.ts";
 import { bucketOf, bucketTimes, dt, fillTime, HttpError, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
+import { BAD_CALL } from "../lib/failed-call.ts";
 
 export const minuteWhere = (scope: Scope) => {
   const parts = ["Minute >= toStartOfMinute(toDateTime64({from:String}, 3))", "Minute < toDateTime64({to:String}, 3)", "Environment = {env:String}"];
@@ -178,15 +181,10 @@ async function entryOf(traces: string[]) {
   return new Map(rows.map((r) => [r.traceId, r]));
 }
 
-/** A provider call failed when it answered 4xx or 5xx, or when the span says so: a call that never got an answer has no status. */
-export const EXT_FAILED = "(HttpStatus >= 400 OR StatusCode = 'Error')";
-export const EXT_METHOD = "if(SpanAttributes['http.request.method'] != '', SpanAttributes['http.request.method'], SpanAttributes['http.method'])";
-const foldPath = (path: string) => `replaceRegexpAll(replaceRegexpAll(splitByChar('?', ${path})[1], '[0-9a-fA-F][0-9a-fA-F-]{15,}', ':id'), '/[0-9]{2,}', '/:id')`;
-/**
- * What a call did, in the best words the span carries. Our own providers name the operation.
- * AWS SDK spans carry older http.* keys: S3 becomes GetObject and so on, SES keeps its path with ids folded.
- */
-export const EXT_OP = `multiIf(SpanAttributes['provider.operation'] != '', SpanAttributes['provider.operation'], extractURLParameter(SpanAttributes['http.target'], 'x-id') != '', extractURLParameter(SpanAttributes['http.target'], 'x-id'), PeerHost LIKE '%.s3.%', transform(${EXT_METHOD}, ['GET', 'HEAD', 'PUT', 'DELETE', 'POST'], ['GetObject', 'HeadObject', 'PutObject', 'DeleteObject', 'PostObject'], SpanName), SpanAttributes['url.full'] != '', ${foldPath("path(SpanAttributes['url.full'])")}, SpanAttributes['http.target'] != '', ${foldPath("SpanAttributes['http.target']")}, SpanName)`;
+export { EXT_METHOD, EXT_OP };
+export const EXT_FAILED = BAD_CALL;
+/** One whose answer the app read and nobody classified went neither well nor badly: it is in no rate. */
+export const EXT_JUDGED = "SpanAttributes['provider.answer'] != 'answered'";
 
 export const extWhere = "Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3) AND Environment = {env:String} AND PeerHost != '' AND DbStatement = '' AND SpanAttributes['db.system'] = ''";
 type ExtStats = { calls: number; errors: number; failed: number; avg: number; p95: number };
@@ -302,7 +300,7 @@ export async function services(input: ScopeInput) {
   const params = scopeParams(scope);
   const instanceRows = await query<{ name: string; id: string; version: string; events: number; lastSeen: number }>(`SELECT ServiceName AS name, InstanceId AS id, anyLast(ServiceVersion) AS version, count() AS events, toUnixTimestamp(max(Timestamp)) * 1000 AS lastSeen FROM logs WHERE ${where(scope)} AND InstanceId != '' GROUP BY name, id ORDER BY lastSeen DESC`, { params });
   const [rows, sparks] = await Promise.all([
-    query<{ name: string; version: string; events: number; errors: number; p95: number; instances: number; lastSeen: number }>(`SELECT ServiceName AS name, anyLast(ServiceVersion) AS version, count() AS events, countIf(SeverityText IN ('error', 'fatal') OR (Outcome = 'failed' AND Kind = 'task')) AS errors, quantileTDigest(0.95)(DurationMs) AS p95, uniqExact(InstanceId) AS instances, toUnixTimestamp(max(Timestamp)) * 1000 AS lastSeen FROM logs WHERE ${where(scope)} GROUP BY name ORDER BY name`, { params }),
+    query<{ name: string; version: string; events: number; errors: number; p95: number; instances: number; lastSeen: number }>(`SELECT ServiceName AS name, anyLast(ServiceVersion) AS version, count() AS events, countIf(SeverityText IN ('error', 'fatal') OR (Outcome = 'failed' AND Kind = 'task')) AS errors, quantileTDigestIf(0.95)(${TOOK}, Kind IN ('request', 'task')) AS p95, uniqExact(InstanceId) AS instances, toUnixTimestamp(max(Timestamp)) * 1000 AS lastSeen FROM logs WHERE ${where(scope)} GROUP BY name ORDER BY name`, { params }),
     query<{ name: string; t: number; n: number }>(`SELECT ServiceName AS name, ${bucketOf("Timestamp")} AS t, count() AS n FROM logs WHERE ${where(scope)} GROUP BY name, t ORDER BY t`, { params }),
   ]);
   const minutes = Math.max(1, (scope.to - scope.from) / 60000);

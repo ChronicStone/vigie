@@ -69,12 +69,12 @@ function Flows({ board, q, onClear }: { board?: Board; q: string; onClear: () =>
 }
 const SPANS: Record<number, Span> = { 1: 12, 2: 6, 3: 4 };
 
-const EXAMPLE = `import { vigie, route } from "@vigiejs/sdk";
+const EXAMPLE = `import { defineEntity, defineFlow, route } from "@vigiejs/sdk";
 import { MakeLabel, SendInvoice } from "./app/jobs";
 
-export const order = vigie.entity("order", { label: "Orders" });
+export const order = defineEntity("order", { label: "Orders" });
 
-vigie.flow("shipping", {
+defineFlow("shipping", {
   follow: order,
   steps: {
     paid: { on: route("orders.pay"), id: ({ params }) => params.id },

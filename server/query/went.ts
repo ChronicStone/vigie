@@ -9,6 +9,8 @@ const flowOf = (key: string, bounds: Bounds, where: readonly FilterJson[] = []) 
   const rows = rowsOf({ from: key, ...(where.length && { where: [...where] }) }, bounds);
   return rows instanceof JourneyRows ? rows : refuse("from", `"${key}" is not a flow.`);
 };
+/** Something ends these, and there are too many in the period to say which ones began again. */
+export const areTooMany = (key: string, bounds: Bounds) => { const rows = rowsOf({ from: key }, bounds); return rows instanceof JourneyRows && rows.isTooLong; };
 const text = (rows: JourneyRows, field: string) => rows.column(field, field).text!;
 
 /** SQL: the visits that came to the last step of a flow, as `visit`, the `cityHash64` of their name, and when, in ms. */

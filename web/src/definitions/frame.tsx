@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "@web/shell/theme.ts";
-import { Block, Pad } from "../kit/index.ts";
+import { Block, Pad, Section } from "../kit/index.ts";
 import { useLayouts } from "@web/lib/definitions.ts";
 import css from "./definitions.module.css";
 
@@ -9,7 +9,7 @@ const COLOURS = { "--ink": "--k-lit", "--text": "--k-text", "--muted": "--k-mute
 const TALLEST = 1600;
 
 /** A React component of the team's own, in a frame that sees its props and nothing else of Vigie. */
-export function Frame({ name, title, props, span }: { name: string; title: string; /** Undefined until its questions are answered. */ props: Record<string, unknown> | undefined; span: 3 | 4 | 6 | 12 }) {
+export function Frame({ name, title, props, span, isPart }: { /** Of a drawer, whose parts have no box. */ isPart?: boolean; name: string; title: string; /** Undefined until its questions are answered. */ props: Record<string, unknown> | undefined; span: 3 | 4 | 6 | 12 }) {
   const { layouts } = useLayouts();
   const theme = useTheme();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -33,11 +33,10 @@ export function Frame({ name, title, props, span }: { name: string; title: strin
     // The frame has no address of its own to name here. What it is given is what the team put in it.
     frame.current.contentWindow?.postMessage({ vigie: "props", theme, colours, props: JSON.parse(given) as object }, "*");
   }, [ready, given, theme]);
-  return (
-    <Block span={span} kind="class" title={title}>
+  const drawn = (
       <Pad>
         <iframe key={layouts.components[name]} ref={frame} className={css.frame} title={title} sandbox="allow-scripts" src={`/api/definitions/component?name=${encodeURIComponent(name)}&version=${layouts.components[name] ?? ""}`} style={{ height: height || 120, colorScheme: theme }} />
       </Pad>
-    </Block>
   );
+  return isPart ? <Section plain title={title}>{drawn}</Section> : <Block span={span} kind="class" title={title}>{drawn}</Block>;
 }

@@ -1,8 +1,7 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP, isIPv4, isIPv6 } from "node:net";
+import { BlockList, isIP, isIPv4 } from "node:net";
+import { plain } from "../../sdk/visitor.ts";
 
-/** As IPv6 writes one of IPv4. */
-export const plain = (address: string) => address.trim().replace(/^::ffff:(?=\d+\.)/i, "");
 const family = (address: string) => (isIPv4(address) ? "ipv4" : "ipv6");
 
 /** A name of the network, such as that of a container. One that holds no letter is an address with a mistake in it. */
@@ -56,10 +55,4 @@ export function addressOf(peer: string | null | undefined, forwarded: string | n
   return address;
 }
 
-/** Who counts as one visitor: an address of IPv4, or the /64 that one line or one machine is given in IPv6. */
-export function visitorAt(address: string | null) {
-  if (!address || !isIPv6(address)) return address ?? "";
-  const [before, after] = address.toLowerCase().split("::").map((part) => part.split(":").filter(Boolean).flatMap((group) => (group.includes(".") ? [group, group] : [group]))) as [string[], string[]?];
-  const zeros = after ? Array<string>(8 - before.length - after.length).fill("0") : [];
-  return `${[...before, ...zeros, ...(after ?? [])].slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":")}::/64`;
-}
+export { plain, visitorAt } from "../../sdk/visitor.ts";

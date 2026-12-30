@@ -9,101 +9,58 @@
  * edge. A span may hold anything that the app gave: nothing that is done with it here ever throws into the app.
  */
 import { drain, isRefusal } from "./drain.ts";
-import { readEnv } from "./env.ts";
-import { stacksInOwnFiles } from "./files.ts";
-import { briefly, unseen, unsent } from "./quietly.ts";
+import { fromEnv, readEnv } from "./env.ts";
+import { atLast, enough } from "./leaving.ts";
+import { type Ended, written } from "./otlp.ts";
+import { briefly, unsent } from "./quietly.ts";
+import { unseen } from "./unseen.ts";
 import { refused, say } from "./say.ts";
 
-type Time = readonly [seconds: number, nanos: number];
-type Attributes = Record<string, unknown>;
-type Around = { traceId: string; spanId: string; traceFlags?: number };
-type Scope = { name: string; version?: string };
-/** What every version of OpenTelemetry gives of a span that has ended. */
-type Ended = {
-  name: string; kind: number; spanContext(): Around; startTime: Time; endTime: Time; status: { code: number; message?: string };
-  attributes: Attributes; events: readonly { name: string; time: Time; attributes?: Attributes }[]; links: readonly { context: Around; attributes?: Attributes }[];
-  resource: { attributes: Attributes }; parentSpanContext?: Around; parentSpanId?: string; instrumentationScope?: Scope; instrumentationLibrary?: Scope;
-};
 export type SpansOptions = { /** Without it, `VIGIE_URL`, also from a `.env`. */ url?: string; /** Without it, `VIGIE_KEY`. */ key?: string };
 export type VigieSpans = { onStart(): void; onEnd(span: Ended): void; forceFlush(): Promise<void>; shutdown(): Promise<void> };
 
-const EVERY = 1_000;
-const AT_ONCE = 512;
-/** In memory, while Vigie does not answer. */
-const MOST = 10_000;
+/** By the names of OpenTelemetry. `maxQueueSize`: in memory, while Vigie does not answer. */
+type Batch = { scheduledDelayMillis?: number; maxExportBatchSize?: number; maxQueueSize?: number; exportTimeoutMillis?: number; /** Hears of those that leave, just before. */ leaving?: (spans: readonly Ended[]) => void };
 
-function nanos([seconds, more]: Time) {
-  const at = BigInt(seconds) * 1_000_000_000n + BigInt(Math.round(more));
-  if (at < 0n) throw new RangeError("A span has a time before 1970");
-  return String(at);
-}
-const valueOf = (value: unknown): object => {
-  if (typeof value === "boolean") return { boolValue: value };
-  // JSON has no word for what is no number.
-  if (typeof value === "number" && Number.isFinite(value)) return Number.isSafeInteger(value) ? { intValue: String(value) } : { doubleValue: value };
-  if (Array.isArray(value)) return { arrayValue: { values: value.map(valueOf) } };
-  return { stringValue: String(value) };
-};
-const listOf = (attributes: Attributes = {}) => Object.entries(attributes).flatMap(([key, value]) => (value === undefined || value === null ? [] : [{ key, value: valueOf(value) }]));
-
-function spanOf(span: Ended) {
-  const { traceId, spanId } = span.spanContext();
-  return {
-    traceId, spanId, parentSpanId: span.parentSpanContext?.spanId ?? span.parentSpanId, name: span.name,
-    // OTLP counts from one, where zero is not said.
-    kind: span.kind + 1, startTimeUnixNano: nanos(span.startTime), endTimeUnixNano: nanos(span.endTime),
-    attributes: listOf(span.attributes),
-    events: span.events.map(({ name, time, attributes }) => ({ name, timeUnixNano: nanos(time), attributes: listOf(stacksInOwnFiles({ ...attributes })) })),
-    links: span.links.map(({ context, attributes }) => ({ traceId: context.traceId, spanId: context.spanId, attributes: listOf(attributes) })),
-    status: { code: span.status.code, message: span.status.message },
-  };
-}
-
-/** Each by itself, so that one that cannot be written takes no other along. */
-function written(spans: readonly Ended[]): string | undefined {
-  const all = new Map<unknown, { resource: string; scopes: Map<unknown, { scope: string; spans: string[] }> }>();
-  for (const span of spans) {
-    try {
-      const text = JSON.stringify(spanOf(span));
-      const { resource, instrumentationScope: scope = span.instrumentationLibrary } = span;
-      const of = all.get(resource) ?? { resource: JSON.stringify({ attributes: listOf(resource.attributes) }), scopes: new Map() };
-      const within = of.scopes.get(scope) ?? { scope: JSON.stringify({ name: scope?.name, version: scope?.version }), spans: [] };
-      within.spans.push(text);
-      of.scopes.set(scope, within);
-      all.set(resource, of);
-    } catch (error) {
-      unsent(error);
-    }
-  }
-  if (!all.size) return undefined;
-  const resources = [...all.values()].map(({ resource, scopes }) => `{"resource":${resource},"scopeSpans":[${[...scopes.values()].map(({ scope, spans: own }) => `{"scope":${scope},"spans":[${own.join()}]}`).join()}]}`);
-  return `{"resourceSpans":[${resources.join()}]}`;
-}
-
+/** As a text, which is a sixth of what it takes in memory: what is kept while Vigie is away, whatever is in the spans. */
+const MOST_AWAY = 4_000_000;
 const NONE: VigieSpans = { onStart() {}, onEnd() {}, forceFlush: async () => {}, shutdown: async () => {} };
-export function vigieSpans({ url, key }: SpansOptions = {}): VigieSpans {
+export function vigieSpans({ url, key }: SpansOptions = {}, { scheduledDelayMillis: every = 1_000, maxExportBatchSize: atOnce = 512, maxQueueSize: most = 10_000, exportTimeoutMillis: longest = 10_000, leaving = () => {} }: Batch = {}): VigieSpans {
   readEnv();
-  const env = globalThis.process?.env ?? {};
-  const [base, secret] = [(url ?? env.VIGIE_URL)?.replace(/\/$/, ""), key ?? env.VIGIE_KEY];
+  const said = fromEnv();
+  const [base, secret] = [(url ?? said.url)?.replace(/\/$/, ""), key ?? said.key];
   if (!base) return NONE;
   const waiting: Ended[] = [];
-  const size = { now: AT_ONCE, most: AT_ONCE };
+  let [ceiling, usual] = [most, 1_000];
+  const size = { now: atOnce, most: atOnce };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sending = Promise.resolve();
-  let isOver = false;
-  const later = (after = EVERY) => {
+  let [isOver, lost] = [false, 0];
+  const later = (after = every) => {
     timer ??= setTimeout(() => ((timer = undefined), void flush()), after);
     timer.unref?.();
   };
   const headers = { "content-type": "application/json", ...(secret && { authorization: `Bearer ${secret}` }) };
   async function post(body: string) {
-    const answer = await unseen(() => fetch(`${base}/otlp/v1/traces`, { method: "POST", headers, body, signal: AbortSignal.timeout(10_000) }));
+    const answer = await unseen(() => fetch(`${base}/otlp/v1/traces`, { method: "POST", headers, body, signal: enough(longest) }));
     await answer.body?.cancel().catch(() => {});
     return answer;
   }
+  function write(spans: readonly Ended[]) {
+    leaving(spans);
+    const text = written(spans);
+    // A few that are long say little of the others.
+    if (text) usual += (text.length / spans.length - usual) * Math.min(1, spans.length / atOnce);
+    return text;
+  }
   async function send() {
-    const stopped = await drain(waiting, { url: base!, write: written, post, size });
-    waiting.splice(MOST);
+    const stopped = await drain(waiting, { url: base!, write, post, size });
+    ceiling = stopped === undefined ? most : Math.min(most, Math.ceil(MOST_AWAY / usual));
+    lost += waiting.splice(ceiling).length;
+    if (stopped === undefined && lost) {
+      say(`${lost} steps of requests were lost: Vigie did not answer, or they came faster than they could leave.`);
+      lost = 0;
+    }
     if (stopped === undefined) return void (waiting.length && later());
     if (!isRefusal(stopped)) {
       if (stopped === 404) say(`Vigie at ${base} answered 404. The requests of this app wait, and are sent again. If it goes on, look at VIGIE_URL.`);
@@ -115,7 +72,7 @@ export function vigieSpans({ url, key }: SpansOptions = {}): VigieSpans {
   }
   const flush = () => (sending = sending.then(send).catch(unsent));
   try {
-    globalThis.process.once("beforeExit", () => void briefly(flush()));
+    globalThis.process.once("beforeExit", () => void atLast(flush));
   } catch {
     // At the edge, Next.js has a `process` with an `env`, and whatever else one asks of it throws.
   }
@@ -123,9 +80,11 @@ export function vigieSpans({ url, key }: SpansOptions = {}): VigieSpans {
     onStart() {},
     onEnd(span) {
       try {
-        if (isOver || !((span.spanContext().traceFlags ?? 1) & 1) || waiting.length >= MOST) return;
-        waiting.push(span);
-        later();
+        if (isOver || !((span.spanContext().traceFlags ?? 1) & 1)) return;
+        if (waiting.length >= ceiling) return void lost++;
+        // Enough for one request: those that follow need not wait beside them.
+        if (waiting.push(span) === atOnce) void flush();
+        else later();
       } catch (error) {
         unsent(error);
       }
@@ -134,7 +93,7 @@ export function vigieSpans({ url, key }: SpansOptions = {}): VigieSpans {
       await briefly(flush());
     },
     async shutdown() {
-      await briefly(flush());
+      await atLast(flush);
       isOver = true;
     },
   };

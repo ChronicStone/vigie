@@ -1,5 +1,6 @@
 /** Pointing at your code. Structural: no framework and no library is needed here. */
 import { type Fields, type InputOf, type Schema } from "./schema.ts";
+import { type Jobs, type Routes } from "./names.ts";
 import { type Own } from "./ref.ts";
 
 type Class<I = unknown> = abstract new (...args: never) => I;
@@ -9,14 +10,6 @@ export type Method = readonly [controller: Class, method: string];
 /** The same, with a method that this class has: said at the name of the method. */
 export type Checked<T> = T extends readonly [infer C extends Class, infer M] ? (M extends MethodOf<C> ? T : readonly [controller: C, method: MethodOf<C>]) : T;
 
-declare global {
-  namespace Vigie {
-    /** Your jobs by name, with what each is given: `{ "invoice.send": { invoiceId: string } }`. The adapters fill it from your queues and your outboxes. */
-    interface Jobs {}
-    /** Your routes by name, with their params. The Adonis adapter fills it from your own routes. */
-    interface Routes {}
-  }
-}
 /** A name your app knows, or any when nothing told us. */
 export type NameIn<T> = [keyof T] extends [never] ? string : keyof T & string;
 
@@ -28,9 +21,9 @@ type First<F> = F extends (first: infer A, ...rest: never) => unknown ? A : unkn
 export type PayloadOf<J> =
   J extends readonly [Class<infer I>, infer M] ? (M extends keyof I ? Carried<First<I[M]>> : unknown)
   : J extends Class<infer I> ? (I extends { readonly payload: infer P } ? P : I extends { process: infer F } ? Carried<First<F>> : I extends { run: infer F } ? Carried<First<F>> : I extends { handle: infer F } ? Carried<First<F>> : I extends { execute: infer F } ? Carried<First<F>> : unknown)
-  : J extends keyof Vigie.Jobs ? Vigie.Jobs[J]
+  : J extends keyof Jobs ? Jobs[J]
   : unknown;
-export type ParamsOf<R> = R extends keyof Vigie.Routes ? Vigie.Routes[R] : unknown;
+export type ParamsOf<R> = R extends keyof Routes ? Routes[R] : unknown;
 export type ErrorClass = Class<Error>;
 export type InstanceOf<C> = C extends Class<infer I> ? I : Error;
 

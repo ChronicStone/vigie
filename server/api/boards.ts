@@ -1,7 +1,7 @@
 import type { BlockJson, PeriodJson } from "../../sdk/json/index.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
 import { can } from "../access/can.ts";
-import { addsUp } from "../answers/adds-up.ts";
+import { addsUp, readByHighest } from "../answers/adds-up.ts";
 import { aboutFailures } from "../answers/failing.ts";
 import { type Drawn, draw, hasRisen, type Meaning } from "../boards/draw.ts";
 import { type Board as Sheets, boardOfBlocks, boardOfPage, NOTHING, type Tile, tilesOf } from "../boards/board.ts";
@@ -131,18 +131,19 @@ function glimpseOf(main: Tile, { drawing, means }: Drawn, { from, to }: { from: 
   switch (drawing.is) {
     case "lines": {
       const { lines, adds, start, step } = drawing;
+      const how = adds ? "sum" : drawing.highest ? "highest" : "mean";
       const [line] = lines;
       if (!line) return null;
       // The step that is still running would look like a fall.
       const full = line.values.flatMap((_, i) => (!adds || (start + i * step >= from && start + (i + 1) * step <= to) ? [i] : []));
       const wrong = adds ? lines.filter(({ bad }) => bad) : [];
       const all = drawing.whole || lines.length === 1 ? line.values : adds ? line.values.map((_, i) => sumOf(lines.map(({ values }) => values[i] ?? null))) : line.values;
-      const [values, by] = thinned(adds ? full.map((i) => all[i]!) : held(all), adds);
-      return { ...curve, start: start + (full[0] ?? 0) * step, step: step * by, values, counts: adds, bad: line.bad && hasRisen(line.values), ...(wrong.length > 0 && wrong.length < lines.length && { parts: thinned(full.map((i) => sumOf(wrong.map((one) => one.values[i] ?? null))), true)[0].map((n) => n ?? 0) }) };
+      const [values, by] = thinned(adds ? full.map((i) => all[i]!) : held(all), how);
+      return { ...curve, start: start + (full[0] ?? 0) * step, step: step * by, values, counts: adds, bad: line.bad && hasRisen(line.values), ...(wrong.length > 0 && wrong.length < lines.length && { parts: thinned(full.map((i) => sumOf(wrong.map((one) => one.values[i] ?? null))), "sum")[0].map((n) => n ?? 0) }) };
     }
     case "number": {
       const counts = "ask" in main ? addsUp(main.ask) : true;
-      const [values, by] = thinned(drawing.values, counts);
+      const [values, by] = thinned(drawing.values, counts ? "sum" : "ask" in main && readByHighest(main.ask) ? "highest" : "mean");
       return values.length ? { ...curve, start: drawing.start, step: drawing.step * by, values, counts, bad: isWorse(main, drawing.bad) } : null;
     }
     case "spread": {
@@ -159,11 +160,11 @@ export function held(values: readonly (number | null)[]): (number | null)[] {
   return values.map((value) => (last = value ?? last));
 }
 /** Never more marks than a small drawing has room for, and how many of them are one now. */
-function thinned(values: readonly (number | null)[], adds: boolean): [values: (number | null)[], by: number] {
+function thinned(values: readonly (number | null)[], how: "sum" | "mean" | "highest"): [values: (number | null)[], by: number] {
   const by = Math.ceil(values.length / (POINTS * 1.5)) || 1;
   if (by === 1) return [[...values], 1];
   return [Array.from({ length: Math.ceil(values.length / by) }, (_, i) => {
     const part = values.slice(i * by, (i + 1) * by).filter((value) => value !== null);
-    return part.length ? sumOf(part) / (adds ? 1 : part.length) : null;
+    return !part.length ? null : how === "highest" ? Math.max(...part) : sumOf(part) / (how === "sum" ? 1 : part.length);
   }), by];
 }

@@ -53,13 +53,3 @@ export const emails = defineLogRenderer({
   title: "Email",
   render: (e) => [ui.fields(e, "emails.", { tones: { "1": "neutral" } })],
 });
-
-export const ai = defineLogRenderer({
-  id: "ai",
-  match: "ai.*",
-  title: "AI call",
-  render: (e) => [
-    ui.numbers({ tokens: e.num("ai.tokens"), cost: `$${e.num("ai.costUsd").toFixed(4)}`, time: ui.duration(e.num("ai.durationMs")) }),
-    ui.fields(e, "ai.", { hide: /tokens|costUsd|durationMs/, tones: { failed: "error" } }),
-  ],
-});

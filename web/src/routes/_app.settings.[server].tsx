@@ -137,13 +137,27 @@ function Room({ name, place, of }: { name: string; place?: Place; of: number }) 
   );
 }
 
-type Program = { name: string; icon: Kind; version: string; since: number };
+type Program = { name: string; icon: Kind; version: string; /** The one that is out. */ newer?: string | null; since: number; /** Only Vigie: ClickHouse comes with it. */ open?: () => void };
 /** The name, then what is known of it. */
 const LANES = { wide: [300, 790], beside: [300, 380] };
 function Running({ data, beside }: { data?: Server; beside: boolean }) {
-  const rows: Program[] | undefined = data && [{ name: "Vigie", icon: "antenna", ...data.runs.vigie }, ...(data.runs.store ? [{ name: "ClickHouse", icon: "database", ...data.runs.store } as const] : [])];
-  const thing = ({ name, icon, version, since }: Program): ThingProps => ({ icon, name, under: `Version ${shortRelease(version)}`, lanes: [["Since", `Started ${inWords(since)}`]], phone: { end: when(since) } });
-  return <Block kind="service" title="Running" meta={rows?.length}><Things label="What runs" rows={rows} rowId={({ name }) => name} lanes={LANES[beside ? "beside" : "wide"]} icon="database" thing={thing} /></Block>;
+  const [opened, setOpened] = useState(false);
+  const rows: Program[] | undefined = data && [{ name: "Vigie", icon: "antenna", ...data.runs.vigie, open: () => setOpened(true) }, ...(data.runs.store ? [{ name: "ClickHouse", icon: "database", ...data.runs.store } as const] : [])];
+  const thing = ({ name, icon, version, newer, since, open }: Program): ThingProps => ({ icon, name, open, under: `Version ${shortRelease(version)}${newer ? `, ${newer} is out` : ""}`, lanes: [["Since", `Started ${inWords(since)}`]], phone: { end: when(since) } });
+  return <Block kind="service" title="Running" meta={rows?.length}><Things label="What runs" rows={rows} rowId={({ name }) => name} lanes={LANES[beside ? "beside" : "wide"]} icon="database" thing={thing} />{opened && data && <VersionDialog data={data} onClose={() => setOpened(false)} />}</Block>;
+}
+/** Vigie calls nobody, so what is out is asked by the command, on the server, which leaves a word of it. */
+const UPDATES = { local: [["Start the newest", "npx @vigiejs/cli@latest"]], server: [["Look for a new version", "deploy/update.sh --check"], ["Update", "deploy/update.sh"]] } as const;
+/** A new major version has to be named. */
+const updateTo = (newer: string, running: string) => [`Update to ${newer}`, `deploy/update.sh${newer.split(".")[0] === running.split(".")[0] ? "" : ` ${newer}`}`] as const;
+function VersionDialog({ data: { runs: { vigie }, mode }, onClose }: { data: Server; onClose: () => void }) {
+  const newer = mode === "server" && vigie.newer;
+  return (
+    <ReadDialog title="Vigie" onClose={onClose} actions={<><ButtonLink render={<a href="https://vigie.chronicstone.dev/docs/self-host/update" target="_blank" rel="noreferrer" />}>Automatic updates</ButtonLink><Button kind="primary" onClick={onClose}>Done</Button></>}>
+      <Facts rows={[["Version", vigie.version], ["Started", moment(vigie.since)]]} />
+      {(newer ? [updateTo(newer, vigie.version)] : UPDATES[mode]).map(([label, command]) => <Give key={label} as="bash" label={label}>{command}</Give>)}
+    </ReadDialog>
+  );
 }
 
 const BACKED_UP = "Accounts, alerts, settings";

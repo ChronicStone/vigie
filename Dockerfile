@@ -8,6 +8,8 @@ COPY package.json bun.lock bunfig.toml ./
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/adonis/package.json packages/adonis/
 COPY packages/nestjs/package.json packages/nestjs/
+COPY packages/web/package.json packages/web/
+COPY packages/cli/package.json packages/cli/
 RUN bun install --frozen-lockfile --ignore-scripts --filter ./
 COPY tsconfig.json vite.config.ts THIRD_PARTY_NOTICES.md ./
 COPY scripts scripts
@@ -26,6 +28,10 @@ WORKDIR /app
 ENV NODE_ENV=production VIGIE_MODE=server VIGIE_DATA_DIR=/data VIGIE_HOST=0.0.0.0 VIGIE_DEFINITIONS=/app/definitions
 COPY --from=build /app/dist/vigie /usr/local/bin/vigie
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
+# What runs around it on a server. deploy/update.sh takes them from here, so they always fit this version.
+COPY deploy/compose.yml deploy/Caddyfile deploy/install.sh deploy/update.sh deploy/app-readonly.sql deploy/
+COPY deploy/clickhouse deploy/clickhouse
+COPY deploy/server deploy/server
 USER vigie
 EXPOSE 4310 4318
 VOLUME /data

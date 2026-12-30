@@ -166,7 +166,7 @@ const Row = memo(function Row({ step, a, z, room, on, inside, shut, logs }: { st
   const x = (time: number) => ((time - a) / (z - a)) * 100;
   const [left, right] = [x(step.start), x(step.start + step.duration)];
   const out = right < 0 || left > 100;
-  const word = step.missing ? "Never reached" : step.run ? { waiting: "Not taken yet", failed: "Failed", done: "Done" }[step.run.state] : step.why;
+  const word = step.missing ? "Never reached" : step.run ? { waiting: "Not taken yet", failed: "Failed", refused: "Refused", done: "Done" }[step.run.state] : step.why;
   const beside = word && (!out || step.missing || step.run) ? besideOf(step, word, left, right, room) : null;
   const calls = step.calls.length > DRAWN ? step.calls.filter((_, i) => i % Math.ceil(step.calls.length / DRAWN) === 0) : step.calls;
   // A job that waits goes on past the edge; one that ran elsewhere, and ends beyond this trace, has no bar here.
@@ -175,7 +175,7 @@ const Row = memo(function Row({ step, a, z, room, on, inside, shut, logs }: { st
     : calls.length ? calls.map(([start, took]) => ({ from: x(start), long: (took / (z - a)) * 100 }))
     : [{ from: Math.max(0, left), long: Math.min(100, right) - Math.max(0, left), open: waits }];
   return (
-    <div id={`step-${step.id}`} className={css.row} role="treeitem" aria-level={step.depth + 1} aria-selected={on} aria-expanded={inside ? !shut : undefined} data-bad={step.bad || step.run?.state === "failed" ? (step.carried ? "carried" : "") : undefined} data-missing={step.missing || (step.run && step.run.state !== "failed") || undefined} style={{ "--hue": hueOf(step), "--depth": deepOf(step.depth) } as CSSProperties}>
+    <div id={`step-${step.id}`} className={css.row} role="treeitem" aria-level={step.depth + 1} aria-selected={on} aria-expanded={inside ? !shut : undefined} data-bad={step.bad || step.run?.state === "failed" ? (step.carried ? "carried" : "") : undefined} data-missing={step.missing || (step.run && step.run.state !== "failed") || undefined} data-refused={step.run?.state === "refused" || undefined} style={{ "--hue": hueOf(step), "--depth": deepOf(step.depth) } as CSSProperties}>
       <span className={css.name}>
         <span title={step.name} data-line=""><Ends as={asStep(iconOf(step))}>{step.name}</Ends></span>
         {step.calls.length > 0 && <> <small data-many="">{often(step.calls.length)}</small></>}

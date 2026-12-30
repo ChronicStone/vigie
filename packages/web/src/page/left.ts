@@ -65,8 +65,8 @@ const OF_APP = 'script[type=module],script[src^="/"],link[href^="/"]';
 
 export const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-/** They said that they do not want to be followed. */
-export const isRefused = ({ consent = "signal" }: PageOptions, { doNotTrack, globalPrivacyControl } = navigator as { doNotTrack?: string | null; globalPrivacyControl?: boolean }) => consent === "signal" && (doNotTrack === "1" || globalPrivacyControl === true);
+/** They said that they do not want to be followed, or nobody has given the page its key: it stays silent. */
+export const isRefused = ({ key, consent = "signal" }: PageOptions, { doNotTrack, globalPrivacyControl } = navigator as { doNotTrack?: string | null; globalPrivacyControl?: boolean }) => key === "later" || consent === "signal" && (doNotTrack === "1" || globalPrivacyControl === true);
 
 const last = (entries: PerformanceEntryList) => entries.at(-1)?.startTime;
 

@@ -1,4 +1,6 @@
 // From Loglane (MIT), see THIRD_PARTY_NOTICES.md.
+import { spawnSync } from "node:child_process";
+
 type Env = Record<string, string | undefined>;
 /** What a CI run says about itself: which CI, a link to the run, the commit, the branch and who started it. */
 export type FromCi = { /** The first line of the commit, which is the name people give a release. */ title?: string; source: string; url?: string; commit?: string; branch?: string; author?: string };
@@ -11,11 +13,8 @@ export function fromCi(env: Env): FromCi | null {
 
 /** A CI builds the commit that is checked out. Without git, a release is known by its version alone. */
 export function titleOfCommit(folder = process.cwd()) {
-  try {
-    return Bun.spawnSync(["git", "log", "-1", "--format=%s"], { cwd: folder, stderr: "ignore" }).stdout.toString().trim().slice(0, 200) || undefined;
-  } catch {
-    return undefined;
-  }
+  const { stdout } = spawnSync("git", ["log", "-1", "--format=%s"], { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  return stdout?.trim().slice(0, 200) || undefined;
 }
 
 function read(env: Env): FromCi | null {

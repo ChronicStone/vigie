@@ -78,28 +78,37 @@ function added(source: string, list: string, item: string): readonly Edit[] | nu
   return [[last.end, `,${apart}${item}`]];
 }
 
-/** `plugins: [react(), vigie()]`: after the plugin of the framework, which is there already. */
+/** What a person reads on a button may name somebody, so it is sent when the app asks for it and not before. */
+const QUIET = "{ texts: false }";
+
+/** `plugins: [react(), vigie({ texts: false })]`: after the plugin of the framework, which is there already. */
 export function inVite(source: string): string | null {
   if (source.includes("@vigiejs/web")) return source;
-  const edits = added(source, "plugins", "vigie()");
+  const edits = added(source, "plugins", `vigie(${QUIET})`);
   return edits && edited(source, [...edits, importing(source, read(source), "vigie", "@vigiejs/web/vite")]);
 }
 
-/** `modules: ['@vigiejs/web/nuxt']` */
+/** `modules: ['@vigiejs/web/nuxt']`, and `vigie: { texts: false }` under it. */
 export function inNuxt(source: string): string | null {
   if (source.includes("@vigiejs/web")) return source;
   const { quote } = hand(source);
   const edits = added(source, "modules", `${quote}@vigiejs/web/nuxt${quote}`);
-  return edits && edited(source, edits);
+  if (!edits) return null;
+  const listed = edited(source, edits);
+  const { properties } = settings(read(listed).map(given).find(Boolean)?.value, read(listed)) as unknown as { properties: { key?: { name?: string }; start: number; end: number }[] };
+  const list = properties.find(({ key }) => key?.name === "modules");
+  if (!list || properties.some(({ key }) => key?.name === "vigie")) return listed;
+  const lead = /\n[ \t]*$/.exec(listed.slice(0, list.start))?.[0] ?? " ";
+  return edited(listed, [[list.end, `,${lead}vigie: ${QUIET}`]]);
 }
 
-/** `export default withVigie(…)`, around what was there. */
+/** `export default withVigie(…, { texts: false })`, around what was there. */
 export function inNext(source: string): string | null {
   if (source.includes("@vigiejs/web")) return source;
   const body = read(source);
   const value = body.map(given).find(Boolean)?.value;
   if (!value || value.type === "FunctionDeclaration" || value.type === "ClassDeclaration") return null;
-  return edited(source, [[value.start, "withVigie("], [value.end, ")"], importing(source, body, "withVigie", "@vigiejs/web/next")]);
+  return edited(source, [[value.start, "withVigie("], [value.end, `, ${QUIET})`], importing(source, body, "withVigie", "@vigiejs/web/next")]);
 }
 
 /** How a script starts a program of the app: `node …`, `tsx watch …`, `bun run src/index.ts`, also after `NODE_ENV=production`. */
@@ -155,3 +164,30 @@ export function valuesIn(source: string, names: readonly string[]): Record<strin
 
 /** The line that the config of the Adonis package has ready. */
 export const inAdonis = (source: string): string | null => (/^\s*definitions:/m.test(source) ? source : /\/\/ definitions: \(\) => import\('#vigie'\),/.test(source) ? source.replace("// definitions:", "definitions:") : null);
+
+/** The lists of a file, without what is asked for from this module in them: `() => import("module/part")`, alone or in an object. */
+export function without(source: string, module: string): string {
+  const gone: (readonly [from: number, to: number])[] = [];
+  const look = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(look);
+    if (!node || typeof node !== "object" || !("type" in node)) return;
+    const { type, elements } = node as Node & { elements?: (Node | null)[] };
+    if (type === "ArrayExpression") {
+      for (const each of elements!) {
+        if (!each || !["ArrowFunctionExpression", "ObjectExpression"].includes(each.type) || !source.slice(each.start, each.end).includes(module)) continue;
+        // With the comma after it and the line it was on.
+        const [, after] = /^((?:\s*,)?(?:[ \t]*(?:\n|(?=\S)))?)/.exec(source.slice(each.end))!;
+        // The last of a line has its comma before it.
+        const before = (after!.endsWith("\n") ? /[ \t]*$/ : after!.includes(",") ? /$/ : /(?:,\s*)?$/).exec(source.slice(0, each.start))![0].length;
+        gone.push([each.start - before, each.end + after!.length]);
+      }
+    }
+    for (const each of Object.values(node)) look(each);
+  };
+  try {
+    look(read(source));
+  } catch {
+    // Not something that can be read.
+  }
+  return gone.toSorted((a, b) => b[0] - a[0]).reduce((text, [from, to]) => text.slice(0, from) + text.slice(to), source);
+}

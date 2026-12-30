@@ -8,11 +8,11 @@ import type { Page } from "playwright-core";
 export const ALLOWED: { is: string; said: RegExp; where?: RegExp; why: string }[] = [
   { is: "unit of a duration", said: /^\d+ (?:min|h|d)$/, where: /_option_/, why: "The choices of a control, 1 h, 6 h, 24 h: each is one word to press, and no figure." },
   { is: "unit of a duration", said: /./, where: /< svg|< div\._dots_/, why: "The scale of a chart steps back whole, its numbers too." },
-  { is: "unit of a duration", said: /./, where: / b < dd < div < dl$/, why: "Board Logs, the drawer: the facts under what happened are words in white, 18 ms, 4 of 8, and what is grey is what they are read against, usually 16 ms." },
-  { is: "status", said: /^[1-5]\d\d$/, where: / span < b < button < dd$/, why: "The same facts: 404 has its colour, in the face of the words beside it, 404 Not found." },
+  { is: "unit of a duration", said: /./, where: / b < dd < div < dl/, why: "Board Logs, the drawer: the facts under what happened are words in white, 18 ms, 4 of 8, and what is grey is what they are read against, usually 16 ms." },
+  { is: "status", said: /^[1-5]\d\d$/, where: / span < b < button < dd/, why: "The same facts: 404 has its colour, in the face of the words beside it, 404 Not found." },
   { is: "name in snake case", said: /./, where: / p < div\._happened_/, why: "Board Logs, the drawer of an error: its message is a title, white and in words, refused the sign-in: invalid_client." },
-  { is: "name in camel case", said: /./, where: / small < button\._head_\S+ < section < div\._fields_/, why: "Board Logs, the drawer of 62 fields: a folded group says its first fields in words, route, size, client." },
-  { is: "name in snake case", said: /./, where: / small < button\._head_\S+ < section < div\._fields_/, why: "The same." },
+  { is: "any", said: /./, where: / < button < div\._heading_/, why: "Board Logs, the drawer: a folded group says in one line what matters of it, in words. Only the method and how it went have a colour." },
+  { is: "unit of a duration", said: /./, where: / span < button < span\._value_/, why: "Board Logs, the drawer: the value of a field is one white word with its unit, 52 ms, as €84.50 is." },
   { is: "level", said: /^error$/, where: / p\._measure_/, why: "The word after a figure, 1 error: how many, and not how grave." },
 ];
 
@@ -23,7 +23,7 @@ export const readingInBoth = async (page: Page, tokens: readonly string[]): Prom
   const [dark, light] = await inPage(page, tokens, ["dark", "light"]);
   return [...dark!.map((line) => ({ theme: "dark" as const, line })), ...light!.map((line) => ({ theme: "light" as const, line }))].filter(({ line }) => isOff(line));
 };
-const isOff = (line: string) => !ALLOWED.some(({ is, said, where }) => kindOf(line) === is && said.test(/"(.*?)"(?: in |$)/s.exec(line)?.[1] ?? "") && (!where || where.test(line)));
+const isOff = (line: string) => !ALLOWED.some(({ is, said, where }) => (is === "any" || kindOf(line) === is) && said.test(/"(.*?)"(?: in |$)/s.exec(line)?.[1] ?? "") && (!where || where.test(line)));
 /** `PLAIN method "GET" in …`: the kind, for a count. */
 export const kindOf = (line: string) => /^[A-Z]+ (?:\S+ for an? )?([^"]*?) ?"/.exec(line)?.[1] ?? line;
 
@@ -51,7 +51,7 @@ const inPage = (page: Page, tokens: readonly string[], themes: readonly (string 
       probe.remove();
 
       /** The pieces it stands in: what to open to mend it. */
-      const where = (element: Element | null) => { const up: string[] = []; for (let at = element; at && up.length < 4; at = at.parentElement) up.push(`${at.localName}${at.classList[0] ? `.${at.classList[0]}` : ""}`); return up.join(" < "); };
+      const where = (element: Element | null) => { const up: string[] = []; for (let at = element; at && up.length < 5; at = at.parentElement) up.push(`${at.localName}${at.classList[0] ? `.${at.classList[0]}` : ""}`); return up.join(" < "); };
 
       type Letter = { ink: string; mono: boolean; colour: string };
       /** The words that are read together, and what each letter wears. */

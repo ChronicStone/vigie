@@ -37,6 +37,7 @@ const ALL: Readonly<Record<string, SignalJson>> = {
   pages,
   clicks: { from: "clicks", fields: {} },
   visits: { from: "visits", fields: {} },
+  queues: { from: "queues", fields: {}, counts: null },
 };
 export const ALL_KEYS = Object.keys(ALL).map((id) => `all:${id}`);
 

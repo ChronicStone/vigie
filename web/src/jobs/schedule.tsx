@@ -43,7 +43,7 @@ export function ScheduleRail({ schedule, now, day }: { schedule?: Schedule; now:
   const late = schedule?.state === "late";
   const heartbeat = schedule?.heartbeat ?? false;
   const beat = useHeartbeat(schedule?.name ?? "", schedule && heartbeat ? { id: schedule.id.slice("beat:".length), paused: schedule.state === "off", fromSdk: asked.data?.beat?.fromSdk ?? true } : null);
-  const parts = usePlan<Plan>(heartbeat ? "heartbeat" : "schedule", asked.data && schedule && { runs: barsOf(schedule, asked.data).length > 0, switched: Math.min(MOST_CHANGES, asked.data.switched.length), code: asked.data.declared ? asked.data.declared.split("\n").length : 0 }, { runs: true, switched: 0, code: heartbeat ? 0 : 5 });
+  const parts = usePlan<Plan>(heartbeat ? "heartbeat" : "schedule", asked.data && schedule && { runs: barsOf(schedule, asked.data).some(({ took }) => took !== undefined), switched: Math.min(MOST_CHANGES, asked.data.switched.length), code: asked.data.declared ? asked.data.declared.split("\n").length : 0 }, { runs: true, switched: 0, code: heartbeat ? 0 : 5 });
   if (beat?.address) return beat.address;
   return (
     <>

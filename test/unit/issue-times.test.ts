@@ -39,6 +39,21 @@ describe("when an issue was seen is when it happened", () => {
   });
 });
 
+describe("one failure that is told by its class and by its code is one issue", () => {
+  const stack = (at: string) => `CardRefused: The bank said no\n    at charge (/srv/shop/${at}.ts:12:9)\n    at pay (/srv/shop/pay.ts:4:3)`;
+  const told = (name: string, at = "charge") =>
+    noteIssues(normalizeLogs({ resourceLogs: [{ resource: { attributes: [{ key: "service.name", value: { stringValue: "shop-api" } }] }, scopeLogs: [{ logRecords: [{ timeUnixNano: `${now}000000`, severityText: "ERROR", body: { stringValue: "The bank said no" }, attributes: Object.entries({ "error.name": name, "error.message": "The bank said no", "error.stack": stack(at) }).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] }), "log");
+  test.each([["CardRefused", "E_CARD_REFUSED"], ["E_CARD_REFUSED", "CardRefused"]])("%s comes first, then %s", (first, then) => {
+    for (const name of [first, then, first, then]) told(name);
+    expect(issues()).toEqual([expect.objectContaining({ name: first, events: 4 })]);
+  });
+  test("not two codes, nor another place", () => {
+    for (const name of ["E_CARD_REFUSED", "E_CARD_LOST"]) told(name);
+    told("CardRefused", "refund");
+    expect(issues()).toHaveLength(3);
+  });
+});
+
 test("an error that could not be written counts when the app sends it again", () => {
   const send = (id: string) => noteIssues(normalizeLogs({ resourceLogs: [{ resource: { attributes: [{ key: "service.name", value: { stringValue: "shop-api" } }] }, scopeLogs: [{ logRecords: [{ timeUnixNano: `${now}000000`, traceId: id.padStart(32, "0"), severityText: "ERROR", body: { stringValue: "PrinterJam" }, attributes: [{ key: "error.name", value: { stringValue: "PrinterJam" } }] }] }] }] }), "log");
   send("a1");

@@ -19,7 +19,7 @@ const didFor = (narrow: boolean): Columns<Did> => [
   did.accessor("says", { header: "What", enableSorting: false, cell: ({ row: { original: one } }) => { const what = <Named kind={KIND[one.kind]} bad={one.bad}>{one.kind === "mail" && !one.says.includes(" ") ? <Ident>{one.says}</Ident> : one.says}</Named>; return narrow || !one.note ? what : <span className={css.pair}>{what}<span><Read>{one.note}</Read></span></span>; }, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
   ...(narrow ? [did.accessor("note", { header: "Said", enableSorting: false, cell: ({ row: { original: one } }) => <span className={css.pair}>{endOf(one)}<span>{[say.precise(one.at), one.note].filter(Boolean).join(", ")}</span></span>, meta: { phone: "under", waits: "word" } })] : [
     did.accessor("end", { header: "Ended", enableSorting: false, cell: ({ row: { original } }) => endOf(original), meta: { width: "92px" } }),
-    did.accessor("took", { header: "Took", enableSorting: false, cell: ({ row: { original: { kind, took } } }) => (took === null ? "" : kind === "person" ? say.length(Math.max(60_000, took)) : say.length(took)), meta: { width: "88px", align: "end" } }),
+    did.accessor("took", { header: "Took", enableSorting: false, cell: ({ row: { original: { kind, took } } }) => (took === null ? (kind === "queue" || kind === "mail" ? say.took(took) : "") : kind === "person" ? say.length(Math.max(60_000, took)) : say.length(took)), meta: { width: "88px", align: "end" } }),
   ]),
 ];
 const PAGE = 200;

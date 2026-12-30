@@ -250,12 +250,13 @@ describe.skipIf(!CH)("home", () => {
     expect(await asked()).toBe("v4");
     expect(rows).toBeGreaterThanOrEqual(20_000);
     expect(await asked()).toBe("v4");
-    expect(rows).toBeLessThan(5_000);
+    // How many of them stand in the piece of the last hours depends on the time of day.
+    expect(rows).toBeLessThan(10_000);
     // Going back to an old one is no release, and a new one is known at once.
     await versions(1, "'v2'", "toIntervalSecond(1)");
     expect(await asked()).toBe("v4");
     await versions(1, "'v5'", "toIntervalSecond(1)");
     expect(await asked()).toBe("v5");
-    expect(rows).toBeLessThan(5_000);
+    expect(rows).toBeLessThan(10_000);
   });
 });

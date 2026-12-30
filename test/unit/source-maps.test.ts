@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { senderTo } from "../../cli/commands/receipt.ts";
 import { debugIdFor, sendReleaseMaps, sendSourceMaps, withDebugId } from "../../cli/commands/sourcemaps.ts";
 import { config } from "../../server/config.ts";
 import { type Json } from "../../server/ingest/sentry/envelope.ts";
@@ -152,7 +153,7 @@ describe("vigie sourcemaps", () => {
     const vigie = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (request) => (got.push((JSON.parse(new TextDecoder().decode(Bun.gunzipSync(await request.bytes()))) as FlatSourceMap).sources), Response.json({})) });
     try {
       writeFileSync(join(image, "pnpm-lock.yaml"), "");
-      await sendReleaseMaps({ url: `http://localhost:${vigie.port}`, token: "vd_1" }, dist, { service: "api", version: "c".repeat(40) });
+      await sendReleaseMaps(senderTo({ url: `http://localhost:${vigie.port}`, token: "vd_1" }), dist, { service: "api", version: "c".repeat(40) });
       expect(got).toEqual([["apps/api/src/main.ts", "apps/api/src/cart.ts", "packages/kit/index.ts"]]);
     } finally {
       void vigie.stop(true);
@@ -166,7 +167,7 @@ describe("vigie sourcemaps", () => {
     writeFileSync(join(folder, "plain.js"), "run()");
     const got: { path: string; token: string | null; body: string }[] = [];
     const vigie = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (request) => (got.push({ path: new URL(request.url).search, token: request.headers.get("authorization"), body: new TextDecoder().decode(Bun.gunzipSync(await request.bytes())) }), Response.json({})) });
-    const to = { url: `http://localhost:${vigie.port}`, token: "vd_1" };
+    const to = senderTo({ url: `http://localhost:${vigie.port}`, token: "vd_1" });
     try {
       const { sent, without } = await sendSourceMaps(to, folder);
       const id = debugIdFor("run()\n//# sourceMappingURL=app.js.map", JSON.stringify({ ...map, sourcesContent: ["const key = 'secret'"] }));

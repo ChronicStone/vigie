@@ -3,7 +3,7 @@ import { DEFAULT_PROJECT } from "../access/store.ts";
 import { expanded } from "../api/made-metrics.ts";
 import { without } from "../lib/asked.ts";
 import { halvesOf, otherOf } from "../lib/two.ts";
-import { duration, looking, nameOf, stepOf } from "../api/explore.ts";
+import { duration, fieldSaid, looking, nameOf, saidOf, stepOf } from "../api/explore.ts";
 import { runWidget } from "../api/dashboards.ts";
 import { type Actor, HttpError, type ScopeInput, scopeOf, scopeParams, where } from "../api/http.ts";
 import { projectHere } from "../api/place.ts";
@@ -11,9 +11,10 @@ import { withShipped } from "../definitions/shipped.ts";
 import { meaningIn } from "../answers/meaning.ts";
 import { boundsOf, type Told } from "../definitions/show.ts";
 import { partsOf } from "../answers/measures.ts";
-import { addsUp } from "../answers/adds-up.ts";
+import { addsUp, readByHighest } from "../answers/adds-up.ts";
 import { aboutFailures, isBadPart } from "../answers/failing.ts";
 import { overOf } from "../answers/shape.ts";
+import { loadNames, toldApart } from "../lib/appdb.ts";
 import { query } from "../lib/clickhouse.ts";
 import { answer, type Bounds } from "../query/index.ts";
 import { isKnown } from "../query/vocabulary.ts";
@@ -21,7 +22,7 @@ import type { AskTile, SqlTile, Tile } from "./board.ts";
 import { figureOf, lastHeard, noLonger } from "../definitions/carried.ts";
 import { inKeys } from "./names.ts";
 import { newestFirst } from "../answers/releases.ts";
-import { ofRows, spoken } from "./table.ts";
+import { ofRows } from "./table.ts";
 
 export type Meaning = Told["means"];
 export type Line = { id: string; label: string; values: (number | null)[]; bad: boolean; /** Over the whole period, for what cannot be added up. */ whole?: number | null; /** A release that another has replaced. */ old?: true };
@@ -31,7 +32,7 @@ export type Cell = string | number | boolean | null;
 /** What a chart draws, whether it was asked as a question or in SQL. */
 export type Drawing =
   /** With `whole`, its first line is all of them and the others are parts of it. */
-  | { is: "lines"; start: number; step: number; adds: boolean; whole: boolean; lines: Line[]; more: boolean; /** The same moments of another day. */ before?: (number | null)[] }
+  | { is: "lines"; start: number; step: number; adds: boolean; /** Several steps as one: the highest of them, for what has neither a sum nor a mean. */ highest?: true; whole: boolean; lines: Line[]; more: boolean; /** The same moments of another day. */ before?: (number | null)[] }
   | { is: "number"; value: number | null; /** Against the same length of time before. "new": there was none. */ change: number | "new" | null; start: number; step: number; values: (number | null)[]; bad: boolean }
   | { is: "list"; rows: ListRow[]; more: boolean }
   /** How many fell between each limit and the next, for each moment. The last count is of those over every limit. */
@@ -45,7 +46,7 @@ const [HOUR, DAY] = [3_600_000, 86_400_000];
 const BACK = { day: DAY, week: 7 * DAY };
 const LINES = 5;
 /** Several lines need more room between their points than one. */
-const [POINTS, SPLIT_POINTS] = [120, 72];
+const [POINTS, SPLIT_POINTS, APART_POINTS] = [120, 72, 24];
 /** Fewer events than this, now and before, and the change is not said. */
 const FEW = 5;
 
@@ -103,18 +104,20 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
   const asked = expanded(named);
   // A metric that nobody defined is known by what receives it, its unit too.
   const ask = /^(?:gauge|counter|histogram):/.test(asked.from) && !Object.hasOwn(boundsOf(projectHere() ?? DEFAULT_PROJECT, input, by).vocabulary.signals, asked.from) ? inKeys(asked) : asked;
-  const bounds = await boundsFor(ask, input, by);
+  const [bounds] = await Promise.all([boundsFor(ask, input, by), loadNames(ask.by)]);
   // A reading that stopped coming is not a mistake in the question.
   const names = halvesOf(ask).map(({ from }) => from);
   if (names.some((from) => from.startsWith("metric:") && !Object.hasOwn(bounds.vocabulary.signals, from))) return { drawing: { is: "nothing", because: "silent" }, means: {}, mono: false };
   // Nor is an event that the definitions named once and do not any more.
   if (!names.every((from) => isKnown(bounds.vocabulary, from))) return { drawing: { is: "nothing", because: "gone" }, means: {}, mono: false };
   const fields = ask.by ?? [];
-  const over = (chosen && !points ? chosen : duration(stepOf(input, points ?? (as === "number" || ((as === "lines" || as === "area") && fields.length > 0) ? SPLIT_POINTS : POINTS)))) as NonNullable<AskJson["over"]>;
+  // How many different ones is only known of a step that was asked: bars that are never joined, on the smallest tile.
+  const isApart = typeof ask.measure === "object" && "uniq" in ask.measure;
+  const over = (chosen && !points ? chosen : duration(stepOf(input, points ?? (as === "bars" && isApart ? APART_POINTS : as === "number" || ((as === "lines" || as === "area") && fields.length > 0) ? SPLIT_POINTS : POINTS)))) as NonNullable<AskJson["over"]>;
   const told: Omit<Drawn, "drawing"> = { means: meaningIn(bounds.vocabulary, ask), mono: fields.some((name) => /^(route|text|host|url|id|path)$|\.(id|path|route)$/.test(name)) };
   const adds = addsUp(ask);
   const counted = ask.measure === "count" && !ask.dividedBy;
-  if (fields.length) told.by = partsOf(bounds.vocabulary, ask.from).find((part) => part.fields.join() === fields.join())?.label ?? fields.map(spoken).join(", ");
+  if (fields.length) told.by = partsOf(bounds.vocabulary, ask.from).find((part) => part.fields.join() === fields.join())?.label ?? fields.map(fieldSaid).join(", ");
 
   if (as === "number") {
     const back = against ? BACK[against] : Math.max(DAY, Math.ceil((input.to - input.from) / DAY) * DAY);
@@ -144,10 +147,10 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
     if (groups.state !== "measured") return { ...told, drawing: absent(groups) };
     if (groups.data.shape !== "groups") return { ...told, drawing: { is: "nothing", because: "nothing matched" } };
     const whole = all?.state === "measured" && all.data.shape === "one" ? all.data.value : 0;
-    const rows = groups.data.groups.map(({ by: labels, value }): ListRow => {
+    const rows = toldApart(groups.data.groups.map(({ by: labels, value }): ListRow => {
       const name = nameOf(Object.values(labels));
-      return { id: name, label: name || without(told.by!), value, bad: isBadPart(fields, Object.values(labels)) && Boolean(value), ...(whole > 0 && value !== null && { share: value / whole }) };
-    });
+      return { id: name, label: saidOf(labels) || without(told.by!), value, bad: isBadPart(fields, Object.values(labels)) && Boolean(value), ...(whole > 0 && value !== null && { share: value / whole }) };
+    }));
     return { ...told, drawing: rows.length ? { is: "list", rows, more: groups.data.more } : { is: "nothing", because: "nothing matched" } };
   }
 
@@ -164,17 +167,17 @@ async function drawAsk({ ask: { over: chosen, ...named }, as, against }: AskTile
   if (drawn.data.shape !== "time" || !drawn.data.series.length) return { ...told, drawing: { is: "nothing", because: "nothing matched" } };
   const failing = !fields.length && aboutFailures(ask);
   const levels = new Map(level?.state !== "measured" ? [] : level.data.shape === "groups" ? level.data.groups.map(({ by: labels, value }) => [nameOf(Object.values(labels)), value]) : level.data.shape === "one" ? [["", level.data.value]] : []);
-  const found = drawn.data.series.map(({ by: labels, points: line }): Line => {
+  const found = toldApart(drawn.data.series.map(({ by: labels, points: line }): Line => {
     const name = nameOf(Object.values(labels));
     // What adds up keeps its last step, said to be incomplete. A time or a share would only seem to fall.
     const values = adds ? line.map(({ value }) => value) : overOf(line);
-    return { id: name || "all", label: fields.length ? name || without(told.by!) : "", values, bad: failing ? hasRisen(values, counted ? 3 : 0.5) : isBadPart(fields, Object.values(labels)) && values.some(Boolean), ...(levels.has(name) && { whole: levels.get(name) ?? null }) };
-  });
+    return { id: name || "all", label: fields.length ? saidOf(labels) || without(told.by!) : "", values, bad: failing ? hasRisen(values, counted ? 3 : 0.5) : isBadPart(fields, Object.values(labels)) && values.some(Boolean), ...(levels.has(name) && { whole: levels.get(name) ?? null }) };
+  }));
   const start = drawn.data.series[0]!.points[0]!.at;
   const lines = fields.join() === "release" ? newestFirst(input.env, found, { start, step: drawn.data.step }) : found;
   const whole = all?.state === "measured" && all.data.shape === "time" ? all.data.series[0]!.points.map(({ value }) => value) : null;
   const before = past?.state === "measured" && past.data.shape === "time" ? past.data.series[0]!.points.map(({ value }) => value) : undefined;
-  return { ...told, drawing: { is: "lines", ...(before && { before }), start, step: drawn.data.step, adds, whole: whole !== null, lines: whole ? [{ id: "\0all", label: "All", values: whole, bad: false }, ...lines] : lines, more: drawn.data.more } };
+  return { ...told, drawing: { is: "lines", ...(before && { before }), start, step: drawn.data.step, adds, ...(readByHighest(ask) && { highest: true as const }), whole: whole !== null, lines: whole ? [{ id: "\0all", label: "All", values: whole, bad: false }, ...lines] : lines, more: drawn.data.more } };
 }
 
 /** Whether anything arrived when the same period began before. An app connected in the middle of it has nothing to be compared with. */

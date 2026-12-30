@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { type Plugin } from "vite";
 import { type Built, sendMaps } from "../plugin/maps.ts";
 import { tagOf } from "../plugin/tag.ts";
+import { followTasks, type Nitro as WithTasks } from "../plugin/tasks.ts";
 import { saidIn } from "../plugin/words.ts";
 import { findLocal, KEYLESS, type Options as Every, pageOptions, pagesSend, settingsOf, takesMaps } from "../plugin/settings.ts";
 import { placeOf } from "../plugin/written.ts";
@@ -90,6 +91,7 @@ export default async function vigieModule(inline: Options, nuxt: Nuxt) {
         return words ? { code: code + words, map: null } : null;
       },
     });
+    nuxt.hook("nitro:init", (nitro: WithTasks) => followTasks(nitro, HERE));
     // The files that run are made by Nitro, after Vite.
     if (!dev && takesMaps(settings))
       nuxt.hook("nitro:init", (nitro: Nitro) => {

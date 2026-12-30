@@ -76,7 +76,7 @@
     { "source": "/docs/run/storage", "destination": "/docs/self-host/storage" },
     { "source": "/docs/run/ingest", "destination": "/docs/self-host/storage#ingest-and-sampling" },
     { "source": "/docs/run/backups", "destination": "/docs/self-host/backups" },
-    { "source": "/docs/run/updates", "destination": "/docs/self-host/backups#updates" },
+    { "source": "/docs/run/updates", "destination": "/docs/self-host/update" },
     { "source": "/docs/run/small", "destination": "/docs/self-host/storage#small-servers" },
     { "source": "/docs/security/data", "destination": "/docs/self-host/privacy" },
     { "source": "/docs/security/access", "destination": "/docs/self-host/access" },

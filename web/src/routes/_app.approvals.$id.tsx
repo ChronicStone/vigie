@@ -123,12 +123,12 @@ function Request({ id, request }: { id: string; request?: Asked }) {
 const pretty = (text: string) => { try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; } };
 
 const job = columnsOf<AskedJob>();
-const STANDS: Record<AskedJob["state"], string> = { waiting: "Waiting", scheduled: "Planned", running: "Running", held: "Held", failed: "Failed", done: "Finished", skipped: "Nothing to do", cancelled: "Cancelled", "": "" };
+const STANDS: Record<AskedJob["state"], string> = { waiting: "Waiting", scheduled: "Planned", running: "Running", held: "Held", failed: "Failed", refused: "Refused", done: "Finished", skipped: "Nothing to do", cancelled: "Cancelled", "": "" };
 /** The longest without a try first: how long each has waited is what says whether to hurry. */
 const jobsColumns = (now: number, longest: number): Columns<AskedJob> => [
   job.accessor((one) => one.about || one.id, { id: "job", header: "Job", cell: ({ row: { original }, getValue }) => <Go to={runTo(original.id)} className={css.quietLink}><Ident>{getValue()}</Ident></Go>, meta: { width: "minmax(120px, 1fr)", phone: "minmax(80px, 1fr)" } }),
   job.accessor("customer", { header: "Customer", meta: { width: "minmax(140px, 1.4fr)", phone: false } }),
-  job.accessor((one) => STANDS[one.state], { id: "state", header: "State", cell: ({ row: { original: { state } }, getValue }) => state && <State tone={state === "held" || state === "failed" ? "bad" : "quiet"}>{getValue()}</State>, meta: { width: "minmax(136px, 0.6fr)", phone: "112px" } }),
+  job.accessor((one) => STANDS[one.state], { id: "state", header: "State", cell: ({ row: { original: { state } }, getValue }) => state && <State tone={state === "held" || state === "failed" ? "bad" : state === "refused" ? "warn" : "quiet"}>{getValue()}</State>, meta: { width: "minmax(136px, 0.6fr)", phone: "112px" } }),
   job.accessor("at", { header: "Last try", cell: ({ getValue }) => <span className={css.life}><Meter value={now - getValue()} of={longest} label="Since its last try" /><span>{seen(getValue(), now).replace(" ago", "")}</span></span>, meta: { width: "minmax(160px, 1fr)", phone: "84px" } }),
 ];
 

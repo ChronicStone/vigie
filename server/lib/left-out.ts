@@ -1,3 +1,5 @@
+import { isTaken, refusedFrom } from "./failed-call.ts";
+
 /**
  * What a project chose not to keep: events of one kind and name, all of them or all but a part. Pure, so that the same
  * code decides what goes when an event arrives and what a new rule would do to those of today.
@@ -57,13 +59,13 @@ function wentWrong(row: Arrived) {
   if (row.SpanName === undefined) return Number(row.SeverityNumber ?? 0) >= 17 || GRAVE.includes((row.SeverityText ?? "").toLowerCase()) || Number(a.status ?? 0) >= 500 || FAILED.includes(a.outcome ?? "");
   const status = Number(a["http.response.status_code"] || a["http.status_code"] || 0);
   // To an app that calls another, a 404 is a call that failed: Dependencies counts it so.
-  return row.StatusCode === "Error" || status >= (row.SpanKind === "Server" ? 500 : 400) || Boolean(row.EventsName?.includes("exception"));
+  return row.StatusCode === "Error" || (status >= (row.SpanKind === "Server" ? 500 : 400) && !isTaken(a)) || Boolean(row.EventsName?.includes("exception"));
 }
 const listed = (words: readonly string[]) => words.map((word) => `'${word}'`).join(", ");
 const saysIn = (column: string) => SAYS.map((name) => `${column}['${name}'] != ''`).join(" OR ");
 export const FAILS = {
   line: `(SeverityNumber >= 17 OR lower(SeverityText) IN (${listed(GRAVE)}) OR Status >= 500 OR Outcome IN (${listed(FAILED)}) OR ${saysIn("LogAttributes")})`,
-  span: `(StatusCode = 'Error' OR HttpStatus >= if(SpanKind = 'Server', 500, 400) OR has(EventsName, 'exception') OR ${saysIn("SpanAttributes")})`,
+  span: `(StatusCode = 'Error' OR ${refusedFrom("if(SpanKind = 'Server', 500, 400)")} OR has(EventsName, 'exception') OR ${saysIn("SpanAttributes")})`,
 };
 
 /** The events of one trace stay together, or go together. */

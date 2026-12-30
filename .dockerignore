@@ -10,6 +10,12 @@
 !packages/*/package.json
 !scripts
 !deploy/clickhouse
+!deploy/server
+!deploy/compose.yml
+!deploy/Caddyfile
+!deploy/app-readonly.sql
+!deploy/install.sh
+!deploy/update.sh
 !sdk
 !server
 !cli

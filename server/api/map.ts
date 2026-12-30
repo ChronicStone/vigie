@@ -1,3 +1,4 @@
+import { TOOK, WAITED } from "../lib/took.ts";
 import { ownNames } from "../lib/own-names.ts";
 import { hasSlot, isHeld } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
@@ -127,10 +128,10 @@ const readRequests = (scope: Scope, params: object) =>
 type Jobs = { kind: string; service: string; instance: string; clock: number; points: Points; p95: number; wait: number };
 const readJobs = (scope: Scope, params: object) =>
   query<Jobs>(
-    `SELECT kind, service, instance, max(clock) AS clock, groupArray((step, calls, failed)) AS points, quantileTDigestMerge(0.95)(took) AS p95, sum(waited) / sum(calls) AS wait FROM (
+    `SELECT kind, service, instance, max(clock) AS clock, groupArray((step, calls, failed)) AS points, quantileTDigestMerge(0.95)(took) AS p95, ifNull(sum(waited) / nullIf(sum(told), 0), 0) AS wait FROM (
       SELECT TaskKind AS kind, ServiceName AS service, InstanceId AS instance, ${stepOf("Timestamp")} AS step,
-        count() AS calls, countIf(Outcome IN ('failed', 'retry')) AS failed, quantileTDigestState(0.95)(DurationMs) AS took,
-        sum(toFloat64OrZero(LogAttributes['task.waitMs'])) AS waited, max(startsWith(LogAttributes['task.key'], 'clock:') OR LogAttributes['task.schedule'] != '') AS clock
+        count() AS calls, countIf(Outcome IN ('failed', 'retry')) AS failed, quantileTDigestState(0.95)(${TOOK}) AS took,
+        sum(${WAITED}) AS waited, count(${WAITED}) AS told, max(startsWith(LogAttributes['task.key'], 'clock:') OR LogAttributes['task.schedule'] != '') AS clock
       FROM logs WHERE ${where(scope)} AND Kind = 'task' AND TaskKind != '' GROUP BY kind, service, instance, step
     ) GROUP BY kind, service, instance`,
     { params: params as never },

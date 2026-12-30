@@ -19,7 +19,7 @@ type Seen = { route: string; service?: string; at: number; release?: string; pre
 let n = 0;
 const view = ({ route, service = "shop-web", at, release = "1", press, paint = 900, more }: Seen) => ({ service, release, environment: env, time: at, operation: "page.viewed", trace_id: (++n).toString(16).padStart(32, "0"), "route.pattern": route, "page.view": `v${n}`, "page.device": n % 3 ? "phone" : "computer", "vitals.lcp": paint, "vitals.fcp": 400, "vitals.ttfb": 100, "vitals.cls": 0.01, "vitals.inp": press, ...more });
 const some = (count: number, start: number, end: number, make: (at: number, i: number) => Seen) => Array.from({ length: count }, (_, i) => view(make(start + ((i + 0.5) / count) * (end - start), i)));
-const send = async (events: object[]) => void (await takeEvents({ origin: HERE, body: async () => new TextEncoder().encode(JSON.stringify(events)) as Uint8Array<ArrayBuffer> }));
+const send = async (events: object[]) => void (await takeEvents({ origin: HERE, names: {}, body: async () => new TextEncoder().encode(JSON.stringify(events)) as Uint8Array<ArrayBuffer> }));
 
 beforeAll(async () => {
   if (!CH) return;

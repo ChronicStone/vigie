@@ -35,11 +35,11 @@ export function useScreen<S extends ScreenName>(on: OnA<S>, { blocks: its, rail:
   const blocks: Readonly<Record<string, ReactNode>> = its;
   const { layouts } = useLayouts();
   const of = subjectOf(layouts, on);
-  const { own, general } = layoutsOf(layouts, of);
+  const placed = layoutsOf(layouts, of);
   const asked: Readonly<Record<string, ReactNode>> = onAsk;
-  const rail: Readonly<Record<string, ReactNode>> = { ...around, ...Object.fromEntries(placedIn(Object.keys(asked), [own, general]).map((name) => [name, asked[name]])) };
+  const rail: Readonly<Record<string, ReactNode>> = { ...around, ...Object.fromEntries(placedIn(Object.keys(asked), placed).map((name) => [name, asked[name]])) };
   const names = [...Object.keys(blocks), ...Object.keys(rail)];
-  const pieces = piecesOf(orderOf(names, own, general));
+  const pieces = piecesOf(orderOf(names, ...placed));
   const holder = links !== undefined && blocks[links] ? links : undefined;
   const isLinks = (piece: Piece) => holder !== undefined && piece.is === "card" && !piece.title && piece.items.every(({ block }) => "link" in block);
   const filled = useFilled(of, pieces.some(({ is }) => is === "card"));

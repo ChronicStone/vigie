@@ -138,7 +138,7 @@ function marked(text: string, [word]: readonly string[]): ReactNode {
 }
 
 /** The words of a line, then in what is left and quieter as many of its fields as fit whole: `order=order_7816`. */
-export const Beside = ({ of, also, children }: { of: readonly (readonly [name: string, value: string])[]; /** What the project says of it, in words. */ also: readonly string[]; children: ReactNode }) => <span className={css.beside}>{children}{of.map(([name, value]) => <span key={name}>{name}={/\s/.test(value) ? `"${value}"` : inked(valued(name, value).map(quiet))}</span>)}{also.map((one) => <span key={one}>{one}</span>)}</span>;
+export const Beside = ({ of, also, children }: { of: readonly (readonly [name: string, value: string, /** The app says it is bad news. */ bad?: true | undefined])[]; /** What the project says of it, in words. */ also: readonly string[]; children: ReactNode }) => <span className={css.beside}>{children}{of.map(([name, value, bad]) => <span key={name}>{name}={bad ? <span data-ink="error">{/\s/.test(value) ? `"${value}"` : value}</span> : /\s/.test(value) ? `"${value}"` : inked(valued(name, value).map(quiet))}</span>)}{also.map((one) => <span key={one}>{one}</span>)}</span>;
 /** Beside the words of a line, only a name of code has its inks: a route, an address, an answer. */
 const quiet = (piece: Piece): Piece => (piece.ink?.startsWith("log-") ? { text: piece.text } : piece);
 

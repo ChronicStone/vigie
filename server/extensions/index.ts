@@ -171,13 +171,16 @@ export function watchExtensions() {
 }
 
 const prefixOf = (match: string) => match.replace(/\*$/, "");
+/** Whether the app says otherwise now how these fields are read, with `defineLogRenderer`: then this is not drawn beside it. */
+type SaysNow = (prefix: string) => boolean;
+const drawnOf = (says: SaysNow) => registry.renderers.filter(({ match }) => !says(match.replace(/\.?\*$/, "")));
 
 /** Runs renderers on one event, and reports which fields they claimed, so nothing is ever hidden. */
-export function renderEvent(attrs: Record<string, string>) {
+export function renderEvent(attrs: Record<string, string>, says: SaysNow = () => false) {
   const e = eventView(attrs);
   const sections: { title: string; source: string; children: View[] }[] = [];
   const claimed = new Set<string>();
-  for (const renderer of registry.renderers) {
+  for (const renderer of drawnOf(says)) {
     const prefix = prefixOf(renderer.match);
     const keys = e.keys(prefix);
     if (!keys.length) continue;
@@ -218,10 +221,10 @@ export function explainError(attrs: Record<string, string>) {
   return { name, code, message, stack: attrs["error.stack"] ?? attrs["exception.stacktrace"] ?? "", why, fix, link: href };
 }
 
-export function rowPhrases(attrs: Record<string, string>) {
+export function rowPhrases(attrs: Record<string, string>, says: SaysNow = () => false) {
   const e = eventView(attrs);
   const out: string[] = [];
-  for (const renderer of registry.renderers) {
+  for (const renderer of drawnOf(says)) {
     if (!renderer.row || !e.keys(prefixOf(renderer.match)).length) continue;
     try {
       const phrase = renderer.row(e);
@@ -231,10 +234,10 @@ export function rowPhrases(attrs: Record<string, string>) {
   return out;
 }
 
-export function eventAsText(attrs: Record<string, string>) {
+export function eventAsText(attrs: Record<string, string>, says: SaysNow = () => false) {
   const e = eventView(attrs);
   const out: string[] = [];
-  for (const renderer of registry.renderers) {
+  for (const renderer of drawnOf(says)) {
     if (!renderer.text || !e.keys(prefixOf(renderer.match)).length) continue;
     try {
       out.push(renderer.text(e));

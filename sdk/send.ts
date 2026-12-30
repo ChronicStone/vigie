@@ -1,5 +1,6 @@
 import { type AppJson, type AppStepJson, type IdJson, type TextJson } from "./json/index.ts";
 import { nameIn } from "./json/names.ts";
+import { eachIn } from "./json/each-way.ts";
 import { wire } from "./events.ts";
 import { type Fields } from "./schema.ts";
 
@@ -51,15 +52,16 @@ export function wantedOf(app: AppJson, fields: ReadonlyMap<string, Fields> = new
     // A field is read by its name in what it was given, unless the app logged it.
     for (const field of "fields" in said && said.fields ? Object.keys(said.fields) : []) for (const place of HELD[is]!) (own[place][name] ??= new Set()).add(field);
   }
-  for (const { steps } of Object.values(app.flows)) for (const { id, on } of steps) note(refsIn(id), thingOf(on.key));
+  for (const flow of Object.values(app.flows)) for (const { id, on } of eachIn(flow)) note(refsIn(id), thingOf(on.key));
   note(refsIn(app.screens));
   for (const { ids, show } of Object.values(app.entities)) {
     note(refsIn(show));
     // An id called `orderId` is met in what a job is given and in an address.
     for (const id of ids) {
-      const name = typeof id === "string" ? id : id.in;
-      if (name.includes(".")) note([name]);
-      else for (const place of ["payload", "params"] as const) every[place].add(name);
+      for (const name of typeof id === "string" ? [id] : [id.in, ...Object.keys(id.when ?? {})]) {
+        if (name.includes(".")) note([name]);
+        else for (const place of ["payload", "params"] as const) every[place].add(name);
+      }
     }
   }
   /** A field that says its unit leaves in the one Vigie keeps. */
@@ -87,15 +89,15 @@ const thingOf = (key: string) => ({ is: key.slice(0, key.indexOf(":")), name: ke
 const RUN_KEY = "task.key";
 /** What a flow follows, for a job that is one of its steps. Otherwise the one entity whose id is in the payload: of two, nothing says which. */
 function keysOf({ entities, flows }: AppJson): Wanted["key"] {
-  const named = (thing: string, id: string) => entities[thing]?.ids.flatMap((held) => (typeof held === "object" && held.in === RUN_KEY ? [held.as.replace("*", () => id)] : []))[0];
+  const named = (thing: string, id: string) => entities[thing]?.ids.flatMap((held) => (typeof held === "object" && held.in === RUN_KEY && !held.when ? [(held.as ?? "*").replace("*", () => id)] : []))[0];
   const things = Object.fromEntries(Object.entries(entities).map(([name, { ids }]) => [name, (payload: unknown) => {
     const id = ids.map((held) => heldBy(held, payload)).find(Boolean);
     return id && named(name, id);
   }]));
-  const followed: Record<string, { of: string; step: AppStepJson }> = {};
-  for (const { follow, steps } of Object.values(flows)) if (typeof follow === "object" && things[follow.entity]) for (const step of steps) {
+  const followed: Record<string, { of: string; step: Pick<AppStepJson, "id"> }> = {};
+  for (const flow of Object.values(flows)) if (typeof flow.follow === "object" && things[flow.follow.entity]) for (const step of eachIn(flow)) {
     const { is, name } = thingOf(step.on.key);
-    if (is === "job") followed[name] ??= { of: follow.entity, step };
+    if (is === "job") followed[name] ??= { of: flow.follow.entity, step };
   }
   return (job, payload) => {
     if (typeof payload !== "object" || payload === null) return undefined;
@@ -117,8 +119,9 @@ function filled(text: TextJson, payload: unknown): string | undefined {
 }
 /** An id as a payload holds it: `orderId`, or `order.id` inside an object. */
 function heldBy(held: IdJson, payload: unknown): string | undefined {
-  const { in: name, as } = typeof held === "string" ? { in: held, as: "*" } : held;
+  const { in: name, as = "*", when = {} } = typeof held === "string" ? { in: held } : held;
   if (name.startsWith("task.") && !name.startsWith(PLACES.payload)) return undefined;
+  if (Object.entries(when).some(([beside, wanted]) => String(at(beside.replace(PLACES.payload, ""), payload) ?? "") !== wanted)) return undefined;
   const text = idText(at(name.replace(PLACES.payload, ""), payload));
   const [before = "", after = ""] = as.split("*");
   return text.length > before.length + after.length && text.length <= LONGEST_ID && text.startsWith(before) && text.endsWith(after) ? text.slice(before.length, text.length - after.length) : undefined;

@@ -8,8 +8,7 @@ import { HttpError } from "../lib/http-error.ts";
 import { audit, type Comer } from "../state/audit.ts";
 import { authDb } from "../state/auth-db.ts";
 
-/** The project a screen or a program names, by its id or its short name. */
-export const PROJECT_HEADER = "x-vigie-project";
+export { PROJECT_HEADER } from "../../sdk/paths.ts";
 
 /** What this caller reads now: one project, the one they name or else the first they may open. */
 function readingFor(access: Access, named: string | null | undefined): Reading {

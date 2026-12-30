@@ -4,12 +4,13 @@ import { CACHE_CALL_OF, TABLE_OF } from "../lib/said-calls.ts";
 import { type Filter, parseSearch } from "./log-search.ts";
 import { filterSql, type FilterOver } from "./logs.ts";
 import { where, type Scope } from "./http.ts";
+import { refusedFrom } from "../lib/failed-call.ts";
 
 /** What began a trace: its first span, or the first one of this service when the caller is not ours to see. */
 export const ENTRY = "Begins";
 export const FAILED = "(StatusCode = 'Error' OR HttpStatus >= 500)";
 /** As `failed` of answers/trace-steps.ts: a refusal counts for what called, not for what refused. */
-const FELL = "(StatusCode = 'Error' OR HttpStatus >= 500 OR (HttpStatus >= 400 AND SpanKind != 'Server'))";
+const FELL = `(StatusCode = 'Error' OR ${refusedFrom("if(SpanKind = 'Server', 500, 400)")})`;
 
 const attribute = (...keys: string[]) => `coalesce(${keys.map((key) => `nullIf(SpanAttributes['${key}'], '')`).join(", ")}, '')`;
 const MODEL = attribute("gen_ai.request.model", "gen_ai.response.model", "ai.model.id");

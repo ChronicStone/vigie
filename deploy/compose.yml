@@ -35,6 +35,7 @@ services:
     networks: [internal]
 
   vigie:
+    # The release that deploy/install.sh or deploy/update.sh wrote in .env, or vigie:local, built from the source beside.
     image: ${VIGIE_IMAGE:-vigie:local}
     build:
       context: ..

@@ -1,5 +1,6 @@
 import { type AppJson } from "../../sdk/json/index.ts";
 import { type Places } from "./store.ts";
+import { NO_APP } from "./understood.ts";
 
 /** Who applied each definition, when several apps share a project: "alerts/late" is of "api". The first is the one that says it. What is not here is of the main part. */
 export type Owners = Readonly<Record<string, readonly string[]>>;
@@ -13,7 +14,7 @@ export const isPart = (name: string) => /^[a-z\d][\w.-]{0,39}$/i.test(name);
 export const ownersOf = ({ owners }: Pick<Whole, "owners">, at: string) => owners[at] ?? [MAIN];
 /** "alerts/late" and its value, for each definition, and what is said of the project as one. */
 const each = ({ format: _, project, ...kinds }: AppJson): [string, unknown][] => [
-  ...Object.entries(kinds).flatMap(([kind, all]) => Object.entries(all).map(([id, one]): [string, unknown] => [`${kind}/${id}`, one])),
+  ...Object.entries(kinds).flatMap(([kind, all]) => Object.entries(all ?? {}).map(([id, one]): [string, unknown] => [`${kind}/${id}`, one])),
   ...(project ? [["project", project] as [string, unknown]] : []),
 ];
 export const partsOf = (whole: Whole) => [...new Set(each(whole.app).flatMap(([at]) => ownersOf(whole, at)))].toSorted();
@@ -32,10 +33,11 @@ export function joined(now: Whole, part: string, { app, places }: Pick<Whole, "a
   const differs: Differs[] = [];
   // What was applied before the apps had names is taken over by the one that says it now.
   const others = (at: string) => (known.has(at) ? ownersOf(now, at).filter((owner) => owner !== part && !(owner === MAIN && sent.has(at))) : []);
-  const whole = { format: app.format, ...Object.fromEntries(Object.keys(app).filter((key) => key !== "format" && key !== "project").map((kind) => [kind, {}])) } as unknown as AppJson;
+  const whole = { format: app.format, ...Object.fromEntries(Object.keys({ ...NO_APP, ...app }).filter((key) => key !== "format" && key !== "project").map((kind) => [kind, {}])) } as unknown as AppJson;
   const placed: Record<string, string> = {};
   const owners: Record<string, readonly string[]> = {};
-  for (const at of new Set([...known.keys(), ...sent.keys()])) {
+  // Among logs the order says which title comes first: that of who writes them now.
+  for (const at of new Set([...[...sent.keys()].filter((one) => one.startsWith("logs/")), ...known.keys(), ...sent.keys()])) {
     const rest = others(at);
     if (!sent.has(at) && !rest.length) continue;
     const mine = sent.has(at) && (!rest.length || ownersOf(now, at)[0] === part);

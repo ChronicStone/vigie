@@ -21,6 +21,10 @@ export function partsOf(trace: Pick<TracePage, "steps" | "lasted">) {
 }
 
 /** Why it broke and what its own error says to do. */
+/** All that tells about it: its lines, and what it was when the app did not keep its line. */
+export const toldIn = ({ counted, logs }: Pick<TracePage, "counted" | "logs">) => (counted ? [counted, ...logs] : logs);
+/** What broke it, as it was thrown. */
+export const stackOf = (trace: Pick<TracePage, "failed" | "counted" | "logs">) => (trace.failed ? toldIn(trace).map(({ attrs }) => attrs["error.stack"]).find(Boolean) : undefined);
 export const causeOf = ({ why, fix }: Pick<TracePage, "why" | "fix">) => [["Why", why], ["What to do", fix]].filter((pair): pair is [string, string] => Boolean(pair[1]));
 
 /** The step to open on: what broke it, or where most of the time went. */

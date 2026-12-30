@@ -1,7 +1,7 @@
 import { ask } from "./send.ts";
 
 const PATIENCE = 2_000;
-const FRAME = /(?:^|\n)\s*(?:at\s+(?:[^\n(]*\()?|[^\n@]*@)(https?:\/\/[^\s/()]+)/;
+const FRAME = /(?:^|\n)(?:[ \t]*at (?:[^\n(]*\()?|[^\n@]*@)(https?:\/\/[^\s/()]+)/;
 const isLocal = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]" || /\.(?:localhost|local|test)$/.test(host);
 
 /**

@@ -24,11 +24,13 @@ const root = protobuf.Root.fromJSON({
     Resource: { fields: { attributes: { rule: "repeated", type: "KeyValue", id: 1 } } },
     Scope: { fields: { name: { type: "string", id: 1 }, version: { type: "string", id: 2 } } },
     Event: { fields: { timeUnixNano: { type: "fixed64", id: 1 }, name: { type: "string", id: 2 }, attributes: { rule: "repeated", type: "KeyValue", id: 3 } } },
+    Link: { fields: { traceId: { type: "bytes", id: 1 }, spanId: { type: "bytes", id: 2 }, traceState: { type: "string", id: 3 }, attributes: { rule: "repeated", type: "KeyValue", id: 4 } } },
     Status: { fields: { message: { type: "string", id: 2 }, code: { type: "int32", id: 3 } } },
     Span: {
       fields: {
         traceId: { type: "bytes", id: 1 },
         spanId: { type: "bytes", id: 2 },
+        traceState: { type: "string", id: 3 },
         parentSpanId: { type: "bytes", id: 4 },
         name: { type: "string", id: 5 },
         kind: { type: "int32", id: 6 },
@@ -36,6 +38,7 @@ const root = protobuf.Root.fromJSON({
         endTimeUnixNano: { type: "fixed64", id: 8 },
         attributes: { rule: "repeated", type: "KeyValue", id: 9 },
         events: { rule: "repeated", type: "Event", id: 11 },
+        links: { rule: "repeated", type: "Link", id: 13 },
         status: { type: "Status", id: 15 },
       },
     },

@@ -137,6 +137,7 @@ const messageOf = (a: Fields) => {
   return /^\d+$/.test(id) && queueOf(a) ? `${queueOf(a)}:${id}` : id;
 };
 
+const SEVERITY = new Map([["info", 9], ["warn", 13], ["error", 17], ["fatal", 21]]);
 function thrownIn(row: Span): Fields {
   const thrown = row.EventsAttributes[row.EventsName.lastIndexOf("exception")] ?? {};
   return { "error.name": thrown["exception.type"] ?? "Error", "error.message": thrown["exception.message"] ?? "", "error.stack": thrown["exception.stacktrace"] ?? "", "vigie.fingerprint": row.SpanAttributes["vigie.fingerprint"] ?? "" };
@@ -152,21 +153,22 @@ function lineOf({ work, route, span, from, end }: Seen, putBack: boolean, inside
   const failed = work === "request" ? Number(status) >= 500 || (!status && row.StatusCode === "Error") : row.StatusCode === "Error" || row.EventsName.includes("job failed");
   const thrown = row.EventsName.includes("exception") ? thrownIn(row) : failed ? inside() : undefined;
   const path = pathOf(a);
+  /** What the app said of its customer, which the SDK names, and how bad it was. */
+  const { "vigie.level": said = "", ...says }: Fields = Object.fromEntries((a["vigie.says"] ?? "").split(",").flatMap((name) => (a[name] ? [[name, a[name]]] : [])));
   const about: Fields =
     work === "request"
-      ? { method: methodOf(a), path, status, "route.pattern": route, operation: `${methodOf(a)} ${route || path}`, outcome: status === "401" || status === "403" ? "denied" : failed || Number(status) >= 400 ? "failed" : "succeeded" }
-      : { "task.kind": jobOf(row), "task.id": a["task.id"] ?? messageOf(a), "task.queue": queueOf(a), "task.attempt": a["bullmq.job.attempts.made"] ?? "", operation: jobOf(row), outcome: failed || again ? "failed" : "succeeded", "taskOutcome.type": again ? "RETRY" : failed ? "FAIL" : "DONE", ...(again && { reason: a["celery.retry.reason"] ?? "" }), workerId: row.InstanceId };
-  /** What the app said of its customer, which the SDK names. */
-  const says = Object.fromEntries((a["vigie.says"] ?? "").split(",").flatMap((name) => (a[name] ? [[name, a[name]]] : [])));
+      ? { method: methodOf(a), path, status, "route.pattern": route, operation: says.operation || `${methodOf(a)} ${route || path}`, outcome: status === "401" || status === "403" ? "denied" : failed || Number(status) >= 400 ? "failed" : "succeeded" }
+      : { "task.kind": jobOf(row), "task.id": a["task.id"] ?? messageOf(a), "task.queue": queueOf(a), "task.attempt": a["bullmq.job.attempts.made"] ?? "", operation: says.operation || jobOf(row), outcome: failed || again ? "failed" : "succeeded", "taskOutcome.type": again ? "RETRY" : failed ? "FAIL" : "DONE", ...(again && { reason: a["celery.retry.reason"] ?? "" }), workerId: row.InstanceId };
   const all = { ...says, ...about, "user.id": a["user.id"] ?? a["enduser.id"] ?? "", "workspace.accountId": a["workspace.accountId"] ?? "", ...(failed ? { "error.message": row.StatusMessage, ...thrown } : {}), durationMs: String(Math.round(row.Duration / 1e4) / 100), "vigie.fingerprint": thrown?.["vigie.fingerprint"] || (a["vigie.fingerprint"] ?? ""), [FROM]: "span" };
   const LogAttributes = redactMap(Object.fromEntries(Object.entries(all).filter(([, value]) => value)), maskingFor(from!.id));
   const Body = work === "request" ? [LogAttributes.method, LogAttributes.path, status].filter(Boolean).join(" ") : LogAttributes["task.kind"]!;
-  const SeverityText = failed ? "error" : "info";
+  // The app may say itself that one was worse than its answer.
+  const SeverityText = SEVERITY.has(said) && !(failed && said === "warn") ? said : failed ? "error" : "info";
   return {
     Timestamp: new Date(end).toISOString().replace("T", " ").replace("Z", "000000"),
     // The same for the same span, so that it is one event however often it is made.
     EventId: `${row.SpanId}${LINE}`,
-    TraceId: row.TraceId, SpanId: row.SpanId, SeverityText, SeverityNumber: failed ? 17 : 9,
+    TraceId: row.TraceId, SpanId: row.SpanId, SeverityText, SeverityNumber: SEVERITY.get(SeverityText)!,
     ServiceName: row.ServiceName, Project: row.Project, Environment: row.Environment, ServiceVersion: row.ServiceVersion, InstanceId: row.InstanceId,
     Body, BodyTemplate: patternOf({ body: Body, template: "", kind: kindOf(LogAttributes), level: SeverityText }),
     LogAttributes, ResourceAttributes: row.ResourceAttributes,

@@ -13,7 +13,7 @@ export type About = { kind: Drawn; watches: string; mono?: true };
 /** What Vigie records, and what it is called when nothing narrows it. */
 const ALL: Record<string, readonly [Drawn, string]> = {
   "all:jobs": ["queue", "Every job"], "all:requests": ["service", "Every route"], "all:logs": ["logs", "Every log"], "all:calls": ["provider", "Every provider"],
-  "all:queries": ["database", "Every query"], "all:models": ["provider", "Every model"], "all:pages": ["browser", "Every page"], "all:clicks": ["browser", "Every click"], "all:visits": ["browser", "Every visit"],
+  "all:queries": ["database", "Every query"], "all:models": ["provider", "Every model"], "all:pages": ["browser", "Every page"], "all:clicks": ["browser", "Every click"], "all:visits": ["browser", "Every visit"], "all:queues": ["queue", "Every queue"],
 };
 const ONE: Record<string, Drawn> = { route: "service", job: "queue", host: "provider", provider: "provider", service: "service", table: "database", page: "browser", click: "browser", address: "browser", call: "provider" };
 const DRAWN: Record<string, Drawn> = { ...ONE, flow: "steps" };
@@ -57,6 +57,8 @@ export const countedIn = ({ from, measure = "count", ...two }: Asked): string | 
 
 const HOW = { sum: "total", avg: "average", min: "lowest", max: "highest", p50: "median", p75: "p75", p95: "p95", p99: "p99" } as const;
 /** "Failed", "Duration, p95", "Amount, total": what stands under the figure. */
+/** "task" is read "tasks". */
+export const several = (noun: string) => (noun.endsWith("s") ? noun : /[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : /(x|ch|sh)$/.test(noun) ? `${noun}es` : `${noun}s`);
 export function measuredBy({ measure, ...two }: Asked): string {
   const other = otherOf(two);
   const [first, second] = [measuredOne(measure), other && measuredOne(other.measure)];
@@ -66,7 +68,7 @@ export function measuredBy({ measure, ...two }: Asked): string {
 }
 function measuredOne(measure: MeasureJson = "count"): string {
   if (measure === "count") return "Count";
-  if ("uniq" in measure) return `Different ${capital(measure.uniq).toLowerCase()}`;
+  if ("uniq" in measure) return `Different ${several(capital(measure.uniq).toLowerCase())}`;
   if ("share" in measure) {
     const value = Object.values(measure.share)[0];
     return typeof value === "string" ? capital(value) : "status" in measure.share ? (typeof value === "object" && value !== null && "below" in value ? "Went well" : "Fail") : "Share";

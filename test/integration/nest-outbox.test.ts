@@ -142,7 +142,7 @@ describe.skipIf(!CH || !DATABASE)("the outbox of a Nest app", () => {
     const message = (await until(() => file("m-cart"), (run) => run?.state === "DONE" && Boolean(run.recorded)))!;
     // The job was made in the run of the message, and the message in the run of the cron.
     expect(message).toMatchObject({ tries: [{ trace: sent.recorded!.trace }], recorded: { by: { name: "Carts.sweep" } } });
-    const [sweep] = await query<{ id: string }>("SELECT TaskId AS id FROM spans WHERE TraceId = {trace:String} AND SpanName = 'Carts.sweep'", { params: { trace: message.recorded!.trace } });
+    const [sweep] = await query<{ id: string }>("SELECT TaskId AS id FROM spans WHERE TraceId = {trace:String} AND SpanName = 'task Carts.sweep'", { params: { trace: message.recorded!.trace } });
     expect(await file(sweep!.id)).toMatchObject({ kind: "Carts.sweep", state: "DONE" });
     expect(JSON.stringify(await forVigie(() => tracePage({ id: message.recorded!.trace, env })))).toContain("m-cart");
     expect(JSON.stringify(await forVigie(() => tracePage({ id: sent.recorded!.trace, env })))).toContain(job);

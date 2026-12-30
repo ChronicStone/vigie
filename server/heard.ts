@@ -35,7 +35,7 @@ export async function whyNothing(when: AlertWhen, env: string): Promise<string |
 }
 
 /** What an alert looks at is a metric, and not an event. */
-export const isOfMetrics = (when: AlertWhen) => when.source === "metric" || (when.source === "question" && when.ask.from.startsWith("metric:"));
+export const isOfMetrics = (when: AlertWhen) => when.source === "metric" || (when.source === "question" && /^(?:metric|gauge|counter|histogram|all:queues)(?::|$)/.test(when.ask.from));
 
 /**
  * The one question of every kind of alert: did Vigie hear for all of the time that this takes? Null: it did, so what did not

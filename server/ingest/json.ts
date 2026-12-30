@@ -4,7 +4,7 @@ import { config } from "../config.ts";
 import { BodyRefused } from "./body.ts";
 import { type Sender } from "./door.ts";
 import { accept, countBots, ingestStats, keepSignedIn, mustHaveRoomFor } from "./pipeline.ts";
-import { asService } from "./resource.ts";
+import { asService, nameFor, type Names } from "./resource.ts";
 import { countryOf } from "./country.ts";
 import { browserOf, isBot, siteOf, systemOf } from "./agent.ts";
 import { DAY, idOf, normalizeEnvironment } from "./normalize.ts";
@@ -28,7 +28,9 @@ const ENVIRONMENT = ["environment", "env", "deployment.environment.name"];
 const VERSION = ["version", "release", "service.version"];
 const TRACE = ["trace_id", "traceId"];
 const SPAN = ["span_id", "spanId"];
-const USED = new Set([...TIME, ...LEVEL, ...SAYS, ...SERVICE, ...ENVIRONMENT, ...VERSION, ...TRACE, ...SPAN]);
+/** The process, for what sends the lines of one. */
+const INSTANCE = ["service.instance.id"];
+const USED = new Set([...TIME, ...LEVEL, ...SAYS, ...SERVICE, ...ENVIRONMENT, ...VERSION, ...TRACE, ...SPAN, ...INSTANCE]);
 
 /** What an event that is a span says of itself. The rest are its attributes. */
 const OF_A_SPAN = new Set([...USED, "span", "kind", "parent_id", "durationMs", "failed"]);
@@ -133,10 +135,10 @@ const recordOf = ({ value, nano }: Kept) => ({ timeUnixNano: nano, ...severityOf
 
 /** One group for each app that these are of. */
 function byResource<Item>(kept: Kept[], as: (one: Kept) => Item) {
-  const resources = Map.groupBy(kept, ({ value }) => JSON.stringify([first(value, SERVICE), first(value, ENVIRONMENT), first(value, VERSION)].map(textOf)));
+  const resources = Map.groupBy(kept, ({ value }) => JSON.stringify([first(value, SERVICE), first(value, ENVIRONMENT), first(value, VERSION), first(value, INSTANCE)].map(textOf)));
   return [...resources].map(([key, all]) => {
-    const [name, environment, version] = JSON.parse(key) as [string, string, string];
-    const attributes = Object.entries({ "service.name": name, "deployment.environment.name": environment, "service.version": version }).filter(([, value]) => value).map(([key, stringValue]) => ({ key, value: { stringValue } }));
+    const [name, environment, version, instance] = JSON.parse(key) as [string, string, string, string];
+    const attributes = Object.entries({ "service.name": name, "deployment.environment.name": environment, "service.version": version, "service.instance.id": instance }).filter(([, value]) => value).map(([key, stringValue]) => ({ key, value: { stringValue } }));
     return { resource: { attributes }, items: all.map(as) };
   });
 }
@@ -151,13 +153,13 @@ const tracesOf = ({ value }: Kept) => [idsOf(value).traceId, ...(Array.isArray(v
  * What only Vigie can say of a view: its visit, the browser, and the country of its clock. Whatever a page says of these is
  * replaced. A server that speaks for its pages may know better, and is believed.
  */
-function asVisits(kept: readonly Kept[], { project, environment, page }: Origin, service?: string) {
+function asVisits(kept: readonly Kept[], { project, environment, page }: Origin, names: Names) {
   const asked = nowAsked();
   const agent = page ? (asked?.userAgent ?? "") : "";
   // Of the request, so it is read once, not for each of its events.
   const seenIn = { "page.browser": browserOf(agent), "page.system": systemOf(agent) };
   const signedIn: SignedIn[] = [];
-  const placeOf = ({ value }: Kept): Place => ({ project: project.dataKey, environment: environment ?? normalizeEnvironment(textOf(first(value, ENVIRONMENT)) || undefined), service: service ?? textOf(first(value, SERVICE)) });
+  const placeOf = ({ value }: Kept): Place => ({ project: project.dataKey, environment: environment ?? normalizeEnvironment(textOf(first(value, ENVIRONMENT)) || undefined), service: nameFor(textOf(first(value, SERVICE)), names) });
   const known = new Map<string, ReturnType<typeof visitor>>();
   const whose = (is = "") => known.get(is) ?? known.set(is, visitor(project, asked, Date.now(), is || undefined)).get(is)!;
   for (const one of kept.toSorted((a, b) => (BigInt(a.nano) < BigInt(b.nano) ? -1 : 1))) {
@@ -191,7 +193,9 @@ function asVisits(kept: readonly Kept[], { project, environment, page }: Origin,
 }
 
 /** `sent`: when the sender says it sent this, by its own clock, which may be wrong by hours on a phone. */
-export async function takeEvents({ origin, service, body }: Sender, sent = 0): Promise<Response> {
+export async function takeEvents({ origin, names: own, body }: Sender, sent = 0): Promise<Response> {
+  let other: string | undefined;
+  const names: Names = { ...own, other(said, given) { other ??= `The key of this page has no service "${said.slice(0, 100)}", so what it says is under "${given}". Give it a key that names it, in Settings, Keys.`; own.other?.(said, given); } };
   const text = new TextDecoder().decode(await body());
   if (!text.trim()) throw new BodyRefused(400, "There is nothing in this request.");
   const { events, refused } = eventsOf(text);
@@ -207,14 +211,14 @@ export async function takeEvents({ origin, service, body }: Sender, sent = 0): P
   const [spans, lines] = [kept.filter(({ value }) => textOf(value.span)), kept.filter(({ value }) => !textOf(value.span))];
   // On somebody's own machine it is their own test that comes without a window.
   if (origin.page && config.ingest.requireKey && isBot(nowAsked()?.userAgent ?? "")) {
-    for (const { value } of lines) if (value.operation === "page.viewed") countBots({ project: origin.project.dataKey, environment: origin.environment ?? normalizeEnvironment(textOf(first(value, ENVIRONMENT)) || undefined), service: service ?? textOf(first(value, SERVICE)) });
+    for (const { value } of lines) if (value.operation === "page.viewed") countBots({ project: origin.project.dataKey, environment: origin.environment ?? normalizeEnvironment(textOf(first(value, ENVIRONMENT)) || undefined), service: nameFor(textOf(first(value, SERVICE)), names) });
     return Response.json({ accepted: 0, bots: kept.length });
   }
   if (spans.length && lines.length) mustHaveRoomFor("logs", 0, origin.page);
-  asVisits(kept, origin, service);
-  if (spans.length) accept("traces", asService({ resourceSpans: byResource(spans, spanOf).map(({ resource, items }) => ({ resource, scopeSpans: [{ spans: items }] })) }, service), origin);
-  if (lines.length) accept("logs", asService({ resourceLogs: byResource(lines, recordOf).map(({ resource, items }) => ({ resource, scopeLogs: [{ logRecords: items }] })) }, service), origin);
+  asVisits(kept, origin, names);
+  if (spans.length) accept("traces", asService({ resourceSpans: byResource(spans, spanOf).map(({ resource, items }) => ({ resource, scopeSpans: [{ spans: items }] })) }, names), origin);
+  if (lines.length) accept("logs", asService({ resourceLogs: byResource(lines, recordOf).map(({ resource, items }) => ({ resource, scopeLogs: [{ logRecords: items }] })) }, names), origin);
   ingestStats.rejected += refused.length;
-  const answer = { accepted: kept.length, ...(refused.length && { refused: refused.toSorted((a, b) => a.event - b.event).slice(0, 20) }) };
+  const answer = { accepted: kept.length, ...(refused.length && { refused: refused.toSorted((a, b) => a.event - b.event).slice(0, 20) }), ...(other && { says: other }) };
   return Response.json(answer, { status: kept.length ? 200 : 400 });
 }

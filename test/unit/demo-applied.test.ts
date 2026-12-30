@@ -8,10 +8,10 @@ const dir = mkdtempSync(join(tmpdir(), "vigie-demo-"));
 const run = (port?: string) => {
   const code = `
     await (await import("./server/auth.ts")).migrateAuth();
-    const { demoAppliedHere } = await import("./cli/commands/definitions.ts");
+    const { applyShopHere } = await import("./cli/demo-shop.ts");
     const { definitionsOf } = await import("./server/definitions/store.ts");
-    await demoAppliedHere("demo/shop/vigie");
-    await demoAppliedHere("demo/shop/vigie");
+    await applyShopHere("demo/shop/vigie");
+    await applyShopHere("demo/shop/vigie");
     const { version, app, manifest } = definitionsOf("default");
     console.log(JSON.stringify({ version, flows: Object.keys(app.flows), entities: Object.keys(app.entities), at: manifest.project?.app }));
     process.exit(0);`;

@@ -31,6 +31,7 @@ const KEPT: Kept[] = [
   { words: /Spans per service/g, in: /^server\/parity/, why: "compares two stores of OpenTelemetry" },
   { words: /\btasks?\b/g, in: /^server\/triggers\/paste/, why: "what T3 calls the thing its own agent makes" },
   { words: /\battempts?\b/g, in: /^packages\/adonis\/README|\d\.sdk|\d\.python/, why: "the field `attempt` of a run, as it is sent, and the counter of a queue" },
+  { words: /\battempt\b/g, in: /^01\.start\/13\.hono\.md$/, why: "the field and local variable in the shop's SQLite worker" },
   // V1 and other tools, quoted so that people find the new word.
   { words: /^(?:objective|rule)$/g, in: /^server\/definitions\/carried/, why: "what a chart or an alert of V1 is said to follow, at the first apply after the upgrade" },
   { words: /.+/g, in: /\d\.(?:upgrade|migrate-definitions|renamed)\.md|^CHANGELOG/, why: "says what V1 called it" },

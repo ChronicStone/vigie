@@ -3,6 +3,7 @@ import { type AlertRule, type AlertWhen } from "../../sdk/v1.ts";
 import { vocabularyOf } from "./flow-lines.ts";
 import { type Bounds } from "../query/bounds.ts";
 import { answer } from "../query/index.ts";
+import { lookBack } from "../query/journey.ts";
 import { withItsMetric } from "../query/metric-names.ts";
 import { milliseconds } from "../query/time.ts";
 import { DEFAULT_PROJECT } from "../access/store.ts";
@@ -68,11 +69,11 @@ function ruleOf({ watch, when, for: hold, notify, quiet, say }: MonitorJson): Al
   return { when: question, ...("above" in when ? { above: when.above } : { below: when.below }), window, ...unit, ...shared };
 }
 /** The same as a page makes: two minutes without a good answer. `asked`: the name its checks are kept under. */
-function ruleOfAddress(project: string, { on: { key, check: { every, ...expect } = { every: "1m" } }, notify }: AlertJson, asked: string): AlertRule {
+function ruleOfAddress(project: string, { on: { key, check: { every, ...expect } = { every: "1m" } }, notify, for: hold, quiet }: AlertJson, asked: string): AlertRule {
   const { good: { every: minutes, ...rest }, expect: status } = answerOf(expect, every);
   const good = { ...(status && { status }), ...rest };
   // Checked for whoever applied it, and at each call.
-  return { when: { source: "address", url: sameAddress(key.slice("address:".length)), monitor: project === DEFAULT_PROJECT ? asked : `${project}:${asked}`, ...(minutes && { every: minutes }), ...(Object.keys(good).length > 0 && { good }) }, above: 2, unit: "min", window: "1m", ...(notify && { notify }) };
+  return { when: { source: "address", url: sameAddress(key.slice("address:".length)), monitor: project === DEFAULT_PROJECT ? asked : `${project}:${asked}`, ...(minutes && { every: minutes }), ...(Object.keys(good).length > 0 && { good }) }, above: 2, unit: "min", window: "1m", ...(hold && { for: seconds(hold) }), ...(notify && { notify }), ...(quiet && { quiet }) };
 }
 /** The question an alert asks: what it is on, and only those it says. */
 export const askOf = ({ on: { key, only }, where, measure, by, per, when, dividedBy, percent, minus }: AlertJson): AskJson => {
@@ -82,9 +83,9 @@ export const askOf = ({ on: { key, only }, where, measure, by, per, when, divide
   return { from: key, ...(narrowed.length && { where: narrowed }), measure, ...(by && { by }), ...(per && { per: per === "job" ? "task" as const : per }), ...(dividedBy && { dividedBy: other(dividedBy) }), ...(percent && { percent }), ...(minus && { minus: other(minus) }) };
 };
 function ruleOfAlert(alert: AlertJson): AlertRule {
-  const { when, over, atLeast, notify } = alert;
+  const { when, over, atLeast, for: hold, notify, quiet } = alert;
   const ask = askOf(alert);
-  const shared = { window: seconds(over), ...(notify && { notify }), condition: sentenceOf(alert) };
+  const shared = { window: seconds(over), ...(hold && { for: seconds(hold) }), ...(notify && { notify }), ...(quiet && { quiet }), condition: sentenceOf(alert) };
   if ("keep" in when) return { when: { source: "budget", ask, keep: when.keep }, above: 100, unit: "% of its budget", ...shared };
   const [limit, under] = "above" in when ? [when.above, false] : [when.below, true];
   const question = { source: "question" as const, ask, ...(atLeast && { atLeast }), ...(under && { below: true as const }), ...(when.than && { than: when.than }) };
@@ -105,17 +106,19 @@ export function sentenceOf({ when, over }: Pick<AlertJson, "when" | "over">) {
 /** A share is a percentage, and what is called a duration is in milliseconds. Anything else is just a number. */
 function unitOf(ask: AskJson): { unit?: string } {
   if (ask.percent) return { unit: "%" };
-  const [unit, by] = halvesOf(ask).map(({ measure }) => inUnits(measure));
+  const [unit, by] = halvesOf(ask).map(({ from, measure }) => inUnits(measure, from));
   // Time for each request is still a time. Time of a time is a plain number.
   return ask.dividedBy && by?.unit ? {} : unit!;
 }
-const inUnits = (measure: MonitorJson["watch"]["measure"]): { unit?: string } => (typeof measure === "string" ? {} : "share" in measure ? { unit: "%" } : Object.values(measure).some((field) => field === "duration" || field === "waited" || field === "took") ? { unit: "ms" } : {});
+/** What a metric is read as by the unit of its limit, and how a queue stands. */
+const READ: Readonly<Record<string, string>> = { time: "ms", size: "MB", percent: "%" };
+const inUnits = (measure: MonitorJson["watch"]["measure"], from: string): { unit?: string } => (typeof measure === "string" ? {} : "share" in measure ? { unit: "%" } : from.startsWith("metric:") ? ((unit) => (unit ? { unit } : {}))(READ[String(Object.values(measure)[0])]) : from === "all:queues" && Object.values(measure)[0] === "oldest" ? { unit: "ms" } : Object.values(measure).some((field) => field === "duration" || field === "waited" || field === "took") ? { unit: "ms" } : {});
 const ruleOfSchedule = ({ runs, clock, late, notify }: ScheduleJson): AlertRule => ({ when: { source: "late", runs, clock }, above: milliseconds(late) / 60_000, window: "3600s", unit: "min late", ...(notify && { notify }), condition: `Expected ${clockOf(clock)}, and told after ${late}` });
 
 /** "Above 5 in 10m". */
 export const conditionOf = (when: ConditionJson) =>
   "keep" in when ? `Keep ${when.keep}% over ${when.over}` : "unusual" in when ? `${words(when.unusual)} above usual in ${when.within}` : "above" in when ? `Above ${when.above} in ${when.within}` : `Below ${when.below} in ${when.within}`;
-export const clockOf = (clock: ClockJson) => ("every" in clock ? `every ${clock.every}` : `at ${clock.at}${clock.on ? ` on ${clock.on.join(", ")}` : ""}${clock.timezone ? ` (${clock.timezone})` : ""}`);
+export const clockOf = (clock: ClockJson) => ("every" in clock ? `every ${clock.every}` : `at ${clock.at}${clock.on ? ` on ${clock.on.join(", ")}` : clock.monthDay ? ` on day ${clock.monthDay} of the month` : ""}${clock.timezone ? ` (${clock.timezone})` : ""}`);
 
 // ── What it measures ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -131,8 +134,7 @@ type Looking = Tried & { env: string; from: number; to: number };
 function underWay(all: readonly Understood["journeys"][string][], from: number) {
   const journeys = all.filter(({ follow }) => typeof follow !== "string");
   if (!journeys.length) return {};
-  const whole = Math.max(...journeys.map(({ steps }) => steps.reduce((sum, { within }) => sum + (within ? milliseconds(within) : 0), 0)));
-  return { since: from - Math.min(30, Math.max(7, Math.ceil((2 * whole) / BACK.yesterday))) * BACK.yesterday };
+  return { since: from - Math.max(...journeys.map(({ steps }) => lookBack(steps))) };
 }
 const boundsFor = ({ vocabulary, sees, kept, heard, env, from, to }: Looking, asked: Parameters<typeof withItsMetric>[1]): Bounds => ({
   vocabulary: withItsMetric(vocabulary, asked),
@@ -369,10 +371,14 @@ async function spentAt({ ask, keep }: Extract<Watched, { source: "budget" }>, wi
 const DAY = 24 * HOUR;
 /** A clock may be a moment ahead of another. */
 const EARLY = 60_000;
+/** The longest one. */
+const MONTH = 31 * DAY;
+/** The days to look at until one is of this clock, whatever the first. */
+const daysOf = ({ monthDay }: Extract<ClockJson, { at: string }>) => (monthDay ? 33 : 9);
 
 /** When it last ran. Null when it never ran where Vigie could see it. */
 const lastRunOf = ({ runs, clock }: { runs: SelectionJson; clock: ClockJson }, { to: now, ...looking }: Looking) =>
-  lastRun(runs, { ...looking, from: now - Math.max(8 * DAY, "every" in clock ? 3 * milliseconds(clock.every) : 0), to: now });
+  lastRun(runs, { ...looking, from: now - Math.max(8 * DAY, "every" in clock ? 3 * milliseconds(clock.every) : clock.monthDay ? 2 * MONTH : 0), to: now });
 /** How long ago a run should have started, in minutes. 0 when it did. */
 export function minutesLate(clock: ClockJson, last: number, now: number): number {
   const expected = "every" in clock ? last + milliseconds(clock.every) : lastTimeAt(clock, now);
@@ -390,16 +396,19 @@ async function lastRun(runs: SelectionJson, looking: Looking): Promise<number | 
 /** The first time a clock strikes after a run. One that came a moment early is that run. */
 export function nextAfter(clock: ClockJson, last: number): number {
   if ("every" in clock) return last + milliseconds(clock.every);
-  for (let day = 0; day < 9; day++) {
+  for (let day = 0; day < daysOf(clock); day++) {
     const time = lastTimeAt(clock, last + EARLY + day * DAY);
     if (time > last + EARLY) return time;
   }
-  return last + 8 * DAY;
+  return last + daysOf(clock) * DAY;
 }
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+/** This day of the month, or the last one of a month that has no such day. */
+const isMonthly = (day: Date, wanted: number) => day.getUTCDate() === wanted || (day.getUTCDate() < wanted && new Date(day.getTime() + DAY).getUTCDate() === 1);
 /** The last time a clock struck, by its own timezone. */
-export function lastTimeAt({ at, timezone = "UTC", on }: Extract<ClockJson, { at: string }>, now: number): number {
+export function lastTimeAt(clock: Extract<ClockJson, { at: string }>, now: number): number {
+  const { at, timezone = "UTC", on, monthDay } = clock;
   const [hour = 0, minute = 0] = at.split(":").map(Number);
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
   /** What the clock on the wall says, read as if it were UTC. */
@@ -407,9 +416,10 @@ export function lastTimeAt({ at, timezone = "UTC", on }: Extract<ClockJson, { at
     const part = Object.fromEntries(parts.formatToParts(time).map(({ type, value }) => [type, Number(value)]));
     return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute, part.second);
   };
-  for (let back = 0; back < 9; back++) {
+  for (let back = 0; back < daysOf(clock); back++) {
     const day = new Date(wall(now) - back * DAY);
     if (on && !on.includes(DAYS[day.getUTCDay()]!)) continue;
+    if (monthDay && !isMonthly(day, monthDay)) continue;
     const wanted = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour, minute);
     // The offset is read near the time itself, which may be on the other side of a change of hour.
     const guess = wanted - (wall(now) - Math.floor(now / 1000) * 1000);

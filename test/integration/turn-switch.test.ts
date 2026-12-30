@@ -1,7 +1,7 @@
 /** Turning a switch of the app from Vigie: who may, what is said before, what the app is asked, and what is kept of it. */
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { answering, SIGNATURE, TURN, type Turn, type Turned } from "../../sdk/app.ts";
-import { vigie } from "../../sdk/index.ts";
+import { defineProject } from "../../sdk/index.ts";
 import { standsLike, type SwitchNow } from "../../sdk/outbox.ts";
 import { agentAccess, personAccess } from "../../server/access/can.ts";
 import { type ProjectPermission } from "../../server/access/permissions.ts";
@@ -56,7 +56,7 @@ const agent: Actor = (() => { const rights = [holding("telemetry:read", "persona
 const press = (more: Partial<TurnIn> = {}, by = ada) => asCaller(by, "default", () => turnSwitch({ env: "PRD", key: "crm", to: "on", reason: "It is back", seen: "r0", ...more }, by));
 const file = (key = "crm", by = ada) => asCaller(by, "default", () => switchFile({ env: "PRD", key }, by));
 const audited = () => db.query<{ actor_name: string; action: string; target_name: string; changes: string; result: string; reason: string; permission: string }, []>("SELECT actor_name, action, target_name, changes, result, reason, permission FROM audit_event WHERE target_type = 'switch' ORDER BY id").all().map((row) => ({ ...row, changes: JSON.parse(row.changes) as unknown }));
-const addressed = (address: string | undefined) => { const { app, problems } = defined(() => void vigie.project("shop", address ? { app: { PRD: address } } : {})); expect(problems).toEqual([]); keep("default", { app, places: {}, by: "test", note: "" }); };
+const addressed = (address: string | undefined) => { const { app, problems } = defined(() => void defineProject("shop", address ? { app: { PRD: address } } : {})); expect(problems).toEqual([]); keep("default", { app, places: {}, by: "test", note: "" }); };
 
 beforeAll(async () => {
   if (!CH) return;

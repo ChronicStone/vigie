@@ -15,7 +15,8 @@ test("an error of ours is said once and forgotten, now or later", async () => {
   } finally {
     console.warn = warn;
   }
-  expect(said).toEqual(["[vigie] Something about this app could not be sent, and the app goes on: cannot be written"]);
+  expect(said).toHaveLength(1);
+  expect(said[0]).toMatch(/^\[vigie\] Something about this app could not be sent, and the app goes on: Error at quietly\.test\.ts:\d+$/);
 });
 
 test("a bigint is written as text, however deep, and a circle is walked once", () => {

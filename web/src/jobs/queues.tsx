@@ -19,7 +19,7 @@ function groupOf(queue: Queue): Group {
   if (isStuck(queue)) return "Blocked";
   if (queue.held) return "Switched off";
   if (queue.late) return "Late";
-  return queue.waiting || queue.running || queue.finished || queue.gaveUp ? "Active" : "Idle";
+  return queue.waiting || queue.running || queue.finished || queue.gaveUp || queue.refused ? "Active" : "Idle";
 }
 const inOrder = (queues: readonly Queue[]) => queues.toSorted((a, b) => GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b)));
 /** The one that is read until somebody chooses: whichever needs a person. */

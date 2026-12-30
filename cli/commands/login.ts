@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { type AddressInfo } from "node:net";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { platform } from "node:os";
 import { dirname } from "node:path";
 import { COMMAND_LINE, COMMAND_LINE_ASKS } from "../../server/auth/command-line-name.ts";
+import { Away, isAway, Refused } from "../ending.ts";
 import { VIGIE } from "../say.ts";
 
 /** A sign-in on this machine: `vigie login` makes it, the other commands use it. One for each Vigie. */
@@ -18,6 +21,7 @@ function write(file: string, logins: Logins) {
   renameSync(`${file}.partial`, file);
 }
 
+const wait = (ms: number) => new Promise<void>((done) => void setTimeout(done, ms));
 const STALE_MS = 30_000;
 /** A renewal works once. Two commands at a time would use the same one twice, which reads as a stolen token and ends the sign-in. */
 async function alone<T>(file: string, run: () => Promise<T>): Promise<T> {
@@ -31,7 +35,7 @@ async function alone<T>(file: string, run: () => Promise<T>): Promise<T> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
       if (since && Date.now() - since > STALE_MS) rmdirSync(lock);
-      else await Bun.sleep(100);
+      else await wait(100);
     }
   }
   try {
@@ -41,13 +45,18 @@ async function alone<T>(file: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
+const nobody = (vigie: string) => () => {
+  throw new Away(`No Vigie answers at ${vigie}.`);
+};
 type Provider = { authorize: string; token: string; resource: string };
 /** Where a Vigie signs programs in, or null when it needs nobody to. */
 async function providerAt(vigie: string): Promise<Provider | null> {
-  const get = (path: string) =>
-    fetch(new URL(path, vigie), { signal: AbortSignal.timeout(10_000) }).catch(() => {
-      throw new Error(`No Vigie answers at ${vigie}.`);
-    });
+  const get = async (path: string) => {
+    const response = await fetch(new URL(path, vigie), { signal: AbortSignal.timeout(10_000) }).catch(nobody(vigie));
+    // What stands in front of it says so while it restarts.
+    if (isAway(response.status)) throw new Away(`Vigie does not answer at ${vigie}: ${response.status}.`);
+    return response;
+  };
   const session = (await (await get("/api/session")).json().catch(() => null)) as { mode?: string } | null;
   if (!session?.mode) throw new Error(`What answers at ${vigie} is not Vigie. It is the address you open in a browser.`);
   if (session.mode === "local") return null;
@@ -63,10 +72,10 @@ async function providerAt(vigie: string): Promise<Provider | null> {
 
 type Granted = { access_token: string; refresh_token: string; expires_in: number };
 async function grant({ token, resource }: Provider, body: Record<string, string>): Promise<Login | null> {
-  const response = await fetch(token, { method: "POST", body: new URLSearchParams({ client_id: COMMAND_LINE, resource, ...body }), signal: AbortSignal.timeout(20_000) });
-  if (response.status >= 500) throw new Error(`Vigie answered ${response.status}. Try again in a moment.`);
+  const response = await fetch(token, { method: "POST", body: new URLSearchParams({ client_id: COMMAND_LINE, resource, ...body }), signal: AbortSignal.timeout(20_000) }).catch(nobody(new URL(token).origin));
+  if (isAway(response.status)) throw new Away(`Vigie answered ${response.status}. Try again in a moment.`);
   if (!response.ok) return null;
-  const given = (await response.json()) as Granted;
+  const given = (await response.json().catch(nobody(new URL(token).origin))) as Granted;
   return { access: given.access_token, refresh: given.refresh_token, until: Date.now() + given.expires_in * 1000 };
 }
 
@@ -74,28 +83,27 @@ const random = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toS
 const WAIT_MS = 10 * 60_000;
 
 /** Waits on this machine for the browser to come back with a code. */
-function comeBack(state: string) {
-  const { promise, resolve, reject } = Promise.withResolvers<string>();
-  const server = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    fetch(request) {
-      const { pathname, searchParams } = new URL(request.url);
-      // Another page on this machine may knock here. Only the one Vigie sent back knows this.
-      if (pathname !== "/callback" || searchParams.get("state") !== state) return new Response("Not here.", { status: 404 });
-      const code = searchParams.get("code");
-      if (code) resolve(code);
-      else reject(new Error(searchParams.get("error") === "access_denied" ? "You said no in the browser. Nothing was connected." : (searchParams.get("error_description") ?? "Vigie did not sign you in.")));
-      return new Response(code ? "You are signed in. You can close this tab and go back to the terminal." : "Not signed in. You can close this tab.", { headers: { connection: "close" } });
-    },
-  });
-  const tooLate = setTimeout(() => reject(new Error(`Nobody answered in the browser for 10 minutes. Run ${VIGIE} login again.`)), WAIT_MS);
-  const answer = promise.finally(async () => {
-    clearTimeout(tooLate);
+async function comeBack(state: string) {
+  let [resolve, reject]: [(code: string) => void, (error: Error) => void] = [() => {}, () => {}];
+  const promise = new Promise<string>((yes, no) => void ([resolve, reject] = [yes, no]));
+  const server = createServer((request, response) => {
+    const { pathname, searchParams } = new URL(request.url ?? "/", "http://127.0.0.1");
+    const say = (status: number, text: string, then?: () => void) => void response.writeHead(status, { "content-type": "text/plain; charset=utf-8", connection: "close" }).end(text, then);
+    // Another page on this machine may knock here. Only the one Vigie sent back knows this.
+    if (pathname !== "/callback" || searchParams.get("state") !== state) return say(404, "Not here.");
+    const code = searchParams.get("code");
     // The browser gets its page before the command goes on, or ends.
-    await Promise.race([server.stop(), Bun.sleep(1000)]);
+    if (code) return say(200, "You are signed in. You can close this tab and go back to the terminal.", () => resolve(code));
+    say(200, "Not signed in. You can close this tab.", () => reject(new Refused(searchParams.get("error") === "access_denied" ? "You said no in the browser. Nothing was connected." : (searchParams.get("error_description") ?? "Vigie did not sign you in."))));
   });
-  return { address: `http://127.0.0.1:${server.port}/callback`, answer };
+  await new Promise<void>((done, failed) => void server.once("error", failed).listen(0, "127.0.0.1", done));
+  const tooLate = setTimeout(() => reject(new Error(`Nobody answered in the browser for 10 minutes. Run ${VIGIE} login again.`)), WAIT_MS);
+  const answer = promise.finally(() => {
+    clearTimeout(tooLate);
+    server.close();
+    server.closeAllConnections();
+  });
+  return { address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/callback`, answer };
 }
 
 function openBrowser(address: string) {
@@ -110,13 +118,13 @@ export async function login(file: string, vigie: string, { open = openBrowser, s
   const provider = await providerAt(vigie);
   if (!provider) return false;
   const [verifier, state] = [random(), random()];
-  const { address, answer } = comeBack(state);
+  const { address, answer } = await comeBack(state);
   const challenge = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
   const page = `${provider.authorize}?${new URLSearchParams({ response_type: "code", client_id: COMMAND_LINE, redirect_uri: address, scope: COMMAND_LINE_ASKS.join(" "), state, code_challenge: challenge, code_challenge_method: "S256", resource: provider.resource })}`;
   says(page);
   open(page);
   const made = await grant(provider, { grant_type: "authorization_code", code: await answer, redirect_uri: address, code_verifier: verifier });
-  if (!made) throw new Error(`Vigie did not accept the answer of the browser. Run ${VIGIE} login again.`);
+  if (!made) throw new Refused(`Vigie did not accept the answer of the browser. Run ${VIGIE} login again.`);
   await alone(file, async () => write(file, { ...read(file), [vigie]: made }));
   return true;
 }
@@ -136,7 +144,7 @@ export async function tokenFor(file: string, vigie: string): Promise<string | un
     if (!provider || !old) return undefined;
     const login = await grant(provider, { grant_type: "refresh_token", refresh_token: old.refresh });
     write(file, login ? { ...others, [vigie]: login } : others);
-    if (!login) throw new Error(`Your sign-in to ${vigie} has ended. Run ${VIGIE} login --url ${vigie}`);
+    if (!login) throw new Refused(`Your sign-in to ${vigie} has ended. Run ${VIGIE} login --url ${vigie}`, 401);
     return login.access;
   });
 }

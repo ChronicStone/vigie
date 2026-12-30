@@ -1,32 +1,20 @@
 import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
-import type { AuditableLogger } from 'evlog'
-import { defineFrameworkIntegration } from 'evlog/toolkit'
-import { CALL_PATH, closed, isOurs, quietly, refusedBy } from '@vigiejs/sdk/app'
-import { bodyOf, errorOf, isKnown, paramsOf, type answersOf } from './definitions.js'
-import { executionStorage, getActiveTraceContext, requestSpan } from './execution.js'
+import { type AppLog, askedBy, besideWords, bodyOf, CALL_PATH, giving, hushed, isKnown, isOurs, knownOf, lastly, noteRefusal, paramsOf, quietly, refusedBy, requestLog, unheard, whenAnswered } from '@vigiejs/sdk/app'
+import type { answersOf } from './definitions.js'
+import { host, requestSpan } from './execution.js'
+import type { VigieConfig } from './define_config.js'
 import { moduleOf } from './module_of.js'
 import { statusOf } from './status.js'
 
 declare module '@adonisjs/core/http' {
   interface HttpContext {
-    /** This request's event. Add what matters with `ctx.log.set({ order: { id } })`. */
-    log: AuditableLogger
+    /**
+     * This request's event: `ctx.log.set({ order: { id } })`.
+     * @deprecated Until 3.0. Write with the logger of your app, on a field of its own such as `ctx.evlog`, or say it with `set` of a `vigie.context`.
+     */
+    log: AppLog
   }
-}
-
-const integration = defineFrameworkIntegration<HttpContext>({
-  name: 'adonis',
-  extractRequest: (ctx) => ({ method: ctx.request.method(), path: ctx.request.url(false), headers: ctx.request.headers(), requestId: ctx.request.id() }),
-  attachLogger: (ctx, logger) => {
-    ctx.log = logger
-  },
-  storage: executionStorage,
-})
-
-const reasonOf = (error: unknown, status: number) => {
-  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)) return error.code
-  return `HTTP_${status}`
 }
 
 /**
@@ -34,12 +22,26 @@ const reasonOf = (error: unknown, status: number) => {
  * An app that replaces `handle` or `report` still calls the other, or `super`.
  */
 const thrown = new WeakMap<object, unknown>()
+type Told = { context(ctx: HttpContext): unknown }
+const PLAIN = (ExceptionHandler.prototype as unknown as Told).context
+/** What the handler of the app adds to that line, such as a tenant, is of the request. */
+function sayContext(handler: ExceptionHandler, ctx: HttpContext) {
+  const { context } = handler as unknown as Told
+  if (context === PLAIN) return
+  const { 'x-request-id': _, ...own } = { ...(context.call(handler, ctx) as Record<string, unknown>) }
+  if (Object.keys(own).length) ctx.log.set(own)
+}
 export function noteErrors() {
   for (const method of ['handle', 'report'] as const) {
     const original = ExceptionHandler.prototype[method] as (error: unknown, ctx: HttpContext) => Promise<void>
     ExceptionHandler.prototype[method] = function (this: ExceptionHandler, error: unknown, ctx: HttpContext) {
       thrown.set(ctx, error)
-      return original.call(this, error, ctx)
+      quietly(() => noteRefusal(error, statusOf(error)))
+      // Its line of what the request says itself, with the same error, is one more to read. An error that has a report of its own writes what it wants.
+      const isOwn = typeof (error as { report?: unknown } | null | undefined)?.report === 'function'
+      if (method !== 'report' || isOwn || !ctx.log) return original.call(this, error, ctx)
+      quietly(() => sayContext(this, ctx))
+      return unheard(() => original.call(this, error, ctx))
     }
   }
 }
@@ -54,56 +56,73 @@ function userId(ctx: HttpContext) {
 export default class VigieMiddleware {
   static ignorePaths: string[] = []
   static answer: ReturnType<typeof answersOf>
+  static user: VigieConfig['user']
 
   async handle(ctx: HttpContext, next: NextFn) {
     if (VigieMiddleware.answer && ctx.request.method() === 'POST' && ctx.request.url().endsWith(CALL_PATH)) {
       const { status, body } = await VigieMiddleware.answer(ctx.request.request)
       return ctx.response.status(status).json(body)
     }
-    if (VigieMiddleware.ignorePaths.some((path) => ctx.request.url() === path)) return next()
-    const { finish, logger, runWith, skipped } = integration.start(ctx)
-    if (skipped) return next()
-    const started = performance.now()
+    if (VigieMiddleware.ignorePaths.some((path) => ctx.request.url() === path)) return hushed(() => next())
+    const { finish, log } = requestLog({ method: ctx.request.method(), path: ctx.request.url(false), requestId: ctx.request.id() }, ctx.response.response)
+    ctx.log = log
+    const who = () => VigieMiddleware.user?.(ctx) ?? userId(ctx)
+    askedBy(log, who)
     const span = requestSpan()
-    logger.set(getActiveTraceContext())
-    let left = false
-    const response = ctx.response.response
-    response.once('close', () => void (left = !response.writableEnded))
-    const close = (error: unknown, answered: number) => {
+    // Adonis sends the answer after its middleware, and what the app writes as it leaves is of this request too.
+    const { response } = ctx
+    const send = response.finish
+    response.finish = () => request.within(() => send.call(response))
+    const began = performance.now()
+    let [how, took]: [Parameters<typeof finish>[0], number] = [{ status: 500 }, 0]
+    const { traceparent } = ctx.request.headers()
+    const headers = new Headers(typeof traceparent === 'string' ? { traceparent } : {})
+    const request = giving(log, () => finish(how, took), () => host.request({ method: ctx.request.method(), headers }))
+    /** Adonis writes the answer after this, and it is over once that has left. */
+    const close = (error: unknown, answered: number, hasThrown = false) => {
+      quietly(() => {
+        // Its span may be over before its event is.
+        const module = moduleOf(ctx.route?.handler as Parameters<typeof moduleOf>[0])
+        if (module && isOurs()) span?.setAttribute('vigie.module', module)
+      })
+      whenAnswered(ctx.response.response, (over) => {
+        took = Math.round(performance.now() - began)
+        return () => leave(error, answered, hasThrown, over === 'left')
+      })
+    }
+    const leave = (error: unknown, answered: number, hasThrown: boolean, left: boolean) => {
       // The caller went away before the answer: 499, as nginx records it. A failure of the app stays one.
       const gone = left && answered < 500
       const status = gone ? 499 : answered
-      const event = logger.getContext()
-      const module = moduleOf(ctx.route?.handler as Parameters<typeof moduleOf>[0])
-      if (module && isOurs()) span?.setAttribute('vigie.module', module)
-      const names = ctx.route ? [ctx.route.name, `${ctx.request.method()} ${ctx.route.pattern}`, ctx.route.pattern] : []
-      const params = ctx.route && paramsOf(names, ctx.params)
-      const body = ctx.route && bodyOf(names, ctx.request.body())
-      if (error && status >= 500) logger.error(error instanceof Error ? error : new Error(String(error)))
-      const refused = refusedBy(error)
-      // An answer to the caller is not a failure of the app: it has a name only when the definitions speak of it. What it says
-      // to that caller stays between them: it may name somebody else, or repeat a piece of what they sent.
-      const said = error instanceof Error ? { ...(status < 500 && refused ? { messages: refused } : {}), ...(isKnown(error) ? { name: error.name } : {}), ...(status >= 500 || isKnown(error) ? errorOf(error) : {}) } : undefined
-      logger.set({
-        status,
-        durationMs: Math.round(performance.now() - started),
-        ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, ...(typeof event.operation === 'string' ? {} : { operation: ctx.route.name ?? `${ctx.request.method()} ${ctx.route.pattern}` }) } : {}),
-        ...(said && Object.keys(said).length ? { error: said } : {}),
-        ...(typeof event.outcome === 'string' ? {} : { outcome: gone ? 'aborted' : status === 401 || status === 403 ? 'denied' : status >= 400 ? 'failed' : 'succeeded' }),
-        ...(status >= 400 && typeof event.reason !== 'string' ? { reason: gone ? 'CLIENT_ABORTED' : reasonOf(error, status) } : {}),
-        ...(userId(ctx) && !event.user ? { user: { id: userId(ctx) } } : {}),
+      how = hasThrown && status >= 500 ? { error: error instanceof Error ? error : new Error(String(error)) } : { status }
+      quietly(() => {
+        lastly(request, { durationMs: took })
+        const event = log.getContext()
+        const names = ctx.route ? [ctx.route.name, `${ctx.request.method()} ${ctx.route.pattern}`, ctx.route.pattern] : []
+        const params = ctx.route && paramsOf(names, ctx.params)
+        const body = ctx.route && bodyOf(names, ctx.request.body())
+        // An answer to the caller is not a failure of the app: it has a name only when the definitions speak of it. What it says
+        // to that caller stays between them: it may name somebody else, or repeat a piece of what they sent.
+        const refused = status < 500 && error instanceof Error ? refusedBy(error) : undefined
+        const said = status < 500 && error instanceof Error ? { ...(refused ? { messages: refused } : {}), ...(isKnown(error) ? { name: error.name, ...knownOf(error) } : {}) } : {}
+        if (Object.keys(said).length) lastly(request, { error: said })
+        const more = status >= 500 && besideWords(error)
+        if (more) lastly(request, { error: more })
+        log.set({
+          ...(ctx.route ? { route: { name: ctx.route.name, pattern: ctx.route.pattern, ...(params ? { params } : {}), ...(body ? { body } : {}) }, ...(ctx.route.name && typeof event.operation !== 'string' ? { operation: ctx.route.name } : {}) } : {}),
+          ...(gone && typeof event.outcome !== 'string' ? { outcome: 'aborted' } : {}),
+          ...(gone && typeof event.reason !== 'string' ? { reason: 'CLIENT_ABORTED' } : {}),
+          ...(!event.user && who() ? { user: { id: who() } } : {}),
+        })
       })
-      closed(logger)
-      return status
+      request.end({ route: ctx.route?.pattern, status, error })
     }
     try {
-      await runWith(next)
+      await request.within(next)
     } catch (error) {
-      const status = quietly(() => close(error, statusOf(error) ?? 500)) ?? statusOf(error) ?? 500
-      await quietly(() => finish(status < 500 ? { status } : { error: error instanceof Error ? error : new Error(String(error)) }))
+      close(error, statusOf(error) ?? 500, true)
       throw error
     }
-    const status = quietly(() => close(thrown.get(ctx), ctx.response.getStatus())) ?? ctx.response.getStatus()
-    await quietly(() => finish({ status }))
+    close(thrown.get(ctx), ctx.response.getStatus())
   }
 }

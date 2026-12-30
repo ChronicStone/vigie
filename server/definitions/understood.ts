@@ -2,7 +2,7 @@ import { type AppFlowJson, type AppJson, type AppStepJson, type BlockJson, type 
 import { checksOf, LASTS, recordedAs } from "../query/keys.ts";
 
 /** Steps that follow one another. By the key of the metric: "flow:order". */
-export type Journey = Pick<AppFlowJson, "label" | "follow" | "within" | "steps"> & { /** The name its steps are kept under in `flow_lines`, once all of them are. */ kept?: string; /** The days whose visits are in `flow_days`, each with how far it went. */ closed?: { from: number; to: number }; /** How far that is: "12 of 30 days". */ filling?: string; /** The names that the entity it follows has its id under. */ ids?: readonly IdJson[] };
+export type Journey = Pick<AppFlowJson, "label" | "follow" | "within" | "steps" | "ends"> & { /** As 2.3 read it: a run that waited, or that will be tried again, had done its step. Only to say what changes. */ before?: true; /** The name its steps are kept under in `flow_lines`, once all of them are. */ kept?: string; /** The days whose visits are in `flow_days`, each with how far it went. */ closed?: { from: number; to: number }; /** How many lines it has in `flow_lines`: by environment, then by day since 1970. */ lines?: Readonly<Record<string, Readonly<Record<string, number>>>>; /** How far that is: "12 of 30 days". */ filling?: string; /** The names that the entity it follows has its id under. */ ids?: readonly IdJson[] };
 /** What names mean to the engine, once all that an app says of itself was understood. */
 export type Understood = ManifestJson & {
   /** What the contexts of the app add to everything Vigie records of it. */
@@ -10,14 +10,20 @@ export type Understood = ManifestJson & {
   journeys: Readonly<Record<string, Journey>>;
   /** By their id in the app. What they watch is a question like any other: `askOf` in `watching.ts`. */
   alerts: AppJson["alerts"];
+  /** How a log is shown when it carries a field, in the order they were written, and how an event of the app is, by its name. */
+  logs: Readonly<Record<string, LogLook>>;
+  events: Readonly<Record<string, LogLook>>;
+  /** What the fields of a job, of a route and of every line are, by the name of each. */
+  meant: { jobs: Readonly<Record<string, MeaningsJson>>; routes: Readonly<Record<string, MeaningsJson>>; around: MeaningsJson };
   /** What the definitions of V1 named, and these do not. A chart or an alert that names one goes on; no list offers it. */
   old?: Old;
 };
+export type LogLook = Pick<KnownJson, "says" | "columns" | "show"> & { fields?: MeaningsJson };
 /** `until`: when definitions of today took their place. */
 export type Old = Pick<ManifestJson, "signals" | "flows"> & { until: number };
 
 export const NOTHING: ManifestJson = { format: 1, signals: {}, flows: {}, entities: {}, probes: {}, dashboards: {}, monitors: {}, schedules: {}, actions: {}, jobs: {}, routes: {}, errors: {}, screens: {}, components: {} };
-export const NO_APP: AppJson = { format: 1, events: {}, around: {}, jobs: {}, routes: {}, errors: {}, entities: {}, actions: {}, alerts: {}, flows: {}, screens: {}, components: {}, comments: {} };
+export const NO_APP: AppJson = { format: 1, events: {}, around: {}, logs: {}, jobs: {}, routes: {}, errors: {}, entities: {}, actions: {}, alerts: {}, flows: {}, screens: {}, components: {}, comments: {} };
 
 // ── Fields ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -98,6 +104,10 @@ const described = (columns: KnownJson["columns"], fields: MeaningsJson = {}) => 
 const known = ({ title, columns, actions, show, fields, ...one }: Looks & { fields?: MeaningsJson } & Pick<KnownJson, "owner" | "notify" | "problem" | "within" | "why" | "fix">): KnownJson =>
   said({ owner: one.owner, notify: one.notify, problem: one.problem, within: one.within, why: one.why, fix: one.fix, says: title, columns: described(columns, fields), show: shows({ actions, show }) });
 
+/** Its columns name where a value is, and its fields say what it means: a log is read by `looks.ts`, which has both. */
+const look = ({ title, columns, actions, show, fields }: Looks & { fields?: MeaningsJson }): LogLook => said({ says: title, columns, show: shows({ actions, show }), fields });
+const inside = (all: Readonly<Record<string, { fields?: MeaningsJson }>>) => Object.fromEntries(Object.entries(all).flatMap(([name, { fields }]) => (fields ? [[name, fields]] : [])));
+
 const entity = ({ label, title, columns, ids, fields, link, load, ...looks }: AppJson["entities"][string]): EntityJson => {
   const personal = Object.entries(fields ?? {}).filter(([, meaning]) => meaning.personal).map(([name]) => name);
   return said({ ids, title: label, name: title, facts: described(columns, fields), personal: personal.length ? personal : undefined, link, load, show: shows(looks) });
@@ -105,13 +115,13 @@ const entity = ({ label, title, columns, ids, fields, link, load, ...looks }: Ap
 /** One more turn, or ten minutes after the time. */
 const scheduled = (name: string, clock: ScheduleJson["clock"], { label, notify }: AppJson["jobs"][string]): ScheduleJson => said({ runs: { from: "tasks", where: [{ kind: name }] }, clock, late: "every" in clock ? clock.every : "10m", title: label, notify });
 
-const flow = ({ label, follow, within, steps }: AppFlowJson, entities: AppJson["entities"]): Journey => said({ label, follow, within, steps, ids: typeof follow === "object" ? entities[follow.entity]?.ids : undefined });
+const flow = ({ label, follow, within, steps, ends }: AppFlowJson, entities: AppJson["entities"]): Journey => said({ label, follow, within, steps, ends, ids: typeof follow === "object" ? entities[follow.entity]?.ids : undefined });
 /**
  * One made of jobs, all of the same entity, is followed run by run: a page then says who holds each step, and not only that it
  * waits. Undefined for any other, which is followed by what happened.
  */
-function followedByRun({ label, follow, steps }: AppFlowJson): FlowJson | undefined {
-  if (typeof follow !== "object" || !steps.every(({ on: { key, only }, where, id }) => key.startsWith("job:") && !only && !where && !id)) return undefined;
+function followedByRun({ label, follow, steps, ends }: AppFlowJson): FlowJson | undefined {
+  if (typeof follow !== "object" || ends || !steps.every(({ on: { key, only }, where, id, or }) => key.startsWith("job:") && !only && !where && !id && !or)) return undefined;
   const [first, ...rest] = steps;
   const on = ({ on: { key } }: AppStepJson) => ({ from: "tasks", where: [{ kind: key.slice("job:".length) }] });
   return said({
@@ -120,22 +130,29 @@ function followedByRun({ label, follow, steps }: AppFlowJson): FlowJson | undefi
   });
 }
 
+/** Which values are bad is applied with the rest of the look, and no process says it. */
+const withBad = (fields: MeaningsJson, applied: MeaningsJson = {}): MeaningsJson => map(fields, (meaning, name) => (Object.hasOwn(applied, name) && applied[name]!.bad !== undefined ? { ...meaning, bad: applied[name]!.bad } : meaning));
+
 /**
  * What an app says, turned into what the server works with. `told` is what its processes said when they started: it is what
  * they really send, so it wins over what was applied, which may be of another day.
  */
 export function understood(app: AppJson, told: readonly ToldJson[] = [], around: MeaningsJson = {}): Understood {
-  const events = new Map([...Object.values(app.events), ...told].map((one) => [`${one.is}:${one.id}`, one]));
+  const events = new Map([...Object.values(app.events), ...told.map((one) => ({ ...one, fields: withBad(one.fields, app.events[one.id]?.fields) }))].map((one) => [`${one.is}:${one.id}`, one]));
+  const everywhere = withBad({ ...app.around, ...around }, app.around);
   const ofJobs = Object.entries(app.jobs).filter(([, { fields }]) => fields).map(([name, { fields }]): [string, SignalJson] => { const recorded = recordedAs(`job:${name}`)!; return [`job:${name}`, { ...recorded, fields: { ...recorded.fields, ...fieldsOf(fields!, ["task.payload"]) } }]; });
   const ofRoutes = Object.entries(app.routes).filter(([, { fields }]) => fields).map(([name, { fields }]): [string, SignalJson] => [`route:${name}`, { ...recordedAs(`route:${name}`)!, fields: fieldsOf(fields!, ["route.params", "route.body"]) }]);
   const addresses = addressesIn(app.alerts);
   return {
     ...NOTHING,
     signals: Object.fromEntries([...[...addresses.values()].map(({ id, url }): [string, SignalJson] => [`address:${url}`, checksOf(id)]), ...[...events].map(([key, one]): [string, SignalJson] => [key, signalOf(one)]), ...ofJobs, ...ofRoutes]),
-    around: fieldsOf({ ...app.around, ...around }),
+    around: fieldsOf(everywhere),
     journeys: Object.fromEntries(Object.entries(app.flows).map(([id, one]) => [`flow:${id}`, flow(one, app.entities)])),
     flows: Object.fromEntries(Object.entries(app.flows).flatMap(([id, one]) => { const jobs = followedByRun(one); return jobs ? [[id, jobs]] : []; })),
     alerts: app.alerts,
+    logs: map(app.logs ?? {}, look),
+    events: Object.fromEntries([...events.values()].filter(({ is }) => is === "event" || is === "span").map((one) => [one.id, look({ ...app.events[one.id], ...one })])),
+    meant: { jobs: inside(app.jobs), routes: inside(app.routes), around: everywhere },
     entities: map(app.entities, entity),
     schedules: Object.fromEntries(Object.entries(app.jobs).flatMap(([name, job]) => (job.clock ? [[name, scheduled(name, job.clock, job)]] : []))),
     actions: map(app.actions, ({ does, needs, confirm, label, input, optional }) => said({ does, needs, confirm, title: label, ask: input && fieldsOf(input), optional })),

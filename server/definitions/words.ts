@@ -29,7 +29,7 @@ const SERVICE = own("service", "Service", "The copy of the app that said it.", "
 const RELEASE = own("release", "Release", "The version that ran.", "text");
 const USER = own("user", "User", "Who was there.", "text", { personal: true });
 const AROUND = [SERVICE, RELEASE, USER];
-const JOB = [DURATION, OUTCOME, own("waited", "Waited", "In the queue, before it started.", "ms", { good: "down" }), own("attempt", "Try", "1 the first time.", "count", { good: "down" }), own("reason", "Reason", "What the job said when it failed.", "text"), ...AROUND];
+const JOB = [DURATION, OUTCOME, own("waited", "Waited", "In the queue, before it started.", "ms", { good: "down" }), own("attempt", "Try", "1 the first time.", "count", { good: "down" }), own("reason", "Reason", "What the job said when it failed.", "text"), own("code", "Code", "The short word the job ended with: why it waits, or why it refused.", "text"), ...AROUND];
 const STATUS = own("status", "Status", "The HTTP status it answered.", "text");
 const ROUTE = own("route", "Route", "The route that was asked.", "text");
 const KIND = own("job", "Job", "The kind of job.", "text");
@@ -48,6 +48,7 @@ const PAGE = [
   own("stayed", "Time there", "Until they left it, or looked away.", "ms"), ...CAME, ...AROUND,
 ];
 const CALL = [DURATION, ENDED, STATUS, ROUTE, KIND, SERVICE, RELEASE];
+const ASKED = [own("operation", "Operation", "What was asked of it: the name its client gives, or the path without its ids.", "text"), own("method", "Method", "GET, POST.", "text")];
 const LEVELS = [value("debug", "Debug", 1), value("info", "Info", 2), value("warn", "Warning", 3), value("error", "Error", 4, "down"), value("fatal", "Fatal", 5, "down")];
 
 const VISIT = [
@@ -60,11 +61,11 @@ const ADDED: Partial<Record<ThingKind, readonly ThingField[]>> = {
   event: AROUND,
   span: [DURATION, OUTCOME, ...AROUND],
   gauge: [SERVICE], counter: [SERVICE], histogram: [SERVICE],
-  job: JOB, route: REQUEST, page: PAGE, call: CALL,
+  job: JOB, route: REQUEST, page: PAGE, call: [...ASKED, ...CALL],
   click: [own("page", "Page", "Where it was.", "text"), ...AROUND],
   address: [own("up", "Up", "It answered as it should.", "flag"), own("status", "Status", "The HTTP status it answered.", "text"), DURATION],
 };
-const STATE = own("state", "State", "Where each one stands now.", "choice", { values: [value("running", "On its way", 1), value("stuck", "Stuck", 2, "down"), value("failed", "Failed", 3, "down"), value("done", "Done", 4)] });
+const STATE = own("state", "State", "Where each one stands now.", "choice", { values: [value("running", "On its way", 1), value("stuck", "Stuck", 2, "down"), value("failed", "Failed", 3, "down"), value("done", "Done", 4), value("ended", "Ended", 5)] });
 const WAITED = own("waited", "Waited", "Since its last step.", "ms", { good: "down" });
 
 const ours = { id: "vigie", label: "Collected by Vigie" };
@@ -73,7 +74,7 @@ const all = (id: string, label: string, icon: Icon, description: string, fields:
 export const RECORDED: readonly Thing[] = [
   all("requests", "Requests", "service", "One for each request your apps answered.", [ROUTE, ...REQUEST]),
   all("jobs", "Jobs", "run", "One for each try of a job.", [KIND, ...JOB]),
-  all("calls", "Calls to providers", "provider", "One for each call your apps made to another host.", [own("host", "Host", "Who was called.", "text"), ...CALL]),
+  all("calls", "Calls to providers", "provider", "One for each call your apps made to another host.", [own("provider", "Provider", "Who was called, by the name your app gives it.", "text"), own("host", "Host", "Its address.", "text"), ...ASKED, ...CALL]),
   all("queries", "SQL queries", "database", "One for each statement, without its values.", [own("text", "Statement", "The SQL, without its values.", "text"), DURATION, ENDED, ROUTE, KIND, SERVICE, RELEASE]),
   all("logs", "Logs", "logs", "One for each line your apps wrote.", [own("level", "Level", "How serious the app says it is.", "choice", { values: LEVELS }), own("message", "Message", "What the line says.", "text"), own("error", "Error", "The class of the error.", "text"), SERVICE, RELEASE]),
   all("models", "AI answers", "agent", "One for each answer of a model.", [own("provider", "Provider", "Who runs the model.", "text"), own("model", "Model", "Which model answered.", "text"), own("agent", "Agent", "Which of your agents asked.", "text"), own("cost", "Cost", "Worked out from the public price.", "money", { unit: "USD", good: "down" }), own("read", "Tokens read", "What was sent to it.", "count", { unit: "tokens" }), own("written", "Tokens written", "What it answered.", "count", { unit: "tokens" }), DURATION, ENDED, SERVICE, RELEASE]),

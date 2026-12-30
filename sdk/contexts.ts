@@ -4,6 +4,7 @@
  */
 import { quietly } from "./quietly.ts";
 import { type Around, HTTP, SPAN } from "./requests.ts";
+import { LATE } from "./ambient.ts";
 import { brought, carried, type Wire, within } from "./runtime.ts";
 
 type Span = { kind?: number; attributes: Wire; isRecording?(): boolean };
@@ -38,7 +39,31 @@ export function saidIn(around: Around): { context?: Wire; unit?: Wire } {
   return { context, ...(units.has(context) && !isOver && { unit: context }) };
 }
 
-/** A processor of spans, to be put before the one that sends them. The names go too, so that Vigie knows these from what a library writes. */
+/** On the span of a request or of a job: what was said in it, and the names, so that Vigie knows these from what a library writes. */
+function write(mine: Wire, attributes: Wire) {
+  const fields = within({ context: mine }, carried);
+  const names = Object.keys(fields);
+  if (names.length) Object.assign(attributes, fields, { "vigie.says": names.join() });
+}
+/** Those that are over, by what was said in them, until they have left. */
+const ended = new WeakMap<Wire, Wire>();
+const gone = new WeakSet<Wire>();
+/**
+ * Its span ends as its caller leaves, and the logger of the app hears of that after us, or a moment later. What it says then
+ * goes on the span all the same, for that one waits a second before it leaves. False: it has left.
+ */
+(globalThis as unknown as Record<symbol, (mine: Wire) => boolean>)[LATE] = (mine) => {
+  const attributes = ended.get(mine);
+  if (attributes && gone.has(attributes)) return false;
+  if (attributes) write(mine, attributes);
+  return true;
+};
+/** What sends the spans says which ones leave. */
+export function leaving(spans: readonly object[]) {
+  for (const { kind, attributes } of spans as readonly Span[]) if (kind === SERVER || kind === CONSUMER) gone.add(attributes);
+}
+
+/** A processor of spans, to be put before the one that sends them. */
 export const eachSays = {
   onStart: (span: object, parent?: object) =>
     void quietly(() => {
@@ -57,9 +82,8 @@ export const eachSays = {
         if (first.has(span)) units.delete(mine);
         return;
       }
-      const fields = within({ context: mine }, carried);
-      const names = Object.keys(fields);
-      if (names.length) Object.assign(attributes, fields, { "vigie.says": names.join() });
+      write(mine, attributes);
+      ended.set(mine, attributes);
     }),
   forceFlush: async () => {},
   shutdown: async () => {},

@@ -1,26 +1,41 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
 import { createServer, get, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import { HttpContextFactory, RequestFactory, ResponseFactory } from '@adonisjs/core/factories/http'
-import { initLogger, type WideEvent } from 'evlog'
-import VigieMiddleware from '../src/middleware.js'
+import { type Heard, listenTo } from '../../../test/fixtures/heard.ts'
+import { vigie } from '@vigiejs/sdk'
+import { ambient } from '@vigiejs/sdk/runtime'
+import { connectEvents } from '../src/logger.js'
+import { useLogger } from '../src/execution.js'
+import VigieMiddleware, { noteErrors } from '../src/middleware.js'
 
-let kept: WideEvent[] = []
+let kept: Heard[] = []
 let work: () => Promise<unknown>
+let asked: HttpContext | undefined
+let answers: number | undefined
 let ended = Promise.withResolvers<void>()
 beforeEach(() => {
   kept = []
   ended = Promise.withResolvers()
-  initLogger({ env: { service: 'shop' }, silent: true, drain: ({ event }) => void kept.push(event) })
+  listenTo((event) => void kept.push(event))
 })
 
-/** Node's own server and response, as Adonis has them: only they know that the caller went away. */
+/** Its event leaves at the end of the turn in which the request is over. Node's own server and response, as Adonis has them: only they know that the caller went away. */
 const server = createServer((req: IncomingMessage, res: ServerResponse) => {
   const ctx = new HttpContextFactory().merge({ request: new RequestFactory().merge({ req, res }).create(), response: new ResponseFactory().merge({ req, res }).create() }).create()
+  asked = ctx
   void new VigieMiddleware()
-    .handle(ctx, work)
+    .handle(ctx, async () => {
+      if (answers) ctx.response.status(answers).send('no')
+      await work()
+    })
     .catch(() => ctx.response.status(500))
-    .finally(() => (ctx.response.finish(), ended.resolve()))
+    .finally(() => {
+      if (res.destroyed) setImmediate(ended.resolve)
+      else res.once('finish', () => setImmediate(ended.resolve))
+      ctx.response.finish()
+    })
 }).listen(0, '127.0.0.1')
 afterAll(() => void server.close())
 const url = () => `http://127.0.0.1:${(server.address() as AddressInfo).port}/orders`
@@ -46,10 +61,49 @@ test('a failure of the app stays one, whoever was still there', async () => {
   expect(kept).toMatchObject([{ status: 500, outcome: 'failed' }])
 })
 
-test('a caller who waited is answered as before', async () => {
-  work = () => Bun.sleep(20)
+test('a caller who waited is answered as before, and a test hears the request with its level', async () => {
+  using telemetry = vigie.test()
+  // As in 2.3, whose logger was the one of evlog.
+  work = async () => {
+    useLogger().audit({ action: 'orders.read' })
+    await useLogger().fork('orders.warm', () => useLogger().trace('Warm'))
+    await Bun.sleep(20)
+  }
   expect((await fetch(url())).status).toBeLessThan(300)
-  expect(kept[0]).toMatchObject({ outcome: 'succeeded' })
+  await ended.promise
+  expect(kept).toMatchObject([{ operation: 'orders.warm', requestId: expect.any(String) }, { outcome: 'succeeded', audit: { action: 'orders.read', outcome: 'success' } }])
+  expect(kept[0]!.requestId).toBe(kept[1]!.requestId)
+  ended = Promise.withResolvers()
+  work = async () => (useLogger().warn('No stock left'), Promise.reject(new Error('No stock')))
+  await fetch(url())
+  await ended.promise
+  expect(telemetry.requests).toMatchObject([{ method: 'GET', event: { level: 'info', outcome: 'succeeded' } }, { method: 'GET', status: 500, event: { level: 'error', error: { message: 'No stock' } } }])
+  expect(telemetry.lines).toMatchObject([{ event: { operation: 'orders.warm' } }])
+})
+
+test('what happens in a request knows who asks before its end, also when the app has a sign-in of its own', async () => {
+  let asker: string | undefined
+  using _telemetry = vigie.test()
+  using _back = { [Symbol.dispose]: () => void (VigieMiddleware.user = undefined) }
+  // What it prints to find out is of this request too, and would ask again without end.
+  VigieMiddleware.user = () => (console.log('Who asks'), 'u_7')
+  connectEvents({ service: 'shop' } as never)
+  work = async () => void (asker = ambient().user)
+  await fetch(url())
+  await ended.promise
+  expect(asker).toBe('u_7')
+  expect(kept).toMatchObject([{ user: { id: 'u_7' } }])
+})
+
+test('an answer of 500 is an error, also when nothing was thrown', async () => {
+  using telemetry = vigie.test()
+  answers = 500
+  work = async () => void useLogger().warn('No printer')
+  await fetch(url())
+  await ended.promise
+  answers = undefined
+  expect(telemetry.requests).toMatchObject([{ status: 500, event: { level: 'error', outcome: 'failed', reason: 'HTTP_500' } }])
+  expect(telemetry.requests[0]!.event).not.toHaveProperty('error')
 })
 
 /** What an app answers to someone may name somebody else. */
@@ -69,4 +123,29 @@ test('a form that was refused says which fields, and not what was in them', asyn
   await ended.promise
   expect(kept).toMatchObject([{ reason: 'E_VALIDATION_ERROR', error: { messages: ['email (email)'] } }])
   expect(JSON.stringify(kept)).not.toContain('ada@')
+})
+
+test('what a store says of its error beside its words is on the request that broke', async () => {
+  work = () => Promise.reject(Object.assign(new Error('relation "nowhere" does not exist'), { code: '42P01', position: '15', routine: 'parserOpenTable', detail: 'Key (email)=(secret@shop.test) already exists.', sql: 'select secret', body: '{"card":"secret"}', client: { password: 'secret' } }))
+  await fetch(url())
+  await ended.promise
+  expect(kept).toMatchObject([{ status: 500, error: { message: 'relation "nowhere" does not exist', code: '42P01', position: '15', routine: 'parserOpenTable' } }])
+  expect(JSON.stringify(kept)).not.toContain('secret')
+})
+
+test('what the exception handler of the app adds to its line is on the request', async () => {
+  noteErrors()
+  class Handler extends ExceptionHandler {
+    protected context(ctx: HttpContext) {
+      return { ...super.context(ctx), tenant: 'paper-and-co', cart: { id: 'c_7' } }
+    }
+  }
+  work = () => {
+    const ctx = asked!
+    return new Handler().report(new Error('No stock'), ctx).then(() => Promise.reject(new Error('No stock')))
+  }
+  await fetch(url())
+  await ended.promise
+  expect(kept).toMatchObject([{ status: 500, tenant: 'paper-and-co', cart: { id: 'c_7' }, error: { message: 'No stock' } }])
+  expect(kept[0]).not.toHaveProperty('x-request-id')
 })

@@ -2,6 +2,7 @@ import { type AskJson, type BuiltIn, type FieldKind, type FilterJson, type Manif
 import { resolve, type Scope } from "../query/vocabulary.ts";
 import { isSqlJson } from "../query/match.ts";
 import { milliseconds } from "../query/time.ts";
+import { BAD_CALL } from "../lib/failed-call.ts";
 
 /** Where a person finds these events: a table made for reading, and the whole one when that has not every column. */
 type Table = { short?: { table: string; columns: Readonly<Record<string, string>> }; table: string; only?: string; attributes: string; columns: Readonly<Record<string, string>>; time?: string };
@@ -13,7 +14,7 @@ const TABLES: Partial<Record<BuiltIn, Table>> = {
   logs: LOGS,
   requests: { ...LOGS, only: "Kind = 'request'", short: { table: "requests", columns: { "service.name": "ServiceName", method: "Method", "route.pattern": "Route", status: "Status", duration: "DurationMs", outcome: "Outcome", "db.queries": "DbQueries", "user.id": "UserId", "workspace.accountId": "AccountId" } } },
   tasks: { ...LOGS, only: "Kind = 'task'", short: { table: "task_attempts", columns: { "task.kind": "TaskKind", "task.id": "TaskId", "task.attempt": "Attempt", duration: "DurationMs", outcome: "Outcome", "taskOutcome.code": "Code", "taskOutcome.type": "Type", "workspace.accountId": "AccountId" } } },
-  calls: { ...SPANS, only: "PeerHost != '' and DbStatement = '' and SpanAttributes['db.system'] = ''", columns: { ...SPANS.columns, "vigie.call.outcome": "if(HttpStatus >= 400 or StatusCode = 'Error', 'failed', 'succeeded')" }, short: { table: "provider_calls", columns: { "vigie.call.outcome": "if(Failed, 'failed', 'succeeded')", "service.name": "ServiceName", "server.address": "Host", "http.response.status_code": "Status", duration: "DurationMs" } } },
+  calls: { ...SPANS, only: "PeerHost != '' and DbStatement = '' and SpanAttributes['db.system'] = ''", columns: { ...SPANS.columns, "vigie.call.outcome": `multiIf(${BAD_CALL}, 'failed', SpanAttributes['provider.answer'] = 'answered', 'answered', 'succeeded')` }, short: { table: "provider_calls", columns: { "vigie.call.outcome": "if(Failed, 'failed', 'succeeded')", "service.name": "ServiceName", "server.address": "Host", "http.response.status_code": "Status", duration: "DurationMs" } } },
   statements: { ...SPANS, only: "DbStatement != ''", short: { table: "queries", columns: { "service.name": "ServiceName", "db.query.text": "Statement", duration: "DurationMs", "user.id": "UserId", "workspace.accountId": "AccountId" } } },
   modelCalls: { ...SPANS, only: "AiKind = 'model'" },
   metrics: { table: "metrics_gauge", attributes: "Attributes", columns: { "service.name": "ServiceName", "metric.name": "MetricName", "metric.value": "Value" }, time: "TimeUnix" },
@@ -62,8 +63,8 @@ export function sqlOf(ask: AskJson, vocabulary: Pick<ManifestJson, "signals" | "
   };
 
   write({});
-  // Vigie works these two out, from what the same agent did next.
-  if (long || used.has("vigie.ai.outcome") || used.has("vigie.ai.reason")) return null;
+  // Vigie works these out: the first two from what the same agent did next, the others from any of the names a client sends.
+  if (long || used.has("vigie.ai.outcome") || used.has("vigie.ai.reason") || used.has("vigie.call.provider") || used.has("vigie.call.operation") || used.has("vigie.call.method")) return null;
   const short = table.short && [...used].every((attribute) => Object.hasOwn(table.short!.columns, attribute)) ? table.short : undefined;
   const { parts, conditions, value } = write(short?.columns ?? table.columns);
   const time = table.time ?? "Timestamp";

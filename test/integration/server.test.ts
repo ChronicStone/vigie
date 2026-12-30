@@ -209,10 +209,10 @@ test.skipIf(!CH)("vigie connect says what stands in the way, one thing at a time
   };
   const good = run(["token", "--kind", "mcp", "--name", "laptop", "--scope", "read"]).stdout.toString().trim();
   const mute = run(["token", "--kind", "ingest", "--name", "sender"]).stdout.toString().trim();
-  expect(await connect("--url", "http://127.0.0.1:9")).toMatchObject({ code: 1, said: expect.stringContaining("nothing listens on port 9") });
-  expect(await connect("--url", `${base}/mcp`)).toMatchObject({ code: 1, said: expect.stringContaining("no token was given") });
-  expect(await connect("--url", base, "--token", "vm_wrong")).toMatchObject({ code: 1, said: expect.stringContaining("The token is not good") });
-  expect(await connect("--url", base, "--token", mute)).toMatchObject({ code: 1, said: expect.stringContaining("it is for something else") });
+  expect(await connect("--url", "http://127.0.0.1:9")).toMatchObject({ code: 3, said: expect.stringContaining("nothing listens on port 9") });
+  expect(await connect("--url", `${base}/mcp`)).toMatchObject({ code: 2, said: expect.stringContaining("no token was given") });
+  expect(await connect("--url", base, "--token", "vm_wrong")).toMatchObject({ code: 4, said: expect.stringContaining("The token is not good") });
+  expect(await connect("--url", base, "--token", mute)).toMatchObject({ code: 4, said: expect.stringContaining("it is for something else") });
   expect(await connect("--url", base, "--token", good)).toMatchObject({ code: 0, said: expect.stringContaining("laptop may read default, Prod first. Rights: telemetry:read") });
 }, 30_000);
 

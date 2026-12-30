@@ -1,5 +1,145 @@
 # Changes
 
+## 2.4.0
+
+### Before you update
+
+**The server**
+
+- **It is fetched, no longer built.** Each release has an image for amd64 and arm64, `ghcr.io/chronicstone/vigie`. A server that you have already takes the new command once: `docker run --rm ghcr.io/chronicstone/vigie:2 cat /app/deploy/update.sh > deploy/update.sh && sh deploy/update.sh`. `deploy/install.sh --build` still builds from source.
+- **A step of a flow is done only by a run that is over and did what it had to.** One that failed, waits, is put off or is unknown does no step. Your flows are read this way as soon as the server is updated, and `vigie check --against` says how many of the last 7 days stand elsewhere.
+- **An alert has one limit.** `above` with `below`, or `keep` with either, is refused. One of the two was dropped without a word.
+
+**The SDK**
+
+- **An AdonisJS or NestJS app that imports evlog does three things.** `@vigiejs/adonis` and `@vigiejs/nestjs` brought it until now, and set it up. An app that only calls `useLogger()` or `ctx.log` changes nothing.
+  1. Add evlog to the `package.json` of your app.
+  2. Call its `initLogger` yourself, with your own drain and masks.
+  3. Write with the logger of evlog itself: `EvlogModule` of `evlog/nestjs` in NestJS, and in AdonisJS one short file that the docs have. Vigie hears it, and is given nothing.
+- **`--import @vigiejs/sdk/register` follows requests by itself.** Until now it did so only beside `@opentelemetry/auto-instrumentations-node`, and said so when that was missing. `VIGIE_TRACES_OFF=1` keeps it to what your app says. An app that already has an OpenTelemetry or a Sentry of its own keeps it, as before.
+- **What your app prints is now in Logs**, `console` included. An app that prints a lot sends more than before: `follow: { console: false }` keeps the lines of its loggers alone.
+- **`traceparent` goes to your own hosts alone.** If a service of yours is on the internet, name it in `own`, or its trace stops there. Of the address of another company, only the host is kept, and the operation that you named in `providers`. An AdonisJS app with a `config/otel.ts` that sends its traces to somebody else too keeps both as they were.
+- **`trace_id` and `span_id` are no longer written into what pino, winston and bunyan print.** Search Vigie by the trace instead.
+- **A second `vigie.test()` that overlaps the first is refused.** It took its events.
+- **In NestJS, a run is called `task <name>` in its trace**, as in AdonisJS.
+
+**The CLI**
+
+- **A Vigie that is away no longer fails your release.** `vigie deploy`, `mark` and `sourcemaps` ended with 1. They warn, end with 0 and keep what they had to say in `vigie-receipt.json`, which `vigie deploy --receipt` sends later. `--strict` ends with 3.
+- **An app with `vigie.ts` and a folder `vigie/` has both read.** The folder won and the file was dropped without a word, so an app that ran `vigie export` lost what `vigie init` had written. The next `vigie check` shows what comes back.
+- **Every command has the same exit codes.** 0 done, 1 what you wrote is wrong, 2 the command is wrong, 3 no answer, 4 refused. `vigie mark -- <command>` always ends with the code of its command.
+- **`vigie sourcemaps --delete-maps` fails when a map is still in the folder**, of a style sheet too, and names it.
+
+### Works until 3.0
+
+`vigie check` says where your app still has these, and `vigie upgrade` rewrites the last two.
+
+- **The logger that Vigie gave**: `useLogger()`, `ctx.log`, `getActiveLogger()`, `runWithEvent()` and the `log` of `runJob`. Write with the logger of your app, or put a field on a request with `set` of a `vigie.context`. `vigie.run` takes the place of `runWithEvent`.
+- **`vigie.alert`, `vigie.flow`, `vigie.event` and the others that describe.** They are `defineAlert`, `defineFlow`, `defineEvent`, with the same options.
+- **`namespace Vigie`**, for the types of your app. They go in the module now: `declare module "@vigiejs/sdk"`.
+
+### New
+
+**The server**
+
+- **A request or a run whose line the app did not keep is still counted.** Its record has `vigie.counted: true`. Routes, Jobs, Issues, flows, alerts and customers have it, Logs does not, and its page opens and says that its line was not kept.
+- **One command updates it.** `deploy/update.sh` tries the new version on a copy, makes a backup and switches. If the new one does not answer, the version before comes back by itself. `back` goes back, `--check` only says what is out, and `auto on` takes the patches every night. Settings, Server has the command, and the newer version once it was found.
+- **An alert can watch more**: any metric that you send, what waits in a queue, and what becomes stuck in a flow. `on: metric("process.memory.usage"), max: "value", above: "410MiB"`, `on: job("parcels.ship"), waiting: "oldest", above: "15m"`, `where: { transition: "stuck" }`. `for` waits before it speaks, and `quiet` keeps it silent at night.
+- **A step of a flow can be done by several things, and a flow can end early.** `on: [cardPaid, transferPaid]`, and `ends: [{ on: refused, as: "Refused" }]` beside the steps.
+- **What ended can begin again.** An order that is refused, corrected and placed once more counts once, by its last round, and its page says "Began again". A period with more than 2,000,000 steps is read without it, and the flow says that restarts are not counted.
+- **A job can run once a month**, `defineJob("bills.send", { at: "08:00", monthDay: 5 })`. The 31st is the last day of a shorter month.
+- **An id can be of one kind only when a field beside it says so**: `ids: [{ in: "subject.id", when: { "subject.type": "order" } }]`.
+
+**The app**
+
+- **A run that was refused says Refused**, with its reason, and is counted apart from those that failed. No alert on failures counts it.
+- **A log is drawn by its shape.** A list of things alike is a table, `changes: { price: [10, 12] }` shows what it was and what it is, `why`, `fix` and `link` are on top, and AI calls, queries and audits have their units. "Copy as code" on a group gives the `defineLogRenderer` that says the rest.
+- **An agent reads a log as a person does**: its title, its columns and their units, in `find` and in `open`.
+- **A customer goes by its name** in the lists of dashboards and of Explore, and by an alias for who may not see it. Two of one name each say their id.
+- **Provider calls are counted by who was called and what was asked**: `provider`, `operation` and `method` are fields of `"calls"`. Jobs have `code`, why one waits or was refused.
+- **The page of a log says each fact once.** With a renderer of yours its head is your title and your columns, and no more. An error says why it happened, what to do and where it broke under its title. Of its fields, the group that the log is about is open, and each of the others is one line that says what matters: `Request  POST /v1/orders/7816/pay  402  76 ms`. What you open stays open from a log to the next.
+- **A list of things that each have a time is drawn as steps**, one under the other, with the first five and the last five when there are more than twelve. Another list stays a table.
+
+**The SDK**
+
+- **`define…` describes, `vigie.…` does.** `defineAlert`, `defineFlow`, `defineEvent`, `defineJob`, `defineRoute`, `defineError`, `defineEntity`, `defineAction`, `defineScreen` and `defineProject` are functions of `@vigiejs/sdk`.
+- **`defineLogRenderer` says how a log is read**, whatever logger wrote it: `defineLogRenderer("payment", { title: ({ payment }) => `${payment.provider} ${payment.status}` })` is for every log that carries `payment`. With `columns`, `fields` and `show`, as an event has.
+- **Its names, its values and its units are those of your logs.** Write their type in `interface LogFields`, or for one renderer, `defineLogRenderer<RefundLog>("refund", …)`. `vigie types` writes `vigie-logs.d.ts` from the last 7 days: names and kinds, and never a value. Your type wins over it. As soon as either is there, a name that your logs do not have is red. `vigie check` says when the file is old, or when nothing is known.
+- **`fields` says how each value is read, in the shape of the log**: `fields: { payment: { amount: money("EUR"), status: { bad: ["declined"] }, attempts: { bad: { above: 2 } } } }`. What is bad is red wherever it is shown. On an event, a job or a route, it is `field(text(), { bad: ["failed"] })`.
+- **Your types go in the module, and no longer in a global.** `declare module "@vigiejs/sdk" { interface LogFields extends AppLog {} }`, or `"@vigiejs/adonis"`, `"@vigiejs/nestjs"`, which give all that the SDK gives.
+- **OpenTelemetry comes inside `@vigiejs/sdk`**, one file for each library that your app has, and an app installs none of it. It takes 2 to 3 MB on disk instead of 49 to 50, 45 to 75% less processor to start (NestJS: 20% more), and 11 to 33 MB more memory at rest instead of 22 to 55.
+  - **At 1,000 requests a second it is not lighter yet.** An app then holds 112 MB more than without Vigie with Hono on Node.js (113 in 2.3.1), 42 on Bun (38), 185 with NestJS (140) and 181 with AdonisJS (160). Only 6 to 17 MB of it are in use, less than in 2.3.1; Node.js collects the rest late. A request takes 27 to 53 µs more processor than in 2.3.1, for the lines of the app now leave too. In an AdonisJS app the slowest answer of a hundred came after 14 ms at that pace, and after 8 in 2.3.1.
+  - `vigie upgrade` takes out what no longer serves: `@opentelemetry/auto-instrumentations-node`, `@adonisjs/otel` and its `config/otel.ts`. An app that keeps them goes on as it is. `vigie check` says it in one line.
+  - Requests are sent by Vigie itself, to `VIGIE_URL` with `VIGIE_KEY`. `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_COMPRESSION` and `OTEL_EXPORTER_OTLP_CERTIFICATE` say nothing of them any more. The variables of OpenTelemetry about sampling, limits, resources and propagation are read as before.
+  - An app that is one compiled file has its requests, its queries and its calls, also without a framework.
+- **The logger is yours.** Vigie provides none, and records each request and each job without one. pino, winston, bunyan, evlog, the loggers of AdonisJS and NestJS, `console` and what the app prints itself are heard on Node.js, on Bun and in one compiled file, and none has to be named.
+  - A line is in Logs under its request or its job, with its level, its fields and its error. The line that a logger writes at the end of each request is left out, for the request says it.
+  - What evlog says of a request is on that request, so a customer or an order that you `set` there is found in Customers, Flows and the filters. The `operation` that it sets is the name of the request, the job or the command. An error that you note there, on a request that is answered all the same, is on it too.
+  - What your app takes out of its lines never leaves it. Vigie takes out what is left of passwords, tokens, keys, cookies, cards and e-mails, in the fields, in the words and in a `console.table`.
+  - What the exception handler of an AdonisJS app adds to its line, with `context()`, is on the request.
+  - 10,000 lines a second arrive. Above that, or while Vigie is away, a line says how many were left out.
+  - `follow: { logs: false }` turns it off.
+- **`vigie.drain` takes the lines of a logger that prints nothing**, as its drain, its sink or its transport: `sinks: { vigie: vigie.drain }`.
+- **What an app said just before it broke down arrives**, after an error that nobody caught or a `process.exit`. An app that ends never waits more than two seconds for a Vigie that is away.
+- **`vigie.run` records work that nothing follows, and `vigie.call` a call that nothing follows**, such as SMTP. `run.skip`, `run.retry` and `run.deny` say how it ended. `runJob` and `@VigieJob` stay.
+- **You can say that an answer is expected.** `expected: [404]`, on an operation of `providers` or in `vigie.call`. The call keeps its status, and is no failure.
+- **BullMQ without NestJS takes one step**: `observe(new Worker("labels", print, { connection }))`, with `const { observe } = vigieBullMQ()` of `@vigiejs/sdk/bullmq`, and the same around a `Queue`.
+- **More is followed**: the functions and steps of Inngest, the tasks of Nitro, Workers of Cloudflare with `vigie.worker`, and in AdonisJS its e-mails and commands. An e-mail goes by the function that writes it, by its view, or by the name you give it. An adapter of your own is written with `@vigiejs/sdk/adapter`.
+- **Pages and a CI can send through your app**, for a Vigie that they cannot reach: `relay` and `relayReleases` of `@vigiejs/sdk/relay`, or `relay` in the config of AdonisJS. A page sends 128 kB at once at the most.
+- **Every start takes the same options**: `follow`, `providers`, `own`, `secrets`, `ignore`. The old names still work. AdonisJS has one config, `config/vigie.ts`; an app that has a `config/otel.ts` keeps it.
+- **An AdonisJS app with a sign-in of its own says who asks**, with `user` in `config/vigie.ts`.
+- **`vigie.test()` has `.runs`, `.calls`, `.requests` and `.lines`.** `lines` is what is sent and is none of the others. It needs no address.
+- **Page apps that share a browser key keep their own names**, once the key has a list: `vigie token --kind browser --services storefront,back-office`. A page can be built before its key is known, with `key: 'later'`, then `vigie pages dist --key vb_…` for each place.
+- **`data-vigie="Pay"` names a button, and `texts: false` keeps the words of all others out.** `vigie init` writes it for a new app.
+- **What Vigie cannot do is said once on the console**, in the app and in the page: a queue that can't be read, a sending that is refused, an outcome that it does not count.
+
+**The CLI**
+
+- **`@vigiejs/cli` installs no other package**, and runs on Node.js 20, Bun and Deno. It is 20 MB, and was 107 with 63 packages.
+- **`vigie check` reads your definitions of logs over what was really sent**: how many it fits, with an example, and the newest one whose title falls away, with what it does not have. `vigie apply --watch` shows each save on the log that is open.
+- **A React component of yours is drawn in an app that has no React**: the CLI brings it. An app that has React and react-dom draws with its own.
+- **A definition that reads something and does not show it is refused**, with its line, by `vigie check` and `vigie apply`.
+- **`vigie update` brings all the `@vigiejs/*` packages of an app to one version**, no further than your server, and puts your files back when the install or the check of your definitions fails. `vigie update back` undoes it.
+- **`vigie upgrade` writes the `defineLogRenderer` of version 1 as one of today**, with its title, columns, units and bad values. What the old one worked out by itself is named above it.
+- **Every command has `--json`.** `vigie doctor` says when Vigie last heard each app, `vigie token` makes a key from your own machine, and `vigie check` and `apply` say what an older Vigie does not know, and when `below: "usual"` can never fire.
+
+### Repaired
+
+**The server**
+
+- **Bars that count how many different ones there were are right.** The customers of a day were too few: it was the average of smaller steps.
+- **The memory, the processor and the pauses of a process arrive.** They were measured and never sent.
+- **`vigie backup` copies the `vigie.db` that `VIGIE_STATE_DB` names**, and fails when a database is missing. It left it out and said nothing.
+- **A click always leads to its request.** One trace in 1,250 has an id that holds the digits of a card. It was masked as one, and led nowhere.
+- **A live connection that is closed early is not among the slowest traces.**
+- **A release sent to the port of the apps is told where it goes.** It heard only "Not found".
+
+**The app**
+
+- **The time of a log is the time of its own request.** What called that request was one of its steps, so a payment of 76 ms had a step of 143.
+- **What nobody said is not invented.** A run says "Try 2", and no longer "2 of 5" when its queue never said 5. One that came without a duration shows "–", and is in no average. It was 0 ms.
+- **The answers of a provider are red only for the part that failed**, and two addresses with one name each show their own.
+- **The menu of a figure on a dashboard opens under the mouse**, a few words are no longer cut, and a column with nothing in it is gone.
+
+**The SDK**
+
+- **A request is open until its answer has left, or its caller has.** Its time is that of the whole answer: a stream on `Bun.serve` or in TanStack Start had the time of its first byte.
+- **An answer of 500 is a failure even when nothing was thrown.**
+- **One failure is one issue**: an error printed on `stdout` and on `stderr`, a delivery that failed and its run, an exception that is told by its class here and by its code there. A run of the outbox has the class, the stack and the code of its error.
+- **The console never shows the words of an error that Vigie did not make.** A query of the outbox that failed was printed with its values.
+- **A long text never stops your app.** What takes secrets and e-mails out of an event reads each text once. A line of 99 KB could hold an app for 3 seconds.
+- **Without a `url`, no queue and no database is read.** An app with an outbox was asked every minute how it stands.
+- **A Next.js app that is told to stop loses nothing of its last two seconds.** It ends in the same millisecond, and what its requests and its logger had just said was lost.
+- **An app that is told twice to stop hears it twice**, and no longer a third time.
+- **In an app that has Sentry too, what Vigie sends is no call of the app.**
+- **A Redis command has the pattern of its key**, `session:*`, and never whose it is. What looks like an e-mail in an address is masked.
+- **`VIGIE_SERVICE`, `VIGIE_ENVIRONMENT` and `VIGIE_RELEASE` are read the same way everywhere.**
+- **On Bun, the memory of a process is read without a stop.** Each reading walked over every living object: with a million of them the app answered nobody for 0.05 to 0.4 seconds, twice a minute.
+- **On Bun, `ignore.paths` leaves out the whole request**, with its queries and its lines.
+- **A compiled AdonisJS app has its traces.** It has to include `mime-types`.
+- **The wait of a second try is its own**, or is not said. In NestJS it was counted from when the job was first asked for.
+- **The queue adapters record what a queue keeps to itself**: a heartbeat that failed, the end of an outage, and why a run could not be settled.
+
 ## 2.3.1
 
 What a week of real traffic showed, and a shop made for a demo did not.

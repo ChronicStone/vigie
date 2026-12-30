@@ -1,3 +1,4 @@
+import { RELEASED } from "../../sdk/paths.ts";
 import { visit } from "../access/door.ts";
 import { noteBuilt } from "../ingest/from-page.ts";
 import { forgetFrames } from "../ingest/sentry/frames.ts";
@@ -10,7 +11,7 @@ import { HttpError, route } from "./http.ts";
 import { projectHere } from "./place.ts";
 
 /** What `vigie sourcemaps` and the plugin of a build send, one map a request. `version`: what its pages will say they are. Nobody can read a map back. */
-route("POST", "/api/source-maps", "releases:write", async ({ request, url, actor }) => {
+route("POST", RELEASED.sourceMaps, "releases:write", async ({ request, url, actor }) => {
   const id = url.searchParams.get("id")?.toLowerCase() ?? "";
   if (!DEBUG_ID.test(id)) throw new HttpError(400, "A source map is named by the debug ID of its file.");
   const project = visit(actor.access, "releases:write", projectHere());

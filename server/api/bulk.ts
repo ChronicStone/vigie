@@ -8,7 +8,7 @@ import { HttpError, type Actor, type ScopeInput } from "./http.ts";
 import { ofApplication, projectHere, toAct, toChange } from "./place.ts";
 import { before, type Before, letIn, outboxCan, press, someAppAllows } from "./press.ts";
 import { runsThatMatch } from "./runs.ts";
-import { type Stand, standing } from "./standing.ts";
+import { inQueue, type Stand, standing } from "./standing.ts";
 import { appTokenOf, callAppApi, type TaskAction } from "./tasks.ts";
 
 type BulkState = "dry-run" | "running" | "stopped" | "done";
@@ -171,7 +171,7 @@ async function run({ id, action, reason, eligible, filter, done, failed, skipped
       const isOwn = byOutbox.has(stand.kind);
       const own = isOwn ? outboxCan(asked.env, stand.kind) : undefined;
       // An outbox that no longer allows it says so by itself.
-      if (!(isOwn && !own) && !touches(own, action, stand.state)) return "gone" as const;
+      if (!(isOwn && !own) && !touches(own, action, inQueue(stand))) return "gone" as const;
       // That an app deletes them was said with their number. What may leave twice was not in it.
       const does = isOwn ? press({ id: task, env: asked.env, action, reason: reason ?? "", sure: asked.deletes?.includes(stand.kind) }, actor, { stand, known: known.get(task) }).then((said) => (said.ok ? ("done" as const) : { refused: said.ask })) : byApi(task);
       return does.catch((error: unknown) => (error instanceof HttpError && error.status === 404 ? ("gone" as const) : { refused: error instanceof HttpError ? error.text : String(error) }));

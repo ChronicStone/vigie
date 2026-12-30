@@ -1,5 +1,7 @@
 /** An app that something else watches already, and Vigie added to it. Whoever was there gets what they got before, to the attribute. */
 import { describe, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../fixtures/beside/run.ts";
 
@@ -72,4 +74,19 @@ test("a key that Vigie refuses is said once, and the app goes on", async () => {
   expect(said.split("refused the key (401)")).toHaveLength(2);
   expect(said.match(/\[vigie\]/g)).toHaveLength(1);
   expect(said).toContain("Set VIGIE_KEY to a key for an app");
+}, 120_000);
+
+test("an app with a newer @opentelemetry/api than the one of the SDK writes in the same traces", async () => {
+  const [from, api] = [join(import.meta.dir, "../../node_modules/@opentelemetry/api"), mkdtempSync(join(tmpdir(), "vigie-api-"))];
+  try {
+    cpSync(from, api, { recursive: true });
+    const { version } = JSON.parse(readFileSync(join(api, "package.json"), "utf8")) as { version: string };
+    for (const file of ["package.json", ...readdirSync(join(api, "dist"), { recursive: true }).map((name) => `dist/${name}`)])
+      if (/\.(?:cjs|mjs|js|json)$/.test(file)) writeFileSync(join(api, file), readFileSync(join(api, file), "utf8").replaceAll(version, "1.42.0"));
+    const { vigie } = await run("app.cjs", OURS, { API: api });
+    expect(vigie.filter(({ name, above }) => name === "price" && above === "request handler - /orders/:id")).toHaveLength(3);
+    expect(vigie.filter(({ attributes }) => attributes["order.id"])).toHaveLength(3);
+  } finally {
+    rmSync(api, { recursive: true, force: true });
+  }
 }, 120_000);

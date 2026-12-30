@@ -4,7 +4,7 @@ import { isOurs } from "./place.ts";
 import { type Api } from "./servers.ts";
 
 type Route = { path: string; method: string };
-type Context = { req: object & { matchedRoutes?: Route[] }; res: Response; error?: Error };
+export type Context = { req: object & { matchedRoutes?: Route[] | undefined }; res: { status: number }; error?: Error | undefined };
 type App = { use(does: (context: Context, next: () => Promise<void>) => Promise<void>): void };
 type Hono = new (...given: unknown[]) => App;
 
@@ -16,7 +16,7 @@ function routesOf({ req }: Context): Route[] {
   return found.map(([[, route]]) => route);
 }
 /** The first that was written for a method, and not for all that passes: that is what answered. */
-function routeOf(context: Context): string | undefined {
+export function routeOf(context: Context): string | undefined {
   const routes = routesOf(context);
   const isWide = ({ path }: Route) => path.endsWith("*");
   return (routes.find((route) => route.method !== "ALL" && !isWide(route)) ?? routes.find((route) => !isWide(route)) ?? routes.find(({ method }) => method !== "ALL"))?.path;

@@ -1,5 +1,5 @@
 import { SQL } from "bun";
-import { peopleNow } from "../access/personal.ts";
+import { kindOfField, peopleNow } from "../access/personal.ts";
 import { covers, nowReading } from "../access/reading.ts";
 import { config } from "../config.ts";
 import { registry } from "../extensions/index.ts";
@@ -196,6 +196,18 @@ export async function loadPeople() {
 const mayKnowPeople = () => mayReadApp() && peopleNow(config.mainEnvironment).people === "shown";
 export const personName = (id: string) => (mayKnowPeople() && people.get(id)?.name) || "";
 export const accountName = (id: string) => (mayKnowPeople() && accounts.get(id)) || "";
+/** Who an id of a question is, by the field that carries it: `account`, `user`, or what an app calls `workspace.accountId`. The id itself when nobody knows. */
+export const whoIs = (field: string, id: string) => (isAccount(field) ? accountName(id) : isPerson(field) ? personName(id) : "") || id;
+export const isAccount = (field: string) => field === "account" || kindOfField(field.replace(/^@/, "")) === "account";
+export const isPerson = (field: string) => field === "user" || kindOfField(field.replace(/^@/, "")) === "person";
+/** Before `whoIs`, and only when one of the fields says who. */
+export const loadNames = (fields: readonly string[] = []) => (fields.some((field) => isAccount(field) || isPerson(field)) ? loadPeople() : undefined);
+/** Two customers may have one name. Each then says its id too: a line, a colour or a column is known by what it is called. */
+export function toldApart<Row extends { id: string; label: string }>(rows: readonly Row[]): Row[] {
+  const many = new Map<string, number>();
+  for (const { label } of rows) many.set(label, (many.get(label) ?? 0) + 1);
+  return rows.map((row) => (many.get(row.label)! > 1 && row.id && row.id !== row.label ? { ...row, label: `${row.label} (${row.id})` } : row));
+}
 /** What the app adds to a name: who may not know the name gets none of it. */
 export const accountFacts = (id: string) => (mayKnowPeople() ? facts.get(id) : undefined);
 export const personFacts = (id: string) => (mayKnowPeople() ? people.get(id) : undefined);

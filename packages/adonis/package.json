@@ -1,6 +1,6 @@
 {
   "name": "@vigiejs/adonis",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "Send an Adonis app's requests, errors and jobs to Vigie, with one command: node ace add @vigiejs/adonis",
   "license": "MIT",
   "type": "module",
@@ -13,13 +13,14 @@
   "types": "./build/index.d.ts",
   "exports": {
     ".": "./build/index.js",
+    "./start": "./build/src/start.js",
     "./vigie_provider": "./build/providers/vigie_provider.js",
     "./vigie_middleware": "./build/src/middleware.js",
     "./services/main": "./build/src/services/main.js"
   },
   "scripts": {
-    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p test/types",
-    "build": "rm -rf build && tsrs -p tsconfig.json && mkdir -p build/stubs/config && cp stubs/config/*.stub build/stubs/config/",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs --noEmit -p test/types && tsrs --noEmit -p test/types/logger",
+    "build": "rm -rf build && tsrs -p tsconfig.json && mkdir -p build/stubs/config && cp stubs/*.stub build/stubs/ && cp stubs/config/*.stub build/stubs/config/",
     "prepack": "bun run build"
   },
   "keywords": [
@@ -33,8 +34,7 @@
   ],
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
-    "evlog": "^2.29.0",
-    "@vigiejs/sdk": "2.3.1"
+    "@vigiejs/sdk": "2.4.0"
   },
   "peerDependencies": {
     "@adonisjs/core": "^6.2.0 || ^7.0.0",
@@ -48,6 +48,8 @@
   "devDependencies": {
     "@adonisjs/assembler": "^8.5.2",
     "@adonisjs/core": "^7.5.2",
+    "@adonisjs/mail": "^10.4.1",
+    "@adonisjs/otel": "^2.0.0",
     "@types/node": "^24.0.0",
     "adonis-outbox": "0.7.1",
     "tsrs": "7.1.0"

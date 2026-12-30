@@ -24,8 +24,8 @@ import { written } from "@web/lib/write.ts";
 
 type File = { thing: ThingPage | null; road: RoadFile | null };
 /** What the wait keeps of such things: which blocks they have, and how long each is. */
-type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; /** How many the flow has, or those of the last one. */ steps: number | StageToCome[]; at: string; error: boolean; facts: string[]; described: boolean; says: boolean };
-const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", steps: 0, at: "", error: false, facts: [], described: true, says: false };
+type Plan = { kind: Kind; tag: boolean; acts: number; figures: FigureToCome[]; flow: string; /** How many the flow has, or those of the last one. */ steps: number | StageToCome[]; at: string; error: boolean; facts: string[]; described: boolean; /** The step has a run to show, or should have one. */ ran: boolean; says: boolean; /** What at least one line of its story has. */ ends: boolean; took: boolean };
+const FIRST: Plan = { kind: "file", tag: true, acts: 1, figures: [], flow: "", steps: 0, at: "", error: false, facts: [], described: true, ran: true, says: false, ends: true, took: true };
 /** It goes through a flow, and nobody opened one of them yet. */
 const ANY = "any";
 /** The first of its kind that is opened waits for what the project says of them all: its facts, and whether they go through a flow. */
@@ -71,7 +71,8 @@ function planOf(file: File, picked: string | undefined): Plan {
   const step = stepOf(road, picked);
   return {
     kind: "file", tag: road ? !road.ended : thing!.held !== null || thing!.issues.length > 0, acts: Number(Boolean(thing?.link)) + Number(Boolean(issueOf(file))), figures: toCome(figures),
-    flow: road?.process.id ?? "", steps: road ? stepsToCome(road, triesOf(thing)) : 0, at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, says: thing?.events.some(({ why }) => why) ?? false,
+    flow: road?.process.id ?? "", steps: road ? stepsToCome(road, triesOf(thing)) : 0, at: step?.kind ?? "", error: step?.state === "failed", facts: rest.map(({ label }) => label), described: thing !== null, ran: !step?.noRun || Boolean(step.run) || !thing,
+    says: thing?.events.some((event) => saidBy(event)) ?? false, ends: thing?.events.some(({ outcome, open }) => outcome || open) ?? true, took: thing?.events.some(({ ms, open }) => ms && !open) ?? true,
   };
 }
 /** How many times each of its runs failed. */
@@ -106,9 +107,9 @@ function ThingFile({ file, of, id: asked, up, picked, onPick }: Way & { file?: F
       ...(hasSteps && { steps: <RoadSteps road={road ?? undefined} waiting={plan.steps} tries={triesOf(thing)} picked={plan.at} onPick={onPick} /> }),
       // Under a thumb what broke comes right after the steps.
       ...(slim && error),
-      ...(hasSteps && { ran: <StepRun key={plan.at} {...at} calm={issue !== undefined} /> }),
+      ...(hasSteps && plan.ran && { ran: <StepRun key={plan.at} {...at} calm={issue !== undefined} /> }),
       ...(!plan.described && hasSteps && { logs: <StepLogs key={plan.at} {...at} onOpen={(event) => open({ is: "event", id: event })} /> }),
-      ...(plan.described && { story: <Story events={thing?.events} problem={thing?.problem} says={plan.says} /> }),
+      ...(plan.described && { story: <Story events={thing?.events} problem={thing?.problem} says={plan.says} ends={plan.ends} took={plan.took} /> }),
     },
     rail: { ...(!slim && error), facts: <Facts key={plan.at} at={at} id={id} label={plan.described ? up.label : ""} events={thing?.events} rest={file && rest} waiting={plan.facts} /> },
     onAsk: { ...(hasSteps && { source: <StepSource key={plan.at} {...at} /> }) },
@@ -196,14 +197,16 @@ function What({ of }: { of: Event }) {
   if (path) return <Ident lead={method}>{path}</Ident>;
   return of.route || of.job ? <Ident>{of.route || of.job}</Ident> : <Read>{nameOf(of)}</Read>;
 }
+/** Why it did not work, or that it began again with this after something had ended it. */
+const saidBy = ({ why, again }: Event) => why || (again ? "Began again" : "");
 /** On a phone when it was and why it failed are one line under its name. */
-const columnsFor = (says: boolean, narrow: boolean, today: string, isToday: boolean): Columns<Event> => [
+const columnsFor = ({ says, ends, took }: Pick<Plan, "says" | "ends" | "took">, narrow: boolean, today: string, isToday: boolean): Columns<Event> => [
   ...(narrow ? [] : [event.accessor("t", { header: "At", cell: (cell) => <span className={css.quiet}>{momentOf(cell.row.original, today)}</span>, meta: { width: isToday ? "104px" : "132px", waits: "word" } })]),
   event.accessor(nameOf, { id: "what", header: "What", cell: (cell) => <What of={cell.row.original} />, meta: { width: "minmax(200px, 1.1fr)", phone: "minmax(0, 1fr)", waits: "name" } }),
-  // Only when one of them says why it did not work.
-  ...(says || narrow ? [event.accessor("why", { header: "Said", cell: ({ row: { original } }) => <span className={css.quiet}>{narrow ? [momentOf(original, today), original.why].filter(Boolean).join(", ") : original.why}</span>, meta: { width: "minmax(132px, 1fr)", phone: "under", waits: "name" } })] : []),
-  event.accessor("outcome", { header: "Ended", cell: (cell) => <End event={cell.row.original} />, meta: { width: "104px", phone: "92px", waits: "word" } }),
-  event.accessor("ms", { header: "Took", cell: (cell) => (cell.getValue() && !cell.row.original.open ? say.length(cell.getValue()) : ""), meta: { width: "88px", align: "end", phone: false } }),
+  // Only when one of them has something to say of itself.
+  ...(says || narrow ? [event.accessor(saidBy, { id: "why", header: "Said", cell: ({ row: { original } }) => <span className={css.quiet}>{narrow ? [momentOf(original, today), saidBy(original)].filter(Boolean).join(", ") : saidBy(original)}</span>, meta: { width: "minmax(132px, 1fr)", phone: "under", waits: "name" } })] : []),
+  ...(ends ? [event.accessor("outcome", { header: "Ended", cell: (cell) => <End event={cell.row.original} />, meta: { width: "104px", phone: "92px", waits: "word" } })] : []),
+  ...(took ? [event.accessor("ms", { header: "Took", cell: (cell) => (cell.getValue() && !cell.row.original.open ? say.length(cell.getValue()) : ""), meta: { width: "88px", align: "end", phone: false } })] : []),
 ];
 function End({ event: { outcome, open, late, status } }: { event: Event }) {
   if (open) return <State tone={late ? "bad" : "quiet"}>{OPEN[open]}</State>;
@@ -212,12 +215,12 @@ function End({ event: { outcome, open, late, status } }: { event: Event }) {
 const OPEN = { held: "Blocked", waiting: "Waiting", running: "Running", scheduled: "Planned" };
 const ENDED: Record<string, string> = { succeeded: "Worked", failed: "Failed", skipped: "Skipped", denied: "Refused", aborted: "Stopped" };
 
-function Story({ events, problem, says }: { events?: Event[]; problem?: string; says: boolean }) {
+function Story({ events, problem, says, ends, took }: { events?: Event[]; problem?: string } & Pick<Plan, "says" | "ends" | "took">) {
   const open = useOpen();
   const narrow = useNarrow();
   const today = say.day(useNow());
   const isToday = !events?.length || events.every(({ t }) => say.day(t) === today);
-  const columns = useMemo(() => columnsFor(says, narrow, today, isToday), [says, narrow, today, isToday]);
+  const columns = useMemo(() => columnsFor({ says, ends, took }, narrow, today, isToday), [says, ends, took, narrow, today, isToday]);
   return (
     <Block kind="clock" title="Story" meta={problem ?? (events?.length ? say.count(events.length) : undefined)}>
       <Table label="Story" fit columns={columns} rows={events} rowId={(row) => row.id} onOpen={(id) => { const row = events?.find((each) => each.id === id); if (row) open(subjectOf(row)); }} empty="Nothing was sent about it in the last 30 days" />

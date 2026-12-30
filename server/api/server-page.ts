@@ -8,6 +8,7 @@ import { forVigie } from "../access/reading.ts";
 import { config } from "../config.ts";
 import { ingestStats, onDisk, refusedSoFar, type OnDisk, type Table } from "../ingest/pipeline.ts";
 import { ping, query, storeLimit } from "../lib/clickhouse.ts";
+import { newerVersion } from "../lib/newest-version.ts";
 import { diskFullAt } from "./data-page.ts";
 import { type Actor } from "./http.ts";
 import { keep } from "./keep.ts";
@@ -136,7 +137,7 @@ export async function serverPage(actor: Actor, now = Date.now()) {
       disks,
       folder: config.dataDir,
     },
-    runs: { vigie: { version, since: now - process.uptime() * 1000 }, store: itself && { version: itself.version, since: itself.since } },
+    runs: { vigie: { version, newer: newerVersion(), since: now - process.uptime() * 1000 }, store: itself && { version: itself.version, since: itself.since } },
     backup: { last, late: last === null ? config.mode === "server" : now - last > BACKUP_LASTS, folder: BACKUPS },
     /** What `vigie doctor` says too. */
     broken: { definitions: definitionFiles().failed, secrets: unreadable.map(({ kind, name }) => ({ kind, name })) },

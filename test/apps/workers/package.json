@@ -1,0 +1,16 @@
+{
+  "name": "shop-workers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "wrangler dev --ip 127.0.0.1 --port $PORT --inspector-port 0 --var VIGIE_URL:$VIGIE_URL --var PARCELO_URL:$PARCELO_URL"
+  },
+  "dependencies": {
+    "@vigiejs/sdk": "2.3.0",
+    "@vigiejs/web": "2.3.0",
+    "hono": "5.0.6",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
+}

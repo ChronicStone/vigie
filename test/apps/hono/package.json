@@ -1,0 +1,19 @@
+{
+  "name": "shop-hono",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "node --import @vigiejs/sdk/register src/server.ts",
+    "start:bun": "bun --preload @vigiejs/sdk/register src/bun.ts"
+  },
+  "dependencies": {
+    "@hono/bun": "1.0.3",
+    "@hono/node-server": "2.2.0",
+    "@logtape/logtape": "2.4.3",
+    "@vigiejs/sdk": "2.3.0",
+    "@vigiejs/web": "2.3.0",
+    "hono": "5.0.6",
+    "vite": "8.4.6"
+  }
+}

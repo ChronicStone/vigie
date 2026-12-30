@@ -65,7 +65,7 @@ const said = columnsOf<Said>();
 const LOGS: Columns<Said> = [
   said.accessor("at", { header: "When", cell: ({ getValue }) => <span className={css.quiet}>{say.clock(getValue(), "second")}</span>, meta: { width: "96px", waits: "word" } }),
   said.accessor(({ kind, says }) => kind || says, { id: "what", header: "What", cell: ({ getValue }) => <Read>{getValue()}</Read>, meta: { width: "minmax(0, 1fr)", waits: "name" } }),
-  said.accessor("took", { header: "Took", cell: ({ row: { original: { kind, took, level } } }) => (kind ? <span className={isBad(level) ? css.slow : undefined}>{isBad(level) ? "Failed" : <Amount>{say.length(took)}</Amount>}</span> : ""), meta: { width: "88px", align: "end" } }),
+  said.accessor("took", { header: "Took", cell: ({ row: { original: { kind, took, level } } }) => (kind ? <span className={isBad(level) ? css.slow : undefined}>{isBad(level) ? "Failed" : <Amount>{say.took(took)}</Amount>}</span> : ""), meta: { width: "88px", align: "end" } }),
 ];
 const MOST_LOGS = 12;
 export function WorkerRail({ worker, now }: { worker?: WorkerRow; now: number }) {

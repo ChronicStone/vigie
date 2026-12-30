@@ -51,13 +51,13 @@ export const amountOf = (facts: readonly ShownFact[] | undefined) => facts?.find
 export const lengthOf = ({ state, since }: Pick<Waiting, "state" | "since">, now: number) => (state !== "scheduled" ? say.since(since, now) : since > now ? say.ahead(since, now) : "planned");
 
 export function ofThings(process: ProcessNow): Seen {
-  const { id, title, one, steps, failed, late, underWay, stuck, finished, began, clock } = process;
+  const { id, title, one, steps, failed, late, underWay, stuck, finished, ended = [], began, clock } = process;
   return {
     id, title, one, isLive: underWay > 0 || began > 0, underWay, done: finished,
     // One that gave up is said as its step says it, unless others are held as well.
     tag: steps.some(isStuck) ? `${say.count(stuck)} stuck` : failed ? `${say.count(failed)} failed` : late ? `${say.count(late)} late` : null,
     lost: failed || late,
-    said: [{ n: say.count(underWay), of: "under way" }, { n: say.count(finished), of: "finished" }],
+    said: [{ n: say.count(underWay), of: "under way" }, { n: say.count(finished), of: "finished" }, ...(ended.length ? [{ n: say.count(ended.reduce((sum, { count }) => sum + count, 0)), of: "ended" }] : [])],
     isFan: steps.length > 2 && steps.every(({ stage }, i) => stage === Math.min(i, 1)),
     ends: steps[0]?.passed ? endsOf({ passed: steps[0].passed }, clock) : undefined,
     steps: steps.map((step): ReachedStep => {

@@ -53,7 +53,7 @@ function Secret({ made, data, onClose }: { made: Made; data: Keys; onClose: () =
 }
 
 export function KeyDialog({ row, data, onClose }: { row: KeyRow; data: Keys; onClose: () => void }) {
-  const { id, kind, name, prefix, permissions, used, ip, by, at, browser, replaced, expires, revoked } = row;
+  const { id, kind, name, prefix, permissions, used, ip, by, at, browser, asked, replaced, expires, revoked } = row;
   const [asking, setAsking] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
   const isReader = kind === "api" || kind === "mcp";
@@ -75,6 +75,8 @@ export function KeyDialog({ row, data, onClose }: { row: KeyRow; data: Keys; onC
           ["Does", doesOf(row)],
           ["Where", `${project?.name ?? row.project}, ${environments ?? "every environment"}`],
           browser && ["From", browser.origins.join(", ")],
+          browser?.services && ["Services", browser.services.join(", ")],
+          asked[0] && ["Not in the list", `${asked.map((one) => one.name).join(", ")}. Kept as ${asked[0].given}. ${moment(asked[0].at)}`],
           browser && ["At most", `${counted(browser.perMinute, "request")} a minute`],
           ["Last used", used === null ? "Never" : `${moment(used)}${ip ? `, from ${ip}` : ""}`],
           isReader && ["In 24 hours", calls ? counted(calls.calls, "call") : ""],
@@ -101,6 +103,7 @@ export function NewKey({ data, onClose }: { data: Keys; onClose: () => void }) {
   const [does, setDoes] = useState<Choice>("ingest");
   const [place, setPlace] = useState<Place>({ project: data.projects[0]?.id ?? null, environments: null });
   const [sites, setSites] = useState<readonly string[]>([]);
+  const [services, setServices] = useState<readonly string[]>([]);
   const [perMinute, setPerMinute] = useState("1000");
   const [checked, setChecked] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
@@ -120,7 +123,7 @@ export function NewKey({ data, onClose }: { data: Keys; onClose: () => void }) {
     const scope = does === "write" || does === "apply" ? does : "read";
     const kind = does === "read" || does === "write" || does === "apply" ? "api" : does;
     make.run(
-      { kind, name: name.trim(), scope, project: place.project ?? undefined, environment: place.environments?.[0], days: chosen === ALWAYS ? null : Number(chosen), ...(does === "browser" && { sites: [...sites], perMinute: Number(perMinute) }) },
+      { kind, name: name.trim(), scope, project: place.project ?? undefined, environment: place.environments?.[0], days: chosen === ALWAYS ? null : Number(chosen), ...(does === "browser" && { sites: [...sites], ...(services.length && { services: [...services] }), perMinute: Number(perMinute) }) },
       ({ secret }) => setMade({ name: name.trim(), kind, applied: scope === "apply", secret }),
     );
   };
@@ -131,6 +134,7 @@ export function NewKey({ data, onClose }: { data: Keys; onClose: () => void }) {
         <Select label="Does" options={CHOICES} value={does} onChange={setDoes} />
         {does === "browser" && <>
           <Chips label="From these sites" placeholder="https://comptoir-lune.example" values={sites} onChange={setSites} error={missing(sites.length)} />
+          <Chips label="Services" placeholder={name.trim() || "shop-web"} values={services} onChange={setServices} />
           <Field label="At most" inputMode="numeric" unit="requests a minute" value={perMinute} onValueChange={(next: string) => setPerMinute(next.replace(/\D/g, ""))} />
         </>}
         <PlaceFields place={place} onChange={setPlace} projects={data.projects} />

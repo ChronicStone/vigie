@@ -1,3 +1,4 @@
+import { TOOK } from "../../lib/took.ts";
 import { asNames } from "../../lib/as-name.ts";
 import { environmentSaid } from "../place.ts";
 import { issueSql } from "../../state/grouping.ts";
@@ -107,7 +108,7 @@ async function differences({ before, after, answer, notes }: Sides, search: Sear
   const inside = (i: 0 | 1) => `(Timestamp >= toDateTime64({start${i}:String}, 3) AND Timestamp ${i ? "<=" : "<"} toDateTime64({end${i}:String}, 3) AND ({version${i}:String} = '' OR ServiceVersion = {version${i}:String}))`;
   const measured = (failed: string, ms: string) => ([0, 1] as const).map((i) => `countIf(${inside(i)}) AS n${i}, countIf(${inside(i)} AND ${failed}) AS f${i}, ifNotFinite(avgIf(${ms}, ${inside(i)}), 0) AS ms${i}`).join(", ");
   const here = "Environment = {env:String} AND Timestamp >= toDateTime64({from:String}, 3) AND Timestamp <= toDateTime64({to:String}, 3)";
-  const logs = (name: string, where: string, limit = 300) => `SELECT ${name} AS name, ${measured("(Status >= 500 OR Outcome = 'failed' OR SeverityText IN ('error', 'fatal'))", "DurationMs")} FROM logs WHERE ${[here, `(${where})`, `NOT ${LIVE_LOG}`, ...mine].join(" AND ")} GROUP BY name ORDER BY abs(toInt64(n1) - toInt64(n0)) DESC LIMIT ${limit}`;
+  const logs = (name: string, where: string, limit = 300) => `SELECT ${name} AS name, ${measured("(Status >= 500 OR Outcome = 'failed' OR SeverityText IN ('error', 'fatal'))", TOOK)} FROM logs WHERE ${[here, `(${where})`, `NOT ${LIVE_LOG}`, ...mine].join(" AND ")} GROUP BY name ORDER BY abs(toInt64(n1) - toInt64(n0)) DESC LIMIT ${limit}`;
   const models = mine.length ? null : await modelCallsIn({ env: call.environment, from: params.from, to: params.to });
   const [totals, groups, providers, ai, spent] = await Promise.all([
     query<Omit<Row, "what">>(logs("Kind", "Kind IN ('request', 'task')"), { params }),

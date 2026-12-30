@@ -3,13 +3,13 @@ import { $ } from "bun";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import manifest from "../../package.json";
+import manifest from "../../packages/cli/package.json";
 
 /** Everything git would take: what it has, and what a careless `git add .` would add. Null outside a checkout. */
 const checkout = await $`git ls-files --cached --others --exclude-standard`.quiet().nothrow();
 const files = checkout.exitCode === 0 ? checkout.text().trim().split("\n") : null;
 /** The server made for the upgrade tests never held anything, and the masking tests need something to mask. */
-const MADE_UP = ["test/fixtures/v1/", "test/unit/safety.test.ts"];
+const MADE_UP = ["test/fixtures/v1/", "test/unit/safety.test.ts", "test/unit/masks.test.ts"];
 const isMadeUp = (file: string) => MADE_UP.some((path) => file.startsWith(path));
 
 test.skipIf(!files)("no file that usually holds a secret can be committed", () => {
@@ -28,9 +28,9 @@ test.skipIf(!files)("no key is written in a file", async () => {
 
 test("the published package leaves out the secrets an install writes beside it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vigie-pack-"));
-  await Promise.all(["deploy/.env", "deploy/.env.local", "deploy/compose.yml", "server/index.ts", "cli/vigie.ts"].map((file) => Bun.write(join(dir, file), "")));
+  await Promise.all(["server/.env", "server/deploy/clickhouse/.env.local", "server/deploy/clickhouse/vigie.xml", "build/small.js"].map((file) => Bun.write(join(dir, file), "")));
   await Bun.write(join(dir, "package.json"), JSON.stringify({ name: "pack", version: "1.0.0", files: manifest.files }));
   const packed = await $`bun pm pack --dry-run --ignore-scripts`.cwd(dir).text();
-  expect(packed).toContain("deploy/compose.yml");
+  expect(packed).toContain("server/deploy/clickhouse/vigie.xml");
   expect(packed).not.toContain(".env");
 });

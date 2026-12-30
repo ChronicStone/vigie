@@ -1,4 +1,5 @@
 import { type Entry } from "./early.ts";
+import { odd } from "./odd.ts";
 
 /**
  * This file comes after the page, and reads what happened before it in order. Until it has caught up, the time and the
@@ -7,6 +8,7 @@ import { type Entry } from "./early.ts";
 let at: number | undefined;
 let path: string | undefined;
 type Planned = { at: number; run: () => void };
+/** The first one first. */
 let planned: Planned[] = [];
 
 export const now = () => at ?? performance.now();
@@ -17,7 +19,7 @@ export const isLive = () => at === undefined;
 export function later(run: () => void, ms: number) {
   const one = { at: now() + ms, run };
   if (isLive()) setTimeout(() => one.run(), ms);
-  else planned.push(one);
+  else planned = [...planned, one].sort((first, other) => first.at - other.at);
   return () => void (one.run = () => {});
 }
 
@@ -26,10 +28,8 @@ export function rewind(address: string) {
 }
 /** Up to a moment. */
 function pass(to: number) {
-  for (;;) {
-    const next = planned.reduce<Planned | undefined>((first, one) => (one.at <= to && !(first && first.at <= one.at) ? one : first), undefined);
-    if (!next) break;
-    planned.splice(planned.indexOf(next), 1);
+  while (planned[0] && planned[0].at <= to) {
+    const next = planned.shift()!;
     at = Math.max(at!, next.at);
     next.run();
   }
@@ -46,7 +46,9 @@ export function relive(entries: Entry[], each: (entry: Entry) => void, over: () 
       // One that goes wrong takes no other with it.
       try {
         each(entry);
-      } catch {}
+      } catch (error) {
+        odd(error);
+      }
       if (performance.now() > until) return void setTimeout(step);
     }
     pass(performance.now());

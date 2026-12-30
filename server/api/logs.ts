@@ -14,8 +14,11 @@ import { JOB_LINE, wantedOfJob } from "../lib/job-word.ts";
 import { framesOf } from "../lib/error-signature.ts";
 import { saysOf } from "../lib/line-says.ts";
 import { tellsOf } from "../lib/line-tells.ts";
+import { type Around, Reader } from "../definitions/looks.ts";
+import { definitionsOf } from "../definitions/store.ts";
 import { type Kinds, LISTS, numberSql } from "../lib/field-kinds.ts";
 import { patternSql } from "./log-pattern.ts";
+import { IS_LINE } from "../lib/counted.ts";
 import { kindOf, levelOf, liveFilter } from "./log-match.ts";
 import { dt, HttpError, route, scopeOf, scopeParams, where, type Scope, type ScopeInput } from "./http.ts";
 
@@ -117,9 +120,10 @@ export async function listsIn(input: LogQuery, scope: Scope): Promise<ReadonlySe
   return new Set(rows.map(({ name }) => name));
 }
 
+/** Which lines a page asks for. What is counted without its line is none. */
 export function logFilter(input: LogQuery, scope: Scope, skipField?: string, lists?: ReadonlySet<string>) {
   const params: Record<string, any> = { ...scopeParams(scope) };
-  const parts = [where(scope)];
+  const parts = [where(scope), IS_LINE];
   const parsed = parseSearch(input.q ?? "");
   // The same thing may be asked under two names: route and route.pattern.
   const column = (field: string) => HOT[field] ?? field;
@@ -141,16 +145,27 @@ export function logFilter(input: LogQuery, scope: Scope, skipField?: string, lis
 }
 
 export type LogRow = { id: string; t: number; level: string; service: string; version: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; outcome: string; attrs: Record<string, string> };
-const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, ServiceVersion AS version, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, LogAttributes AS attrs`;
+export const ROW = `EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, ${LEVEL} AS level, ServiceName AS service, ServiceVersion AS version, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, Outcome AS outcome, LogAttributes AS attrs`;
 /** What a line has in the columns that were chosen. */
 const cellsOf = (wanted: readonly string[], attrs: Record<string, string>, version: string) => wanted.map((field) => (Object.hasOwn(attrs, field) ? attrs[field]! : field === "version" ? version : ""));
-const shape = ({ attrs, outcome, version, ...row }: LogRow, wanted?: readonly string[]) => { const body = saysOf({ ...row, outcome, attrs }); return { ...row, body, tells: tellsOf(attrs, body), phrases: rowPhrases(attrs), ...(wanted && { cells: cellsOf(wanted, attrs, version) }) }; };
+const projectNow = () => { const what = nowReading(); return typeof what === "string" ? DEFAULT_PROJECT : what.project.id; };
+export const readerOf = (env: string) => new Reader(definitionsOf(projectNow()).manifest, env);
+/** Its title, and what the app chose to say of it, before what every line says. */
+function lineSaid(reader: Reader, own: string, attrs: Record<string, string>, around: Around) {
+  const read = reader.of(attrs, { ...around, message: own });
+  const drawn = read.drawn();
+  const body = drawn.title ?? own;
+  const shows = read.blocks();
+  return { body, ...(drawn.title && { /** Its words are those of the app, by their parts. */ titled: drawn.parts }), tells: tellsOf(attrs, body, drawn), ...(shows.length > 0 && { /** The definitions that have blocks for its page. */ shows }) };
+}
+const shape = ({ attrs, outcome, version, ...row }: LogRow, reader: Reader, wanted?: readonly string[]) => ({ ...row, ...lineSaid(reader, saysOf({ ...row, outcome, attrs }), attrs, { ...row, version, environment: reader.env }), phrases: rowPhrases(attrs, (prefix) => reader.says(attrs, prefix)), ...(wanted && { cells: cellsOf(wanted, attrs, version) }) });
 export type LogListRow = ReturnType<typeof shape>;
 
 /** `cells`: fields to have beside what every line says. */
 export async function logRows({ cells, ...input }: LogQuery & { before?: number; limit?: number; cells?: readonly string[] }) {
   const { rows, next } = await newestRows<LogRow>(input, ROW);
-  return { rows: rows.map((row) => shape(row, cells)), next };
+  const reader = readerOf(input.env);
+  return { rows: rows.map((row) => shape(row, reader, cells)), next };
 }
 
 /** `select` names what is read of each line: its time is `t`. */
@@ -187,14 +202,14 @@ export async function logFacet(input: LogQuery & { field: string }) {
 
 export async function logFields(input: ScopeInput) {
   const scope = scopeOf(input);
-  return query<{ field: string; c: number }>(`SELECT key AS field, count() AS c FROM (SELECT arrayJoin(mapKeys(LogAttributes)) AS key FROM logs WHERE ${where(scope)} ORDER BY Timestamp DESC LIMIT 100000) GROUP BY key ORDER BY c DESC LIMIT 200`, { params: scopeParams(scope) });
+  return query<{ field: string; c: number }>(`SELECT key AS field, count() AS c FROM (SELECT arrayJoin(mapKeys(LogAttributes)) AS key FROM logs WHERE ${where(scope)} AND ${IS_LINE} ORDER BY Timestamp DESC LIMIT 100000) GROUP BY key ORDER BY c DESC LIMIT 200`, { params: scopeParams(scope) });
 }
 
-export type EventRecord = { id: string; t: number; level: string; service: string; version: string; instance: string; environment: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; taskId: string; outcome: string; traceId: string; spanId: string; fingerprint: string; attrs: Record<string, string>; kinds: Kinds };
+export type EventRecord = { id: string; t: number; level: string; service: string; version: string; instance: string; environment: string; kind: string; body: string; method: string; route: string; status: number; duration: number; taskKind: string; taskId: string; outcome: string; traceId: string; spanId: string; fingerprint: string; attrs: Record<string, string>; kinds: Kinds; /** It is a line nowhere. */ counted: boolean };
 
 export async function readEvent(id: string) {
   const [row] = await query<EventRecord>(
-    `SELECT EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, ServiceVersion AS version, InstanceId AS instance, Environment AS environment, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, TaskId AS taskId, Outcome AS outcome, TraceId AS traceId, SpanId AS spanId, Fingerprint AS fingerprint, LogAttributes AS attrs, Kinds AS kinds FROM logs WHERE EventId = {id:String} LIMIT 1`,
+    `SELECT EventId AS id, toUnixTimestamp64Milli(toDateTime64(Timestamp, 3)) AS t, SeverityText AS level, ServiceName AS service, ServiceVersion AS version, InstanceId AS instance, Environment AS environment, Kind AS kind, Body AS body, Method AS method, Route AS route, Status AS status, DurationMs AS duration, TaskKind AS taskKind, TaskId AS taskId, Outcome AS outcome, TraceId AS traceId, SpanId AS spanId, Fingerprint AS fingerprint, LogAttributes AS attrs, Kinds AS kinds, Counted AS counted FROM logs WHERE EventId = {id:String} LIMIT 1`,
     { params: { id } },
   );
   if (!row) throw new HttpError(404, "This event no longer exists.");
@@ -206,8 +221,13 @@ export async function readEvent(id: string) {
 
 export async function logEvent(id: string) {
   const event = await readEvent(id);
-  const view = renderEvent(event.attrs);
-  return { ...event, body: saysOf(event), view, frames: framesOf(view.error?.stack), summary: eventAsText(event.attrs) };
+  const reader = readerOf(event.environment);
+  const says = (prefix: string) => reader.says(event.attrs, prefix);
+  const view = renderEvent(event.attrs, says);
+  const body = saysOf(event);
+  const read = reader.of(event.attrs, { ...event, message: body, host: event.instance });
+  const { used: _, ...drawn } = read.drawn();
+  return { ...event, body, view, ...drawn, written: read.written(), frames: framesOf(view.error?.stack), summary: [read.text(), eventAsText(event.attrs, says)].filter(Boolean).join("\n") };
 }
 
 export const MOST_CELLS = 20;
@@ -225,24 +245,24 @@ route("GET", "/api/live", "telemetry:read", ({ url, request, actor }) => {
   const stream = new ReadableStream({
     start(controller) {
       const send = (rows: any[]) => {
+        let reader: Reader | undefined;
         const items = rows
-          .filter((r) => r.Environment === env && covers(may, r))
+          .filter((r) => r.Environment === env && !r.Counted && covers(may, r))
           // Filtered on what this person may see: an alias, never the id behind it.
           .map((r) => ({ r, a: fields(r.LogAttributes as Record<string, string>, env, may) }))
           .filter(({ r, a }) => wanted(r, a))
           .map(({ r, a }): LogListRow => {
             const told = { method: a.method ?? "", route: a["route.pattern"] ?? "", status: Number(a.status ?? 0), duration: Number(a.durationMs ?? 0), taskKind: a["task.kind"] ?? "" };
-            const body = saysOf({ body: r.Body, kind: kindOf(a), attrs: a });
+            reader ??= new Reader(definitionsOf(typeof may === "string" ? DEFAULT_PROJECT : may.project.id).manifest, env);
             return {
               id: r.EventId,
               t: Date.parse(`${String(r.Timestamp).slice(0, 23).replace(" ", "T")}Z`),
               level: levelOf(r, a),
               service: r.ServiceName,
               kind: kindOf(a),
-              body,
               ...told,
-              tells: tellsOf(a, body),
-              phrases: rowPhrases(a),
+              ...lineSaid(reader, saysOf({ body: r.Body, kind: kindOf(a), attrs: a }), a, { service: r.ServiceName, version: r.ServiceVersion, level: levelOf(r, a), environment: env, traceId: r.TraceId }),
+              phrases: rowPhrases(a, (prefix) => reader!.says(a, prefix)),
               ...(cells.length > 0 && { cells: cellsOf(cells, a, r.ServiceVersion) }),
             };
           });

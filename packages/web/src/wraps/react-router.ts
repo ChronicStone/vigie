@@ -1,4 +1,5 @@
 import { page } from "../page/here.ts";
+import { odd } from "../page/odd.ts";
 
 type Match = { params: Record<string, string>; pathnameBase?: string; route: { path?: string; index?: boolean } };
 type State = { location: { pathname: string }; navigation: { state: string; location?: { pathname: string } }; initialized: boolean; matches: Match[] };
@@ -52,7 +53,9 @@ export const routes = (real: Real) =>
           tell(path, patternOf(all), all.at(-1)?.params);
         });
       }
-    } catch {}
+    } catch (error) {
+      odd(error);
+    }
     return real.Routes(props);
   };
 let told: string | undefined;

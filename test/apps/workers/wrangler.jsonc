@@ -1,0 +1,13 @@
+{
+  "name": "shop",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_als"],
+  "send_metrics": false,
+  "assets": { "directory": "dist" },
+  "queues": {
+    "producers": [{ "binding": "PARCELS", "queue": "parcels" }],
+    "consumers": [{ "queue": "parcels", "max_retries": 2, "max_batch_timeout": 1 }]
+  },
+  "triggers": { "crons": ["0 6 * * *"] }
+}

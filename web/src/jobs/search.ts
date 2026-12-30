@@ -1,7 +1,7 @@
 import { z } from "@web/lib/search.ts";
 import { typed } from "@web/lib/words.ts";
 
-const runState = z.enum(["waiting", "running", "failed", "done"]).optional().catch(undefined);
+const runState = z.enum(["waiting", "running", "failed", "refused", "done"]).optional().catch(undefined);
 /** What a list of runs shows, in its address. */
 export const runSearch = z.object({
   s: runState,

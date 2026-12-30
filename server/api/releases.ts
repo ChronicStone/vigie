@@ -1,3 +1,4 @@
+import { TOOK } from "../lib/took.ts";
 import { refusalOf } from "../answers/blocked.ts";
 import { registry } from "../extensions/index.ts";
 import { can } from "../access/can.ts";
@@ -117,7 +118,7 @@ async function movedIn(window: Window): Promise<Moved[]> {
        LEFT JOIN (SELECT Method AS method, Route AS name, avgIf(DbQueries, NOT ${isBefore("Timestamp")}) AS queries, avgIf(DbQueries, ${isBefore("Timestamp")}) AS queries0 FROM logs WHERE ${during("Timestamp")} AND Kind = 'request' AND Status < 400 GROUP BY method, name) AS q ON q.method = r.method AND q.name = r.name`,
       { params },
     ),
-    query<Sides & { name: string }>(`SELECT TaskKind AS name, countIf(NOT ${isBefore("Timestamp")}) AS calls, countIf(${isBefore("Timestamp")}) AS calls0, countIf(Outcome = 'failed' AND NOT ${isBefore("Timestamp")}) AS failed, countIf(Outcome = 'failed' AND ${isBefore("Timestamp")}) AS failed0, quantileTDigestIf(0.95)(DurationMs, ${isWarm("Timestamp")}) AS p95, quantileTDigestIf(0.95)(DurationMs, ${isBefore("Timestamp")}) AS p950, avgIf(DbQueries, NOT ${isBefore("Timestamp")}) AS queries, avgIf(DbQueries, ${isBefore("Timestamp")}) AS queries0 FROM logs WHERE ${during("Timestamp")} AND Kind = 'task' GROUP BY name`, { params }),
+    query<Sides & { name: string }>(`SELECT TaskKind AS name, countIf(NOT ${isBefore("Timestamp")}) AS calls, countIf(${isBefore("Timestamp")}) AS calls0, countIf(Outcome = 'failed' AND NOT ${isBefore("Timestamp")}) AS failed, countIf(Outcome = 'failed' AND ${isBefore("Timestamp")}) AS failed0, quantileTDigestIf(0.95)(${TOOK}, ${isWarm("Timestamp")}) AS p95, quantileTDigestIf(0.95)(${TOOK}, ${isBefore("Timestamp")}) AS p950, avgIf(DbQueries, NOT ${isBefore("Timestamp")}) AS queries, avgIf(DbQueries, ${isBefore("Timestamp")}) AS queries0 FROM logs WHERE ${during("Timestamp")} AND Kind = 'task' GROUP BY name`, { params }),
     query<Sides & { name: string; jobs: string[] }>(`SELECT PeerHost AS name, countIf(NOT ${isBefore("Timestamp")}) AS calls, countIf(${isBefore("Timestamp")}) AS calls0, countIf(${EXT_FAILED} AND NOT ${isBefore("Timestamp")}) AS failed, countIf(${EXT_FAILED} AND ${isBefore("Timestamp")}) AS failed0, quantileTDigestIf(0.95)(Duration, ${isWarm("Timestamp")}) / 1e6 AS p95, quantileTDigestIf(0.95)(Duration, ${isBefore("Timestamp")}) / 1e6 AS p950, 0 AS queries, 0 AS queries0 FROM spans WHERE ${during("Timestamp")} AND ${OUT} GROUP BY name`, { params }),
   ]);
   // A side without a call has no average: ClickHouse answers null.
@@ -337,8 +338,8 @@ async function repeatedIn(after: string, params: Record<string, string | string[
 
 /** Where the time of a call went, before and since. */
 export async function splitOf(work: string, params: Record<string, string | string[]>): Promise<{ before: Parts; after: Parts } | null> {
-  const few = `SELECT TraceId, DurationMs, ${SAID(during("Timestamp"))}, ${isBefore("Timestamp")} AS old FROM logs WHERE ${during("Timestamp")} AND ${work} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 150 BY old`;
-  const rows = await query<{ old: number; took: number; database: number; provider: number; cache: number }>(`SELECT old, avg(DurationMs) AS took, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (${few}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY old`, { params });
+  const few = `SELECT TraceId, ${TOOK} AS took, ${SAID(during("Timestamp"))}, ${isBefore("Timestamp")} AS old FROM logs WHERE ${during("Timestamp")} AND ${work} AND TraceId != '' ORDER BY cityHash64(TraceId) LIMIT 150 BY old`;
+  const rows = await query<{ old: number; took: number; database: number; provider: number; cache: number }>(`SELECT old, avg(s.took) AS took, avg(${OWN.database}) AS database, avg(w.provider) AS provider, avg(w.cache) AS cache FROM (${few}) AS s LEFT JOIN (${WAITS(`SELECT TraceId FROM (${few})`)}) AS w ON w.trace = s.TraceId GROUP BY old`, { params });
   const [before, after] = [rows.find(({ old }) => old), rows.find(({ old }) => !old)];
   return before && after ? { before: partsOf(before.took, before), after: partsOf(after.took, after) } : null;
 }

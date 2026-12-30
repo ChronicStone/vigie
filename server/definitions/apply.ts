@@ -1,4 +1,5 @@
 import { type AppJson, type Problem } from "../../sdk/json/index.ts";
+import { RELEASED } from "../../sdk/paths.ts";
 import { can, reach } from "../access/can.ts";
 import { allow, visit } from "../access/door.ts";
 import { labelFor } from "../access/environment-words.ts";
@@ -8,6 +9,7 @@ import { syncCodeAlerts } from "../alerts.ts";
 import { environmentRead } from "../api/environment-said.ts";
 import { HttpError, route, type Actor } from "../api/http.ts";
 import { projectHere } from "../api/place.ts";
+import { version as vigie } from "../../package.json";
 import { config } from "../config.ts";
 import { check } from "../contract/check.ts";
 import { checkAddress, checkAddressLive, mayUsePrivateAddress } from "../lib/checked-url.ts";
@@ -23,16 +25,17 @@ import { frameOf } from "./frame.ts";
 import { type Carried, carriedBy, type LeftBehind } from "./carried.ts";
 import { type Differs, isPart, joined, MAIN, ownersOf, partsOf, type Whole } from "./parts.ts";
 import { reviewed } from "./reviewed.ts";
+import { seenIn } from "./seen.ts";
 import { definitionsOf, EDITING, envChannelsIn, keep, type Kept, NO_APP, type Places, urlsIn, versionOf, versionsOf } from "./store.ts";
 import { understood } from "./understood.ts";
 
 /** A change, and whether whoever asks may make it. */
 type Planned = Change & { /** What it takes that they do not hold, in words. */ lacks?: string; /** The other parts that say this too. */ also?: string[] };
-export type Plan = { project: string; version: number; changes: Planned[]; /** Some were of another part, and become those of this one. */ claims?: true; /** What another part had first, and goes on saying. */ differs: Differs[]; problems: Problem[]; findings: Finding[] } & Partial<Moved>;
+export type Plan = { project: string; /** The version of this Vigie, for whoever wrote definitions with a newer one. One before 2.4 does not say it. */ vigie?: string; version: number; changes: Planned[]; /** Some were of another part, and become those of this one. */ claims?: true; /** What another part had first, and goes on saying. */ differs: Differs[]; problems: Problem[]; findings: Finding[] } & Partial<Moved>;
 /** What charts and alerts made on a page name by its name of V1. Only when some do. */
 type Moved = { carried: Carried[]; left: LeftBehind[] };
 const movedBy = (project: string, app: AppJson): Partial<Moved> => { const { carried, left } = carriedBy(project, app, definitionsOf(project)); return { ...(carried.length && { carried }), ...(left.length && { left }) }; };
-export type Applied = { project: string; version: number; changes: Planned[]; /** What an app is given so that it answers this Vigie. */ key: string; /** The environment its alerts watch, when one of them is new or another. */ watched?: string } & Partial<Moved>;
+export type Applied = { project: string; vigie: string; /** The version that was applied after these were written: they were kept by a CI on a day when Vigie was away, and stay out. */ late?: number; version: number; changes: Planned[]; /** What an app is given so that it answers this Vigie. */ key: string; /** The environment its alerts watch, when one of them is new or another. */ watched?: string } & Partial<Moved>;
 
 /** Whoever reads a project may look at what would change. The token of a CI changes it, and reads nothing of what was sent. */
 const comesFor = ({ access }: Actor): ProjectPermission => (reach(access, "telemetry:read").length ? "telemetry:read" : "releases:write");
@@ -67,11 +70,11 @@ export async function plan({ app: sent, places, part: named }: Sent, environment
   const checked = check.app(sent);
   const now = definitionsOf(project);
   const { version } = now;
-  if (!checked.ok) return { project, version, changes: [], differs: [], problems: checked.problems, findings: [] };
+  if (!checked.ok) return { project, vigie, version, changes: [], differs: [], problems: checked.problems, findings: [] };
   const part = partOf(named, now);
   const whole = joined(now, part, { app: checked.value, places: placesOf(places) });
   const problems = [...reviewed(whole.app), ...elsewhere(checked.value, project), ...(await privateProblemsLive(now, whole.app, by))];
-  return { project, version, changes: planned(now, whole, part, project, by), ...(!Bun.deepEquals(now.owners, whole.owners) && { claims: true }), differs: whole.differs, problems, ...(comesFor(by) === "telemetry:read" && movedBy(project, whole.app)), findings: problems.length || comesFor(by) !== "telemetry:read" ? [] : await against(understood(checked.value), project, environment, by) };
+  return { project, vigie, version, changes: planned(now, whole, part, project, by), ...(!Bun.deepEquals(now.owners, whole.owners) && { claims: true }), differs: whole.differs, problems, ...(comesFor(by) === "telemetry:read" && movedBy(project, whole.app)), findings: problems.length || comesFor(by) !== "telemetry:read" ? [] : await against(understood(checked.value), project, environment, by) };
 }
 
 /** What `vigie check` and `vigie apply` send. `part`: which app of the project this is, when several define their own. */
@@ -86,10 +89,12 @@ function partOf(named: unknown, now: Whole): string {
 }
 
 /** All of it or none of it: a definition that is wrong, or that one may not make, leaves everything as it was. */
-export function apply(sent: Sent & { note?: unknown; /** Each save of a file, one after the other. */ editing?: unknown; /** The version it was compared with. */ over?: unknown }, by: Actor): Applied {
+export function apply(sent: Sent & { note?: unknown; /** Each save of a file, one after the other. */ editing?: unknown; /** The version it was compared with. */ over?: unknown; /** When they were written, for those that come late. */ made?: unknown }, by: Actor): Applied {
   const project = visit(by.access, comesFor(by), projectHere());
   const checked = check.app(sent.app);
   const now = definitionsOf(project);
+  const [last] = versionsOf(project);
+  if (typeof sent.made === "number" && last && last.at > sent.made) return { project, vigie, version: now.version, late: now.version, changes: [], key: keyForApps() };
   const part = partOf(sent.part, now);
   const whole = checked.ok ? joined(now, part, { app: checked.value, places: placesOf(sent.places) }) : undefined;
   const problems = checked.ok ? [...reviewed(whole!.app), ...elsewhere(checked.value, project), ...privateProblems(now, whole!.app, by)] : checked.problems;
@@ -123,7 +128,7 @@ function use(project: string, { part, note, over, ...whole }: Whole & { part?: s
   if (over !== undefined && over !== version) throw new HttpError(409, `Someone applied version ${version} in the meantime. Run it again to see what would change now.`);
   const wanted = planned(now, whole, part, project, by);
   // Whose it is may change while all of it says the same.
-  if (!wanted.length && Bun.deepEquals(now.owners, owners)) return { project, version, changes: [], key: keyForApps() };
+  if (!wanted.length && Bun.deepEquals(now.owners, owners)) return { project, vigie, version, changes: [], key: keyForApps() };
   // Refused by the first right that is missing, and written down as any refusal is.
   const moved = [...new Set([...Object.keys(now.owners), ...Object.keys(owners)])].filter((at) => !Bun.deepEquals(ownersOf(now, at), ownersOf(whole, at)));
   for (const permission of new Set([...wanted.flatMap(({ needs }) => needs), ...moved.flatMap((at) => needsOf(app, at))])) allow(by.access, permission, { project });
@@ -136,7 +141,7 @@ function use(project: string, { part, note, over, ...whole }: Whole & { part?: s
   const kept = keep(project, { app, places, owners, by: by.name, note, privateUrls });
   inForce(project, app);
   audit(by, "Applied definitions", { target: { type: "definitions", id: kept.version, name: `Version ${kept.version}` }, at: { project }, changes: { definitions: { before: version, after: wanted.slice(0, 100).map(({ at, does }) => `${does} ${at}`) } } });
-  return { project, version: kept.version, changes: wanted, key: keyForApps(), ...(wanted.some(({ at, does }) => at.startsWith("alerts/") && does !== "remove") && { watched: labelFor(config.alertEnvironment) }), ...names };
+  return { project, vigie, version: kept.version, changes: wanted, key: keyForApps(), ...(wanted.some(({ at, does }) => at.startsWith("alerts/") && does !== "remove") && { watched: labelFor(config.alertEnvironment) }), ...names };
 }
 
 /** What does not read the definitions each time it needs them. */
@@ -184,17 +189,22 @@ route("GET", "/api/definitions", "telemetry:read", ({ url, actor }) => {
   const { manifest: _, ...sent } = kept;
   return { project, environment: config.mainEnvironment, ...sent, versions: versionsOf(project), key: keyForApps() };
 });
+route("GET", "/api/definitions/seen", "telemetry:read", ({ url, actor }) => {
+  const project = visit(actor.access, "telemetry:read", projectHere());
+  const environment = url.searchParams.get("environment");
+  return seenIn(environment ? environmentRead(project, environment) : config.mainEnvironment);
+});
 route("GET", "/api/definitions/export", "telemetry:read", ({ actor }) => {
   visit(actor.access, "telemetry:read", projectHere());
   return madeOnPages();
 });
 // Drawn inside a page of this same Vigie, and nowhere else.
 route("GET", "/api/definitions/component", "telemetry:read", ({ url, actor }) => frameOf(visit(actor.access, "telemetry:read", url.searchParams.get("project") ?? projectHere()), url.searchParams.get("name") ?? ""));
-route("POST", "/api/definitions/plan", comesFor, async ({ request, actor }) => {
+route("POST", RELEASED.plan, comesFor, async ({ request, actor }) => {
   const { environment, ...sent } = await bodyOf(request);
   return plan(sent, typeof environment === "string" ? environmentRead(projectHere() ?? DEFAULT_PROJECT, environment) : config.mainEnvironment, actor);
 });
-route("POST", "/api/definitions/apply", comesFor, async ({ request, actor }) => {
+route("POST", RELEASED.apply, comesFor, async ({ request, actor }) => {
   const sent = await bodyOf(request);
   const project = visit(actor.access, comesFor(actor), projectHere());
   const checked = check.app(sent.app);

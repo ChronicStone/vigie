@@ -220,4 +220,6 @@ export const AUTH_MIGRATIONS: readonly Migration<V1Server>[] = [
       `);
     },
   },
+  // Null: none. Otherwise the last names that are not in the list of its key: [{ "name", "given", "at" }].
+  { name: "the names that pages asked for, and their key does not have", up: (db) => db.exec("ALTER TABLE token ADD COLUMN asked TEXT") },
 ];

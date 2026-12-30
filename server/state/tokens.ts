@@ -8,11 +8,12 @@ import { APPLIES, RESPONDER } from "../access/roles.ts";
 import { accessOfToken, addGrant, DEFAULT_PROJECT, ORG, policyOf } from "../access/store.ts";
 import { type Doer, type Scope } from "../access/types.ts";
 import { HttpError } from "../lib/http-error.ts";
+import { KEYS } from "../../sdk/paths.ts";
 import { type BrowserKey, siteNamed, USUAL_PER_MINUTE } from "../ingest/browser.ts";
 import { authDb } from "./auth-db.ts";
 
 export type TokenKind = "ingest" | "browser" | "api" | "mcp" | "deploy";
-const PREFIX: Record<TokenKind, string> = { ingest: "vk_", browser: "vb_", api: "va_", mcp: "vm_", deploy: "vd_" };
+const PREFIX: Record<TokenKind, string> = KEYS;
 
 /** What a new token may do. The role limits its account, and the permissions limit the token itself. */
 type Rights = { role: string; permissions: readonly ProjectPermission[] };
@@ -71,10 +72,10 @@ function keep(token: Kept, by: Doer, now: number) {
 }
 
 /** `days`: how long it works. Null is for as long as nobody revokes it. */
-type NewToken = { kind: TokenKind; name: string; scope?: TokenScope; project?: string; environment?: string; days?: number | null; owner?: string; /** For a key that a page holds. */ sites?: readonly string[]; perMinute?: number };
+type NewToken = { kind: TokenKind; name: string; scope?: TokenScope; project?: string; environment?: string; days?: number | null; owner?: string; /** For a key that a page holds. */ sites?: readonly string[]; services?: readonly string[]; perMinute?: number };
 
 /** What limits a key that everyone who opens the page can read. */
-function browserKey({ kind, name, sites = [], perMinute = USUAL_PER_MINUTE }: NewToken): BrowserKey | null {
+function browserKey({ kind, name, sites = [], services = [], perMinute = USUAL_PER_MINUTE }: NewToken): BrowserKey | null {
   if (kind !== "browser") return null;
   if (!sites.length) throw new HttpError(400, "Say which sites use this key, such as https://shop.example.");
   const origins = sites.map((site) => {
@@ -83,7 +84,12 @@ function browserKey({ kind, name, sites = [], perMinute = USUAL_PER_MINUTE }: Ne
     return origin;
   });
   if (!Number.isInteger(perMinute) || perMinute < 1) throw new HttpError(400, "Say how many requests a minute this key takes.");
-  return { origins, perMinute, service: name.trim().replace(/[^\w.-]+/g, "-") };
+  const wrong = services.find((service) => !/^[\w.-]{1,100}$/.test(service));
+  if (wrong !== undefined) throw new HttpError(400, `${wrong.slice(0, 100) || "An empty name"} is not the name of a service. Write letters, digits, dots and dashes, as in shop-web.`);
+  const own = name.trim().replace(/[^\w.-]+/g, "-");
+  // A page that says another name is under that of the key: were it one of several apps, that one would have the errors of the others.
+  if (new Set(services).size > 1 && services.includes(own)) throw new HttpError(400, `"${own}" is one of the services of this key. Give the key another name, such as "${own}-pages": what a page says under a name that is not in the list is kept under it.`);
+  return { origins, perMinute, ...(services.length && { services: [...new Set(services)] }), service: own };
 }
 
 /** Each token gets a service account of its own, so it outlives the person who made it. The secret is only ever returned here, once. */
@@ -168,6 +174,19 @@ export function tokenOf(secret: string) {
   }
   const { browser, ...named } = authDb.query<{ name: string; prefix: string; browser: string | null }, [string]>("SELECT name, prefix, browser FROM token WHERE id = ?").get(id)!;
   return { id, access, ...named, browser: browser === null ? null : (JSON.parse(browser) as BrowserKey) };
+}
+
+/** A name that a page asked for, and what it was given instead. */
+export type Asked = { name: string; given: string; at: number };
+const MOST_ASKED = 5;
+const lastAsked = new Map<string, number>();
+/** Kept for the page of the key. Everyone can read the key of a page and say any name with it: one write in ten seconds, whatever comes. */
+export function askedFor(id: string, name: string, given: string, now = Date.now()) {
+  if (now - (lastAsked.get(id) ?? 0) < 10_000) return;
+  lastAsked.set(id, now);
+  const { asked } = authDb.query<{ asked: string | null }, [string]>("SELECT asked FROM token WHERE id = ?").get(id) ?? { asked: null };
+  const one: Asked = { name: name.slice(0, 100), given, at: now };
+  authDb.query("UPDATE token SET asked = ? WHERE id = ?").run(JSON.stringify([one, ...(asked ? (JSON.parse(asked) as Asked[]) : []).filter((each) => each.name !== one.name)].slice(0, MOST_ASKED)), id);
 }
 
 const scopeFrom = (permissions: string[]): TokenScope => (permissions.includes("project:manage") ? "apply" : permissions.includes("issues:write") ? "write" : "read");

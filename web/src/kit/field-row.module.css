@@ -1,14 +1,44 @@
 /* As wide as the longest name, up to 45% of the room or its longest word: the value is what is read. */
-.fields { --letter: calc(1ch + var(--k-track-code)); --least: 196px; --name: max(var(--least), min(var(--letters) * var(--letter) + 1px, max(45%, var(--part) * var(--letter) + 1px), 70%)); }
-.fields ul { margin: 0; padding: 0; list-style: none; }
-.row { position: relative; display: flex; gap: 12px; padding: 4px var(--k-edge); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+.fields { --letter: calc(1ch + var(--k-track-code)); --least: var(--k-named, 196px); --name: var(--k-names, max(var(--least), min(var(--letters) * var(--letter) + 1px, max(45%, var(--part) * var(--letter) + 1px), 70%))); }
+/* As what is done with a line: under the pointer or with the focus, and always there for a finger. */
+@media (hover: hover) { .fields section:not(:hover, :focus-within) .code { opacity: 0; } }
+.fields ul { margin: 0; padding: 0 0 12px; list-style: none; }
+.row { position: relative; display: flex; gap: 8px; padding: 4px var(--k-edge); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); }
+/* A line above it, and its name in the letters of a title: what is under it needs no ground of its own. */
+.heading { position: relative; display: flex; }
+.fields section:not(:first-child) > .heading { border-top: 1px solid var(--k-line); }
+.heading > button { display: grid; flex: 1; grid-template-columns: var(--name) minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; height: 40px; margin: 0; padding: 0 var(--k-edge); border: 0; background: none; color: var(--k-text-2); font: var(--k-weight-plain) var(--k-text-small) / var(--k-lead) var(--k-mono); letter-spacing: var(--k-track-code); text-align: start; cursor: pointer; }
+.heading b { overflow: hidden; color: var(--k-lit); font-family: var(--k-sans); font-weight: var(--k-weight-name); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.heading button > span { display: flex; flex: 1; gap: 16px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.heading button > span > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.heading button > span > span:first-child { flex: 0 1 auto; min-width: 60px; }
+/* The end of an address says which it is: what there is no room for is its beginning. */
+.heading button > span > span[data-sum="method"] { flex: none; min-width: 0; margin-right: -8px; }
+.heading button > span > span[data-sum="path"] { flex: 0 1 auto; min-width: 60px; direction: rtl; text-align: left; }
+/* A place to break is one in a line that does not break too. */
+.heading wbr { display: none; }
+.heading button > span > span > * { display: inline; font: inherit; white-space: nowrap; }
+.heading button > span > span > * :is(code, span) { font: inherit; white-space: nowrap; }
+.heading [data-wrong] { color: var(--k-bad-ink); }
+.heading [data-good] { color: var(--k-ok-ink); }
+.heading svg { grid-column: 3; color: var(--k-text-2); }
+.heading > button[aria-expanded="false"] > svg { rotate: -90deg; }
+.heading > button:focus-visible { outline: 2px solid var(--k-focus); outline-offset: -2px; }
+@media (hover: hover) { .heading > button:enabled:hover { background: var(--k-hover); } }
+.heading > .code { --k-control: 28px; position: absolute; inset-block: 0; right: calc(var(--k-edge) + 16px); display: flex; align-items: center; }
 .name { flex: none; width: var(--name); color: var(--k-text-2); overflow-wrap: anywhere; }
 .value { flex: 1; min-width: 0; }
 .value button { display: -webkit-box; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--k-lit); font: inherit; font-weight: var(--k-weight-strong); letter-spacing: inherit; text-align: start; overflow-wrap: anywhere; white-space: pre-wrap; text-underline-offset: 3px; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .value:has(> small) { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .value small { min-width: 0; color: var(--k-muted); font-size: inherit; overflow-wrap: anywhere; }
 .value [data-wrong] { color: var(--k-bad-ink); }
+.value [data-good] { color: var(--k-ok-ink); }
 .value [data-reason] { color: var(--k-warn-ink); }
+.value del { color: var(--k-muted); font-weight: var(--k-weight-plain); text-decoration: none; }
+/* What it holds has its own lines under it, as wide as the page. */
+.row[data-list] { flex-wrap: wrap; row-gap: 0; }
+.row[data-list] > .value { flex: 1 0 calc(99% - var(--name) - 8px); }
+.row[data-list] > div { flex: 1 0 100%; min-width: 0; }
 .value button[data-whole] { -webkit-line-clamp: none; }
 .value button :is(code, span) { font: inherit; overflow-wrap: anywhere; white-space: inherit; }
 /* It is why the list is as short as it is. */
@@ -23,5 +53,4 @@
 .deeds { --k-control: 20px; position: absolute; top: 4px; right: calc(var(--k-edge) - 4px); display: flex; align-items: center; gap: var(--k-in); padding-left: var(--k-gap); background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-ground); }
 .deeds > button:not([data-kind]) { height: 20px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--k-radius-chip); background: var(--k-chip); color: var(--k-lit); font: var(--k-weight-strong) var(--k-text-caption) / var(--k-lead) var(--k-sans); letter-spacing: 0; cursor: pointer; }
 @media (hover: hover) { .deeds > button:not([data-kind]):hover { background: var(--k-selected); } }
-@media (max-width: 600px) { .fields { --least: 0px; } }
-@media (pointer: coarse) { .row { flex-wrap: wrap; padding-block: 8px; } .deeds { --k-control: 28px; position: static; flex: 1 0 100%; padding-left: calc(var(--name) + 12px); background: none; } .deeds > button:not([data-kind]) { height: 28px; } }
+@media (pointer: coarse) { .row { flex-wrap: wrap; padding-block: 8px; } .deeds { --k-control: 28px; position: static; flex: 1 0 100%; padding-left: calc(var(--name) + 8px); background: none; } .deeds > button:not([data-kind]) { height: 28px; } }

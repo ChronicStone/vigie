@@ -1,0 +1,17 @@
+{
+  "name": "shop-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "start": "node --import @vigiejs/sdk/register .output/server/index.mjs"
+  },
+  "dependencies": {
+    "@vigiejs/sdk": "2.3.0",
+    "@vigiejs/web": "2.3.0",
+    "bullmq": "6.9.7",
+    "consola": "3.4.2",
+    "ioredis": "6.2.0",
+    "nuxt": "4.7.1"
+  }
+}

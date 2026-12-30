@@ -1,6 +1,6 @@
-/** The same shop, all in `require`. */
+/** The same shop, all in `require`. API: another version of what an app speaks to OpenTelemetry with. */
 if (process.env.THEIRS) require(process.env.THEIRS);
-const { trace } = require("@opentelemetry/api");
+const { trace } = require(process.env.API ?? "@opentelemetry/api");
 const express = require("express");
 
 const app = express();

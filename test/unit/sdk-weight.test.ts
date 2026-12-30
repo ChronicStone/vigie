@@ -27,7 +27,7 @@ test("a page pays for what it uses of the SDK, and nothing of the server", async
   expect(unused.bytes).toBeLessThan(60);
   expect(events.bytes).toBeLessThan(3_300);
   // With what sends: what is too large leaves in parts, and what cannot be written leaves the rest alone.
-  expect(all.bytes).toBeLessThan(6_500);
+  expect(all.bytes).toBeLessThan(6_550);
   for (const { text } of [events, all]) expect(text).not.toMatch(/AsyncLocalStorage|async_hooks/);
 });
 

@@ -1,40 +1,55 @@
-export type VigieConfig = {
-  /** Where Vigie runs. Telemetry goes to `<url>/otlp`. Leave it empty to turn Vigie off, as in tests. */
-  url?: string
-  /** The ingest key. A Vigie running on your machine accepts data without one. */
-  key?: string
-  /** How this app appears in Vigie, such as `shop-api`. */
-  service: string
-  /** `production`, `staging` or `development`. Vigie shows them as PRD, STG and DEV. */
-  environment: string
-  version?: string
-  /** Paths whose next segment is a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. */
-  secretPaths?: string[]
-  /** Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. */
-  secretQuery?: string[]
-  /** Requests to skip entirely, such as health checks. */
-  ignorePaths?: string[]
-  /**
-   * What you define about this app: `() => import('#vigie')`. The values that it names in a job's payload, an address, a
-   * body or an error are sent, and your Vigie can call its `load` and its buttons.
-   */
-  definitions?: () => unknown
-  /** The key that `vigie apply` prints. With it, this app answers your Vigie, and no other. Without it, never. Defaults to `VIGIE_ANSWERS`. */
-  answers?: string
-  /**
-   * What people may do here from your Vigie, beside the buttons of your definitions. Nothing unless you say so, and it needs
-   * `answers`. In Vigie it takes the right to act on jobs, and a reason that is kept.
-   */
-  allow?: {
-    /** Turn the switches of adonis-outbox on and off. */
-    switches?: boolean
-    /** Queue a job of adonis-outbox again, cancel it, ignore its failure, or run it now. */
-    jobs?: boolean
+import type { HttpContext } from '@adonisjs/core/http'
+import { aboutPackage, type Before, fromEnv, type RelayRules, settle, type Settled, type VigieOptions } from '@vigiejs/sdk/app'
+
+/** The options of every app that Vigie follows, and what only an Adonis app has. */
+export type VigieConfig = VigieOptions &
+  Before & {
+    /** The same as `release`. */
+    version?: string
+    /** The key that `vigie apply` prints. With it, this app answers your Vigie, and no other. Without it, never. Defaults to `VIGIE_ANSWERS`. */
+    answers?: string
+    /**
+     * What people may do here from your Vigie, beside the buttons of your definitions. Nothing unless you say so, and it needs
+     * `answers`. In Vigie it takes the right to act on jobs, and a reason that is kept.
+     */
+    allow?: {
+      /** Turn the switches of adonis-outbox on and off. */
+      switches?: boolean
+      /** Queue a job of adonis-outbox again, cancel it, ignore its failure, or run it now. */
+      jobs?: boolean
+    }
+    /** Who asks, by an id, when your app has a sign-in of its own: `(ctx) => ctx.session.get('userId')`. Known already with `@adonisjs/auth`. */
+    user?: (ctx: HttpContext) => string | undefined
+    /** For a Vigie that the pages of this app, or its CI, cannot reach: they send here, and it is passed on. */
+    relay?: RelayRules & {
+      /** Where pages send, which is the `url` of the page: `/vigie`. */
+      path: string
+      /** Where a CI says its releases, with a `vd_` key of its own: `/vigie-releases`. Another address, and nothing without it. */
+      releases?: string
+    }
+    /** Also print each event in the terminal. Defaults to true outside production, unless the app has evlog, which prints its own. Without a `url`, each one is printed as a line of JSON, so nothing is lost. */
+    pretty?: boolean
   }
-  /** Also print each event in the terminal. Defaults to true outside production. Without a `url`, each one is printed as a line of JSON, so nothing is lost. */
-  pretty?: boolean
+
+/** What the config does not say is read from the environment: `VIGIE_KEY`, `VIGIE_SERVICE`, `VIGIE_ENVIRONMENT`, `VIGIE_RELEASE`, `VIGIE_ANSWERS`. */
+export function defineConfig(config: Omit<VigieConfig, 'service'> & { service?: string }): VigieConfig {
+  const said = fromEnv()
+  return {
+    ...config,
+    // A `url` that is there and says nothing sends nothing, as in tests.
+    url: 'url' in config ? config.url : said.url,
+    key: config.key ?? said.key,
+    service: config.service ?? said.service ?? aboutPackage().name ?? 'app',
+    environment: config.environment ?? said.environment,
+    release: config.release ?? config.version ?? said.release,
+    answers: config.answers ?? said.answers,
+  }
 }
 
-export function defineConfig(config: VigieConfig): VigieConfig {
-  return config
-}
+/** With what was left out, and under one name each. */
+export const settled = (config: VigieConfig): Settled & { service: string; environment: string; release?: string } => ({
+  ...settle(config),
+  service: config.service,
+  environment: config.environment ?? fromEnv().environment ?? 'development',
+  release: config.release ?? config.version ?? fromEnv().release,
+})

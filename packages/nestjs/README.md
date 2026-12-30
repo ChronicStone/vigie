@@ -34,27 +34,28 @@ export class AppModule {}
 Every request becomes one event: method, the route as written in the controller (`/orders/:id/checkout`), the handler (`OrdersController.checkout`), status, outcome, duration, the signed-in user's id, and its trace. A 404 is recorded too. Add what matters to you from anywhere in the request:
 
 ```ts
-import { useLogger } from '@vigiejs/nestjs'
+import { text, vigie } from '@vigiejs/nestjs'
+
+const about = vigie.context({ 'order.id': text() })
 
 @Post(':id/checkout')
 async checkout(@Param('id') id: string) {
   const order = await this.orders.checkout(id)
-  useLogger().set({ order: { id: order.id, total: order.total } })
+  about.set({ 'order.id': id })
   return order
 }
 ```
 
-Every BullMQ `@Processor` is recorded by itself, under the name of its class, with the job's id, try, queue and wait time. `@VigieJob` gives it another name, and records any other method. Throwing marks the try failed; `skipRun()` and `retryRun()` say why it did not run:
+Every BullMQ `@Processor` is recorded by itself, under the name of its class, with the job's id, try, queue and the wait when known. `@VigieJob` gives it another name, and records any other method. Throwing marks the try failed; `skipRun()` and `retryRun()` say why it did not run:
 
 ```ts
-import { skipRun, useLogger, VigieJob } from '@vigiejs/nestjs'
+import { skipRun, VigieJob } from '@vigiejs/nestjs'
 
 @Processor('emails')
 export class EmailsProcessor extends WorkerHost {
   @VigieJob('emails.send', { integration: 'postwing' })
   async process(job: Job<{ to: string; unsubscribed: boolean }>) {
     if (job.data.unsubscribed) return skipRun('UNSUBSCRIBED')
-    useLogger().set({ email: { template: 'welcome' } })
     await this.postwing.send(job.data.to)
   }
 }
@@ -64,9 +65,9 @@ Every message of `@nestjs/outbox` is a run too, under the name of its topic, wit
 
 Every `@Cron`, `@Interval` and `@Timeout` of `@nestjs/schedule` is a run each time it starts, as `Reports.nightly`, and Vigie knows when the next one is due, so that one that did not come shows. Those the app makes while it runs with `registry.addCronJob('rates.sync', job)` have the name they were given there. `@VigieJob` gives another name here too.
 
-Anything else, a script for example, can be one run with `runJob({ kind: 'reports.nightly' }, async ({ log }) => …)`.
+Use `vigie.run("reports.nightly", { is: "cron" }, report)` from `@vigiejs/sdk` for a standalone script. Nest’s `Logger` and nestjs-pino need no setup. [Follow an order](https://vigie.chronicstone.dev/docs/start/nestjs) through an outbox and BullMQ.
 
-Traces come from the standard OpenTelemetry Node SDK with its auto-instrumentations: HTTP, Express, Fastify, Postgres, MySQL, Redis, gRPC and more.
+Traces come from OpenTelemetry, which is in this package with nothing else to install: HTTP, Express, Fastify, Postgres, MySQL, Redis, gRPC and more. Each library is only loaded when your app uses it.
 
 ## Your words, and what only you know
 
@@ -74,16 +75,16 @@ One file names what Vigie already sees, by your own classes and routes. Nothing 
 
 ```ts
 // vigie.ts
-import { vigie } from '@vigiejs/sdk'
+import { defineEntity, defineJob, defineRoute } from '@vigiejs/sdk'
 import { OrdersController } from './orders/orders.controller.js'
 import { SendInvoice } from './billing/send-invoice.processor.js'
 
-export const order = vigie.entity('order', { label: 'Orders' })
-vigie.route([OrdersController, 'pay'], { owner: 'Checkout', within: '800ms' })
-vigie.job(SendInvoice, { owner: 'Billing', title: ({ payload }) => `Invoice of ${payload.orderId}` })
+export const order = defineEntity('order', { label: 'Orders' })
+defineRoute([OrdersController, 'pay'], { owner: 'Checkout', within: '800ms' })
+defineJob(SendInvoice, { owner: 'Billing', title: ({ payload }) => `Invoice of ${payload.orderId}` })
 ```
 
-`npx @vigiejs/cli check` tries it on what your app really sent, and `apply` uses it. [Name what Vigie sees](https://vigie.chronicstone.dev/docs/reference/code) has the rest.
+`npx @vigiejs/cli check --against` tries it on what your app really sent, and `apply` uses it. [Name what Vigie sees](https://vigie.chronicstone.dev/docs/reference/code) has the rest.
 
 An [event with a type](https://vigie.chronicstone.dev/docs/reference/events) needs no setup here: the package connects `@vigiejs/sdk` for you. It arrives with the request or the run it was said in, its try, and who asked for it, also when a worker runs it a day later:
 
@@ -100,17 +101,21 @@ All optional, in `VigieModule.forRoot({ … })`:
 |---|---|---|
 | `url` | `VIGIE_URL` | Where Vigie runs. Empty sends nothing, as in tests. |
 | `key` | `VIGIE_KEY` | The ingest key. A Vigie on your machine needs none. |
-| `service` | `OTEL_SERVICE_NAME`, then `package.json` name | How the app appears in Vigie. |
-| `environment` | `APP_ENV`, then `NODE_ENV` | `production`, `staging` or `development`. |
-| `version` | `APP_VERSION`, then `package.json` version | Shown on each event, for "since which release". |
-| `ignorePaths` | `['/health']` | Requests to skip. |
-| `secretPaths` | `[]` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
-| `secretQuery` | `[]` | Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. |
+| `service` | `VIGIE_SERVICE`, `OTEL_SERVICE_NAME`, `APP_NAME`, then `package.json` name | How the app appears in Vigie. |
+| `environment` | `VIGIE_ENVIRONMENT`, `APP_ENV`, then `NODE_ENV` | `production`, `staging` or `development`. |
+| `release` | `VIGIE_RELEASE`, `APP_VERSION`, then `package.json` version | Shown on each event, for "since which release". |
+| `ignore.paths` | `['/health']` | Requests to skip. |
+| `secrets.paths` | `[]` | Path segments followed by a secret, such as `webhooks` for `/webhooks/:token`. Masked before anything leaves the app. |
+| `secrets.query` | `[]` | Names of a query whose value is a secret, such as `code` for `/callback?code=…`. `token`, `password`, `signature` and the like always are. |
 | `pretty` | on outside production | Print each event in the terminal too. |
 | `definitions` | | `() => import('./vigie.js')`: what it names is sent, and your Vigie can call its `load` and its buttons. |
 | `answers` | `VIGIE_ANSWERS` | The public key of the Vigie that may call them. Without it, the app answers nothing. |
 
 Set `VIGIE_TRACES_OFF=1` to keep the events and turn tracing off.
+
+Use `own: ["api.shop.example"]` to carry traces to your own public services. Name external [providers](https://vigie.chronicstone.dev/docs/start/providers) in `providers`. Your [logger](https://vigie.chronicstone.dev/docs/start/loggers) sends its lines automatically. Set `follow: { logs: false }` to leave them out.
+
+Vigie records requests and jobs even without a logger. If the shop uses evlog, keep [EvlogModule](https://vigie.chronicstone.dev/docs/start/nestjs#your-logger) in the app. Its fields appear on the request and its messages in the trace.
 
 ## Requirements
 

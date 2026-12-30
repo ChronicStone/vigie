@@ -1,3 +1,4 @@
+import { isTimed } from "../lib/took.ts";
 import { type Queued, type Sample, stepsOf } from "../answers/trace-steps.ts";
 import { explained, linesOf } from "../definitions/known.ts";
 import { accountName, loadPeople, personName } from "../lib/appdb.ts";
@@ -6,7 +7,7 @@ import { sourceAround } from "../lib/source.ts";
 import { saysOf } from "../lib/line-says.ts";
 import { dt, HttpError } from "./http.ts";
 import { producerOf } from "./tasks.ts";
-import { readTrace, type SpanRow } from "./traces.ts";
+import { linesIn, readTrace, type SpanRow, type TraceLog } from "./traces.ts";
 
 const DAY = 86_400_000;
 /** Enough of the others to know what is usual, few enough to read at once. */
@@ -43,14 +44,17 @@ async function queuedBy(id: string, at: number): Promise<Queued[]> {
     { params: { id } },
   );
   if (!put.length) return [];
-  const runs = await query<{ id: string; trace: string; began: number; duration: number; failed: number }>(
+  const params = { ids: put.map((one) => one.id), from: dt(at - 60_000) };
+  const [runs, said] = await Promise.all([query<{ id: string; trace: string; began: number; duration: number; failed: number }>(
     `SELECT TaskId AS id, argMax(TraceId, Timestamp) AS trace, min(toUnixTimestamp64Micro(toDateTime64(Timestamp, 6)) / 1000) AS began, argMax(Duration, Timestamp) / 1e6 AS duration, argMax(StatusCode, Timestamp) = 'Error' AS failed FROM spans WHERE Timestamp >= toDateTime64({from:String}, 3) AND TaskId IN {ids:Array(String)} GROUP BY TaskId`,
-    { params: { ids: put.map((one) => one.id), from: dt(at - 60_000) } },
-  );
+    { params },
+  ), query<{ id: string }>(`SELECT TaskId AS id FROM logs WHERE Timestamp >= toDateTime64({from:String}, 3) AND TaskId IN {ids:Array(String)} AND Kind = 'task' GROUP BY id HAVING argMax(Outcome, Timestamp) = 'denied'`, { params })]);
+  // No step says it: only the line of the run does.
+  const refused = new Set(said.map(({ id: one }) => one));
   const ran = new Map(runs.map((run) => [run.id, run]));
   return put.map((one) => {
     const run = ran.get(one.id);
-    return { ...one, trace: run?.trace ?? "", began: run?.began ?? null, duration: run?.duration ?? 0, failed: Boolean(run?.failed) };
+    return { ...one, trace: run?.trace ?? "", began: run?.began ?? null, duration: run?.duration ?? 0, failed: Boolean(run?.failed), refused: refused.has(one.id) };
   });
 }
 
@@ -80,6 +84,8 @@ export async function tracePage(input: { id: string; env: string }) {
   const cause = event ? explained(event.attrs) : { why: "", fix: "" };
   const line = (task ? await linesOf("run", [{ id: task, names: [kind] }], { env: input.env, from, to: from + lasted + 60_000 }) : await linesOf("request", [{ id: input.id, names: [event?.attrs["route.name"], `${method} ${route}`, route] }], { env: input.env, from: from - 60_000, to: from + lasted + 60_000 })).get(task || input.id);
   const failed = root ? root.status === "Error" || root.httpStatus >= 500 || event?.outcome === "failed" && event.level === "error" : event?.level === "error";
+  const refused = task !== "" && event?.outcome === "denied";
+  const lineOf = ({ id, t, level, service, spanId, body, attrs, kind }: TraceLog) => ({ id, at: t - from, t, level, service, spanId, body: saysOf({ body, kind, attrs }), attrs, kind });
   return {
     id: input.id,
     name: root && !taken ? (root.name === method && root.attrs["url.path"] ? `${method} ${root.attrs["url.path"]}` : root.name.replace(/^task /, "")) : (kind || (route ? `${method} ${route}` : logs[0]!.body)),
@@ -91,11 +97,13 @@ export async function tracePage(input: { id: string; env: string }) {
     /** Steps count from here: a job that waited in a queue begins before its first span. */
     from,
     lasted,
-    /** Of the work itself, without the wait in the queue. */
-    took: root ? root.duration : Number(told.durationMs ?? 0),
+    /** Of the work itself, without the wait in the queue. null: nobody said it. */
+    took: root ? root.duration : isTimed(told) ? Number(told.durationMs ?? told.duration) : null,
     waited,
     usual: others.usual,
-    failed,
+    failed: failed && !refused,
+    /** A run that its own work refused. */
+    refused,
     status: event?.attrs.status ? Number(event.attrs.status) : (root?.httpStatus ?? 0),
     service: root?.service ?? logs[0]!.service,
     version: root?.version ?? "",
@@ -111,7 +119,9 @@ export async function tracePage(input: { id: string; env: string }) {
     method,
     producer: producer && producer.traceId !== input.id ? { trace: producer.traceId, name: producer.name } : null,
     steps,
-    logs: logs.map(({ id, t, level, service, spanId, body, attrs, kind }) => ({ id, at: t - from, t, level, service, spanId, body: saysOf({ body, kind, attrs }), attrs, kind })),
+    logs: linesIn(logs).map(lineOf),
+    /** What it was, when the app did not keep its line: counted, and shown among no lines. */
+    counted: logs.filter(({ counted }) => counted).map(lineOf)[0] ?? null,
     spans: spans.length,
     truncated,
   };

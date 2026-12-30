@@ -20,7 +20,7 @@ const sqlOf = (step: Step) => (step.statement && step.kind !== "cache" ? sqlLine
 const linesIn = (text: string) => (text ? text.split("\n").length : 0);
 function planOf(trace: TracePage, step: Step | undefined): Plan {
   return {
-    job: Boolean(trace.job), tag: trace.failed, facts: Math.min(420, factsOf(trace).length * 7), strip: shapeOf(trace), rows: rowsToCome(trace.steps),
+    job: Boolean(trace.job), tag: trace.failed || trace.refused, facts: Math.min(420, factsOf(trace).length * 7), strip: shapeOf(trace), rows: rowsToCome(trace.steps),
     step: step ? { tag: isBroke(step), proof: shownOf(step, insideOf(trace, step)), cause: causeToCome(step, trace), sql: linesIn(sqlOf(step)), fields: fieldsOf(step, trace, false).map(([name]) => name) } : null,
   };
 }
@@ -46,7 +46,7 @@ function ToCome({ plan: { job, tag, facts, strip, rows, step } }: { plan: Plan }
 }
 
 function There({ trace }: { trace: TracePage }) {
-  const { steps, failed, status, job } = trace;
+  const { steps, failed, refused, status, job } = trace;
   const slim = useSlim();
   const whole = Math.max(1, trace.lasted);
   const [zoom, setZoom] = useState<Zoom | null>(null);
@@ -55,7 +55,7 @@ function There({ trace }: { trace: TracePage }) {
   const parents = useMemo(() => { const held = new Map<string, number>(); for (const { parent } of steps) if (parent) held.set(parent, (held.get(parent) ?? 0) + 1); return held; }, [steps]);
   const shown = useMemo(() => shownSteps(steps, { shut, text: "", kind: null, only: null }), [steps, shut]);
   const step = steps.find(({ id }) => id === picked) ?? (picked === undefined && !slim ? mainStep(steps) : undefined);
-  const top = <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={failed ? <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag> : undefined} facts={<Strip trace={trace} />}>{factsOf(trace)}</ObjectHeader>;
+  const top = <ObjectHeader kind={job ? "queue" : "traces"} tone={failed ? "bad" : undefined} name={trace.name} mono={!job} tag={failed ? <Tag>{status >= 500 ? `Failed ${status}` : "Failed"}</Tag> : refused ? <Tag tone="warn">Refused</Tag> : undefined} facts={<Strip trace={trace} />}>{factsOf(trace)}</ObjectHeader>;
   const [sql, address] = step ? [sqlOf(step), addressOf(step)] : [];
   const fields = step ? fieldsOf(step, trace, false) : [];
   const rail = step && (

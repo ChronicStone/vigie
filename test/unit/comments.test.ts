@@ -31,6 +31,21 @@ test("a flow, an alert or a thing has the comment above its statement, and its l
   });
 });
 
+test("the names of today have theirs too, and one that a file gives another name", () => {
+  const code = `import { defineAlert as watch, defineFlow, defineAction, defineEntity } from "@vigiejs/sdk";
+/** Each order, from paid to delivered. */
+export const order = defineFlow("order", { steps: {} });
+/** Nobody pays. */
+watch("nobody", { on: order, above: 0 });
+/** Money back. */
+defineAction("refund", {});
+/** What was bought. */
+defineEntity("order", {});
+/** Not ours. */
+define("other", {});`;
+  expect(Object.entries(commentsOf("a.ts", code)).map(([at, { line, description }]) => `${at}:${line} ${description}`)).toEqual(["flows/order:3 Each order, from paid to delivered.", "alerts/nobody:5 Nobody pays.", "actions/refund:7 Money back.", "entities/order:9 What was bought."]);
+});
+
 test("a file of React, one with decorators and one that was built are read too", () => {
   expect(paid(`export const x = <T,>(a: T) => <b>{a as string}</b>; vigie.events("checkout", { /** In. */ paid: event() })`, "a.tsx")!.description).toBe("In.");
   expect(paid(`class A { @column() declare id: string } vigie.events("checkout", { /** In. */ paid: event() })`)!.description).toBe("In.");

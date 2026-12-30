@@ -1,5 +1,5 @@
 /** The apps in a folder: the one that is there, or those of its workspaces. `vigie init` connects them, `vigie deploy` declares them. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 
 export type Kind = "adonis" | "nest" | "nuxt" | "next" | "vite" | "node";
@@ -66,19 +66,51 @@ const nameOf = (folder: string, kind: Kind, { name }: Package) => NAMED_BY[kind]
 /** Where the workspaces are, in the words of npm, Yarn and Bun, or in the file of pnpm. */
 function workspacesOf(root: string, { workspaces }: Package): readonly string[] {
   const pnpm = join(root, "pnpm-workspace.yaml");
-  if (existsSync(pnpm)) return (Bun.YAML.parse(readFileSync(pnpm, "utf8")) as { packages?: string[] } | null)?.packages ?? [];
+  if (existsSync(pnpm)) return listIn(readFileSync(pnpm, "utf8"), "packages");
   return "length" in (workspaces ?? {}) ? (workspaces as readonly string[]) : ((workspaces as { packages?: readonly string[] } | undefined)?.packages ?? []);
+}
+
+/** One list of a YAML file: on a line, or under its name with a dash before each. Nothing else of the file is read. */
+function listIn(yaml: string, name: string): string[] {
+  const bare = (text: string) => text.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2");
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((line) => line.startsWith(`${name}:`));
+  if (at < 0) return [];
+  const rest = lines.slice(at + 1).filter((line) => line.trim() && !/^\s*#/.test(line));
+  const here = lines[at]!.slice(name.length + 1).replace(/^\s*#.*$/, "").trim();
+  if (here) return `${here} ${rest.join(" ")}`.match(/^\[([^\]]*)\]/)?.[1]?.split(",").map(bare).filter(Boolean) ?? [];
+  const end = rest.findIndex((line) => !/^\s*-\s/.test(line));
+  return rest.slice(0, end < 0 ? undefined : end).map((line) => bare(line.replace(/^\s*-\s/, "")));
+}
+
+/** A pattern of workspaces, one part of the path after the other: "apps/*", "packages/**", "{apps,tools}/web-*". */
+function fits(pattern: string): (folder: string) => boolean {
+  const written = pattern.replace(/[.+^$()|[\]\\]/g, "\\$&").replace(/\{([^}]*)\}/g, (_, any: string) => `(?:${any.replaceAll(",", "|")})`).replace(/\*\*\/|\/\*\*$|\*\*|\*|\?/g, (each) => ({ "**/": "(?:.*/)?", "/**": "(?:/.*)?", "**": ".*", "*": "[^/]*", "?": "[^/]" })[each]!);
+  const whole = new RegExp(`^${written}$`);
+  return (folder) => whole.test(folder);
+}
+const DEEPEST = 6;
+/** Each folder with a package.json under this one, by its path from there. */
+const packagesUnder = (root: string, at = "", deep = 0): string[] =>
+  readdirSync(join(root, at), { withFileTypes: true }).filter((each) => each.isDirectory() && each.name !== "node_modules" && !each.name.startsWith(".")).flatMap(({ name }) => {
+    const folder = at ? `${at}/${name}` : name;
+    return [...(existsSync(join(root, folder, "package.json")) ? [folder] : []), ...(deep < DEEPEST ? packagesUnder(root, folder, deep + 1) : [])];
+  });
+
+/** The top of a repository and each of its workspaces, "" for the top. */
+export function foldersOf(root: string): string[] {
+  const own = packageAt(root);
+  if (!own) return [];
+  const patterns = workspacesOf(root, own).map((each) => ({ not: each.startsWith("!"), fits: fits(each.replace(/^!/, "").replace(/^\.\//, "").replace(/\/$/, "")) }));
+  if (!patterns.length) return [""];
+  const folders = packagesUnder(root).filter((folder) => patterns.some((each) => !each.not && each.fits(folder)) && !patterns.some((each) => each.not && each.fits(folder)));
+  return [...new Set(["", ...folders.toSorted()])];
 }
 
 /** From its folder, or from the top of a repository with several. */
 export function appsIn(given = process.cwd()): App[] {
   const root = resolve(given);
-  const own = packageAt(root);
-  if (!own) return [];
-  const patterns = workspacesOf(root, own);
-  const [wanted, not] = [patterns.filter((each) => !each.startsWith("!")), patterns.filter((each) => each.startsWith("!")).map((each) => new Bun.Glob(each.slice(1).replace(/^\.\//, "").replace(/\/$/, "")))];
-  const folders = wanted.flatMap((each) => [...new Bun.Glob(`${each.replace(/^\.\//, "").replace(/\/$/, "")}/package.json`).scanSync({ cwd: root, onlyFiles: true })]).filter((file) => !file.includes("node_modules")).map((file) => file.slice(0, -"/package.json".length)).filter((folder) => !not.some((each) => each.match(folder)));
-  return [...new Set(["", ...folders.toSorted()])].flatMap((at) => {
+  return foldersOf(root).flatMap((at) => {
     const folder = join(root, at);
     const read = packageAt(folder);
     const kind = read && kindOf(folder, read);
@@ -86,7 +118,18 @@ export function appsIn(given = process.cwd()): App[] {
   });
 }
 
+/** The folder that installs: the one with the lockfile, or the nearest one with a package.json. */
+export function topOf(folder: string): string | undefined {
+  let nearest: string | undefined;
+  for (let at = resolve(folder); ; at = resolve(at, "..")) {
+    if (existsSync(join(at, "package.json"))) nearest ??= at;
+    if (nearest && Object.keys(LOCKS).some((file) => existsSync(join(at, file)))) return at;
+    if (existsSync(join(at, ".git")) || at === resolve(at, "..")) return nearest;
+  }
+}
+
 const LOCKS = { "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun", "bun.lockb": "bun", "package-lock.json": "npm" } as const;
+export const LOCKFILES = Object.keys(LOCKS);
 export type Manager = (typeof LOCKS)[keyof typeof LOCKS];
 /** Which one installs here, by the lockfile, which in a monorepo is some folders up. */
 export function managerOf(folder: string): Manager {

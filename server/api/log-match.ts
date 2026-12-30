@@ -1,7 +1,7 @@
 import { ownNames } from "../lib/own-names.ts";
 import { jobLine, wantedOfJob } from "../lib/job-word.ts";
 import { hasPattern } from "./log-pattern.ts";
-import { type Kinds, valueOf } from "../lib/field-kinds.ts";
+import { type Kinds, ownIn, valueOf } from "../lib/field-kinds.ts";
 import { cuts, HOT, KINDS, levelsOf, parseSearch, type Filter } from "./log-search.ts";
 
 /** A line as it arrives, before the store has it. */
@@ -59,8 +59,8 @@ function matches(filter: Filter, row: Arriving, a: Attributes) {
     const ofJob = column === "Body" && kindOf(a) === "task" && filter.values.some(wantedOfJob) && { ...filter, values: filter.values.map((value) => wantedOfJob(value) ?? value) };
     return (holds(filter, text, numberOf(text), text !== "") || (ofJob && holds(ofJob, jobLine(text, a), null, true))) !== isNot;
   }
-  const text = a[filter.field];
-  const kind = row.Kinds?.[filter.field];
+  const text = ownIn(a, filter.field);
+  const kind = ownIn(row.Kinds, filter.field);
   const { is } = valueOf(text, kind);
   const found = (kind === "null" && (filter.op === "is" || filter.op === "not") && filter.values.includes("null")) || holds(filter, text ?? "", is === "number" ? Number(text) : null, text !== undefined) || inLists(a, filter.field).some((one) => { const said = typeof one === "string" ? one : JSON.stringify(one); return holds(filter, said, typeof one === "number" ? one : null, filter.field in a === false); });
   return found !== isNot;

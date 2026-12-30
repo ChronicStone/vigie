@@ -1,7 +1,5 @@
-import type { AuditableLogger } from 'evlog'
-import { followErrors, hideInSpan, quietly } from '@vigiejs/sdk/app'
+import { followErrors, following, isOver, type Log, maskError, quietly, readOnce } from '@vigiejs/sdk/app'
 import { executionStorage } from './execution.js'
-import { maskError } from './logger.js'
 import { statusOf } from './status.js'
 
 /** What this needs of a span of OpenTelemetry, whichever version the app has. */
@@ -14,22 +12,24 @@ const isDatabase = ({ attributes }: Told) => {
   const system = attributes['db.system.name'] ?? attributes['db.system']
   return typeof system === 'string' && system !== 'redis'
 }
+const onOneLine = readOnce((text) => text.replace(/\s+/g, ' ').trim())
 const statementOf = ({ attributes }: Told) => {
   const text = attributes['db.query.text'] ?? attributes['db.statement']
-  return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
+  return typeof text === 'string' ? onOneLine(text) : ''
 }
 
 /**
- * For `spanProcessors` in config/otel.ts. Each request and each run then says how many queries it made, how long they took
+ * `start` has it. For an app of 2.3, in `spanProcessors` of config/otel.ts. Each request and each run then says how many queries it made, how long they took
  * and the one it repeated most, which is how a query in a loop shows. Before a step leaves the app, it also takes out what
  * a refusal said to its caller, also in what the app logs, the values in the errors of a database, and the secrets in the addresses.
  */
 export function followQueries() {
-  const asked = new WeakMap<object, AuditableLogger>()
-  const tallies = new WeakMap<AuditableLogger, Tally>()
+  const asked = new WeakMap<object, Log>()
+  const tallies = new WeakMap<Log, Tally>()
   const errors = followErrors({ statusOf, mask: maskError, logs: true })
+  const calls = following()
 
-  function count(span: Told, log: AuditableLogger) {
+  function count(span: Told, log: Log) {
     const statement = statementOf(span)
     if (!statement) return
     const tally = tallies.get(log) ?? { queries: 0, durationMs: 0, times: new Map<string, number>(), most: '' }
@@ -49,16 +49,17 @@ export function followQueries() {
     /** A driver may answer outside of what asked, so whose query it is, is noted as it begins. */
     onStart(span: object, around?: object) {
       errors.onStart(span, around)
-      const log = isDatabase(span as Told) ? (executionStorage.getStore() as AuditableLogger | undefined) : undefined
+      calls.onStart(span, around)
+      const log = isDatabase(span as Told) ? (executionStorage.getStore() as Log | undefined) : undefined
       if (log) asked.set(span, log)
     },
     onEnd(span: object) {
       errors.onEnd(span)
+      calls.onEnd(span)
       quietly(() => {
-        const told = span as Told
-        hideInSpan(told)
         const log = asked.get(span)
-        if (log) count(told, log)
+        // One that the app left behind it ends after the event of its request has left.
+        if (log && !isOver(log)) count(span as Told, log)
       })
     },
     forceFlush: errors.forceFlush,

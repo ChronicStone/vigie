@@ -4,7 +4,7 @@ import { context, trace } from '@opentelemetry/api'
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks'
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace'
 import { weFollow } from '@vigiejs/sdk/app'
-import { vigie } from '@vigiejs/sdk'
+import { defineEntity } from '@vigiejs/sdk'
 import { readDefinitions } from '../src/definitions.ts'
 import { watchQueues } from '../src/queued.ts'
 
@@ -64,7 +64,7 @@ test('a queue whose worker is another app goes by its own name', async () => {
 
 test('a job says which order it is for, once the definitions say what an order is', async () => {
   await queue.add('label', { orderId: 'o_1' })
-  await readDefinitions({ definitions: () => vigie.entity('order', {}) } as never)
+  await readDefinitions({ definitions: () => defineEntity('order', {}) } as never)
   await queue.add('label', { orderId: 'o_1' })
   await queue.addBulk([{ name: 'label', data: { orderId: 'o_2' } }, { name: 'label', data: {} }])
   expect((await said()).map((one) => (one as Record<string, unknown>)['task.key'])).toEqual([undefined, 'order:o_1', 'order:o_2', undefined])

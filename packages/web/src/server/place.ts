@@ -11,6 +11,8 @@ const OURS = Symbol.for("vigie.follows");
 type Registered = Record<string, unknown> & { version?: string };
 const all = globalThis as unknown as { [API]?: Registered; [OURS]?: boolean };
 
+const NEWEST = "1.99.0";
+
 /** Requests are nothing without all three. The metrics and the logs of an app each go their own way. */
 const OF_TRACES = ["trace", "context", "propagation"];
 
@@ -51,7 +53,8 @@ export function giveWay(leave: () => void): void {
     all[OURS] = false;
     leave();
   };
-  const state: Registered = { ...held, version: held.version };
+  // An app may have a newer `@opentelemetry/api` than the one held here, and it only speaks to one that is not older than itself.
+  const state: Registered = { ...held, version: NEWEST };
   const [tracers, loggers] = [held.trace as Proxied, held.logs as Maker<"getLogger"> | undefined];
   const own = tracers.getDelegate?.();
   const passing = passedOn("getTracer", ["startSpan", "startActiveSpan", "enabled"], own ?? tracers, () => !isOurs(), () => all[API]?.trace as Proxied | undefined);

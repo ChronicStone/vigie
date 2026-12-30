@@ -90,17 +90,24 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - run: docker build -t vigie:ci .
       - run: docker run --rm vigie:ci vigie help
       # Each package of Alpine in it is in the notices that it carries.
       - run: docker run --rm vigie:ci sh -c 'for package in $(apk info -q); do grep -qF "| $package |" THIRD_PARTY_NOTICES.md || { echo "$package is not in THIRD_PARTY_NOTICES.md"; exit 1; }; done'
+      # What runs on people's servers, outside of any container.
+      - run: shellcheck --severity=warning deploy/*.sh deploy/clickhouse/*.sh
       # Checks the file people deploy with, with the values install.sh writes.
       - run: |
           printf 'CLICKHOUSE_PASSWORD=ci\nBETTER_AUTH_SECRET=ci\nVIGIE_PUBLIC_URL=http://localhost:4310\n' > deploy/.env
           docker compose --file deploy/compose.yml --profile public config --quiet
+      # A server that updates, goes back, is cut in the middle, and has no network.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun run test:update
 
   docs:
     runs-on: ubuntu-latest

@@ -34,7 +34,9 @@ export function RunState({ run, whole = false }: { run: RunFile; whole?: boolean
   const within = useWithin({ job: run.kind });
   const slow = within > 0 && last !== undefined && (last.ended || run.now) - last.start > within;
   if (run.held) return <Tag>{whole ? "Blocked" : `Blocked ${say.since(run.held.since, run.now)}`}</Tag>;
-  if (run.state === "FAILED") return <Tag>{whole && run.rounds.length ? "Gave up" : `Gave up ${say.clock(last!.ended)}`}</Tag>;
+  const failed = run.unsure ? "Failed" : "Gave up";
+  if (run.state === "FAILED") return <Tag>{whole && run.rounds.length ? failed : `${failed} ${say.clock(last!.ended)}`}</Tag>;
+  if (run.state === "REFUSED") return <Tag tone="warn">{whole ? "Refused" : `Refused ${say.clock(last!.ended)}`}</Tag>;
   if (run.state === "RUNNING") return <Tag tone={slow ? "bad" : "quiet"}>{slow ? `Slow, ${say.since(last!.start, run.now)} so far` : `Running ${say.since(last!.start, run.now)}`}</Tag>;
   if (run.state === "SKIPPED") return <Tag tone="quiet">Nothing to do</Tag>;
   if (run.state === "CANCELLED") return <Tag tone="quiet">Cancelled</Tag>;
@@ -49,7 +51,7 @@ const verbsOf = (run: RunFile): Verb[] => (run.state === "RUNNING" ? [] : run.st
 const wordOf = (verb: Verb, { state }: RunFile) => (verb === "ignore" ? "Dismiss" : verb === "cancel" ? "Cancel" : verb === "run-now" ? "Run now" : state === "HELD" ? "Hand over" : state === "FAILED" ? "Retry" : "Run again");
 /** What the app can be asked to do about it, and a place for as many buttons as the last run had until that is known. The one that solves it is the last of a header, and the `first` of a block. */
 export function RunActs({ run, first = false, beside }: { run?: RunFile; first?: boolean; /** What else is done from there, before the last of them. */ beside?: ReactNode }) {
-  const verbs = useMay(run ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
+  const verbs = useMay(run ? verbsOf(run) : [], run && { job: run.kind, stands: run.stands });
   const places = usePlan("acts on a run", verbs?.length, 1);
   if (!verbs) return <>{beside}{Array.from({ length: places }, (_, nth) => <Hole key={nth} w={84} as="control" />)}</>;
   if (!run) return beside;
@@ -57,13 +59,13 @@ export function RunActs({ run, first = false, beside }: { run?: RunFile; first?:
   return <>{buttons.slice(0, -1)}{beside}{buttons.at(-1)}</>;
 }
 const standsStill = ({ state }: RunFile) => state === "HELD" || state === "FAILED";
-const askOf = (run: RunFile, verb: Verb) => ({ id: run.id, about: nameOfRun(run), verb, on: { job: run.kind, stands: run.state.toLowerCase() }, again: !standsStill(run) && verb === "requeue" });
+const askOf = (run: RunFile, verb: Verb) => ({ id: run.id, about: nameOfRun(run), verb, on: { job: run.kind, stands: run.stands }, again: !standsStill(run) && verb === "requeue" });
 
 /** The same in the header of a block that is about more than its run: the one that solves it, and the others in the menu of the block. Where the app allows none, the way to its page. */
 export function useRunHead({ id, run, acts, calm }: { /** Undefined when it has no run. */ id: string | undefined; run?: RunFile; /** Something is wrong with it. */ acts: boolean; /** Another one on the page comes before it: its button is not white. */ calm?: boolean }): Pick<BlockProps, "actions" | "more"> {
   const open = useOpen();
   const [asked, setAsked] = useState<Verb>();
-  const verbs = useMay(run && acts ? verbsOf(run) : [], run && { job: run.kind, stands: run.state.toLowerCase() });
+  const verbs = useMay(run && acts ? verbsOf(run) : [], run && { job: run.kind, stands: run.stands });
   if (id === undefined) return {};
   if (!id || (acts && !verbs)) return { actions: <Hole w={84} as="control" /> };
   const main = run && verbs?.at(-1);
@@ -83,7 +85,7 @@ function Opening({ run }: { run: RunFile }) {
     <>
       <Figures label="This run" figures={figuresOf(run, within).slice(0, 2)} />
       {lines && by && <Lines label="In its way"><Line bad name={<Named kind={by.kind} bad>{by.name}</Named>} note={by.why} figure={say.since(by.since, run.now)} to={whoIs(by)!} /></Lines>}
-      {tries && <Within title="Tries" meta={run.of ? `${say.count(run.tries.length)} of ${say.count(Math.max(run.of, run.tries.length))}` : say.count(run.tries.length)}><Tried run={run} few={FEW} /></Within>}
+      {tries && <Within title="Tries" meta={say.count(run.tries.length)}><Tried run={run} few={FEW} /></Within>}
     </>
   );
 }
@@ -141,12 +143,17 @@ function Rail({ run, trace, isHeld, onClose, nth }: { run?: RunFile; trace?: str
 /** The last thing that went wrong with it, while that still says something. */
 function errorOf(run: RunFile) {
   const told = lastTry(run);
+  if (run.state === "REFUSED") return undefined;
   const last = told?.failed ? told : run.tries.findLast(({ failed }) => failed);
   return !last || run.state === "DONE" ? undefined : { issue: last.issue, text: last.stack || `${last.code || "Error"}: ${last.message}` };
 }
 /** `waiting`: how many lines are to come. */
 export function RunError({ run, waiting = 0 }: { run: RunFile; waiting?: undefined } | { run?: undefined; waiting: number }) {
   if (!run) return <Block kind="issue" title="Error"><Code lang="text" waiting={waiting} /></Block>;
+  if (run.state === "REFUSED") {
+    const { code, message } = lastTry(run)!;
+    return <Block kind="issue" title="Refused"><Lines label="Why it was refused"><Line name={code ? <Ident>{code}</Ident> : message || "No reason was given"} note={code && message !== code ? message : undefined} /></Lines></Block>;
+  }
   const error = errorOf(run);
   if (!error) return null;
   return (

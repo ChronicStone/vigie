@@ -88,3 +88,12 @@ test.skipIf(!CH)("the worker that holds a queue is drawn however long it has bee
   const later = await forVigie(() => queueFile({ env: "PRD", from: NOW, to: NOW + 60 * MINUTE, kind: "shop.ship" }));
   expect(later.worker!.rows).toMatchObject([{ name: "worker-2", silent: true, last: NOW - 28 * MINUTE }]);
 });
+
+test.skipIf(!CH)("a run that began in a process without a name, and never ended, is not said to be under way, nor that nobody took it", async () => {
+  // As in Next.js, which was ended in the middle of them.
+  for (const [id, ago] of [["mail-1", 26 * 60], ["mail-2", 5]] as const) await insert("logs", JSON.stringify({ Timestamp: at(ago), ServiceName: "web", Environment: "PRD", SeverityText: "info", TraceId: id, LogAttributes: { action: "task.started", operation: "task.shop.mail", "task.id": id, "task.attempt": "1" } }));
+  const call = { actor: { ...owner, id: "ada", through: "mcp" } as Actor, project: DEFAULT_PROJECT, environment: "PRD", from: NOW - 60 * MINUTE, to: NOW, now: NOW, limit: 20 };
+  const [late, recent] = await forVigie(() => Promise.all([openRun("mail-1", call), openRun("mail-2", call)]));
+  expect(late).toMatchObject({ state: "blocked", answers: [{ says: "Blocked for 26 h: whoever works for its queue took it and never said how it ended, and its queue went on without it" }] });
+  expect(recent).toMatchObject({ state: "running", answers: [{ says: "Began 5 min ago, and has not said how it ended" }] });
+});

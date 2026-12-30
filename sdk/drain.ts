@@ -34,8 +34,9 @@ export async function drain<Of>(waiting: Of[], { url, write, post, size, inPage 
       if (body === undefined) continue;
       // Known before it leaves: half of them is what Vigie would ask for.
       status = those.length > 1 && body.length > LARGEST ? 413 : await post(body).then((answer) => answer.status, () => 0);
-    } catch {
+    } catch (error) {
       // Not one of them could be written. The next ones may.
+      say(`${(error as Error).name}: left out.`);
       continue;
     }
     const isTooMuch = status === 413 && those.length > 1;
@@ -45,7 +46,7 @@ export async function drain<Of>(waiting: Of[], { url, write, post, size, inPage 
     if (isTooMuch) {
       left += those.length;
       size.now = Math.ceil(those.length / 2);
-    } else if (status > 299) say(`Vigie at ${url} answered ${status}, and a part is left out.`);
+    } else if (status > 299) say(`Vigie at ${url} answered ${status}: left out.`);
     else size.now = Math.min(size.most, size.now * 2);
   }
   return undefined;

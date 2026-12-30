@@ -38,7 +38,7 @@ const planOf = (run: RunFile, trace: string, within: number, narrow: boolean): P
     later: run.putOff !== null,
     rounds: run.rounds.length > 0,
     steps: run.steps[trace] !== undefined,
-    logs: run.logs.length > 0,
+    logs: run.logs.length > 0 || run.unkept,
     source: run.source?.lines.length ?? 0,
     error: linesOfError(run, narrow),
     asked: linesOf(asked),

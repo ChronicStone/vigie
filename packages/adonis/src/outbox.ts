@@ -1,14 +1,12 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { tracingChannel } from 'node:diagnostics_channel'
-import { context, createContextKey, SpanStatusCode, trace, type Context, type Span } from '@opentelemetry/api'
+import { context, createContextKey, trace, type Context, type Span } from '@opentelemetry/api'
 import type { ApplicationService } from '@adonisjs/core/types'
-import { createLogger, type AuditableLogger } from 'evlog'
-import { acted, closed, delivered, opened, quietly, ranOut, received, standsLike, switched, type DeliveryNow, type Turn, type Turned, withoutValues } from '@vigiejs/sdk/app'
+import { acted, delivered, type DeliveryNow, enterOn, fromEnv, gather, giveStep, type Host, isHeard, isRead, keyOf, lastly, logOf, lose, missedBeat, openOwn, outageOf, payloadOf, quietly, ranOut, received, sendLine, sendUnprinted, standsLike, stepOf, switched, type Turn, type Turned, unsent, whyOf, wordsOf } from '@vigiejs/sdk/app'
 import type { VigieConfig } from './define_config.js'
-import { keyOf, payloadOf } from './definitions.js'
-import { executionStorage, getActiveTraceContext } from './execution.js'
-import { sendUnprinted } from './logger.js'
+import { executionStorage, getActiveTraceContext, host, note } from './execution.js'
 import { CAN } from './press.js'
-import { automatic, begins, enterSpan, open, sayRecorded, type Recorded } from './runs.js'
+import { open } from './runs.js'
 
 /** What adonis-outbox says on channels of Node itself, so the package is not needed here. */
 type Task = { id: string; kind: string; key: string; payload: unknown; standing: boolean; subjectType: string | null; subjectId: string | null; runAt: Date; attempts: number; runs: number; consecutiveFailures: number; causedBy: string | null; workerId: string | null; /** What the app wrote there, or the trace of who recorded it. */ traceId?: string | null }
@@ -44,6 +42,7 @@ const asked = new WeakMap<Records, { at: number; within: Context }>()
  * A task written in a transaction of the app exists once that commits, which the package does not say. Nothing is said of
  * it until it is found there, or a worker here has it. One that was rolled back is never found, and never said.
  */
+type Recorded = Parameters<Host['queued']>[0]
 type Unsure = { tasks: Recorded[]; within: Context }
 const unsure = new Map<string, Unsure>()
 const LOOK_AFTER = [1_000, 5_000, 30_000, 120_000, 600_000]
@@ -52,16 +51,18 @@ const MOST = 1_000
 
 function say(one: Unsure) {
   for (const { id } of one.tasks) unsure.delete(id)
-  sayRecorded(one.tasks, 'outbox.record', one.within)
+  sayRecorded(one)
 }
+/** On the request that recorded them, which may be over by now. */
+const sayRecorded = ({ tasks, within }: Unsure) => context.with(within, () => tasks.forEach((task) => host.queued(task)))
 
 async function look(app: ApplicationService, one: Unsure) {
   const { id } = one.tasks[0]!
   try {
     const outbox = (await app.container.make('outbox' as never)) as Outbox
     await unseen(() => outbox.getTask(id))
-  } catch {
-    return
+  } catch (error) {
+    return unsent(error, 'The jobs that were recorded could not be read again')
   }
   if (unsure.has(id)) say(one)
 }
@@ -80,18 +81,19 @@ export const lookOnce = (app: ApplicationService) => Promise.all([...new Set(uns
 
 function noteRecorded(app: ApplicationService, message: Records) {
   const before = asked.get(message)
-  if (!before || !message.recorded) return
+  // Whether it was committed is asked of the database, and only for Vigie.
+  if (!before || !message.recorded || !isRead()) return
   // One that was merged into a task that waits already is not a new one.
   const tasks = message.recorded.filter(({ created }) => created).map(({ id, kind, key }): Recorded => {
     const record = message.records.find((one) => one.kind === kind && one.key === key)
     const runAt = record?.runAt && record.runAt.getTime() > before.at ? record.runAt : undefined
     // Written on its own it may be done already, so it counts from when it was asked. In a transaction nobody has it yet.
-    return { id, kind, key: aboutOf({ kind, key, payload: record?.payload }, record?.subject), runAt, at: message.transactional ? Date.now() : before.at }
+    return { id, name: kind, about: aboutOf({ kind, key, payload: record?.payload }, record?.subject), readyAt: runAt, askedAt: new Date(message.transactional ? Date.now() : before.at) }
   })
   if (!tasks.length) return
-  if (!message.transactional) return sayRecorded(tasks, 'outbox.record', before.within)
-  if (unsure.size + tasks.length > MOST) return
   const one = { tasks, within: before.within }
+  if (!message.transactional) return sayRecorded(one)
+  if (unsure.size + tasks.length > MOST) return
   for (const { id } of tasks) unsure.set(id, one)
   lookLater(app, one)
 }
@@ -99,64 +101,100 @@ function noteRecorded(app: ApplicationService, message: Records) {
 // ── Run ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const isTrace = (text: string | null | undefined) => /^[0-9a-f]{32}$/.test(text ?? '')
+const traceNow = () => (JSON.parse(host.carrier() ?? '{}') as { trace?: string }).trace
 /** A task keeps the trace of the request that recorded it, unless the app already keeps something else there. */
 function keepTrace(service: { config?: { telemetry?: { getCorrelationId?: () => string | null } } }) {
   const telemetry = service.config?.telemetry
   const own = telemetry?.getCorrelationId
-  if (own) telemetry.getCorrelationId = () => own.call(telemetry) ?? getActiveTraceContext().traceId ?? null
+  if (own) telemetry.getCorrelationId = () => own.call(telemetry) ?? traceNow() ?? null
 }
 
-type Run = { log: AuditableLogger; span?: Span; leave?: () => void }
+type Run = ReturnType<Host['run']>
 const running = new WeakMap<Execution, Run>()
 const byTask = new WeakMap<Task, Run>()
 const settled = new WeakMap<Task, Next | null>()
+/** The app may run it in an event of its own, so which one is going on is kept apart. */
+const executing = new AsyncLocalStorage<Execution>()
+const threw = new WeakMap<Execution, Error>()
+
+type Clean = (error: unknown) => Error
+const FRAME = /^\s+at .*(?:\d+|native|<anonymous>)\)?$/
+/**
+ * An error as `sanitizeError` of the app leaves it. An app that takes something out of the message seldom thinks of the
+ * stack, which begins with the message as it was, or of the cause. So of the stack only the places are kept, and each cause
+ * is cleaned as the error is.
+ */
+function cleaned(raw: Error, clean: Clean, deep = 0): Error | undefined {
+  const [before, cause] = [raw.message, raw.cause]
+  const error = clean(raw)
+  if (!(error instanceof Error)) return undefined
+  const { name, message, stack = '' } = error
+  const places = [before, message].reduce((left, said) => (said && left.includes(said) ? left.slice(left.indexOf(said) + said.length) : left), stack)
+  const under = cause instanceof Error && error.cause !== undefined && deep < 5 ? cleaned(cause, clean, deep + 1) : undefined
+  const own = (value: unknown) => ({ value, enumerable: false })
+  // The rest of it, its class and what the definitions of the app read there, stays the one of the app.
+  return Object.create(error, { message: own(message), stack: own([`${name}: ${message}`, ...places.split('\n').filter((line) => FRAME.test(line))].join('\n')), cause: own(under) })
+}
+
+type Thrown = { config: { telemetry: { sanitizeError: Clean } } }
+type Judges = { failedRun?: (this: Thrown, input: { error: unknown }) => unknown }
+const judged = new WeakSet<object>()
+/** The channel says the message of what a handler threw. Its class, its stack and its code are known to the worker alone, once the app has taken out of it what it wants out. */
+function hearThrown(worker: object) {
+  let held: object | null = worker
+  while (held && !Object.hasOwn(held, 'failedRun')) held = Object.getPrototypeOf(held)
+  const { failedRun } = (held ?? {}) as Judges
+  if (!held || typeof failedRun !== 'function' || judged.has(held)) return
+  judged.add(held)
+  ;(held as Judges).failedRun = function (input) {
+    quietly(() => {
+      const execution = executing.getStore()
+      const error = execution && input.error instanceof Error && cleaned(input.error, (one) => this.config.telemetry.sanitizeError(one))
+      if (error) threw.set(execution!, error)
+    })
+    return failedRun.call(this, input)
+  }
+}
+/** A worker that the app or a test makes by itself never goes through the container. */
+async function hearAll(app: ApplicationService) {
+  if (!app.config?.get('outbox')) return
+  // In a file that was compiled nothing is found by its name, and the worker of the container is enough.
+  const { OutboxWorker } = ((await Promise.resolve(app.import('adonis-outbox/core')).catch(() => undefined)) ?? {}) as { OutboxWorker?: { prototype: object } }
+  if (OutboxWorker) hearThrown(OutboxWorker.prototype)
+}
 
 function begin(execution: Execution) {
   const { task, workerId } = execution
-  const about = aboutOf(task, { type: task.subjectType, id: task.subjectId })
-  const payload = payloadOf(task.kind, task.payload)
-  const { subjectType: type, subjectId: id } = task
-  const log = createLogger({
-    operation: task.kind,
-    workerId,
-    task: { ...runOf(task), waitMs: Math.max(0, Date.now() - task.runAt.getTime()), ...(about ? { key: about } : {}), ...(type && id && !id.includes('@') ? { subject: { type, id } } : {}), ...(task.causedBy ? { causedBy: task.causedBy } : {}), ...(payload ? { payload } : {}) },
-  })
-  const run = { log }
-  opened(log, undefined, isTrace(task.traceId) ? task.traceId : undefined)
+  const { subjectType: type, subjectId, kind: name } = task
+  const { id, attempt, run: nth } = runOf(task)
+  const run = host.run({ name, id, attempt, about: aboutOf(task, { type, id: subjectId }), readyAt: task.runAt, from: isTrace(task.traceId) ? task.traceId! : undefined })
+  const log = logOf(run)
+  if (!log) return undefined
+  const payload = payloadOf(name, task.payload)
+  // What only the outbox knows of it.
+  log.set({ workerId, task: { run: nth, ...(type && subjectId && !subjectId.includes('@') ? { subject: { type, id: subjectId } } : {}), ...(task.causedBy ? { causedBy: task.causedBy } : {}), ...(payload ? { payload } : {}) } })
   running.set(execution, run)
   byTask.set(task, run)
-  automatic.add(log)
   open.set(task.id, log)
   return log
 }
 
 const isOf = (span: Span | undefined, task: Task) => (span as { attributes?: Record<string, unknown> } | undefined)?.attributes?.['task.id'] === task.id
 
-/** The span of the run, unless `OutboxInstrumentation` of the package has opened one. A worker has none of its own. */
-function enter(channel: Parameters<typeof enterSpan>[0], execution: Execution) {
-  const { task, workerId } = execution
+/** In a step of its own, unless `OutboxInstrumentation` of the package has opened one. */
+function enter(channel: Parameters<typeof enterOn>[0], execution: Execution) {
   const run = running.get(execution)
   if (!run) return
-  const waited = unsure.get(task.id)
+  const waited = unsure.get(execution.task.id)
   if (waited) say(waited)
-  const { id, kind, run: nth, attempt } = runOf(task)
-  let within = context.active()
-  if (!isOf(trace.getActiveSpan(), task)) {
-    ;({ span: run.span, within } = enterSpan(channel, `task ${kind}`, { 'task.id': id, 'task.kind': kind, 'task.attempt': attempt, 'task.run': nth }))
-  }
-  context.with(within, () => {
-    run.log.set(getActiveTraceContext())
-    begins({ id, kind, run: nth, attempt, key: aboutOf(task, { type: task.subjectType, id: task.subjectId }), worker: workerId })
-  })
+  enterOn(channel, run)
 }
 
 /** The app may open a span of its own for the run after us. When that is the one its work is in, ours is not sent. */
 function settling({ task }: Settlement) {
   const run = byTask.get(task)
-  const active = trace.getActiveSpan()
-  if (!run?.span || !isOf(active, task) || active!.spanContext().traceId === run.span.spanContext().traceId) return
-  run.span = undefined
-  run.log.set(getActiveTraceContext())
+  const [ours, active] = [run && stepOf(run), trace.getActiveSpan()]
+  if (run && ours && isOf(active, task) && active!.spanContext().traceId !== ours.spanContext().traceId) giveStep(run)
 }
 
 /** What the settlement says, and not what the handler did: a retry it asked for may have been its last. */
@@ -171,50 +209,128 @@ export function endOf(task: Pick<Task, 'standing'>, { type, code, reason, error 
 
 function end(execution: Execution) {
   const run = running.get(execution)
-  if (!run) return
+  const log = run && logOf(run)
+  if (!run || !log) return
   const { task, outcome } = execution
-  const { log, span } = run
   running.delete(execution)
   if (open.get(task.id) === log) open.delete(task.id)
   const next = settled.get(task)
+  const thrown = threw.get(execution) ?? toldOf.get(execution)
+  gather(run, thrown)
+  // What the package calls every one of them, when it opens the event of the app.
+  if (log.getContext().operation === 'tasks.run') log.set({ operation: task.kind })
   if (!outcome || !next) {
-    lost(execution, run)
-    return span?.end()
+    const { error } = execution
+    return lose(run, error ? wordsOf(error) : 'its lease had run out, and another worker may have it', error ? 'error' : 'warn')
   }
   const said = endOf(task, outcome, next)
-  // One that the handler asked to try again is its plan. One that threw, or that has no try left, is a problem.
-  const isProblem = said.outcome === 'failed' && (said.taskOutcome.type === 'FAILED' || outcome.code === 'UNEXPECTED_ERROR')
+  const { type } = said.taskOutcome
+  // One that the handler asked to try again is its plan. One that threw, that has no try left, or in which something broke, is a problem.
+  const isProblem = said.outcome === 'failed' && (type === 'FAILED' || outcome.code === 'UNEXPECTED_ERROR' || toldOf.has(execution))
   const { task: about, ...own } = log.getContext()
   // `runJob()` in the handler gave it its own kind, and the kind of the run is the one of the outbox. A name that the app gave stays.
   const renamed = own.operation === (about as { kind?: string } | undefined)?.kind
-  if (isProblem) log.set({ error: { name: outcome.code, message: outcome.error ?? outcome.code, ...(own.error as object | undefined) } })
-  if (said.outcome === 'failed') log.setLevel(isProblem ? 'error' : 'warn')
-  log.set({ ...(renamed ? { operation: task.kind } : {}), ...said, task: { kind: task.kind, ...said.task } })
-  closed(log)
-  if (said.outcome === 'failed') span?.setStatus({ code: SpanStatusCode.ERROR, message: withoutValues(outcome.error ?? outcome.code ?? '') })
-  log.emit()
-  span?.end()
+  // The outbox has more words for how one ends than the contract has.
+  lastly(run, { ...(renamed ? { operation: task.kind } : {}), ...said, task: { kind: task.kind, ...said.task }, ...(isProblem && !thrown ? { error: { name: outcome.code, message: outcome.error ?? outcome.code, ...(own.error as object | undefined) } } : {}) })
+  if (isProblem) return run.failed(thrown ?? outcome.error ?? outcome.code, { last: type === 'FAILED' })
+  if (said.outcome === 'skipped') return run.skipped(said.taskOutcome.code ?? type)
+  if (said.outcome === 'succeeded') return run.done()
+  log.setLevel('warn')
+  run.later(outcome.code ?? type, { at: next.runAt })
 }
 
-/**
- * Its result was not kept: another worker has the task, or the database did not answer. That attempt is counted when it is
- * taken back, so this is a line in the trace and not one more attempt.
- */
-function lost({ task, error }: Execution, { log }: Run) {
-  const { task: _, taskOutcome: _type, outcome: _outcome, ...rest } = log.getContext()
-  const why = error instanceof Error ? error.message : 'its lease had run out, and another worker may have it'
-  const line = createLogger({ ...rest, action: 'task.lost', message: `${task.kind} ended and its result was not kept: ${why}`, lost: { task: runOf(task).id } })
-  line.setLevel(error ? 'error' : 'warn')
-  line.emit()
+/** What the worker keeps to itself. None of it is on a channel of the package, so it is heard where it happens. */
+type Lease = { extendLease: (input: { taskId: string }) => Promise<boolean> }
+type Fails = { start: (input: { error: unknown; step?: string }) => unknown; end: (step?: string) => unknown }
+type Worker = { adapter?: Lease; pollOutage?: Fails; switchOutage?: Fails }
+const heardWorkers = new WeakSet<object>()
+const isNew = (one: object) => !heardWorkers.has(one) && Boolean(heardWorkers.add(one))
+function hearWorker({ adapter, pollOutage, switchOutage }: Worker) {
+  if (typeof adapter?.extendLease === 'function' && isNew(adapter)) {
+    const { extendLease } = adapter
+    adapter.extendLease = async (input) => {
+      try {
+        const isHeld = await extendLease.call(adapter, input)
+        if (!isHeld) quietly(() => missedBeat(open.get(input.taskId), { isLost: true }))
+        return isHeld
+      } catch (error) {
+        quietly(() => missedBeat(open.get(input.taskId), { why: whyOf(error) }))
+        throw error
+      }
+    }
+  }
+  // The package logs how it began. Its end says how long it was.
+  for (const [what, part] of [['The outbox', pollOutage], ['The switches of the outbox', switchOutage]] as const) {
+    if (typeof part?.start !== 'function' || typeof part.end !== 'function' || !isNew(part)) continue
+    const { start, end } = part
+    const outage = outageOf(what)
+    part.start = (input) => (quietly(() => outage.fails(whyOf(input.error), input.step)), start.call(part, input))
+      part.end = (step) => {
+      quietly(() => outage.works(step))
+      isTold = true
+      try {
+        // It says so before it waits for anything.
+        return end.call(part, step)
+      } finally {
+        isTold = false
+      }
+    }
+  }
+}
+
+/** What the package tells the log of its telemetry, and nobody else. */
+type Say = { level: 'debug' | 'info' | 'warn' | 'error'; message: string; error?: unknown; fields?: Record<string, unknown> }
+type Telemetry = { log?: (said: Say) => void; sanitizeError?: Clean }
+/** While it says what has a line of ours already. */
+let isTold = false
+function saidOf({ level, message, error, fields: { task, delivery, ...fields } = {} }: Say, clean: Clean = (one) => one as Error) {
+  // With no Vigie and no test, it is as silent as the app made it. A run that failed or was lost has said so.
+  if ((!isRead() && !isHeard()) || isTold || (task && 'attempt' in (task as object))) return
+  const { id, kind } = (task ?? {}) as Partial<Task>
+  const said = error instanceof Error ? cleaned(error, (one) => (one === error ? error : clean(one))) : undefined
+  if (said && level === 'error' && isOfItsRun(said)) return
+  const line = openOwn({ action: 'outbox.said', message, ...fields, ...(id ? { task: { id, name: kind } } : {}), ...(delivery ? { delivery } : {}), ...getActiveTraceContext() })
+  if (said) line.error(said)
+  if (level === 'warn' || level === 'error') line.setLevel(level)
+  sendLine(line)
+}
+/** What a run told that log, having caught it: a delivery that failed, and that is tried again. */
+const toldOf = new WeakMap<Execution, Error>()
+/** One failure is one problem: the first error that a run tells is why it failed. Those after it have a line of their own. */
+function isOfItsRun(error: Error) {
+  const execution = executing.getStore()
+  const run = execution && running.get(execution)
+  const log = run && logOf(run)
+  // What the app hangs on its end does not say how it went.
+  if (!log || log.getContext().error || threw.has(execution) || execution.outcome || settled.has(execution.task)) return false
+  toldOf.set(execution, error)
+  log.error(error)
+  return true
+}
+/** An app that gives a telemetry of its own without a `log` loses all of that: a hook that failed, a message that was not delivered. One that has a `log` has chosen what is said, and its logger is heard. */
+function withLog<T extends Telemetry | undefined>(own: T): T {
+  if (!own || typeof own.log === 'function') return own
+  return new Proxy({} as Telemetry, {
+    get(_, name) {
+      if (name === 'log') return (said: Say) => void quietly(() => saidOf(said, own.sanitizeError?.bind(own)))
+      const value = own[name as keyof Telemetry] as unknown
+      return typeof value === 'function' ? value.bind(own) : value
+    },
+  }) as T
+}
+function hearTelemetry(app: ApplicationService) {
+  const config = app.config?.get<{ telemetry?: Telemetry | ((app: ApplicationService) => unknown) } | undefined>('outbox')
+  const given = config?.telemetry
+  if (given) config.telemetry = typeof given === 'function' ? async (from: ApplicationService) => withLog((await given(from)) as Telemetry | undefined) : withLog(given)
 }
 
 /** A worker was lost and its tasks were taken back. Each is the end of the attempt it had begun. */
 function noteReclaimed({ expired, failedTasks }: Reclaimed) {
   const over = new Set(failedTasks.map(({ id }) => id))
   for (const task of expired) {
-    const log = createLogger(ranOut({ ...runOf(task), key: aboutOf(task, { type: task.subjectType, id: task.subjectId }), worker: task.workerId, over: over.has(task.id) }))
+    const log = openOwn(ranOut({ ...runOf(task), key: aboutOf(task, { type: task.subjectType, id: task.subjectId }), worker: task.workerId, over: over.has(task.id) }))
     log.setLevel(over.has(task.id) ? 'error' : 'warn')
-    log.emit()
+    sendLine(log)
   }
 }
 
@@ -224,13 +340,6 @@ type Delivery = { id: string; name: string; run?: { claimed: true; sent: number;
 type Message = { consumer: string; messageId: string; duplicate?: boolean }
 /** An id that the app or a provider made. It can hold the address of a person. */
 const plainId = (id: string) => (id.includes('@') ? undefined : id)
-
-/** On the event of the work that does it, or on one of its own when nothing is going on. */
-function note(message: string, fields: (before: Record<string, unknown>) => Record<string, unknown>, operation: string) {
-  const current = executionStorage.getStore() as AuditableLogger | undefined
-  if (current) return current.set(fields(current.getContext()))
-  createLogger({ operation, action: operation, message, ...fields({}), ...getActiveTraceContext() }).emit()
-}
 
 function noteDelivery({ id, name, run }: Delivery) {
   // Another worker is sending it, or its time has not come: nothing was done here.
@@ -273,7 +382,7 @@ function noteAct(act: (typeof ACTS)[keyof typeof ACTS], task: Task, { actorId: b
   const { task: of, taskOutcome, outcome: _, ...said } = acted({ act, id: task.id, kind: task.kind, key: aboutOf(task, { type: task.subjectType, id: task.subjectId }), by, why })
   // The next tick of a clock is another run, which has no id yet.
   const line = task.standing ? {} : { task: of, taskOutcome, outcome: _ }
-  createLogger({ ...said, ...line, ...getActiveTraceContext() }).emit()
+  sendLine(openOwn({ ...said, ...line, ...getActiveTraceContext() }))
 }
 
 // ── As it stands ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -291,10 +400,10 @@ let allowed = false
 /** Whether it lets Vigie act on its jobs. */
 let presses = false
 type Allows = Pick<VigieConfig, 'allow' | 'answers'>
-export function turnsSwitches({ allow, answers = process.env.VIGIE_ANSWERS }: Allows) {
+export function turnsSwitches({ allow, answers = fromEnv().answers }: Allows) {
   return (allowed = Boolean(allow?.switches && answers))
 }
-export function actsOnTasks({ allow, answers = process.env.VIGIE_ANSWERS }: Allows) {
+export function actsOnTasks({ allow, answers = fromEnv().answers }: Allows) {
   return (presses = Boolean(allow?.jobs && answers))
 }
 /** In the memory of one process, a change would reach no worker. */
@@ -339,7 +448,7 @@ export async function standsNow(overview: Overview) {
 function sayStands(app: ApplicationService, send: typeof sendUnprinted, after = FIRST_AFTER) {
   setTimeout(async () => {
     const began = Date.now()
-    await quietly(async () => send(await unseen(async () => standsNow((await app.container.make('outbox.overview' as never)) as Overview))))
+    if (isRead()) await quietly(async () => send(await unseen(async () => standsNow((await app.container.make('outbox.overview' as never)) as Overview))), 'How the outbox stands could not be read')
     sayStands(app, send, Math.max(EVERY, (Date.now() - began) * 60))
   }, after).unref()
 }
@@ -348,7 +457,7 @@ type Change = { action: string; actorId?: string | null; reason: string; status?
 function noteSwitch({ action, actorId, reason, status }: Change) {
   if (!status) return
   const now = switchNow(status)
-  createLogger({ ...switched({ ...now, enabled: status.enabled ?? action === 'enable', changedAt: now.changedAt ?? new Date().toISOString(), reason, by: actorId ?? now.by }), ...getActiveTraceContext() }).emit()
+  sendLine(openOwn({ ...switched({ ...now, enabled: status.enabled ?? action === 'enable', changedAt: now.changedAt ?? new Date().toISOString(), reason, by: actorId ?? now.by }), ...getActiveTraceContext() }))
 }
 
 type How = { reason: string; actorId: string; until?: Date | null; ifRevision: string | null }
@@ -377,12 +486,14 @@ export const turning = (app: ApplicationService) => async (input: object, { id }
  * channel ends the whole worker, with every other task it holds. So nothing here throws.
  */
 export async function recordOutbox(app: ApplicationService, send = sendUnprinted) {
+  quietly(() => hearTelemetry(app))
   const record = tracingChannel<Records, Records>('adonis_outbox.task.record')
   record.start.subscribe((message) => void quietly(() => asked.set(message as Records, { at: Date.now(), within: context.active() })))
   record.asyncEnd.subscribe((message) => quietly(() => noteRecorded(app, message as Records)))
 
   const execute = tracingChannel<Execution, Execution>('adonis_outbox.task.execute')
   execute.start.bindStore(executionStorage as never, (execution: Execution) => (quietly(() => begin(execution)) ?? executionStorage.getStore()) as never)
+  execute.start.bindStore(executing as never, (execution: Execution) => execution as never)
   execute.start.subscribe((message) => quietly(() => enter(execute, message as Execution)))
   execute.asyncEnd.subscribe((message) => quietly(() => end(message as Execution)))
 
@@ -403,11 +514,13 @@ export async function recordOutbox(app: ApplicationService, send = sendUnprinted
   change.asyncEnd.subscribe((message) => quietly(() => noteSwitch(message as Change)))
   // Whoever makes a worker runs the queue. A process that only answers requests never does.
   let says = false
-  app.container.resolving('outbox.worker' as never, () => {
+  app.container.resolving('outbox.worker' as never, (worker: never) => {
+    quietly(() => (hearWorker(worker ?? {}), hearThrown(worker ?? {})))
     if (!says) sayStands(app, send)
     says = true
   })
 
+  await quietly(() => hearAll(app))
   const emitter = await app.container.make('emitter')
   emitter.on('outbox:reclaimed' as never, (event: never) => void quietly(() => noteReclaimed(event)))
 }

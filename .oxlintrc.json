@@ -85,10 +85,20 @@
     },
     {
       "files": [
-        "test/**"
+        "test/**",
+        "packages/*/test/**"
       ],
       "rules": {
         "typescript/no-implied-eval": "off"
+      }
+    },
+    {
+      "files": [
+        "test/apps/nest/**",
+        "test/apps/adonis/**"
+      ],
+      "rules": {
+        "typescript/consistent-type-imports": "off"
       }
     }
   ]
